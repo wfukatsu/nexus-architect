@@ -84,11 +84,12 @@ Claude Code can run the hooks automatically as `PostToolUse` hooks. Codex should
 ```bash
 hooks/validate-frontmatter.sh reports/before/example/technology-stack.md
 hooks/validate-mermaid.sh reports/before/example/codebase-structure.md
+hooks/validate-security-masking.sh reports/before/example/technology-stack.md
 ```
 
-Both hooks still accept Claude Code hook JSON on stdin, so Claude Code compatibility is preserved.
+The three validators still accept Claude Code hook JSON on stdin, so Claude Code compatibility is preserved.
 
-The third hook, `hooks/record_token_usage.py`, reads a Claude Code payload from stdin and does
+The fourth hook, `hooks/record_token_usage.py`, reads a Claude Code payload from stdin and does
 nothing when run by hand, so under Codex nothing observes `work/pipeline-progress.json`. When a
 run stamps a phase there, append the matching audit event yourself
 (`skills/common/progress-registry.md` § Audit Log):

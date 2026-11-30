@@ -17,6 +17,11 @@
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-frontmatter.sh",
             "if": "Write(**/reports/**)"
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-security-masking.sh",
+            "if": "Write(**/reports/**)"
           }
         ]
       },
@@ -26,6 +31,11 @@
           {
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-frontmatter.sh",
+            "if": "Edit(**/reports/**)"
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-security-masking.sh",
             "if": "Edit(**/reports/**)"
           }
         ]

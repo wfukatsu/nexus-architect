@@ -19,6 +19,35 @@ tools/doctor.sh
 
 ## Basic Usage
 
+### Quick Onboarding Guide by Objective
+
+With 118 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
+
+```mermaid
+flowchart TD
+    Start(["What is your primary goal?"]) --> Choice{"Objective"}
+    Choice -->|"Plan a new product from scratch"| Product["/product:start<br/>Vision through SLA/NFR"]
+    Choice -->|"Refactor or analyze legacy code"| Architect["/architect:start [path]<br/>Investigation & bounded contexts"]
+    Choice -->|"Migrate database to ScalarDB"| Migrate["/architect:migrate-database<br/>Schema extraction & SQL conversion"]
+    Choice -->|"Build multi-cloud infrastructure"| Infra["/infra:start<br/>Terraform & Kubernetes on AWS/Azure/GCP"]
+    Choice -->|"Develop a ScalarDB application"| ScalarDB["/scalardb:build-app<br/>Schema modeling & CRUD patterns"]
+
+    Product -->|"Hand off artifacts"| Handoff["/architect:define-requirements<br/>Physical system architecture baseline"]
+    Handoff --> Architect
+```
+
+| Goal | Recommended Command | Key Deliverables & Purpose |
+| :--- | :--- | :--- |
+| **New Product Direction** | `/product:start` | Product vision, personas, user journeys, logical data model, and SLA/NFR |
+| **Legacy Codebase Analysis** | `/architect:start <path>` | Code investigation, technical debt assessment, DDD bounded contexts, target architecture |
+| **Unattended Batch Run** | `/architect:pipeline <path>` | Runs all phases (investigation to reviews) unattended with sub-agents |
+| **Database Migration** | `/architect:migrate-database` | Schema extraction from Oracle/MySQL/PostgreSQL, compatibility profiles, DML conversion |
+| **Multi-Cloud Infrastructure** | `/infra:start` | Terraform, Kubernetes, Helm, Argo CD across AWS/Azure/GCP × 4 environments |
+| **ScalarDB App Development** | `/scalardb:build-app` | Schema design, Spring Boot / JDBC integration, exception handling |
+| **Diagnostic Health Check** | `tools/doctor.sh` or `/architect:doctor` | Verifies plugins, runtime compatibility, hooks, and knowledge bundle freshness |
+
+---
+
 ### Claude Code vs. Codex
 
 In Claude Code, install the plugins and use the slash commands directly.

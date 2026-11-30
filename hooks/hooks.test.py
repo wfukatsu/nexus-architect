@@ -55,12 +55,16 @@ front = handlers("validate-frontmatter.sh")
 check("the frontmatter validator is filtered to reports/ for each tool it matches",
       sorted(m for m, _ in front) == ["Edit", "Write"]
       and all(h.get("if") == "%s(**/reports/**)" % m for m, h in front), front)
+sec = handlers("validate-security-masking.sh")
+check("the security masking validator is filtered to reports/ for each tool it matches",
+      sorted(m for m, _ in sec) == ["Edit", "Write"]
+      and all(h.get("if") == "%s(**/reports/**)" % m for m, h in sec), sec)
 mermaid = handlers("validate-mermaid.sh")
 # It validates every Markdown file, wherever it is written, so it carries no path filter.
 check("the Mermaid validator runs on every Write and Edit, unfiltered",
       [m for m, _ in mermaid] == ["Write|Edit"] and "if" not in mermaid[0][1], mermaid)
 check("no validator runs in the background (exit 2 has to reach the model)",
-      not any(h.get("async") for _, h in front + mermaid))
+      not any(h.get("async") for _, h in front + sec + mermaid))
 rec = handlers("record_token_usage.py")
 check("the recorder follows Write, Edit and Agent in the background",
       [m for m, _ in rec] == ["Write|Edit|Agent"] and rec[0][1].get("async") is True, rec)
@@ -106,6 +110,25 @@ with tempfile.TemporaryDirectory() as tmp:
           fire("validate-frontmatter.sh", "../../x").returncode == 2
           and sorted(os.listdir(tmp)) == ["site", "t"], os.listdir(tmp))
 
+    # Security masking validator
+    secret_file = os.path.join(reports, "secret.md")
+    with open(secret_file, "w", encoding="utf-8") as fh:
+        fh.write("---\ntitle: 'Sec'\nschema_version: 1\nskill: test\n---\n\nAWS key: AKIA1234567890ABCDEF\n")
+    sec_event = {"hook_event_name": "PostToolUse", "tool_name": "Write",
+                 "tool_input": {"file_path": secret_file}}
+    def fire_sec(tool_use_id, extra=None):
+        ev = dict(sec_event)
+        if tool_use_id:
+            ev["tool_use_id"] = tool_use_id
+        ev.update(extra or {})
+        return subprocess.run(["bash", os.path.join(HERE, "validate-security-masking.sh")],
+                              env=env, input=json.dumps(ev), capture_output=True, text=True)
+
+    sec_codes = [fire_sec("toolu_SEC1").returncode for _ in range(4)]
+    check("validate-security-masking.sh: four copies of one call report once",
+          sec_codes == [2, 0, 0, 0], sec_codes)
+    check("validate-security-masking.sh: clean file passes",
+          fire("validate-security-masking.sh", "toolu_SEC2").returncode == 0)
     # Outside a pipeline project (issue #60): `reports/` is a common directory name and the plugins
     # are enabled per user, so the frontmatter validator must not act on someone else's reports.
     other = os.path.join(tmp, "other", "reports", "deep")
@@ -115,6 +138,47 @@ with tempfile.TemporaryDirectory() as tmp:
     outside = {"tool_input": {"file_path": stray}, "cwd": os.path.join(tmp, "other")}
     check("outside a pipeline project the frontmatter validator is inert",
           fire("validate-frontmatter.sh", "toolu_O", extra=outside).returncode == 0)
+    check("outside a pipeline project the security validator is inert",
+          fire_sec("toolu_SEC3", extra={"cwd": os.path.join(tmp, "other"),
+                                        "tool_input": {"file_path": os.path.join(other, "secret.md")}}).returncode == 0)
+    cli_sec = subprocess.run(["bash", os.path.join(HERE, "validate-security-masking.sh"), secret_file],
+                             capture_output=True, text=True)
+    check("validate-security-masking.sh: CLI mode rejects unmasked secret",
+          cli_sec.returncode == 1 and "SECURITY MASKING ERROR" in cli_sec.stderr, cli_sec.stderr)
+    check("the report of a secret repeats none of it",
+          "AKI" not in cli_sec.stderr and "DEF" not in cli_sec.stderr, cli_sec.stderr)
+    # Every text format under reports/, not Markdown alone.
+    html_secret = os.path.join(reports, "secret.html")
+    with open(html_secret, "w", encoding="utf-8") as fh:
+        fh.write('<pre>MYSQL_PASSWORD="s3cr3tPassw0rd"</pre>\n')
+    check("validate-security-masking.sh: an HTML report is scanned too",
+          fire_sec("toolu_SEC4", extra={"tool_input": {"file_path": html_secret}}).returncode == 2)
+
+    # Without jq (it is not a required tool) a validator must still read its event: an empty tool
+    # name reads as "not a Write" and the hook stands down, silently off on that machine.
+    nojq = os.path.join(tmp, "nojq-bin")
+    os.makedirs(nojq)
+    for d in ("/bin", "/usr/bin"):
+        for name in os.listdir(d):
+            link = os.path.join(nojq, name)
+            if name not in ("jq", "python3") and not os.path.lexists(link):
+                os.symlink(os.path.join(d, name), link)
+    with open(os.path.join(nojq, "python3"), "w") as fh:
+        fh.write('#!/bin/bash\nexec "%s" "$@"\n' % sys.executable)
+    os.chmod(os.path.join(nojq, "python3"), 0o755)
+    env_nojq = dict(env, PATH=nojq)
+    probe = subprocess.run(["/bin/bash", "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
+    check("(the jq-less PATH really has no jq)", probe.returncode != 0, probe.stdout)
+    r = subprocess.run(["/bin/bash", os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
+                       input=json.dumps(dict(sec_event, tool_use_id="toolu_NOJQ1")), capture_output=True, text=True)
+    check("validate-security-masking.sh: without jq the secret is still reported", r.returncode == 2, r.stderr)
+    r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=("/bin/bash",), env=env_nojq)
+    check("validate-frontmatter.sh: without jq the report is still validated", r.returncode == 2, r.stderr)
+    r = subprocess.run(["/bin/bash", "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
+                        os.path.join(HERE, "hook_input.sh"), json.dumps(sec_event)],
+                       env=env_nojq, capture_output=True, text=True)
+    check("hook_field reads a nested field without jq, and prints nothing for an absent one",
+          r.stdout.strip() == secret_file, r.stdout)
     check("... and the Mermaid validator still checks the diagram",
           fire("validate-mermaid.sh", "toolu_O", extra=outside).returncode == 2)
     cli = subprocess.run(["bash", os.path.join(HERE, "validate-frontmatter.sh"), stray],

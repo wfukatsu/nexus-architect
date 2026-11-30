@@ -19,6 +19,35 @@ tools/doctor.sh
 
 ## 基本的な使い方
 
+### 目的別クイックナビゲーション（オンボーディング）
+
+Nexus Architect には多数のスキル（118コマンド）が用意されています。まずは以下のフローチャートまたは一覧表から、目的に合ったエントリポイントを選択してください。
+
+```mermaid
+flowchart TD
+    Start(["あなたの目的は？"]) --> Choice{"やりたいこと"}
+    Choice -->|"新規プロダクトの企画・要件定義"| Product["/product:start<br/>ビジョン〜SLA/NFR策定"]
+    Choice -->|"既存コードの分析・リファクタリング"| Architect["/architect:start [path]<br/>レガシー分析・サービス分割設計"]
+    Choice -->|"データベースをScalarDBへ移行"| Migrate["/architect:migrate-database<br/>スキーマ抽出・DDL/DML変換"]
+    Choice -->|"インフラ（Terraform/K8s）の構築"| Infra["/infra:start<br/>マルチクラウドIaC設計・実装"]
+    Choice -->|"ScalarDBアプリの新規実装"| ScalarDB["/scalardb:build-app<br/>CRUD実装・Java/Spring"]
+
+    Product -->|"成果物を引き継ぎ"| Handoff["/architect:define-requirements<br/>システム要件・物理設計へ"]
+    Handoff --> Architect
+```
+
+| あなたの目的 | 推奨コマンド | 主な成果物・内容 |
+| :--- | :--- | :--- |
+| **新規プロダクトの方向性・要件定義** | `/product:start` | ビジョン、ペルソナ、ジャーニー、論理データモデル、SLA/NFR |
+| **既存システムの分析・リファクタリング** | `/architect:start <path>` | コード解析、技術的負債評価、DDD境界分割、新アーキテクチャ設計 |
+| **バッチで自動実行したい** | `/architect:pipeline <path>` | 全フェーズ（調査〜設計〜レビュー）をサブエージェントで無人実行 |
+| **データベースを ScalarDB へ移行** | `/architect:migrate-database` | RDBMS (Oracle/MySQL/PG) からのスキーマ抽出、プロファイル評価、DML変換 |
+| **マルチクラウドインフラ構築** | `/infra:start` | AWS/Azure/GCP × 4環境（local/test/stg/prod）の Terraform/K8s 設計・実装 |
+| **ScalarDB アプリ開発** | `/scalardb:build-app` | スキーマ設計、Spring Boot / JDBC パターン適用、例外ハンドリング |
+| **環境・インストールの健全性診断** | `tools/doctor.sh` または `/architect:doctor` | プラグイン整合性、ランタイム互換性、ナレッジ鮮度の自動診断 |
+
+---
+
 ### Claude Code と Codex
 
 Claude Code では plugin をインストールし、slash command を直接使います。
