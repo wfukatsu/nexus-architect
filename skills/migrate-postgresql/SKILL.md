@@ -36,17 +36,20 @@ Store the result as `PLUGIN_ROOT`. All subagent template paths in Steps 7–11 u
 
 ### STEP 1: Read Current Configuration (or Detect First Run)
 
-First, attempt to read the current configuration file:
+First, check the current configuration file without printing any secret value. Use Bash:
 
+```bash
+test -f .claude/configuration/databases.env && sed -E 's/^([A-Z_]*PASSWORD)=.*/\1=<redacted>/' .claude/configuration/databases.env || echo NOT_FOUND
 ```
-Read file: .claude/configuration/databases.env
-```
+
+Never read the file with the Read tool, and never print a `*_PASSWORD=` value. The masked output shows every key with its secret value replaced.
 
 **Two possible outcomes:**
 
 **A) File EXISTS** → Set `CONFIG_EXISTS = true`
-- Note down the current PostgreSQL values (POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DATABASE, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_SCHEMA, POSTGRES_INCLUDE_PLPGSQL_SOURCE, OUTPUT_DIR)
+- Note down the current PostgreSQL values (POSTGRES_HOST, POSTGRES_PORT, POSTGRES_DATABASE, POSTGRES_USER, POSTGRES_PASSWORD_ENV (a variable name, never a value), POSTGRES_SCHEMA, POSTGRES_INCLUDE_PLPGSQL_SOURCE, OUTPUT_DIR)
 - These will be shown in "Keep current" option descriptions
+- If the masked output shows a literal `POSTGRES_PASSWORD=<redacted>` line, the file holds a plaintext password. Set `PASSWORD_LITERAL = true`: the password is not kept in the file and is migrated to an environment reference in Steps 3 and 5. Do not display or copy its value.
 
 **B) File DOES NOT EXIST** → Set `CONFIG_EXISTS = false`
 - Inform the user: "No existing configuration found. This appears to be a first-time setup — I'll collect all connection parameters from you."
@@ -126,13 +129,12 @@ Use the `AskUserQuestion` tool, again adapting based on CONFIG_EXISTS:
 {
   "questions": [
     {
-      "question": "What is the database password? (Select 'Other' to type your password)",
+      "question": "Where does the PostgreSQL password come from? The password itself is never typed into this chat.",
       "header": "Password",
       "options": [
-        CONFIG_EXISTS ? {"label": "Keep current", "description": "Use the password already in config"}
-                      : {"label": "No password", "description": "Connect without a password (empty)"},
-        CONFIG_EXISTS ? {"label": "No password", "description": "Connect without a password (empty)"}
-                      : {"label": "Type below", "description": "Select 'Other' to enter your password"}
+        {"label": "Environment variable (Recommended)", "description": "The password is exported in your shell; you give only the variable name"},
+        {"label": "No password", "description": "Connect without a password (empty); only for databases that accept it"},
+        CONFIG_EXISTS AND NOT PASSWORD_LITERAL ? {"label": "Keep current", "description": "Keep the variable name already configured: <CURRENT_POSTGRES_PASSWORD_ENV or 'no password'>"} : (omit)
       ],
       "multiSelect": false
     },
@@ -169,6 +171,39 @@ Use the `AskUserQuestion` tool, again adapting based on CONFIG_EXISTS:
 }
 ```
 
+**Password variable.** Only if the answer is "Environment variable", ask one more question with `AskUserQuestion`:
+
+```json
+{
+  "questions": [
+    {
+      "question": "What is the NAME of the environment variable that holds the PostgreSQL password? Type the name only (for example POSTGRES_PASSWORD), never the password.",
+      "header": "Variable",
+      "options": [
+        {"label": "POSTGRES_PASSWORD (Recommended)", "description": "The default name; export POSTGRES_PASSWORD in the shell that starts Claude Code"},
+        CONFIG_EXISTS AND NOT PASSWORD_LITERAL ? {"label": "Keep current", "description": "Keep the name: <CURRENT_POSTGRES_PASSWORD_ENV>"} : (omit)
+      ],
+      "multiSelect": false
+    }
+  ]
+}
+```
+
+Then check the answer before using it:
+
+- It must match `^[A-Za-z_][A-Za-z0-9_]*$`. If it does not, stop and ask again, saying only that a variable name is expected. Do not repeat, store or echo the rejected text.
+- Check that the variable is set, without printing its value:
+
+  ```bash
+  printenv <NAME> >/dev/null && echo PASSWORD_VARIABLE_SET || echo PASSWORD_VARIABLE_NOT_SET
+  ```
+
+  If the result is `PASSWORD_VARIABLE_NOT_SET`, stop and tell the user to export `<NAME>` in the terminal that starts Claude Code (not in this chat), restart Claude Code, and run the command again.
+
+Record `POSTGRES_PASSWORD_ENV` as the name ("Environment variable"), as empty ("No password"), or as the kept name ("Keep current").
+
+**The password value never enters this conversation.** If the user types a password as an answer, do not repeat it, store it or pass it on; tell them to export it as a variable and give its name instead.
+
 Save all responses.
 
 ---
@@ -183,7 +218,7 @@ Process the collected answers into configuration values using these rules:
 | **POSTGRES_PORT** | "5432 (Default)" -> `5432`, "5433" -> `5433`, "Keep current" -> keep existing, "Other" -> user's typed value |
 | **POSTGRES_DATABASE** | "postgres" -> `postgres`, "template1" -> `template1`, "Keep current" -> keep existing, "Other" -> user's typed value |
 | **POSTGRES_USER** | "postgres" -> `postgres`, "admin" -> `admin`, "Keep current" -> keep existing, "Other" -> user's typed value |
-| **POSTGRES_PASSWORD** | "Keep current" -> keep existing, "No password" -> empty string, "Type below" -> user must use "Other", "Other" -> user's typed value |
+| **POSTGRES_PASSWORD_ENV** | "Environment variable" -> the variable name from the Password variable question, "No password" -> empty string, "Keep current" -> keep existing name. Never a password value |
 | **POSTGRES_SCHEMA** | "public (Default)" -> `public`, "pg_catalog" -> `pg_catalog`, "Keep current" -> keep existing, "Other" -> user's typed value |
 | **POSTGRES_INCLUDE_PLPGSQL_SOURCE** | "Yes (Recommended)" -> `true`, "No" -> `false` |
 | **OUTPUT_DIR** | "Default (.claude/output)" -> absolute path to project's `.claude/output` directory, "Keep current" -> keep existing, "Custom path" -> user must use "Other", "Other" -> user's typed value |
@@ -204,8 +239,17 @@ Use the **Edit** tool to update `.claude/configuration/databases.env` with the c
 
 1. Set `ACTIVE_DATABASE=postgresql`
 2. Update `OUTPUT_DIR` if changed
-3. Update all `POSTGRES_*` parameters with the mapped values from Step 4
+3. Update all `POSTGRES_*` parameters with the mapped values from Step 4, including `POSTGRES_PASSWORD_ENV` (if the key is missing, add the line `POSTGRES_PASSWORD_ENV=<NAME>`)
 4. Leave the MySQL and Oracle sections as they are — the file holds every database's configuration, and those belong to other migrations
+5. If the masked view in Step 1 showed a literal `POSTGRES_PASSWORD=` line, delete that line without printing it:
+
+   ```bash
+   grep -v '^POSTGRES_PASSWORD=' .claude/configuration/databases.env > .claude/configuration/databases.env.tmp; test $? -le 1 && mv .claude/configuration/databases.env.tmp .claude/configuration/databases.env
+   ```
+
+   Then tell the user: the file held a plaintext password. If it was ever committed or shared, rotate that password.
+
+**Git check (both branches).** Run `git check-ignore -q .claude/configuration/databases.env && echo IGNORED || echo NOT_IGNORED`. If the result is `NOT_IGNORED`, tell the user to add `.claude/configuration/` to `.gitignore`; do not edit `.gitignore` yourself.
 
 **After writing/updating, display a confirmation summary to the user:**
 
@@ -215,7 +259,7 @@ Configuration <Created / Updated>:
   Port:      <value>
   Database:  <value>
   User:      <value>
-  Password:  ******** (hidden)
+  Password:  from environment variable <POSTGRES_PASSWORD_ENV> (value not shown)
   Schema:    <value>
   PL/pgSQL:  <true/false>
   Output:    <path>
@@ -238,7 +282,7 @@ mkdir -p <OUTPUT_DIR>
 Spawn a **Bash** subagent using the `Agent` tool to test the PostgreSQL database connection via the external API.
 
 1. Read the prompt template at: `${PLUGIN_ROOT}/skills/common/subagents/postgresql/0-test-connection.md`
-2. Substitute the runtime variables: replace `<POSTGRES_HOST>`, `<POSTGRES_PORT>`, `<POSTGRES_DATABASE>`, `<POSTGRES_USER>`, `<POSTGRES_PASSWORD>`, and `<OUTPUT_DIR>` with the actual values from Steps 4-5
+2. Substitute the runtime variables: replace `<POSTGRES_HOST>`, `<POSTGRES_PORT>`, `<POSTGRES_DATABASE>`, `<POSTGRES_USER>`, `<POSTGRES_PASSWORD_ENV>` with the variable NAME from Step 4 (never the value; the subagent reads the password from the environment at run time), and `<OUTPUT_DIR>` with the actual values from Steps 4-5
 3. Call the Agent tool with `subagent_type: "Bash"`, `model: "sonnet"`, `description: "Test PostgreSQL connection"`, and the substituted prompt
 
 **After the subagent completes:**

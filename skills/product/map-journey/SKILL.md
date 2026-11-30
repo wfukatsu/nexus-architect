@@ -57,7 +57,7 @@ Produce one deliverable:
    stage. Apply `@rules/product/journey-mapping.md`.
 4. **Flag MoTs** — mark ZMOT/FMOT/SMOT and the emotion dips.
 5. **Prioritize opportunities** — rank by leverage (pain severity × frequency).
-6. **Append traceability** — add `JNY-` nodes to `work/traceability.json` with Upstream
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `JNY-` nodes to `work/traceability.json` with Upstream
    `PER-`/`JOB-` references.
 7. **Record** — write the file; append decisions to `work/context.md`; log `[proto]`/`TBD` items.
 

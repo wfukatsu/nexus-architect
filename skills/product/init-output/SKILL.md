@@ -22,7 +22,7 @@ Create the directory structure and state files required to run the `product` pip
 
 This skill is **additive**. All three state files are shared — `work/pipeline-progress.json`
 holds both pipelines' phases, `work/traceability.json` is the single trace graph that
-`/architect:define-requirements` appends its `FR-` / `NFR-` nodes to (@docs/design.md §1.5),
+`/architect:define-requirements` upserts its `FR-` / `NFR-` nodes to (@docs/design.md §1.5),
 and `work/context.md` is the Open Questions store both plugins read. Read each before writing
 it and merge into what is there; only `--reset` replaces, and only after a backup.
 
@@ -82,7 +82,7 @@ it and merge into what is there; only `--reset` replaces, and only after a backu
    ```
 
    If it already exists, keep it and its `nodes` as they are. It is the single trace graph
-   for the project: `/architect:define-requirements` appends `FR-` / `NFR-` nodes to this same
+   for the project: `/architect:define-requirements` upserts `FR-` / `NFR-` nodes to this same
    file (@docs/design.md §1.5), and truncating it to `[]` would sever the cross-plugin chain.
 
 4. Create `work/context.md` **only if it is absent**, carrying decisions between phases and

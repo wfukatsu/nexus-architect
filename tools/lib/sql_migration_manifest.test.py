@@ -56,6 +56,11 @@ INVENTORY = {
     ],
 }
 
+# The fingerprint of the generated module the proofs below ran against (migration-summary.json's module_sha256).
+MODULE_SHA = "ab" * 32
+DIFFTEST_EVIDENCE = "reports/09_verification/sql-migration/difftest.json"
+GOLDEN_EVIDENCE = "reports/09_verification/sql-migration/golden-SQM-004.json"
+
 SCHEMA = {"shop.orders": {"transaction": True, "partition-key": ["customer_id"], "clustering-key": ["order_no ASC"],
                           "columns": {"customer_id": "BIGINT", "order_no": "BIGINT", "status": "TEXT", "total": "BIGINT"},
                           "secondary-index": ["status"]}}
@@ -75,14 +80,14 @@ WELL_FORMED = {
          "verification": {"status": "pending"}},
         {"id": "SQM-002", "converter": {"status": "OK", "codes": []}, "route": "scalardb_sql",
          "rationale": "GET by full primary key", "upstream": ["FR-001"],
-         "verification": {"status": "verified", "method": "difftest", "evidence": "reports/09_verification/sql-migration/difftest.json"}},
+         "verification": {"status": "verified", "method": "difftest", "evidence": DIFFTEST_EVIDENCE, "module_sha256": MODULE_SHA}},
         {"id": "SQM-003", "converter": {"status": "PLANNED", "codes": ["PROJECTION"], "pattern": "P1"}, "route": "plan",
          "rationale": "expression in the select list; ~2k rows per call", "plan": {"row_limit": 10000, "h2_indexes": False},
          "verification": {"status": "skipped", "reason": "no source database authorized yet"}},
         {"id": "SQM-004", "converter": {"status": "ERROR", "codes": ["WINDOW", "APP_SEMANTICS"]}, "route": "app_side",
          "rationale": "LAG over monthly totals; H2 cannot run the CONNECT BY it also uses",
          "app_side": {"pattern": "read", "semantics": [{"note": "LAG / LEAD skip months without rows", "handling": "Windows.lag"}]},
-         "verification": {"status": "failed", "method": "golden", "evidence": "reports/09_verification/sql-migration/golden-SQM-004.json"}},
+         "verification": {"status": "failed", "method": "golden", "evidence": GOLDEN_EVIDENCE, "module_sha256": MODULE_SHA}},
         {"id": "SQM-005", "converter": {"status": "WARN", "codes": ["CROSS_PARTITION"]}, "route": "scalardb_sql",
          "rationale": "both expansions of the <if> convert",
          "confirmation": {"by": "user", "note": "status filter present and absent; both variants converted"},
@@ -201,7 +206,8 @@ def accepts(label, mutate=None, *, edit_inventory=None):
 accepts("JPQL may stay native — the driver wraps the vendor driver the ORM talks to",
         mutated(lambda m: entry(m, "SQM-006").update(route="native_jdbc", redesign=None)))
 accepts("an ERROR verdict does not bar the native route — the converter is not in the path",
-        mutated(lambda m: entry(m, "SQM-004").update(route="native_jdbc", app_side=None)))
+        mutated(lambda m: entry(m, "SQM-004").update(route="native_jdbc", app_side=None,
+                                                    verification={"status": "pending"})))
 accepts("a community edition may keep statements native (no ScalarDB SQL involved)",
         mutated(lambda m: (m["target"].update(edition="community"),
                            entry(m, "SQM-002").update(route="native_jdbc"),
@@ -259,6 +265,30 @@ rejects("a skipped verification without a reason", mutated(lambda m: entry(m, "S
         expect="SQM-003: verification.reason is required when status is skipped")
 rejects("an unknown verification method", mutated(lambda m: entry(m, "SQM-004")["verification"].update(method="eyeball")),
         expect="SQM-004: verification.method must be one of")
+rejects("a method that cannot prove the route: golden on a ScalarDB SQL statement",
+        mutated(lambda m: entry(m, "SQM-002")["verification"].update(method="golden")),
+        expect="SQM-002: method golden cannot verify route scalardb_sql")
+rejects("a native_jdbc statement proven by golden, which never runs it",
+        mutated(lambda m: entry(m, "SQM-007")["verification"].update(
+            status="verified", method="golden", evidence=GOLDEN_EVIDENCE, module_sha256=MODULE_SHA)),
+        expect="SQM-007: method golden cannot verify route native_jdbc")
+rejects("a native_jdbc statement proven by plan_validate, which only the plan route has",
+        mutated(lambda m: entry(m, "SQM-007")["verification"].update(
+            status="verified", method="plan_validate", evidence=GOLDEN_EVIDENCE, module_sha256=MODULE_SHA)),
+        expect="SQM-007: method plan_validate cannot verify route native_jdbc")
+accepts("a native_jdbc statement proven by difftest, the run the user makes against the driver",
+        mutated(lambda m: entry(m, "SQM-007")["verification"].update(
+            status="verified", method="difftest", evidence=DIFFTEST_EVIDENCE, module_sha256=MODULE_SHA)))
+rejects("a redesigned statement called verified: it is not migrated",
+        mutated(lambda m: entry(m, "SQM-006")["verification"].update(
+            status="verified", method="unit", evidence=DIFFTEST_EVIDENCE, module_sha256=MODULE_SHA)),
+        expect="SQM-006: a statement on route redesign is not migrated and cannot be verified")
+rejects("a verified statement not bound to a module fingerprint",
+        mutated(lambda m: entry(m, "SQM-002")["verification"].pop("module_sha256")),
+        expect="SQM-002: verification.module_sha256 is required when status is verified")
+rejects("a fingerprint that is not a SHA-256 hex digest",
+        mutated(lambda m: entry(m, "SQM-002")["verification"].update(module_sha256="not-a-digest")),
+        expect="SQM-002: verification.module_sha256 is required when status is verified")
 
 print("Upstream IDs resolve in the traceability graph")
 rejects("a dangling upstream ID", mutated(lambda m: entry(m, "SQM-002").update(upstream=["FR-404"])),
@@ -292,8 +322,47 @@ try:
     write(SCHEMA_PATH, SCHEMA)
     write(MANIFEST_PATH, WELL_FORMED)
     write("work/traceability.json", TRACEABILITY)
+    write("generated/sql-migration/shop/migration-summary.json", {"schema_version": 1, "module_sha256": MODULE_SHA})
+    write(DIFFTEST_EVIDENCE, {"schema_version": 1, "method": "difftest", "module_sha256": MODULE_SHA,
+                              "results": [{"id": "SQM-002", "method": "difftest", "outcome": "pass"}]})
+    write(GOLDEN_EVIDENCE, {"schema_version": 1, "method": "golden", "module_sha256": MODULE_SHA,
+                            "results": [{"id": "SQM-004", "method": "golden", "outcome": "fail"}]})
     _, errors = load_and_validate(project)
     check("a well-formed project passes", errors == [], errors)
+
+    write(DIFFTEST_EVIDENCE, {"schema_version": 1, "method": "difftest", "module_sha256": MODULE_SHA,
+                              "results": [{"id": "SQM-002", "method": "difftest", "outcome": "fail"}]})
+    _, errors = load_and_validate(project)
+    check("a verified statement whose evidence records a failing outcome is reported",
+          any("SQM-002: verification.evidence %s records no difftest pass outcome for SQM-002" % DIFFTEST_EVIDENCE in e
+              for e in errors), errors)
+    write(DIFFTEST_EVIDENCE, {"schema_version": 1, "method": "difftest", "module_sha256": MODULE_SHA,
+                              "results": [{"id": "SQM-002", "method": "difftest", "outcome": "pass"}]})
+
+    write("generated/sql-migration/shop/migration-summary.json", {"schema_version": 1, "module_sha256": "cd" * 32})
+    _, errors = load_and_validate(project)
+    check("a proof of a module that was regenerated since is reported, not accepted",
+          any("SQM-002: verification.module_sha256 is not the fingerprint of any generated module" in e for e in errors), errors)
+    write("generated/sql-migration/shop/migration-summary.json", {"schema_version": 1, "module_sha256": MODULE_SHA})
+
+    write("reports/09_verification/sql-migration/note.txt", "tests pass")
+    manifest_now = json.loads(json.dumps(WELL_FORMED))
+    entry(manifest_now, "SQM-002")["verification"] = {"status": "verified", "method": "unit", "evidence": "tests pass",
+                                                       "module_sha256": MODULE_SHA}
+    write(MANIFEST_PATH, manifest_now)
+    _, errors = load_and_validate(project)
+    check("a verified statement whose evidence is a bare note is reported",
+          any("SQM-002: verification.evidence tests pass does not exist" in e for e in errors), errors)
+    write(MANIFEST_PATH, WELL_FORMED)
+
+    manifest_now = json.loads(json.dumps(WELL_FORMED))
+    entry(manifest_now, "SQM-002")["verification"]["evidence"] = "reports/09_verification/sql-migration/note.txt"
+    write(MANIFEST_PATH, manifest_now)
+    _, errors = load_and_validate(project)
+    check("evidence that exists but does not name the statement is reported",
+          any("SQM-002: verification.evidence reports/09_verification/sql-migration/note.txt does not name SQM-002" in e
+              for e in errors), errors)
+    write(MANIFEST_PATH, WELL_FORMED)
 
     write("src/OrderMapper.xml", "line 1\nline 2\nline 3\n")
     _, errors = load_and_validate(project)

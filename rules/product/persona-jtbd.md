@@ -48,7 +48,7 @@ anti-personas. Downstream skills (`map-journey`, `define-features`) focus on the
 
 ## ID convention
 
-`JOB-` for job stories, `PER-` for persona cards; append to `work/traceability.json` with Upstream
+`JOB-` for job stories, `PER-` for persona cards; upsert into `work/traceability.json` with Upstream
 `VIS-` (target group) references.
 
 ## Sources

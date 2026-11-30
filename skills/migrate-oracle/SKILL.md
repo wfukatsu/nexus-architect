@@ -36,17 +36,20 @@ Store the result as `PLUGIN_ROOT`. All subagent template paths in Steps 7–12 u
 
 ### STEP 1: Read Current Configuration (or Detect First Run)
 
-First, attempt to read the current configuration file:
+First, check the current configuration file without printing any secret value. Use Bash:
 
+```bash
+test -f .claude/configuration/databases.env && sed -E 's/^([A-Z_]*PASSWORD)=.*/\1=<redacted>/' .claude/configuration/databases.env || echo NOT_FOUND
 ```
-Read file: .claude/configuration/databases.env
-```
+
+Never read the file with the Read tool, and never print a `*_PASSWORD=` value. The masked output shows every key with its secret value replaced.
 
 **Two possible outcomes:**
 
 **A) File EXISTS** → Set `CONFIG_EXISTS = true`
-- Note down the current Oracle values (ORACLE_HOST, ORACLE_PORT, ORACLE_SERVICE, ORACLE_USER, ORACLE_PASSWORD, ORACLE_SCHEMA, OUTPUT_DIR, ORACLE_INCLUDE_PLSQL_SOURCE)
+- Note down the current Oracle values (ORACLE_HOST, ORACLE_PORT, ORACLE_SERVICE, ORACLE_USER, ORACLE_PASSWORD_ENV (a variable name, never a value), ORACLE_SCHEMA, OUTPUT_DIR, ORACLE_INCLUDE_PLSQL_SOURCE)
 - These will be shown in "Keep current" option descriptions
+- If the masked output shows a literal `ORACLE_PASSWORD=<redacted>` line, the file holds a plaintext password. Set `PASSWORD_LITERAL = true`: the password is not kept in the file and is migrated to an environment reference in Steps 3 and 5. Do not display or copy its value.
 
 **B) File DOES NOT EXIST** → Set `CONFIG_EXISTS = false`
 - Inform the user: "No existing configuration found. This appears to be a first-time setup — I'll collect all connection parameters from you."
@@ -128,13 +131,12 @@ Use the `AskUserQuestion` tool, again adapting based on CONFIG_EXISTS:
 {
   "questions": [
     {
-      "question": "What is the database password? (Select 'Other' to type your password)",
+      "question": "Where does the Oracle password come from? The password itself is never typed into this chat.",
       "header": "Password",
       "options": [
-        CONFIG_EXISTS ? {"label": "Keep current", "description": "Use the password already in config"}
-                      : {"label": "No password", "description": "Connect without a password (empty)"},
-        CONFIG_EXISTS ? {"label": "No password", "description": "Connect without a password (empty)"}
-                      : {"label": "Type below", "description": "Select 'Other' to enter your password"}
+        {"label": "Environment variable (Recommended)", "description": "The password is exported in your shell; you give only the variable name"},
+        {"label": "No password", "description": "Connect without a password (empty); only for databases that accept it"},
+        CONFIG_EXISTS AND NOT PASSWORD_LITERAL ? {"label": "Keep current", "description": "Keep the variable name already configured: <CURRENT_ORACLE_PASSWORD_ENV or 'no password'>"} : (omit)
       ],
       "multiSelect": false
     },
@@ -171,6 +173,39 @@ Use the `AskUserQuestion` tool, again adapting based on CONFIG_EXISTS:
 }
 ```
 
+**Password variable.** Only if the answer is "Environment variable", ask one more question with `AskUserQuestion`:
+
+```json
+{
+  "questions": [
+    {
+      "question": "What is the NAME of the environment variable that holds the Oracle password? Type the name only (for example ORACLE_PASSWORD), never the password.",
+      "header": "Variable",
+      "options": [
+        {"label": "ORACLE_PASSWORD (Recommended)", "description": "The default name; export ORACLE_PASSWORD in the shell that starts Claude Code"},
+        CONFIG_EXISTS AND NOT PASSWORD_LITERAL ? {"label": "Keep current", "description": "Keep the name: <CURRENT_ORACLE_PASSWORD_ENV>"} : (omit)
+      ],
+      "multiSelect": false
+    }
+  ]
+}
+```
+
+Then check the answer before using it:
+
+- It must match `^[A-Za-z_][A-Za-z0-9_]*$`. If it does not, stop and ask again, saying only that a variable name is expected. Do not repeat, store or echo the rejected text.
+- Check that the variable is set, without printing its value:
+
+  ```bash
+  printenv <NAME> >/dev/null && echo PASSWORD_VARIABLE_SET || echo PASSWORD_VARIABLE_NOT_SET
+  ```
+
+  If the result is `PASSWORD_VARIABLE_NOT_SET`, stop and tell the user to export `<NAME>` in the terminal that starts Claude Code (not in this chat), restart Claude Code, and run the command again.
+
+Record `ORACLE_PASSWORD_ENV` as the name ("Environment variable"), as empty ("No password"), or as the kept name ("Keep current").
+
+**The password value never enters this conversation.** If the user types a password as an answer, do not repeat it, store it or pass it on; tell them to export it as a variable and give its name instead.
+
 Save all responses.
 
 ---
@@ -185,7 +220,7 @@ Process the collected answers into configuration values using these rules:
 | **ORACLE_PORT** | "1521 (Default)" -> `1521`, "1522" -> `1522`, "Keep current" -> keep existing, "Other" -> user's typed value |
 | **ORACLE_SERVICE** | "ORCL" -> `ORCL`, "FREEPDB1" -> `FREEPDB1`, "XE" -> `XE`, "Keep current" -> keep existing, "Other" -> user's typed value |
 | **ORACLE_USER** | "HR" -> `HR`, "SYSTEM" -> `SYSTEM`, "ADMIN" -> `ADMIN`, "Keep current" -> keep existing, "Other" -> user's typed value |
-| **ORACLE_PASSWORD** | "Keep current" -> keep existing, "No password" -> empty string, "Type below" -> user must use "Other", "Other" -> user's typed value |
+| **ORACLE_PASSWORD_ENV** | "Environment variable" -> the variable name from the Password variable question, "No password" -> empty string, "Keep current" -> keep existing name. Never a password value |
 | **ORACLE_SCHEMA** | "Use default" -> empty string, "HR" -> `HR`, "Keep current" -> keep existing, "Other" -> user's typed value |
 | **ORACLE_INCLUDE_PLSQL_SOURCE** | "No (Recommended)" -> `false`, "Yes" -> `true` |
 | **OUTPUT_DIR** | "Default (.claude/output)" -> absolute path to project's `.claude/output` directory, "Keep current" -> keep existing, "Custom path" -> user must use "Other", "Other" -> user's typed value |
@@ -206,8 +241,17 @@ Use the **Edit** tool to update `.claude/configuration/databases.env` with the c
 
 1. Set `ACTIVE_DATABASE=oracle`
 2. Update `OUTPUT_DIR` if changed
-3. Update all `ORACLE_*` parameters with the mapped values from Step 4
+3. Update all `ORACLE_*` parameters with the mapped values from Step 4, including `ORACLE_PASSWORD_ENV` (if the key is missing, add the line `ORACLE_PASSWORD_ENV=<NAME>`)
 4. Leave the PostgreSQL and MySQL sections as they are — the file holds every database's configuration, and those belong to other migrations
+5. If the masked view in Step 1 showed a literal `ORACLE_PASSWORD=` line, delete that line without printing it:
+
+   ```bash
+   grep -v '^ORACLE_PASSWORD=' .claude/configuration/databases.env > .claude/configuration/databases.env.tmp; test $? -le 1 && mv .claude/configuration/databases.env.tmp .claude/configuration/databases.env
+   ```
+
+   Then tell the user: the file held a plaintext password. If it was ever committed or shared, rotate that password.
+
+**Git check (both branches).** Run `git check-ignore -q .claude/configuration/databases.env && echo IGNORED || echo NOT_IGNORED`. If the result is `NOT_IGNORED`, tell the user to add `.claude/configuration/` to `.gitignore`; do not edit `.gitignore` yourself.
 
 **After writing/updating, display a confirmation summary to the user:**
 
@@ -217,7 +261,7 @@ Configuration <Created / Updated>:
   Port:     <value>
   Service:  <value>
   User:     <value>
-  Password: ******** (hidden)
+  Password:  from environment variable <ORACLE_PASSWORD_ENV> (value not shown)
   Schema:   <value or "default (connected user)">
   PL/SQL:   <true/false>
   Output:   <path>
@@ -245,7 +289,7 @@ Spawn a **Bash** subagent using the `Agent` tool to test the database connection
    - `<ORACLE_PORT>` → the collected ORACLE_PORT value
    - `<ORACLE_SERVICE>` → the collected ORACLE_SERVICE value
    - `<ORACLE_USER>` → the collected ORACLE_USER value
-   - `<ORACLE_PASSWORD>` → the collected ORACLE_PASSWORD value
+   - `<ORACLE_PASSWORD_ENV>` → the variable NAME from Step 4 (empty when there is no password). Never substitute the password value; the subagent reads it from the environment at run time
    - `<ORACLE_SQLPLUS_PATH>` → the collected ORACLE_SQLPLUS_PATH value (empty string if not set)
    - `<OUTPUT_DIR>` → the collected OUTPUT_DIR value
 3. Call the Agent tool with `subagent_type: "Bash"`, `model: "sonnet"`, `description: "Test Oracle DB connection"`, and the substituted prompt

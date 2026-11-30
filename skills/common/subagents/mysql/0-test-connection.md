@@ -11,7 +11,14 @@ Test the MySQL database connection by running a Python connectivity check. Execu
 START_SECS=$(date +%s)
 
 python3 - <<'PYEOF'
+import os
 import sys
+# The password is read from the environment variable named in the config, at run time.
+# The name is "" when the configuration says there is no password.
+PW_VAR = "<MYSQL_PASSWORD_ENV>"
+if PW_VAR and PW_VAR not in os.environ:
+    print(f"FAILURE|environment variable {PW_VAR} (named by MYSQL_PASSWORD_ENV) is not set")
+    sys.exit(1)
 try:
     import mysql.connector
     conn = mysql.connector.connect(
@@ -19,7 +26,7 @@ try:
         port=<MYSQL_PORT>,
         database="<MYSQL_DATABASE>",
         user="<MYSQL_USER>",
-        password="<MYSQL_PASSWORD>",
+        password=os.environ[PW_VAR] if PW_VAR else "",
         connection_timeout=10
     )
     cursor = conn.cursor()
@@ -59,4 +66,4 @@ Report back with EXACTLY this format:
 | `<MYSQL_PORT>` | `MYSQL_PORT` from config | Database port |
 | `<MYSQL_DATABASE>` | `MYSQL_DATABASE` from config | Database name |
 | `<MYSQL_USER>` | `MYSQL_USER` from config | Database username |
-| `<MYSQL_PASSWORD>` | `MYSQL_PASSWORD` from config | Database password |
+| `<MYSQL_PASSWORD_ENV>` | `MYSQL_PASSWORD_ENV` from config | Name of the environment variable that holds the password (never the password itself; empty = no password) |

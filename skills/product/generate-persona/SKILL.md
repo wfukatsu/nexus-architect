@@ -65,7 +65,7 @@ explicitly a **proto-persona** scaffold.
    social). Apply `@rules/product/persona-jtbd.md`.
 3. **Build cards** — context, Pains, Gains, JTBD, verbatim (from research, else `[proto]`).
 4. **Prioritize** — designate the primary persona vs secondary / anti-personas.
-5. **Append traceability** — add `JOB-`/`PER-` nodes to `work/traceability.json` with Upstream
+5. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `JOB-`/`PER-` nodes to `work/traceability.json` with Upstream
    `VIS-` references.
 6. **Record** — write the file; append decisions to `work/context.md`; keep the `[proto]` markers on
    unvalidated claims; ask remaining unknowns and log only what stays open

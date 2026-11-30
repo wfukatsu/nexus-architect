@@ -181,7 +181,7 @@ def main(argv=None):
               file=sys.stderr)
         return 1
     try:
-        manifest, errors = load_and_validate(str(project))
+        manifest, errors = load_and_validate(str(project), proofs=False)  # the proofs this run records replace them
         if manifest is None or errors:
             raise ValueError("the manifest is missing or not valid; run design-sql-migration")
         entries = {e["id"]: e for e in manifest["statements"]}
@@ -198,6 +198,7 @@ def main(argv=None):
             finally:
                 source.close()
             return 0
+        module = common.module_fingerprint(args.out)  # the module these results are about; refuses an ungenerated one
         results = [check(sid, args.out, args.package, runtime_lib=common.runtime_lib(project)) for sid in args.id]
     except Exception as exc:  # noqa: BLE001 — never print driver messages: they can carry credentials or values
         print(f"golden {args.command} failed: {type(exc).__name__}: {exc if isinstance(exc, (ValueError, KeyError)) else ''}",
@@ -206,10 +207,11 @@ def main(argv=None):
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     evidence = Path("reports/09_verification/sql-migration") / f"golden-{stamp}.json"
     (project / evidence).parent.mkdir(parents=True, exist_ok=True)
-    (project / evidence).write_text(json.dumps({"schema_version": 1, "method": "golden", "results": results}, indent=2) + "\n")
+    (project / evidence).write_text(json.dumps({"schema_version": 1, "method": "golden", "module_sha256": module,
+                                                "results": results}, indent=2) + "\n")
     if args.record:
         (project / MANIFEST_PATH).write_text(
-            json.dumps(common.record(manifest, results, evidence.as_posix()), indent=2, ensure_ascii=False) + "\n")
+            json.dumps(common.record(manifest, results, evidence.as_posix(), module), indent=2, ensure_ascii=False) + "\n")
     for r in results:
         print(f"{r['id']}: {r['outcome']}" + (f" ({r['reason']})" if r.get("reason") else ""))
     return 1 if any(r["outcome"] == "fail" for r in results) else 0

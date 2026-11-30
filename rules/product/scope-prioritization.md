@@ -45,7 +45,7 @@ effective guard against scope creep and the clearest alignment artifact for stak
 ## ID convention
 
 Constraints → `CON-`, scope items → `SCP-`, each with an Upstream column (`VIS-`/`NSM-`).
-Append all nodes to `work/traceability.json`.
+Upsert all nodes into `work/traceability.json`.
 
 ## Sources
 

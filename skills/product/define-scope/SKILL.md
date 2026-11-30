@@ -66,7 +66,7 @@ Produce two deliverables:
 4. **Prioritize** — MoSCoW bands; RICE scores (Impact → `NSM-` when available).
    Apply `@rules/product/scope-prioritization.md`.
 5. **Draw boundary** — In-Scope / Out-of-Scope table; the Won't list is explicit.
-6. **Append traceability** — add `CON-`/`SCP-` nodes to `work/traceability.json` with upstream
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `CON-`/`SCP-` nodes to `work/traceability.json` with upstream
    `VIS-`/`NSM-` references.
 7. **Record** — write both files; append decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md).

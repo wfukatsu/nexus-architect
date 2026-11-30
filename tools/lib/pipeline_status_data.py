@@ -466,7 +466,8 @@ EXTENSION_PHASES = {
     "design-scalardb-analytics": dict(category="extension", model="opus", depends_on=["design-scalardb"],
                                       outputs=["reports/03_design/scalardb-analytics-design.md"]),
     "design-implementation": dict(category="extension", model="opus",
-                                  depends_on=["design-api", "design-graphql"],
+                                  depends_on=["design-api", "design-graphql", "create-domain-story",
+                                              "design-aggregate", "design-state-machine"],
                                   outputs=["reports/06_implementation/api-layer-spec.md",
                                            "reports/06_implementation/domain-services-spec.md",
                                            "reports/06_implementation/repository-interfaces-spec.md",
@@ -1389,11 +1390,17 @@ def derive_all(project_dir, plugin=None, progress=None, section="pipeline"):
         # An optional dependency that never ran does not block: the user may decline it
         # (`/architect:start` asks, `/architect:pipeline` may skip it) without stamping
         # `skipped`, and a phase that waits on a phase nobody will run waits forever. It
-        # blocks while actually running or after failing — then its outputs are in flux.
+        # blocks while actually running — then its outputs are in flux. After failing it
+        # does not: an optional phase is listed for *ordering* (#213), its consumers read
+        # its output "when present", and a failure that blocked them would cascade one
+        # optional phase's failure through the design, every review and the report. The
+        # orchestrator moves the failed phase's partial outputs aside before a dependent
+        # runs (skills/pipeline/SKILL.md § Error Handling). A required dependency blocks
+        # until it is done, failed or not.
         state["blocked_by"] = [d for d in state["depends_on"]
                                if d in phases and phases[d]["status"] not in done
                                and not (phases[d]["optional"]
-                                        and phases[d]["status"] == "pending")]
+                                        and phases[d]["status"] in ("pending", "failed"))]
         # A stale phase is work to redo, so it is runnable again — but it is not
         # *blocking* its dependents, which already hold outputs and are stale themselves.
         state["runnable"] = ((state["status"] in ("pending", "failed") or state["stale"])

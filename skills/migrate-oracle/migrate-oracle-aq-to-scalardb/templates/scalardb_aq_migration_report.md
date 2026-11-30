@@ -199,7 +199,8 @@ Use `transaction-metadata-decoupling: true` in the import schema to keep origina
 Execute the generated SQL file against the Oracle database:
 
 ```bash
-sqlplus {{SCHEMA_NAME}}/password@//host:port/service @aq_setup.sql
+# export ORACLE_PASSWORD in this shell first; the password is not written into this guide
+sqlplus "{{SCHEMA_NAME}}/$ORACLE_PASSWORD@//host:port/service" @aq_setup.sql
 ```
 
 This creates:

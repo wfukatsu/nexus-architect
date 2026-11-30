@@ -95,7 +95,7 @@ Under `--auto`, steps 1–3 run against the artifacts alone: every harvested rul
 ## ID convention
 
 `RULE-` for rules, `EX-` for examples, both allocated `max + 1` over `work/traceability.json` per
-prefix (@docs/design.md §1.5). Append each as a node: a `RULE-` with `upstream: [FEAT-…]` (plus the
+prefix (@docs/design.md §1.5). Upsert each as a node: a `RULE-` with `upstream: [FEAT-…]` (plus the
 `CON-` / `SCP-` / `ENT-` it derives from), an `EX-` with `upstream: [RULE-…]`. Questions are `OQ-`
 entries in `work/context.md` and are not graph nodes.
 

@@ -43,7 +43,7 @@ text — and is marked `TBD` in Open Questions only if it stays unanswered, neve
 ## ID convention
 
 The North Star gets `NSM-001`; each input metric and guardrail gets its own `NSM-xxx` with an
-Upstream column referencing the `VIS-` element it serves. Append every `NSM-` node to
+Upstream column referencing the `VIS-` element it serves. Upsert every `NSM-` node into
 `work/traceability.json`. Downstream skills (`define-scope`, `design-revenue`, `define-features`,
 `design-positioning`) cite these IDs when tying Impact to a metric.
 

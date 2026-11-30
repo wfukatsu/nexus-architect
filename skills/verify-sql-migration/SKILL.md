@@ -21,12 +21,15 @@ route been shown to return what the source database returns?**
   `golden.json`, and the generated implementation (`appside/Sqm###Query`) compared with it without a database.
 - **Differential tests** — for `plan` and `scalardb_sql` reads, the full original statement on the source database
   and the migrated route on ScalarDB, with the same data, compared as result sets.
-- **Recorded states** — `verification` in the manifest: `verified` / `failed` with method and evidence, `skipped` with
-  the reason; the manifest validator accepts the result.
+- **Recorded states** — `verification` in the manifest: `verified` / `failed` with method, evidence and the
+  `module_sha256` of the generated module the proof ran against, `skipped` with the reason. The method must be one
+  the route can prove, and the manifest validator checks the evidence file (@rules/sql-migration.md §7).
 - **Native JDBC statements are reported, not run.** Nothing in the generated module executes a `native_jdbc`
   statement, and `--fetcher` does not apply to it. It stays `pending` unless the user supplies evidence produced
   against the driver — the application's own test (`method: unit`) or a differential run they made
-  (`method: difftest`) — and the report lists it as unproven otherwise (@rules/sql-migration.md §7).
+  (`method: difftest`) — and the report lists it as unproven otherwise (@rules/sql-migration.md §7). A hand-recorded
+  state carries the same fields as a harness-recorded one, including `module_sha256` from the module's
+  `migration-summary.json`.
 - **Report** — `reports/09_verification/sql-migration/verification-report.md` plus one JSON evidence file per run.
 
 This skill opens database connections, so it runs only when explicitly invoked.

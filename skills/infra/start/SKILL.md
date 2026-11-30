@@ -4,8 +4,8 @@ description: |
   production: fixes the environment and cloud, then routes to design, implement or review.
 argument-hint: '[target] [--env=<env>] [--cloud=<cloud>]'
 allowed-tools:
-  - Bash(${CLAUDE_PLUGIN_ROOT}/tools/update-okf-bundle.sh *)
-  - 'Bash("${CLAUDE_PLUGIN_ROOT}/tools/update-okf-bundle.sh" *)'
+  - Bash(${CLAUDE_PLUGIN_ROOT}/tools/update-okf-bundle.sh status *)
+  - 'Bash("${CLAUDE_PLUGIN_ROOT}/tools/update-okf-bundle.sh" status *)'
 model: sonnet
 ---
 
@@ -139,6 +139,7 @@ These bind the mode skills too.
 8. **No secrets in deliverables.** Never propose putting plaintext secrets in tfvars, values, a
    plan artifact, CI logs or Git.
 9. Write deliverables in the project's `options.output_language`; code identifiers stay English.
+10. **Triage runs no apply, plan, push or bundle refresh.** The only pre-approved command is `update-okf-bundle.sh status`. The write and apply rules are in `/infra:implement` (*Never run by this skill*).
 
 ## Output Location
 

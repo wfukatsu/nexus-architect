@@ -104,7 +104,7 @@ def _load_json(path: Path, label: str, failures: list):
 
 def _gate(project: Path, out: Path):
     failures = []
-    manifest, errors = load_and_validate(str(project))
+    manifest, errors = load_and_validate(str(project), proofs=False)  # proofs are reset below, not refused
     if manifest is None and not errors:
         raise GateFailure(f"no manifest at {MANIFEST_PATH}; run /architect:design-sql-migration first")
     if errors:
@@ -475,6 +475,35 @@ def _app_side_files(package, entry, stmt):
     return files
 
 
+def _module_fingerprint(files):
+    """sha256 over the generated files and the runtime copied into the module. A verification records it, so a
+    proof stays current only while the generator keeps producing this same module (rules/sql-migration.md §7)."""
+    digest = hashlib.sha256()
+    for rel in sorted(files, key=lambda p: p.as_posix()):
+        digest.update(rel.as_posix().encode("utf-8") + b"\0" + files[rel].encode("utf-8") + b"\0")
+    for path in sorted(RUNTIME.rglob("*")):
+        if path.is_file():
+            digest.update(path.relative_to(RUNTIME).as_posix().encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
+def _reset_unproven(project, module_sha256):
+    """A regenerated module invalidates the proofs of the module it replaces: their states go back to pending.
+    Returns the statement IDs reset."""
+    path = project / MANIFEST_PATH
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    reset = []
+    for entry in manifest.get("statements", []):
+        state = entry.get("verification") if isinstance(entry, dict) else None
+        if isinstance(state, dict) and state.get("status") in ("verified", "failed") \
+                and state.get("module_sha256") != module_sha256:
+            entry["verification"] = {"status": "pending"}
+            reset.append(entry.get("id"))
+    if reset:
+        path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return sorted(reset)
+
+
 def generate(project_dir, out_dir, package):
     if not re.fullmatch(r"[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*", package):
         raise GateFailure(f"package {package!r} is not a Java package name")
@@ -532,6 +561,8 @@ def generate(project_dir, out_dir, package):
     files[Path("settings.gradle")] = f"rootProject.name = '{out.name}'\n"
     files[Path(".gitignore")] = "build/\n.gradle/\n"
 
+    module_sha256 = _module_fingerprint(files)
+    reset = _reset_unproven(project, module_sha256)
     manifest_bytes = (project / MANIFEST_PATH).read_bytes()
     routes = {}
     for entry in manifest["statements"]:
@@ -539,6 +570,8 @@ def generate(project_dir, out_dir, package):
     summary = {
         "schema_version": 1,
         "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "module_sha256": module_sha256,
+        "reset_to_pending": reset,
         "package": package,
         "routes": routes,
         "statements": [{"id": e["id"], "route": e["route"], "generated": generated[e["id"]]} for e in manifest["statements"]],
@@ -556,7 +589,8 @@ def generate(project_dir, out_dir, package):
         (out / rel).write_text(content, encoding="utf-8")
     (out / "migration-summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (out / MARKER).write_text(json.dumps({"generator": "implement-sql-migration",
-                                          "manifest_sha256": summary["manifest_sha256"]}) + "\n", encoding="utf-8")
+                                          "manifest_sha256": summary["manifest_sha256"],
+                                          "module_sha256": module_sha256}) + "\n", encoding="utf-8")
     return summary
 
 

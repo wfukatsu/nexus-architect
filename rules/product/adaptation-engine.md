@@ -7,7 +7,7 @@ does not reach.
 
 ## `work/traceability.json` — the edge store
 
-Every skill appends its IDs here as its final step, so the engine only needs to read this one file.
+Every skill upserts its IDs here (@docs/design.md §1.5 rule 5) as its final step, so the engine only needs to read this one file.
 
 ```jsonc
 {
@@ -64,7 +64,8 @@ me) is the reverse of `upstream` and is what propagation follows.
 
 `--type=constraint | market | competitor | tech | regulation` hints where the change enters the
 graph (e.g. `constraint` → `CON-`/`SCP-`; `market`/`competitor` → market-landscape/positioning;
-`regulation` → constraints/NFR). The hint seeds step 2's "directly touched" set. `RULE-` nodes sit
+`regulation` → constraints/NFR). The hint seeds step 2's "directly touched" set; without it the seed is the text match of
+design.md §7.4, and an empty seed stops the run. `RULE-` nodes sit
 downstream of the `FEAT-` / `CON-` / `SCP-` / `ENT-` they derive from and `EX-` downstream of their
 `RULE-`, so a constraint or feature change reaches the example map through the closure and
 `example-map` is re-run for the affected features; an `EX-` that changes without its rule is a

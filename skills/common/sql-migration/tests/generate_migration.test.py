@@ -193,6 +193,44 @@ class GenerateMigrationTests(unittest.TestCase):
         self.assertNotIn("SECRET-LITERAL", json.dumps(summary))
         self.assertEqual(json.loads((self.out / "migration-summary.json").read_text()), summary)
 
+    def test_a_regenerated_module_sends_the_proofs_of_the_module_it_replaces_back_to_pending(self):
+        first = self.generate()
+        self.assertEqual(first["reset_to_pending"], [])
+        self.assertRegex(first["module_sha256"], r"^[0-9a-f]{64}$")
+        marker = json.loads((self.out / ".sql-migration-generated").read_text())
+        self.assertEqual(marker["module_sha256"], first["module_sha256"])
+        evidence = "reports/09_verification/sql-migration/unit.txt"
+        (self.root / evidence).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / evidence).write_text("%s unit tests pass against module %s\n" % (self.ids["get"], first["module_sha256"]))
+
+        def prove(m):
+            e = next(e for e in m["statements"] if e["id"] == self.ids["get"])
+            e["verification"] = {"status": "verified", "method": "unit", "evidence": evidence,
+                                 "module_sha256": first["module_sha256"]}
+        self.rewrite(BASE / "sql-migration-manifest.json", prove)
+        same = self.generate()
+        self.assertEqual(same["module_sha256"], first["module_sha256"])
+        self.assertEqual(same["reset_to_pending"], [])  # the same module: the proof stays
+
+        self.rewrite(Path("work/version-decisions.json"), lambda d: d["entries"][0].update(chosen="3.19.2"))
+        changed = self.generate()
+        self.assertNotEqual(changed["module_sha256"], first["module_sha256"])
+        self.assertEqual(changed["reset_to_pending"], [self.ids["get"]])
+        manifest = json.loads((self.root / BASE / "sql-migration-manifest.json").read_text())
+        state = next(e for e in manifest["statements"] if e["id"] == self.ids["get"])["verification"]
+        self.assertEqual(state, {"status": "pending"})
+
+    def test_a_proof_from_before_fingerprints_does_not_block_regeneration_and_is_reset(self):
+        def legacy(m):
+            e = next(e for e in m["statements"] if e["id"] == self.ids["get"])
+            e["verification"] = {"status": "verified", "method": "unit", "evidence": "gone/unit.txt"}
+        self.rewrite(BASE / "sql-migration-manifest.json", legacy)
+        summary = self.generate()
+        self.assertEqual(summary["reset_to_pending"], [self.ids["get"]])
+        manifest = json.loads((self.root / BASE / "sql-migration-manifest.json").read_text())
+        state = next(e for e in manifest["statements"] if e["id"] == self.ids["get"])["verification"]
+        self.assertEqual(state, {"status": "pending"})
+
     def keep_native(self, sid, *, versions=True):
         """Route one statement native_jdbc on PostgreSQL and, unless told otherwise, resolve the driver versions."""
         def mutate(m):

@@ -11,7 +11,8 @@ import sys
 import argparse
 from pathlib import Path
 from datetime import datetime
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
+import re
 
 
 # ============================================================================
@@ -76,6 +77,31 @@ def find_project_root():
     return project_root
 
 
+def resolve_password(env_path, prefix):
+    """Resolve the database password through an environment reference, never a literal value.
+
+    {prefix}_PASSWORD_ENV names the environment variable that holds the password. Without that
+    key the variable {prefix}_PASSWORD is read, and when it is unset the password is empty. An
+    empty {prefix}_PASSWORD_ENV means no password. A literal {prefix}_PASSWORD line in the config
+    file is refused; its value is neither read into the configuration nor printed.
+    """
+    if env_path and f"{prefix}_PASSWORD" in dotenv_values(env_path):
+        raise SystemExit(
+            f"{env_path} holds a literal {prefix}_PASSWORD. Remove that line and set "
+            f"{prefix}_PASSWORD_ENV to the name of an environment variable that holds the password."
+        )
+    ref = os.getenv(f"{prefix}_PASSWORD_ENV")
+    if ref == "":
+        return ""
+    if ref is None:
+        return os.environ.get(f"{prefix}_PASSWORD", "")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", ref):
+        raise SystemExit(f"{prefix}_PASSWORD_ENV must name an environment variable")
+    if ref not in os.environ:
+        raise SystemExit(f"environment variable {ref} (named by {prefix}_PASSWORD_ENV) is not set")
+    return os.environ[ref]
+
+
 def load_config(config_path=None):
     """
     Load configuration from .env file.
@@ -104,7 +130,7 @@ def load_config(config_path=None):
         "port": os.getenv("POSTGRES_PORT", "5432"),
         "database": os.getenv("POSTGRES_DATABASE", "postgres"),
         "user": os.getenv("POSTGRES_USER", "postgres"),
-        "password": os.getenv("POSTGRES_PASSWORD", ""),
+        "password": resolve_password(env_path, "POSTGRES"),
         "schema": os.getenv("POSTGRES_SCHEMA", "public"),
         "output_dir": os.getenv("OUTPUT_DIR", default_output),
         "report_filename": os.getenv("POSTGRES_REPORT_FILENAME", os.getenv("REPORT_FILENAME", "postgresql_schema_report.md")),

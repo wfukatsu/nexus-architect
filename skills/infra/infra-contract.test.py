@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Contracts the /infra:* skills state in prose and nothing else enforces.
 
-Four of them, each written because the prose can drift away from the thing it describes:
+Five of them, each written because the prose can drift away from the thing it describes:
 
 1. The bundle resolution order in rules/okf-k8s-tf-bundle.md is what
    tools/update-okf-bundle.sh actually implements, and its update path collects the public
@@ -16,6 +16,10 @@ Four of them, each written because the prose can drift away from the thing it de
    current. The dates move with the weekly refresh, so the rule itself must not pin them.
 4. Each skill's declared model matches the Model Policy table in the router, and each template
    the skills name exists and carries the frontmatter block the output-conventions rule requires.
+5. Write safety. `/infra:implement` writes into a real infrastructure repository, so it confirms the
+   target before writing and never runs apply, destroy, a plan against real state, or a push.
+   `/infra:start` pre-approves only `update-okf-bundle.sh status`, never the `update` path that
+   reaches the network.
 
 Usage: python3 skills/infra/infra-contract.test.py     (exit 1 on failure)
 """
@@ -205,6 +209,40 @@ for tpl in sorted(named):
         # has to hand the writer a frontmatter block, not just a heading.
         check("templates/infra/%s carries a schema_version frontmatter block" % tpl,
               "schema_version: 1" in text and "```yaml" in text)
+
+print("The write-safety rules of /infra:implement and the pre-approval of /infra:start hold")
+
+IMPLEMENT = read("skills", "infra", "implement", "SKILL.md")
+FRONT = ROUTER.split("---", 2)[1]
+check("start pre-approves the status command of the bundle script",
+      "update-okf-bundle.sh status *" in FRONT, FRONT[:200])
+subcommands = re.findall(r"update-okf-bundle\.sh\"? (\S+)", FRONT)
+check("every pre-approved bundle-script command is status (no update, no ensure)",
+      subcommands == ["status", "status"], subcommands)
+check("start pre-approves no wildcard over the bundle script",
+      "update-okf-bundle.sh *" not in FRONT)
+
+step0 = IMPLEMENT.split("## Step 0 — Confirm the target and the environment", 1)
+check("implement confirms the target before writing (Step 0 names repository, environment and cloud)",
+      len(step0) == 2 and all(word in step0[1].split("## Never run by this skill", 1)[0]
+                               for word in ("repository", "--env", "--cloud")))
+check("implement's --auto stops and records unasked rather than guessing",
+      "must be given as arguments" in IMPLEMENT and "`unasked`" in IMPLEMENT)
+never = IMPLEMENT.split("## Never run by this skill", 1)
+check("implement has a never-run section", len(never) == 2)
+never_text = never[1].split("\n## ", 1)[0] if len(never) == 2 else ""
+for item in ("terraform apply", "terraform destroy", "terraform plan", "kubectl apply", "helm install",
+             "helm upgrade", "git push", "argocd app sync", "update-okf-bundle.sh update"):
+    check("the never-run list names %s" % item, item in never_text)
+check("the never-run section keeps state locks against staging and production behind an explicit request",
+      "staging or production" in never_text and "asks for that run" in never_text,
+      "the lock rule for staging and production is missing")
+check("implement's verification runs no terraform plan",
+      not re.search(r"^terraform plan", IMPLEMENT, re.M))
+check("implement's verification runs no mutating kubectl command",
+      not re.search(r"^kubectl (apply|delete|patch|replace)", IMPLEMENT, re.M))
+check("implement's verification runs no helm release command",
+      not re.search(r"^helm (install|upgrade|uninstall|rollback)", IMPLEMENT, re.M))
 
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))

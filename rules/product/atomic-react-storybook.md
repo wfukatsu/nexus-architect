@@ -89,7 +89,7 @@ inferred level and flag it `TBD` with an Open Question — do not silently inven
 
 ## ID convention & traceability
 
-- `COMP-` for a React component, `PAGE-` for a page. Append to `work/traceability.json` with Upstream
+- `COMP-` for a React component, `PAGE-` for a page. Upsert into `work/traceability.json` with Upstream
   references: components → `CMP-`/`TOK-`; pages → `STORY-`/screen, plus `next`/`prev` route edges.
 - Record the full `CMP-`/screen → atomic-level → file-path mapping table and every `TBD` in
   `work/context.md`.

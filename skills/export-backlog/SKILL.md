@@ -166,7 +166,8 @@ plain labels on GitHub, seeded here at `todo` and advanced by the implement skil
 (GitHub: `status:todo` …). Create the labels once if they do not exist.
 
 ### Step 3 — Write the review-first plan (immediate output)
-Write two files under `reports/backlog/` **before creating anything remotely**:
+Write two files under `reports/backlog/` **before creating anything remotely** (on `--dry-run`, neither
+is written — the plan is shown in the conversation; the manifest is written through `shared-update`):
 - `reports/backlog/backlog-plan.md` — human-readable, in the output language, with the full tree,
   each node's What/Why/KR/How and acceptance criteria, and a Mermaid diagram of the hierarchy.
   Include the required YAML frontmatter (`title`, `schema_version: 1`, `phase`, `skill:
@@ -186,9 +187,11 @@ Write two files under `reports/backlog/` **before creating anything remotely**:
 ### Step 4 — Confirmation gate (required — do not skip)
 Creating remote work items is outward-facing and hard to reverse. Present a concise summary
 (counts per level, target project, whether native Epics or the label fallback will be used) and
-**ask for explicit approval** via AskUserQuestion before any create call. On `--dry-run`, stop
-here after writing the plan and report what *would* be created. Never create items the user has
-not approved.
+**ask for explicit approval** via AskUserQuestion before any create **or update** call — `--update`
+included: the summary states how many existing Issues and Epics would have their title, body or labels
+rewritten, and which of them. No flag skips this gate. On `--dry-run`, write nothing (not the plan, not
+the manifest): show the plan and the summary in the conversation and report what *would* be created or
+updated. Never create or update items the user has not approved.
 
 ### Step 5 — Create the hierarchy (idempotent)
 Process the manifest top-down (Epics → Sub-Epics → Issues). For each node, if
@@ -200,7 +203,8 @@ with an `F`-suffixed `local_id` or an `origin` field belong to `/architect:captu
 preserve them verbatim in the manifest and never re-synthesize, renumber, or `--update` them from
 reports. Write
 `remote: { id, iid, url, created_at }` back into `backlog-manifest.json` immediately after each
-successful create so an interrupted run resumes cleanly.
+successful create so an interrupted run resumes cleanly — through `shared-hash` / `shared-update`
+(@skills/common/backlog-claims.md § Shared files), never a plain edit.
 
 **GitLab**
 - Native path (Epics available):

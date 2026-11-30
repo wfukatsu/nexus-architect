@@ -37,7 +37,7 @@
 
 | Option | Values | Meaning |
 |--------|--------|---------|
-| `scalardb_enabled` | `true` \| `false` | Whether the ScalarDB-specific phases run |
+| `scalardb_enabled` | `true` \| `false` | Whether the ScalarDB-specific phases run. Written by the orchestrator before the first conditional phase starts (`/architect:pipeline` § ScalarDB Option, `/architect:start` § ScalarDB Usage Decision); the dashboard reads an absent value as `true` |
 | `workflow_type` | `legacy` \| `greenfield` | Which entry path the project took |
 | `output_language` | `en` \| `ja` | Language of generated report content |
 | `confirm_versions` | `true` \| `false` | Project default for confirming resolved dependency versions with the user before pinning them (see @rules/dependency-versions.md). Absent → interactive runs ask, `--auto` runs adopt. Overridden per run by `--confirm-versions` / `--no-confirm-versions`. |
@@ -133,7 +133,7 @@ orchestrator:
 ## Resume Behavior
 
 - `--resume-from=phase-N`: Execute phases from phase-N onward where status != completed
-- `--rerun-from=phase-N`: Reset all phases from phase-N onward to pending and re-execute
+- `--rerun-from=phase-N`: Reset all phases from phase-N onward to pending and re-execute. Each reset phase's declared outputs move to `work/superseded/<UTC stamp>/<phase>/` when it is stamped `in_progress`, so completion (outputs exist) is judged on this run's files (`/architect:pipeline` § Command-Line Options)
 - Natural resume: Completed phases are automatically skipped (idempotent) — subject to the
   ambiguous-name confirmation above
 - A phase found `awaiting_approval` is neither skipped nor rerun: an interactive orchestrator
@@ -182,7 +182,7 @@ happened and who did it. Writer: `tools/lib/audit_log.py` (library and command l
 | Event | Written by | When |
 |-------|------------|------|
 | `PHASE_STARTED` / `PHASE_COMPLETED` / `PHASE_FAILED` / `PHASE_SKIPPED` / `PHASE_AWAITING_APPROVAL` / `PHASE_REVISING` | `hooks/record_token_usage.py` under Claude Code (`source: hook`); on a runtime without hooks (Codex, Omnigent) the orchestrator itself, right after each registry stamp, with the command below (`source: skill`) — the hook reads a Claude Code payload from stdin and does nothing when run by hand | A phase's `status` changed to that value since the hook last fired (its first firing on a project baselines and emits nothing). `ts` is the registry's stamp for that status — `started_at`, `completed_at`, or `updated_at` for the human-gate statuses — not the hook's clock, which dates an event only when the entry carries no stamp; a phase that went from `pending` past `in_progress` between two firings gets its `PHASE_STARTED` reconstructed from `started_at` |
-| `GATE_APPROVED` / `GATE_REJECTED` / `GATE_SKIPPED` | `deliver-backlog` (stage c), `merge-issue` (Step 2), `capture-followup` (Step 3), `/product:validate-assumptions` (the go / no-go) | The user approved or rejected at the gate; `GATE_SKIPPED` when `--yes-merge` / `--auto` pre-authorised it, with the flag in `detail` |
+| `GATE_APPROVED` / `GATE_REJECTED` / `GATE_SKIPPED` | `deliver-backlog` (stage c), `merge-issue` (Step 2), `capture-followup` (Step 3), `/product:validate-assumptions` (the go / no-go) | The user approved or rejected at the gate; `GATE_SKIPPED` when the flag that names that action (`--yes-pr`, `--yes-merge`, `--yes-issues`; `--auto` for a plan confirmation) pre-authorised it, with the flag in `detail` |
 | `QUESTION_ASKED` / `QUESTION_ANSWERED` / `QUESTION_DEFERRED` | Every skill that asks, per `rules/open-questions.md` §6; `tools/lib/workshop_sheet.py` (`render` → `QUESTION_ASKED` naming the sheet, `collect` → `QUESTION_ANSWERED` with the signer as actor, §9) | A question was put to the user (`ref` = its `OQ-`), answered, or left `deferred` / `unasked` / `external` |
 | `ADR_RECORDED` | The five skills that write ADRs (`redesign`, `design-microservices`, `design-scalardb`, `design-data-layer`, `design-api`), per `rules/architecture-decision-records.md` §4 | A record was appended (`ref` = its `ADR-`) |
 | `VERDICT_RECORDED` | `review-synthesizer` (`detail` = `PASS` / `CONDITIONAL_PASS` / `FAIL`), `/product:validate-assumptions` (`detail` = `go` / `no-go`) | A verdict was written: the design quality gate, or the validation gate |
@@ -208,4 +208,4 @@ Reset semantics follow the same additive rule: `--rerun-from` resets only the ph
 2. Update status to in_progress before each skill execution
 3. Record outputs and summary upon completion, then update to completed
 4. Record details in errors upon failure and update to failed
-5. Automatically skip downstream phases when a dependency has failed
+5. Automatically skip downstream phases when a required dependency has failed; a failed `optional: true` dependency does not cascade (its dependents run without its output)

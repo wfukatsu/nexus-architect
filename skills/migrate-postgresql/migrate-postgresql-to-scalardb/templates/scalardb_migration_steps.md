@@ -880,7 +880,7 @@ scalar.db.sql.cluster_mode.contact_points=indirect:localhost
 **Before (PostgreSQL JDBC):**
 ```java
 String url = "jdbc:postgresql://{{POSTGRES_HOST}}:{{POSTGRES_PORT}}/{{POSTGRES_DATABASE}}";
-Connection conn = DriverManager.getConnection(url, "{{USER}}", "{{PASSWORD}}");
+Connection conn = DriverManager.getConnection(url, "{{USER}}", System.getenv("POSTGRES_PASSWORD"));
 conn.setAutoCommit(true);  // PostgreSQL default
 ```
 

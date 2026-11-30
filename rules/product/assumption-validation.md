@@ -37,17 +37,37 @@ a validation.
 `LTV:CAC ≥ 3` validates the spreadsheet, not the market. Pull `TBD-assumption` price/CAC values
 from vision/scope/revenue and validate them with pre-sale or Van Westendorp, not by computing.
 
-## Go / No-Go verdict
+## Status and Go / No-Go verdict
 
-- **No-Go** — any collapse-critical assumption is both untested and lacks a defined test+threshold.
-- **Go** — otherwise; list still-open assumptions for tracking.
+Each top assumption (`ASM-`) carries one status in `validation-plan.md`:
 
-Write the verdict and `open_assumptions` to `work/pipeline-progress.json` → `gates`. Re-run as
-evidence arrives — the gate is meant to be revisited.
+| Status | Meaning |
+|--------|---------|
+| `untested` | no test has started (its test and threshold may already be defined) |
+| `testing` | the test is running; no result yet |
+| `passed` | the result meets the pre-committed threshold |
+| `killed` | the result breaches the pre-committed kill threshold |
+
+Collapse-critical means a top assumption that Step 4 gives a test and a threshold to. The verdict
+is recomputed on every run:
+
+- **`no-go`** — any collapse-critical assumption is `killed`, or is `untested` or `testing` without
+  a defined test or threshold.
+- **`go`** — otherwise. Assumptions still `untested` or `testing` are listed in `open_assumptions`.
+- **`pending`** — no evaluation has completed: the value `init-output` writes, and the state of a
+  run stopped at `--workshop`. `pending` is never read as `go`.
+
+The verdict is written to `work/pipeline-progress.json` as `gates.validate-assumptions.verdict`,
+with `open_assumptions` beside it. A `go` is never carried forward over an assumption that has
+since been `killed`.
+
+Under `--auto`, a `no-go` is recorded as an Open Question with status `unasked`
+(@rules/open-questions.md §5). Its question is whether to revise the Phase-1 artifacts or stop,
+its owner is the business sponsor (@docs/decision-roles.md), and the run halts at `start`.
 
 ## ID convention
 
-Assumptions → `ASM-`, with an Upstream column (`VIS-`/`SCP-`/`NSM-`/revenue). Append all nodes to
+Assumptions → `ASM-`, with an Upstream column (`VIS-`/`SCP-`/`NSM-`/revenue). Upsert all nodes into
 `work/traceability.json` so `adapt-change` can re-open the gate on change.
 
 ## Sources

@@ -40,7 +40,7 @@ Mark where the emotion curve dips at a MoT — these are the highest-leverage fi
 
 ## ID convention
 
-Each journey (per persona) and each notable opportunity gets a `JNY-xxx` id; append to
+Each journey (per persona) and each notable opportunity gets a `JNY-xxx` id; upsert into
 `work/traceability.json` with Upstream `PER-`/`JOB-` references. Opportunities feed
 `design-positioning` (touchpoints) and later `define-features`.
 

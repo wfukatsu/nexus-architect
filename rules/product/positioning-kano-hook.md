@@ -71,7 +71,7 @@ intended message. This connects positioning to where and when it is actually del
 
 ## ID convention
 
-Positioning claims and chosen PoDs get `POS-xxx`; append to `work/traceability.json` with Upstream
+Positioning claims and chosen PoDs get `POS-xxx`; upsert into `work/traceability.json` with Upstream
 `VIS-`/`NSM-` references. Competitive facts in `market-landscape.md` cite sources inline.
 
 ## Sources

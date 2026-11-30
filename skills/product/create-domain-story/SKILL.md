@@ -102,7 +102,7 @@ If personas are absent, do not silently degrade to a generic flow — tell the u
    Moments of Truth).
 7. **Interactive mode only** — present the draft for confirmation before writing; in `--auto`, write
    directly.
-8. **Append traceability** — add `STORY-` nodes to `work/traceability.json` with Upstream references
+8. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `STORY-` nodes to `work/traceability.json` with Upstream references
    to the `PER-`, `JOB-`, and `JNY-` (and `CTX-` when scoped) it derives from.
 9. **Record** — write the file(s); append decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md).

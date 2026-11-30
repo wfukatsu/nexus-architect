@@ -39,7 +39,8 @@
 
 **フェーズ A: 対話型設定（メインコンテキスト）**
 - 設定ファイル（`.claude/configuration/databases.env`）を検出または作成
-- 接続情報を確認: ホスト、ポート、データベース/サービス、ユーザー名、パスワード
+- 接続情報を確認: ホスト、ポート、データベース/サービス、ユーザー名
+- パスワードを保持する環境変数の名前を確認（パスワードそのものはチャットにも設定ファイルにも書かない）
 - スキーマ名、出力ディレクトリ、オプションを確認
 - 出力ディレクトリを作成
 
@@ -222,7 +223,7 @@
 
 ## 設定
 
-すべてのデータベース接続は `.claude/configuration/databases.env` に保存されます。マイグレーションスキルは対話型プロンプトを通じてこのファイルを自動的に作成・管理します。
+すべてのデータベース接続は `.claude/configuration/databases.env` に保存されます。マイグレーションスキルは対話型プロンプトを通じてこのファイルを自動的に作成・管理します。ファイルにパスワードは含まれません。各 `*_PASSWORD_ENV` キーはパスワードを保持する環境変数の名前を指定し、その変数は Claude Code を起動するシェルで export します。古いファイルの `*_PASSWORD=` 行はマイグレーションスキルが削除し、その行が残っている間は抽出スクリプトが実行を拒否します。このディレクトリは Git の管理対象から外してください。
 
 ```properties
 # Shared
@@ -234,7 +235,7 @@ ORACLE_HOST=localhost
 ORACLE_PORT=1521
 ORACLE_SERVICE=ORCL
 ORACLE_USER=scott
-ORACLE_PASSWORD=tiger
+ORACLE_PASSWORD_ENV=ORACLE_PASSWORD
 ORACLE_SCHEMA=SCOTT
 
 # MySQL
@@ -242,14 +243,14 @@ MYSQL_HOST=localhost
 MYSQL_PORT=3306
 MYSQL_DATABASE=myapp
 MYSQL_USER=root
-MYSQL_PASSWORD=mysql
+MYSQL_PASSWORD_ENV=MYSQL_PASSWORD
 
 # PostgreSQL
 POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
 POSTGRES_DATABASE=myapp
 POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
+POSTGRES_PASSWORD_ENV=POSTGRES_PASSWORD
 POSTGRES_SCHEMA=public
 ```
 

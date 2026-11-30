@@ -122,6 +122,10 @@ Terraform / Argo CD / CI / 手動 のうち2者以上が1つのリソースを�
 設計 → **ユーザー確認** → 実装 の順です。「設計して実装して」という複合依頼は意図的に
 分割され、設計の合意なしに実装へ進みません。
 
+`/infra:implement` は何かを書く前に、対象リポジトリ・書き込み先・環境・クラウドを確認します。`--auto` では
+これらを引数で指定しなければ実行を止めます。`apply`・`destroy`・実状態に対する `plan`・Helm のリリース操作・
+Argo CD の sync・`git push` は実行しません。変更は作業ツリーに残し、適用は開発者のレビューと CI が行います。
+
 成果物は `work/pipeline-progress.json` があれば `reports/08_infrastructure/` に、
 なければ対象リポジトリの `docs/infra/` に保存されます。
 

@@ -137,10 +137,12 @@ def main():
               wt3["worktree"].endswith("issue-42") and wt3["branch"] == "feat/issue-42")
         with open(os.path.join(wt3["worktree"], "scratch.txt"), "w") as fh:
             fh.write("x\n")
-        C.claim(repo, "#42", by="Erin", worktree=wt3["worktree"])
+        check("a worktree on an unheld item claims it for the creator, in the same step",
+              C.listing(repo)[-1]["item"] == "#42" and C.listing(repo)[-1]["claimed_by"] == "Alice Dev"
+              and C.listing(repo)[-1]["worktree"] == wt3["worktree"] and wt3["claimed"] is True)
         check("force=true discards uncommitted work on request",
               C.worktree_remove(repo, "#42", force=True)["removed"] and not os.path.exists(wt3["worktree"]))
-        C.release(repo, "#42", by="Erin", reason="done")
+        C.release(repo, "#42", by="Alice Dev", reason="done")
         try:
             C.worktree_add(os.path.join(root, "notrepo"), "I1")
             check("a non-repository is an error", False)
@@ -191,6 +193,79 @@ def main():
         r = cli(repo, "claim", "I9.9")
         check("the refusal exits 2 and names by=", r.returncode == 2 and "by=" in r.stderr, r.stderr)
         check("by= still works without a configured name", cli(repo, "claim", "I9.9", "by=Zed").returncode == 0)
+        git(repo, "config", "user.name", "Alice Dev")
+
+        print("tracker verification, release, staleness")
+        r = cli(repo, "release", "NOPE", "by=Alice Dev")
+        check("release with no active claim exits 4 with the reason, not the usage code 2",
+              r.returncode == 4 and "nothing to release" in r.stderr, (r.returncode, r.stderr))
+        check("verify on an unheld tracker issue is ok", C.verify(repo, "V1", "Alice Dev", "none")["ok"] is True)
+        C.claim(repo, "V1", by="Alice Dev")
+        check("verify names another tracker login as the holder: not ok",
+              C.verify(repo, "V1", "Alice Dev", "Bob Dev")["ok"] is False)
+        r = cli(repo, "verify", "V1", "by=Alice Dev", "tracker=Bob Dev")
+        check("verify exits 3 and names the tracker holder", r.returncode == 3 and "held on the tracker by Bob Dev" in r.stderr,
+              (r.returncode, r.stderr))
+        r = cli(repo, "verify", "V1", "by=Alice Dev", "tracker=Alice Dev")
+        check("verify exits 0 when the tracker names this login", r.returncode == 0
+              and json.loads(r.stdout)["ok"] is True and json.loads(r.stdout)["local_holder"] == "Alice Dev", r.stderr)
+        check("verify without tracker= is a usage error", cli(repo, "verify", "V1", "by=Alice Dev").returncode == 2)
+        C.claim(repo, "S1", by="Alice Dev")
+        C.claim(repo, "S2", by="Alice Dev")
+        with open(C.claims_path(repo)) as fh:
+            data = json.load(fh)
+        old_stamp = "2000-01-01T00:00:00+00:00"
+        for c in data["claims"]:
+            if c["item"] == "S1":
+                c["updated_at"] = old_stamp
+        with open(C.claims_path(repo), "w") as fh:
+            json.dump(data, fh)
+        r = cli(repo, "stale", "days=7", "format=json")
+        stale_items = [c["item"] for c in json.loads(r.stdout)] if r.returncode == 0 and r.stdout.strip() else None
+        check("stale lists only the claims not refreshed for the window (S1, not the fresh S2)",
+              r.returncode == 0 and stale_items == ["S1"], (r.returncode, r.stdout, r.stderr))
+        check("nothing expires: a stale claim stays active", any(c["item"] == "S1" for c in C.listing(repo)))
+
+        print("worktree race and shared files")
+        race = os.path.join(root, "race")
+        procs = [subprocess.Popen([sys.executable, os.path.join(HERE, "backlog_claims.py"), repo, "worktree", "add",
+                                   "W1", "root=" + race, "by=Racer%s" % who],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                 for who in ("A", "B")]
+        codes = sorted(p.wait() for p in procs)
+        check("two people adding a worktree for the same unheld item: one wins, the other is refused as held (exit 3)",
+              codes == [0, 3] and len([c for c in C.listing(repo) if c["item"] == "W1"]) == 1, codes)
+        shared = os.path.join("reports", "backlog", "decisions.md")
+        check("a shared file that does not exist hashes as absent", C.shared_hash(repo, shared) == "absent")
+        content = os.path.join(root, "content.md")
+        with open(content, "w") as fh:
+            fh.write("first\n")
+        C.shared_update(repo, shared, "first\n", "replace", expect="absent")
+        check("shared-update writes when the digest it read still holds",
+              C.shared_hash(repo, shared) != "absent")
+        r = cli(repo, "shared-update", shared, content, "expect=absent")
+        check("a stale digest is refused with exit 3, so the caller re-reads", r.returncode == 3, (r.returncode, r.stderr))
+        procs = []
+        for i in range(8):
+            with open(os.path.join(root, "line%d.md" % i), "w") as fh:
+                fh.write("line-%d\n" % i)
+            procs.append(subprocess.Popen([sys.executable, os.path.join(HERE, "backlog_claims.py"), repo,
+                                           "shared-update", shared, os.path.join(root, "line%d.md" % i),
+                                           "mode=append"], stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+        codes = [p.wait() for p in procs]
+        with open(os.path.join(repo, shared)) as fh:
+            lines = fh.read().splitlines()
+        check("eight concurrent appends to one shared file all land, none interleaved",
+              codes == [0] * 8 and sorted(l for l in lines if l.startswith("line-")) == sorted("line-%d" % i for i in range(8))
+              and "first" in lines, (codes, lines))
+        check("the shared lock file is held for shared writes",
+              os.path.exists(os.path.join(repo, "reports", "backlog", "shared-files.lock")))
+        check("a shared path outside reports/backlog is refused",
+              cli(repo, "shared-hash", "../escape.md").returncode == 2
+              and cli(repo, "shared-hash", os.path.join("reports", "other", "x.md")).returncode == 2)
+        r = cli(repo, "fold")
+        check("an unknown verb is a usage error that names the verbs", r.returncode == 2
+              and "shared-update" in r.stderr and "verify" in r.stderr, r.stderr)
         git(repo, "config", "user.name", "Alice Dev")
     finally:
         shutil.rmtree(root, ignore_errors=True)

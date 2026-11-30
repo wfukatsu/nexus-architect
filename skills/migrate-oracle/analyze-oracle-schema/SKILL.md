@@ -86,7 +86,7 @@ ORACLE_HOST=your_host
 ORACLE_PORT=1521
 ORACLE_SERVICE=your_service
 ORACLE_USER=your_user
-ORACLE_PASSWORD=your_password
+ORACLE_PASSWORD_ENV=ORACLE_PASSWORD  # name of the environment variable that holds the password; the password itself is never written here
 ORACLE_SCHEMA=YOUR_SCHEMA  # Optional, defaults to connected user
 
 # Output directory (ABSOLUTE PATH - shared with migration skill)

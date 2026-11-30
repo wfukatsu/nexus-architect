@@ -54,7 +54,7 @@ Produce one deliverable:
 3. **Set SLOs** — targets aligned to customer expectation, tiered by criticality.
 4. **State SLAs** — external promise with a buffer below the SLO.
 5. **Error budgets** — compute `1 − SLO`; state the policy.
-6. **Append traceability** — add `SLA-`/`SLO-` nodes to `work/traceability.json` with Upstream
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `SLA-`/`SLO-` nodes to `work/traceability.json` with Upstream
    `FEAT-`/`POS-` references.
 7. **Record** — write the file; append decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md).

@@ -123,7 +123,7 @@ they are understood as *by-design*, not accidental omissions:
 
 ### 1.5 Cross-Plugin Traceability Write-Back
 
-The single trace graph is preserved by having `define-requirements` **append its nodes
+The single trace graph is preserved by having `define-requirements` **upsert its nodes
 to the same `work/traceability.json`** that product wrote, using the existing node shape
 (no schema change — the node is already generic):
 
@@ -135,9 +135,9 @@ to the same `work/traceability.json`** that product wrote, using the existing no
 
 Rules:
 
-1. **Locate or create.** If `work/traceability.json` exists (product ran), append to it.
+1. **Locate or create.** If `work/traceability.json` exists (product ran), upsert into it.
    If it is absent (pure-architect path), create it as `{ "schema_version": 1, "nodes": [] }`
-   first, then append. Never start a second graph file.
+   first, then upsert. Never start a second graph file.
 2. **`FR-` nodes** — one per functional requirement, `type: "requirement"`,
    `upstream: ["FEAT-…"]` for every product feature it derives from (empty `upstream`
    only when the FR was elicited fresh, i.e. has no product origin). On the legacy path an FR derived
@@ -157,6 +157,13 @@ Rules:
 4. **Physical-only nodes** (transaction-consistency classes, DB-inventory entries,
    actor/role/permission — the §1.4 gaps) have **no product upstream**; record them with
    empty `upstream` so the graph shows them as architect-originated.
+5. **Upsert, never duplicate.** Before a skill writes a node, it looks the entity up in the graph:
+   a node with the same `skill` and the same `title` is that entity on a rerun. The skill reuses
+   that node's `id`, updates its `title`, `source_file` and `upstream` in place, and mints a new ID
+   (rule 4) only when nothing matches. No write adds a second node whose `id` is already in the
+   graph, whichever plugin wrote the first. A node the rerun no longer produces stays in the graph;
+   `/product:review` lists it as stale (its `source_file` no longer carries its id), and no skill deletes it. Every product skill's
+   traceability step and both `define-requirements` write-back follow this rule.
 
 **Verification (this is what makes the contract more than prose).** The product
 `review` (traceability lens) and architect `review-consistency` check the joined graph
@@ -179,7 +186,7 @@ touch a skill the change does not reach. The operational reference (change-type 
 
 ### 7.1 The Edge Store
 
-`work/traceability.json` is the single source of dependency edges. Every skill appends its IDs as
+`work/traceability.json` is the single source of dependency edges. Every skill upserts its IDs as
 its final step (§1.5 extends this across the product→architect boundary), so the engine reads one
 file. The node shape is in §1.5; the key field is `upstream`:
 
@@ -199,6 +206,10 @@ me) is the reverse of `upstream`, and that is the direction propagation follows.
 2. **Candidate blast radius (deterministic)** — find the nodes the change directly touches (seeded
    by the `--type` hint, §7.4), then compute their **downstream transitive closure** by walking
    `upstream` edges in reverse. Pure graph work — no judgment yet; it only proposes candidates.
+   Each node is expanded at most once (a visited set), so the walk terminates on any graph, cycles
+   included, and needs no depth limit. The walk passes through architect-owned nodes so that a
+   product node reached only through one stays a candidate; §7.5 governs what happens to the
+   architect nodes themselves (reported, never re-run).
 3. **Judgment pass (opus)** — examine each candidate and decide whether its upstream reference
    *still holds* despite the change, **expanding or shrinking** the set. The graph proposes; the
    judgment pass decides. Record "change → impacted ID → re-evaluate? + reason" in
@@ -209,7 +220,8 @@ me) is the reverse of `upstream`, and that is the direction propagation follows.
    artifacts as input, and update the corresponding edges in `traceability.json`.
 6. **Coherence check** — run `/product:review` (consistency + traceability lenses) to catch
    contradictions introduced by the re-propagation. When the change reaches the architect boundary,
-   the §1.5 cross-plugin check applies too.
+   the §1.5 cross-plugin check applies too. It runs once per invocation: a finding that needs
+   another change is reported for the user to re-invoke `adapt-change`, never iterated here.
 7. **Report the architect-side impact** — see §7.5. The engine stops at the plugin boundary.
 
 ### 7.3 Principles
@@ -234,6 +246,11 @@ graph, seeding step 2's "directly touched" set:
 | `market` / `competitor` | `MKT-` (market-landscape findings) / `POS-` (positioning) |
 | `tech` | `TECH-` / `ARCH-` (tech-fitness, architecture) |
 | `regulation` | constraints / `NFR-` |
+
+Without `--type`, the seed is every node whose `id` or `title` appears in the `--change` text
+(case-insensitive, whole token). An empty seed stops the run and asks for `--type`; it is never
+reported as an empty blast radius. "The change does not cross the boundary" is written only when
+a seed was found and the closure reached no architect-owned node.
 
 `RULE-` (upstream: `FEAT-` / `CON-` / `SCP-` / `ENT-`) and `EX-` (upstream: `RULE-`) are reached
 through the closure from any of these entries; the re-run is `/product:example-map --feature=…` for

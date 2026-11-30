@@ -2,7 +2,7 @@
 description: |
   Review an Issue's implementation for whole-Epic consistency, fix blockers until they clear, then
   open the linked PR/MR.
-argument-hint: '[item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--lang=en|ja]'
+argument-hint: '[item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--lang=en|ja]'
 model: opus
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--lang=en|ja]`
+**Usage:** `/architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--lang=en|ja]`
 
 ## Desired Outcome
 
@@ -49,8 +49,11 @@ tracked repository). It never edits nexus-architect itself.
 - **Convergence** — Stop the fix loop on zero blockers, on reaching `--max-fix-rounds` (default 3),
   or on no-progress (same blocker signature persists across two rounds, or the set oscillates).
   Never loop unbounded.
-- **Outward-facing actions** — Opening a PR/MR and writing tracker comments are outward-facing;
-  gate them on confirmation unless `--auto`, and skip them entirely on `--dry-run`.
+- **Outward-facing actions** — Pushing the branch, opening the PR/MR, and the Issue comment and
+  status change that announce it form one gated action: a confirmation names all of them, and only
+  `--yes-pr` (typed) skips it. `--auto` does not. The non-convergence note is the stage's own outcome
+  and is written before the question. `--dry-run` writes nothing anywhere (no review file, no
+  knowledge base, no push, no PR/MR, no comment).
 
 ## Prerequisites
 
@@ -119,14 +122,17 @@ however clean the prose review looks. This is the check that catches what readin
 is plausible and does not do what the design said (@rules/ai-code-quality-gate.md).
 
 A CONDITIONAL verdict is carried into the review as `[S]` findings plus the recorded acceptance
-decision, so the human approving the PR/MR sees what was accepted rather than only what passed.
+decision, so the human approving the PR/MR sees what was accepted rather than only what passed. The
+roll-up that produces the verdict, including `not-configured` and `skipped-by-user` stages, is
+@rules/ai-code-quality-gate.md § Verdict roll-up.
 
 ### Step 3 — Generate the review
 Write `reports/backlog/reviews/review-<issue>-round<R>.md` (required frontmatter, output language),
 following the reference structure: **Overall verdict → Good → Findings → Conclusion**. Each finding
 is tagged `[B]/[S]/[Q]` with file/location, why it matters, and a recommended fix. From round 2,
 add a "Previous findings check" section verifying each prior `[B]` against the current code (guard
-against "fixed in comment only"). Classify the verdict.
+against "fixed in comment only"). Classify the verdict. On `--dry-run` the review is shown in the
+conversation and not written.
 
 ### Step 3b — Distill findings into the project knowledge base
 Update `reports/backlog/shared-context/review-knowledge.md` (create it with frontmatter on first
@@ -139,12 +145,14 @@ raw record. For each `[B]`/`[S]` finding (skip pure `[Q]`), generalize it into a
   transaction, error-handling, nfr, security, testing), `rule` (the guardrail, imperative), the
   `anti-pattern` it prevents, `rationale`, a short code/So-What example, `severity` pattern, and
   `occurrences` (Issue refs, first-seen).
-Group entries by category and keep the top recurring rules near the top. This file is local-only
-(no remote write), so it is updated even on `--dry-run`. A lesson that generalizes beyond this
-backlog — a contract, data-model or transaction rule any project would want — is proposed to the
-learned-rules store as well (@rules/learned-rules.md §2, `finding=` the Issue, `phase=review-issue`), so the design
-skills of the next project read it. When a blocker fix in Step 4 also
-establishes a cross-cutting decision, record that in `shared-context/decisions.md` as well.
+Group entries by category and keep the top recurring rules near the top. The file is written through
+`shared-hash` / `shared-update` (@skills/common/backlog-claims.md § Shared files) because another run
+may be reviewing at the same time. It is local-only, so it is written on a real run and only shown on
+`--dry-run`. A lesson that generalizes beyond this backlog — a contract, data-model or transaction
+rule any project would want — is proposed to the learned-rules store as well (@rules/learned-rules.md
+§2, `finding=` the Issue, `phase=review-issue`), so the design skills of the next project read it. When
+a blocker fix in Step 4 also establishes a cross-cutting decision, record that in
+`shared-context/decisions.md` as well (the same shared-file write).
 
 ### Step 4 — Blocker auto-fix loop (bounded)
 If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is not
@@ -159,6 +167,7 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    commit that turns it green, **on the working branch**, without touching unrelated code. A
    blocker with no behaviour to reproduce (a naming, documentation or configuration finding, a
    gate stage that was `not-configured`) skips the reproduction and says so in the fix commit body.
+   Fix commits are local; they are not pushed here.
 2. Re-run Step 3 (round + 1) against the new commits.
 3. **Loop guard** — end the loop when:
    - blockers reach 0 → proceed to Step 5;
@@ -175,34 +184,42 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    - Ask the user via AskUserQuestion how to proceed, and stop.
 
 ### Step 5 — Raise the PR/MR (blockers = 0)
-- **Reconcile the checklists first** (per @skills/common/backlog-checklists.md): the review is the
-  verification step, so tick (`[ ]` → `[x]`) every criterion the verdict confirms, and **untick**
-  any box `implement-backlog` ticked that the review or a fix round showed is not met — naming the
-  reason in the Issue comment. Reconcile the Issue's box in the parent's child task list the same
-  way: it renders implementation state, so tick it when the verdict confirms every criterion (with
-  tests passing), and untick it — stating why — when the review refuted completeness. Apply the same
-  reconciliation to the `Implemented` stage in the Issue's `## Delivery Status` section (retrofit
-  the section from live state if the item predates it). Edit bodies in
-  place (flip markers only). If criteria remain unticked, say so in the PR/MR body rather than
-  opening it as if the Issue were complete.
-- Push the working branch. Open a PR/MR that links and closes the Issue (`Closes #<iid>`) — against
-  `--base` when given, else the `integration_branch` the Issue's claim records
-  (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> list format=json`, @skills/common/backlog-claims.md), else the default branch — with a
-  body assembled from the Issue, the review summary, the acceptance-criteria checklist, and any
-  remaining `[S]`/`[Q]` notes. An `[S]`/`[Q]` finding that warrants its own work item (too large
-  for this Issue, or deliberately deferred) is additionally queued via
-  `/architect:capture-followup <title> --queue-only`, and its queue entry is named in the PR/MR
-  body — surfacing it in prose alone leaves it undeliverable. GitLab: `glab mr create -s <branch> -t <base> --title … --description …`;
-  GitHub: `gh pr create --base <base> --head <branch> --title … --body …`.
-- Record it: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> PR_OPENED phase=<issue id> ref=<pr/mr url> detail="round <n>"` (@skills/common/progress-registry.md § Audit Log).
-- Gate creation on user confirmation unless `--auto`. On `--dry-run`, stop after Step 3b (the
-  review doc and the local knowledge-base update still happen) with no fixes, comments, or PR/MR —
-  report what would happen.
-- Set the Issue to `status::review` — rewriting the `Status:` line and **ticking the `Reviewed`
-  stage** in its `## Delivery Status` section — comment the PR/MR URL on the Issue, and update the
-  manifest node (`impl.status`, `pr: { url, iid/number }`).
-- **Stop here** and ask the user to review and approve the PR/MR. Print the URL and state that
-  `/architect:merge-issue` performs the merge after approval.
+1. **Reconcile the checklists** (per @skills/common/backlog-checklists.md): the review is the
+   verification step, so tick (`[ ]` → `[x]`) every criterion the verdict confirms, and **untick**
+   any box `implement-backlog` ticked that the review or a fix round showed is not met — naming the
+   reason in the Issue comment. Reconcile the Issue's box in the parent's child task list the same
+   way: it renders implementation state, so tick it when the verdict confirms every criterion (with
+   tests passing), and untick it — stating why — when the review refuted completeness. Apply the same
+   reconciliation to the `Implemented` stage in the Issue's `## Delivery Status` section (retrofit
+   the section from live state if the item predates it). Compute these edits now; they are written
+   after the gate in step 3. If criteria remain unticked, say so in the PR/MR body rather than opening
+   it as if the Issue were complete.
+2. **Gate — push and PR/MR (confirmation required).** Present, before anything leaves the machine:
+   the branch to push and the commits it adds on top of the base, the base branch (`--base`, else the
+   `integration_branch` the Issue's claim records — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> list format=json`, @skills/common/backlog-claims.md — else the
+   default branch), the PR/MR title and body summary, the Issue body edits of step 1, and the Issue
+   comment and `status::review` change that follow. Ask for explicit confirmation (AskUserQuestion).
+   `--yes-pr` (typed by the user) pre-authorises all of it: record `GATE_SKIPPED detail="--yes-pr"`
+   and continue. `--auto` never skips this gate. On approval record `GATE_APPROVED phase=<issue id>
+   ref=<branch> detail="push+pr"` (@skills/common/progress-registry.md § Audit Log); on refusal record
+   `GATE_REJECTED` with the reason, change nothing remote, and stop with the verdict as it is.
+3. **After the gate** — write the Issue body edits of step 1 (in place, flipping markers only), then
+   push the working branch and open a PR/MR that links and closes the Issue (`Closes #<iid>`) against the
+   base from the gate, with a body assembled from the Issue, the review summary, the acceptance-criteria
+   checklist, and any remaining `[S]`/`[Q]` notes. An `[S]`/`[Q]` finding that warrants its own work
+   item (too large for this Issue, or deliberately deferred) is additionally queued via
+   `/architect:capture-followup <title> --queue-only`, and its queue entry is named in the PR/MR body —
+   surfacing it in prose alone leaves it undeliverable. GitLab: `glab mr create -s <branch> -b <base> --title … --description …`;
+   GitHub: `gh pr create --base <base> --head <branch> --title … --body …`.
+4. Record it: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> PR_OPENED phase=<issue id> ref=<pr/mr url> detail="round <n>"` (@skills/common/progress-registry.md § Audit Log).
+5. Set the Issue to `status::review` — rewriting the `Status:` line and **ticking the `Reviewed`
+   stage** in its `## Delivery Status` section — comment the PR/MR URL on the Issue, and update the
+   manifest node (`impl.status`, `pr: { url, iid/number }`) through `shared-hash` / `shared-update`.
+6. **Stop here** and ask the user to review and approve the PR/MR. Print the URL and state that
+   `/architect:merge-issue` performs the merge after approval.
+
+On `--dry-run`, stop after Step 3 (the review shown, nothing written) with no fixes, comments, pushes or
+PR/MRs — report what would happen, including the gate that would ask.
 
 ## Acceptance Criteria
 
@@ -214,14 +231,14 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
 - The fix loop is bounded: it never runs past `--max-fix-rounds` or a no-progress condition, and
   non-convergence always ends in an Issue "Decision needed" comment + `status::blocked` + a user
   prompt.
-- A PR/MR is opened only when blockers are 0, linked to the Issue, and the skill hands off for
-  approval rather than merging.
+- A push or PR/MR happens only when blockers are 0, after the push-and-PR gate (or an explicit
+  `--yes-pr`), linked to the Issue, and the skill hands off for approval rather than merging.
 - The Issue's acceptance-criteria checkboxes match the review verdict before the PR/MR is opened:
   confirmed criteria ticked, refuted ones unticked with a stated reason, remaining ones surfaced in
   the PR/MR body.
-- `--dry-run` performs no fixes, comments, or PR/MR creation (but the local knowledge base is still
-  updated).
-- Every review updates `reports/backlog/shared-context/review-knowledge.md` with distilled,
+- `--dry-run` writes nothing anywhere: no review file, no knowledge-base entry, no fixes, comments,
+  pushes or PR/MR creation.
+- Every real review updates `reports/backlog/shared-context/review-knowledge.md` with distilled,
   deduplicated lessons; recurring findings accrue occurrences rather than duplicate entries.
 - Review docs and comments trace to the code and reports — no fabricated findings.
 

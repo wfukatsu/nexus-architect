@@ -49,7 +49,7 @@ T"** — referencing `NSM-` metrics. Pair each with how it will be validated.
 
 ## ID convention
 
-Revenue streams and benefit hypotheses get `REV-xxx`; append to `work/traceability.json` with
+Revenue streams and benefit hypotheses get `REV-xxx`; upsert into `work/traceability.json` with
 Upstream `VIS-`/`NSM-` references. Market facts in `market-landscape.md` cite sources inline.
 
 ## Sources

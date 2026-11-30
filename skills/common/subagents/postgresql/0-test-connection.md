@@ -11,7 +11,14 @@ Test the PostgreSQL database connection by running a Python connectivity check. 
 START_SECS=$(date +%s)
 
 python3 - <<'PYEOF'
+import os
 import sys
+# The password is read from the environment variable named in the config, at run time.
+# The name is "" when the configuration says there is no password.
+PW_VAR = "<POSTGRES_PASSWORD_ENV>"
+if PW_VAR and PW_VAR not in os.environ:
+    print(f"FAILURE|environment variable {PW_VAR} (named by POSTGRES_PASSWORD_ENV) is not set")
+    sys.exit(1)
 try:
     import psycopg2
     conn = psycopg2.connect(
@@ -19,7 +26,7 @@ try:
         port=<POSTGRES_PORT>,
         dbname="<POSTGRES_DATABASE>",
         user="<POSTGRES_USER>",
-        password="<POSTGRES_PASSWORD>",
+        password=os.environ[PW_VAR] if PW_VAR else "",
         connect_timeout=10
     )
     cursor = conn.cursor()
@@ -59,4 +66,4 @@ Report back with EXACTLY this format:
 | `<POSTGRES_PORT>` | `POSTGRES_PORT` from config | Database port |
 | `<POSTGRES_DATABASE>` | `POSTGRES_DATABASE` from config | Database name |
 | `<POSTGRES_USER>` | `POSTGRES_USER` from config | Database username |
-| `<POSTGRES_PASSWORD>` | `POSTGRES_PASSWORD` from config | Database password |
+| `<POSTGRES_PASSWORD_ENV>` | `POSTGRES_PASSWORD_ENV` from config | Name of the environment variable that holds the password (never the password itself; empty = no password) |
