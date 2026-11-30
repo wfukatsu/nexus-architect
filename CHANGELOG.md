@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.70.0] - 2026-11-30
+
+The high-priority findings of a whole-toolkit review (tracking Issue #224, Issues #205–#215,
+PR #225), and a third report validator that keeps credentials out of `reports/`. The review read
+six areas — orchestration, hooks and tools, the skill corpus, product and infra, the pipelines
+with side effects, portability and verification — and found the structure consistent and the
+gates enforced by prose. This release makes the ones that guard an outward-facing action
+explicit and checkable. The medium-priority findings are Issues #216–#223.
+
+### Added
+- **`hooks/validate-security-masking.sh`** and **`tools/lib/security_masking.py`** — every text
+  file written under `reports/` in a pipeline project (`.md`, `.html`, `.json`, `.yaml`, `.txt`,
+  `.csv`) is scanned for cloud and vendor keys, private key blocks, database URIs, JWTs, bearer
+  tokens and password / secret assignments — quoted, unquoted, env-style (`MYSQL_PASSWORD=…`),
+  JSON or in a connection string. Prose after a keyword and placeholders pass. A finding gives
+  the rule, the line and the length, never a character of the value. By hand under Codex and
+  Omnigent, like the other two validators.
+- **`hooks/hook_input.sh`** — the validators read their event with python3 when `jq` is not
+  installed; without it they saw an empty tool name and stood down silently.
+- **`backlog_claims.py verify | stale | shared-hash | shared-update`** — the tracker is re-read
+  before a claim is written and read back after it; claims older than `days` are listed, never
+  expired; the manifest, decisions, review knowledge base and follow-up queue are written under a
+  lock with a digest guard (#208).
+- **`--yes-pr`** (`review-issue`, `deliver-backlog`) and **`--yes-issues`** (`capture-followup`)
+  — the flags that authorise a push with its PR/MR, and remote Issue creation (#207).
+- **`skills/common/backlog-gates.test.py`** — gate wording and order, the claim protocol, the
+  shared-file writers and the verdict roll-up, with its row in `docs/test-suites.md`.
+- **`doctor`** prints each tool's version, checks the Claude Code runtime against the pinned one,
+  and ends with the commands to run next for a new or an active project.
+
+### Changed
+- **`--auto` no longer authorises outward-facing backlog actions.** Push, PR/MR creation and
+  remote Issue creation each need their own flag; `export-backlog` asks before a create or an
+  `--update`, always. The unattended path is `--auto --yes-pr --yes-merge`. The plan is confirmed
+  before any tracker write, and `--dry-run` writes nothing, anywhere (#207).
+- **Migration routers take the name of an environment variable** for the database password,
+  never the password: not asked in chat, not written to the config, not pasted into a sub-agent
+  prompt or a generated guide. A literal found in the config is removed without being shown, and
+  the extractors refuse one (#205).
+- **`/infra:implement`** confirms repository, paths, environment and cloud in Step 0 — under
+  `--auto` a missing one stops the run `unasked` — and carries a never-run list (apply, destroy,
+  push). `terraform plan` leaves the default verification. `/infra:start` pre-approves the
+  bundle's `status` only (#206).
+- **SQL migration: `verified` is proven, not asserted** — an evidence file that names the
+  statement and carries the fingerprint of the current generated module, by a method the route
+  allows; regeneration resets what is no longer proven. A manifest with bare-text evidence fails
+  validation until re-verified (#209).
+- **`/architect:pipeline` and `/architect:start`** record `options.scalardb_enabled` (#210); end
+  a run Complete, Gate failed or Incomplete, reporting the synthesizer's verdict and how many
+  perspectives it rests on (#211); move a re-run phase's old outputs to `work/superseded/` and
+  complete a phase only on outputs written since it started (#212).
+- **The manifest orders `design-api`, `design-scalardb` and `design-data-layer` after the tactical
+  design phases.** A failed optional dependency is ordering-only — its dependents run without its
+  output and say so — while a failed required one still cascades (#213).
+- **`/product:validate-assumptions`** has statuses (`untested`, `testing`, `passed`, `killed`) and
+  returns No-Go on a breached kill threshold; under `--auto` a No-Go halts, and `pending` is never
+  read as go (#214).
+- **Traceability writes are upserts** (`docs/design.md` §1.5 rule 5); `/product:review` checks
+  duplicate IDs, `NFR-` renumbering and `FR-` reachability; `/product:adapt-change` seeds by text
+  match without `--type` and walks with a visited set (#215).
+- **`backlog_claims.py release`** exits 4, not 2, when there is no claim; `worktree add` claims an
+  unheld item under the lock.
+
+### Fixed
+- **`/architect:review-issue`** — `glab mr create` takes the target branch with `-b`; `-t` is the
+  title, so with `--integration-branch` every MR went to the default branch.
+
 ## [0.69.0] - 2026-11-16
 
 `review-report` measures instead of delegating: its five dimension reviewers were each told to
