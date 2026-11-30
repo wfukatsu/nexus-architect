@@ -7,6 +7,66 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.70.0] - 2026-11-30
+
+ツールキット全体レビュー（追跡 Issue #224、Issue #205〜#215、PR #225）の優先度高の指摘への対応と、
+`reports/` に認証情報を残さないための 3 つ目のレポートバリデータ。レビューはオーケストレーション、
+フックとツール、スキルコーパス、product と infra、副作用を伴うパイプライン、移植性と検証の 6 領域を読み、
+構造は整合しているがゲートが散文で守られていることを確認した。本リリースは、外部に作用する操作を守る
+ゲートを明示し、検査できるようにする。優先度中の指摘は Issue #216〜#223。
+
+### Added
+- **`hooks/validate-security-masking.sh`** と **`tools/lib/security_masking.py`** — パイプライン
+  プロジェクトの `reports/` 配下に書かれるテキストファイル（`.md`・`.html`・`.json`・`.yaml`・`.txt`・
+  `.csv`）を走査し、クラウド／ベンダーのキー、秘密鍵ブロック、データベース URI、JWT、Bearer トークン、
+  パスワードやシークレットの代入（引用符あり・なし、`MYSQL_PASSWORD=…` 形式、JSON、接続文字列）を検出する。
+  キーワードに続く散文とプレースホルダは通す。検出結果はルール名・行・文字数のみで、値の文字は一切出さない。
+  Codex と Omnigent では他の 2 つと同様に手動で実行する。
+- **`hooks/hook_input.sh`** — `jq` が無い環境ではバリデータが python3 でイベントを読む。これまでは
+  ツール名が空に見えて黙って何もしなかった。
+- **`backlog_claims.py verify | stale | shared-hash | shared-update`** — クレームを書く直前にトラッカーを
+  再読し、書いた後に読み戻す。`days` より古いクレームは一覧するだけで失効させない。マニフェスト、決定記録、
+  レビュー知識ベース、フォローアップキューはロックとダイジェスト照合のもとで書く（#208）。
+- **`--yes-pr`**（`review-issue`・`deliver-backlog`）と **`--yes-issues`**（`capture-followup`）— push と
+  PR/MR 作成、リモート Issue 作成を許可するフラグ（#207）。
+- **`skills/common/backlog-gates.test.py`** — ゲートの文言と順序、クレーム手順、共有ファイルの書き手、
+  判定のロールアップ。`docs/test-suites.md` に行を追加。
+- **`doctor`** が各ツールのバージョンを表示し、Claude Code のランタイムを固定バージョンと照合し、
+  新規／進行中のプロジェクトで次に実行するコマンドを案内する。
+
+### Changed
+- **`--auto` は外部に作用するバックログ操作を許可しなくなった。** push、PR/MR 作成、リモート Issue 作成には
+  それぞれのフラグが要る。`export-backlog` は作成と `--update` の前に必ず確認する。無人実行は
+  `--auto --yes-pr --yes-merge`。計画の確認より前にトラッカーへ書かず、`--dry-run` はどこにも何も
+  書かない（#207）。
+- **移行ルーターはデータベースパスワードそのものではなく環境変数の名前を受け取る。** チャットで尋ねず、
+  設定ファイルに書かず、サブエージェントのプロンプトや生成ガイドにも埋め込まない。設定ファイルに
+  リテラルがあれば表示せずに削除し、抽出スクリプトはリテラルを拒否する（#205）。
+- **`/infra:implement`** はステップ 0 でリポジトリ・パス・環境・クラウドを確認する。`--auto` で不足が
+  あれば `unasked` として停止する。決して実行しない操作（apply・destroy・push）の一覧を持ち、
+  `terraform plan` は既定の検証から外した。`/infra:start` の事前承認はバンドルの `status` のみ（#206）。
+- **SQL 移行: `verified` は主張ではなく証明になった。** 文 ID を記し、現在の生成モジュールの指紋を持つ
+  証拠ファイルが、そのルートに許された検証方法で必要。再生成すると証明の切れた状態はリセットされる。
+  文章だけの証拠を持つマニフェストは再検証まで検証に失敗する（#209）。
+- **`/architect:pipeline` と `/architect:start`** は `options.scalardb_enabled` を記録する（#210）。実行は
+  Complete・Gate failed・Incomplete のいずれかで終わり、シンセサイザの判定と根拠となった観点数を
+  報告する（#211）。再実行するフェーズの旧出力を `work/superseded/` に退避し、開始以降に書かれた出力が
+  あるときだけ完了とする（#212）。
+- **マニフェストは `design-api`・`design-scalardb`・`design-data-layer` を戦術設計フェーズの後に並べる。**
+  失敗した任意の依存は順序のみで、依存先はその出力なしで実行してその旨を記す。必須の依存の失敗は
+  従来どおり連鎖する（#213）。
+- **`/product:validate-assumptions`** に状態（`untested`・`testing`・`passed`・`killed`）を導入し、キル閾値を
+  割ると No-Go を返す。`--auto` では No-Go で停止し、`pending` を go と読まない（#214）。
+- **traceability への書き込みは upsert**（`docs/design.md` §1.5 rule 5）。`/product:review` は ID の重複、
+  `NFR-` の振り直し、`FR-` の到達性を検査する。`/product:adapt-change` は `--type` が無ければ本文一致で
+  起点を決め、訪問済み集合を持って辿る（#215）。
+- **`backlog_claims.py release`** はクレームが無いとき 2 ではなく 4 で終了する。`worktree add` は保持者の
+  いない項目をロックの中でクレームする。
+
+### Fixed
+- **`/architect:review-issue`** — `glab mr create` のターゲットブランチは `-b`。`-t` はタイトルで、
+  `--integration-branch` 指定時にすべての MR がデフォルトブランチ向けになっていた。
+
 ## [0.69.0] - 2026-11-16
 
 `review-report` を委譲ではなく計測にした。5 つの次元レビュアーはそれぞれ 4 MB の統合レポートを読むよう
