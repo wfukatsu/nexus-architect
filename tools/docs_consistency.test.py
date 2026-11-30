@@ -733,6 +733,116 @@ for rel in skill_files:
             absent.append("%s -> %s" % (rel, path))
 check("every ${PLUGIN_ROOT} file a skill points at exists", not absent, absent)
 
+# ---------------------------------------------------------------------------------------------
+# Orchestrator contracts (issues #210-#212). The manifest's conditions read options that
+# nothing wrote; the review verdict was never read; a rerun left old outputs in place. Each
+# is an instruction the orchestrators follow, so the check reads the text that states it.
+def section(doc, heading):
+    """The text under one `## ` heading, up to the next one."""
+    start = doc.find("\n## " + heading + "\n")
+    if start < 0:
+        return ""
+    end = doc.find("\n## ", start + 1)
+    return doc[start:end if end > 0 else len(doc)]
+
+
+pipeline_doc = read("skills/pipeline/SKILL.md")
+start_doc = read("skills/start/SKILL.md")
+registry_doc = read("skills/common/progress-registry.md")
+scalardb_option = section(pipeline_doc, "ScalarDB Option")
+end_state = section(pipeline_doc, "Run End State")
+
+check("pipeline writes options.scalardb_enabled from --no-scalardb, and never leaves it absent",
+      "options.scalardb_enabled" in scalardb_option and "`--no-scalardb`" in scalardb_option
+      and "`false`" in scalardb_option and "absent" in scalardb_option,
+      "## ScalarDB Option of skills/pipeline/SKILL.md")
+check("start records options.scalardb_enabled where it decides the ScalarDB usage",
+      "options.scalardb_enabled" in section(start_doc, "ScalarDB Usage Decision"))
+check("the registry names the orchestrators that write options.scalardb_enabled",
+      "/architect:pipeline` § ScalarDB Option" in registry_doc
+      and "/architect:start` § ScalarDB Usage Decision" in registry_doc)
+check("pipeline reads the review verdict from review-synthesis.json and names the perspective count",
+      "`verdict`" in end_state and "review-synthesis.json" in end_state
+      and "perspectives scored" in end_state)
+check("pipeline defines three run end states: complete, gate failed, incomplete",
+      all(label in end_state for label in ("**Complete.**", "**Gate failed.**", "**Incomplete.**")))
+check("no completion criterion relies on a run-level status key the registry does not define",
+      'status is "completed"' not in pipeline_doc)
+check("start reads the verdict and states the same end state",
+      "review-synthesis.json" in start_doc and "§ Run End State" in start_doc)
+check("a rerun moves the reset phase's declared outputs aside, not its shared outputs",
+      "work/superseded/" in pipeline_doc and "not `shared_outputs`" in pipeline_doc
+      and "work/superseded/" in registry_doc)
+check("a partial reply from a sub-agent is a failed phase, not a completed one",
+      "reply is partial" in pipeline_doc and "`failed`, not `completed` on files" in pipeline_doc)
+check("completion is judged on mtime against started_at, on every path that stamps completed",
+      "at or after the phase's `started_at`" in pipeline_doc
+      and "by the mtime test in this section" in pipeline_doc
+      and "mtime is at or after it" in section(start_doc, "Error Handling"))
+
+# ----------------------------------------------------------- product contract (#214, #215)
+print("Product traceability has one upsert rule; the validation gate has one verdict rule")
+# The graph is shared by both plugins, so the write rule lives once, in design.md §1.5 rule 5. A
+# skill that says "append" to the graph mints a second node on every rerun (#215), so any such line
+# in the product corpus or the define-requirements write-back is a failure.
+design = read("docs/design.md")
+check("design.md §1.5 states the upsert rule", re.search(r"^5\. \*\*Upsert, never duplicate\.\*\*", design, re.M))
+product_files = [os.path.relpath(p, ROOT) for p in
+                 __import__("glob").glob(os.path.join(ROOT, "skills/product/**/SKILL.md"), recursive=True)]
+product_files += [os.path.relpath(p, ROOT) for p in
+                  __import__("glob").glob(os.path.join(ROOT, "rules/product/*.md"))]
+product_files += ["docs/design.md", "skills/define-requirements/SKILL.md"]
+appending = []
+for rel in product_files:
+    for n, line in enumerate(read(rel).splitlines(), 1):
+        if re.search(r"\bappend", line, re.I) and re.search(r"traceab|graph|nodes?\b", line, re.I):
+            appending.append("%s:%d" % (rel, n))
+check("no product or define-requirements step appends to the trace graph", not appending, appending)
+unruled = []
+for rel in product_files:
+    for line in read(rel).splitlines():
+        if re.search(r"\*\*Upsert traceability\*\*", line) and "rule 5" not in line:
+            unruled.append(rel)
+check("every upsert step cites design.md §1.5 rule 5", not unruled, sorted(set(unruled)))
+
+print("The validation gate names its registry key, its statuses and its verdict rule")
+gate = read("skills/product/validate-assumptions/SKILL.md")
+rule = read("rules/product/assumption-validation.md")
+start = read("skills/product/start/SKILL.md")
+check("validate-assumptions names gates.validate-assumptions and its verdict key",
+      "gates.validate-assumptions" in gate and "`verdict`" in gate and "`open_assumptions`" in gate)
+check("the rule file defines the four statuses",
+      all("`%s`" % s in rule for s in ("untested", "testing", "passed", "killed")))
+check("the rule file's verdict values are pending, go and no-go",
+      all("`%s`" % v in rule for v in ("pending", "go", "no-go")) and "never read as `go`" in rule)
+check("a killed assumption is a no-go input",
+      re.search(r"\*\*`no-go`\*\*[^\n]*`killed`", rule) is not None)
+check("a no-go under --auto records an unasked Open Question",
+      re.search(r"--auto`?, a `no-go`[^\n]*unasked", rule.replace("\n", " ")) is not None)
+check("start branches on go, no-go and pending, and no-go also halts under --auto",
+      "`pending`" in start and "`no-go`: stop forward progress, under `--auto` too" in start)
+profiles = read("skills/product/common/skill-dependencies.yaml").splitlines()
+ux = next((i for i, l in enumerate(profiles) if l.startswith("  ux-to-spec:")), -1)
+above = []
+for l in reversed(profiles[:max(ux, 0)]):
+    if not l.lstrip().startswith("#"):
+        break
+    above.append(l)
+check("ux-to-spec documents that it skips the validation gate",
+      ux > 0 and any("validate-assumptions" in l for l in above), above)
+
+print("The product review checks the three §1.5 traceability invariants")
+review = read("skills/product/review/SKILL.md")
+check("review traceability lens names reachability, renumbering and duplicate ids",
+      "reachable from a `FEAT-`" in review and "renumbering" in review and "two nodes" in review)
+
+print("adapt-change seeds without --type and bounds its walk")
+adapt = read("skills/product/adapt-change/SKILL.md")
+check("adapt-change states a text-match seed and an empty-seed stop",
+      "text match" in adapt.lower() and "empty seed" in design and "Without `--type`" in design)
+check("the closure walk visits each node once and the coherence check runs once",
+      "Visit each node once" in adapt and "not re-run in a loop" in adapt)
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

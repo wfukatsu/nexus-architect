@@ -113,6 +113,11 @@ elicits — everything else is confirm-or-correct.
   - User mentions ScalarDB / ScalarDB Saga / Scalar / distributed transactions -> Include
   - Otherwise -> Use the design-data-layer alternative path
 
+Record the decision as `options.scalardb_enabled` (`true` for the ScalarDB skills, `false` for the
+design-data-layer path) in `work/pipeline-progress.json` as soon as it is made, before the first
+conditional phase starts. An absent value is read as `true`, so an unrecorded `false` would run
+`design-scalardb` on a relational project (the same rule as `/architect:pipeline` § ScalarDB Option).
+
 ## UI Analysis Option
 
 After `/architect:investigate` completes, read the **Presentation Layer** section of
@@ -214,6 +219,9 @@ rather than leaving the omission silent.
    before `design-microservices` and the data/API design phases
 7. Accumulate findings in `work/context.md` between phases
 8. Determine which phases to skip if not applicable
+9. **Finish.** When every phase has settled, state the run's end state as `/architect:pipeline`
+   § Run End State defines it: the verdict and the perspective count, and whether the run is
+   complete, gate-failed or incomplete. Name any phase still `awaiting_approval`.
 
 After `design-api`, read canonical `reports/03_design/api-style-decisions.json`. Run
 `design-graphql` when any surface selects GraphQL/hybrid and mark it conditionally skipped only when
@@ -302,7 +310,8 @@ the status stamps become events on their own through the token-usage hook. When 
 `review-synthesizer` and it returned proposed `LR-` ids, put each to the user in the same batch —
 accept, reject, or "Other" with a rewording — and record each answer with
 `learned_rules.py decide` (@rules/learned-rules.md §3); an accepted rule is in force for every
-design skill of the next run.
+design skill of the next run. Read the verdict in `reports/review/review-synthesis.json` too: a
+`FAIL` is put to the user with its blocking findings before `report` runs.
 
 **A session can end on a question.** On resume, a phase found `awaiting_approval` is asked
 again from its recorded questions — never skipped as done, never rerun from scratch — and an
@@ -326,6 +335,9 @@ On phase failure, present choices to the user via AskUserQuestion:
 1. Retry
 2. Skip and continue
 3. Abort workflow
+
+A retry re-stamps the phase `in_progress` with a new `started_at`; the failed attempt's outputs count
+only if their mtime is at or after it (`/architect:pipeline` § Phase Execution).
 
 ## Context Management
 

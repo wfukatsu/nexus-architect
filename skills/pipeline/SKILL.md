@@ -35,7 +35,8 @@ part of the automated run.
 
 1. Load the dependency graph from `skill-dependencies.yaml`, and with it the `profiles` and
    `depths` tables; resolve this run's profile and depth (§ Profile and Depth) and record them
-   as `options.profile` and `options.depth`
+   as `options.profile` and `options.depth`; with `--no-scalardb`, record
+   `options.scalardb_enabled: false` here as well (§ ScalarDB Option)
 2. Initialize output directories with `/architect:init-output`
 3. **Product handoff detection** — glob the same set `define-requirements` ingests: `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`, `reports/03_domain/`, `reports/04_quality/` and `work/traceability.json`. Keep the two sets identical — a run that stopped early (`--profile=mvp` writes only `reports/00_core/`) is still a handoff. Match **files**, not directories: `/product:init-output` creates `reports/01_ux/domain-stories/` and `reports/02_spec/ui-mocks/` empty, so a directory test passes on any initialized product project. If product artifacts exist, run `define-requirements` first with them as inputs (the product→architect handoff, @docs/design.md §1); it auto-detects and carries product IDs forward. Otherwise run the standard greenfield/legacy entry.
 4. Execute each phase **as a sub-agent**, never inline, and verify its output before proceeding to
@@ -43,7 +44,9 @@ part of the automated run.
 5. Start the phases of a `parallel_with` group in one message, one sub-agent each, **in the
    foreground** and **at most three phases at a time**, and continue only when all of them have
    returned (see Phase Execution)
-6. Enable or disable conditional skills based on the `conditions` field: ScalarDB/data-layer from
+6. Record `options.scalardb_enabled` (§ ScalarDB Option) before the first phase with a `conditions`
+   entry starts, after `define-requirements` has written its verdicts if it ran. Then enable or
+   disable conditional skills based on the `conditions` field: ScalarDB/data-layer from
    `scalardb_enabled`, and `design-graphql` directly from GraphQL/hybrid surfaces in canonical
    `reports/03_design/api-style-decisions.json`. Before that artifact exists, a legacy
    `options.api_style_graphql` is only a compatibility fallback. Invalid canonical JSON is a
@@ -223,14 +226,22 @@ its judgement.
 
 Never end your turn while a phase is `in_progress`. Where the harness places a sub-agent in the
 background regardless (an interactive session does), wait for its completion notification, confirm
-the phase's declared outputs exist — resume the sub-agent if they do not — and continue from there;
+the phase's declared outputs count for this run by the mtime test in this section — resume the sub-agent if they do not — and continue from there;
 do not report the pipeline as finished or paused in between.
 
 What stays with the orchestrator, inline: reading the manifest, `/architect:init-output`, the
 handoff detection of step 3, deciding which phases run (steps 6–7), every write to
-`work/pipeline-progress.json` (step 8), and checking that the outputs a phase declared exist before
-the next phase starts. A phase whose sub-agent reports failure, or whose declared outputs are
-missing, is `failed`.
+`work/pipeline-progress.json` (step 8), and checking that the outputs a phase declared exist and count for this run before
+the next phase starts. A phase whose sub-agent reports failure, whose reply reports a partial result, or whose
+declared outputs are missing, is `failed`. A reply is partial when it says the phase did not finish:
+"could not complete", "partial", a declared output not written, or a part left undone. Three reduced
+methods are not partial, because this skill authorizes them: the delegation fallback above, the
+budget-cap cheaper method, and `independent_reviewers: false`; so is an unasked question recorded as
+`TBD` under `rules/open-questions.md` §5. Each is complete when every declared output is written, and
+its reply says what it did not delegate or left open. Completion is judged on the outputs' time, not
+only their existence: a declared output counts for this run only when its mtime (for a directory, its
+newest file) is at or after the phase's `started_at`. A sub-agent that returns without writing them is
+`failed`, not `completed` on files an earlier run left behind.
 
 The cost of this is that no phase can ask the user anything, which is what an automated run means:
 the questions are in `work/context.md` § Open Questions as `unasked` when it ends, and
@@ -243,17 +254,36 @@ the questions are in `work/context.md` § Open Questions as `unasked` when it en
 - `--no-learnings`: Record `options.learnings: false`, so `review-synthesizer` proposes no learned rules (@rules/learned-rules.md §2). Otherwise its proposals stay `proposed` — this run has nobody to accept them — and the final message lists them for `/architect:start`
 - `--skip-{phase}`: Skip the specified phase
 - `--resume-from=phase-N`: Resume from the specified phase (completed phases are skipped; an `awaiting_approval` phase is left for `/architect:start`)
-- `--rerun-from=phase-N`: Reset all phases from the specified phase onward to "pending" and re-execute
+- `--rerun-from=phase-N`: Reset all phases from the specified phase onward to "pending" and re-execute. When each reset phase is stamped `in_progress`, its declared `outputs` (not `shared_outputs`) are moved to `work/superseded/<UTC stamp>/<phase>/`, so the outputs present afterwards are this run's; the final message names that directory
 - `--analyze-only`: Execute analysis phases only — the same as `--profile=analysis`
-- `--no-scalardb`: Skip all ScalarDB-related skills
+- `--no-scalardb`: Skip all ScalarDB-related skills, and record `options.scalardb_enabled: false` (§ ScalarDB Option)
 - `--lang=en|ja`: Set the output language (default: en). Stored in pipeline-progress.json options.output_language
 - The plain-language ELI5 section (@rules/eli5-summary.md) follows pipeline-progress.json `options.eli5`, default `technical`; there is no flag — set the option before running
+
+## ScalarDB Option
+
+`options.scalardb_enabled` is always written by this run. The dashboard reads an absent value as
+`true`, so a relational project run with `--no-scalardb` and no record would show `design-scalardb`
+as runnable. The first matching rule decides:
+
+1. `--no-scalardb` given: `false`, recorded at step 1.
+2. `reports/00_requirements/scalardb-applicability.md` exists: `true` if any business process reaches
+   ScalarDB or ScalarDB Saga, else `false` (the rule of `/architect:start` § ScalarDB Usage Decision).
+   This overrides a value an earlier run recorded, as `/architect:start` does when it decides afresh.
+3. A value is already recorded: kept.
+4. Otherwise `true`, the default path, and the final message says it was defaulted.
 
 ## Error Handling
 
 - **Missing required prerequisite files**: Log the error and automatically skip downstream phases
 - **Skill execution failure**: Record status: "failed" in pipeline-progress.json
-- **Dependency phase failure** (status: "failed"): Automatically skip downstream phases
+- **Required dependency failure** (status: "failed", the phase not `optional: true`): Automatically
+  skip downstream phases, each with summary `dependency <name> failed`
+- **Optional dependency failure** (status: "failed", the phase `optional: true`): does **not**
+  cascade. The manifest lists an optional phase for ordering; its consumers read its output when
+  present. Move the failed phase's declared outputs to `work/superseded/<UTC stamp>/<phase>/` so no
+  dependent reads a partial file, run the dependents, and have each one's summary name the input
+  it ran without (`without <name> (failed)`). The run still ends Incomplete (§ Run End State)
 
 ## Conditional Dependency Resolution
 
@@ -262,7 +292,8 @@ because its `conditions:` did not match the current project (e.g. `review-data-i
 when `scalardb_enabled` is true). When resolving `depends_on`:
 
 - Treat conditional `skipped` dependencies as **satisfied** (filter them out).
-- Only `failed` dependencies cascade as downstream skips.
+- Only a `failed` **required** dependency cascades as downstream skips; a failed optional one is
+  ordering-only (§ Error Handling).
 - This is what enables `review-synthesizer` to run after exactly one of
   `review-scalardb` / `review-data-integrity` (the other is conditionally skipped).
 
@@ -317,12 +348,40 @@ mistaken for being done, the final message carries:
    `/architect:start` on this project decides them before it designs anything
    (@rules/learned-rules.md §3). Nothing proposed, or `options.learnings` false: one line saying so.
 
+## Run End State
+
+Once `review-synthesizer` has returned, read its verdict: the `verdict` field of
+`reports/review/review-synthesis.json`, and the perspectives it scored, the keys of its
+`perspective_scores`. The final message names both as
+`Quality gate: <verdict> — <N> review perspectives scored, of <M> this run expects`. M counts the
+depth's `review_perspectives` whose `conditions` hold for this run: `standard` lists seven, but one
+of the two data-layer reviews is always condition-skipped, so a full run expects six. A reduced
+review is then visible where the run is judged: the `poc` profile's depth expects two.
+
+The run is in exactly one of three end states, and the final message says which:
+
+1. **Complete.** Every phase the run selected is `completed`, and every other phase is `skipped`
+   with its summary (`outside profile …`, `depth …`, or the condition or evidence that excluded
+   it). The verdict is `PASS` or `CONDITIONAL_PASS`, or the profile runs no `review-synthesizer`
+   (`analysis`).
+2. **Gate failed.** Every phase finished as in 1, but the verdict is `FAIL`. Append
+   `review-synthesizer verdict FAIL: report written, not accepted for handoff` to `warnings[]`. The
+   final message opens with "quality gate FAILED" and lists the blocking findings from
+   `reports/review/review-synthesis.md`. The report exists; the run does not call itself finished.
+3. **Incomplete.** A selected phase is `failed`, `awaiting_approval`, `in_progress` or `pending`.
+   A phase downstream of a failure is `skipped` and does not make the run complete. The final
+   message names each unfinished phase with its state, and the command that resumes it
+   (`--resume-from=<first unfinished phase>`).
+
+The registry has no run-level status key, so these three states are the run's end state, and a run
+in state 3 is never reported as complete. A defaulted `options.scalardb_enabled` (§ ScalarDB Option)
+is named in the final message as well.
+
 ## Completion Criteria
 
-1. All phases are either completed or skipped — the ones outside the profile or depth recorded `skipped` with that summary
+1. The end state is one of the three in § Run End State, and the final message says which
 2. `reports/00_summary/full-report.html` and `full-report.md` have been generated (profiles that run `report`; `analysis` ends at `integrate-evaluations` and `map-domains`)
-3. pipeline-progress.json status is "completed"
-4. The final message carries the example-map state and the next commands (§ After the Run)
+3. The final message carries the verdict and perspective count, the example-map state and the next commands (§ After the Run)
 
 ## Related Skills
 

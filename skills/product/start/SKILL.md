@@ -73,10 +73,16 @@ default), every report, or none — and record it as `options.eli5` (`technical`
    pipeline's phase of the same name, since both pipelines write this one file — add to it,
    never re-register it. Append key decisions to `work/context.md` after each phase.
 4. **Validation gate** — after Phase 1 (`define-vision`, `define-scope`), run
-   `/product:validate-assumptions`. Read its verdict from `pipeline-progress.json` → `gates`:
-   - `no-go`: stop forward progress and help the user revise Phase 1 artifacts (a forward
-     iteration, not a failure). Re-run the gate after revision.
+   `/product:validate-assumptions`. Read `gates.validate-assumptions.verdict` from
+   `pipeline-progress.json` (values and rule: @rules/product/assumption-validation.md):
    - `go`: proceed to the next phase.
+   - `no-go`: stop forward progress, under `--auto` too, and help the user revise Phase 1
+     artifacts (a forward iteration, not a failure). Under `--auto` nobody answers: the gate has
+     recorded an `unasked` Open Question, so report the halt and stop. Re-run the gate after revision.
+   - `pending`, or the key missing: no verdict exists yet. Do not proceed; run the gate, or if it
+     stopped at `--workshop`, leave the run at `awaiting_approval`.
+   Profiles without the gate skip this step (`ux-to-spec` in @skills/product/common/skill-dependencies.yaml);
+   their verdict stays `pending`.
 5. **Design-system step (UX phase)** — in the `full` profile, after `design-positioning` and
    before `generate-ui-mock`, run `create-domain-story` then `/product:design-system`.
    `design-system` writes to `design-system/{name}/` (not `reports/`) and sets
@@ -141,7 +147,8 @@ Agent(
 
 `{phase_model}` is the phase's `model` in @skills/product/common/skill-dependencies.yaml, read at
 the moment of the call. The validation gate still decides here: read its verdict from
-`pipeline-progress.json` → `gates` after the `validate-assumptions` sub-agent returns.
+`pipeline-progress.json` → `gates` after the `validate-assumptions` sub-agent returns. On `no-go`,
+stop as step 4 says and do not start the phases that depend on the gate.
 
 Keep these sub-agents in the foreground where the Agent tool lets you — `run_in_background: false`
 on every call, the calls of a parallel group included: the next step needs the result, a

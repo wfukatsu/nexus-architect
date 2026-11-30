@@ -88,7 +88,7 @@ Read it before the first session; this skill facilitates it, it does not restate
    Batch questions (1–4 per `AskUserQuestion` call), and keep each story inside two rounds.
 5. **Size verdict** — rule count, overrun, and the seam when the story should split.
 6. **Write** — one map per story and the index, immediately, not batched at the end.
-7. **Append traceability** — add `RULE-` nodes (`upstream: [FEAT-…]` plus any `CON-` / `SCP-` /
+7. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `RULE-` nodes (`upstream: [FEAT-…]` plus any `CON-` / `SCP-` /
    `ENT-` the rule derives from) and `EX-` nodes (`upstream: [RULE-…]`) to
    `work/traceability.json`, IDs allocated `max + 1` over the graph per prefix.
 8. **Check** — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/example_chain.py" <project_dir>` exits 0:

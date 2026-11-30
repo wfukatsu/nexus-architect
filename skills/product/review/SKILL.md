@@ -60,7 +60,12 @@ Produce one deliverable:
    changed is recorded as a decision in `work/context.md`, not silently redrawn. Cross-check ID usage and terminology, and join every `TBD` to its `OQ-`
    entry in `work/context.md` (orphan `TBD`s and orphan entries are both findings). Apply
    `@rules/product/review-and-report.md`.
-3. **Traceability lens** — validate the graph; flag orphans and dangling references. A `CTX-`
+3. **Traceability lens** — validate the graph; flag orphans and dangling references, and run the
+   three §1.5 checks (@docs/design.md §1.5): every `FR-` is reachable from a `FEAT-` through
+   `upstream` (or is marked as elicited fresh); every `NFR-` row in `reports/04_quality/nfr.md` has
+   exactly one graph node with the same id and every product `NFR-` node has a row (no silent
+   renumbering); no id sits on two nodes; a node whose id its `source_file` no longer carries is stale
+   (reported, never deleted). A `CTX-`
    classified `Core` whose `upstream` carries no `VIS-` is a finding (the Domain Vision Statement
    edge is missing), as is a `Core` the statement does not name. When
    `reports/02_spec/examples/` exists: every Must/Should `FEAT-` has a map, every `RULE-` has a

@@ -44,7 +44,7 @@ For each API (`API-` id) record: layer, name, purpose, the entities/APIs it depe
 
 ## ID convention
 
-`API-` ids tagged by layer; append to `work/traceability.json` with Upstream `ENT-`/`FEAT-`/`CTX-`
+`API-` ids tagged by layer; upsert into `work/traceability.json` with Upstream `ENT-`/`FEAT-`/`CTX-`
 references. The catalog also records the cross-API dependency graph.
 
 ## Sources

@@ -33,7 +33,7 @@ Apply a change to an existing product design with **minimal, reversible** re-run
 | Argument/Flag | Required | Description |
 |---------------|----------|-------------|
 | `--change="<text>"` | **Required** | What changed (free text) |
-| `--type=...` | Recommended | Where the change enters the graph: constraint / market / competitor / tech / regulation |
+| `--type=...` | Recommended | Where the change enters the graph: constraint / market / competitor / tech / regulation. Without it, the seed is the node ids and titles the `--change` text names (@docs/design.md §7.4); an empty seed stops the run |
 | `--auto` | Optional | Skip the human confirmation step (apply the judged impact set directly) |
 | `--lang` | Optional | Override output language |
 
@@ -68,8 +68,9 @@ Apply a change to an existing product design with **minimal, reversible** re-run
 
 1. **Intake** — record the change in `change-log.md` (description, `--type`, timestamp passed in).
    Apply `@rules/product/adaptation-engine.md`.
-2. **Candidate blast radius (deterministic)** — seed from the `--type` hint, then walk
-   `traceability.json` `upstream` edges in reverse to get the downstream transitive closure.
+2. **Candidate blast radius (deterministic)** — seed from the `--type` hint (or the text match, §7.4),
+   then walk `traceability.json` `upstream` edges in reverse to get the downstream transitive closure.
+   Visit each node once (@docs/design.md §7.2 step 2).
 3. **Judgment pass (opus)** — for each candidate decide if its upstream reference still holds;
    expand/shrink the set; write "change → impacted ID → re-evaluate? + reason" to
    `impact-analysis.md`.
@@ -83,8 +84,8 @@ Apply a change to an existing product design with **minimal, reversible** re-run
 6. **Minimal re-run** — re-run only the confirmed affected **product** skills with existing
    artifacts as input; record before/after diffs; update the affected edges in
    `traceability.json`.
-7. **Coherence check** — invoke `/product:review` (consistency + traceability lenses) to catch
-   contradictions introduced by the re-propagation. When the impact set crossed the boundary,
+7. **Coherence check** — invoke `/product:review` once (consistency + traceability lenses) to catch
+   contradictions introduced by the re-propagation. Findings are reported, not re-run in a loop. When the impact set crossed the boundary,
    the @docs/design.md §1.5 cross-plugin check applies as well: every `FR-` still reachable from
    a `FEAT-`, no product `NFR-` re-numbered, no `upstream` ID left dangling across the boundary
    by this re-run. A break there is a finding, reported — not repaired by rewriting architect's

@@ -89,7 +89,7 @@ POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
 POSTGRES_DATABASE=your_database
 POSTGRES_USER=your_username
-POSTGRES_PASSWORD=your_password
+POSTGRES_PASSWORD_ENV=POSTGRES_PASSWORD  # name of the environment variable that holds the password; the password itself is never written here
 POSTGRES_SCHEMA=public  # Optional, defaults to 'public'
 
 # Output directory (ABSOLUTE PATH - shared with migration skill)

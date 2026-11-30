@@ -87,7 +87,7 @@ Produce two deliverables:
    architecture placement. Apply the rule (Part 2). Add project-relevant extras only when a signal
    demands it.
 4. **Trace** — map every diagram node to an id; link each `TECH-` decision to the signals it cites.
-5. **Append traceability** — add `ARCH-`/`TECH-` nodes to `work/traceability.json` with Upstream
+5. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `ARCH-`/`TECH-` nodes to `work/traceability.json` with Upstream
    `CTX-`/`API-`/`ENT-`/`NFR-`/`CON-`/`SCP-` references.
 6. **Record** — write both files; append decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md). If ScalarDB/

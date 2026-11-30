@@ -134,7 +134,7 @@ skill; the hooks are inert there.
 |------|---------|
 | `generated/sql-migration/<namespace>/` | The Gradle module |
 | `generated/sql-migration/*/build.gradle` | The module's build, pinning the versions from `work/version-decisions.json` |
-| `generated/sql-migration/*/migration-summary.json` | What was generated per statement, what still needs implementing, and the manifest hash it came from |
+| `generated/sql-migration/*/migration-summary.json` | What was generated per statement, what still needs implementing, the manifest hash it came from, and `module_sha256`, the fingerprint every proof is bound to. Regenerating under a different fingerprint sends the proofs of the previous module back to `pending` (`reset_to_pending`) |
 | `reports/06_implementation/sql-migration-implementation.md` | The implementation report |
 
 Report structure (frontmatter `title`, `schema_version: 1`, `phase: "Phase 6: Implementation"`,

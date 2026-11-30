@@ -128,6 +128,11 @@ repository is the fact and the bundle is the standard — the difference gets re
 Design → **user confirmation** → implement. A compound request ("design it and build it") is split
 deliberately; implementation never proceeds on an unagreed design.
 
+`/infra:implement` confirms the target repository, the write paths, the environment and the cloud before it
+writes anything; under `--auto` they must be given as arguments, or the run stops. It never runs `apply`,
+`destroy`, a `plan` against real state, a Helm release command, an Argo CD sync or `git push`: changes stay in
+the working tree for the developer to review, and the CI pipeline with its own credentials applies them.
+
 Deliverables land in `reports/08_infrastructure/` when `work/pipeline-progress.json` exists, and in
 the target repository's `docs/infra/` otherwise:
 

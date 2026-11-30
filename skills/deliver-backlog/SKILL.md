@@ -2,7 +2,7 @@
 description: |
   Drive each Issue of an Epic through implement, review, human approval and merge, resuming where it
   stopped and pausing at every human gate.
-argument-hint: '[--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-merge] [--max-fix-rounds=N] [--export] [--dry-run] [--lang=en|ja]'
+argument-hint: '[--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--dry-run] [--lang=en|ja]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:deliver-backlog [--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-merge] [--max-fix-rounds=N] [--export] [--dry-run] [--lang=en|ja]`
+**Usage:** `/architect:deliver-backlog [--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--dry-run] [--lang=en|ja]`
 
 ## Expected Outcome
 
@@ -60,12 +60,33 @@ through the same implement → review → merge loop, with no special handling.
 - `--steal`: Take Issues another person holds (their claim is released as `stolen` with an `ITEM_RELEASED` event, the holder recorded, the tracker label and assignee moved). Without it, held Issues are skipped and named.
 - `--worktree-root=<path>`: Where each Issue's worktree is created (default `../<project>-worktrees`); passed through to `implement-backlog`. Implied by `--parallel`.
 - `--integration-branch=<name>`: Every Issue's PR/MR targets this branch instead of the default branch; the Epic ends with the integration branch's own PR/MR into the default branch as a final human gate.
-- `--auto`: Skip the interactive confirmations inside implement/review. Does **not** bypass the approval or merge gate unless `--yes-merge` is also set.
-- `--yes-merge`: Pre-authorize the PR/MR approval + merge gate; passed through to `/architect:merge-issue` (use only when you intend unattended merges).
+- `--auto`: Skip the interactive confirmations that are **only about the work** — the working-set confirmation, implement's plan confirmation (and the tracker writes of its own stage that follow it). It does **not** authorise a push, a PR/MR, a remote Issue create, an export update, an approval or a merge. Those need `--yes-pr` or `--yes-merge`, typed explicitly.
+- `--yes-pr`: Pre-authorise the push of each Issue's branch, the PR/MR creation and the Issue's `status::review` + PR-URL comment (review-issue's gate). Passed through to `/architect:review-issue`. Without it, the run stops at that gate for every Issue.
+- `--yes-merge`: Pre-authorise, for the Issues of this run, the approval gate (c) — the PR/MR counts as approved — and the merge gate (merge-issue Step 2). Passed through to `/architect:merge-issue`. Only this flag does it: `--auto` never implies it, and `--yes-pr` does not either. Use it only when the merges are meant to happen unattended.
 - `--max-fix-rounds=N`: Passed through to `review-issue` for the blocker auto-fix loop (default from that skill).
 - `--export`: Run `/architect:export-backlog` first if no manifest exists.
-- `--dry-run`: Report the planned sequence and per-Issue actions without implementing, commenting, raising a PR/MR, or merging.
+- `--dry-run`: Write nothing anywhere. Report the planned sequence and, per Issue, the stage and the command that would run — including the claim, the branch, the worktree and the tracker writes it would make — without implementing, claiming, labelling, commenting, pushing, raising a PR/MR, or merging.
 - `--lang=en|ja`: Output language (default from `work/pipeline-progress.json` → `options.output_language`).
+
+## Outward-facing actions and their gates
+
+Every action that leaves the machine or changes a tracker is in this table. A flag the user typed
+is the only thing that skips a gate; `--auto` skips only the work confirmations named above. Under
+`--dry-run` no action in the table runs.
+
+| Action | Gate | Skipped only by | Where |
+|--------|------|-----------------|-------|
+| Claim the Issue (local claim file, tracker assignee and `claim::<login>` label) | the implement plan is confirmed first; the tracker re-read and read-back of the claim protocol | the plan confirmation under `--auto` (the claim is that stage's own step) | implement-backlog Step 4; backlog-claims § Claim protocol |
+| Stage tracker writes: `status::doing`, "Implementation started" comment, progress comment, `status::review` | the same plan confirmation; progress writes follow the stage | `--auto` (plan confirmation only) | implement-backlog Steps 4, 7 |
+| Non-convergence note and `status::blocked` | the user is asked how to proceed; the note records the stage's own outcome | none; written before the question | review-issue Step 4 |
+| Push the Issue's branch | a confirmation naming the branch, base and commits | `--yes-pr` | review-issue Step 5 |
+| Open the PR/MR; `status::review`; PR-URL comment on the Issue; manifest `pr` | the same confirmation as the push | `--yes-pr` | review-issue Step 5 |
+| Approve the PR/MR (human) | hard stop, `GATE_APPROVED` / `GATE_REJECTED` | `--yes-merge` (`GATE_SKIPPED`) | deliver Step 2 (c) |
+| Merge; release the claim; remove the `claim::` label; remove the worktree | merge-issue Step 2 confirmation, preflight always | `--yes-merge` | merge-issue Steps 2–3 |
+| Integration branch PR/MR into the default branch | approval and merge, as above | `--yes-merge` | deliver Step 3 |
+| Create remote Issues from the follow-up queue | approval, required | `--yes-issues` on capture-followup | capture-followup Step 3 |
+| Create or `--update` Issues and Epics on the remote | approval, required; no flag skips it | none | export-backlog Step 4 |
+| Write the shared delivery files (manifest, decisions, review knowledge, queue) | none — local, under the shared lock | — | backlog-claims § Shared files |
 
 ## Execution Strategy
 
@@ -73,7 +94,8 @@ through the same implement → review → merge loop, with no special handling.
 Read `reports/backlog/backlog-manifest.json` and the platform (gitlab/github). If it is missing:
 with `--export`, run `/architect:export-backlog` first (confirm target/platform); otherwise stop and
 tell the user to run `/architect:export-backlog`. Verify tracker auth (`glab auth status` /
-`gh auth status`).
+`gh auth status`). Read the login once (`glab api user --jq .username` / `gh api user --jq .login`);
+every claim this run makes is `by=<login>`.
 
 ### Step 1 — Scope
 Resolve the target Epic (`--epic`, else present the Epics and ask via AskUserQuestion). Enumerate its
@@ -83,38 +105,41 @@ tracker first**: the Epic's Issues with their `claim::*` labels (`glab issue lis
 `gh issue list --label`), then this checkout's file
 (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> list format=json`), merged per @skills/common/backlog-claims.md § Claims (a label by
 another login is held whatever the file says; a local claim whose label is gone is released
-`reason=tracker`). An Issue another person holds leaves the working set and is named with its
+`reason=tracker`). Print the stale claims too (`… stale days=7`), with their holders; nothing is
+released for being stale. An Issue another person holds leaves the working set and is named with its
 holder, unless `--steal`. Present the ordered list and confirm before starting, unless `--auto`.
-With `--issue`, the working set is that single Issue. Claim each Issue as its turn comes —
-`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> claim <item> [integration=<branch>] [steal=true]`, then assign the Issue and add
-its `claim::<login>` label on the tracker (`by=<name>` when `git config user.name` is unset; the
-tool refuses to record an unnamed holder) — never all of them at the start, so a run that stops
-leaves nothing held that it did not touch.
+With `--issue`, the working set is that single Issue.
+
+**Claims are not taken here.** Each Issue's claim is taken by its implement stage, after that
+Issue's plan is confirmed, through the claim protocol (@skills/common/backlog-claims.md) — so a run
+that stops at a plan leaves nothing held that it did not start. On `--dry-run` Step 1 reads only.
 
 ### Step 2 — Per-Issue delivery loop
 For each Issue in order (determine its current stage from `impl.status`/labels, or `--from`):
 
 - **(a) implement** — If not yet implemented (`todo`/`doing`), run
-  `/architect:implement-backlog <issue> [--auto]` (the first Issue builds the shared-context pack;
-  its Step 5b runs `/architect:generate-docs`, so the README/docs updates are committed to the same
-  branch and arrive in the same PR/MR). If the Issue is already at `review`, skip implement.
-- **(b) review** — Run `/architect:review-issue <issue> [--max-fix-rounds=N] [--auto]`. This performs
-  the whole-Epic review, the bounded blocker auto-fix loop, the knowledge-base update, and (on zero
-  blockers) opens the PR/MR.
+  `/architect:implement-backlog <issue> [--auto] [--worktree-root=<path>]` (the first Issue builds the
+  shared-context pack; its Step 5b runs `/architect:generate-docs`, so the README/docs updates are
+  committed to the same branch and arrive in the same PR/MR). It claims the Issue after its plan is
+  confirmed. If the Issue is already at `review`, skip implement.
+- **(b) review** — Run `/architect:review-issue <issue> [--max-fix-rounds=N] [--auto] [--yes-pr]`.
+  This performs the whole-Epic review, the bounded blocker auto-fix loop, the knowledge-base update,
+  and (on zero blockers) the push and the PR/MR, after the push-and-PR gate (`--yes-pr` skips it).
   - If review ends **blocked / non-converged** (`status::blocked`): **stop the loop.** Surface the
     Issue's "decision needed" note and ask the user how to proceed (skip this Issue / abort / change
     approach). Do not spin or auto-advance. *Skip* or *abort* releases the Issue's claim
-    (`release <item> reason=blocked`) and removes its `claim::` label so a colleague can take it;
-    *change approach* keeps it.
+    (`release <item> by=<login> reason=blocked`) and removes its `claim::` label so a colleague can take
+    it; *change approach* keeps it.
 - **(c) approval gate (human — hard stop)** — With the PR/MR open, pause and ask the user to review
-  and approve it. This is a hard stop by default. Continue only if `--yes-merge` (with `--auto`)
-  pre-authorized it. Record the outcome in the audit log (@skills/common/progress-registry.md
-  § Audit Log): `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> GATE_APPROVED phase=<issue id> ref=<pr/mr url>` on approval, `GATE_REJECTED`
-  with the reason in `detail=` when the user sends it back, `GATE_SKIPPED detail="--yes-merge"`
-  when it was pre-authorized.
+  and approve it. This is a hard stop by default. Continue without asking only when `--yes-merge` was
+  typed for this run (it pre-authorises this approval and the merge). `--auto` alone does not. Record
+  the outcome in the audit log (@skills/common/progress-registry.md § Audit Log): `python3
+  "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> GATE_APPROVED phase=<issue id>
+  ref=<pr/mr url>` on approval, `GATE_REJECTED` with the reason in `detail=` when the user sends it
+  back, `GATE_SKIPPED detail="--yes-merge"` when it was pre-authorised.
 - **(d) merge** — After approval, run `/architect:merge-issue <issue>`, **passing `--yes-merge`
-  through** when the user pre-authorized it (otherwise merge-issue's own confirmation gate applies;
-  its preflight always runs either way), and `--integration-branch` when the Epic uses one. The
+  through** when the user typed it (otherwise merge-issue's own confirmation gate applies; its
+  preflight always runs either way), and `--integration-branch` when the Epic uses one. The
   post-merge roll-up updates Sub-Epic/Epic status; a completed Sub-Epic triggers the whole-Epic
   review. `merge-issue` releases the Issue's claim.
 - **(e) advance** — Move to the next Issue. The user may stop between Issues.
@@ -125,21 +150,21 @@ time, each stage on its own tier: stage (a) as a foreground sub-agent (`model: s
 `run_in_background: false`) given its Issue, its worktree root and the same flags, which returns
 when the Issue is implemented; then stage (b) for each returned Issue as a second foreground
 sub-agent on **`model: opus`** — `review-issue`'s own tier, which a sonnet wrapper would silently
-drop — which stops at stage (c) and reports the open PR/MR. The orchestrator then asks for the
-approvals in one batch (one AskUserQuestion per PR/MR), runs (d) for each approved one, and only
+drop — which stops at the push-and-PR gate and reports the open PR/MR. The orchestrator then asks for
+the approvals in one batch (one AskUserQuestion per PR/MR), runs (d) for each approved one, and only
 then dispatches the next Issues.
 
 On `--dry-run`, walk the working set reporting the stage and the command that would run for each,
-with no side effects.
+with no side effects: no claim, no branch, no worktree, no label, no comment, no file.
 
 ### Step 3 — Completion
 Stop when every Issue in the working set is `done`, is `blocked` awaiting a decision, or the user
 halts. With `--integration-branch`, when every Issue of the Epic is `done`, open the integration
 branch's PR/MR into the default branch, pause for approval (a hard stop, `GATE_APPROVED` /
-`GATE_REJECTED` in the audit log like stage (c)), merge it, and release the Epic's remaining
-claims. Print a summary: N/M Issues done, blocked list, Issues skipped as held by others, claims
-this run still holds (and the command that resumes each), PR/MRs opened, merges completed, and
-the Epic's overall progress.
+`GATE_REJECTED` in the audit log like stage (c); `--yes-merge` pre-authorises it), merge it, and
+release the Epic's remaining claims. Print a summary: N/M Issues done, blocked list, Issues skipped as
+held by others, claims this run still holds (and the command that resumes each), PR/MRs opened,
+merges completed, and the Epic's overall progress.
 
 ## Error Handling
 
@@ -147,10 +172,11 @@ the Epic's overall progress.
 - **A sub-skill fails or stops** (missing prereq, auth, blocked, declined confirmation): stop at that
   Issue, report the reason, and ask whether to continue with the next Issue — never auto-advance past
   a failure. When the user gives the Issue up (skip it, or abort the run), release its claim
-  (`release <item> reason=aborted`) and remove its `claim::` label; when they halt to resume
+  (`release <item> by=<login> reason=aborted`) and remove its `claim::` label; when they halt to resume
   later, keep the claim and name it in the summary as held by them
   (@skills/common/backlog-claims.md § Claims).
 - **Never auto-merge** without the approval gate (or an explicit `--yes-merge`).
+- **Never push or open a PR/MR** without the push-and-PR gate (or an explicit `--yes-pr`).
 
 ## Completion Criteria
 
@@ -166,8 +192,8 @@ the Epic's overall progress.
 | Skill | Relationship |
 |-------|-------------|
 | /architect:export-backlog | Upstream — creates the backlog + manifest this orchestrator drives |
-| /architect:implement-backlog | Stage (a) — implements each Issue |
-| /architect:review-issue | Stage (b) — reviews, auto-fixes blockers, raises the PR/MR |
+| /architect:implement-backlog | Stage (a) — implements each Issue, claims it after the plan |
+| /architect:review-issue | Stage (b) — reviews, auto-fixes blockers, raises the PR/MR after the push-and-PR gate |
 | /architect:merge-issue | Stage (d) — merges after approval and rolls up |
 | /architect:capture-followup | Adds follow-up Issues mid-delivery; they enter this loop as `status::todo` |
 | /architect:pipeline | Analogue — the analysis/design pipeline orchestrator |

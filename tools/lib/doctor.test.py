@@ -48,6 +48,8 @@ def main():
         tools = by_check(Dr.check_tools())
         check("bash, git and python3 are required checks", all(tools[t]["status"] == "ok" for t in ("bash", "git", "python3")))
         check("the optional tools never FAIL", all(tools[t]["status"] in ("ok", "warn") for t in ("gh", "glab", "claude", "rtk")))
+        if "claude runtime compatibility" in tools:
+            check("claude runtime compatibility is evaluated", tools["claude runtime compatibility"]["status"] in ("ok", "warn"))
 
         print("a broken repository")
         fake = os.path.join(root, "repo")
@@ -89,7 +91,7 @@ def main():
         install_dir = os.path.join(home, ".claude", "plugins", "cache", "nexus-architect", "architect", "0.59.0")
         os.makedirs(os.path.join(install_dir, "hooks"))
         shutil.copy(os.path.join(ROOT, "hooks", "hooks.json"), os.path.join(install_dir, "hooks", "hooks.json"))
-        for s in ("validate-mermaid.sh", "validate-frontmatter.sh"):
+        for s in ("validate-mermaid.sh", "validate-frontmatter.sh", "validate-security-masking.sh"):
             write(os.path.join(install_dir, "hooks", s), "#!/bin/bash\n")
         write(os.path.join(home, ".claude", "settings.json"), json.dumps({"enabledPlugins": {
             "architect@nexus-architect": True, "product@nexus-architect": False}}))

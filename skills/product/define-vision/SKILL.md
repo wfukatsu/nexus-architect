@@ -81,7 +81,7 @@ The Go/No-Go criteria here are not decoration: they become the real gate enforce
 5. **Validate** — target is segmented; differentiation is explicit; Go/No-Go criteria present;
    the Domain Vision Statement names a core domain narrower than the product (a statement that
    says "everything is core" is sent back).
-6. **Append traceability** — for each `VIS-` ID add a node to `work/traceability.json`
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — for each `VIS-` ID add a node to `work/traceability.json`
    (`{id, type:"vision", title, skill:"define-vision", source_file, upstream:[]}`).
 7. **Record** — write both files; append key decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md).

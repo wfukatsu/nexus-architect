@@ -58,7 +58,7 @@ Produce one deliverable:
 3. **Process layer** — compose System APIs into business flows (cross-entity transactions/sagas).
 4. **Experience layer** — tailor Process/System APIs per channel from screens/journeys.
 5. **Graph & sketches** — build the dependency graph; write an OAS sketch per API.
-6. **Append traceability** — add `API-` nodes to `work/traceability.json` with Upstream
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `API-` nodes to `work/traceability.json` with Upstream
    `ENT-`/`FEAT-`/`CTX-` references.
 7. **Record** — write the file; append decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md).

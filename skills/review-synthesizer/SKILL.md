@@ -43,7 +43,8 @@ Determined based on thresholds in `${CLAUDE_PLUGIN_ROOT}/skills/review-registry.
 
 Once the verdict is written, record it in the audit log (@skills/common/progress-registry.md
 § Audit Log): `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> VERDICT_RECORDED phase=review-synthesizer plugin=architect
-ref=reports/review/review-synthesis.json detail=<PASS|CONDITIONAL_PASS|FAIL>`.
+ref=reports/review/review-synthesis.json detail=<PASS|CONDITIONAL_PASS|FAIL>`. The orchestrators read this verdict and name it in their final
+message (`/architect:pipeline` § Run End State); a `FAIL` is never a silent completion.
 
 ## Step 3b: Propose Learned Rules
 

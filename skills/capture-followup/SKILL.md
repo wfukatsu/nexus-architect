@@ -2,7 +2,7 @@
 description: |
   Queue follow-up work found during delivery (deferred tasks, out-of-scope findings, doc drift),
   then register approved entries as Issues under the Epic.
-argument-hint: '[title] [--parent=<local_id|#iid>] [--from=<file|issue-ref>] [--queue-only] [--flush] [--dry-run] [--auto] [--lang=en|ja]'
+argument-hint: '[title] [--parent=<local_id|#iid>] [--from=<file|issue-ref>] [--queue-only] [--flush] [--dry-run] [--auto] [--yes-issues] [--lang=en|ja]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:capture-followup [title] [--parent=<local_id|#iid>] [--from=<file|issue-ref>] [--queue-only] [--flush] [--dry-run] [--auto] [--lang=en|ja]`
+**Usage:** `/architect:capture-followup [title] [--parent=<local_id|#iid>] [--from=<file|issue-ref>] [--queue-only] [--flush] [--dry-run] [--auto] [--yes-issues] [--lang=en|ja]`
 
 With a title/--from, appends to the queue (and offers a flush); --queue-only stops after the append
 (the form the feeder skills use mid-run); --flush (or no args with a non-empty queue) reviews the
@@ -47,7 +47,8 @@ the tracked repository). It never edits nexus-architect itself.
   explicitly** (`--parent=E<n>` or chosen in the dialog) — a cross-cutting follow-up may
   legitimately have no Sub-Epic home, but the default never silently picks the Epic.
 - **Queue vs create** — Feeder skills always append with `--queue-only`; remote creation happens
-  only past the Step 3 gate. Never create an Issue the user has not approved (unless `--auto`).
+  only past the Step 3 gate. Never create an Issue the user has not approved; `--auto` does not
+  approve it, only a typed `--yes-issues` does.
 - **Fabrication ban** — The Issue body derives from the recorded finding (the queue entry, the
   `--from` source, or the user's words). Do not invent acceptance criteria, endpoints, or
   numbers; a follow-up whose "done" condition is unknown gets a single criterion restating the
@@ -191,7 +192,8 @@ Skip when there is no new task to capture (bare `--flush`). Otherwise:
    @skills/common/backlog-checklists.md), `## References` (the `origin.reference` plus any
    traceability IDs carried by the finding).
 4. **Append** the `FQ-<n>` entry to `reports/backlog/followup-queue.md` (creating the file with
-   frontmatter on first use).
+   frontmatter on first use), with `shared-update … mode=append` (@skills/common/backlog-claims.md
+   § Shared files). On `--dry-run` the entry is shown, not appended.
 
 With `--queue-only`, stop here and report the entry. Otherwise offer to continue to the flush.
 
@@ -204,12 +206,13 @@ stop.
 ### Step 3 — Approval gate (required — do not skip)
 Creating remote work items is outward-facing and hard to reverse. Present a concise summary —
 each entry's title, target parent (with its remote URL), and the labels to be attached — and
-**ask for explicit approval** via AskUserQuestion before any create call (`--auto` adopts the
-queue without asking). On `--dry-run`, stop here and report what *would* be created; the queue
-file keeps any Step 1 append, but no remote write and no manifest change happens. Record the
+**ask for explicit approval** via AskUserQuestion before any create call. `--auto` does not skip this
+gate: only `--yes-issues`, typed by the user, approves the queue as shown. On `--dry-run`, stop here
+and report what *would* be created; the queue file is not appended in Step 1 either, and no remote
+write and no manifest change happens. Record the
 answer in the audit log (@skills/common/progress-registry.md § Audit Log): `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> GATE_APPROVED
 phase=<parent id> ref=reports/backlog/followup-queue.md detail="<n> entries"` on approval,
-`GATE_REJECTED` on a refusal, `GATE_SKIPPED detail="--auto"` when adopted without asking.
+`GATE_REJECTED` on a refusal, `GATE_SKIPPED detail="--yes-issues"` when the flag approved it.
 
 ### Step 4 — Create and link (idempotent)
 For each approved `queued` entry (skip any that already carries a created URL):
@@ -232,7 +235,8 @@ For each approved `queued` entry (skip any that already carries a created URL):
      `export-backlog` recorded that it works; on any error, silently fall back to the task list.
 4. **Write back immediately** — append the node (with `origin` and `remote`) to
    `backlog-manifest.json`, and update the queue entry to `status: created` with the URL and
-   local ID, before moving to the next entry.
+   local ID, before moving to the next entry. Both through `shared-hash` / `shared-update`
+   (@skills/common/backlog-claims.md § Shared files).
 
 ### Step 5 — Result (immediate output)
 Write `reports/backlog/followup-result.md` (required frontmatter): a table of the created

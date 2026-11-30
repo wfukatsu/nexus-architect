@@ -79,7 +79,9 @@ Check, and stop with a clear reason if any fails:
   retargeted here.
 ### Step 2 — Confirmation gate (required)
 Present the PR/MR title + URL, the base branch, the merge strategy (`--strategy`, default project
-default), and whether the source branch will be deleted (`--delete-branch`). Get an explicit
+default), whether the source branch will be deleted (`--delete-branch`), and the local and tracker
+effects that follow the merge: the claim release, the `claim::` label removal and the worktree removal
+of Step 3. Get an explicit
 go-ahead — skipped only when `--yes-merge` was passed (still print what is about to merge). On
 `--dry-run`, stop here and report what would be merged. Record the gate in the audit log
 (@skills/common/progress-registry.md § Audit Log): `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> GATE_APPROVED phase=<issue id>
@@ -100,12 +102,13 @@ merge comment, so the deferral stays deliverable.
 - GitLab: `glab mr merge <iid> [--squash|--rebase] [--remove-source-branch] [--yes]`.
 - GitHub: `gh pr merge <number> [--squash|--merge|--rebase] [--delete-branch]`.
 Capture the merge commit SHA / result, and record it: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> PR_MERGED phase=<issue id>
-ref=<pr/mr url> detail=<merge commit sha>`. Release the Issue's claim — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> release <item>
-reason=merged` (@skills/common/backlog-claims.md), remove the Issue's `claim::` label on the
-tracker (the assignee stays as history) — and, when the claim records a worktree,
-remove it (`worktree remove <item>`; the branch stays). The removal exits 3 and lists the files
-when the checkout still has uncommitted or untracked work: leave the worktree, report the files,
-and let the user decide — never pass `force=true` on their behalf.
+ref=<pr/mr url> detail=<merge commit sha>`. Release the Issue's claim — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> release <item> by=<login>
+reason=merged` (@skills/common/backlog-claims.md). Exit 4 means this checkout holds no active claim for
+the Issue (it was claimed elsewhere, or never here): nothing to release, say so and carry on. Then
+remove the Issue's `claim::` label on the tracker (the assignee stays as history) — and, when the claim
+records a worktree, remove it (`worktree remove <item>`; the branch stays). The removal exits 3 and
+lists the files when the checkout still has uncommitted or untracked work: leave the worktree, report
+the files, and let the user decide — never pass `force=true` on their behalf.
 
 ### Step 4 — Post-merge roll-up
 Child task-list boxes render **implementation state** and are ticked upstream by
@@ -130,7 +133,8 @@ labels, not the boxes.
 - **Epic** — comment progress roll-up, and verify the Sub-Epic's box in the Epic's `## Sub-Epics`
   task list when that Sub-Epic just went `done` (tick it if it was missed); when every Sub-Epic is
   done, tick the `Merged` stage in the Epic's `## Delivery Status` and rewrite its `Status:` line.
-- **Manifest** — update **every node this roll-up moved**, not just the Issue. The Issue node gets
+- **Manifest** — update **every node this roll-up moved**, not just the Issue, through `shared-hash` /
+  `shared-update` (@skills/common/backlog-claims.md § Shared files) because another run may be writing it. The Issue node gets
   `impl.status = done`, `pr.merged = true`, merge SHA, `updated_at`; a Sub-Epic or Epic that was
   transitioned to `status::done` above gets its own `impl.status = done` + `updated_at` (no `pr`
   fields — those belong to the Issue). Leaving a parent's completion only on the tracker silently

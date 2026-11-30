@@ -61,9 +61,28 @@ into one gate result (§4).
 
 | Verdict | Condition |
 |---------|-----------|
-| **PASS** | Every stage passed |
-| **CONDITIONAL** | Stages 1–4 passed; the remaining findings are all `major` or below, each with a recorded owner and decision. A `major` **without** a recorded decision yet is reported as CONDITIONAL *pending* with the decision named as the condition — it is not PASS and it is not silently accepted |
-| **FAIL** | Any of stages 1–4 failed, or any `critical` finding in stages 5–8 |
+| **PASS** | Every stage is `PASS` or `not-applicable`, and no stage is a gap (§ Verdict roll-up) |
+| **CONDITIONAL** | No FAIL, and at least one gap: a stage `not-configured` or `skipped-by-user`, or a `major` finding. Each gap carries a recorded owner and decision. A gap **without** a recorded decision yet is reported as CONDITIONAL *pending* with the decision named as the condition — it is not PASS and it is not silently accepted |
+| **FAIL** | Any of stages 1–4 failed, or any `critical` finding in stages 5–8, or a stage with no status or with a `skipped-by-user` that names no waiver |
+
+### Verdict roll-up
+
+Every stage carries exactly one status in the gate result: `PASS`, `FAIL`, `not-applicable`,
+`not-configured` or `skipped-by-user`. The verdict is computed from them in this order, and the
+first rule that applies decides:
+
+1. Any stage `FAIL`, any `critical` finding in stages 5–8, any stage with **no** status, or a
+   `skipped-by-user` without a named waiver → **FAIL**.
+2. Otherwise, any `not-configured` or `skipped-by-user` stage (a gap), or any `major` finding without a
+   recorded decision → **CONDITIONAL**. A gap is accepted only by a recorded human decision on the
+   Issue naming it, what was accepted and why; an accepted gap still reads CONDITIONAL, never PASS.
+   A gap in stages 1–4 is CONDITIONAL, not FAIL: a stage with no tool to run has nothing to fail, and the
+   gap is the decision the reader needs to see.
+3. Otherwise → **PASS**. `not-applicable` never blocks a PASS, but its reason is recorded (§ Stage-skipping).
+
+Stage statuses and the verdict are written together, so the verdict can be recomputed from the stage
+list. `review-issue` turns FAIL into `[B]` blockers, CONDITIONAL into `[S]` findings plus the accepted
+decisions in the PR/MR body, and PASS into nothing further.
 
 **FAIL blocks the human review request.** It does not become a note on the pull request for someone
 to weigh — the point of the gate is that a human is never asked to review code that has not passed

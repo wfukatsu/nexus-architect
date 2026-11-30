@@ -72,7 +72,7 @@ The delegated command handles the entire workflow autonomously:
 **Phase A: Interactive Configuration (Steps 1-6) — Main Context**
 1. Reads or detects missing `.claude/configuration/databases.env`
 2. Collects connection parameters (Batch 1 of 2) via `AskUserQuestion`
-3. Collects authentication & options (Batch 2 of 2) via `AskUserQuestion`
+3. Collects options (Batch 2 of 2) via `AskUserQuestion`, and the NAME of the environment variable that holds the password, never the password itself
 4. Maps user responses to configuration values
 5. Writes or updates `databases.env`
 6. Ensures output directory exists
@@ -126,6 +126,6 @@ Perform no further steps after invoking the skill: the delegated command produce
 
 ## Related Files
 
-- **Config**: `.claude/configuration/databases.env`
+- **Config**: `.claude/configuration/databases.env` (holds `*_PASSWORD_ENV` variable names, never passwords)
 - **Output**: `.claude/output/` (generated reports)
 - **Subagent Prompts**: `${CLAUDE_PLUGIN_ROOT}/skills/common/subagents/{oracle,mysql,postgresql}/`

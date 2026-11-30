@@ -95,7 +95,8 @@ def check_repository(root):
     unguarded = []
     for script in sorted(glob.glob(os.path.join(root, "hooks", "*.sh")) + glob.glob(os.path.join(root, "hooks", "*.py"))):
         name = os.path.basename(script)
-        if name == "claim.sh" or name.endswith(".test.py") or name.endswith(".test.sh"):
+        # claim.sh and hook_input.sh are sourced by the hooks; they are not hooks themselves.
+        if name in ("claim.sh", "hook_input.sh") or name.endswith(".test.py") or name.endswith(".test.sh"):
             continue
         try:
             with open(script, encoding="utf-8", errors="replace") as fh:
@@ -130,19 +131,63 @@ def resolve_checkout(checkout=None, project=None, cwd=None):
     return ROOT, "self"
 
 
+def _tool_version(name):
+    """Attempt to detect the version string of an executable tool."""
+    path = shutil.which(name)
+    if not path:
+        return None
+    try:
+        res = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=3)
+        m = re.search(r"(\d+\.\d+\.\d+)", res.stdout + res.stderr)
+        return m.group(1) if m else None
+    except Exception:
+        return None
+
+
 # ---------------------------------------------------------------------------------- tools
 def check_tools():
     out = []
     for name in REQUIRED_TOOLS:
-        out.append(finding("tools", "ok" if shutil.which(name) else "FAIL", name,
-                           shutil.which(name) or "not on PATH"))
+        path = shutil.which(name)
+        if not path:
+            out.append(finding("tools", "FAIL", name, "not on PATH"))
+            continue
+        ver = _tool_version(name)
+        detail = f"{path} (v{ver})" if ver else path
+        out.append(finding("tools", "ok", name, detail))
+
     if sys.version_info < (3, 8):
         out.append(finding("tools", "FAIL", "python3 >= 3.8", sys.version.split()[0]))
+
     for name in OPTIONAL_TOOLS:
-        out.append(finding("tools", "ok" if shutil.which(name) else "warn", name,
-                           shutil.which(name) or "not on PATH (optional: %s)" % {
-                               "gh": "GitHub backlog delivery", "glab": "GitLab backlog delivery",
-                               "claude": "evals and the dashboard's --exec", "rtk": "condensed command output"}[name]))
+        path = shutil.which(name)
+        if not path:
+            out.append(finding("tools", "warn", name, "not on PATH (optional: %s)" % {
+                "gh": "GitHub backlog delivery", "glab": "GitLab backlog delivery",
+                "claude": "evals and the dashboard's --exec", "rtk": "condensed command output"}[name]))
+        else:
+            ver = _tool_version(name)
+            detail = f"{path} (v{ver})" if ver else path
+            out.append(finding("tools", "ok", name, detail))
+
+    # Runtime compatibility diagnostics for Claude Code
+    claude_path = shutil.which("claude")
+    if claude_path:
+        ver_str = _tool_version("claude")
+        if ver_str:
+            nums = [int(n) for n in re.findall(r"\d+", ver_str)]
+            major = nums[0] if len(nums) >= 1 else 0
+            minor = nums[1] if len(nums) >= 2 else 0
+            patch = nums[2] if len(nums) >= 3 else 0
+            if (major, minor, patch) >= (2, 1, 290):
+                out.append(finding("tools", "ok", "claude runtime compatibility",
+                                   f"v{ver_str} (tested and supported for subagent model propagation and hooks)"))
+            elif major >= 2:
+                out.append(finding("tools", "warn", "claude runtime compatibility",
+                                   f"v{ver_str} — earlier than measured v2.1.293; subagent models and allowed-tools may differ"))
+            else:
+                out.append(finding("tools", "warn", "claude runtime compatibility",
+                                   f"v{ver_str} — older than v2.0; plugin and subagent features may not behave as documented"))
     return out
 
 
@@ -395,6 +440,25 @@ def check_project(project):
     return out
 
 
+def suggest_next_steps(project=None):
+    """Return recommended next actions / onboarding commands based on project state."""
+    steps = []
+    has_progress = project and os.path.isfile(os.path.join(project, "work", "pipeline-progress.json"))
+    if not has_progress:
+        steps.append("New Project Onboarding:")
+        steps.append("  • Product direction (greenfield):   /product:start")
+        steps.append("  • Legacy system refactoring:        /architect:start [path]")
+        steps.append("  • Database migration to ScalarDB:   /architect:migrate-database")
+        steps.append("  • Multi-cloud infrastructure:       /infra:start")
+        steps.append("  • ScalarDB application development: /scalardb:build-app")
+    else:
+        steps.append("Active Project Next Steps:")
+        steps.append("  • Check pipeline status:           /architect:report-status")
+        steps.append("  • Launch interactive TUI monitor:  bash tools/nexus-status.sh")
+        steps.append("  • View delivery backlog:           /architect:report-backlog-status")
+    return steps
+
+
 def run(project=None, root=None, home=None, today=None, checkout=None, cwd=None):
     findings = []
     source = "argument"
@@ -413,7 +477,8 @@ def run(project=None, root=None, home=None, today=None, checkout=None, cwd=None)
             "project": os.path.abspath(project) if project else None,
             "findings": findings,
             "failures": sum(1 for f in findings if f["status"] == "FAIL"),
-            "warnings": sum(1 for f in findings if f["status"] == "warn")}
+            "warnings": sum(1 for f in findings if f["status"] == "warn"),
+            "next_steps": suggest_next_steps(project)}
 
 
 def render_text(report):
@@ -428,6 +493,12 @@ def render_text(report):
             lines.append("[%s]" % section)
         lines.append("  %-4s %s%s" % (f["status"], f["check"], (" — " + f["detail"]) if f["detail"] else ""))
     lines.append("%d failure(s), %d warning(s)" % (report["failures"], report["warnings"]))
+    steps = report.get("next_steps") or []
+    if steps:
+        lines.append("")
+        lines.append("[onboarding & next steps]")
+        for s in steps:
+            lines.append("  " + s)
     return "\n".join(lines)
 
 

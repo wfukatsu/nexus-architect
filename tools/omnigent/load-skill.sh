@@ -163,9 +163,10 @@ AskUserQuestion / interactive choices:
   interactivity is bypassed (pick the documented default and continue).
 
 Hooks (NOT auto-fired under Omnigent):
-  After writing any report .md, run BOTH validation hooks as an explicit gate:
+  After writing any report .md, run ALL THREE validation hooks as an explicit gate:
     bash ${ROOT}/hooks/validate-frontmatter.sh <file.md>
     bash ${ROOT}/hooks/validate-mermaid.sh <file.md>
+    bash ${ROOT}/hooks/validate-security-masking.sh <file>   (any text file under reports/)
   A non-zero exit means the file is invalid — fix it before continuing.
 
 model: frontmatter:

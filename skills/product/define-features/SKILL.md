@@ -67,7 +67,7 @@ Produce one deliverable:
    MVP journey or a gap; say which. Nothing new is decided here: the map is a second view of
    steps 3–4, and a feature that fits no stage is a scope finding, not a new stage.
 5. **Trace** — link each `FEAT-` to `JOB-`/`JNY-`/`NSM-`.
-6. **Append traceability** — add `FEAT-` nodes to `work/traceability.json` with Upstream
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `FEAT-` nodes to `work/traceability.json` with Upstream
    `SCR-` (the screen whose action this feature is), `JOB-`/`JNY-` and `NSM-` references. The
    `SCR-` edge is what carries the chain across the UI mocks: `/architect:define-requirements`
    derives each `FR-` from a `FEAT-`, so a `FEAT-` with no screen upstream leaves the requirement

@@ -101,10 +101,11 @@ def main(argv=None):
     args = ap.parse_args(argv)
     project = Path(args.project_dir)
     try:
-        manifest, errors = load_and_validate(str(project))
+        manifest, errors = load_and_validate(str(project), proofs=False)  # the proofs this run records replace them
         if manifest is None or errors:
             raise ValueError("the manifest is missing or not valid; run design-sql-migration")
         inventory = json.loads((project / (manifest["inputs"].get("inventory") or INVENTORY_PATH)).read_text(encoding="utf-8"))
+        module = common.module_fingerprint(args.out)  # the module these results are about; refuses an ungenerated one
         config = common.source_config(json.loads(Path(args.profile).read_text(encoding="utf-8")))
         source = common.SourceDatabase(config)
         try:
@@ -121,10 +122,11 @@ def main(argv=None):
     evidence = Path("reports/09_verification/sql-migration") / f"difftest-{stamp}.json"
     (project / evidence).parent.mkdir(parents=True, exist_ok=True)
     (project / evidence).write_text(json.dumps({"schema_version": 1, "method": "difftest", "fetcher": args.fetcher,
-                                                "environment": config["environment"], "results": results}, indent=2) + "\n")
+                                                "environment": config["environment"], "module_sha256": module,
+                                                "results": results}, indent=2) + "\n")
     if args.record:
         (project / MANIFEST_PATH).write_text(
-            json.dumps(common.record(manifest, results, evidence.as_posix()), indent=2, ensure_ascii=False) + "\n")
+            json.dumps(common.record(manifest, results, evidence.as_posix(), module), indent=2, ensure_ascii=False) + "\n")
     counts = {}
     for r in results:
         counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1

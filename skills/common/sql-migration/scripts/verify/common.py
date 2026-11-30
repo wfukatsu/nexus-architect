@@ -222,12 +222,30 @@ class ResidualRunner:
         return self._run("sql", "--properties", self.properties, "--sql", text)
 
 
-def record(manifest, results, evidence):
+FINGERPRINT = re.compile(r"[0-9a-f]{64}")
+
+
+def module_fingerprint(generated_dir):
+    """The fingerprint the generator recorded in the module's migration-summary.json: the module a proof runs against."""
+    path = Path(generated_dir) / "migration-summary.json"
+    try:
+        value = json.loads(path.read_text(encoding="utf-8")).get("module_sha256")
+    except (OSError, ValueError, AttributeError) as exc:
+        raise ValueError(f"{path} is missing or unreadable; run implement-sql-migration first") from exc
+    if not isinstance(value, str) or not FINGERPRINT.fullmatch(value):
+        raise ValueError("the module has no fingerprint; regenerate it with implement-sql-migration")
+    return value
+
+
+def record(manifest, results, evidence, module_sha256):
     """A copy of the manifest with `verification` set from harness results.
 
-    pass -> verified, fail -> failed (both with method and evidence); skipped -> skipped with its reason, unless an
-    earlier run already proved or disproved the statement; error -> unchanged, because a broken harness is no verdict.
+    pass -> verified, fail -> failed (both with method, evidence and the module fingerprint they ran against);
+    skipped -> skipped with its reason, unless an earlier run already proved or disproved the statement; error ->
+    unchanged, because a broken harness is no verdict.
     """
+    if not isinstance(module_sha256, str) or not FINGERPRINT.fullmatch(module_sha256):
+        raise ValueError("record() needs the module fingerprint the results were produced against")
     out = copy.deepcopy(manifest)
     entries = {e.get("id"): e for e in out.get("statements", []) if isinstance(e, dict)}
     for result in results:
@@ -238,7 +256,8 @@ def record(manifest, results, evidence):
         outcome = result["outcome"]
         if outcome in ("pass", "fail"):
             entry["verification"] = {"status": "verified" if outcome == "pass" else "failed",
-                                     "method": result["method"], "evidence": evidence}
+                                     "method": result["method"], "evidence": evidence,
+                                     "module_sha256": module_sha256}
         elif outcome == "skipped" and current not in ("verified", "failed"):
             entry["verification"] = {"status": "skipped", "reason": result.get("reason") or "not verified"}
     return out

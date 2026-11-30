@@ -25,9 +25,22 @@ if [ -z "$SQLPLUS_BIN" ] || [ ! -f "$SQLPLUS_BIN" ]; then
   exit 0
 fi
 
-# Step 3: Run connection test — connect and fetch Oracle version banner
+# Step 3: Read the password from the environment variable named in the config (never written here)
+PW_VAR="<ORACLE_PASSWORD_ENV>"
+if [ -n "$PW_VAR" ] && ! printenv "$PW_VAR" >/dev/null 2>&1; then
+  echo "PASSWORD_ENV_NOT_SET"
+  END_SECS=$(date +%s)
+  echo "DURATION_SECONDS: $((END_SECS - START_SECS))"
+  exit 0
+fi
+ORA_PW=""
+if [ -n "$PW_VAR" ]; then
+  ORA_PW=$(printenv "$PW_VAR")
+fi
+
+# Step 4: Run connection test — connect and fetch Oracle version banner
 SQLPLUS_OUTPUT=$("$SQLPLUS_BIN" -S /nolog 2>&1 <<EOF
-CONNECT <ORACLE_USER>/<ORACLE_PASSWORD>@<ORACLE_HOST>:<ORACLE_PORT>/<ORACLE_SERVICE>
+CONNECT <ORACLE_USER>/$ORA_PW@<ORACLE_HOST>:<ORACLE_PORT>/<ORACLE_SERVICE>
 SET PAGESIZE 0 FEEDBACK OFF VERIFY OFF HEADING OFF ECHO OFF TRIMOUT ON
 SELECT banner FROM v\$version WHERE ROWNUM = 1;
 EXIT;
@@ -51,6 +64,12 @@ After the commands complete, inspect the output and determine the result:
 - Write result to `<OUTPUT_DIR>/connection_test_response.json`:
   ```json
   {"success": false, "message": "SQL*Plus not found. Please install SQL*Plus or set ORACLE_SQLPLUS_PATH in .claude/configuration/databases.env"}
+  ```
+
+**FAILURE: password variable not set** — output contains `PASSWORD_ENV_NOT_SET`:
+- Write result to `<OUTPUT_DIR>/connection_test_response.json`:
+  ```json
+  {"success": false, "message": "environment variable <ORACLE_PASSWORD_ENV> (named by ORACLE_PASSWORD_ENV) is not set; export it in the shell that starts Claude Code, then restart"}
   ```
 
 **FAILURE: ORA- error** — output contains an `ORA-` error code:
@@ -80,6 +99,6 @@ Report back with EXACTLY this format:
 | `<ORACLE_PORT>` | `ORACLE_PORT` from config | Listener port |
 | `<ORACLE_SERVICE>` | `ORACLE_SERVICE` from config | Service name or SID |
 | `<ORACLE_USER>` | `ORACLE_USER` from config | Database username |
-| `<ORACLE_PASSWORD>` | `ORACLE_PASSWORD` from config | Database password |
+| `<ORACLE_PASSWORD_ENV>` | `ORACLE_PASSWORD_ENV` from config | Name of the environment variable that holds the password (never the password itself; empty = no password) |
 | `<ORACLE_SQLPLUS_PATH>` | `ORACLE_SQLPLUS_PATH` from config | Absolute path to sqlplus binary (empty = use PATH) |
 | `<OUTPUT_DIR>` | `OUTPUT_DIR` from config | Absolute path to output directory |

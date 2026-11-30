@@ -58,7 +58,7 @@ Produce one deliverable:
    state-machine concepts; add them with rationale.
 4. **Relate** — define relationships and cardinalities; keep aggregates small (reference by id).
 5. **Diagram** — render the Mermaid ER diagram of the final model.
-6. **Append traceability** — add `ENT-` nodes to `work/traceability.json` with Upstream
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `ENT-` nodes to `work/traceability.json` with Upstream
    `FEAT-`/`JOB-` references.
 7. **Record** — write the file; append decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md).

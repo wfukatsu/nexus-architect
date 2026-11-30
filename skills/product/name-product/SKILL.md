@@ -95,7 +95,7 @@ mock, so it must survive the same value story those artifacts tell.
    (@rules/open-questions.md §2); never mark them cleared.
 7. **Shortlist & recommend** — pick 3, then 1, with rationale that cites the `VIS-` IDs the expansion
    satisfies. Assign `NAM-` IDs.
-8. **Append traceability** — for each `NAM-` node add `{id, type:"name", title, skill:"name-product",
+8. **Upsert traceability** (@docs/design.md §1.5 rule 5) — for each `NAM-` node add `{id, type:"name", title, skill:"name-product",
    source_file, upstream:[VIS-…, POS-…]}` to `work/traceability.json`.
 9. **Record** — write `reports/00_core/product-name.md`; append the recommendation to
    `work/context.md`; ask remaining unknowns and log only what stays open

@@ -88,7 +88,7 @@ each screen does; the design system decides the shared *visual language*.
 7. **Manifest + preview** — write `manifest.json` (with `version`); render `preview.html` (token +
    component gallery, self-contained).
 8. **Activate** — set `work/pipeline-progress.json` → `options.design_system = "{name}"`.
-9. **Append traceability** — add `DS-`/`TOK-`/`CMP-` nodes to `work/traceability.json` with Upstream
+9. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `DS-`/`TOK-`/`CMP-` nodes to `work/traceability.json` with Upstream
    `POS-`/`PER-` references (build) or `source` provenance (incorporate).
 10. **Record** — append decisions to `work/context.md`;
     ask remaining unknowns and log only what stays open (@rules/open-questions.md).

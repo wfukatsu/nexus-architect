@@ -69,7 +69,7 @@ Produce two deliverables:
    `TBD-assumption` for the gate.
 5. **Qualitative** — write value hypotheses ("If we ship X, metric Y moves Z%") with validation
    methods, referencing `NSM-`.
-6. **Append traceability** — add `REV-` nodes to `work/traceability.json` with Upstream
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `REV-` nodes to `work/traceability.json` with Upstream
    `VIS-`/`NSM-` references; mark `TBD-assumption` items so `validate-assumptions` can pick them up.
 7. **Record** — write both files; append decisions to `work/context.md`; log assumptions to Open
    Questions.

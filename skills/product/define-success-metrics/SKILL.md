@@ -64,7 +64,7 @@ value hypotheses in `design-revenue`.
    Apply `@rules/product/success-metrics.md`.
 5. **Targets & guardrails** — set target values (or `TBD`) and a counter-metric per optimized
    metric; record measurement method/source.
-6. **Append traceability** — add `NSM-` nodes to `work/traceability.json` with Upstream `VIS-`
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `NSM-` nodes to `work/traceability.json` with Upstream `VIS-`
    references.
 7. **Record** — write the file; append decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md).

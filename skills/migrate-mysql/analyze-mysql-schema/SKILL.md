@@ -88,7 +88,7 @@ MYSQL_HOST=your_host
 MYSQL_PORT=3306
 MYSQL_DATABASE=your_database
 MYSQL_USER=your_user
-MYSQL_PASSWORD=your_password
+MYSQL_PASSWORD_ENV=MYSQL_PASSWORD  # name of the environment variable that holds the password; the password itself is never written here
 
 # Output directory (ABSOLUTE PATH - shared with migration skill)
 OUTPUT_DIR=/absolute/path/to/shared/output

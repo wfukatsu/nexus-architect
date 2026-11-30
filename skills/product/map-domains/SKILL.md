@@ -78,7 +78,7 @@ Produce three deliverables:
    analytics, notifications → `Eventual`; unclear → `TBD`), with a one-line rationale. This is a
    seed for architect, not a binding transaction decision.
 6. **Define language** — the ubiquitous language per context.
-7. **Append traceability** — add `CTX-` nodes to `work/traceability.json` with Upstream
+7. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `CTX-` nodes to `work/traceability.json` with Upstream
    `ENT-`/`FEAT-` references, **plus the Domain Vision Statement's `VIS-` on every `CTX-`
    classified `Core`** — that edge is what lets `adapt-change` reach the Core classification from
    a vision change, and what `/product:review` checks.

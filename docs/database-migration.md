@@ -39,7 +39,8 @@ The skill will interactively ask for connection details, then run the full migra
 
 **Phase A: Interactive Configuration (main context)**
 - Detects or creates configuration file (`.claude/configuration/databases.env`)
-- Asks connection details: host, port, database/service, username, password
+- Asks connection details: host, port, database/service, username
+- Asks for the NAME of the environment variable that holds the password (the password itself is never typed into the chat or written to a file)
 - Asks schema name, output directory, and options
 - Creates output directory
 
@@ -222,7 +223,7 @@ Each migration receives a complexity score (0-10) based on 4 weighted dimensions
 
 ## Configuration
 
-All database connections are stored in `.claude/configuration/databases.env`. The migration skills create and manage this file automatically through interactive prompts.
+All database connections are stored in `.claude/configuration/databases.env`. The migration skills create and manage this file automatically through interactive prompts. The file holds no password: each `*_PASSWORD_ENV` key names the environment variable that holds the password, which you export in the shell that starts Claude Code. A literal `*_PASSWORD=` line from an older file is removed by the migration skill, and the extractors refuse to run while one is present. Keep the directory out of Git.
 
 ```properties
 # Shared
@@ -234,7 +235,7 @@ ORACLE_HOST=localhost
 ORACLE_PORT=1521
 ORACLE_SERVICE=ORCL
 ORACLE_USER=scott
-ORACLE_PASSWORD=tiger
+ORACLE_PASSWORD_ENV=ORACLE_PASSWORD
 ORACLE_SCHEMA=SCOTT
 
 # MySQL
@@ -242,14 +243,14 @@ MYSQL_HOST=localhost
 MYSQL_PORT=3306
 MYSQL_DATABASE=myapp
 MYSQL_USER=root
-MYSQL_PASSWORD=mysql
+MYSQL_PASSWORD_ENV=MYSQL_PASSWORD
 
 # PostgreSQL
 POSTGRES_HOST=localhost
 POSTGRES_PORT=5432
 POSTGRES_DATABASE=myapp
 POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
+POSTGRES_PASSWORD_ENV=POSTGRES_PASSWORD
 POSTGRES_SCHEMA=public
 ```
 

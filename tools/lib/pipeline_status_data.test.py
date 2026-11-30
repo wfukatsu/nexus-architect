@@ -189,6 +189,25 @@ def check_real_manifests():
           order.index("analyze") > order.index("investigate")
           and order.index("review-synthesizer") > order.index("review-consistency"),
           order[:6])
+    # Issue #213: the consumers read these manifests, so they must order after them. The
+    # three are optional — listed for ordering, never blocking (blocked_by in derive_all).
+    tactical = ["create-domain-story", "design-aggregate", "design-state-machine"]
+    check("the tactical design phases are optional, so depending on them never blocks",
+          all(arch[t].get("optional") for t in tactical),
+          [t for t in tactical if not arch[t].get("optional")])
+    for consumer in ("design-api", "design-scalardb", "design-data-layer", "design-implementation"):
+        missing = [t for t in tactical if t not in arch[consumer]["depends_on"]]
+        check("%s depends on the tactical design phases it reads" % consumer,
+              not missing, missing)
+        check("%s is ordered after design-aggregate and design-state-machine" % consumer,
+              order.index(consumer) > order.index("design-aggregate")
+              and order.index(consumer) > order.index("design-state-machine"), order)
+    # design-microservices completes the Domain Event Catalog that design-aggregate writes.
+    check("design-microservices orders after design-aggregate, the catalog's writer",
+          "design-aggregate" in arch["design-microservices"]["depends_on"],
+          arch["design-microservices"]["depends_on"])
+    check("design-microservices is ordered after design-aggregate",
+          order.index("design-microservices") > order.index("design-aggregate"), order)
 
     marketplace_path = os.path.join(P.plugin_root(), ".claude-plugin", "marketplace.json")
     with open(marketplace_path, encoding="utf-8") as fh:
@@ -474,6 +493,21 @@ def check_optional_dependency(root):
     phases = P.derive_all(proj)["phases"]
     check("a running optional dependency blocks",
           "design-aggregate" in phases["design-state-machine"]["blocked_by"])
+    # A failed optional phase is ordering-only (#213): its failure must not cascade through the
+    # design phases, every review and the report. A failed *required* dependency still blocks.
+    write(os.path.join(proj, "work", "pipeline-progress.json"), json.dumps({
+        "project_name": "optdep", "options": {"scalardb_enabled": False},
+        "phases": {"redesign": {"status": "completed"},
+                   "design-aggregate": {"status": "failed"},
+                   "design-microservices": {"status": "failed"}}}))
+    phases = P.derive_all(proj)["phases"]
+    check("a failed optional dependency does not block its dependents",
+          "design-aggregate" not in phases["design-state-machine"]["blocked_by"]
+          and "design-aggregate" not in phases["design-api"]["blocked_by"],
+          (phases["design-state-machine"]["blocked_by"], phases["design-api"]["blocked_by"]))
+    check("... while a failed required dependency still does",
+          "design-microservices" in phases["design-api"]["blocked_by"],
+          phases["design-api"]["blocked_by"])
     write(os.path.join(proj, "work", "pipeline-progress.json"), json.dumps({
         "project_name": "optdep", "options": {"scalardb_enabled": False},
         "phases": {"redesign": {"status": "completed"},
@@ -1004,6 +1038,19 @@ def check_profiles(root):
           "report" in profiles["poc"]["phases"]
           and not {"design-scalardb", "design-data-layer"} & set(profiles["poc"]["phases"])
           and profiles["poc"]["depth"] == "minimal")
+    # Issue #211: a profile that synthesizes a reduced review must say so. The final message
+    # names the perspectives the synthesizer scored (skills/pipeline/SKILL.md § Run End State),
+    # so the depth must list them: poc synthesizes two of the seven standard perspectives.
+    poc_perspectives = P._as_list(depths[profiles["poc"]["depth"]]["review_perspectives"])
+    standard_perspectives = P._as_list(depths["standard"]["review_perspectives"])
+    check("poc synthesizes two perspectives, a strict subset of the standard seven",
+          "review-synthesizer" in profiles["poc"]["phases"]
+          and len(poc_perspectives) == 2 and len(standard_perspectives) == 7
+          and set(poc_perspectives) < set(standard_perspectives),
+          (poc_perspectives, len(standard_perspectives)))
+    check("every profile that runs review-synthesizer names the perspectives it scores",
+          all(P._as_list(depths[spec["depth"]]["review_perspectives"])
+              for spec in profiles.values() if "review-synthesizer" in P._as_list(spec.get("phases"))))
     check("analysis stops before redesign and runs no review",
           not {"redesign", "review-synthesizer", "report"} & set(profiles["analysis"]["phases"])
           and "integrate-evaluations" in profiles["analysis"]["phases"])

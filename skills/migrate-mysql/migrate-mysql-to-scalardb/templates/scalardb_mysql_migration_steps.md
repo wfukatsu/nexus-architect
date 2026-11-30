@@ -903,7 +903,7 @@ scalar.db.sql.cluster_mode.contact_points=indirect:localhost
 **Before (MySQL JDBC):**
 ```java
 String url = "jdbc:mysql://{{MYSQL_HOST}}:{{MYSQL_PORT}}/{{DATABASE_NAME}}";
-Connection conn = DriverManager.getConnection(url, "{{USER}}", "{{PASSWORD}}");
+Connection conn = DriverManager.getConnection(url, "{{USER}}", System.getenv("MYSQL_PASSWORD"));
 conn.setAutoCommit(true);  // MySQL default
 ```
 

@@ -53,7 +53,7 @@ Availability is cleared by a human/registry lookup, never by this skill.
 ## ID convention
 
 Each candidate and the final recommendation gets a `NAM-xxx` ID with an Upstream column citing the
-`VIS-`/`POS-` IDs whose value the expansion encodes. Append every `NAM-` node to
+`VIS-`/`POS-` IDs whose value the expansion encodes. Upsert every `NAM-` node into
 `work/traceability.json`.
 
 ## Worked shape (illustrative, not a template to copy)

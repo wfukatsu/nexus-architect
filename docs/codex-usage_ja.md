@@ -84,11 +84,12 @@ Claude Code では hooks を `PostToolUse` hook として自動実行できま�
 ```bash
 hooks/validate-frontmatter.sh reports/before/example/technology-stack.md
 hooks/validate-mermaid.sh reports/before/example/codebase-structure.md
+hooks/validate-security-masking.sh reports/before/example/technology-stack.md
 ```
 
-どちらの hook も Claude Code の stdin JSON 形式を引き続き受け付けるため、Claude Code 互換性は維持されます。
+3 つの検証 hook はいずれも Claude Code の stdin JSON 形式を引き続き受け付けるため、Claude Code 互換性は維持されます。
 
-3 つ目の hook `hooks/record_token_usage.py` は Claude Code のペイロードを stdin から読むもので、手で実行しても
+4 つ目の hook `hooks/record_token_usage.py` は Claude Code のペイロードを stdin から読むもので、手で実行しても
 何もしません。Codex では `work/pipeline-progress.json` を観測するものがないため、フェーズにスタンプを打ったら
 対応する監査イベントを自分で追記してください（`skills/common/progress-registry.md` § Audit Log）。
 

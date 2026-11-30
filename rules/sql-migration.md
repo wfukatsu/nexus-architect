@@ -96,6 +96,24 @@ cannot narrow becomes a cross-partition scan.
 | `verified` / `failed` | `method` (`golden`, `difftest`, `plan_validate`, `unit`) and `evidence` (a report path) |
 | `skipped` | `reason` (no authorized source database, no license for ScalarDB SQL, ...) |
 
+A `verified` or `failed` state must be provable, and the validator (`tools/lib/sql_migration_manifest.py`)
+checks it:
+
+| Method | Routes it can prove |
+|---|---|
+| `golden` | `app_side` (the generated application-side query class) |
+| `difftest` | `plan`, `scalardb_sql`, and `native_jdbc` through the user's own differential run |
+| `plan_validate` | `plan` |
+| `unit` | every migrated route, including `native_jdbc` (the application's own test) |
+
+A statement on route `retire` or `redesign` is not migrated and cannot be `verified`.
+
+Every `verified` or `failed` state is bound to the generated module it ran against: `module_sha256` is the
+fingerprint the generator writes into the module's `migration-summary.json`. The `evidence` file must exist
+inside the project, name the statement ID and carry that fingerprint; a harness's JSON evidence also records the
+outcome for the statement. Regenerating the module under a different fingerprint sends every proof of the
+previous module back to `pending`.
+
 A statement is migrated when it is `verified`. `pending` and `skipped` are reported as unproven, never as
 done.
 

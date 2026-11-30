@@ -102,7 +102,7 @@ skill turns both into reusable, story-backed React components organized by **Ato
 - **Stop condition**: every `CMP-` has a typed React component + a story covering its variants/states;
   every UI-mock screen has a page + a route in `router.tsx` + a story; `tokens.css` is wired globally
   and into Storybook's preview; `package.json`/`tsconfig`/`vite.config`/`.storybook` exist; the
-  scaffold typechecks against the generated sources (logically verified); traceability is appended.
+  scaffold typechecks against the generated sources (logically verified); traceability is upserted.
 
 ## Prerequisites
 
@@ -142,7 +142,7 @@ skill turns both into reusable, story-backed React components organized by **Ato
    `index.html`, `src/main.tsx`, `src/App.tsx`.
 9. **Verify** — run `npm run typecheck && npm test`; then logically check that every `CMP-`/screen produced a component/page + story + test, imports
    resolve, props/stories are consistent, and no `*.module.css` uses a raw value. List any `TBD`.
-10. **Append traceability** — add one `PG-` node per page to `work/traceability.json` (Upstream the
+10. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add one `PG-` node per page to `work/traceability.json` (Upstream the
     `SCR-` it renders and the `STORY-` that ordered it, with `next`/`prev` route edges). Generated
     **components create no node of their own**: a React component is the implementation of a design
     system `CMP-`, so record it on that `CMP-` node (its generated path and Storybook story) rather

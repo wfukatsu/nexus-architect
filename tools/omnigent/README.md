@@ -67,7 +67,8 @@ and that resolution still works from a non-repo-root CWD.
 POSIX `bash` + coreutils (`find`, `grep`, `sed`, `basename`, `dirname`) and `git` for root
 detection (with a non-git fallback). No additional language runtime is required to run the
 loader or the tests. The validation hooks referenced by `AGENTS.md`
-(`hooks/validate-frontmatter.sh`, `hooks/validate-mermaid.sh`) use `python3`/`jq` exactly
+(`hooks/validate-frontmatter.sh`, `hooks/validate-mermaid.sh`,
+`hooks/validate-security-masking.sh`) use `python3` (and `jq` when it is installed) exactly
 as they already do under Claude Code; the loader itself does not. The token-usage hook has no
 hand-run mode, so an orchestrator that stamps `work/pipeline-progress.json` appends the `PHASE_*`
 audit events itself — `python3 tools/lib/audit_log.py <project_dir> PHASE_STARTED phase=<name>` before a

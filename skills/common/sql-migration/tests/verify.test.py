@@ -283,23 +283,65 @@ class GoldenTests(Project):
         self.assertEqual(common.markers("WHERE b = :b AND x = ':y' AND c = :b"), ["b"])
 
 
+MODULE = "ab" * 32
+
+
 class RecordTests(Project):
+    def test_a_proof_is_bound_to_the_module_fingerprint_it_ran_against(self):
+        results = [{"id": self.id["plan"], "method": "difftest", "outcome": "pass"}]
+        recorded = common.record(self.manifest, results, "reports/09_verification/sql-migration/run-1.json", MODULE)
+        self.assertEqual(self.entry(recorded, "plan")["verification"]["module_sha256"], MODULE)
+        with self.assertRaises(ValueError):
+            common.record(self.manifest, results, "run-1.json", "not-a-digest")
+
+    def test_a_harness_runs_on_a_legacy_proof_it_cannot_back_instead_of_refusing(self):
+        # A manifest from before proofs were bound to a module: verified with no fingerprint, no evidence file.
+        legacy = copy.deepcopy(self.manifest)
+        self.entry(legacy, "plan")["verification"] = {"status": "verified", "method": "difftest", "evidence": "old.json"}
+        (self.root / "work").mkdir(exist_ok=True)
+        manifest_path = self.root / "reports/03_design/sql-migration/sql-migration-manifest.json"
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        manifest_path.write_text(json.dumps(legacy))
+        (self.root / "reports/03_design/sql-migration/sql-inventory.json").write_text(json.dumps(self.inventory))
+        (self.root / "reports/03_design/sql-migration/schema.json").write_text(json.dumps(self.schema))
+        (self.generated / "migration-summary.json").write_text(json.dumps({"module_sha256": MODULE}))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = golden.main(["check", "--project-dir", str(self.root), "--out", str(self.generated), "--id", self.id["tree"],
+                                "--package", "com.example", "--record"])
+        self.assertNotIn("not valid", err.getvalue())
+        self.assertEqual(code, 0)  # no golden data captured: the check is skipped, which records nothing wrong
+        written = json.loads(manifest_path.read_text())
+        self.assertEqual(self.entry(written, "plan")["verification"]["status"], "verified")  # untouched by this run
+        self.assertEqual(self.entry(written, "tree")["verification"]["status"], "skipped")  # what this run recorded
+
+    def test_the_fingerprint_is_read_from_the_generated_module_and_refused_when_absent(self):
+        with self.assertRaises(ValueError):
+            common.module_fingerprint(self.generated)  # no migration-summary.json yet
+        (self.generated / "migration-summary.json").write_text(json.dumps({"module_sha256": MODULE}))
+        self.assertEqual(common.module_fingerprint(self.generated), MODULE)
+        (self.generated / "migration-summary.json").write_text(json.dumps({"module_sha256": "short"}))
+        with self.assertRaises(ValueError):
+            common.module_fingerprint(self.generated)
+
     def test_results_become_verification_states_the_validator_accepts(self):
         results = [{"id": self.id["plan"], "method": "difftest", "outcome": "pass"},
                    {"id": self.id["tree"], "method": "golden", "outcome": "fail"},
                    {"id": self.id["get"], "method": "difftest", "outcome": "skipped", "reason": "no license"}]
-        recorded = common.record(self.manifest, results, "reports/09_verification/sql-migration/run-1.json")
+        recorded = common.record(self.manifest, results, "reports/09_verification/sql-migration/run-1.json", MODULE)
         self.assertEqual(self.entry(recorded, "plan")["verification"],
-                         {"status": "verified", "method": "difftest", "evidence": "reports/09_verification/sql-migration/run-1.json"})
+                         {"status": "verified", "method": "difftest",
+                          "evidence": "reports/09_verification/sql-migration/run-1.json", "module_sha256": MODULE})
         self.assertEqual(self.entry(recorded, "tree")["verification"]["status"], "failed")
         self.assertEqual(self.entry(recorded, "get")["verification"], {"status": "skipped", "reason": "no license"})
         self.assertEqual(self.entry(self.manifest, "plan")["verification"], {"status": "pending"})  # input untouched
         self.assertEqual(validate_sql_migration_manifest(recorded, inventory=self.inventory, schema=self.schema), [])
 
     def test_a_skip_never_erases_an_earlier_proof_and_an_error_is_not_a_verdict(self):
-        proven = common.record(self.manifest, [{"id": self.id["plan"], "method": "golden", "outcome": "pass"}], "e1.json")
+        proven = common.record(self.manifest, [{"id": self.id["plan"], "method": "difftest", "outcome": "pass"}], "e1.json", MODULE)
         again = common.record(proven, [{"id": self.id["plan"], "method": "difftest", "outcome": "skipped", "reason": "x"},
-                                       {"id": self.id["tree"], "method": "golden", "outcome": "error", "reason": "no JVM"}], "e2.json")
+                                       {"id": self.id["tree"], "method": "golden", "outcome": "error", "reason": "no JVM"}],
+                              "e2.json", MODULE)
         self.assertEqual(self.entry(again, "plan")["verification"]["status"], "verified")
         self.assertEqual(self.entry(again, "tree")["verification"], {"status": "pending"})
 

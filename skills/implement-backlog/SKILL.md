@@ -81,16 +81,14 @@ The resolved root must satisfy two checks before any code is written:
 - **Inside the repo** — the root resolves within the target project's git worktree, a linked
   worktree of it included.
 
-**Worktree per Issue** (@skills/common/backlog-claims.md). Claim the Issue first — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> claim
-<item>` (`by=<name>` when `git config user.name` is unset), then mirror it on the tracker: assign
-the Issue to yourself and add the `claim::<login>` label (GitHub `claim:<login>`); exit 3, or
-another login's `claim::` label already on the Issue, means someone else holds it: say who and
-stop. With `--worktree-root=<path>`, or
-when the claim already records a worktree, the code is written in the Issue's own checkout:
-`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> worktree add <item> root=<path>` creates `<root>/<item>` on `feat/<item>` (or reuses the
-branch) and the source root above resolves **inside that worktree**; `reports/` and `work/` stay
-in the main checkout and are read and written by absolute path. Without the flag and without a
-recorded worktree, the main checkout is the worktree, as before.
+**Worktree per Issue** (@skills/common/backlog-claims.md). The claim, its tracker mirror and the
+Issue's checkout are taken in Step 4, after the plan is confirmed — never before. With
+`--worktree-root=<path>`, or when the claim already records a worktree, the code is written in the
+Issue's own checkout, created by `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> worktree add <item> root=<path> by=<login> branch=feature/<issue-id>-<slug>`.
+That command also claims an unheld Issue (exit 3: held by another login — say who and stop). The source
+root above then resolves **inside that worktree**; `reports/` and `work/` stay in the main checkout and
+are read and written by absolute path. Without the flag and without a recorded worktree, the main
+checkout is the worktree, as before.
 
 Record the resolved root as a `source_root` decision in `shared-context/decisions.md` the first time
 it is established. Pass `--out=generated/<service>/` explicitly when the intent genuinely is
@@ -180,7 +178,8 @@ reports (skip inputs that don't exist), with the required YAML frontmatter:
 `decisions.md` and `review-knowledge.md` are append-only logs (the latter is written by
 `/architect:review-issue`); the (re)build only regenerates the derived files above them. This pack is
 what every item is cross-checked against — in particular, `review-knowledge.md` carries the lessons
-from previous reviews so the same problems are not implemented again.
+from previous reviews so the same problems are not implemented again. On `--dry-run` the pack is read
+in place and never (re)built; a missing or stale pack is reported as "would be built".
 
 ### Step 2 — Select the work item (confirm with the user)
 1. If an item argument is present, resolve it in the manifest.
@@ -205,30 +204,38 @@ source documents — in view for the rest of the run:
 - **Source design reports** referenced by the item's traceability IDs (`FEAT-`, `CTX-`, `API-`,
   `NFR-`, …).
 
-### Step 4 — Mark start and plan the item
-Create (or reuse, if it already exists) the working branch **`feature/<issue-id>-<slug>`** from the
-base branch — this branch name is the **shared contract** with `/architect:review-issue` and
-`/architect:merge-issue`, which resolve the same name to review and merge the work.
+### Step 4 — Plan the item, confirm, then start it
+**4a. Plan — read only.** Resolve the working branch name **`feature/<issue-id>-<slug>`** (the
+**shared contract** with `/architect:review-issue` and `/architect:merge-issue`, which resolve the same
+name) and **resolve and verify the source root** per Output Location: apply the precedence, run the
+`git check-ignore` and in-worktree checks against the path the checkout would take, and stop with the
+offending ignore rule if the root is ignored — the plan must not name files the downstream chain
+cannot commit. **Delegate the drafting of the mini-plan to an opus sub-agent**, giving it the Step 3
+digest, the item's acceptance criteria, and `review-knowledge.md` — planning against Epic-wide
+contracts is the judgment step this skill reserves opus for. The mini-plan lists the files to add or
+change under the resolved source root, the interface/contract (aligned to siblings + ubiquitous
+language + `coding-standards.md`), and the tests — **per unit and before the code that will satisfy
+them**, since Step 5 commits them first (@rules/tdd-workflow.md §2), with which acceptance-level test
+carries the outer loop (§3) and which units the rule exempts (§5). The sub-agent must check the plan
+against `review-knowledge.md` so a lesson from a previous review is not re-implemented as a fresh
+finding. Present the mini-plan **and the writes that follow it** — the claim and the tracker label and
+assignee, the branch and worktree, the `status::doing` change and the "Implementation started" comment
+— and confirm, unless `--auto` (which covers this plan confirmation and the stage's own writes, nothing
+else). **On `--dry-run` stop here**: report the mini-plan and those writes; nothing is written.
 
-Then **resolve and verify the source root** per Output Location, before drafting the plan: apply the
-precedence, run the `git check-ignore` and in-worktree checks, and stop with the offending ignore
-rule if the root is ignored — the plan must not name files the downstream chain cannot commit. On
-first resolution, record it as a `source_root` decision in `shared-context/decisions.md`.
-
-Then set the item's status to `status::doing` — also rewriting the `Status:` line of its
-`## Delivery Status` section to match (appending the section first, initialized from live state,
-if the item predates it; per @skills/common/backlog-checklists.md) — and append a progress comment
-("Implementation started") containing a mini-plan: the files to add/change under the resolved source root, the
-interface/contract (aligned to siblings + ubiquitous language + `coding-standards.md`), and the
-tests — listed **per unit and before the code that will satisfy them**, since Step 5 commits them
-first (@rules/tdd-workflow.md §2), together with which acceptance-level test carries the outer loop
-(§3) and which units the rule exempts (§5). **Delegate the drafting
-of the mini-plan to an opus sub-agent**, giving it the Step 3 digest, the item's acceptance
-criteria, and `review-knowledge.md` — planning against Epic-wide contracts is the judgment step
-this skill reserves opus for. The sub-agent must check the plan against `review-knowledge.md` so a
-lesson from a previous review is not re-implemented as a fresh finding. Present the mini-plan and
-confirm, unless `--auto`. On `--dry-run`, do not write the label/comment — report what would
-change.
+**4b. Start — after the confirmation, in this order:**
+1. **Claim** — the claim protocol of @skills/common/backlog-claims.md with `by=<login>`: local claim,
+   tracker re-read, `verify`, tracker label and assignee, read-back. Exit 3 or a tracker holder: say who
+   holds it and stop, releasing a claim this step just created.
+2. **Checkout** — the worktree of Output Location when one is used (`worktree add … branch=feature/…`,
+   which claims as in step 1 if not yet claimed); otherwise create or reuse the branch
+   `feature/<issue-id>-<slug>` from the base branch in the main checkout. Then run the in-worktree check
+   on the created checkout. On first resolution, record the root as a `source_root` decision in
+   `shared-context/decisions.md`.
+3. **Mark start** — set the item's status to `status::doing`, also rewriting the `Status:` line of its
+   `## Delivery Status` section to match (appending the section first, initialized from live state, if
+   the item predates it; per @skills/common/backlog-checklists.md), and append the progress comment
+   "Implementation started" with the approved mini-plan.
 
 ### Step 5 — Implement
 
@@ -356,7 +363,7 @@ Skip only when the item ships no code (a docs-only or config-only item) — and 
 Append the executed work back onto the tracker and mirror it locally. **Delegate the drafting of
 the comments and the `impl-log/` mirror to a haiku sub-agent** (mechanical summarization of the
 collected results); the orchestrator executes the actual `glab`/`gh` writes. On `--dry-run`, stop
-before any remote write and report the intended changes.
+before any remote write or file write and report the intended changes.
 - **Issue** — comment with what was implemented (files, key decisions, deviations), the
   test-first record (per unit: `test-first` / `test-after` / `refactor-only` / `exempt` with the
   reason, and the acceptance-level test that carried the outer loop — @rules/tdd-workflow.md §6),
@@ -386,7 +393,11 @@ before any remote write and report the intended changes.
   Sub-Epic's box in the Epic's `## Sub-Epics` task list — and, when that completed the Epic's
   implementation, the `Implemented` stage in the Epic's `## Delivery Status`.
 - Mirror the appended notes to `reports/backlog/impl-log/<item>.md` (with frontmatter), and update
-  the node in `backlog-manifest.json` with `impl: { status, files, decisions, updated_at }`.
+  the node in `backlog-manifest.json` with `impl: { status, files, decisions, updated_at }`. The shared
+  files this step touches (`backlog-manifest.json`, `shared-context/decisions.md`,
+  `followup-queue.md`) are written only through `shared-hash` / `shared-update` of
+  @skills/common/backlog-claims.md § Shared files, never by a plain edit, because another run may be
+  writing them at the same time.
 
 ### Step 8 — Continue
 If this item queued follow-ups, offer to flush them now (`/architect:capture-followup --flush` —
@@ -420,7 +431,8 @@ Then offer the next `doing` / `todo` item under the same Epic (confirm before st
 - Code was written under a source root that passed the `git check-ignore` and in-worktree checks,
   recorded as `source_root` in `decisions.md`, and every commit staged the intended files — no
   merge-bound code was written into `generated/` unless `--out` explicitly asked for it.
-- `--dry-run` performs no remote writes and no code output; it only reports intended changes.
+- `--dry-run` writes nothing anywhere — no claim, branch, worktree, tracker write, shared-file write,
+  impl-log or code; it only reports the intended changes, with the claim and holder it found.
 - Heavy steps ran as model-tiered sub-agents per the assignment table (opus only for planning and
   consistency verdicts); the orchestrator held digests, not full report/source bodies.
 

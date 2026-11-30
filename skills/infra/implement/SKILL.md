@@ -47,7 +47,24 @@ version, flag or chart value taken from a listed document is resolved from its r
 official page rather than copied (@rules/dependency-versions.md), and the implementation notes
 say the document awaits re-verification and why.
 
-## Step 0 — Fix the environment before writing anything
+## Step 0 — Confirm the target and the environment before writing anything
+
+Nothing is written until the target is settled. In interactive use the user confirms each item.
+Under `--auto` the items must arrive as explicit arguments: a missing one stops the skill, and the
+question is recorded as an open question with status `unasked` (rules/open-questions.md §5). Under
+`--auto` the skill never guesses a repository, path, environment or cloud.
+
+| Item | Source | Interactive | Under `--auto` |
+|------|--------|-------------|----------------|
+| Target repository | `[target]`, the path of the real infrastructure repository | Ask. Offer `git rev-parse --show-toplevel` of the working directory as the first option and show the absolute path | `[target]` must be given; otherwise stop, `unasked` |
+| Write paths | Directory Convention below, resolved inside that repository | List the exact paths to be created or changed and ask for a yes | Printed in the output; not asked |
+| Environment | `--env` | Ask | `--env` must be given; otherwise stop, `unasked` |
+| Cloud | `--cloud` | Ask | `--cloud` must be given; otherwise stop, `unasked` |
+
+Before the first write, state the confirmed target in one block: repository (absolute path),
+branch, environment(s), cloud(s) and write paths. When `production` is among the environments, also
+state that this skill writes code only; production is applied by Argo CD after approval, never by
+this skill. Inputs settled by `/infra:start` count as confirmed; the block is still printed.
 
 The environment changes both where the code goes and who applies it.
 
@@ -61,6 +78,30 @@ The environment changes both where the code goes and who applies it.
 Production code is written as staging's configuration **plus** approval, protection and sync
 windows — stating explicitly that the bundle has no precedent for it
 (@rules/infra/environments.md §0, §4).
+
+## Never run by this skill
+
+The skill edits files in the target repository and runs only offline checks. These are never run, in any
+mode, whatever the user asks:
+
+- `terraform apply`, `terraform destroy`, `terraform import`, `terraform force-unlock`, and any `terraform state`
+  command that writes state
+- `kubectl apply`, `kubectl delete`, `kubectl patch` or `kubectl replace` without `--dry-run`
+- `helm install`, `helm upgrade`, `helm uninstall`, `helm rollback`
+- `argocd app sync` or any other Argo CD write
+- `git push` to any remote or branch
+- Any command that reads or prints a secret value (Vault, cloud secret managers, `kubectl get secret`)
+- `tools/update-okf-bundle.sh update`, which fetches from the network. Only `status` is used; a refresh belongs
+  to `/architect:update-knowledge`
+
+Two kinds of run take a state lock or reach a cluster, so they need the user's explicit request in this session:
+
+- `terraform plan`, and `kubectl apply --dry-run=server`. On **staging or production** they are never run unless
+  the user asks for that run; on **test** they run only when the user asks. Otherwise the CI pipeline, with its
+  own credentials, runs them.
+
+Allowed by default, offline: `terraform fmt -check -recursive`, `terraform init -backend=false`,
+`terraform validate`, `helm lint`, `helm template`, `kubectl kustomize <overlay>`.
 
 ## Step 1 — Read the target repository
 
@@ -122,8 +163,9 @@ Minimum verification after generating:
 terraform fmt -check -recursive
 terraform init -backend=false
 terraform validate
-terraform plan -detailed-exitcode   # only where credentials are available
 ```
+
+`terraform plan` is not part of the default verification; see *Never run by this skill*.
 
 ## Kubernetes Manifests
 
@@ -178,8 +220,9 @@ Verification:
 
 ```bash
 kubectl kustomize <overlay>
-kubectl apply --server-side --dry-run=server -k <overlay>
 ```
+
+The server-side dry run is not part of the default verification; see *Never run by this skill*.
 
 Keep the Kustomize version used by Argo CD, by CI and locally in step.
 
@@ -279,7 +322,7 @@ Keep the Kustomize version used by Argo CD, by CI and locally in step.
 |------|--------|
 | `--env=<env>` | Target environment: `local` / `test` / `staging` / `production`. Repeatable |
 | `--cloud=<cloud>` | Target cloud: `aws` / `azure` / `gcp`. Repeatable |
-| `--auto` | Do not ask. Unresolved items become open questions rather than questions |
+| `--auto` | No questions. `[target]`, `--env` and `--cloud` must be given as arguments; a missing one stops the skill and is recorded as `unasked`. Nothing is guessed |
 
 ## Output
 

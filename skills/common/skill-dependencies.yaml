@@ -190,7 +190,9 @@ phases:
 
   design-microservices:
     category: design
-    depends_on: [redesign]
+    # design-aggregate writes the Domain Event Catalog this phase completes (consumer side), so it
+    # orders after it; optional, so a pending or skipped design-aggregate does not block.
+    depends_on: [redesign, design-aggregate]
     outputs:
       - reports/03_design/target-architecture.md
       - reports/03_design/transformation-plan.md
@@ -201,9 +203,12 @@ phases:
       - reports/03_design/domain-event-catalog.md
     model: opus
 
+  # The three tactical phases below are read as inputs (aggregate-manifest.json,
+  # state-machine-manifest.json, the domain stories) when they ran; the dependency is for
+  # ordering only, since each is optional and an optional pending phase does not block.
   design-scalardb:
     category: design
-    depends_on: [design-microservices]
+    depends_on: [design-microservices, create-domain-story, design-aggregate, design-state-machine]
     conditions: [scalardb_enabled]
     outputs:
       - reports/03_design/scalardb-schema.md
@@ -216,7 +221,7 @@ phases:
 
   design-data-layer:
     category: design
-    depends_on: [design-microservices]
+    depends_on: [design-microservices, create-domain-story, design-aggregate, design-state-machine]
     conditions: [scalardb_disabled]
     outputs:
       - reports/03_design/data-layer-design.md
@@ -227,7 +232,7 @@ phases:
 
   design-api:
     category: design
-    depends_on: [design-microservices]
+    depends_on: [design-microservices, create-domain-story, design-aggregate, design-state-machine]
     outputs:
       - reports/03_design/api-style-decisions.md
       - reports/03_design/api-style-decisions.json

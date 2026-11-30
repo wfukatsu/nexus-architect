@@ -23,7 +23,8 @@ Produce two deliverables and a gate verdict:
    test (customer interview, smoke test / fake-door landing page, concierge MVP, Wizard-of-Oz,
    **pre-sale** — the strongest viability test), a **kill/pivot threshold**, and current status.
 3. **Gate verdict** — written to `work/pipeline-progress.json` → `gates.validate-assumptions`:
-   `go` or `no-go`, with the list of open (untested, high-risk) assumptions.
+   `verdict` (`pending` | `go` | `no-go`) and `open_assumptions`. The statuses and the rule that
+   sets the verdict are in @rules/product/assumption-validation.md § Status and Go / No-Go verdict.
 
 ## Invocation
 
@@ -44,8 +45,8 @@ Produce two deliverables and a gate verdict:
 - **Price and CAC are assumptions, not arithmetic.** Pull any `TBD-assumption` values from the
   vision/scope/revenue work and treat them as items to validate in the market (e.g.
   Van Westendorp, pre-sale), not numbers to compute.
-- **Verdict logic**: `no-go` if any collapse-critical assumption is both untested and lacks a
-  defined test+threshold; otherwise `go` (with open assumptions listed for tracking).
+- **Verdict logic**: apply @rules/product/assumption-validation.md § Status and Go / No-Go verdict
+  as written. A breached kill threshold is a `no-go` input, not only a missing test.
 - **Stop condition**: top assumptions ranked, each with test + threshold, and a verdict recorded.
 
 ## Prerequisites
@@ -66,13 +67,15 @@ Produce two deliverables and a gate verdict:
    belief first).
 4. **Plan** — for each top assumption assign the cheapest credible test and a kill/pivot
    threshold. Apply `@rules/product/assumption-validation.md`.
-5. **Verdict** — compute `go` / `no-go`; write it (and `open_assumptions`) to
-   `pipeline-progress.json` → `gates`, and record it in the audit log:
+5. **Verdict** — compute `verdict` and `open_assumptions`; write both to
+   `pipeline-progress.json` → `gates.validate-assumptions` (the key `report-status`, `report` and
+   `start` read). Under `--auto` a `no-go` also records its `unasked` Open Question (same rule file).
+   Record it in the audit log:
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> VERDICT_RECORDED
    phase=validate-assumptions plugin=product ref=reports/00_core/validation-plan.md detail=<go|no-go>`
    (@skills/common/progress-registry.md § Audit Log; the business sponsor who confirms it is
    `GATE_APPROVED` / `GATE_REJECTED` with the same `ref`, per @docs/decision-roles.md).
-6. **Append traceability** — add `ASM-` nodes to `work/traceability.json` with upstream
+6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `ASM-` nodes to `work/traceability.json` with upstream
    `VIS-`/`SCP-`/`NSM-`/revenue references (so `adapt-change` can re-open the gate).
 7. **Record** — write both files; append the verdict to `work/context.md`.
 

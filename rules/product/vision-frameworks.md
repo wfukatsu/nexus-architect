@@ -52,7 +52,7 @@ is not written yet. It gets its own `VIS-` id and is the upstream of every `Core
 ## ID convention
 
 Each board element and each major PR-FAQ claim gets a `VIS-xxx` ID with an Upstream column
-(empty for the vision root). Append every `VIS-` node to `work/traceability.json`.
+(empty for the vision root). Upsert every `VIS-` node into `work/traceability.json`.
 
 ## Sources
 

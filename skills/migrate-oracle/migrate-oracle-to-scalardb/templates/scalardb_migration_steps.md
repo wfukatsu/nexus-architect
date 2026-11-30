@@ -220,8 +220,8 @@ wget https://repo1.maven.org/maven2/com/scalar-labs/scalardb-schema-loader/3.19.
 ### Step 1.2: Backup Oracle Database
 
 ```bash
-# Full export backup
-expdp {{ORACLE_USER}}/{{ORACLE_PASSWORD}}@{{ORACLE_SERVICE}} \
+# Full export backup (export ORACLE_PASSWORD in this shell first; the password is never written into this guide)
+expdp {{ORACLE_USER}}/"$ORACLE_PASSWORD"@{{ORACLE_SERVICE}} \
   directory=DATA_PUMP_DIR \
   dumpfile={{SCHEMA_NAME}}_backup.dmp \
   schemas={{SCHEMA_NAME}} \
@@ -771,7 +771,8 @@ Execute the generated `aq_setup.sql` file against the Oracle database. This file
 - Verification queries
 
 ```bash
-sqlplus {{ORACLE_USER}}/{{ORACLE_PASSWORD}}@//{{ORACLE_HOST}}:{{ORACLE_PORT}}/{{ORACLE_SERVICE}} @aq_setup.sql
+# export ORACLE_PASSWORD in this shell first
+sqlplus "{{ORACLE_USER}}/$ORACLE_PASSWORD@//{{ORACLE_HOST}}:{{ORACLE_PORT}}/{{ORACLE_SERVICE}}" @aq_setup.sql
 ```
 
 ### Step 5.6.3: Verify AQ Setup
@@ -901,7 +902,7 @@ scalar.db.consensus_commit.serializable_strategy=EXTRA_READ
 **Before (Oracle JDBC):**
 ```java
 String url = "jdbc:oracle:thin:@//{{ORACLE_HOST}}:{{ORACLE_PORT}}/{{ORACLE_SERVICE}}";
-Connection conn = DriverManager.getConnection(url, "{{USER}}", "{{PASSWORD}}");
+Connection conn = DriverManager.getConnection(url, "{{USER}}", System.getenv("ORACLE_PASSWORD"));
 ```
 
 **After (ScalarDB Java Transaction API):**

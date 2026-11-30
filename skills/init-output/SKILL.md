@@ -60,7 +60,8 @@ chose during the product run.
      defaults to `"en"`, `confirm_versions` to `true` (whether codegen skills confirm resolved
      dependency versions with the user — see @rules/dependency-versions.md), `eli5` to
      `"technical"` (which reports open with the plain-language section of
-     @rules/eli5-summary.md).
+     @rules/eli5-summary.md). `scalardb_enabled` is deliberately not filled here: it is decided after the
+     requirements step and written by the orchestrator (`/architect:pipeline` § ScalarDB Option).
    - **Colliding phase names.** Four names are defined by *both* manifests — `map-domains`,
      `design-api`, `create-domain-story`, `report` — and the registry keys phases by bare
      name, so an existing entry under one of them may describe the **product** phase rather

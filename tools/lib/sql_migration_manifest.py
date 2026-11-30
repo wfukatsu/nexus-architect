@@ -8,11 +8,13 @@ ScalarDB SQL chosen for an edition without it, dynamic SQL routed on the convert
 rendering, application-side work that drops the semantics the converter flagged, a statement kept
 on ScalarDB Native JDBC in a shape the driver refuses (`0AN01`) or without the shared connection
 facts the route needs, a key naming a column the schema does not have, evidence that no longer
-exists, a statement called verified with nothing to show for it.
+exists, a statement called verified with nothing to show for it, or a proof by a method its route cannot
+take or against a module that is no longer generated.
 
 Usage:  python3 tools/lib/sql_migration_manifest.py <project_dir>   (exit 1 on violations)
 """
 
+import glob
 import json
 import os
 import re
@@ -70,6 +72,22 @@ APP_PATTERNS = ("read", "rmw", "conditional_write", "id_generation", "app_clock"
 KEY_SOURCES = ("design-scalardb", "investigation", "source_ddl", "user")
 VERIFICATION_STATUSES = ("pending", "verified", "failed", "skipped")
 VERIFICATION_METHODS = ("golden", "difftest", "plan_validate", "unit")
+# Which route each method can prove (@rules/sql-migration.md §7). `golden` runs the generated application-side
+# query class; `difftest` compares a plan or ScalarDB SQL against the source, and a user's own differential run
+# covers native_jdbc; `plan_validate` is the plan route's check; `unit` is the application's own test and the only
+# method for a native_jdbc statement besides difftest. Statements that are not migrated cannot be verified at all.
+METHOD_ROUTES = {
+    "golden": {"app_side"},
+    "difftest": {"plan", "scalardb_sql", "native_jdbc"},
+    "plan_validate": {"plan"},
+    "unit": {"schema", "scalardb_sql", "core_api", "plan", "app_side", "native_jdbc"},
+}
+NOT_MIGRATED = {"retire", "redesign"}
+# The generator writes this file into each generated module; its `module_sha256` is the fingerprint a verified
+# state is bound to (generate_migration.py `generate`, verify/common.py `module_fingerprint`).
+MODULE_SUMMARY = "migration-summary.json"
+GENERATED_BASE = os.path.join("generated", "sql-migration")
+FINGERPRINT = re.compile(r"[0-9a-f]{64}")
 
 
 def _text(value):
@@ -170,7 +188,10 @@ def _validate_native_jdbc_statement(sid, stmt, errors):
                       % (sid, shape))
 
 
-def _validate_verification(sid, entry, errors):
+def _validate_verification(sid, entry, errors, proofs=True):
+    """`proofs=False` skips what a proof must show (method, route, evidence, fingerprint). The generator and the
+    verification harnesses read manifests with it: a proof they cannot back is what they replace, not a reason to
+    refuse to run. The CLI validator always checks proofs."""
     verification = entry.get("verification")
     if not isinstance(verification, dict):
         errors.append("%s: verification must be an object" % sid)
@@ -179,13 +200,79 @@ def _validate_verification(sid, entry, errors):
     if status not in VERIFICATION_STATUSES:
         errors.append("%s: verification.status must be one of %s" % (sid, "/".join(VERIFICATION_STATUSES)))
         return
-    if status in ("verified", "failed"):
-        if verification.get("method") not in VERIFICATION_METHODS:
+    if status in ("verified", "failed") and proofs:
+        method, route = verification.get("method"), entry.get("route")
+        if method not in VERIFICATION_METHODS:
             errors.append("%s: verification.method must be one of %s" % (sid, "/".join(VERIFICATION_METHODS)))
+        elif route not in METHOD_ROUTES[method]:
+            errors.append("%s: method %s cannot verify route %s; allowed: %s (@rules/sql-migration.md §7)"
+                          % (sid, method, route, "/".join(sorted(METHOD_ROUTES[method]))))
+        if status == "verified" and route in NOT_MIGRATED:
+            errors.append("%s: a statement on route %s is not migrated and cannot be verified" % (sid, route))
         if not _text(verification.get("evidence")):
             errors.append("%s: verification.evidence is required when status is %s" % (sid, status))
+        if not (isinstance(verification.get("module_sha256"), str) and FINGERPRINT.fullmatch(verification["module_sha256"])):
+            errors.append("%s: verification.module_sha256 is required when status is %s — the fingerprint of the "
+                          "generated module the proof ran against" % (sid, status))
     if status == "skipped" and not _text(verification.get("reason")):
         errors.append("%s: verification.reason is required when status is skipped" % sid)
+
+
+def _module_fingerprints(project_dir):
+    """The fingerprints of the generated modules under generated/sql-migration/, or None when there are none yet."""
+    found = set()
+    for summary in glob.glob(os.path.join(project_dir, GENERATED_BASE, "*", MODULE_SUMMARY)):
+        try:
+            with open(summary, encoding="utf-8") as handle:
+                value = json.load(handle).get("module_sha256")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(value, str) and FINGERPRINT.fullmatch(value):
+            found.add(value)
+    return found or None
+
+
+def _validate_verified_evidence(project_dir, statements, modules, errors):
+    """A verified or failed state must point at evidence that exists, names the statement and carries the
+    fingerprint of a generated module. A harness's JSON evidence must record that very outcome."""
+    for entry in statements:
+        verification = entry.get("verification") if isinstance(entry, dict) else None
+        if not isinstance(verification, dict) or verification.get("status") not in ("verified", "failed"):
+            continue
+        sid = entry.get("id")
+        evidence, fingerprint = verification.get("evidence"), verification.get("module_sha256")
+        if not _text(evidence):
+            continue  # reported by _validate_verification
+        if os.path.isabs(evidence) or ".." in evidence.replace("\\", "/").split("/"):
+            errors.append("%s: verification.evidence must be a path inside the project" % sid)
+            continue
+        path = os.path.join(project_dir, evidence)
+        if not os.path.isfile(path):
+            errors.append("%s: verification.evidence %s does not exist" % (sid, evidence))
+            continue
+        if modules is not None and fingerprint not in modules:
+            errors.append("%s: verification.module_sha256 is not the fingerprint of any generated module: the module "
+                          "was regenerated since the proof ran, or the state was copied from elsewhere. Run "
+                          "verify-sql-migration again, or set the state to pending" % sid)
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        if not re.search(r"(?<![A-Za-z0-9-])%s(?![0-9])" % re.escape(sid), text):
+            errors.append("%s: verification.evidence %s does not name %s" % (sid, evidence, sid))
+        if not isinstance(fingerprint, str) or fingerprint not in text:
+            errors.append("%s: verification.evidence %s does not carry the module fingerprint" % (sid, evidence))
+        try:
+            document = json.loads(text)
+        except ValueError:
+            continue
+        if not isinstance(document, dict) or not isinstance(document.get("results"), list):
+            continue
+        wanted = "pass" if verification["status"] == "verified" else "fail"
+        if not any(isinstance(r, dict) and r.get("id") == sid and r.get("method") == verification.get("method")
+                   and r.get("outcome") == wanted for r in document["results"]):
+            errors.append("%s: verification.evidence %s records no %s %s outcome for %s"
+                          % (sid, evidence, verification.get("method"), wanted, sid))
+        if "module_sha256" in document and document["module_sha256"] != fingerprint:
+            errors.append("%s: verification.evidence %s was produced against another module" % (sid, evidence))
 
 
 def _validate_keys(manifest, schema, errors):
@@ -237,9 +324,11 @@ def _validate_evidence(project_dir, statements, errors):
             errors.append("%s: origin lines %d-%d are past the end of %s" % (sid, lines[0], lines[1], origin["path"]))
 
 
-def validate_sql_migration_manifest(manifest, project_dir=None, inventory=None, schema=None, traceability=None):
+def validate_sql_migration_manifest(manifest, project_dir=None, inventory=None, schema=None, traceability=None,
+                                    modules=None, proofs=True):
     """Violations of @rules/sql-migration.md. `inventory` / `schema` / `traceability` are the parsed
-    side files; a check that needs one is skipped when it is None."""
+    side files; a check that needs one is skipped when it is None. `modules` is the set of generated-module
+    fingerprints a verified state may be bound to (None: no module is generated yet, so none can be checked)."""
     if not isinstance(manifest, dict):
         return ["%s: must be an object" % LABEL]
     errors = []
@@ -316,7 +405,7 @@ def validate_sql_migration_manifest(manifest, project_dir=None, inventory=None, 
             for node in upstream:
                 if node not in nodes:
                     errors.append("%s: upstream %s is not a node in %s" % (sid, node, TRACEABILITY_PATH))
-        _validate_verification(sid, entry, errors)
+        _validate_verification(sid, entry, errors, proofs)
 
     if inventory_statements is not None:
         for stmt in inventory_statements:
@@ -327,6 +416,8 @@ def validate_sql_migration_manifest(manifest, project_dir=None, inventory=None, 
     _validate_keys(manifest, schema, errors)
     if project_dir is not None and inventory_statements is not None:
         _validate_evidence(project_dir, inventory_statements, errors)
+    if project_dir is not None and proofs:
+        _validate_verified_evidence(project_dir, statements, modules, errors)
     return errors
 
 
@@ -344,17 +435,21 @@ def _read_json(project_dir, relative, label, errors, required=True):
         return None
 
 
-def _validate_project(manifest, project_dir):
+def _validate_project(manifest, project_dir, proofs=True):
     errors = []
     inputs = manifest.get("inputs") if isinstance(manifest, dict) and isinstance(manifest.get("inputs"), dict) else {}
     inventory = _read_json(project_dir, inputs.get("inventory") or INVENTORY_PATH, "inputs.inventory", errors)
     schema = _read_json(project_dir, inputs.get("schema") or SCHEMA_PATH, "inputs.schema", errors)
     traceability = _read_json(project_dir, TRACEABILITY_PATH, "traceability", errors, required=False)
-    return errors + validate_sql_migration_manifest(manifest, project_dir, inventory, schema, traceability)
+    modules = _module_fingerprints(project_dir)
+    return errors + validate_sql_migration_manifest(manifest, project_dir, inventory, schema, traceability, modules,
+                                                    proofs)
 
 
-def load_and_validate(project_dir):
-    return load_manifest(project_dir, MANIFEST_PATH, LABEL, _validate_project)
+def load_and_validate(project_dir, proofs=True):
+    """(manifest, errors). `proofs=False` is for the generator and the verification harnesses, which must run on a
+    manifest whose proofs they are about to replace; see _validate_verification."""
+    return load_manifest(project_dir, MANIFEST_PATH, LABEL, lambda m, d: _validate_project(m, d, proofs))
 
 
 def main(argv):
