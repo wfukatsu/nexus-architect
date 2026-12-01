@@ -29,6 +29,10 @@ def check(label, condition, detail=""):
 print("security_masking")
 
 # 1. Flag real-looking secrets
+# Every value below is a dummy written for this suite: sequential digits and
+# letters in the shape of each credential type, never issued by any service.
+# Secret scanners match them by format (GitHub alerts on the Slack and Google
+# samples); such an alert is closed as "used in tests", and nothing is rotated.
 leak_samples = [
     ("AWS Key", "Here is the key: AKIA1234567890ABCDEF", "AWS Access Key ID"),
     ("Private Key", "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA...", "Private Key Block"),
