@@ -31,9 +31,8 @@ inputs the user must supply are `docs/product-input-requirements.md` and
 
 **Claude Code** installs the four plugins from `.claude-plugin/marketplace.json`; a registered
 skill is a slash command, `hooks/hooks.json` fires automatically, and a skill's `model` /
-`allowed-tools` apply as `docs/skill-authoring.md` measures. In this repository `CLAUDE.md` is a
-stub holding `@AGENTS.md`, so this file is read once on every version and every **Project
-instructions** setting; edit this file, never the stub.
+`allowed-tools` apply as `docs/skill-authoring.md` measures. `CLAUDE.md` is a stub holding `@AGENTS.md`, so
+this file is read once on every version; edit this file, never the stub.
 
 **Codex** reads this file at the repository root and truncates it silently past
 `project_doc_max_bytes` (32 KiB by default) — `tools/docs_consistency.test.py` keeps it under
@@ -69,6 +68,7 @@ translated in `docs/codex-usage.md` § Runtime Paths.
 | `model:` frontmatter, `disable-model-invocation`, `allowed-tools` | honoured as measured | ignored — choose an equivalent session model (opus: architecture, strategy, risk; sonnet: analysis, generation, reviews; haiku: templating) | ignore, or map the tier per dispatch |
 | report hooks | fire on Write/Edit under `reports/` | run by hand after write: `hooks/validate-frontmatter.sh`, `validate-mermaid.sh`, `validate-security-masking.sh <file>`; non-zero means fix | the same |
 | `PHASE_*` audit events | the token-usage hook | after each registry stamp: `tools/lib/audit_log.py <project> PHASE_STARTED|PHASE_COMPLETED phase=<name>` | the same |
+| `/ship`, `/steward` | user-typed; a skill only prints the hand-off | absent; hosted Ship still acts on the PR | the same |
 | `TodoWrite`, `ExitPlanMode` | the tools | a local todo file if needed; ignore | ignore |
 
 `/architect:pipeline` is non-interactive on every runtime: a question a phase would ask is
@@ -78,7 +78,7 @@ the manifest's `model`; elsewhere run the phases in manifest order on the sessio
 ## Repository Mechanics
 
 This repo is not an application — it is a **plugin marketplace** whose product is a corpus of
-~120 skill instruction files (118 registered as commands, plus the ten nested migration
+~120 skill instruction files (119 registered as commands, plus the ten nested migration
 sub-skills). There is no build step. The authoring rules, with the measurements behind them, are `docs/skill-authoring.md`. In brief:
 
 - **Packaging.** `.claude-plugin/marketplace.json` defines the four plugins, each with its version, and lists the skill directories it ships. Adding a skill is two edits: `skills/<name>/SKILL.md` **and** its path in the plugin's `skills` array. Only the migration sub-skills stay unregistered, by design.
@@ -89,10 +89,10 @@ sub-skills). There is no build step. The authoring rules, with the measurements 
 
 ## Command Reference
 
-**118 slash commands across four plugins.** The catalogue — every command with its model,
+**119 slash commands across four plugins.** The catalogue — every command with its model,
 prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
 demand and deliberately not imported here. This table maps *which group does what*; the counts
-partition all 118.
+partition all 119.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
@@ -100,7 +100,7 @@ partition all 118.
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |
 | **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract, acceptance and characterization tests / IaC / docs), verification and the quality gate, infrastructure / security / observability / DR design, cost estimation, SQL migration to ScalarDB. Enumerated under Pipeline Dependencies | 24 |
-| **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items. Writes **merge-bound code into the project's real source tree**, never `generated/`, stops at every human gate; claims and per-Issue worktrees for several people at once (`skills/common/backlog-claims.md`) | 7 |
+| **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items. Writes **merge-bound code into the project's real source tree**, never `generated/`, stops at every human gate; claims and per-Issue worktrees for several people at once (`skills/common/backlog-claims.md`) | 8 |
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion (the router delegates to nested sub-skills) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice | 11 |
 | **Multi-Cloud Infrastructure** `/infra:*` | `/infra:start` | Terraform / Kubernetes / Helm / Kustomize / Argo CD / GitLab CI / Cosign / Vault / ESO / Prometheus / Kyverno across AWS-Azure-GCP × local-test-staging-production, grounded in `okf-k8s-tf`. Skills under `skills/infra/`, rules under `rules/infra/` | 4 |
@@ -147,7 +147,7 @@ both, none run by `/architect:pipeline`: orchestration and setup (`start`, `pipe
 `init-output`); status and utility (`report-status`, `render-mermaid`, `update-knowledge`,
 `revise-knowledge`, `investigate-db-design`, `investigate-db-live`, `explain`, `doctor`); and two pipelines
 in their own right — **Backlog Delivery** (`deliver-backlog`, `export-backlog`,
-`implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `report-backlog-status`)
+`implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `setup-ship`, `report-backlog-status`)
 and **Database Migration** (`migrate-database`, `migrate-oracle`, `migrate-mysql`,
 `migrate-postgresql`).
 
@@ -211,12 +211,11 @@ measured in `docs/skill-authoring.md` § Where `model` takes effect; two rules f
 - **`/architect:pipeline` runs every phase as a sub-agent on the manifest's `model`**, never inline, in the foreground, three phases at a time.
 
 `/architect:start` and `/product:start` declare `model: inherit`: dialogue-driven phases run
-inline on the session's model (they suggest `/model opus` when it is smaller) and every other
+inline on the session's model and every other
 phase goes to a sub-agent on its manifest model, whose questions are settled before a dependent
 phase starts. No phase declares `effort`. `implement-backlog` is a thin sonnet orchestrator
-delegating to tiered sub-agents (haiku digests, sonnet implementation, opus for planning and
-consistency verdicts); runtimes without model switching keep the delegation structure at the
-session model.
+over tiered sub-agents (haiku digests, sonnet implementation, opus planning and verdicts);
+other runtimes keep that structure on the session model.
 
 ## Output Conventions
 
@@ -237,11 +236,11 @@ and frontmatter: `rules/output-conventions.md`. In brief:
 ## Tool Priority
 
 Serena MCP (`get_symbols_overview`, `find_symbol`) for structure, Glob/Grep for discovery, Read for
-targeted reading, a sub-agent for sweeps across many files.
+targeted reading, a sub-agent for sweeps over many files.
 
 ## Rules & References
 
-Read on demand with the Read tool when the condition applies; deliberately not imported, to keep
+Read on demand when the condition applies; deliberately not imported, to keep
 session context small — do not load ScalarDB rules for non-ScalarDB work.
 
 | Resource | Location | When to read |
@@ -272,6 +271,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | GraphQL contract fidelity | rules/graphql-contract-fidelity.md | Designing a GraphQL schema, generating resolvers or GraphQL contract tests |
 | GraphQL security checks | rules/graphql-security-checks.md | Reviewing GraphQL design or resolvers — read after api-security-checks |
 | AI code quality gate | rules/ai-code-quality-gate.md | Gating generated or AI-written code before human review |
+| Claude Ship | rules/claude-ship.md | PR steps of backlog delivery, `setup-ship`, `options.claude_ship`, Ship on other agents |
 | TDD workflow | rules/tdd-workflow.md | Writing merge-bound code or generating a domain layer |
 | SQL migration | rules/sql-migration.md | `design-` / `implement-` / `verify-sql-migration` — one route per statement, evidence, verification states |
 | Database investigation | rules/database-investigation.md | Design-document and live catalog investigation |
@@ -300,4 +300,4 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | Sub-agent patterns | skills/common/sub-agent-patterns.md | Spawning sub-agents |
 | Progress registry | skills/common/progress-registry.md | `pipeline-progress.json` schema and resume behavior |
 | Backlog checklist contract | skills/common/backlog-checklists.md | Ticking Epic/Sub-Epic/Issue checkboxes during backlog delivery |
-| ScalarDB references | skills/common/references/ | `api-reference.md`, `interface-matrix.md` (6 interface combinations), `exception-hierarchy.md`, `sql-reference.md`, `schema-format.md`, `configuration-reference.md`, `code-patterns/` (complete app templates) |
+| ScalarDB references | skills/common/references/ | `api-reference.md`, `interface-matrix.md`, `exception-hierarchy.md`, `sql-reference.md`, `schema-format.md`, `configuration-reference.md`, `code-patterns/` |

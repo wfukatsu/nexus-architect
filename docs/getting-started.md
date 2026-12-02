@@ -21,7 +21,7 @@ tools/doctor.sh
 
 ### Quick Onboarding Guide by Objective
 
-With 118 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
+With 119 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
 
 ```mermaid
 flowchart TD
@@ -303,6 +303,29 @@ Several people on one Epic: each Issue is claimed as it starts (the tracker's as
 `claim::<login>` label; `--steal` takes one another person holds), `--parallel=N` runs independent
 Issues in their own worktrees under `--worktree-root`, and `--integration-branch=<name>` collects
 the Epic's merges behind one final approval (`skills/common/backlog-claims.md`).
+
+**Claude Ship on the pull requests** (GitHub only, on by default — `rules/claude-ship.md`). Run
+`/architect:setup-ship` once per repository: it writes `REVIEW.md` (what Code Review checks, from
+your API contract, error standard and tenancy model) and `.claude/skills/steward/SKILL.md` (house
+rules for PR Steward), and — only with `--approvals`, after a cost question — an observe-mode
+`.claude/approvals.yml`. Merge them to the default branch; an organization Owner enables the
+services under Organization settings > Claude Ship (Team and Enterprise plans). From then on
+`review-issue` tells you when typing `/steward <number>` will have Claude watch the PR's checks,
+conflicts and review comments, the approval gate shows Code Review's open findings, and
+`merge-issue` refuses to merge over an open Important finding or a failing `Claude Approvals`
+check. No gate is removed and Claude never merges.
+
+```bash
+/architect:setup-ship                # write REVIEW.md and the steward house rules
+/architect:setup-ship --status       # the setting, what this session can use, the files
+/architect:setup-ship --off          # options.claude_ship: false — turn it off for the project
+/architect:deliver-backlog --epic=E1 --no-ship     # off for one run
+```
+
+`/ship` and `/steward` exist only in Claude Code (≥ 2.1.330) and only start when you type them.
+Under Codex, Gemini CLI or another agent the hand-off is simply not printed; the hosted services
+are expected to act on the pull requests those agents open under your GitHub account all the same
+(their documented conditions are GitHub-side; not measured).
 
 Prerequisites: `gh` or `glab` authenticated for the target project.
 

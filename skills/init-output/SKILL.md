@@ -60,7 +60,9 @@ chose during the product run.
      defaults to `"en"`, `confirm_versions` to `true` (whether codegen skills confirm resolved
      dependency versions with the user — see @rules/dependency-versions.md), `eli5` to
      `"technical"` (which reports open with the plain-language section of
-     @rules/eli5-summary.md). `scalardb_enabled` is deliberately not filled here: it is decided after the
+     @rules/eli5-summary.md), `claude_ship` to `true` (whether the delivery skills use Claude Ship
+     on the project's GitHub pull requests — @rules/claude-ship.md; `/architect:setup-ship --off`
+     turns it off). `scalardb_enabled` is deliberately not filled here: it is decided after the
      requirements step and written by the orchestrator (`/architect:pipeline` § ScalarDB Option).
    - **Colliding phase names.** Four names are defined by *both* manifests — `map-domains`,
      `design-api`, `create-domain-story`, `report` — and the registry keys phases by bare
@@ -93,7 +95,12 @@ chose during the product run.
 
 - `--reset`: Back up the existing `work/pipeline-progress.json` (copy to `*.bak`), then
   re-register **this manifest's** phases as `"pending"` — phases belonging to the product
-  pipeline are still preserved. `--reset` does not touch `work/context.md` or
+  pipeline are still preserved, **including under the four names both manifests define**
+  (`map-domains`, `design-api`, `create-domain-story`, `report`): an entry stamped
+  `"plugin": "product"` (or unstamped, with the product phase's declared outputs on disk) is
+  the product pipeline's record — its summary, outputs and completion time — and is left
+  exactly as it is, as the colliding-names rule above says for a first run. `options` and
+  `gates` keep every value. `--reset` does not touch `work/context.md` or
   `work/traceability.json`; both are shared with the product pipeline.
 
 ## Completion Criteria

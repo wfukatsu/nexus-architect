@@ -2,7 +2,7 @@
 description: |
   Implement a backlog item test-first in the project's real source tree, consistent with its Epic
   and siblings, and update the docs it changes.
-argument-hint: '[item] [--epic=<id>] [--build-context] [--review-epic[=<id>]] [--out=<path>] [--worktree-root=<path>] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]'
+argument-hint: '[item] [--epic=<id>] [--build-context] [--review-epic[=<id>]] [--out=<path>] [--worktree-root=<path>] [--integration-branch=<name>] [--steal] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:implement-backlog [item] [--epic=<id>] [--build-context] [--review-epic[=<id>]] [--out=<path>] [--worktree-root=<path>] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]`
+**Usage:** `/architect:implement-backlog [item] [--epic=<id>] [--build-context] [--review-epic[=<id>]] [--out=<path>] [--worktree-root=<path>] [--integration-branch=<name>] [--steal] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]`
 
 Runs as a thin orchestrator that delegates heavy steps to model-tiered sub-agents
 (haiku/sonnet/opus) to minimize token cost.
@@ -225,8 +225,13 @@ else). **On `--dry-run` stop here**: report the mini-plan and those writes; noth
 
 **4b. Start — after the confirmation, in this order:**
 1. **Claim** — the claim protocol of @skills/common/backlog-claims.md with `by=<login>`: local claim,
-   tracker re-read, `verify`, tracker label and assignee, read-back. Exit 3 or a tracker holder: say who
-   holds it and stop, releasing a claim this step just created.
+   tracker re-read, `verify`, tracker label and assignee, read-back. Pass `integration=<name>` when
+   `--integration-branch=<name>` was given — the claim is where `review-issue` and `merge-issue`
+   read the PR/MR base from, so without it the Issue's PR/MR targets the default branch and skips
+   the Epic's final gate. Pass `steal=true` only when `--steal` was typed **and** the plan
+   confirmation above named the current holder; `/architect:deliver-backlog --steal` passes the
+   flag through. Exit 3 or a tracker holder: say who holds it and stop, releasing a claim this
+   step just created.
 2. **Checkout** — the worktree of Output Location when one is used (`worktree add … branch=feature/…`,
    which claims as in step 1 if not yet claimed); otherwise create or reuse the branch
    `feature/<issue-id>-<slug>` from the base branch in the main checkout. Then run the in-worktree check

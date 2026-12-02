@@ -240,8 +240,14 @@ def git_remote(project_dir):
     if not m:
         return None
     host, path = m.group(1).lower(), m.group(2)
-    platform = "gitlab" if "gitlab" in host else "github" if "github" in host else None
-    return (platform, path) if platform else None
+    # By host label, and for a GitHub Enterprise Server whose name does not say so, by whether
+    # `gh` is signed in to it — the one rule claude_ship.py applies to the same remote.
+    try:
+        from claude_ship import platform_of_host
+        platform = platform_of_host(host)
+    except Exception:
+        platform = "gitlab" if "gitlab" in host else "github" if "github" in host else "unknown"
+    return (platform, path) if platform in ("gitlab", "github") else None
 
 
 def sort_key(local_id):

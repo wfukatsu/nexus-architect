@@ -87,6 +87,20 @@ subagents pages, but every one returned 404 to a non-browser fetch on 2026-11-14
 `docs.cursor.com` paths redirect to the product page. Nothing about `.cursor/rules/*.mdc`,
 `.cursor/commands/*.md`, hooks or Agent Skills support could be verified, so nothing is claimed.
 
+## Claude Ship on other runtimes
+
+Read from the Claude Code documentation on 2026-12-02 (`rules/claude-ship.md`), not measured.
+`/ship` and `/steward` are Claude Code commands: Codex, Omnigent, Kiro, Copilot, Cursor and Gemini
+CLI have no such command, and the delivery skills print no hand-off there
+(`tools/lib/claude_ship.py status` reports `local: false` whenever `CLAUDECODE` is not `1`). The
+hosted services — Code Review, PR Steward, Claude Approvals — are triggered on the GitHub pull
+request by repository settings, and the documentation names no dependence on the client that
+opened it; the conditions it does name are the repository being enabled, the PR not being a draft
+or from a fork, and for PR Steward an author who is a person with write access (bot- and
+app-authored pull requests are skipped). So a pull request opened from any of these runtimes under
+a person's GitHub account is expected to be covered, and one pushed under an app identity is not
+stewarded. `/architect:setup-ship` and the `pr` read need only files and `gh`.
+
 ## What would be measured before support is promised
 
 For each runtime, in this order, on one scratch project and the `greenfield-brief` outcome task

@@ -21,7 +21,7 @@ tools/doctor.sh
 
 ### 目的別クイックナビゲーション（オンボーディング）
 
-Nexus Architect には多数のスキル（118コマンド）が用意されています。まずは以下のフローチャートまたは一覧表から、目的に合ったエントリポイントを選択してください。
+Nexus Architect には多数のスキル（119コマンド）が用意されています。まずは以下のフローチャートまたは一覧表から、目的に合ったエントリポイントを選択してください。
 
 ```mermaid
 flowchart TD
@@ -300,6 +300,29 @@ Storybook スキャフォールドまで）。
 `claim::<login>` ラベル。他の人が保持する Issue は `--steal` で引き取る）。`--parallel=N` は独立した
 Issue をそれぞれの worktree（`--worktree-root`）で実行し、`--integration-branch=<name>` は Epic の
 マージを最後の 1 回の承認の後ろにまとめます（`skills/common/backlog-claims.md`）。
+
+**pull request に Claude Ship を使う**（GitHub のみ、既定で ON — `rules/claude-ship.md`）。
+リポジトリごとに一度 `/architect:setup-ship` を実行します。`REVIEW.md`（Code Review が確認する観点。
+API 契約・エラー標準・テナント分離モデルから導出）と `.claude/skills/steward/SKILL.md`（PR Steward
+のハウスルール）を書き、`--approvals` を付けて課金の確認に同意したときだけ observe モードの
+`.claude/approvals.yml` も書きます。これらをデフォルトブランチにマージし、組織の Owner が
+Organization settings > Claude Ship でサービスを有効化します（Team / Enterprise プラン）。以後、
+`review-issue` は `/steward <番号>` と入力すれば Claude が PR のチェック・コンフリクト・レビュー
+コメントを監視できることを案内し、承認ゲートは Code Review の未解決の指摘を表示し、`merge-issue`
+は未解決の Important 指摘や失敗している `Claude Approvals` チェックを越えてマージしません。
+ゲートは 1 つも減らず、Claude がマージすることもありません。
+
+```bash
+/architect:setup-ship                # REVIEW.md と steward のハウスルールを書く
+/architect:setup-ship --status       # 設定、このセッションで使える範囲、ファイルの状態
+/architect:setup-ship --off          # options.claude_ship: false — プロジェクト単位で OFF
+/architect:deliver-backlog --epic=E1 --no-ship     # この実行だけ OFF
+```
+
+`/ship` と `/steward` は Claude Code（2.1.330 以降）にしかなく、利用者が入力したときだけ起動します。
+Codex、Gemini CLI などのエージェントでは引き継ぎ案内が表示されないだけで、それらが利用者の GitHub
+アカウントで開いた pull request にもホスト側のサービスは作用する見込みです（文書化された条件は
+GitHub 側のものだけですが、実測はしていません）。
 
 前提: 対象プロジェクトに対して `gh` または `glab` が認証済みであること。
 

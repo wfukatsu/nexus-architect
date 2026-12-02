@@ -2,7 +2,7 @@
 description: |
   Drive each Issue of an Epic through implement, review, human approval and merge, resuming where it
   stopped and pausing at every human gate.
-argument-hint: '[--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--dry-run] [--lang=en|ja]'
+argument-hint: '[--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--no-ship] [--dry-run] [--lang=en|ja]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:deliver-backlog [--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--dry-run] [--lang=en|ja]`
+**Usage:** `/architect:deliver-backlog [--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--no-ship] [--dry-run] [--lang=en|ja]`
 
 ## Expected Outcome
 
@@ -65,6 +65,7 @@ through the same implement → review → merge loop, with no special handling.
 - `--yes-merge`: Pre-authorise, for the Issues of this run, the approval gate (c) — the PR/MR counts as approved — and the merge gate (merge-issue Step 2). Passed through to `/architect:merge-issue`. Only this flag does it: `--auto` never implies it, and `--yes-pr` does not either. Use it only when the merges are meant to happen unattended.
 - `--max-fix-rounds=N`: Passed through to `review-issue` for the blocker auto-fix loop (default from that skill).
 - `--export`: Run `/architect:export-backlog` first if no manifest exists.
+- `--no-ship`: Do not use Claude Ship in this run — no `/steward` hand-off after a PR opens, no Ship state at the approval gate or in the merge preflight. Passed through to `review-issue` and `merge-issue`. Ship is on by default on GitHub projects; `options.claude_ship: false` turns it off for the project (@rules/claude-ship.md § 3). It changes no gate either way.
 - `--dry-run`: Write nothing anywhere. Report the planned sequence and, per Issue, the stage and the command that would run — including the claim, the branch, the worktree and the tracker writes it would make — without implementing, claiming, labelling, commenting, pushing, raising a PR/MR, or merging.
 - `--lang=en|ja`: Output language (default from `work/pipeline-progress.json` → `options.output_language`).
 
@@ -118,11 +119,16 @@ that stops at a plan leaves nothing held that it did not start. On `--dry-run` S
 For each Issue in order (determine its current stage from `impl.status`/labels, or `--from`):
 
 - **(a) implement** — If not yet implemented (`todo`/`doing`), run
-  `/architect:implement-backlog <issue> [--auto] [--worktree-root=<path>]` (the first Issue builds the
+  `/architect:implement-backlog <issue> [--auto] [--worktree-root=<path>] [--integration-branch=<name>] [--steal]`
+  — every flag of this run that the stage takes, passed through: without `--integration-branch`
+  the claim records no base and the PR/MR goes to the default branch; without `--steal` a held
+  Issue is refused (the first Issue builds the
   shared-context pack; its Step 5b runs `/architect:generate-docs`, so the README/docs updates are
   committed to the same branch and arrive in the same PR/MR). It claims the Issue after its plan is
   confirmed. If the Issue is already at `review`, skip implement.
-- **(b) review** — Run `/architect:review-issue <issue> [--max-fix-rounds=N] [--auto] [--yes-pr]`.
+- **(b) review** — Run `/architect:review-issue <issue> [--max-fix-rounds=N] [--auto] [--yes-pr] [--no-ship] [--base=<integration branch>]`
+  (`--base` whenever `--integration-branch` was given, so the base does not depend on the claim
+  alone; `--no-ship` whenever it was typed).
   This performs the whole-Epic review, the bounded blocker auto-fix loop, the knowledge-base update,
   and (on zero blockers) the push and the PR/MR, after the push-and-PR gate (`--yes-pr` skips it).
   - If review ends **blocked / non-converged** (`status::blocked`): **stop the loop.** Surface the
@@ -132,13 +138,18 @@ For each Issue in order (determine its current stage from `impl.status`/labels, 
     it; *change approach* keeps it.
 - **(c) approval gate (human — hard stop)** — With the PR/MR open, pause and ask the user to review
   and approve it. This is a hard stop by default. Continue without asking only when `--yes-merge` was
-  typed for this run (it pre-authorises this approval and the merge). `--auto` alone does not. Record
+  typed for this run (it pre-authorises this approval and the merge). `--auto` alone does not. On
+  GitHub, unless Claude Ship is off (`--no-ship`, `options.claude_ship: false`), show beside the
+  question what `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> pr <number>`
+  reports — Code Review's open findings, the Claude Approvals title, whether PR Steward is at work
+  (@rules/claude-ship.md § 4). It is evidence for the person: an approving review from Claude
+  never answers this gate, and exit 3 ("Ship state unreadable") is said and passed over. Record
   the outcome in the audit log (@skills/common/progress-registry.md § Audit Log): `python3
   "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> GATE_APPROVED phase=<issue id>
   ref=<pr/mr url>` on approval, `GATE_REJECTED` with the reason in `detail=` when the user sends it
   back, `GATE_SKIPPED detail="--yes-merge"` when it was pre-authorised.
 - **(d) merge** — After approval, run `/architect:merge-issue <issue>`, **passing `--yes-merge`
-  through** when the user typed it (otherwise merge-issue's own confirmation gate applies; its
+  through** when the user typed it, and `--no-ship` likewise (otherwise merge-issue's own confirmation gate applies; its
   preflight always runs either way), and `--integration-branch` when the Epic uses one. The
   post-merge roll-up updates Sub-Epic/Epic status; a completed Sub-Epic triggers the whole-Epic
   review. `merge-issue` releases the Issue's claim.
@@ -147,12 +158,24 @@ For each Issue in order (determine its current stage from `impl.status`/labels, 
 With `--parallel=N`, stages (a) and (b) run for up to N Issues at once — only Issues with no
 `depends_on` between them and no shared files per the export's dependency notes — three at a
 time, each stage on its own tier: stage (a) as a foreground sub-agent (`model: sonnet`,
-`run_in_background: false`) given its Issue, its worktree root and the same flags, which returns
-when the Issue is implemented; then stage (b) for each returned Issue as a second foreground
-sub-agent on **`model: opus`** — `review-issue`'s own tier, which a sonnet wrapper would silently
-drop — which stops at the push-and-PR gate and reports the open PR/MR. The orchestrator then asks for
-the approvals in one batch (one AskUserQuestion per PR/MR), runs (d) for each approved one, and only
-then dispatches the next Issues.
+`run_in_background: false`) given its Issue, its worktree root and the stage (a) flags above
+(`--auto`, `--integration-branch`, `--steal`), which returns when the Issue is implemented; then
+stage (b) for each returned Issue as a second foreground sub-agent on **`model: opus`** —
+`review-issue`'s own tier, which a sonnet wrapper would silently drop — given the stage (b) flags
+above (`--max-fix-rounds`, `--base`, `--no-ship`, and `--yes-pr` only when the user typed it). A
+sub-agent cannot ask the user anything, so the push-and-PR gate is the orchestrator's:
+
+- **with `--yes-pr`** the sub-agent runs `review-issue` to the end and returns the open PR/MR;
+- **without it** the sub-agent is told to stop before Step 5's gate and returns what the gate
+  would show (branch, base, commits, PR/MR title and body summary, Issue edits). The orchestrator
+  asks the push-and-PR question for those Issues in one batch (one AskUserQuestion per Issue),
+  records `GATE_APPROVED` / `GATE_REJECTED` for each, and runs Step 5 of `review-issue` itself, in
+  the Issue's worktree, for each approved one. Nothing is pushed for an Issue whose gate was not
+  answered yes.
+
+The orchestrator then asks for the approvals of stage (c) in one batch (one AskUserQuestion per
+PR/MR, each with its Claude Ship state unless Ship is off), runs (d) for each approved one, and
+only then dispatches the next Issues.
 
 On `--dry-run`, walk the working set reporting the stage and the command that would run for each,
 with no side effects: no claim, no branch, no worktree, no label, no comment, no file.
@@ -195,5 +218,6 @@ merges completed, and the Epic's overall progress.
 | /architect:implement-backlog | Stage (a) — implements each Issue, claims it after the plan |
 | /architect:review-issue | Stage (b) — reviews, auto-fixes blockers, raises the PR/MR after the push-and-PR gate |
 | /architect:merge-issue | Stage (d) — merges after approval and rolls up |
+| /architect:setup-ship | Prepares the repository for Claude Ship (`REVIEW.md`, steward house rules) and turns its use on or off |
 | /architect:capture-followup | Adds follow-up Issues mid-delivery; they enter this loop as `status::todo` |
 | /architect:pipeline | Analogue — the analysis/design pipeline orchestrator |

@@ -28,6 +28,9 @@
       "summary": ""
     }
   },
+  "gates": {
+    "validate-assumptions": { "verdict": "pending|go|no-go", "open_assumptions": [] }
+  },
   "errors": [],
   "warnings": []
 }
@@ -49,7 +52,17 @@
 | `layering_style` | `ddd` \| `clean` | Project default for `/architect:design-implementation --layering` — DDD application services, or Clean Architecture Use Case / Interactor / Presenter naming. The canonical record is `layering_style` in the frontmatter of `reports/06_implementation/api-layer-spec.md`, which the generators read; this option only seeds it |
 | `learned_rules_path` | path, optional | A learned-rules store shared across projects (@rules/learned-rules.md §1), absolute or relative to the project; absent → `work/learned-rules.json` |
 | `learnings` | `true` \| `false` | Whether `review-synthesizer` proposes learned rules; `false` is what `--no-learnings` records. Absent → `true` |
+| `claude_ship` | `true` \| `false` | Whether the delivery skills use Claude Ship on the project's GitHub pull requests — the `/steward` hand-off after `review-issue` opens one, the Code Review / Approvals / PR Steward state at the approval gate and in the merge preflight (@rules/claude-ship.md). Absent → `true`. Written only by `/architect:setup-ship --off` / `--on` or by hand; `--no-ship` turns it off for one run. It changes no gate, and has no effect on GitLab projects |
 | `quality_gate` | object, optional | Project overrides for the stage-2 test-quality thresholds of @rules/ai-code-quality-gate.md §Test quality — e.g. `{ "coverage": { "domain": { "line": 90, "branch": 80 }, "other": { "line": 70 } }, "mutation": { "threshold": 80 } }`. Absent → the rule's defaults; a build-file rule wins over both |
+
+## Gates
+
+`gates` is a top-level map owned by the pipeline whose gate it is. Today it has one entry,
+`gates.validate-assumptions` (`verdict`: `pending` \| `go` \| `no-go`, and `open_assumptions`),
+created by `/product:init-output`, written only by `/product:validate-assumptions`, and read by
+`/product:start`, `/product:report-status` and `/product:report`
+(@rules/product/assumption-validation.md). Like `options`, it is covered by the additive rule
+below: no writer drops the key, and no skill of the other pipeline changes a verdict.
 
 ## Phase Fields
 
@@ -111,8 +124,9 @@ project that ran `/product:start` and then handed off to `/architect:define-requ
 orchestrator:
 
 1. **Writes are additive.** Never re-register the whole `phases` map, never drop an entry
-   whose name your manifest does not define, and never reset an `options` value another
-   pipeline set (notably `output_language`). This is also why `init-output` merges rather
+   whose name your manifest does not define, never reset an `options` value another
+   pipeline set (notably `output_language`), and never drop or rewrite `gates` — a `--reset`
+   included, which returns only its own pipeline's entries to `pending`. This is also why `init-output` merges rather
    than initializes when the file already exists.
 2. **Every entry names its pipeline.** `map-domains`, `design-api`, `create-domain-story`
    and `report` are defined by **both** manifests and the map is keyed by bare phase name,
@@ -182,7 +196,7 @@ happened and who did it. Writer: `tools/lib/audit_log.py` (library and command l
 | Event | Written by | When |
 |-------|------------|------|
 | `PHASE_STARTED` / `PHASE_COMPLETED` / `PHASE_FAILED` / `PHASE_SKIPPED` / `PHASE_AWAITING_APPROVAL` / `PHASE_REVISING` | `hooks/record_token_usage.py` under Claude Code (`source: hook`); on a runtime without hooks (Codex, Omnigent) the orchestrator itself, right after each registry stamp, with the command below (`source: skill`) — the hook reads a Claude Code payload from stdin and does nothing when run by hand | A phase's `status` changed to that value since the hook last fired (its first firing on a project baselines and emits nothing). `ts` is the registry's stamp for that status — `started_at`, `completed_at`, or `updated_at` for the human-gate statuses — not the hook's clock, which dates an event only when the entry carries no stamp; a phase that went from `pending` past `in_progress` between two firings gets its `PHASE_STARTED` reconstructed from `started_at` |
-| `GATE_APPROVED` / `GATE_REJECTED` / `GATE_SKIPPED` | `deliver-backlog` (stage c), `merge-issue` (Step 2), `capture-followup` (Step 3), `/product:validate-assumptions` (the go / no-go) | The user approved or rejected at the gate; `GATE_SKIPPED` when the flag that names that action (`--yes-pr`, `--yes-merge`, `--yes-issues`; `--auto` for a plan confirmation) pre-authorised it, with the flag in `detail` |
+| `GATE_APPROVED` / `GATE_REJECTED` / `GATE_SKIPPED` | `deliver-backlog` (stage c), `merge-issue` (Step 2), `capture-followup` (Step 3), `/product:validate-assumptions` (the go / no-go) | The user approved or rejected at the gate; `GATE_SKIPPED` when the flag that names that action (`--yes-pr`, `--yes-merge`, `--yes-issues`; `--auto` for a plan confirmation) pre-authorised it, with the flag in `detail` — and when `/product:start --auto` proceeded on a computed `go` without the business sponsor being asked (`detail="--auto: sponsor not asked"`), so the log never reads as an approval |
 | `QUESTION_ASKED` / `QUESTION_ANSWERED` / `QUESTION_DEFERRED` | Every skill that asks, per `rules/open-questions.md` §6; `tools/lib/workshop_sheet.py` (`render` → `QUESTION_ASKED` naming the sheet, `collect` → `QUESTION_ANSWERED` with the signer as actor, §9) | A question was put to the user (`ref` = its `OQ-`), answered, or left `deferred` / `unasked` / `external` |
 | `ADR_RECORDED` | The five skills that write ADRs (`redesign`, `design-microservices`, `design-scalardb`, `design-data-layer`, `design-api`), per `rules/architecture-decision-records.md` §4 | A record was appended (`ref` = its `ADR-`) |
 | `VERDICT_RECORDED` | `review-synthesizer` (`detail` = `PASS` / `CONDITIONAL_PASS` / `FAIL`), `/product:validate-assumptions` (`detail` = `go` / `no-go`) | A verdict was written: the design quality gate, or the validation gate |

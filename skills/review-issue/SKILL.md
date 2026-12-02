@@ -2,7 +2,7 @@
 description: |
   Review an Issue's implementation for whole-Epic consistency, fix blockers until they clear, then
   open the linked PR/MR.
-argument-hint: '[item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--lang=en|ja]'
+argument-hint: '[item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--no-ship] [--lang=en|ja]'
 model: opus
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--lang=en|ja]`
+**Usage:** `/architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--no-ship] [--lang=en|ja]`
 
 ## Desired Outcome
 
@@ -194,7 +194,16 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    the section from live state if the item predates it). Compute these edits now; they are written
    after the gate in step 3. If criteria remain unticked, say so in the PR/MR body rather than opening
    it as if the Issue were complete.
-2. **Gate — push and PR/MR (confirmation required).** Present, before anything leaves the machine:
+2. **Before the gate — the claim and an existing PR/MR.** Re-read the Issue's `claim::*` label
+   and run `verify <item> by=<login> tracker=<holder|none>` (@skills/common/backlog-claims.md § Claim
+   protocol, step 5): exit 3 means a colleague's claim landed after this run's read-back — stop,
+   push nothing, say who holds it. Then look for a PR/MR already open from the working branch
+   (`gh pr list --head <branch> --state open --json number,url,baseRefName` / `glab mr list
+   -s <branch>`): a run interrupted after it created one must not create a second.
+   When one exists, the gate below asks only about the push; step 3 pushes and **reuses** it
+   (never `create`), and steps 4–5 record its URL if the manifest does not have it yet. A PR/MR
+   against a different base than the gate's is reported and left alone.
+2a. **Gate — push and PR/MR (confirmation required).** Present, before anything leaves the machine:
    the branch to push and the commits it adds on top of the base, the base branch (`--base`, else the
    `integration_branch` the Issue's claim records — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> list format=json`, @skills/common/backlog-claims.md — else the
    default branch), the PR/MR title and body summary, the Issue body edits of step 1, and the Issue
@@ -209,14 +218,27 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    checklist, and any remaining `[S]`/`[Q]` notes. An `[S]`/`[Q]` finding that warrants its own work
    item (too large for this Issue, or deliberately deferred) is additionally queued via
    `/architect:capture-followup <title> --queue-only`, and its queue entry is named in the PR/MR body —
-   surfacing it in prose alone leaves it undeliverable. GitLab: `glab mr create -s <branch> -b <base> --title … --description …`;
-   GitHub: `gh pr create --base <base> --head <branch> --title … --body …`.
+   surfacing it in prose alone leaves it undeliverable. Titles, bodies and comments are **never written into the command line**: they hold tracker and report text other people wrote, and a `$(…)` or a backtick inside double quotes runs in the user's shell. Write the text to a file with the Write tool and pass the file or stdin —
+   GitHub: `gh pr create --base <base> --head <branch> --title "$(cat <title-file>)" --body-file <body-file>`;
+   GitLab: `glab mr create -s <branch> -b <base> --title "$(cat <title-file>)" --description "$(cat <body-file>)"`
+   (a command substitution's output is not expanded again, so the file's text arrives verbatim).
 4. Record it: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> PR_OPENED phase=<issue id> ref=<pr/mr url> detail="round <n>"` (@skills/common/progress-registry.md § Audit Log).
 5. Set the Issue to `status::review` — rewriting the `Status:` line and **ticking the `Reviewed`
    stage** in its `## Delivery Status` section — comment the PR/MR URL on the Issue, and update the
    manifest node (`impl.status`, `pr: { url, iid/number }`) through `shared-hash` / `shared-update`.
 6. **Stop here** and ask the user to review and approve the PR/MR. Print the URL and state that
    `/architect:merge-issue` performs the merge after approval.
+7. **Claude Ship hand-off (GitHub, on by default).** Run `python3
+   "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> status [no_ship=true] format=json`
+   (`no_ship=true` when `--no-ship` was typed) and follow @rules/claude-ship.md § 4. With `local`
+   true, read the PR (`… pr <number> format=json`); unless PR Steward is already watching it, print
+   the hand-off — the checkout that has the branch (the Issue's worktree when its claim records
+   one) and the line the user types there, `/steward <number>`, which watches checks, conflicts
+   and review comments and never merges — with the documentation's trust warning once per run.
+   **Never start `/ship` or `/steward` yourself**: Claude Code starts them only from a line the
+   user typed. With `local` false, print nothing unless `hosted` is true on another runtime, where
+   one line says the hosted services still act on the pull request. With `hosted` false, skip the
+   step silently.
 
 On `--dry-run`, stop after Step 3 (the review shown, nothing written) with no fixes, comments, pushes or
 PR/MRs — report what would happen, including the gate that would ask.
@@ -250,4 +272,5 @@ PR/MRs — report what would happen, including the gate that would ask.
 | /architect:merge-issue | Downstream — merges the PR/MR this skill raises, after approval |
 | /architect:export-backlog | Source of the manifest and Epic/Sub-Epic/Issue hierarchy |
 | /architect:review-consistency, /architect:review-synthesizer | Review lenses reused for the whole-Epic check |
+| /architect:setup-ship | Writes the `REVIEW.md` and steward house rules Claude Ship applies to the PR this skill opens |
 | /architect:capture-followup | Sink for split-off scope and deferred `[S]`/`[Q]` findings — queues them as follow-up Issues |
