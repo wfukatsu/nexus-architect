@@ -48,3 +48,6 @@ knowledge/okf-k8s-tf-upstream/pages/
 
 # claude plugin eval run output (evals/README.md)
 evals/results/
+
+# Claude Code local settings (per-user permissions; never shared)
+.claude/settings.local.json

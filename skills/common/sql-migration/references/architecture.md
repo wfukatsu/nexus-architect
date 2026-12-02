@@ -32,7 +32,11 @@ The design skill maps these three onto the manifest's routes (`scalardb_sql` or 
 `plan` for route 2, `app_side` or `redesign` for route 3) — see @rules/sql-migration.md. A fourth manifest
 route, `native_jdbc`, sits outside this converter altogether: the statement stays the source database's own
 SQL and runs through ScalarDB Native JDBC on the one database ScalarDB manages; the converter's verdict is
-recorded but decides nothing there.
+recorded but decides nothing there. A fifth, `postgres_sql`, is outside it too, in the other direction: the
+statement is sent as PostgreSQL SQL to ScalarDB's own PostgreSQL wire protocol (ScalarDB 3.20+), whose frontend
+parses and plans it into ScalarDB operations and runs joins, aggregates, windows and CTEs itself — the work
+routes 2 and 3 exist to do by other means. For a non-PostgreSQL source the generator rewrites the statement
+with sqlglot first; the verdict of this converter is recorded and, again, decides nothing.
 
 ## Converting one statement
 

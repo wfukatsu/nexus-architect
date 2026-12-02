@@ -58,10 +58,11 @@ Codex では Claude Code の tool 参照を次のように読み替えます。
 | `AskUserQuestion` | 番号付き選択肢をチャットで提示し、回答を待つ |
 | `Agent`（旧称 `Task`）、`Subagent` | ユーザーが明示的に sub-agent 利用を依頼しない限り、Codex のメインスレッドで実行する |
 | `Skill` | 参照された `SKILL.md` を開いて従う |
+| `/ship`, `/steward`（Claude Ship） | 利用不可: Claude Code のコマンドです。Codex ではデリバリースキルは引き継ぎ案内を表示しません。Claude Ship のホスト側（Code Review・PR Steward・Claude Approvals）は GitHub の pull request そのものに作用するため、文書化された条件はすべて GitHub 側にあるので、リポジトリで有効化されていれば Codex が個人のアカウントで開いた PR も対象になる見込みで（ドキュメントからの読み取りで、実測はしていません）、`tools/lib/claude_ship.py <project> pr <number>` で同じように状態を読めます。PR Steward は bot / App の ID で作成された pull request をスキップするので、個人の GitHub アカウントで push してください。`/architect:setup-ship` はそのまま動きます（`rules/claude-ship.md` § 2） |
 
 ## 実行時パス
 
-Codex ではリポジトリ root を `CLAUDE_PLUGIN_ROOT` とみなします。
+Codex ではリポジトリ root を `CLAUDE_PLUGIN_ROOT` とみなします。これは skill 本文中の `${CLAUDE_PLUGIN_ROOT}` の読み替え規則で、その名前の shell 変数は設定されません。パスが必要なコマンドにはリポジトリ root そのものを渡します（移行 skill の STEP 0 に記載）。
 
 通常の出力先は以下です。
 
@@ -107,8 +108,9 @@ claude plugin marketplace add wfukatsu/nexus-architect
 claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
+claude plugin install infra@nexus-architect --scope user
 ```
 
-インストール後は、`README.md` に記載された `/product:*`、`/architect:*`、`/scalardb:*` のコマンドを利用できます。
+インストール後は、`README.md` に記載された `/product:*`、`/architect:*`、`/scalardb:*`、`/infra:*` のコマンドを利用できます。
 
 Claude Code も同じ `AGENTS.md` を読みます。v2.1.277 以降は直接読み、それ以前の版でも、リポジトリの `CLAUDE.md` の中身である `@AGENTS.md` の import を通じて読みます。**Project instructions** の設定がどれであっても、import した `AGENTS.md` を二重に読み込むことはありません。

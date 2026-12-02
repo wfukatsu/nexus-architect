@@ -3,8 +3,9 @@
 `/infra:*` skills assume AWS / Azure / GCP may be **in scope simultaneously**. Never produce an
 answer that silently assumes one cloud. The bundle's own observed implementation separates clouds
 too — `terraform/environments/<cloud>/<env>/{infra,kubernetes}` and
-`terraform/modules/{aws,azure,gcp,kubernetes}`
-[architecture/platform-architecture.md, foundation/terraform.md].
+`terraform/modules/{aws,azure,gcp,kubernetes}` (the `<cloud>/<env>` order is stated in
+[foundation/terraform.md]; [architecture/platform-architecture.md] shows the same tree as
+`terraform/environments/*/infra` without it).
 
 Read with @rules/okf-k8s-tf-bundle.md and @rules/infra/environments.md (the environment axis,
 which multiplies with this one).

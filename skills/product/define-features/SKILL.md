@@ -47,7 +47,7 @@ Produce one deliverable:
 | Input | Required/Recommended | Source | If missing/empty |
 |-------|---------------------|--------|------------------|
 | `reports/02_spec/ui-mocks/` | Required | `/product:generate-ui-mock` | **stop and report** — cannot define features without mocks |
-| `reports/00_core/scope-definition.md` | Required | `/product:define-scope` | block with a message — needed to reconcile In/Out |
+| `reports/00_core/scope-definition.md` | Required | `/product:define-scope` | block with a message — needed to reconcile In/Out. When `define-scope` is outside the selected profile (`options.product_profile`, e.g. `ux-to-spec`) and the file is absent, do not block: ask the user what is in and out of scope instead, and reconcile against the answer (`/product:start` § Workflow step 7) |
 | `reports/01_ux/journey-maps.md` | Recommended | `/product:map-journey` | rationale `JNY-` links degrade to `TBD` |
 | `reports/00_core/success-metrics.md` | Recommended | `/product:define-success-metrics` | `NSM-` rationale degrades to `TBD` |
 

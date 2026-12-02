@@ -2,7 +2,7 @@
 description: |
   Merge an approved Issue's PR/MR after preflight (approvals, CI, conflicts) and confirmation, then
   close the Issue and roll status up.
-argument-hint: '[item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--dry-run] [--auto] [--lang=en|ja]'
+argument-hint: '[item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--no-ship] [--dry-run] [--auto] [--lang=en|ja]'
 model: opus
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:merge-issue [item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--dry-run] [--auto] [--lang=en|ja]`
+**Usage:** `/architect:merge-issue [item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--no-ship] [--dry-run] [--auto] [--lang=en|ja]`
 
 ## Desired Outcome
 
@@ -66,7 +66,12 @@ the Issue and its PR/MR (manifest `pr`, else Issue comments, else the argument).
 
 ### Step 1 — Preflight (all must pass)
 Check, and stop with a clear reason if any fails:
-- The PR/MR is **open** (not already merged/closed).
+- The PR/MR is **open**. A **closed, unmerged** one stops here. One that is **already merged** —
+  a run interrupted between the merge and its roll-up, or a person who merged it by hand — is not
+  an error and is not merged again: say so, skip the rest of the preflight and Step 2, record
+  `PR_MERGED` if the audit log does not have it (`audit_log.py <project_dir> list event=PR_MERGED
+  phase=<issue id>`), and resume at Step 3's claim release, label removal and worktree removal,
+  then Step 4 — each of them idempotent.
 - The latest review verdict for the Issue is **Mergeable** with **no open `[B]` blockers**
   (read `reports/backlog/reviews/review-<issue>-round*.md` — highest round).
 - **Required approvals** are present (GitLab approvals / GitHub required reviews).
@@ -77,6 +82,18 @@ Check, and stop with a clear reason if any fails:
   on the Issue's claim, `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> list format=json`), the PR/MR targets that branch, not the default
   branch; a PR/MR raised against the wrong base is sent back to `review-issue --base=<name>`, not
   retargeted here.
+- **Claude Ship has nothing open** (GitHub, unless `--no-ship` or `options.claude_ship: false` —
+  @rules/claude-ship.md § 3–4): run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> pr <number> format=json`
+  after `… status` says `hosted`. Every entry of `blocking` — open Important findings of Code
+  Review, a review or Approvals check still running, a failing `Claude Approvals` check, PR
+  Steward mid-push — fails the preflight like any other check. `advisory` entries (Nits, an
+  observe-mode verdict, a review with no severity line) are listed at the Step 2 confirmation
+  and block nothing. `configured: false` adds no check — the repository does not run Ship. Exit 3
+  ("Ship state unreadable") **fails the preflight**: unreadable is not clean, so retry it, or the
+  user re-runs with `--no-ship` knowing the read was skipped. Pass `no_ship=true` to `status` when
+  `--no-ship` was typed, and `app=<slug>` to `pr` on a GitHub Enterprise Server.
+  A passing Approvals check or an approving review from Claude does not replace the required
+  approvals above.
 ### Step 2 — Confirmation gate (required)
 Present the PR/MR title + URL, the base branch, the merge strategy (`--strategy`, default project
 default), whether the source branch will be deleted (`--delete-branch`), and the local and tracker
@@ -107,8 +124,10 @@ reason=merged` (@skills/common/backlog-claims.md). Exit 4 means this checkout ho
 the Issue (it was claimed elsewhere, or never here): nothing to release, say so and carry on. Then
 remove the Issue's `claim::` label on the tracker (the assignee stays as history) — and, when the claim
 records a worktree, remove it (`worktree remove <item>`; the branch stays). The removal exits 3 and
-lists the files when the checkout still has uncommitted or untracked work: leave the worktree, report
-the files, and let the user decide — never pass `force=true` on their behalf.
+lists the files when the checkout still has uncommitted or untracked work — or only git-ignored
+files (`!!` entries: a `.env.local`, a local database, build output), which removing the worktree
+would delete: leave the worktree, report the files, and let the user decide — never pass
+`force=true` or `ignored=discard` on their behalf.
 
 ### Step 4 — Post-merge roll-up
 Child task-list boxes render **implementation state** and are ticked upstream by

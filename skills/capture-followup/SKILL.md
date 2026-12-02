@@ -205,7 +205,9 @@ stop.
 
 ### Step 3 — Approval gate (required — do not skip)
 Creating remote work items is outward-facing and hard to reverse. Present a concise summary —
-each entry's title, target parent (with its remote URL), and the labels to be attached — and
+each entry's title, target parent (with its remote URL), the labels to be attached, and **the body
+as it will be created** (in full when it came from `--from` or another person's comment: that text
+is what gets published under the user's name) — and
 **ask for explicit approval** via AskUserQuestion before any create call. `--auto` does not skip this
 gate: only `--yes-issues`, typed by the user, approves the queue as shown. On `--dry-run`, stop here
 and report what *would* be created; the queue file is not appended in Step 1 either, and no remote
@@ -217,8 +219,15 @@ phase=<parent id> ref=reports/backlog/followup-queue.md detail="<n> entries"` on
 ### Step 4 — Create and link (idempotent)
 For each approved `queued` entry (skip any that already carries a created URL):
 1. **Allocate the local ID** per the Follow-up ID contract (`<parent>.F<max+1>`).
-2. **Create the Issue** — GitLab: `glab issue create -R <project> -t "…" -d "…" -l "…"`;
-   GitHub: `gh issue create -R <owner/name> -t "…" -b "…" -l "…"`. Labels per the manifest
+2. **Create the Issue — once.** First search the tracker for an open Issue carrying the entry's
+   queue ID (the body's `Follow-up: <FQ id>` line, written below): an interrupted run may have
+   created it without writing the URL back. Found → adopt it (record its URL on the entry and go
+   to step 3) instead of creating a second. Titles, bodies and comments are **never written into the command line**: they hold tracker and report text other people wrote, and a `$(…)` or a backtick inside double quotes runs in the user's shell. Write the text to a file with the Write tool and pass the file —
+   GitHub: `gh issue create -R <owner/name> --title "$(cat <title-file>)" --body-file <body-file> -l "…"`;
+   GitLab: `glab issue create -R <project> -t "$(cat <title-file>)" -d "$(cat <body-file>)" -l "…"`
+   (a command substitution's output is not expanded again). The body ends with the line
+   `Follow-up: <FQ id>`, which is what the search above finds. Write the created URL onto the
+   queue entry **immediately**, through `shared-update`, before linking. Labels per the manifest
    contract (`type:issue` / `type::issue`, `status::todo` / `status:todo`, `followup`,
    inherited `domain:` / `tier:`). Create missing labels once, as `export-backlog` does.
 3. **Link to the parent**, matching the hierarchy scheme `export-backlog` used:

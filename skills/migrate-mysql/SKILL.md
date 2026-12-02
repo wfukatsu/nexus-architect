@@ -20,11 +20,17 @@ Follow these steps in order, without skipping any: each step produces what a lat
 Run the following Bash command to get the plugin installation directory:
 
 ```bash
-echo "$CLAUDE_PLUGIN_ROOT"
+echo "${CLAUDE_PLUGIN_ROOT}"
 ```
 
+(The braced form is the one every runtime resolves: Claude Code substitutes it, and the Omnigent
+loader expands it to the checkout's absolute path before the skill is read.)
+
 - If the output is a **non-empty path**, set `PLUGIN_ROOT` to that value.
-- If the output is **empty**, run this fallback to locate it:
+- If the output is **empty** and this skill was opened from a checkout of the repository (Codex,
+  or any runtime reading the files directly), `PLUGIN_ROOT` is that checkout's root — the
+  directory holding `.claude-plugin/marketplace.json`.
+- Otherwise run this fallback to locate the installed plugin:
 
 ```bash
 find ~/.claude/plugins -name "plugin.json" -path "*/architect/*" 2>/dev/null | head -1 | xargs -I{} dirname {} | xargs -I{} dirname {}

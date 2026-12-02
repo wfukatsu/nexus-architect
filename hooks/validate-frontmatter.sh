@@ -55,9 +55,25 @@ validate_file() {
   # Validate YAML syntax
   if command -v python3 &>/dev/null; then
     YAML_ERROR=$(python3 -c "
-import sys, yaml
+import re, sys
+text = sys.stdin.read()
 try:
-    data = yaml.safe_load(sys.stdin.read())
+    import yaml
+except ImportError:
+    # PyYAML is an optional dependency (requirements.txt). Without it, check what can be checked
+    # without a YAML parser — a mapping with the required top-level keys — rather than reject
+    # every report the session writes.
+    keys = set(re.findall(r'^([A-Za-z_][A-Za-z0-9_-]*)\s*:', text, re.M))
+    if not keys:
+        print('Empty frontmatter')
+        sys.exit(1)
+    missing = [f for f in ['title', 'schema_version', 'skill'] if f not in keys]
+    if missing:
+        print('Missing required fields: ' + ', '.join(missing))
+        sys.exit(1)
+    sys.exit(0)
+try:
+    data = yaml.safe_load(text)
     if data is None:
         print('Empty frontmatter')
         sys.exit(1)
@@ -85,14 +101,22 @@ except yaml.YAMLError as e:
     # skill list in tools/lib/report_audience.py — the hook decides nothing on its own.
     PROGRESS_FILE=$(progress_file_for "$FILE_PATH") || return 0
     ELI5_ERROR=$(python3 - "$FILE_PATH" "$PROGRESS_FILE" "$(dirname "$0")/../tools/lib" <<'PY' 2>&1
-import json, re, sys, yaml
+import json, re, sys
+try:
+    import yaml
+    def load_front(text):
+        return yaml.safe_load(text) or {}
+except ImportError:
+    # Without PyYAML (optional): the scalar top-level keys are all this check reads (`skill`).
+    def load_front(text):
+        return {k: v.strip().strip("'\"") for k, v in re.findall(r"^([A-Za-z_][A-Za-z0-9_-]*)[ \t]*:[ \t]*(.*)$", text, re.M)}
 report, progress_path, lib = sys.argv[1:4]
 sys.path.insert(0, lib)
 import report_audience
 with open(report, encoding="utf-8") as fh:
     text = fh.read()
 m = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S)   # the frontmatter the checks above accepted
-front = yaml.safe_load(m.group(1)) or {} if m else {}
+front = load_front(m.group(1)) if m else {}
 body = m.group(2) if m else ""
 try:
     with open(progress_path, encoding="utf-8") as fh:

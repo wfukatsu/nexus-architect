@@ -138,6 +138,40 @@ class ProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "environment"):
                 common.source_config({k: v for k, v in self.profile().items() if k != "environment"})
 
+    def test_the_frontend_profile_follows_the_same_contract(self):
+        with mock.patch.dict(os.environ, self.ENV):
+            self.assertEqual(common.frontend_config(self.profile())["product"], "postgresql")
+            with self.assertRaisesRegex(ValueError, "never connects to a production database"):
+                common.frontend_config(self.profile(environment="production"))
+            with self.assertRaisesRegex(ValueError, "product must be postgresql"):
+                common.frontend_config(self.profile(product="mysql"))
+            with self.assertRaisesRegex(ValueError, "ScalarDB namespace"):
+                common.frontend_config({k: v for k, v in self.profile().items() if k != "database_env"})
+
+    def test_the_frontend_session_sets_nothing_the_frontend_may_not_have(self):
+        seen = {}
+
+        class Cursor:
+            description = [("S",)]
+            def execute(self, sql): seen["sql"] = sql
+            def fetchmany(self, n): return [("A",)]
+            def close(self): seen["closed"] = True
+
+        class Connection:
+            def cursor(self): return Cursor()
+            def close(self): pass
+
+        def connect(**kw):
+            seen["kw"] = kw
+            return Connection()
+        with mock.patch.dict(os.environ, self.ENV):
+            frontend = common.FrontendDatabase(common.frontend_config(self.profile()), connect=connect)
+        self.assertNotIn("default_transaction_read_only", seen["kw"]["options"])
+        self.assertIn("statement_timeout", seen["kw"]["options"])
+        self.assertTrue(seen["kw"]["autocommit"])
+        self.assertEqual(frontend.rows("SELECT 1"), (["s"], [["A"]]))
+        self.assertTrue(seen["closed"])
+
     def test_literal_secrets_are_refused_like_investigation_profiles(self):
         with mock.patch.dict(os.environ, self.ENV), self.assertRaises(ValueError):
             common.source_config(self.profile(password="literal"))
@@ -172,9 +206,53 @@ class DifftestTests(Project):
         runner = FakeRunner(plan_rows=[["A"], ["B"]])
         results = difftest.run(self.manifest, self.inventory, self.root, source, runner, "core", self.generated)
         by_id = {r["id"]: r for r in results}
-        self.assertEqual(by_id[self.id["plan"]], {"id": self.id["plan"], "method": "difftest", "outcome": "pass"})
+        self.assertEqual(by_id[self.id["plan"]], {"id": self.id["plan"], "method": "difftest", "outcome": "pass", "rows": 2})
         self.assertIn(("plan", f"{self.id['plan']}.plan.json", "core"), runner.calls)
         self.assertIn("'NONE'", source.queries[0])  # the source runs the full original text
+
+    def through_postgres(self):
+        entry = self.entry(self.manifest, "plan")
+        entry.update(route="postgres_sql", postgres_sql={"rewrite": "transpiled"})
+        entry.pop("plan", None)
+        self.manifest["target"]["postgres"] = {"deployment": "cluster", "database": "shop"}
+        (self.generated / "src/main/resources/postgres").mkdir(parents=True)
+        (self.generated / f"src/main/resources/postgres/{self.id['plan']}.sql").write_text(
+            "SELECT COALESCE(status, 'NONE') AS s FROM orders WHERE customer_id = 1 ORDER BY order_no;\n")
+        self.assertEqual(validate_sql_migration_manifest(self.manifest, inventory=self.inventory, schema=self.schema), [])
+
+    def test_a_postgres_sql_statement_is_compared_through_the_frontend(self):
+        self.through_postgres()
+        source = FakeSource({"NVL": (["s"], [["A"], ["B"]])})
+        frontend = FakeSource({"COALESCE": (["s"], [["A"], ["B"]])})
+        runner = FakeRunner()
+        results = {r["id"]: r for r in difftest.run(self.manifest, self.inventory, self.root, source, runner, "core",
+                                                    self.generated, frontend=frontend)}
+        self.assertEqual(results[self.id["plan"]], {"id": self.id["plan"], "method": "difftest", "outcome": "pass", "rows": 2})
+        self.assertIn("'NONE'", source.queries[0])                                   # the source runs its own text
+        self.assertTrue(frontend.queries[0].startswith("SELECT COALESCE"))            # the frontend the shipped one
+        self.assertFalse(frontend.queries[0].rstrip().endswith(";"))
+        self.assertEqual(runner.calls, [])                                           # no plan, no ScalarDB SQL
+        differs = FakeSource({"COALESCE": (["s"], [["A"], ["Z"]])})
+        failed = {r["id"]: r for r in difftest.run(self.manifest, self.inventory, self.root, source, runner, "core",
+                                                   self.generated, frontend=differs)}[self.id["plan"]]
+        self.assertEqual(failed["outcome"], "fail")
+        self.assertNotIn("Z", json.dumps(failed))                                    # counts and an index, never a value
+
+    def test_without_a_frontend_a_postgres_sql_statement_is_skipped_not_guessed(self):
+        self.through_postgres()
+        results = {r["id"]: r for r in difftest.run(self.manifest, self.inventory, self.root,
+                                                    FakeSource({"NVL": (["s"], [["A"]])}), FakeRunner(), "core", self.generated)}
+        self.assertEqual(results[self.id["plan"]]["outcome"], "skipped")
+        self.assertIn("--postgres-profile", results[self.id["plan"]]["reason"])
+
+    def test_two_empty_result_sets_are_skipped_never_verified(self):
+        results = difftest.run(self.manifest, self.inventory, self.root, FakeSource({"NVL": (["s"], [])}),
+                               FakeRunner(plan_rows=[]), "core", self.generated)
+        result = {r["id"]: r for r in results}[self.id["plan"]]
+        self.assertEqual(result["outcome"], "skipped")
+        self.assertIn("nothing was compared", result["reason"])
+        recorded = common.record(self.manifest, [result], "reports/x.json", "0" * 64)
+        self.assertNotEqual((self.entry(recorded, "plan").get("verification") or {}).get("status"), "verified")
 
     def test_a_plan_that_disagrees_fails_without_copying_data(self):
         results = difftest.run(self.manifest, self.inventory, self.root, FakeSource({"NVL": (["s"], [["A"], ["B"]])}),

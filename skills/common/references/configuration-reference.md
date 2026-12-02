@@ -240,8 +240,9 @@ Transaction Coordinator node:
 ## PostgreSQL Wire Protocol (Cluster, 3.20+)
 
 Source: `products/scalardb/3.20/releases/release-notes.md` (the bundle's only page for these keys —
-the 3.20 cluster configuration reference does not list them yet) and the
-`scalar-labs/scalardb-postgres-frontend` README (outside the bundle). Rules:
+the 3.20 cluster configuration reference does not list them yet) and the bundle's
+`products/scalardb-postgres-frontend/3.20/user/configuration.md` (the frontend's own page, with every
+key, default and the standalone-only ones). Rules:
 `rules/scalardb-postgres-frontend-patterns.md`.
 
 | Property | Default |

@@ -84,9 +84,9 @@ phases, in the listed order. Output lands under `generated/` (git-ignored, overw
 | `/architect:generate-infra-code` | sonnet | `reports/08_infrastructure/` | K8s/Terraform/Helm code generation |
 | `/architect:generate-docs` | sonnet | generated/implemented code | README + `docs/` for generated/implemented code (runs after codegen; Step 5b of implement-backlog) |
 | `/architect:verify-implementation` | opus | generated/implemented code + design | Design ↕ code conformance on four axes (contract, transaction, security, requirement); `--gate` runs the eight-stage AI code quality gate (Step 5c of implement-backlog); the example-chain check's errors become `VER-4xx` findings |
-| `/architect:design-sql-migration` | opus | application code / SQL files / `investigate-db-*` runs + `design-scalardb` | SQL → ScalarDB migration design: an inventory of every statement (MyBatis, JDBC, JPA, SQL files, DDL, views, routines), the vendored SQLGlot converter run with the analysed keys, storage, edition and row estimates, and one validated route per statement in `sql-migration-manifest.json` — including `native_jdbc` for statements an application keeps as native SQL through ScalarDB Native JDBC |
-| `/architect:implement-sql-migration` | sonnet | `sql-migration-manifest.json` | Gradle module under `generated/sql-migration/` — ScalarDB SQL, schema, fetch-and-H2 plans, a Core API interface and application-side skeletons carrying their semantics — behind an offline gate that refuses converter drift or a changed source |
-| `/architect:verify-sql-migration` | sonnet | generated migration module + authorized non-production source database | Golden checks for application-side reads and differential tests for plan / ScalarDB SQL routes, with the verification states recorded in the manifest |
+| `/architect:design-sql-migration` | opus | application code / SQL files / `investigate-db-*` runs + `design-scalardb` | SQL → ScalarDB migration design: an inventory of every statement (MyBatis, JDBC, JPA, SQL files, DDL, views, routines), the vendored SQLGlot converter run with the analysed keys, storage, edition and row estimates, and one validated route per statement in `sql-migration-manifest.json` — including `native_jdbc` for statements an application keeps as native SQL through ScalarDB Native JDBC, and `postgres_sql` for statements that run as PostgreSQL SQL through the ScalarDB PostgreSQL wire protocol (ScalarDB 3.20+; the first route offered for a PostgreSQL source, `--postgres-sql=cluster\|standalone` makes it the default) |
+| `/architect:implement-sql-migration` | sonnet | `sql-migration-manifest.json` | Gradle module under `generated/sql-migration/` — ScalarDB SQL, schema, fetch-and-H2 plans, a Core API interface and application-side skeletons carrying their semantics, and for `postgres_sql` the PostgreSQL text of each statement (rewritten with sqlglot for a non-PostgreSQL source), the frontend connection template and a per-statement checklist of what the frontend does differently — behind an offline gate that refuses converter drift or a changed source |
+| `/architect:verify-sql-migration` | sonnet | generated migration module + authorized non-production source database | Golden checks for application-side reads and differential tests for plan / ScalarDB SQL routes and, through the frontend (`--postgres-profile`), for `postgres_sql` statements, with the verification states recorded in the manifest |
 
 ## Backlog Delivery
 
@@ -102,6 +102,7 @@ Requires `gh` / `glab` authenticated.
 | `/architect:review-issue` | opus | Whole-Epic consistency review, bounded blocker auto-fix loop (each fix committed after its reproduction test), opens the PR/MR and hands off for approval |
 | `/architect:merge-issue` | opus | Merge preflight + explicit confirmation, merge, close the Issue, roll up to Sub-Epic/Epic; releases the Issue's claim and tracker label, removes its worktree (refused while it holds uncommitted work) |
 | `/architect:capture-followup` | sonnet | Queue follow-up work discovered mid-delivery, then register it as Issues linked to the in-flight Sub-Epic/Epic (`F`-namespace manifest nodes) |
+| `/architect:setup-ship` | sonnet | Prepare a GitHub repository for Claude Ship (Code Review, PR Steward, Claude Approvals): `REVIEW.md` and `.claude/skills/steward/SKILL.md` derived from the project's design, an observe-mode `.claude/approvals.yml` only with `--approvals` and after the cost question; `--status` reports the setting and the files, `--off` / `--on` write `options.claude_ship` (on by default). Writes files only — no commit, push or GitHub setting; works under any runtime (`rules/claude-ship.md`) |
 | `/architect:report-backlog-status` | haiku | Terminal dashboard for backlog delivery: Epic/Sub-Epic/Issue tree with delivery status + I/R/M stages, tracker sync, and a next-command action menu (wraps `tools/backlog-status.sh`) |
 
 Progress is reflected on the tracker as `status::*` labels, progress comments, and ticked
@@ -304,9 +305,9 @@ path by their router, so they are not slash commands and have no signature here.
 /architect:generate-infra-code
 /architect:generate-docs [target] [--scope=changed|service|repo] [--source-root=<path>] [--readme-only] [--issue=<id>] [--dry-run] [--auto] [--lang=en|ja]
 /architect:verify-implementation [target_path] [--service=<name>] [--scope=changed|service|repo] [--source-root=<path>] [--gate] [--item=<backlog-id>] [--auto] [--lang=en|ja]
-/architect:design-sql-migration [target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--auto] [--lang=en|ja]
+/architect:design-sql-migration [target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--postgres-sql=cluster|standalone] [--auto] [--lang=en|ja]
 /architect:implement-sql-migration [target_path] [--out=<path>] [--package=<java.package>] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]
-/architect:verify-sql-migration [target_path] [--mode=golden|difftest|all] [--id=<SQM-###>] [--source-profile=<path>] [--scalardb-properties=<path>] [--fetcher=core|jdbc] [--out=<path>] [--auto] [--lang=en|ja]
+/architect:verify-sql-migration [target_path] [--mode=golden|difftest|all] [--id=<SQM-###>] [--source-profile=<path>] [--scalardb-properties=<path>] [--postgres-profile=<path>] [--fetcher=core|jdbc] [--out=<path>] [--auto] [--lang=en|ja]
 
 # Review
 /architect:review-consistency
@@ -321,11 +322,12 @@ path by their router, so they are not slash commands and have no signature here.
 
 # Backlog delivery
 /architect:export-backlog [--target=gitlab|github] [--project=<path>|--repo=<owner/name>] [--group=<gitlab-group>] [--dry-run] [--update] [--lang=en|ja]
-/architect:deliver-backlog [--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--dry-run] [--lang=en|ja]
-/architect:implement-backlog [item] [--epic=<id>] [--build-context] [--review-epic[=<id>]] [--out=<path>] [--worktree-root=<path>] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]
-/architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--lang=en|ja]
-/architect:merge-issue [item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--dry-run] [--auto] [--lang=en|ja]
+/architect:deliver-backlog [--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--no-ship] [--dry-run] [--lang=en|ja]
+/architect:implement-backlog [item] [--epic=<id>] [--build-context] [--review-epic[=<id>]] [--out=<path>] [--worktree-root=<path>] [--integration-branch=<name>] [--steal] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]
+/architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--no-ship] [--lang=en|ja]
+/architect:merge-issue [item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--no-ship] [--dry-run] [--auto] [--lang=en|ja]
 /architect:capture-followup [title] [--parent=<local_id|#iid>] [--from=<file|issue-ref>] [--queue-only] [--flush] [--dry-run] [--auto] [--yes-issues] [--lang=en|ja]
+/architect:setup-ship [--approvals] [--status] [--on] [--off] [--dry-run]
 /architect:report-backlog-status [--once] [--no-sync] [--exec] [--epic=<id>] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 
 # Reporting, cost & status

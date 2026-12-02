@@ -206,20 +206,24 @@ reports. Write
 successful create so an interrupted run resumes cleanly — through `shared-hash` / `shared-update`
 (@skills/common/backlog-claims.md § Shared files), never a plain edit.
 
+Titles, bodies and comments are **never written into the command line**: they hold tracker and report text other people wrote, and a `$(…)` or a backtick inside double quotes runs in the user's shell. Write the text to a file with the Write tool and pass the file (`<title-file>`, `<body-file>` below):
+`-F field=@<file>` on `glab api` / `gh api`, `--body-file` on `gh issue`, and `"$(cat <file>)"`
+where a tool takes only a string (a command substitution's output is not expanded again).
+
 **GitLab**
 - Native path (Epics available):
-  - Epic: `glab api --method POST "groups/<group>/epics" -f title=… -f description=… -f labels=…`
+  - Epic: `glab api --method POST "groups/<group>/epics" -F title=@<title-file> -F description=@<body-file> -f labels=…`
   - Child Sub-Epic: create it as an Epic, then link via the Epic Links API
     `glab api --method POST "groups/<group>/epics/<parent_iid>/epics" -f child_epic_id=<child_id>`.
-  - Issue: `glab issue create -R <project> -t "…" -d "…" -l "…"`, then attach to its Sub-Epic with
+  - Issue: `glab issue create -R <project> -t "$(cat <title-file>)" -d "$(cat <body-file>)" -l "…"`, then attach to its Sub-Epic with
     `glab api --method POST "groups/<group>/epics/<subepic_iid>/issues/<issue_id>"`.
 - Fallback path (no group / not Premium): create **every** level as an issue with scoped labels
   (`type::epic`, `type::sub-epic`, `type::issue`, `Epic::<name>`); after children exist, edit each
   parent's description to list them as a task list (`- [ ] #<iid>`).
 
 **GitHub**
-- Default (label + task-list): `gh issue create -R <owner/name> -t "…" -b "…" -l "type:epic"`
-  (then `type:sub-epic`, `type:issue`). After children are created, `gh issue edit <parent> --body`
+- Default (label + task-list): `gh issue create -R <owner/name> --title "$(cat <title-file>)" --body-file <body-file> -l "type:epic"`
+  (then `type:sub-epic`, `type:issue`). After children are created, `gh issue edit <parent> --body-file <body-file>`
   to append the child task list (`- [ ] #<num>`). Optionally group Sub-Epics under a milestone
   (`gh api repos/<owner>/<name>/milestones`).
 - Native sub-issues (enhancement): if the org supports them, link child→parent with the

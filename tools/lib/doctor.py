@@ -188,7 +188,29 @@ def check_tools():
             else:
                 out.append(finding("tools", "warn", "claude runtime compatibility",
                                    f"v{ver_str} — older than v2.0; plugin and subagent features may not behave as documented"))
+    out += check_ship_tools()
     return out
+
+
+def check_ship_tools(env=None, versions=None):
+    """Whether this machine can run the local half of Claude Ship (`/ship`, `/steward`) — a
+    warning at most: the hosted half and every delivery gate work without it (rules/claude-ship.md)."""
+    try:
+        import claude_ship as S
+    except Exception as exc:
+        return [finding("tools", "warn", "claude ship", "could not load claude_ship: %s" % exc)]
+    env = os.environ if env is None else env
+    reqs = S.requirements(S.tool_versions() if versions is None else versions)
+    short = ["%s %s < %s" % (n, r["found"] or "not found", r["minimum"]) for n, r in reqs.items() if not r["ok"]]
+    if env.get(S.DISABLE_ENV) == "1":
+        return [finding("tools", "warn", "claude ship (/ship, /steward)",
+                        "%s=1 — the commands are off in Claude Code; delivery skills print no hand-off" % S.DISABLE_ENV)]
+    if short:
+        return [finding("tools", "warn", "claude ship (/ship, /steward)",
+                        "%s — the /steward hand-off is not offered; hosted Code Review, PR Steward "
+                        "and Approvals are unaffected" % "; ".join(short))]
+    return [finding("tools", "ok", "claude ship (/ship, /steward)",
+                    "claude, gh and git at the versions the commands need (Claude Code sessions only)")]
 
 
 # -------------------------------------------------------------------------------- install
@@ -362,6 +384,15 @@ def check_project(project):
     out.append(finding("project", "ok" if isinstance(options, dict) else "FAIL", "options is an object",
                        ", ".join("%s=%s" % kv for kv in sorted((options or {}).items())
                                  if isinstance(kv[1], (str, bool, int)))[:200] if isinstance(options, dict) else type(options).__name__))
+    ship = (options or {}).get("claude_ship") if isinstance(options, dict) else None
+    if ship is None or isinstance(ship, bool):
+        out.append(finding("project", "ok", "options.claude_ship",
+                           "off for this project — /architect:setup-ship --on turns it back on" if ship is False
+                           else "on%s — GitHub pull requests only; /architect:setup-ship --off turns it off"
+                           % (" (default)" if ship is None else "")))
+    else:
+        out.append(finding("project", "warn", "options.claude_ship",
+                           "%r is neither true nor false — read as on" % (ship,)))
     try:
         import pipeline_status_data as P
         opts = options if isinstance(options, dict) else {}

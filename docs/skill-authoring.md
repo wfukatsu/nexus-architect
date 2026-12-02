@@ -154,3 +154,22 @@ the turn-end firing is the one that flushes the pending bucket.
 `argument-hint` restated in the body), `skills/common/subagent-model.test.py` (every sub-agent call
 names `model`), `hooks/hooks.test.py` (the matchers and the once-per-call guard). The per-suite
 reference is `docs/test-suites.md`.
+
+Three things to know before a change that looks unrelated fails:
+
+- **A push to a feature branch runs no CI.** `contracts.yml` runs on pushes to `main`, on pull
+  requests and on `workflow_dispatch`; open the pull request, or start the workflow by hand on
+  the branch (`gh workflow run contracts.yml --ref <branch>`), before trusting a green tree.
+  Its actions are pinned to commit SHAs with the tag in a trailing comment — raise both together.
+
+- **`AGENTS.md` has no spare bytes.** Since 0.71.0 it is exactly 32,768 bytes — Codex's default
+  `project_doc_max_bytes`, which `tools/docs_consistency.test.py` enforces. A new command, rule row
+  or runtime translation is paid for by trimming prose in the same commit; the detail belongs in
+  the rule or the `docs/` page the row points at, never in `AGENTS.md` itself.
+- **`claude plugin validate . --strict` is judged on the pinned version.** CI runs it on Claude
+  Code 2.1.293 (`CLAUDE_CODE_VERSION` in `.github/workflows/contracts.yml`), where it passes. A
+  newer local Claude Code (measured: 2.1.333, 2026-12-02) adds warnings `--strict` turns into
+  failures — `${CLAUDE_PLUGIN_ROOT}` unquoted in `hooks/hooks.json`, and the README lacking a
+  one-step install line per plugin — on an unchanged tree too. Reproduce CI with `npx --yes
+  "@anthropic-ai/claude-code@2.1.293" plugin validate . --strict`; resolve the newer warnings when
+  the pin is raised, not as part of an unrelated change.

@@ -1,6 +1,6 @@
 # Nexus Architect
 
-System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as four plugins with 118 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
+System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as four plugins with 119 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
 - **product** (28 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
 - **architect** (75 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
@@ -19,9 +19,10 @@ claude plugin marketplace add wfukatsu/nexus-architect
 claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
+claude plugin install infra@nexus-architect --scope user
 ```
 
-After installation, commands are available as `/product:skill-name`, `/architect:skill-name`, and `/scalardb:skill-name`.
+After installation, commands are available as `/product:skill-name`, `/architect:skill-name`, `/scalardb:skill-name`, and `/infra:skill-name`. Install only the plugins you use: each one adds its skills to the session's listing.
 
 To update to the latest version:
 
@@ -29,6 +30,7 @@ To update to the latest version:
 claude plugin update product@nexus-architect
 claude plugin update architect@nexus-architect
 claude plugin update scalardb@nexus-architect
+claude plugin update infra@nexus-architect
 ```
 
 ### Manual Installation
@@ -44,6 +46,7 @@ claude plugin marketplace add ./nexus-architect
 claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
+claude plugin install infra@nexus-architect --scope user
 ```
 
 ### Verify Installation
@@ -173,13 +176,13 @@ Claude Code continues to use the plugin metadata and slash commands unchanged, a
 
 ## Commands
 
-**118 slash commands across four plugins.** The full catalogue — every command with its model, its
+**119 slash commands across four plugins.** The full catalogue — every command with its model, its
 prerequisites and its complete flag signature — lives in one place:
 
 > **[docs/skill-reference.md](docs/skill-reference.md)** · [日本語](docs/skill-reference_ja.md)
 
 It is the single source of truth; this table is the map of which group does what, and the counts
-partition all 118.
+partition all 119.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
@@ -187,7 +190,7 @@ partition all 118.
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |
 | **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract tests / acceptance tests / characterization tests / IaC / docs), verification and the eight-stage quality gate, infrastructure / security / observability / DR design, cost estimation, SQL migration to ScalarDB (design / generation / verification) — see [Code Generation & Delivery](#code-generation--delivery) | 24 |
-| **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items; writes merge-bound code into the project's real source tree and stops at every human gate | 7 |
+| **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items; writes merge-bound code into the project's real source tree and stops at every human gate; on GitHub the pull requests get Claude Ship (`setup-ship`, on by default, `options.claude_ship: false` turns it off) | 8 |
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion — see [Database Migration Guide](docs/database-migration.md) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice — see [ScalarDB Development Guide](docs/scalardb-development.md) | 11 |
 | **Multi-Cloud Infrastructure** `/infra:*` | `/infra:start` | Terraform / Kubernetes / Helm / Kustomize / Argo CD / GitLab CI / Cosign / Vault / ESO / Prometheus / Kyverno across AWS-Azure-GCP × local-test-staging-production, grounded in the vendored `okf-k8s-tf` bundle — see [Multi-Cloud Infrastructure Guide](docs/infrastructure.md) | 4 |
@@ -317,6 +320,19 @@ every unit as a `test:` → `feat:` → `refactor:` commit series with its Gherk
 outer loop, Fakes behind every port, blockers fixed from a reproduction test, and the gate
 reporting the sequence per unit from the branch log.
 `deliver-backlog` stops at the human gates; it never merges without approval (or `--yes-merge`).
+
+On GitHub the pull requests this path opens get **Claude Ship** — Code Review, PR Steward and
+Claude Approvals — on by default (`rules/claude-ship.md`). `/architect:setup-ship` writes the
+`REVIEW.md` and steward house rules those services read, from the project's design;
+`review-issue` then tells you when typing `/steward <number>` will have Claude watch the PR,
+the approval gate shows Code Review's open findings, and `merge-issue` will not merge over an
+open Important finding, a failing `Claude Approvals` check, or a Ship state it could not read. No gate is removed, Claude never
+merges, and the services must be enabled by an organization Owner (Team and Enterprise plans,
+billed by tokens). Turn the toolkit's use of it off with `/architect:setup-ship --off`
+(`options.claude_ship: false`) or `--no-ship` for one run. `/ship` and `/steward` exist only in
+Claude Code; under Codex, Gemini CLI or another agent the hand-off is not printed, and the
+hosted services are expected to act on the pull requests opened under your GitHub account all the
+same (their documented conditions are GitHub-side; this has not been measured).
 
 Single steps are available too: `/architect:implement-backlog <issue>`, `/architect:review-issue
 <issue>`, `/architect:merge-issue <issue>`. Work discovered mid-delivery but deferred is captured
@@ -510,9 +526,9 @@ transaction patterns, exception retryability, edition-gated features) is grounde
 [OKF-ScalarDB-ScalarDL](https://github.com/wfukatsu/OKF-ScalarDB-ScalarDL) knowledge bundle — the
 complete official documentation from developers.scalar-labs.com plus the documentation ScalarDB Saga
 keeps in its source repository, split **per product and per version** (ScalarDB 3.14–3.20,
-ScalarDB Saga 3.19–3.20, ScalarDL 3.10–3.14, ScalarDB Community 3.4–3.13; 2,370 concepts, bundle
-v1.3.0). ScalarDB Native JDBC and the standalone PostgreSQL frontend have no bundle product; the
-toolkit grounds them on their upstream repositories through `rules/scalardb-*.md`.
+ScalarDB Saga 3.19–3.20, ScalarDL 3.10–3.14, ScalarDB Community 3.4–3.13, and the ScalarDB PostgreSQL Frontend 3.20 from its own repository;
+bundle commit `5c3f64a`, after release v1.3.0). ScalarDB Native JDBC has no bundle product; the
+toolkit grounds it on its upstream repository through `rules/scalardb-native-jdbc-patterns.md`.
 
 It is vendored as a git submodule at `knowledge/okf-scalardb-scalardl/`. One command fetches or
 updates it from remote (also available as `/architect:update-knowledge`):

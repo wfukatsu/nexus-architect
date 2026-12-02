@@ -110,6 +110,42 @@ with tempfile.TemporaryDirectory() as tmp:
           fire("validate-frontmatter.sh", "../../x").returncode == 2
           and sorted(os.listdir(tmp)) == ["site", "t"], os.listdir(tmp))
 
+    # The validators must not reject what is valid.
+    def cli_mode(script, path, env=env):
+        return subprocess.run(["bash", os.path.join(HERE, script), path], env=env, capture_output=True, text=True)
+
+    stub = os.path.join(tmp, "noyaml")
+    os.makedirs(stub)
+    with open(os.path.join(stub, "yaml.py"), "w") as fh:
+        fh.write("raise ImportError('PyYAML is not installed')\n")
+    no_yaml = dict(env, PYTHONPATH=stub)
+    front = "---\ntitle: 'T'\nschema_version: 1\nskill: investigate\n---\n\n# T\n\n"
+    for name, text, want in (("valid.md", front + "## ELI5\n\nplain words\n", 0),
+                             ("no-eli5.md", front + "body\n", 1),
+                             ("missing-keys.md", "---\ntitle: 'T'\n---\n\nbody\n", 1)):
+        path = os.path.join(reports, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        for label, e in (("with PyYAML", env), ("without PyYAML", no_yaml)):
+            r = cli_mode("validate-frontmatter.sh", path, e)
+            check("frontmatter %s, %s: exit %d" % (name, label, want), r.returncode == want, (r.returncode, r.stderr[-300:]))
+    import shutil as _sh
+    _sh.rmtree(stub)
+    diagrams = os.path.join(reports, "diagrams.md")
+    with open(diagrams, "w", encoding="utf-8") as fh:
+        fh.write('```mermaid\n%%{init: {"theme": "dark"}}%%\nflowchart LR\n  A --> B\n```\n\n'
+                 "```mermaid\n---\ntitle: Order flow\n---\n%% overview of the flow\nsequenceDiagram\n  A->>B: hi\n```\n")
+    r = cli_mode("validate-mermaid.sh", diagrams)
+    check("an init directive, a config block and a comment before the diagram type are valid", r.returncode == 0, r.stderr)
+    with open(diagrams, "w", encoding="utf-8") as fh:
+        fh.write("```mermaid\nfoo 50% coverage\\c tail\n```\n")
+    r = cli_mode("validate-mermaid.sh", diagrams)
+    check("the message prints the block text verbatim (no format-string expansion)",
+          r.returncode == 1 and "foo 50% coverage\\c tail" in r.stderr and "Fix the mermaid syntax" in r.stderr, r.stderr)
+    os.remove(diagrams)
+    for name in ("valid.md", "no-eli5.md", "missing-keys.md"):
+        os.remove(os.path.join(reports, name))
+
     # Security masking validator
     secret_file = os.path.join(reports, "secret.md")
     with open(secret_file, "w", encoding="utf-8") as fh:
@@ -311,6 +347,37 @@ with tempfile.TemporaryDirectory() as tmp:
         ledger = json.load(fh)
     check("a sub-agent transcript is read from where the last firing stopped",
           ledger["totals"]["output_tokens"] == 1110, ledger["totals"])
+
+    # A registry caught mid-save at Stop is not "nothing attributable": the spend stays pending
+    # and goes to the running phase on the next firing that can read the registry.
+    torn = os.path.join(tmp, "torn")
+    os.makedirs(os.path.join(torn, "work"))
+    torn_registry = os.path.join(torn, "work", "pipeline-progress.json")
+    torn_transcript = os.path.join(tmp, "torn.jsonl")
+    tctx = {"cwd": torn, "transcript_path": torn_transcript, "session_id": "t"}
+
+    def torn_ledger():
+        with open(os.path.join(torn, "work", "token-usage.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+
+    with open(torn_registry, "w") as fh:
+        json.dump({"phases": {"investigate": {"status": "in_progress", "plugin": "architect"}}}, fh)
+    with open(torn_transcript, "w") as fh:
+        fh.write(turn("t1", "claude-sonnet-5-5", 100))
+    fire("record_token_usage.py", "toolu_T1", ("python3",), tctx)
+    with open(torn_transcript, "a") as fh:
+        fh.write(turn("t2", "claude-sonnet-5-5", 500))
+    with open(torn_registry, "w") as fh:
+        fh.write('{"phases": {"investigate": {"status": "in_pro')      # another writer, mid-save
+    fire("record_token_usage.py", None, ("python3",), dict(tctx, hook_event_name="Stop"))
+    check("a torn registry at Stop sends nothing to _unassigned",
+          "_unassigned" not in torn_ledger().get("phases", {}), torn_ledger().get("phases"))
+    with open(torn_registry, "w") as fh:
+        json.dump({"phases": {"investigate": {"status": "in_progress", "plugin": "architect"}}}, fh)
+    fire("record_token_usage.py", None, ("python3",), dict(tctx, hook_event_name="Stop"))
+    phases = torn_ledger().get("phases", {})
+    check("... and the next firing gives the deferred spend to the running phase",
+          "_unassigned" not in phases and phases.get("investigate", {}).get("usage", {}).get("output_tokens") == 600, phases)
 
     # The audit log (skills/common/progress-registry.md § Audit Log): the recorder appends one
     # PHASE_* event per registry status transition it observes between two firings, nothing on

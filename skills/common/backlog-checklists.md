@@ -93,10 +93,14 @@ stage.
   matched line, and write the body back. Match child boxes on `#<iid>`, criteria on their text.
   **Never regenerate a body from `backlog-manifest.json`** — that discards human edits. A box that is
   already `[x]` is a no-op.
-  - GitLab issue: `glab issue view <iid> -F json` → `glab issue update <iid> -d <body>`
-  - GitHub issue: `gh issue view <num> --json body` → `gh issue edit <num> --body-file -`
+  The body goes back **from a file, never inline**: it holds text other people wrote, and a
+  `$(…)` or backtick inside a double-quoted argument runs in the user's shell. Write the edited
+  body to `<body-file>` with the Write tool, then:
+  - GitLab issue: `glab issue view <iid> -F json` → `glab issue update <iid> -d "$(cat <body-file>)"`
+    (a command substitution's output is not expanded again)
+  - GitHub issue: `gh issue view <num> --json body` → `gh issue edit <num> --body-file <body-file>`
   - GitLab native Epic: `glab api "groups/<group>/epics/<iid>"` →
-    `glab api --method PUT "groups/<group>/epics/<iid>" -f description=<body>`
+    `glab api --method PUT "groups/<group>/epics/<iid>" -F description=@<body-file>`
 - **Unticking is allowed, with a reason.** If a review, revert, or failing test shows a ticked
   criterion is not actually met, set it back to `- [ ]` and say why in the comment. An honest
   unticked box beats a tick that silently reverses.

@@ -140,6 +140,30 @@ def main():
         check("a worktree on an unheld item claims it for the creator, in the same step",
               C.listing(repo)[-1]["item"] == "#42" and C.listing(repo)[-1]["claimed_by"] == "Alice Dev"
               and C.listing(repo)[-1]["worktree"] == wt3["worktree"] and wt3["claimed"] is True)
+        gi = C.worktree_add(repo, "I9.9", by="Alice Dev")
+        with open(os.path.join(gi["worktree"], ".gitignore"), "w") as fh:
+            fh.write(".env.local\n")
+        subprocess.run(["git", "-C", gi["worktree"], "add", ".gitignore"], check=True)
+        subprocess.run(["git", "-C", gi["worktree"], "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "commit", "-qm", "ignore"], check=True)
+        with open(os.path.join(gi["worktree"], ".env.local"), "w") as fh:
+            fh.write("LOCAL=1\n")
+        try:
+            C.worktree_remove(repo, "I9.9")
+            check("a worktree holding only git-ignored files is not removed silently", False)
+        except C.Dirty as exc:
+            check("a worktree holding only git-ignored files is not removed silently",
+                  exc.only_ignored and any(".env.local" in c for c in exc.changes) and os.path.exists(gi["worktree"]), exc.changes)
+        r = cli(repo, "worktree", "remove", "I9.9")
+        check("…the command line exits 3 and names ignored=discard", r.returncode == 3 and "ignored=discard" in r.stderr, r.stderr)
+        check("ignored=discard removes it once a person has looked",
+              C.worktree_remove(repo, "I9.9", ignored_ok=True)["removed"] and not os.path.exists(gi["worktree"]))
+        try:
+            C.release(repo, "I9.9", by="Mallory", reason="aborted")
+            check("only the holder gives a claim up", False)
+        except C.Contested:
+            check("only the holder gives a claim up", True)
+        check("a colleague's merge releases it", C.release(repo, "I9.9", by="Mallory", reason="merged")["released_by"] == "Mallory")
         check("force=true discards uncommitted work on request",
               C.worktree_remove(repo, "#42", force=True)["removed"] and not os.path.exists(wt3["worktree"]))
         C.release(repo, "#42", by="Alice Dev", reason="done")

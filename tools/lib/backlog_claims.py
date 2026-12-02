@@ -8,12 +8,12 @@ the Issue's own worktree; `/architect:merge-issue` releases the claim after the 
 (skills/common/backlog-claims.md).
 
     python3 tools/lib/backlog_claims.py <project_dir> claim <item> [by=…] [branch=…] [worktree=…] [integration=…] [steal=true]
-    python3 tools/lib/backlog_claims.py <project_dir> release <item> [by=…] [reason=…]
+    python3 tools/lib/backlog_claims.py <project_dir> release <item> [by=…] [reason=…] [force=true]
     python3 tools/lib/backlog_claims.py <project_dir> list [active=true|false] [format=text|json]
     python3 tools/lib/backlog_claims.py <project_dir> verify <item> by=<login> tracker=<login|none>
     python3 tools/lib/backlog_claims.py <project_dir> stale [days=7] [format=text|json]
     python3 tools/lib/backlog_claims.py <project_dir> worktree add <item> [root=…] [branch=…] [base=…] [by=…] [steal=true]
-    python3 tools/lib/backlog_claims.py <project_dir> worktree remove <item> [force=true]
+    python3 tools/lib/backlog_claims.py <project_dir> worktree remove <item> [force=true] [ignored=discard]
     python3 tools/lib/backlog_claims.py <project_dir> shared-hash <reports/backlog/…>
     python3 tools/lib/backlog_claims.py <project_dir> shared-update <reports/backlog/…> <content-file> [mode=replace|append] [expect=<sha256|absent>]
 
@@ -34,9 +34,14 @@ for an Issue nobody holds. It creates `<root>/<item>` (`root` defaults to `../<p
 `#42` item becomes `issue-42`) on `branch` (default `feat/<item>`), from `base` (default the current
 branch) — a new branch, or the existing one — and records the path and branch on the claim.
 `worktree remove` refuses a checkout with modified or untracked files (they are listed; `force=true`
-discards them) and keeps the branch.
+discards them) and keeps the branch. Git-ignored files are work too — a `.env.local`, a local
+database — and `git worktree remove` deletes them without a word, so a checkout holding only
+ignored files is refused the same way, the entries marked `!!`; `ignored=discard` removes it once
+a person has looked at the list (build output is the usual content).
 
-`release` on an item with no active claim exits 4 (nothing to release; not a usage error).
+`release` on an item with no active claim exits 4 (nothing to release; not a usage error). A
+release by someone other than the holder exits 3 unless `reason=merged` or `reason=tracker`, or
+`force=true`.
 
 `stale` lists active claims not refreshed for `days` (default 7). It reports only; nothing expires.
 
@@ -79,9 +84,9 @@ ITEM_RE = re.compile(r"^[A-Za-z0-9#][A-Za-z0-9._#-]*$")
 class Dirty(Exception):
     """The worktree has uncommitted work; `changes` are the `git status --porcelain` lines."""
 
-    def __init__(self, worktree, changes):
+    def __init__(self, worktree, changes, only_ignored=False):
         super().__init__(worktree)
-        self.worktree, self.changes = worktree, changes
+        self.worktree, self.changes, self.only_ignored = worktree, changes, only_ignored
 
 
 class Contested(Exception):
@@ -225,13 +230,23 @@ def claim(project_dir, item, by=None, branch=None, worktree=None, integration=No
     return record, created
 
 
-def release(project_dir, item, by=None, reason=None):
+# Reasons anyone may release with: the Issue is finished, or the tracker says the claim is gone.
+RELEASE_BY_ANYONE = ("merged", "tracker")
+
+
+def release(project_dir, item, by=None, reason=None, force=False):
+    """Close the active claim. Only its holder may give a claim up — another person's release is
+    Contested (exit 3) unless the reason is one of RELEASE_BY_ANYONE (a colleague may merge the
+    Issue, the tracker may already have released it) or `force` (a person said so)."""
     who = actor(project_dir, by)
     with locked(project_dir):
         data = load(project_dir)
         current = active(data, item)
         if current is None:
             raise NoClaim(item)
+        if (current["claimed_by"] != who and not force
+                and (reason or "").strip() not in RELEASE_BY_ANYONE):
+            raise Contested(current)
         current["released_at"] = now_iso()
         current["released_by"] = who
         current["reason"] = (reason or "").strip() or "released"
@@ -377,21 +392,23 @@ def worktree_add(project_dir, item, root=None, branch=None, base=None, by=None, 
     return {"item": item, "worktree": path, "branch": branch, "base": base, "claimed": created}
 
 
-def worktree_remove(project_dir, item, force=False):
+def worktree_remove(project_dir, item, force=False, ignored_ok=False):
     """Remove the item's worktree, keeping its branch. Uncommitted work is never discarded
-    silently: a checkout with modified or untracked files raises `Dirty` unless `force`."""
+    silently: a checkout with modified or untracked files raises `Dirty` unless `force`, and one
+    with git-ignored files (which git itself would delete silently) unless `ignored_ok` or `force`."""
     data = load(project_dir)
     current = active(data, item) or next(
         (c for c in reversed(data["claims"]) if c["item"] == item and c.get("worktree")), None)
     if not current or not current.get("worktree"):
         raise KeyError(item)
     if not force and os.path.isdir(current["worktree"]):
-        status = _git(current["worktree"], "status", "--porcelain", "--untracked-files=all")
+        status = _git(current["worktree"], "status", "--porcelain", "--untracked-files=all", "--ignored")
         if status.returncode != 0:
             raise OSError((status.stderr or status.stdout).strip())
-        changes = [line for line in status.stdout.splitlines() if line.strip()]
-        if changes:
-            raise Dirty(current["worktree"], changes)
+        lines = [line for line in status.stdout.splitlines() if line.strip()]
+        changes = [line for line in lines if not line.startswith("!!")]
+        if changes or (lines and not ignored_ok):
+            raise Dirty(current["worktree"], lines if changes else lines[:50], only_ignored=not changes)
     result = _git(project_dir, "worktree", "remove", *(["--force"] if force else []), current["worktree"])
     if result.returncode != 0:
         raise OSError((result.stderr or result.stdout).strip())
@@ -441,8 +458,8 @@ def main(argv):
         if verb == "release":
             if len(argv) < 3:
                 raise ValueError("release needs <item>")
-            kv = _kv(argv[3:], ("by", "reason"))
-            record = release(project, argv[2], kv.get("by"), kv.get("reason"))
+            kv = _kv(argv[3:], ("by", "reason", "force"))
+            record = release(project, argv[2], kv.get("by"), kv.get("reason"), _tf(kv.get("force")))
             sys.stdout.write(json.dumps({"item": record["item"], "released_by": record["released_by"],
                                          "reason": record["reason"]}) + "\n")
             return 0
@@ -502,16 +519,21 @@ def main(argv):
                                                          kv.get("base"), kv.get("by"),
                                                          _tf(kv.get("steal")))) + "\n")
             else:
-                kv = _kv(argv[4:], ("force",))
-                sys.stdout.write(json.dumps(worktree_remove(project, argv[3], _tf(kv.get("force")))) + "\n")
+                kv = _kv(argv[4:], ("force", "ignored"))
+                if kv.get("ignored") not in (None, "discard"):
+                    raise ValueError("ignored takes only `discard`")
+                sys.stdout.write(json.dumps(worktree_remove(project, argv[3], _tf(kv.get("force")),
+                                                            kv.get("ignored") == "discard")) + "\n")
             return 0
         raise ValueError("verb must be claim, release, list, verify, stale, worktree, shared-hash or shared-update")
     except NoClaim as exc:
         sys.stderr.write("backlog_claims: no active claim on %s (nothing to release)\n" % exc.args[0])
         return 4
     except Dirty as exc:
-        sys.stderr.write("backlog_claims: %s has uncommitted work (force=true to discard it):\n  %s\n" % (
-            exc.worktree, "\n  ".join(exc.changes)))
+        hint = ("holds only git-ignored files, which removing the worktree deletes "
+                "(ignored=discard once you have looked at them)" if exc.only_ignored
+                else "has uncommitted work (force=true to discard it)")
+        sys.stderr.write("backlog_claims: %s %s:\n  %s\n" % (exc.worktree, hint, "\n  ".join(exc.changes)))
         return 3
     except Contested as exc:
         sys.stderr.write("backlog_claims: %s is held by %s since %s (steal=true to take it)\n" % (

@@ -106,7 +106,13 @@ it and merge into what is there; only `--reset` replaces, and only after a backu
 - `--reset`: Back up existing `work/pipeline-progress.json` and `work/traceability.json`
   (copy to `*.bak`) before reinitializing. Reinitializing re-registers **this manifest's**
   phases as `"pending"` and preserves any architect phases and any architect-written
-  traceability nodes; `work/context.md` is not touched.
+  traceability nodes; `work/context.md` is not touched. It is still an additive write to a
+  shared file: every `options` value stays as it is (`output_language`, `design_system`,
+  `product_profile`, and the architect's own keys), `gates.validate-assumptions` returns to
+  `pending` and no other top-level key changes, and of the four phase names both manifests
+  define (`map-domains`, `design-api`, `create-domain-story`, `report`) only an entry stamped
+  `"plugin": "product"` — or unstamped with product outputs on disk — is reset; one stamped
+  `"plugin": "architect"` is the other pipeline's and is left exactly as it is.
 
 ## Completion Criteria
 

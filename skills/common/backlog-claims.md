@@ -62,6 +62,15 @@ right before the label write:
    login now on the Issue means the write lost a race: `release … reason=contested`, remove this
    run's own label only if it still names this login, report the holder, stop.
 
+5. **Re-check before anything leaves the machine** — a tracker has no compare-and-set: two runs
+   can each read "unheld", write, and read back their own label before the other's write lands,
+   and a GitLab scoped label silently replaces the first. Steps 2 and 4 narrow that window; they
+   cannot close it. So the claim is verified once more where a lost race would otherwise become
+   visible to others: `/architect:review-issue` re-reads the label and runs `verify` immediately
+   before its push-and-PR gate. Exit 3 there → stop, push nothing, release with
+   `reason=contested`, and tell the user who holds the Issue — the two people decide whose
+   branch continues.
+
 A claim is an `ITEM_CLAIMED` audit event; a steal is an `ITEM_RELEASED` (`stolen from <holder>`)
 followed by it. On `--dry-run` no step runs: the run reports the claim it would take and the holder
 it found, and nothing is written.
@@ -80,6 +89,9 @@ it found, and nothing is written.
   holder's claim is released as `stolen`, the new claim records `stolen_from`, and the tracker label
   and assignee move to the taker — for a colleague who left the Issue half done, with their consent
   or their absence, never silently.
+- **Only the holder gives a claim up.** `release` by another login exits 3, except with
+  `reason=merged` (a colleague may merge the Issue) or `reason=tracker` (the tracker already let it
+  go); `force=true` is a person's decision, like `--steal`.
 - **Release on merge, release on giving up, keep on pause.** `/architect:merge-issue` releases the
   claim after the merge (`release <item> reason=merged`) and removes the `claim::` label (the
   assignee stays as history); a `release` exit 4 there means this checkout never held it — the
@@ -109,7 +121,10 @@ absolute path from the main checkout, never copied into a worktree).
 
 `worktree remove <item>` deletes the checkout and keeps the branch — and refuses (exit 3, the files
 listed) while the checkout has modified or untracked files, so a run never discards work that was not
-committed; `force=true` discards it, and only a person says so. A linked worktree is inside the
+committed; `force=true` discards it, and only a person says so. A checkout holding only
+**git-ignored** files is refused the same way (the entries marked `!!`): git removes them without
+asking, and a `.env.local` or a local database is as lost as a source file. `ignored=discard`
+removes it after a person has read the list. A linked worktree is inside the
 repository for the purposes of `implement-backlog`'s Output Location checks.
 
 ## Shared files

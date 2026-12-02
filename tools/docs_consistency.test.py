@@ -357,7 +357,7 @@ print("Grouped summaries partition the corpus")
 core = manifest_phases("skills/common/skill-dependencies.yaml")
 ext = phase_set("EXTENSION_PHASES")
 backlog = {"export-backlog", "deliver-backlog", "implement-backlog", "review-issue",
-           "merge-issue", "capture-followup", "report-backlog-status"}
+           "merge-issue", "capture-followup", "report-backlog-status", "setup-ship"}
 migration = {"migrate-database", "migrate-oracle", "migrate-mysql", "migrate-postgresql"}
 orchestration = {"start", "pipeline", "init-output"}
 

@@ -42,7 +42,11 @@ def _skip(sid, reason):
     return {"id": sid, "method": "difftest", "outcome": "skipped", "reason": reason}
 
 
-def run(manifest, inventory, project_dir, source, runner, fetcher, generated_dir, ids=None):
+NO_FRONTEND = ("no PostgreSQL frontend profile was given (--postgres-profile); the statement runs through the "
+               "ScalarDB PostgreSQL wire protocol and can only be compared there")
+
+
+def run(manifest, inventory, project_dir, source, runner, fetcher, generated_dir, ids=None, frontend=None):
     dialect = manifest["source"]["dialect"]
     statements = {s["id"]: s for s in inventory["statements"]}
     generated = Path(generated_dir)
@@ -56,6 +60,15 @@ def run(manifest, inventory, project_dir, source, runner, fetcher, generated_dir
             continue
         if route in SKIP_REASONS:
             results.append(_skip(sid, SKIP_REASONS[route]))
+            continue
+        if route == "native_jdbc":
+            results.append(_skip(sid, "kept native: compare it with the application's own tests against the driver"))
+            continue
+        if route == "postgres_sql" and stmt.get("language") == "jpql":
+            results.append(_skip(sid, "JPQL: the ORM writes the SQL; prove it with the application's tests"))
+            continue
+        if route == "postgres_sql" and frontend is None:
+            results.append(_skip(sid, NO_FRONTEND))
             continue
         if stmt["category"] != "query":
             results.append(_skip(sid, "writes change state; verify them with unit tests, not result sets"))
@@ -73,7 +86,12 @@ def run(manifest, inventory, project_dir, source, runner, fetcher, generated_dir
             continue
         try:
             _, expected = source.rows(text)
-            if route == "plan":
+            if route == "postgres_sql":
+                # The PostgreSQL text the module ships — the source's own, or its transpiled rewrite — run
+                # the way the application runs it: through the frontend.
+                shipped = (generated / "src/main/resources/postgres" / f"{sid}.sql").read_text(encoding="utf-8")
+                _, actual = frontend.rows(shipped.strip().rstrip(";").strip())
+            elif route == "plan":
                 actual = runner.plan(generated / "src/main/resources/plans" / f"{sid}.plan.json", fetcher)
             else:
                 converted = (generated / "src/main/resources/sql" / f"{sid}.sql").read_text(encoding="utf-8")
@@ -82,7 +100,14 @@ def run(manifest, inventory, project_dir, source, runner, fetcher, generated_dir
             results.append({"id": sid, "method": "difftest", "outcome": "error", "reason": type(exc).__name__})
             continue
         same, detail = common.same_rows(expected, actual, common.is_ordered(text, dialect))
-        results.append({"id": sid, "method": "difftest", "outcome": "pass"} if same else
+        if same and not expected:
+            # Two empty result sets are equal and prove nothing: ScalarDB not loaded yet, or a
+            # filter that matches no row on either side. A skip keeps an earlier proof and never
+            # creates one.
+            results.append(_skip(sid, "0 rows on both sides: nothing was compared — load the source rows "
+                                      "into ScalarDB, or prove the statement with a golden capture"))
+            continue
+        results.append({"id": sid, "method": "difftest", "outcome": "pass", "rows": len(expected)} if same else
                        {"id": sid, "method": "difftest", "outcome": "fail", "reason": detail})
     return results
 
@@ -94,6 +119,8 @@ def main(argv=None):
     ap.add_argument("--project-dir", default=".")
     ap.add_argument("--profile", required=True, help="source database profile (environment references)")
     ap.add_argument("--scalardb-properties", required=True)
+    ap.add_argument("--postgres-profile", help="profile of the ScalarDB PostgreSQL frontend (environment references; "
+                                               "product postgresql, database = the namespace) for route postgres_sql")
     ap.add_argument("--fetcher", default="core", choices=["core", "jdbc"])
     ap.add_argument("--out", required=True, help="the generated module")
     ap.add_argument("--id", action="append", help="verify only this statement (repeatable)")
@@ -107,13 +134,22 @@ def main(argv=None):
         inventory = json.loads((project / (manifest["inputs"].get("inventory") or INVENTORY_PATH)).read_text(encoding="utf-8"))
         module = common.module_fingerprint(args.out)  # the module these results are about; refuses an ungenerated one
         config = common.source_config(json.loads(Path(args.profile).read_text(encoding="utf-8")))
+        frontend_cfg = (common.frontend_config(json.loads(Path(args.postgres_profile).read_text(encoding="utf-8")))
+                        if args.postgres_profile else None)
         source = common.SourceDatabase(config)
+        frontend = None
         try:
-            runner = common.ResidualRunner(args.scalardb_properties, binary=common.runner_path(project))
+            frontend = common.FrontendDatabase(frontend_cfg) if frontend_cfg else None
+            # The runner serves the plan and scalardb_sql routes; a manifest with neither needs no JVM.
+            needs_runner = any(e["route"] in ("plan", "scalardb_sql") for e in manifest["statements"])
+            runner = (common.ResidualRunner(args.scalardb_properties, binary=common.runner_path(project))
+                      if needs_runner else None)
             results = run(manifest, inventory, project, source, runner,
-                          args.fetcher, args.out, args.id)
+                          args.fetcher, args.out, args.id, frontend=frontend)
         finally:
             source.close()
+            if frontend is not None:
+                frontend.close()
     except Exception as exc:  # noqa: BLE001 — never print driver messages: they can carry credentials or values
         print(f"difftest failed: {type(exc).__name__}: {exc if isinstance(exc, (ValueError, FileNotFoundError)) else ''}",
               file=sys.stderr)

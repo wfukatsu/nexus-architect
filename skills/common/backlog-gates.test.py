@@ -158,6 +158,29 @@ def main():
           roll.find("1. Any stage") < roll.find("2. Otherwise") < roll.find("3. Otherwise"))
     check("PASS requires no gap", "| **PASS** | Every stage is `PASS` or `not-applicable`" in gate)
 
+    print("flags reach the stage that needs them; text other people wrote never reaches a shell")
+    stage_a = re.search(r"`(/architect:implement-backlog <issue> [^`]*)`", deliver)
+    stage_b = re.search(r"\*\*\(b\) review\*\* — Run `(/architect:review-issue [^`]*)`", deliver)
+    check("deliver passes --integration-branch and --steal to implement-backlog",
+          stage_a and "--integration-branch=<name>" in stage_a.group(1) and "--steal" in stage_a.group(1), stage_a and stage_a.group(1))
+    check("deliver passes the integration branch to review-issue as --base",
+          stage_b and "--base=<integration branch>" in stage_b.group(1), stage_b and stage_b.group(1))
+    check("implement-backlog takes both flags and records the integration branch on the claim",
+          "--integration-branch=<name>" in implement.split("---", 2)[1] and "--steal" in implement.split("---", 2)[1]
+          and "`integration=<name>`" in implement and "`steal=true` only when `--steal` was typed" in implement)
+    check("a parallel sub-agent without --yes-pr stops before the gate; the orchestrator asks it",
+          "stop before Step 5's gate" in deliver and "Nothing is pushed for an Issue whose gate was not" in deliver)
+    check("review-issue re-verifies the claim and looks for an open PR/MR before its gate",
+          review.index("Before the gate — the claim and an existing PR/MR") < review.index("Gate — push and PR/MR (confirmation required)")
+          and "never `create`" in review)
+    check("merge-issue resumes after a merge that already happened", "already merged" in merge and "is not merged again" in merge)
+    inline = [(name, m.group(0)) for name, text in (("capture-followup", capture), ("export-backlog", export),
+                                                    ("review-issue", review), ("backlog-checklists", read("skills/common/backlog-checklists.md")))
+              for m in re.finditer(r'`(?:glab|gh) [^`]*(?:-d|-b|-t|--title|--body|--description) (?:"…"|…|<body>)[^`]*`', text)]
+    check("no create or edit command takes a title or body inline", not inline, inline)
+    check("the claim protocol re-checks before the push, and only the holder releases",
+          "Re-check before anything leaves the machine" in claims and "Only the holder gives a claim up" in claims)
+
     print("docs and the tool contract")
     check("skill-reference lists --yes-pr for deliver-backlog and review-issue",
           refs.count("--yes-pr") >= 4)
@@ -166,7 +189,8 @@ def main():
     # The verbs the skills and the contract name: after the <project_dir> placeholder, or in code spans.
     verbs = set()
     for text in (deliver, review, implement, merge, capture, export, claims):
-        verbs.update(re.findall(r"<project_dir> ([a-z][a-z-]*)", text))
+        # claude_ship.py takes the same <project_dir> <verb> shape; its verbs are not claim verbs.
+        verbs.update(re.findall(r'(?<!claude_ship\.py" )<project_dir> ([a-z][a-z-]*)', text))
         verbs.update(re.findall(r"`(claim|release|list|verify|stale|worktree|shared-hash|shared-update) ", text))
     known = {"claim", "release", "list", "verify", "stale", "worktree", "shared-hash", "shared-update"}
     check("the skills name the claim verbs (%s)" % ", ".join(sorted(verbs)),

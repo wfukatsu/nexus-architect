@@ -38,8 +38,14 @@ Multiple reviewers may flag the same root cause from different angles.
 Determined based on thresholds in `${CLAUDE_PLUGIN_ROOT}/skills/review-registry.json`:
 
 - **PASS**: aggregate >= 3.5, critical: 0, major <= 3, all perspectives >= 3.0
-- **CONDITIONAL PASS**: aggregate >= 2.5, critical <= 2 (with mitigations), major <= 8
+- **CONDITIONAL PASS**: aggregate >= 2.5, critical <= 2, major <= 8, **every perspective >= 2.0**
+  (`min_perspective_floor`) — one perspective below the floor is a FAIL whatever the aggregate
 - **FAIL**: Below the above thresholds
+
+The registry file is the source: when a number here and `quality_gates` there differ, the
+registry wins and the difference is a defect of this skill to report. A critical finding under
+CONDITIONAL PASS is not waived by the verdict — it stays a P0 item of the improvement plan, with
+its recommended fix, and the verdict's summary names each one.
 
 Once the verdict is written, record it in the audit log (@skills/common/progress-registry.md
 § Audit Log): `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> VERDICT_RECORDED phase=review-synthesizer plugin=architect

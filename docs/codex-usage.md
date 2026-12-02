@@ -58,10 +58,11 @@ Codex interprets Claude Code tool references as local operations:
 | `AskUserQuestion` | Show numbered choices in chat and wait for a reply |
 | `Agent` (formerly `Task`), `Subagent` | Run in the main Codex thread unless the user explicitly asks for sub-agents |
 | `Skill` | Open the referenced `SKILL.md` and follow it |
+| `/ship`, `/steward` (Claude Ship) | Not available: they are Claude Code commands. The delivery skills print no hand-off under Codex. The hosted half of Claude Ship — Code Review, PR Steward, Claude Approvals — acts on the GitHub pull request itself — its documented conditions are all on the GitHub side — so the PRs Codex opens under a person's account are expected to be covered when the repository has it enabled (read from the documentation, not measured), and `tools/lib/claude_ship.py <project> pr <number>` reads their state the same way. PR Steward skips pull requests authored by a bot or app identity: push under a person's GitHub account. `/architect:setup-ship` works unchanged (`rules/claude-ship.md` § 2) |
 
 ## Runtime Paths
 
-Codex treats the repository root as `CLAUDE_PLUGIN_ROOT`.
+Codex treats the repository root as `CLAUDE_PLUGIN_ROOT`. That is a reading rule for `${CLAUDE_PLUGIN_ROOT}` in a skill's text: no shell variable of that name is set, so a command that needs the path is given the repository root itself (the migration skills' STEP 0 says so).
 
 Use these paths for normal outputs:
 
@@ -108,8 +109,9 @@ claude plugin marketplace add wfukatsu/nexus-architect
 claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
+claude plugin install infra@nexus-architect --scope user
 ```
 
-After installation, use `/product:*`, `/architect:*`, and `/scalardb:*` commands as documented in `README.md`.
+After installation, use `/product:*`, `/architect:*`, `/scalardb:*` and `/infra:*` commands as documented in `README.md`.
 
 Claude Code reads the same `AGENTS.md`: on v2.1.277 and later directly, and on every version through the `@AGENTS.md` import that is the whole content of the repository's `CLAUDE.md`. Claude Code never loads an imported `AGENTS.md` twice, whichever **Project instructions** setting is in effect.

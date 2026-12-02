@@ -55,7 +55,7 @@ explicitly a **proto-persona** scaffold.
 
 | Input | Required/Recommended | Source | If missing/empty |
 |-------|---------------------|--------|------------------|
-| `reports/00_core/vision-mission-value.md` | Required | `/product:define-vision` | block with a message — personas need the target group |
+| `reports/00_core/vision-mission-value.md` | Required | `/product:define-vision` | block with a message — personas need the target group. When `define-vision` is outside the selected profile (`options.product_profile`, e.g. `ux-to-spec`) and the file is absent, do not block: ask the user for the target group and their needs instead (`/product:start` § Workflow step 7) |
 | research material (`--input`) | Recommended | User | proceed as proto-persona; mark `[proto]` |
 
 ## Process

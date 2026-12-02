@@ -27,10 +27,11 @@ project, and a role may be a committee on a large one. The project maps roles to
 | Gate | Where | Approver | Recorded as |
 |------|-------|----------|-------------|
 | Requirements baseline | `/architect:define-requirements` (its answered questions) | `product owner`, `domain expert` | `QUESTION_ANSWERED` per question; the phase `completed` |
-| Riskiest-assumption verdict | `/product:validate-assumptions` | `business sponsor` (go / no-go) | `VERDICT_RECORDED` (`go` / `no-go`) |
+| Riskiest-assumption verdict | `/product:validate-assumptions` | `business sponsor` (go / no-go) | `VERDICT_RECORDED` (`go` / `no-go`); under `/product:start --auto` a computed `go` proceeds with `GATE_SKIPPED` (`--auto: sponsor not asked`) and an `unasked` question for the sponsor — never a `GATE_APPROVED` |
 | Design decision | an ADR (`rules/architecture-decision-records.md`) | the `deciders` take it; `approved_by` accepts it — `architect` for structure, plus the role the decision's `upstream` points at | the record itself, `ADR_RECORDED` |
 | Design review verdict | `/architect:review-synthesizer` | the verdict is computed; `architect` decides whether a `CONDITIONAL_PASS` proceeds | `VERDICT_RECORDED` |
 | Pull request approval | `/architect:deliver-backlog` stage (c), `/architect:merge-issue` Step 2 | `engineering lead` (and the tracker's required reviewers) | `GATE_APPROVED` / `GATE_REJECTED` / `GATE_SKIPPED` |
+| Claude Ship on the repository | `/architect:setup-ship` Step 4–5 (the files, and the approvals policy's cost question); enabling the services is outside the toolkit | `engineering lead` for `REVIEW.md` and the steward house rules; the organization Owner for anything billed — the approvals policy, Code Review, PR Steward. Claude's own approval is never an approver here: the pull request gate above stays a person's | the files' own pull request; no audit event |
 | Follow-up Issues | `/architect:capture-followup` Step 3 | `product owner` or `engineering lead` | `GATE_APPROVED` / `GATE_REJECTED` |
 
 ## How the roles appear in the artifacts

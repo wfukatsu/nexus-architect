@@ -75,7 +75,12 @@ default), every report, or none — and record it as `options.eli5` (`technical`
 4. **Validation gate** — after Phase 1 (`define-vision`, `define-scope`), run
    `/product:validate-assumptions`. Read `gates.validate-assumptions.verdict` from
    `pipeline-progress.json` (values and rule: @rules/product/assumption-validation.md):
-   - `go`: proceed to the next phase.
+   - `go`: proceed to the next phase. Under `--auto` that `go` is the computed verdict, not the
+     business sponsor's confirmation (@docs/decision-roles.md): record `python3
+     "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> GATE_SKIPPED
+     phase=validate-assumptions plugin=product detail="--auto: sponsor not asked"`, add an
+     `unasked` Open Question with `Role` `business sponsor` asking them to confirm the go, and
+     say both in the run's summary — the audit log must never read as if a person approved.
    - `no-go`: stop forward progress, under `--auto` too, and help the user revise Phase 1
      artifacts (a forward iteration, not a failure). Under `--auto` nobody answers: the gate has
      recorded an `unasked` Open Question, so report the halt and stop. Re-run the gate after revision.
@@ -105,7 +110,18 @@ default), every report, or none — and record it as `options.eli5` (`technical`
      profile (`ux-to-spec`, `full`), skip otherwise.
    Record the decision in `work/pipeline-progress.json`. It does not block downstream phases
    (`define-features` / `define-data-model` read the mocks, not the generated code).
-7. Skip phases whose prerequisites are absent (consumer treats a skipped/absent input as `TBD`).
+7. **Prerequisites the profile leaves out.** A profile may omit the producer of an input a
+   phase lists as Required — `ux-to-spec` has neither `define-vision` nor `define-scope`, which
+   `generate-persona` and `define-features` depend on. That is not a missing prerequisite and
+   the phase is neither skipped nor blocked:
+   - the file exists (an earlier run, or the user supplied it) → the phase reads it as usual;
+   - it does not → the phase asks the user for the facts it would have read there — the target
+     group for `generate-persona`, what is in and out of scope for `define-features` — through
+     `AskUserQuestion` (@rules/open-questions.md), records the answers in `work/context.md`, and
+     writes what stays unknown as `TBD` with its `OQ-` ID; under `--auto` they are recorded
+     `unasked`.
+   A producer that **is** in the profile and did not complete still blocks its consumers, and
+   an input marked Recommended degrades to `TBD` as each skill's table says.
 
 ## Phase Execution
 

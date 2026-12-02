@@ -90,6 +90,16 @@ Apply a change to an existing product design with **minimal, reversible** re-run
    a `FEAT-`, no product `NFR-` re-numbered, no `upstream` ID left dangling across the boundary
    by this re-run. A break there is a finding, reported — not repaired by rewriting architect's
    side of it.
+7b. **Re-open the validation gate when the change reaches it.** When the impact set contains an
+   `ASM-` node, or any artifact `/product:validate-assumptions` reads (the vision, the scope, the
+   revenue model, the success metrics), a stored `go` no longer describes the product: a `go`
+   must not survive a killed or changed assumption (@rules/product/assumption-validation.md).
+   Re-run `/product:validate-assumptions` as part of step 6's set — it recomputes
+   `gates.validate-assumptions`, the only skill that writes it — and report the verdict before
+   and after. When the user declines that re-run, or under `--auto` when it is not in the
+   confirmed set, say in `impact-analysis.md` and the summary that the stored verdict predates
+   the change and that `/product:start` must not proceed past the gate until it is re-run. A
+   `no-go` after the change stops the remaining re-runs that depend on the gate.
 8. **Report the handoff-forward work** — write a `## Architect-Side Impact` section in
    `impact-analysis.md`: one row per architect-owned ID (ID, artifact, why the change reaches it,
    the owning skill from its `skill` field) and the command to act on it, typically

@@ -100,6 +100,37 @@ class GenerateMigrationTests(unittest.TestCase):
     def java(self, rel):
         return (self.out / "src/main/java/com/example/shop/migration" / rel).read_text()
 
+    def test_regeneration_keeps_hand_written_code(self):
+        self.generate()
+        stub = next(p for p in sorted(self.out.rglob("*.java"))
+                    if "com/scalar/migrate" not in p.as_posix() and "Sqm" in p.name)
+        stub.write_text(stub.read_text(encoding="utf-8") + "\n// implemented by hand\n", encoding="utf-8")
+        added = self.out / "src/test/resources/golden/mine.json"
+        added.parent.mkdir(parents=True, exist_ok=True)
+        added.write_text("{}", encoding="utf-8")
+        summary = self.generate()
+        self.assertIn("// implemented by hand", stub.read_text(encoding="utf-8"))
+        self.assertTrue(added.is_file())
+        self.assertIn(stub.relative_to(self.out).as_posix(), summary["kept_hand_written"])
+        self.assertEqual(summary["superseded_hand_written"], [])
+        again = self.generate()  # still theirs on the next run
+        self.assertIn("// implemented by hand", stub.read_text(encoding="utf-8"))
+        self.assertIn(stub.relative_to(self.out).as_posix(), again["kept_hand_written"])
+
+    def test_a_module_from_before_the_file_record_loses_nothing(self):
+        self.generate()
+        marker = self.out / generate_migration.MARKER
+        record = json.loads(marker.read_text(encoding="utf-8"))
+        record.pop("files")
+        marker.write_text(json.dumps(record), encoding="utf-8")
+        stub = next(p for p in sorted(self.out.rglob("*.java"))
+                    if "com/scalar/migrate" not in p.as_posix() and "Sqm" in p.name)
+        stub.write_text("// only copy of an implementation\n", encoding="utf-8")
+        summary = self.generate()
+        self.assertEqual(len(summary["superseded_hand_written"]), 1)
+        aside = self.root / summary["superseded_hand_written"][0]
+        self.assertEqual(aside.read_text(encoding="utf-8"), "// only copy of an implementation\n")
+
     def test_scalardb_sql_statements_carry_the_full_converted_text(self):
         self.generate()
         sid = self.ids["get"]
@@ -265,6 +296,97 @@ class GenerateMigrationTests(unittest.TestCase):
         by_id = {s["id"]: s for s in summary["statements"]}
         self.assertEqual(by_id[sid]["generated"], ["src/main/resources/native-jdbc.properties", "NATIVE-JDBC.md"])
         self.assertFalse(list((self.out / "src/main/java/com/example/shop/migration").rglob(f"*{sid.replace('-', '')}*")))
+
+    def through_postgres(self, *names, deployment="cluster", versions=True, rewrite="transpiled"):
+        """Route statements postgres_sql (the fixture's source is Oracle, so the rewrite is declared)."""
+        sids = [self.ids[n] for n in names]
+
+        def mutate(m):
+            m["target"]["postgres"] = {"deployment": deployment, "database": "shop"}
+            for e in m["statements"]:
+                if e["id"] in sids:
+                    e.update(route="postgres_sql", rationale="runs in the frontend")
+                    if rewrite:
+                        e["postgres_sql"] = {"rewrite": rewrite}
+                    for key in ("redesign", "app_side", "plan"):
+                        e.pop(key, None)
+        self.rewrite(BASE / "sql-migration-manifest.json", mutate)
+        if versions:
+            self.rewrite(Path("work/version-decisions.json"), lambda v: v["entries"].append(
+                {"name": "org.postgresql:postgresql", "chosen": "42.7.8"}))
+        return sids
+
+    def test_a_statement_through_the_postgres_frontend_ships_as_postgresql_sql(self):
+        plan, redesign = self.through_postgres("plan", "redesign")
+        summary = self.generate()
+        sql = (self.out / f"src/main/resources/postgres/{plan}.sql").read_text()
+        self.assertIn("COALESCE(status, 'SECRET-LITERAL')", sql)   # Oracle's NVL, rewritten
+        self.assertNotIn("NVL", sql)
+        self.assertTrue(sql.rstrip().endswith(";"))
+        self.assertEqual(summary["postgres_sql"], [plan, redesign])
+        self.assertEqual(summary["postgres_sql_transpiled"], [plan, redesign])
+        self.assertNotIn(plan, summary["requires_implementation"])
+        by_id = {s["id"]: s for s in summary["statements"]}
+        self.assertEqual(by_id[plan]["generated"], [f"src/main/resources/postgres/{plan}.sql",
+                                                    "src/main/resources/postgres-frontend.properties", "POSTGRES-SQL.md"])
+        self.assertFalse((self.out / f"src/main/resources/plans/{plan}.plan.json").exists())
+        properties = (self.out / "src/main/resources/postgres-frontend.properties").read_text()
+        self.assertIn("url=jdbc:postgresql://<host>:5432/shop?sslmode=verify-full", properties)
+        self.assertIn("scalar.db.postgres.enabled=true", properties)
+        self.assertIn("scalar.db.cross_partition_scan.enabled=true", properties)
+        checklist = (self.out / "POSTGRES-SQL.md").read_text()
+        self.assertIn(f"### {plan}", checklist)
+        self.assertIn("**transpiled** from the source dialect", checklist)
+        self.assertIn("text is compared in byte order", checklist)       # the ORDER BY statement
+        self.assertIn("Retry the whole transaction on SQLSTATE `40001`", checklist)
+        self.assertNotIn("SECRET-LITERAL", checklist)                    # no statement text, let alone literals
+        self.assertIn("org.postgresql:postgresql:42.7.8", (self.out / "build.gradle").read_text())
+
+    def test_the_standalone_form_says_it_has_no_authentication(self):
+        self.through_postgres("plan", deployment="standalone")
+        self.generate()
+        properties = (self.out / "src/main/resources/postgres-frontend.properties").read_text()
+        self.assertIn("scalar.db.postgres.listen_address=127.0.0.1", properties)
+        self.assertNotIn("scalar.db.postgres.enabled", properties)
+        self.assertNotIn("sslmode", properties)
+        self.assertIn("**no authentication and no TLS**", (self.out / "POSTGRES-SQL.md").read_text())
+
+    def test_what_the_frontend_does_differently_is_listed_per_statement(self):
+        cautions = generate_migration._postgres_cautions
+        self.assertTrue(any("takes no lock" in c for c in cautions("SELECT total FROM orders WHERE order_no = 1 FOR UPDATE")))
+        self.assertTrue(any("key columns first" in c for c in cautions("SELECT * FROM orders WHERE customer_id = 1")))
+        self.assertTrue(any("without a column list" in c for c in cautions("INSERT INTO orders VALUES (1, 2, 'x', 0)")))
+        self.assertFalse(any("without a column list" in c for c in cautions("INSERT INTO orders (customer_id) VALUES (1)")))
+        self.assertTrue(any("54000" in c for c in cautions("SELECT status, count(*) FROM orders GROUP BY status")))
+        self.assertEqual(cautions("SELECT total FROM orders WHERE customer_id = 1 AND order_no = 2"), [])
+
+    def test_a_statement_sqlglot_cannot_rewrite_refuses_generation(self):
+        self.through_postgres("plan")
+        original = generate_migration._postgres_text
+
+        def two(entry, stmt, text, dialect):
+            import sqlglot
+            real = sqlglot.transpile
+            sqlglot.transpile = lambda *a, **k: ["SELECT 1", "SELECT 2"]
+            try:
+                return original(entry, stmt, text, dialect)
+            finally:
+                sqlglot.transpile = real
+        generate_migration._postgres_text = two
+        try:
+            with self.assertRaises(generate_migration.GateFailure) as refused:
+                self.generate()
+        finally:
+            generate_migration._postgres_text = original
+        self.assertIn("rewrites to 2 PostgreSQL statements", str(refused.exception))
+        self.assertFalse(self.out.exists())
+
+    def test_the_postgres_route_without_the_driver_version_refuses_generation(self):
+        self.through_postgres("plan", versions=False)
+        with self.assertRaises(generate_migration.GateFailure) as refused:
+            self.generate()
+        self.assertIn("org.postgresql:postgresql", str(refused.exception))
+        self.assertFalse(self.out.exists())
 
     def test_a_native_route_without_its_driver_versions_refuses_generation(self):
         self.keep_native(self.ids["redesign"], versions=False)
