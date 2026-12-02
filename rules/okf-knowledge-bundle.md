@@ -49,17 +49,21 @@ Never read concept pages until all three are fixed. Decision guide:
 | **Version** | Existing project: read it from `build.gradle`/`pom.xml` (`com.scalar-labs` deps) or the Helm `image.tag`; the minor version (`3.19`) selects `products/<product>/<version>/`. New project: newest version whose `maintenance` is `supported` in `products/<product>/index.md`. Reuse/record the answer in `work/version-decisions.json` per @rules/dependency-versions.md; when pinning a dependency, use the `patch_version` from the concept frontmatter, not the directory name. |
 | **Edition** | Confirm the project's contracted edition first (see @rules/scalardb-edition-profiles.md). Each concept's frontmatter `editions` lists where it applies — never propose an Enterprise-only feature to a Community project. Note the bundle uses five edition values: `Community`, `Enterprise Standard`, `Enterprise Premium`, `Enterprise Option` (add-on: Analytics, Scalar Manager) and `Enterprise Premium Option` (add-on on Premium: ABAC). If the edition is unknown, say so and ask before proposing edition-gated features. |
 
-Current supported lines, as of bundle commit `e374f05` (bundle release v1.3.0, 2026-10-31):
+Current supported lines, as of bundle commit `5c3f64a` (2026-11-22, two commits after bundle release
+v1.3.0):
 **ScalarDB 3.20 (latest), 3.19, 3.18, 3.17, 3.16** — 3.15 is `unmaintained`, 3.14 `archived`;
 **ScalarDL 3.14 (latest), 3.13, 3.12** — 3.11 and 3.10 `unmaintained`; **ScalarDB Saga 3.20
-(latest, first GA)** — 3.19 is the `pre-release` alpha. Read the `maintenance` field in
+(latest, first GA)** — 3.19 is the `pre-release` alpha; **ScalarDB PostgreSQL Frontend 3.20**
+(`products/scalardb-postgres-frontend/`, the frontend repository's own documentation — overview,
+limitations, SQL reference, configuration, transactions, security, clients, type encoding). Read the `maintenance` field in
 `products/<product>/index.md` rather than trusting this line after an update.
 
-**Outside the bundle** (as of 2026-10-31): **ScalarDB Native JDBC 3.20.0** and
-**scalardb-postgres-frontend 3.20.0** (both new, Apache-2.0, no bundle product). The PostgreSQL
-wire protocol on Cluster and its `scalar.db.postgres.*` keys appear in the bundle **only in
+**Outside the bundle** (as of 2026-11-22): **ScalarDB Native JDBC 3.20.0** (Apache-2.0, no bundle
+product). The PostgreSQL frontend **is** a bundle product since `5c3f64a`: its SQL dialect, limits
+and `scalar.db.postgres.*` keys are cited from `products/scalardb-postgres-frontend/3.20/`. Within
+the `scalardb` product the wire protocol on Cluster still appears **only in
 `products/scalardb/3.20/releases/release-notes.md`** — the 3.20 `features.md` and
-`scalardb-cluster-configurations.md` do not list them yet. For these, ground on the release notes
+`scalardb-cluster-configurations.md` do not list it yet. For these, ground on the release notes
 and the upstream repositories through the digests @rules/scalardb-edition-profiles.md § New in
 3.20, @rules/scalardb-native-jdbc-patterns.md and @rules/scalardb-postgres-frontend-patterns.md,
 cite the upstream URL, and state which part of the answer is **not bundle-pinned**.

@@ -200,6 +200,55 @@ class SourceDatabase:
         self.connection.close()
 
 
+def frontend_config(profile):
+    """Connection settings for the ScalarDB PostgreSQL frontend, from an environment-reference profile.
+
+    The same contract as a source profile — `environment` stated and never production, no literal secrets —
+    and `product` must be postgresql: the frontend speaks the PostgreSQL wire protocol. `database` is the
+    ScalarDB namespace."""
+    config = source_config(profile)
+    if config["product"] != "postgresql":
+        raise ValueError("the frontend profile's product must be postgresql — clients reach ScalarDB over the "
+                         "PostgreSQL wire protocol")
+    if not config.get("database"):
+        raise ValueError("the frontend profile needs database: the ScalarDB namespace clients connect to")
+    return config
+
+
+class FrontendDatabase:
+    """A session on the ScalarDB PostgreSQL frontend. rows(sql) -> (columns, rows), bounded like the source's.
+
+    Opened with the PostgreSQL driver, as an application would. Only `statement_timeout` is set at startup:
+    the frontend refuses a setting it does not have (42704), and the harness sends it queries only — each
+    one, outside BEGIN, is its own ScalarDB transaction."""
+
+    def __init__(self, config, max_rows=100_000, connect=None):
+        self.config, self.max_rows = config, max_rows
+        if connect is None:
+            import psycopg
+            connect = psycopg.connect
+        self.connection = connect(
+            host=config["host"], port=config["port"], dbname=config["database"], user=config["user"],
+            password=config.get("password"), connect_timeout=10, autocommit=True,
+            sslmode="disable" if config["plaintext"] else "verify-full", sslrootcert=config.get("tls_ca"),
+            options=f"-c statement_timeout={QUERY_TIMEOUT_MS}")
+
+    def rows(self, sql):
+        cursor = self.connection.cursor()
+        try:
+            cursor.execute(sql)
+            columns = [d[0].lower() for d in cursor.description]
+            fetched = cursor.fetchmany(self.max_rows + 1)
+            if len(fetched) > self.max_rows:
+                raise ValueError(f"the statement returned more than {self.max_rows} rows")
+            return columns, [list(r) for r in fetched]
+        finally:
+            cursor.close()
+
+    def close(self):
+        self.connection.close()
+
+
 class ResidualRunner:
     """The vendored runtime's CLI: run a plan, or one ScalarDB SQL statement, through ScalarDB."""
 

@@ -2,7 +2,7 @@
 description: |
   Prove a SQL migration on data: golden checks against an authorized source database and
   differential tests against ScalarDB. Never touches production.
-argument-hint: '[target_path] [--mode=golden|difftest|all] [--id=<SQM-###>] [--source-profile=<path>] [--scalardb-properties=<path>] [--fetcher=core|jdbc] [--out=<path>] [--auto] [--lang=en|ja]'
+argument-hint: '[target_path] [--mode=golden|difftest|all] [--id=<SQM-###>] [--source-profile=<path>] [--scalardb-properties=<path>] [--postgres-profile=<path>] [--fetcher=core|jdbc] [--out=<path>] [--auto] [--lang=en|ja]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -24,6 +24,12 @@ route been shown to return what the source database returns?**
 - **Recorded states** — `verification` in the manifest: `verified` / `failed` with method, evidence and the
   `module_sha256` of the generated module the proof ran against, `skipped` with the reason. The method must be one
   the route can prove, and the manifest validator checks the evidence file (@rules/sql-migration.md §7).
+- **PostgreSQL-frontend statements are compared where they run.** A `postgres_sql` query is proven by running
+  the text the module ships (`src/main/resources/postgres/SQM-###.sql`) through the frontend and comparing it
+  with the source database's answer to the original statement — the only proof a transpiled statement has.
+  Writes, statements with bind parameters and JPQL are `skipped` with the reason and left to the application's
+  own tests (`method: unit`). A pass says the result sets agree on this data; it says nothing about locks,
+  constraints or concurrency, which `POSTGRES-SQL.md` lists for a person to confirm.
 - **Native JDBC statements are reported, not run.** Nothing in the generated module executes a `native_jdbc`
   statement, and `--fetcher` does not apply to it. It stays `pending` unless the user supplies evidence produced
   against the driver — the application's own test (`method: unit`) or a differential run they made
@@ -37,7 +43,7 @@ This skill opens database connections, so it runs only when explicitly invoked.
 ## Invocation
 
 ```
-/architect:verify-sql-migration [target_path] [--mode=golden|difftest|all] [--id=<SQM-###>] [--source-profile=<path>] [--scalardb-properties=<path>] [--fetcher=core|jdbc] [--out=<path>] [--auto] [--lang=en|ja]
+/architect:verify-sql-migration [target_path] [--mode=golden|difftest|all] [--id=<SQM-###>] [--source-profile=<path>] [--scalardb-properties=<path>] [--postgres-profile=<path>] [--fetcher=core|jdbc] [--out=<path>] [--auto] [--lang=en|ja]
 ```
 
 - `target_path` — Project directory; defaults to the current directory.
@@ -46,6 +52,10 @@ This skill opens database connections, so it runs only when explicitly invoked.
 - `--source-profile` — Connection profile of the source database: environment references only, the same shape as
   `/architect:investigate-db-live` plus a required `environment` of `local`, `test` or `staging`.
 - `--scalardb-properties` — ScalarDB client properties for the differential test.
+- `--postgres-profile` — Connection profile of the ScalarDB PostgreSQL frontend, for the `postgres_sql` route: the
+  same shape and rules as `--source-profile` (environment references only; `environment` of `local`, `test` or
+  `staging`), with `product: postgresql` and the ScalarDB namespace as its database. Without it those statements
+  are `skipped`, never guessed.
 - `--fetcher` — `core` (ScalarDB Core API, no license) or `jdbc` (ScalarDB SQL through ScalarDB Cluster, licensed).
   ScalarDB SQL statements are only compared with `jdbc`.
 - `--out` — Generated module; defaults to the one `migration-summary.json` names under `generated/sql-migration/`.
@@ -61,6 +71,13 @@ This skill opens database connections, so it runs only when explicitly invoked.
   for a password in chat; credentials stay in environment variables or Wallets.
 - **Same data on both sides.** A differential test compares routes, not datasets: ScalarDB holds exactly the rows the
   source holds for the tables involved (load them through `residual-runner load`), or the comparison proves nothing.
+  The harness enforces the degenerate case: a statement returning 0 rows on both sides is `skipped` ("nothing was
+  compared"), never `verified`; the evidence file records the row count of every pass.
+- **The ScalarDB side is not production either.** `residual-runner load` upserts rows into whatever cluster the
+  properties file names, and the tooling's `environment` check covers only the source profile. Before a load — and
+  before the first difftest against a properties file — read its contact points, show them to the user, and ask
+  (AskUserQuestion) whether that is a disposable, test or staging cluster. `--auto` does not answer the question; an
+  unconfirmed or production target is never loaded.
 - **Never overstate.** `verified` needs a passing comparison and its evidence file. A skip keeps an earlier proof but
   never creates one; a harness error (no JVM, a connection failure) is not a verdict and leaves the state unchanged.
 - **Data stays out of reports.** Evidence files and the report state row counts and the first differing row index,
@@ -131,6 +148,11 @@ skill; the hooks are inert there.
      --project-dir <project_dir> --profile <private/profile.json> --scalardb-properties <scalardb.properties> \
      --fetcher core --out <generated module> --record
    ```
+
+   Add `--postgres-profile <private/frontend-profile.json>` when the manifest routes statements `postgres_sql`.
+   The frontend must serve the same data as the source for the tables involved, and the question of
+   Decision Criteria — is this a disposable, test or staging cluster? — is asked for the frontend's endpoint
+   exactly as for the properties file.
 
    Plans run through `residual-runner run`; ScalarDB SQL statements run through `residual-runner sql` only with
    `--fetcher jdbc`. Writes, schema statements and statements whose source changed are skipped with their reason.

@@ -25,6 +25,7 @@ and are reported as open work, never silently dropped.
 | `redesign` | the schema or the use case changes (keys, summary table, precomputed hierarchy, ScalarDB Analytics) | any | `rationale`, `redesign.proposal`; an ADR when it changes keys or the backend |
 | `retire` | the statement is not migrated (dead code, a one-off script) | any | `rationale`, `retire.evidence` |
 | `native_jdbc` | not converted: the application keeps the statement as the source database's own SQL through ScalarDB Native JDBC (`jdbc:scalardb-native:`), on the one database ScalarDB also manages | any — the converter is not in the path | `rationale`; `target.native_jdbc` (§3); not DDL; not a shape the driver refuses (below) |
+| `postgres_sql` | not converted to ScalarDB SQL or the Core API: the statement runs as **PostgreSQL SQL through the ScalarDB PostgreSQL wire protocol** (ScalarDB Cluster 3.20+ nodes, or the standalone `scalardb-postgres-frontend`), as ScalarDB transactions on whatever databases ScalarDB manages. The frontend plans it — joins, aggregates, window functions, subqueries, CTEs and set operations included | any — the frontend, not the converter, parses it | `rationale`; `target.postgres` (§3); not DDL; not a shape the frontend refuses (below); `postgres_sql.rewrite: transpiled` when the source is not PostgreSQL |
 
 - `ERROR` never takes `scalardb_sql`, `core_api` or `plan`; `PLANNED` never takes `scalardb_sql` or
   `core_api`. The converter's verdict is recorded in `converter.status` / `codes` / `pattern` as produced.
@@ -39,6 +40,32 @@ and are reported as open work, never silently dropped.
   `CALL` / `EXEC`, `TRUNCATE`. Such a statement takes `app_side` or `redesign`. An `UPDATE` of a key column
   is refused too but cannot be read from the text — the design confirms it against `keys[]`
   (@rules/scalardb-native-jdbc-patterns.md).
+- `postgres_sql` is what changes for a **PostgreSQL source**: the application keeps its SQL and its PostgreSQL
+  driver, and a statement the converter marks `PLANNED` or `ERROR` for a join, an aggregate, a window function
+  or a recursive CTE runs as written. It is refused for the shapes the frontend rejects with an error, matched
+  on the inventory's masked text: `COPY`, `MERGE`, cursors (`DECLARE` / `FETCH` / `WHERE CURRENT OF`),
+  `SELECT ... INTO`, `TABLESAMPLE`, `CALL` / `EXECUTE` / `DO`, `LISTEN` / `NOTIFY`, sequences (`nextval` and its
+  siblings), ordered-set aggregates (`WITHIN GROUP`), the regular-expression functions that return what matched
+  (`regexp_replace`, `regexp_matches`, …), `to_number`, `LOCK TABLE`. Such a statement takes `app_side` or
+  `redesign`. What the text cannot show — a function outside the ones the frontend implements, a `RANGE` /
+  `GROUPS` frame with an offset, a key column in `ON CONFLICT DO UPDATE` — fails at run time and is
+  verification's to find (@rules/scalardb-postgres-frontend-patterns.md).
+- **It is an access path, not PostgreSQL.** `FOR UPDATE` takes no lock (conflicts surface at commit as `40001`);
+  `UNIQUE`, `CHECK`, `REFERENCES`, non-key `NOT NULL` and `DEFAULT` are not enforced; text compares in byte
+  order; a transaction cannot scan rows it wrote. The generator lists what each statement's text shows of
+  these in `POSTGRES-SQL.md`; none of them refuses the route, and each is a line someone confirms.
+- **A non-PostgreSQL source** (`oracle`, `mysql`) takes `postgres_sql` only with `postgres_sql.rewrite:
+  transpiled`: the generator rewrites the statement to PostgreSQL SQL with sqlglot and ships that text. A
+  rewrite is a translation nobody reviewed — it is `pending` until a differential test through the frontend or
+  the application's own test proves it, and a statement sqlglot cannot rewrite into exactly one PostgreSQL
+  statement is refused at generation. A PostgreSQL source never declares it: the statement runs as written.
+- **Schema Loader stays the one owner of the schema.** `schema` is still the only route for DDL, so the other
+  routes read the same tables. Through the frontend those tables carry ScalarDB's types and column order —
+  key columns first, no declared `numeric(p,s)` / `varchar(n)` — so a column the schema maps to `DOUBLE`
+  computes as `double precision`. Exact decimals in SQL are a schema decision to make in §5, not a property
+  the route adds.
+- JPQL may take `postgres_sql`: the ORM writes the SQL on its PostgreSQL dialect and reaches the frontend with
+  the PostgreSQL driver. There is no statement text to ship or to rewrite.
 - `app_side.pattern` is one of `read` (a query rewritten with the helpers), `rmw` (read → compute →
   write in one transaction, P9), `conditional_write` (existence check and write, P10), `id_generation`
   (P11), `app_clock` (P12). Each `app_side.semantics` entry names the note it answers and how the code
@@ -62,12 +89,23 @@ and are reported as open work, never silently dropped.
   decides it once, before routing, and `implement-sql-migration` writes it into the connection template
   (@rules/scalardb-native-jdbc-patterns.md).
 
+- **`target.postgres`** is required as soon as one statement takes `postgres_sql`: `deployment` (`cluster` —
+  the frontend inside ScalarDB Cluster nodes, `scalar.db.postgres.enabled=true`; or `standalone` — the
+  Apache-2.0 `scalardb-postgres-frontend` server) and `database` (the ScalarDB namespace clients connect to,
+  which they see as schema `public`). `cluster` needs an Enterprise edition — ScalarDB Cluster — and brings
+  Cluster's users, privileges, TLS, encryption and ABAC; the bundle does not say which Enterprise tier, so
+  confirm it against the contract before promising it. `standalone` runs under any edition, and on ScalarDB
+  core has **no authentication and no TLS**: a trusted network or `127.0.0.1` only. Any `target.storage` —
+  the frontend plans into ScalarDB operations, so it is not confined to one relational database the way
+  `native_jdbc` is; a query that does not fix a partition key needs cross-partition scan enabled. The
+  application's driver is `org.postgresql:postgresql`, resolved like every other dependency.
+
 ## 4. Dynamic SQL
 
 A `dynamic` statement (string concatenation with a variable, MyBatis dynamic elements, `${...}`) is a
 family of statements; the inventory keeps one rendering with its dynamic parts marked, and the converter's
 verdict on it (usually `PARSE`) says nothing about the real renderings. It takes an automatic route (`schema`,
-`scalardb_sql`, `core_api`, `plan`, `native_jdbc`) only with `confirmation: {"by": "user", "note": ...}`
+`scalardb_sql`, `core_api`, `plan`, `native_jdbc`, `postgres_sql`) only with `confirmation: {"by": "user", "note": ...}`
 recording which variants were expanded and converted — for `native_jdbc`, that none of the renderings is a
 shape the driver refuses. Otherwise it takes `app_side`, `redesign` or `retire`.
 
@@ -102,9 +140,9 @@ checks it:
 | Method | Routes it can prove |
 |---|---|
 | `golden` | `app_side` (the generated application-side query class) |
-| `difftest` | `plan`, `scalardb_sql`, and `native_jdbc` through the user's own differential run |
+| `difftest` | `plan`, `scalardb_sql`, `postgres_sql` (the harness runs the shipped PostgreSQL text through the frontend when given `--postgres-profile`), and `native_jdbc` through the user's own differential run |
 | `plan_validate` | `plan` |
-| `unit` | every migrated route, including `native_jdbc` (the application's own test) |
+| `unit` | every migrated route, including `native_jdbc` and `postgres_sql` (the application's own test) |
 
 A statement on route `retire` or `redesign` is not migrated and cannot be `verified`.
 
@@ -113,6 +151,9 @@ fingerprint the generator writes into the module's `migration-summary.json`. The
 inside the project, name the statement ID and carry that fingerprint; a harness's JSON evidence also records the
 outcome for the statement. Regenerating the module under a different fingerprint sends every proof of the
 previous module back to `pending`.
+
+A comparison of two empty result sets proves nothing and is recorded `skipped` ("nothing was compared"), never
+`verified`: the harness refuses it, and a pass states how many rows it compared.
 
 A statement is migrated when it is `verified`. `pending` and `skipped` are reported as unproven, never as
 done.

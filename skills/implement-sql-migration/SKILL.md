@@ -24,10 +24,20 @@ A Gradle module at `generated/sql-migration/<target>/` that turns every decision
 | `core_api` | a method on `CoreApiStatements` to implement, documented with the access the converted SQL states |
 | `app_side` | `appside/Sqm###Query` (read, with a disabled golden test), `Sqm###Write` (read-modify-write, conditional write, application clock) or `Sqm###IdGenerator`, each documenting the semantics it must keep |
 | `native_jdbc` | no Java — `src/main/resources/native-jdbc.properties` (the `jdbc:scalardb-native:<engine>:` connection template with the agreed isolation level) and `NATIVE-JDBC.md` (the statements kept native, the `scalardb-native-tools setup` step with the application user's grant, the isolation agreement and engine settings); `build.gradle` pins `scalardb-native-jdbc` and the vendor driver |
+| `postgres_sql` | no Java — `src/main/resources/postgres/SQM-###.sql` (the statement as PostgreSQL SQL: as written for a PostgreSQL source, rewritten with sqlglot when the entry says `rewrite: transpiled`), `src/main/resources/postgres-frontend.properties` (the `jdbc:postgresql://` connection template and the frontend's settings for the chosen deployment) and `POSTGRES-SQL.md` (per statement, what its text shows of the things the frontend does differently; then the setup). JPQL gets no file — the ORM writes the SQL |
 | `redesign`, `retire` | nothing — listed in the summary |
 
 plus the vendored runtime (`com.scalar.migrate.runtime` / `appside`), `build.gradle` with resolved versions,
 `migration-summary.json`, and `reports/06_implementation/sql-migration-implementation.md`.
+
+**Regenerating keeps what people wrote.** The module is also where the `core_api` and `app_side` stubs are
+implemented and where golden captures live, so the generator records a hash per file it writes and, on the next
+run, carries across every file under `src/main/java/` (outside the vendored runtime) and `src/test/` that was
+changed or added since: kept in place when the skeleton it would write there is unchanged
+(`kept_hand_written` in the summary), put aside under `work/sql-migration/superseded/<stamp>/` when the new
+skeleton differs (`superseded_hand_written`) — report both lists, and for a superseded file say that its
+implementation must be merged into the new skeleton by hand. Generated resources (`sql/`, `plans/`,
+`schema.json`) are replaced whole.
 
 Implementing the `core_api` methods and the application-side skeletons is the next step, test-first
 (@rules/tdd-workflow.md); the golden checks of `verify-sql-migration` are their outer loop.
@@ -89,7 +99,9 @@ skill; the hooks are inert there.
    `com.google.code.gson:gson` and `org.junit:junit-bom` — plus, when a statement takes `native_jdbc`,
    `com.scalar-labs:scalardb-native-jdbc` and the vendor driver of `target.native_jdbc.engine`
    (`org.postgresql:postgresql`, `com.mysql:mysql-connector-j`, `org.mariadb.jdbc:mariadb-java-client`,
-   `com.microsoft.sqlserver:mssql-jdbc` or `com.oracle.database.jdbc:ojdbc11`). Reuse `work/version-decisions.json` when under seven days
+   `com.microsoft.sqlserver:mssql-jdbc` or `com.oracle.database.jdbc:ojdbc11`), and, when a statement takes
+   `postgres_sql`, `org.postgresql:postgresql` (the application reaches the frontend with the ordinary
+   PostgreSQL driver). Reuse `work/version-decisions.json` when under seven days
    old; otherwise look each up from its registry, choose stable and mutually compatible releases, confirm per the
    flags, and write the entries (@rules/dependency-versions.md). The ScalarDB version matches the manifest's
    `target.scalardb_version` line when it names one.
@@ -141,7 +153,9 @@ Report structure (frontmatter `title`, `schema_version: 1`, `phase: "Phase 6: Im
 `skill: implement-sql-migration`, `generated_at`, `input_files`):
 
 - **Summary** — statements by route; generated, to implement, kept native (`native_jdbc`, with the engine and
-  the isolation level every ScalarDB application must share), not generated
+  the isolation level every ScalarDB application must share), through the PostgreSQL frontend (`postgres_sql`,
+  with the deployment and namespace of `target.postgres`, **each transpiled statement named as unproven**, and
+  the unticked lines of `POSTGRES-SQL.md` counted), not generated
 - **Version Decisions** — the table of @rules/dependency-versions.md §3
 - **Gate** — the manifest hash the module was generated from, the build result, each plan's `validate` result
 - **Work Remaining** — one row per `core_api` method and application-side skeleton: SQM ID, class, pattern,

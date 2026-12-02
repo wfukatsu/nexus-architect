@@ -7,14 +7,21 @@ globs:
 
 # ScalarDB PostgreSQL Wire Protocol Rules
 
-Reference snapshot for **ScalarDB Cluster 3.20.0** (PostgreSQL wire protocol support, Enterprise,
-released 2026-10-30) and **scalardb-postgres-frontend 3.20.0** (Apache-2.0, released 2026-10-29).
-Grounded on `products/scalardb/3.20/releases/release-notes.md` (bundle v1.3.0 — the **only** bundle
-page that names the wire protocol; the 3.20 `features.md` and `scalardb-cluster-configurations.md`
-do not list it or its keys yet) and the upstream repository `scalar-labs/scalardb-postgres-frontend`
-(`README.md`, `LIMITATIONS.md`), which has no bundle product. Cite the release-notes concept for the
-Cluster feature and the repository for everything else, and say which part is not bundle-pinned
-(@rules/okf-knowledge-bundle.md §5).
+Reference snapshot for **ScalarDB Cluster 3.20** (PostgreSQL wire protocol support, Enterprise,
+3.20.0 released 2026-10-30) and **scalardb-postgres-frontend 3.20** (Apache-2.0; 3.20.0 released
+2026-10-29, bundle `patch_version` 3.20.1). Grounded on the bundle product
+**`products/scalardb-postgres-frontend/3.20/`** (bundle commit `5c3f64a`, 2026-11-22 — `overview.md`,
+`limitations.md`, `user/sql-reference.md`, `user/configuration.md`, `user/transactions.md`,
+`user/security.md`, `user/clients.md`, `reference/type-encoding.md`), which is the frontend's own
+repository documentation at a pinned commit, and on `products/scalardb/3.20/releases/release-notes.md`
+for the Cluster feature — the 3.20 `features.md` and `scalardb-cluster-configurations.md` of the
+`scalardb` product still do not list it. Read the pinned page before quoting a limit: this file is a
+summary, and the 3.20 line gains fixes with each patch (@rules/okf-knowledge-bundle.md §5).
+
+**It accepts PostgreSQL 16's SQL dialect and reports itself as PostgreSQL 16.0** — which is why it
+is also a **migration target for SQL**, not only an access path for tools: an application's
+PostgreSQL statements can run through it unchanged, as the `postgres_sql` route of
+@rules/sql-migration.md decides statement by statement.
 
 ## What It Is
 
@@ -49,6 +56,7 @@ the release-notes concept is the citation.
 | psql / BI / reporting / a non-Java service must read or write ScalarDB-managed data with SQL | PostgreSQL wire protocol (Cluster form in production) |
 | A Java application wants ScalarDB transactions through JDBC | ScalarDB SQL JDBC driver (Premium) — @rules/scalardb-jdbc-patterns.md; the PostgreSQL JDBC driver through this frontend is the alternative when the Premium SQL surface is not contracted but Cluster 3.20 with the wire protocol is |
 | A legacy SQL application must keep native SQL on one database shared with ScalarDB | Native JDBC — @rules/scalardb-native-jdbc-patterns.md |
+| An application's SQL is being **migrated** to ScalarDB and is (or may become) PostgreSQL SQL | The `postgres_sql` route of @rules/sql-migration.md: joins, aggregates, window functions, subqueries and CTEs run in the frontend, so those statements need no conversion to ScalarDB SQL or the Core API. Decided per statement, against the refused list and the limits below |
 | The application relies on PostgreSQL semantics the frontend does not enforce (constraints, locks, transactional DDL, `COPY`) | Not this interface, or redesign those parts first (next section) |
 
 It is an **access path**, not a database: the data model is still ScalarDB's (partition key,
@@ -67,9 +75,18 @@ fully honour emits a `NOTICE`; a short list of results differ silently.
 - Timestamps finer than milliseconds lose precision; `lock_timeout` has no effect.
 
 **Refused (error):**
-- `COPY`, cursors, views, `CREATE TEMP TABLE`, `SELECT ... INTO`, `TABLESAMPLE`, expression
-  indexes, ordered-set aggregates, array column types in DDL, data-modifying statements nested in
-  `WITH`.
+- `COPY`, cursors (`DECLARE`, `FETCH`, `WHERE CURRENT OF`), views, sequences, `MERGE`, functions
+  and procedures, triggers, `COMMENT ON`, `LISTEN` / `NOTIFY`, `CREATE TEMP TABLE`,
+  `SELECT ... INTO`, `TABLESAMPLE`, expression indexes, ordered-set aggregates (`WITHIN GROUP`),
+  array column types in DDL, `ALTER TABLE` forms other than `ADD COLUMN` and `RENAME COLUMN`.
+- `INSERT` / `UPDATE` / `DELETE` inside `WITH` is **supported** at the top level; it is refused
+  when nested, under `WITH RECURSIVE`, or when the statement reads or writes the same table
+  elsewhere.
+- Functions outside the about 165 the frontend implements (`0A000`; psql's `\df` lists them), and
+  the ones it refuses rather than approximates: `regexp_replace` and the other regular-expression
+  functions that return what matched, `to_number`, `sqrt(numeric)`, `make_timestamptz` with a zone.
+- `RANGE` / `GROUPS` window frames with offsets, `DISTINCT` inside a window aggregate, a recursive
+  CTE whose body is not `anchor UNION [ALL] step`, outer joins nested without parentheses.
 - Changing a column's type; adding an encrypted column with `ALTER TABLE`; updating a key column to
   a value another row holds (`23505`); `ON CONFLICT DO UPDATE` on a key column; empty-string
   partition keys.
@@ -89,8 +106,11 @@ fully honour emits a `NOTICE`; a short list of results differ silently.
   `C` collation, pushed-down and frontend-evaluated comparisons can disagree. The frontend checks
   JDBC backends at startup unless `backend_collation_check=false`; **ScalarDB Cluster backends are
   not checked** — configure the backing database to match.
-- `NUMERIC` is exact up to 18 digits (filtered in the frontend beyond that); columns created before
-  3.20 are `double precision`. `DATE` / `TIMESTAMP` must fall in years 1000–9999; `TIME` cannot be
+- `NUMERIC(p,s)` is exact up to 18 digits (15 in ScalarDB Cluster, on Cosmos DB and on object
+  storage) as a scaled `BIGINT`, and beyond that is stored as text and filtered in the frontend —
+  **for a table created through the frontend**, whose declared types it records in its metadata
+  table. A table created by Schema Loader or another ScalarDB client has ScalarDB's types only: a
+  `DOUBLE` column computes as `double precision`. Columns created before 3.20 are `double precision`. `DATE` / `TIMESTAMP` must fall in years 1000–9999; `TIME` cannot be
   `24:00:00`.
 - Column order for tables created by other ScalarDB clients is key-first (affects `SELECT *` and
   positional `INSERT`).

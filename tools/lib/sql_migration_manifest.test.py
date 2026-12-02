@@ -279,6 +279,81 @@ rejects("a native_jdbc statement proven by plan_validate, which only the plan ro
 accepts("a native_jdbc statement proven by difftest, the run the user makes against the driver",
         mutated(lambda m: entry(m, "SQM-007")["verification"].update(
             status="verified", method="difftest", evidence=DIFFTEST_EVIDENCE, module_sha256=MODULE_SHA)))
+print("postgres_sql: PostgreSQL SQL through the ScalarDB PostgreSQL wire protocol")
+
+
+def pg(m, sid="SQM-007", source="postgres", deployment="cluster", **payload):
+    """Route one statement through the frontend, on a PostgreSQL source unless told otherwise."""
+    m["source"]["dialect"] = source
+    m["target"]["postgres"] = {"deployment": deployment, "database": "shop"}
+    e = entry(m, sid)
+    e.update(route="postgres_sql", rationale="the join runs in the frontend; the application keeps its SQL")
+    if payload:
+        e["postgres_sql"] = payload
+    for other in m["statements"]:   # the fixture's other native statement needs no part in this
+        if other["route"] == "native_jdbc":
+            other.update(route="redesign", redesign={"proposal": "n/a"})
+    return m
+
+
+accepts("a join the converter cannot serve (ERROR) runs as written on a PostgreSQL source", mutated(pg))
+accepts("`postgresql` names the same source dialect", mutated(lambda m: pg(m, source="postgresql")))
+accepts("JPQL may take it — the ORM talks to the frontend on its PostgreSQL dialect",
+        mutated(lambda m: (pg(m), entry(m, "SQM-006").update(route="postgres_sql", redesign=None))))
+accepts("the standalone frontend serves a community edition",
+        mutated(lambda m: (pg(m, deployment="standalone"), m["target"].update(edition="community"),
+                           entry(m, "SQM-002").update(route="core_api", verification={"status": "pending"}),
+                           entry(m, "SQM-005").update(route="core_api"))))
+accepts("an Oracle statement takes it once the rewrite is declared",
+        mutated(lambda m: pg(m, source="oracle", rewrite="transpiled")))
+accepts("proven by difftest, the comparison run through the frontend",
+        mutated(lambda m: (pg(m), entry(m, "SQM-007")["verification"].update(
+            status="verified", method="difftest", evidence=DIFFTEST_EVIDENCE, module_sha256=MODULE_SHA))))
+accepts("INSERT ... ON CONFLICT and RETURNING are the frontend's to run",
+        mutated(pg), edit_inventory=native_sql(
+            "INSERT INTO orders (customer_id, order_no, total) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING order_no"))
+rejects("the route without the shared connection facts", mutated(lambda m: (pg(m), m["target"].pop("postgres"))),
+        expect="target.postgres is required when a statement takes route postgres_sql")
+rejects("an unknown deployment", mutated(lambda m: pg(m, deployment="sidecar")),
+        expect="target.postgres.deployment must be one of cluster/standalone")
+rejects("the Cluster form under a community edition",
+        mutated(lambda m: (pg(m), m["target"].update(edition="community"),
+                           entry(m, "SQM-002").update(route="core_api", verification={"status": "pending"}),
+                           entry(m, "SQM-005").update(route="core_api"))),
+        expect="target.postgres.deployment cluster needs ScalarDB Cluster")
+rejects("no namespace named", mutated(lambda m: (pg(m), m["target"]["postgres"].update(database=" "))),
+        expect="target.postgres.database is required")
+rejects("an Oracle statement sent as it is", mutated(lambda m: pg(m, source="oracle")),
+        expect="SQM-007: a oracle statement takes route postgres_sql only with postgres_sql.rewrite transpiled")
+rejects("a rewrite declared on a PostgreSQL source", mutated(lambda m: pg(m, rewrite="transpiled")),
+        expect="SQM-007: postgres_sql.rewrite transpiled on a PostgreSQL source")
+rejects("an unknown rewrite", mutated(lambda m: pg(m, rewrite="by-hand")),
+        expect="SQM-007: postgres_sql.rewrite must be one of as_written/transpiled")
+rejects("DDL through the frontend", mutated(lambda m: (pg(m), entry(m, "SQM-001").update(route="postgres_sql"))),
+        expect="SQM-001: DDL cannot take route postgres_sql")
+rejects("a dynamic statement without the user's confirmation",
+        mutated(lambda m: (pg(m), entry(m, "SQM-005").update(route="postgres_sql", confirmation=None))),
+        expect="SQM-005: dynamic statement on route postgres_sql needs confirmation by the user")
+rejects("proven by golden, which never runs it",
+        mutated(lambda m: (pg(m), entry(m, "SQM-007")["verification"].update(
+            status="verified", method="golden", evidence=GOLDEN_EVIDENCE, module_sha256=MODULE_SHA))),
+        expect="SQM-007: method golden cannot verify route postgres_sql")
+for label, sql in (
+        ("COPY", "COPY orders (customer_id, order_no) FROM STDIN"),
+        ("MERGE", "MERGE INTO orders o USING staging s ON o.order_no = s.order_no WHEN MATCHED THEN UPDATE SET total = s.total"),
+        ("a cursor (DECLARE / FETCH / WHERE CURRENT OF)", "DECLARE c CURSOR FOR SELECT order_no FROM orders"),
+        ("a cursor (DECLARE / FETCH / WHERE CURRENT OF)", "UPDATE orders SET total = ? WHERE CURRENT OF c"),
+        ("SELECT ... INTO", "SELECT order_no INTO archived FROM orders WHERE status = ?"),
+        ("TABLESAMPLE", "SELECT order_no FROM orders TABLESAMPLE SYSTEM (10)"),
+        ("CALL / EXECUTE of a procedure or function", "CALL close_orders(?)"),
+        ("a sequence (nextval / currval / setval)", "INSERT INTO orders (order_no, customer_id) VALUES (nextval('order_seq'), ?)"),
+        ("an ordered-set aggregate (WITHIN GROUP)", "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY total) FROM orders"),
+        ("a regular-expression function that returns what matched", "SELECT regexp_replace(status, '[0-9]', '') FROM orders"),
+        ("to_number", "SELECT to_number(status, '999') FROM orders"),
+        ("LOCK TABLE", "LOCK TABLE orders IN EXCLUSIVE MODE")):
+    rejects("a shape the frontend refuses: %s" % label, mutated(pg), edit_inventory=native_sql(sql),
+            expect="SQM-007: statement shape the PostgreSQL frontend refuses: %s" % label)
+
 rejects("a redesigned statement called verified: it is not migrated",
         mutated(lambda m: entry(m, "SQM-006")["verification"].update(
             status="verified", method="unit", evidence=DIFFTEST_EVIDENCE, module_sha256=MODULE_SHA)),

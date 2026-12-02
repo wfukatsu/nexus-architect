@@ -84,9 +84,9 @@
 | `/architect:generate-infra-code` | sonnet | `reports/08_infrastructure/` | K8s/Terraform/Helm コード生成 |
 | `/architect:generate-docs` | sonnet | 生成・実装済みコード | 生成・実装済みコードの README と `docs/`（コード生成の後、および implement-backlog の Step 5b で実行） |
 | `/architect:verify-implementation` | opus | 生成・実装済みコード＋設計 | 設計 ↕ コードの適合性検証（契約・トランザクション・セキュリティ・要件の4軸）。`--gate` で8段階の AI コード品質ゲートを実行（implement-backlog の Step 5c）。例の連鎖検査のエラーは `VER-4xx` の指摘になる |
-| `/architect:design-sql-migration` | opus | アプリケーションコード / SQL ファイル / `investigate-db-*` の実行結果 + `design-scalardb` | SQL → ScalarDB 移行設計 — 全文の棚卸し（MyBatis、JDBC、JPA、SQL ファイル、DDL、ビュー、ルーチン）、分析したキー・ストレージ・エディション・推定行数を与えた同梱の SQLGlot 変換器の実行、文ごとに検証済みの経路を `sql-migration-manifest.json` に記録（アプリケーションが ScalarDB Native JDBC でネイティブ SQL のまま使い続ける文の `native_jdbc` 経路を含む） |
-| `/architect:implement-sql-migration` | sonnet | `sql-migration-manifest.json` | `generated/sql-migration/` に Gradle モジュールを生成 — ScalarDB SQL、スキーマ、取得と H2 の実行計画、Core API インターフェース、結果を変えないための注意を持つアプリ側の雛形。変換結果の食い違いやソースの変更を拒否するオフラインゲート付き |
-| `/architect:verify-sql-migration` | sonnet | 生成した移行モジュール + 許可された本番以外の移行元 DB | アプリ側の読み取りは golden 検証、実行計画 / ScalarDB SQL の経路は差分テストで確認し、検証状態をマニフェストに記録 |
+| `/architect:design-sql-migration` | opus | アプリケーションコード / SQL ファイル / `investigate-db-*` の実行結果 + `design-scalardb` | SQL → ScalarDB 移行設計 — 全文の棚卸し（MyBatis、JDBC、JPA、SQL ファイル、DDL、ビュー、ルーチン）、分析したキー・ストレージ・エディション・推定行数を与えた同梱の SQLGlot 変換器の実行、文ごとに検証済みの経路を `sql-migration-manifest.json` に記録（アプリケーションが ScalarDB Native JDBC でネイティブ SQL のまま使い続ける文の `native_jdbc` 経路を含む）。 ScalarDB の PostgreSQL ワイヤプロトコル（ScalarDB 3.20+）経由で PostgreSQL の SQL のまま実行する `postgres_sql` も選べる（移行元が PostgreSQL のとき最初に提示。`--postgres-sql=cluster\|standalone` で既定のルートになる） |
+| `/architect:implement-sql-migration` | sonnet | `sql-migration-manifest.json` | `generated/sql-migration/` に Gradle モジュールを生成 — ScalarDB SQL、スキーマ、取得と H2 の実行計画、Core API インターフェース、結果を変えないための注意を持つアプリ側の雛形。変換結果の食い違いやソースの変更を拒否するオフラインゲート付き。 `postgres_sql` では各文の PostgreSQL テキスト（移行元が PostgreSQL 以外なら sqlglot で書き換え）、フロントエンドの接続テンプレート、フロントエンドが PostgreSQL と異なる点の文ごとのチェックリストを生成 |
+| `/architect:verify-sql-migration` | sonnet | 生成した移行モジュール + 許可された本番以外の移行元 DB | アプリ側の読み取りは golden 検証、実行計画 / ScalarDB SQL の経路は差分テストで確認し、検証状態をマニフェストに記録。 `postgres_sql` の文はフロントエンド経由（`--postgres-profile`）の差分テストで確認 |
 
 ## バックログ配送
 
@@ -102,6 +102,7 @@
 | `/architect:review-issue` | opus | Epic 全体の整合レビュー、ブロッカー自動修正ループ（回数上限あり。各修正は再現テストの後にコミット）、PR/MR 作成と承認への引き継ぎ |
 | `/architect:merge-issue` | opus | マージ前プリフライトと明示的な確認、マージ、Issue クローズ、Sub-Epic/Epic へのロールアップ。Issue の claim と tracker ラベルを release し、worktree を削除（未コミットの作業があれば拒否） |
 | `/architect:capture-followup` | sonnet | デリバリー中に発見した後続タスクをキューに捕捉し、承認後に対応中の Sub-Epic/Epic へ紐付く Issue として起票(`F` 番台のマニフェストノード) |
+| `/architect:setup-ship` | sonnet | GitHub リポジトリを Claude Ship（Code Review・PR Steward・Claude Approvals）向けに整える: プロジェクトの設計から `REVIEW.md` と `.claude/skills/steward/SKILL.md` を導出し、`--approvals` 指定かつ課金の確認後に限り observe モードの `.claude/approvals.yml` を書く。`--status` は設定とファイルの状態を表示、`--off` / `--on` は `options.claude_ship`（既定は ON）を書く。ファイルを書くだけで、コミット・プッシュ・GitHub 設定は行わない。どのランタイムでも動く（`rules/claude-ship.md`） |
 | `/architect:report-backlog-status` | haiku | バックログデリバリーのターミナルダッシュボード: Epic/Sub-Epic/Issue ツリーにデリバリー状態と I/R/M ステージを表示、トラッカー同期と次コマンド生成のアクションメニュー付き(`tools/backlog-status.sh` をラップ) |
 
 進捗はトラッカー上に `status::*` ラベル・進捗コメント・チェックボックスとして反映されます
@@ -304,9 +305,9 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:generate-infra-code
 /architect:generate-docs [target] [--scope=changed|service|repo] [--source-root=<path>] [--readme-only] [--issue=<id>] [--dry-run] [--auto] [--lang=en|ja]
 /architect:verify-implementation [target_path] [--service=<name>] [--scope=changed|service|repo] [--source-root=<path>] [--gate] [--item=<backlog-id>] [--auto] [--lang=en|ja]
-/architect:design-sql-migration [target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--auto] [--lang=en|ja]
+/architect:design-sql-migration [target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--postgres-sql=cluster|standalone] [--auto] [--lang=en|ja]
 /architect:implement-sql-migration [target_path] [--out=<path>] [--package=<java.package>] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]
-/architect:verify-sql-migration [target_path] [--mode=golden|difftest|all] [--id=<SQM-###>] [--source-profile=<path>] [--scalardb-properties=<path>] [--fetcher=core|jdbc] [--out=<path>] [--auto] [--lang=en|ja]
+/architect:verify-sql-migration [target_path] [--mode=golden|difftest|all] [--id=<SQM-###>] [--source-profile=<path>] [--scalardb-properties=<path>] [--postgres-profile=<path>] [--fetcher=core|jdbc] [--out=<path>] [--auto] [--lang=en|ja]
 
 # Review
 /architect:review-consistency
@@ -321,11 +322,12 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 
 # Backlog delivery
 /architect:export-backlog [--target=gitlab|github] [--project=<path>|--repo=<owner/name>] [--group=<gitlab-group>] [--dry-run] [--update] [--lang=en|ja]
-/architect:deliver-backlog [--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--dry-run] [--lang=en|ja]
-/architect:implement-backlog [item] [--epic=<id>] [--build-context] [--review-epic[=<id>]] [--out=<path>] [--worktree-root=<path>] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]
-/architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--lang=en|ja]
-/architect:merge-issue [item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--dry-run] [--auto] [--lang=en|ja]
+/architect:deliver-backlog [--epic=<id>] [--issue=<id>] [--from=implement|review|merge] [--parallel=N] [--steal] [--worktree-root=<path>] [--integration-branch=<name>] [--auto] [--yes-pr] [--yes-merge] [--max-fix-rounds=N] [--export] [--no-ship] [--dry-run] [--lang=en|ja]
+/architect:implement-backlog [item] [--epic=<id>] [--build-context] [--review-epic[=<id>]] [--out=<path>] [--worktree-root=<path>] [--integration-branch=<name>] [--steal] [--confirm-versions|--no-confirm-versions] [--refresh-versions] [--dry-run] [--auto] [--lang=en|ja]
+/architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--no-ship] [--lang=en|ja]
+/architect:merge-issue [item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--no-ship] [--dry-run] [--auto] [--lang=en|ja]
 /architect:capture-followup [title] [--parent=<local_id|#iid>] [--from=<file|issue-ref>] [--queue-only] [--flush] [--dry-run] [--auto] [--yes-issues] [--lang=en|ja]
+/architect:setup-ship [--approvals] [--status] [--on] [--off] [--dry-run]
 /architect:report-backlog-status [--once] [--no-sync] [--exec] [--epic=<id>] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 
 # Reporting, cost & status

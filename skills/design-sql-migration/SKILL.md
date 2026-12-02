@@ -3,7 +3,7 @@ description: |
   Plan moving an application's SQL to ScalarDB statement by statement: inventory, convert, and
   decide one route per statement in a validated manifest. Runs after the database investigation and
   design-scalardb.
-argument-hint: '[target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--auto] [--lang=en|ja]'
+argument-hint: '[target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--postgres-sql=cluster|standalone] [--auto] [--lang=en|ja]'
 model: opus
 ---
 
@@ -38,7 +38,7 @@ Read @rules/sql-migration.md before Stage 1. The mechanism behind the converter 
 ## Invocation
 
 ```
-/architect:design-sql-migration [target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--auto] [--lang=en|ja]
+/architect:design-sql-migration [target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--postgres-sql=cluster|standalone] [--auto] [--lang=en|ja]
 ```
 
 - `target_path` — Project directory; defaults to the current directory.
@@ -56,6 +56,10 @@ Read @rules/sql-migration.md before Stage 1. The mechanism behind the converter 
   `target.native_jdbc` and makes `native_jdbc` the default route for every statement the driver accepts
   (@rules/sql-migration.md §2–§3). Needs `--storage=jdbc`. Without the flag the route is still available per
   statement in Stage 5, but never the default.
+- `--postgres-sql` — The application reaches ScalarDB over the PostgreSQL wire protocol (ScalarDB 3.20+): records
+  `target.postgres` with that deployment and makes `postgres_sql` the default route for every non-DDL statement
+  the frontend accepts (@rules/sql-migration.md §2–§3). `cluster` needs an Enterprise edition. Without the flag
+  the route is still available per statement in Stage 5, and is **offered first when the source is PostgreSQL**.
 - `--auto` — No questions; everything the user owns becomes an `unasked` Open Question.
 - `--lang` — Output language of the design view. Defaults to `options.output_language`.
 
@@ -79,6 +83,18 @@ Read @rules/sql-migration.md before Stage 1. The mechanism behind the converter 
   database), recorded in `target.native_jdbc`, and then applied statement by statement: the validator
   refuses DDL and the shapes the driver rejects (`0AN01`), and those statements take a converted route.
   The converter's verdict never decides this route; the user does.
+- **Ask it for PostgreSQL SQL too.** Since ScalarDB 3.20 an application can keep speaking PostgreSQL SQL to
+  ScalarDB itself: the PostgreSQL wire protocol, inside ScalarDB Cluster nodes or as the standalone frontend —
+  the `postgres_sql` route (@rules/sql-migration.md §2–§3, @rules/scalardb-postgres-frontend-patterns.md, and the
+  bundle's `scalardb-postgres-frontend` product for the pinned line). For a **PostgreSQL source** it is the
+  first route to offer: joins, aggregates, window functions, subqueries and CTEs run in the frontend, so the
+  statements the converter sends to `plan` or `app_side` for those reasons need no rewriting. It differs from
+  `native_jdbc` in what it runs on — ScalarDB transactions over any managed database, not the vendor's own SQL
+  on one — and from PostgreSQL in what it enforces: no locks, no constraints beyond the primary key, byte-order
+  text, a refused list. Present both before recommending it; never describe it as "PostgreSQL compatible"
+  without the limits. For an Oracle or MySQL source it means rewriting each statement to PostgreSQL SQL
+  (`postgres_sql.rewrite: transpiled`) and changing the application's driver — offer it there only when the
+  user wants PostgreSQL SQL as the target dialect, and say that every rewrite is unproven until verified.
 - **Dynamic SQL is a family of statements.** The inventory keeps one rendering with its dynamic parts marked,
   which the converter usually cannot parse (`ERROR` with `PARSE`) — that verdict says nothing about the
   real renderings. Ask which renderings exist and convert each before any automatic route; otherwise take
@@ -168,9 +184,27 @@ It writes `schema.json`, `conversion.json` and `sql-migration-manifest.draft.jso
 skipped because their source changed — re-run Stage 2. The draft proposes the route the rule assigns and
 lists the questions a tool may not answer in `open`.
 
+Ask whether the application will reach ScalarDB over the PostgreSQL wire protocol (answered by `--postgres-sql`
+when given; asked first, and recommended subject to the limits above, when the source is PostgreSQL and the
+pinned ScalarDB is 3.20 or later — on an earlier pin the route does not exist: say so and do not offer it). If
+so, settle `target.postgres`: the deployment — `cluster` (Enterprise; the tier is not stated in the bundle, so
+record it as an Open Question for the contract owner) or `standalone` (state plainly: no authentication and no
+TLS on ScalarDB core) — and the namespace clients connect to, which defaults to `target.namespace`. Both
+interfaces can be chosen in one project; a statement takes one route.
+
 **Stage 5 — Decide**
 Walk the draft with the user, grouped so each question decides many statements:
 
+- **PostgreSQL wire protocol** (when `target.postgres` is set) — every non-DDL statement whose masked text is
+  not a shape the frontend refuses (@rules/sql-migration.md §2) defaults to `postgres_sql`, the draft's route
+  being the alternative; list the refused ones with their shape and keep the draft's route for them. On a
+  non-PostgreSQL source each such entry carries `postgres_sql.rewrite: transpiled`. Then walk what the route
+  does **not** give, as one question per group rather than per statement: statements using `FOR UPDATE` (no
+  lock — is a commit-time conflict and a retry acceptable?), writes relying on a constraint, default or
+  sequence the schema no longer enforces, statements comparing or ordering text (byte order), and aggregations
+  or joins over inputs that can pass a million rows. A "no" moves that group to `app_side` or `redesign`. JPQL
+  may take the route. A dynamic statement takes it only with the user's `confirmation` that no rendering is a
+  refused shape. When both this and Native JDBC are set, ask which is the default for the statements both accept.
 - **Native JDBC** (when `target.native_jdbc` is set) — every non-DDL statement whose masked text is not a
   shape the driver refuses (@rules/sql-migration.md §2) defaults to `native_jdbc`, the draft's route being
   the alternative; list the refused ones with their shape, and keep the draft's route for them. JPQL may stay
@@ -211,7 +245,12 @@ draft's routes except: a dynamic statement proposed for an automatic route takes
 `APP_SEMANTICS` note's `handling` is `TBD (OQ-###)`; JPQL keeps the proposed `app_side`. With `--native-jdbc`,
 every non-DDL, non-dynamic statement the shape check accepts takes `native_jdbc` (isolation `SNAPSHOT`, the
 database from the flag's engine and the inventory's sources, both recorded as `unasked`); a refused shape keeps
-the draft's route and is listed. Without the flag auto mode never chooses `native_jdbc`. Every such item is an
+the draft's route and is listed. Without the flag auto mode never chooses `native_jdbc`. With `--postgres-sql`,
+every non-DDL, non-dynamic statement the frontend's shape check accepts takes `postgres_sql` (the namespace from
+`target.namespace`; `rewrite: transpiled` on a non-PostgreSQL source), a refused shape keeps the draft's route and
+is listed, and each thing the route does not give — locks, constraints, text order, memory bounds — is an
+`unasked` Open Question naming the statements it touches. Without the flag auto mode never chooses
+`postgres_sql`, whatever the source. Every such item is an
 `unasked` Open Question carrying the options that would have been offered (@rules/open-questions.md §5).
 Auto mode never retires a statement.
 
@@ -266,7 +305,9 @@ input_files:
 ## Routes
 [one table per route: SQM ID, origin (path:lines, locator), category, converter status and codes, rationale;
 the native_jdbc table is headed by the engine, isolation level and database of target.native_jdbc and lists
-the statements the shape check sent elsewhere]
+the statements the shape check sent elsewhere; the postgres_sql table is headed by the deployment and namespace
+of target.postgres, marks each transpiled statement, and lists the refused shapes and the limits the user
+accepted]
 
 ## Application-side Work
 [per statement: pattern, semantics notes and their handling, owning aggregate]

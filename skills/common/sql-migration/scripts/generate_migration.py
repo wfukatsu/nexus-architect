@@ -25,12 +25,16 @@ directory with a Gradle module:
   src/test/java/<package>/appside/Sqm###QueryGoldenTest.java  disabled until golden results are captured
   src/main/resources/native-jdbc.properties route native_jdbc: the ScalarDB Native JDBC connection template
   NATIVE-JDBC.md                            route native_jdbc: the statements kept native and the setup they need
+  src/main/resources/postgres/SQM-###.sql   route postgres_sql: the statement as PostgreSQL SQL (as written, or transpiled)
+  src/main/resources/postgres-frontend.properties  route postgres_sql: the connection and frontend settings template
+  POSTGRES-SQL.md                           route postgres_sql: the statements, what to check for each, the setup
   com/scalar/migrate/**                     the vendored runtime and helpers
   migration-summary.json                    what was generated per statement and what still needs implementing
 """
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import html
 import json
@@ -74,6 +78,34 @@ NATIVE_JDBC_ISOLATION = {
     "SERIALIZABLE": ("TRANSACTION_SERIALIZABLE", "SERIALIZABLE",
                      "SERIALIZABLE on PostgreSQL; REPEATABLE_READ on MySQL / MariaDB / SQL Server"),
 }
+# Route postgres_sql: the application reaches ScalarDB through the PostgreSQL wire protocol with the ordinary
+# PostgreSQL JDBC driver (rules/scalardb-postgres-frontend-patterns.md).
+POSTGRES_DRIVER = "org.postgresql:postgresql"
+POSTGRES_SOURCE_DIALECTS = ("postgres", "postgresql")
+# What the frontend accepts and then does differently from PostgreSQL — nothing here is an error, so nothing
+# stops the statement: each match is a line of the checklist the reader confirms (the bundle's
+# scalardb-postgres-frontend 3.20 limitations page). Matched on the PostgreSQL text the module ships.
+_C = r"(?is)"
+POSTGRES_CAUTIONS = (
+    (re.compile(_C + r"\bFOR\s+(?:NO\s+KEY\s+)?(?:UPDATE|SHARE)\b"),
+     "`FOR UPDATE` / `FOR SHARE` takes no lock: a concurrent writer is found at commit (`40001`) — retry the transaction"),
+    (re.compile(_C + r"\bSELECT\s+(?:DISTINCT\s+)?(?:\w+\.)?\*"),
+     "`SELECT *` returns key columns first for a table created by Schema Loader — name the columns"),
+    (re.compile(_C + r"^\s*INSERT\s+INTO\s+[\w.\"]+\s*(?:VALUES|SELECT|\(\s*SELECT)\b"),
+     "`INSERT` without a column list follows the stored column order (key columns first) — name the columns"),
+    (re.compile(_C + r"\bSAVEPOINT\b"),
+     "`ROLLBACK TO SAVEPOINT` works only while nothing was written since the savepoint; after a write it aborts the transaction"),
+    (re.compile(_C + r"\bOVER\s*\([^)]*\b(?:RANGE|GROUPS)\b"),
+     "`RANGE` / `GROUPS` window frames with an offset are refused (`0A000`)"),
+    (re.compile(_C + r"\bON\s+CONFLICT\b.*?\bDO\s+UPDATE\b"),
+     "`ON CONFLICT DO UPDATE SET` on a key column is refused — confirm against `keys[]`"),
+    (re.compile(_C + r"^\s*UPDATE\b"),
+     "an `UPDATE` of a key column is a delete and an insert in one transaction, and fails with `23505` when the new key exists"),
+    (re.compile(_C + r"\bORDER\s+BY\b|\b(?:<|>|<=|>=|BETWEEN|LIKE)\b"),
+     "text is compared in byte order (`C` collation): ordering and range conditions on text columns follow it, and the backing database must be set up the same way"),
+    (re.compile(_C + r"\b(?:GROUP\s+BY|ORDER\s+BY|JOIN|OVER\s*\()"),
+     "joins, sorts, aggregates and windows run in the frontend's memory: one input above `scalar.db.postgres.max_rows_in_memory` (1,000,000) fails with `54000`"),
+)
 SEVERITY = {"OK": 0, "WARN": 1, "PLANNED": 2, "ERROR": 3}
 WRITE_PATTERNS = {"rmw", "conditional_write", "app_clock"}
 STATEMENT_SEPARATOR = ";\n"  # one SQM may convert to several statements (a table and its index)
@@ -122,6 +154,8 @@ def _gate(project: Path, out: Path):
         # and the vendor driver it wraps, both resolved like every other dependency.
         engine = manifest["target"]["native_jdbc"]["engine"]
         required += [NATIVE_JDBC_ARTIFACT, NATIVE_JDBC_ENGINES[engine][0]]
+    if any(e.get("route") == "postgres_sql" for e in manifest.get("statements", [])) and POSTGRES_DRIVER not in required:
+        required.append(POSTGRES_DRIVER)  # the frontend is reached with the ordinary PostgreSQL driver
     missing = [name for name in required if not chosen.get(name)]
     if missing:
         failures.append(f"dependency versions not resolved in {VERSIONS_PATH}: {', '.join(missing)}")
@@ -180,7 +214,7 @@ def _reconvert(project, manifest, inventory, schema_path, conversion):
     return verdicts
 
 
-def _build_gradle(versions, premium, native_engine=None):
+def _build_gradle(versions, premium, native_engine=None, postgres=False):
     sql_client = (f"    runtimeOnly 'com.scalar-labs:scalardb-sql-jdbc:{versions['com.scalar-labs:scalardb']}'\n"
                   f"    runtimeOnly 'com.scalar-labs:scalardb-cluster-java-client-sdk:{versions['com.scalar-labs:scalardb']}'\n"
                   if premium else "")
@@ -190,6 +224,10 @@ def _build_gradle(versions, premium, native_engine=None):
                        f"    // wraps the vendor driver the application supplies (NATIVE-JDBC.md)\n"
                        f"    runtimeOnly '{NATIVE_JDBC_ARTIFACT}:{versions[NATIVE_JDBC_ARTIFACT]}'\n"
                        f"    runtimeOnly '{vendor}:{versions[vendor]}'\n")
+    if postgres and not (native_engine and NATIVE_JDBC_ENGINES[native_engine][0] == POSTGRES_DRIVER):
+        sql_client += (f"    // route postgres_sql: the application reaches ScalarDB over the PostgreSQL wire protocol\n"
+                       f"    // with the ordinary PostgreSQL driver (POSTGRES-SQL.md)\n"
+                       f"    runtimeOnly '{POSTGRES_DRIVER}:{versions[POSTGRES_DRIVER]}'\n")
     return f"""plugins {{
     id 'java'
 }}
@@ -291,6 +329,121 @@ in this module executes them; `native-jdbc.properties` is the connection templat
 An `UPDATE` of a partition- or clustering-key column is refused by the driver (`0AN01`) but cannot be read from
 the statement text; confirm against `keys[]` of the manifest. Dynamic statements were accepted on the user's
 confirmation of their renderings; a rendering in a refused shape fails at run time.
+"""
+
+
+def _postgres_text(entry, stmt, text, dialect):
+    """(PostgreSQL SQL, transpiled?) for a statement on route postgres_sql. A PostgreSQL source runs as written;
+    any other dialect is rewritten with sqlglot, and a rewrite that is not exactly one statement is refused."""
+    rewrite = (entry.get("postgres_sql") or {}).get("rewrite")
+    if rewrite != "transpiled":
+        return text.strip().rstrip(";").strip(), False
+    import sqlglot
+    try:
+        rendered = [t for t in sqlglot.transpile(text, read=dialect, write="postgres") if t.strip()]
+    except Exception as exc:  # noqa: BLE001 — sqlglot raises its own families; the message can quote the SQL
+        raise GateFailure(f"{entry['id']}: could not be rewritten to PostgreSQL SQL ({type(exc).__name__}); "
+                          "take app_side or redesign") from None
+    if len(rendered) != 1:
+        raise GateFailure(f"{entry['id']}: rewrites to {len(rendered)} PostgreSQL statements, not one; "
+                          "take app_side or redesign")
+    return rendered[0].strip().rstrip(";").strip(), True
+
+
+def _postgres_cautions(sql):
+    return [note for pattern, note in POSTGRES_CAUTIONS if pattern.search(sql)]
+
+
+def _postgres_properties(postgres):
+    cluster = postgres["deployment"] == "cluster"
+    database = postgres["database"]
+    where = ("# ScalarDB Cluster node configuration (every node, same values):" if cluster else
+             "# Standalone server: `java -jar scalardb-postgres-frontend.jar scalardb.properties <port>` (Java 17+).\n"
+             "# Add these to that scalardb.properties:")
+    listen = ("scalar.db.postgres.enabled=true\nscalar.db.postgres.port=5432\n"
+              "# With scalar.db.cluster.auth.enabled=true clients log in as Cluster users and TLS is required\n"
+              "# (scalar.db.postgres.ssl.require defaults to true); scalar.db.postgres.auth is auto / userpass / oidc_jwt."
+              if cluster else
+              "# No authentication and no TLS on ScalarDB core: whoever reaches the port has the configured\n"
+              "# ScalarDB user's full access. Keep it on a trusted network.\n"
+              "scalar.db.postgres.listen_address=127.0.0.1\n"
+              "scalar.db.postgres.backend_collation_check=true")
+    tls = "?sslmode=verify-full&sslrootcert=<ca.pem>" if cluster else ""
+    port = "5432" if cluster else "<port>"
+    return f"""# Generated by /architect:implement-sql-migration for the statements routed postgres_sql (POSTGRES-SQL.md).
+# The application reaches ScalarDB over the PostgreSQL wire protocol with the ordinary PostgreSQL driver.
+# The database a client connects to is the ScalarDB namespace `{database}` (seen as schema `public`).
+url=jdbc:postgresql://<host>:{port}/{database}{tls}
+
+{where}
+{listen}
+# A query that does not fix a table's whole partition key needs these, or it fails:
+scalar.db.cross_partition_scan.enabled=true
+scalar.db.cross_partition_scan.filtering.enabled=true
+scalar.db.cross_partition_scan.ordering.enabled=true
+# READ_COMMITTED and SNAPSHOT (the default) appear to clients as `read committed`, SERIALIZABLE as `serializable`:
+# scalar.db.consensus_commit.isolation_level=SNAPSHOT
+# Rows one sort, aggregate, window or join input may hold in memory (54000 beyond it):
+# scalar.db.postgres.max_rows_in_memory=1000000
+"""
+
+
+def _postgres_checklist(postgres, rows, schema_tables):
+    cluster = postgres["deployment"] == "cluster"
+    lines = []
+    for stmt, sql, transpiled, cautions in rows:
+        what = "JPQL — the ORM writes the SQL on its PostgreSQL dialect" if sql is None else (
+            f"`postgres/{stmt['id']}.sql`" + (" (**transpiled** from the source dialect)" if transpiled else " (as written)"))
+        lines.append(f"### {stmt['id']} — {_origin(stmt)}\n\n{what}\n")
+        lines += [f"- [ ] {note}" for note in cautions] or ["- nothing the text shows; the general rules below still apply"]
+        lines.append("")
+    form = ("inside the ScalarDB Cluster nodes (`scalar.db.postgres.enabled=true`): Cluster's users, privileges, "
+            "encryption and ABAC apply, and TLS is required once authentication is on" if cluster else
+            "as the standalone server on ScalarDB core: **no authentication and no TLS** — a trusted network or "
+            "`127.0.0.1` only, never production traffic from outside it")
+    return f"""# Statements run as PostgreSQL SQL through the ScalarDB PostgreSQL wire protocol
+
+These statements are **not converted to ScalarDB SQL or the Core API**: the application sends them as PostgreSQL
+SQL, with the ordinary PostgreSQL driver, to the ScalarDB PostgreSQL frontend {form}. The frontend parses each
+statement, pushes keys, conditions, ordering and limits down to ScalarDB and runs joins, aggregates, window
+functions, subqueries, CTEs and set operations itself. Each statement outside `BEGIN` is one ScalarDB
+transaction; `BEGIN ... COMMIT` is one. Namespace (the database clients connect to): `{postgres['database']}`.
+Rules: `rules/scalardb-postgres-frontend-patterns.md`; connection and frontend settings:
+`src/main/resources/postgres-frontend.properties`.
+
+It is an access path, **not PostgreSQL**. What it cannot do raises an error; what it accepts but cannot fully
+honour is announced with a `NOTICE`; the checklist below is what each statement's text shows of the rest.
+
+## Per statement
+
+{chr(10).join(lines)}
+## Before the first statement
+
+1. Load the schema with Schema Loader from `src/main/resources/schema.json` ({len(schema_tables)} table(s)) — this
+   migration keeps Schema Loader as the one owner of the schema, so the other routes of this module read the
+   same tables. The frontend therefore sees **ScalarDB's types and column order**: key columns first, and no
+   declared `numeric(p,s)` / `varchar(n)` / `char(n)` — a column the schema maps to `DOUBLE` computes as
+   `double precision`, not as an exact numeric. Where exact decimal arithmetic in SQL matters, that is a
+   schema decision to raise in `design-sql-migration`, not something to patch here.
+2. Run `CREATE COORDINATOR TABLES` once if the cluster has none; `CREATE FRONTEND METADATA TABLES` is needed
+   only for tables created through the frontend with declared types.
+3. Retry the whole transaction on SQLSTATE `40001` (a conflict found at commit). Treat `40003` as an **unknown
+   outcome**, never as a failure: `COMMIT` waited 60–150 s for an unreachable backing database.
+4. Enforce in the application what PostgreSQL enforced: `UNIQUE`, `CHECK`, `REFERENCES`, non-key `NOT NULL`
+   and column `DEFAULT`s are not enforced, sequences and `serial` generate nothing.
+5. Inside one transaction, do not scan rows the transaction itself wrote (`DB-CORE-10106`); reads by primary
+   key work.
+6. Set the backing database to compare text in byte order (PostgreSQL: the `C` collation). The standalone
+   server refuses to start on a mismatch; **ScalarDB Cluster backends are not checked**.
+
+## What the manifest validator could not check
+
+It matched the shapes the frontend refuses that a statement's text shows (`COPY`, `MERGE`, cursors,
+`SELECT ... INTO`, `TABLESAMPLE`, procedure calls, sequences, ordered-set aggregates, the regular-expression
+functions that return what matched, `to_number`, `LOCK TABLE`). It cannot see a function outside the ones the
+frontend implements (`0A000` at run time — psql's `\\df` lists them), a key column in `ON CONFLICT DO UPDATE`,
+or a result that differs from the source database. Only `verify-sql-migration` (difftest through the frontend)
+or the application's own tests prove a statement; a transpiled statement has no other proof.
 """
 
 
@@ -504,6 +657,56 @@ def _reset_unproven(project, module_sha256):
     return sorted(reset)
 
 
+SUPERSEDED = "work/sql-migration/superseded"
+_NOT_SOURCE = {"build", ".gradle"}
+_BOOKKEEPING = {MARKER, "migration-summary.json"}
+
+
+def _file_hashes(out):
+    """{relative posix path: sha256} of the module's files, build output and bookkeeping aside."""
+    hashes = {}
+    for path in sorted(Path(out).rglob("*")):
+        rel = path.relative_to(out)
+        if not path.is_file() or rel.parts[0] in _NOT_SOURCE or rel.as_posix() in _BOOKKEEPING:
+            continue
+        hashes[rel.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
+
+
+def _is_workplace(rel):
+    """Where people write in the module: the Java sources outside the vendored runtime (the
+    core_api and app_side stubs they implement) and everything under src/test (their tests, the
+    golden captures). The generated resources — converted SQL, plans — are replaced whole, so a
+    statement that left the manifest leaves the module."""
+    return (rel.startswith("src/test/")
+            or (rel.startswith("src/main/java/") and not rel.startswith("src/main/java/com/scalar/migrate/")))
+
+
+def _hand_written(out):
+    """({path: bytes} of files a person wrote or changed since the last generation, the hashes
+    that generation recorded). A module from before the hashes were recorded cannot tell a stub
+    from its implementation, so every file in it counts as possibly theirs."""
+    out = Path(out)
+    if not out.is_dir():
+        return {}, {}
+    try:
+        previous = json.loads((out / MARKER).read_text(encoding="utf-8")).get("files")
+    except (OSError, ValueError, AttributeError):
+        previous = None
+    known = isinstance(previous, dict)
+    previous = previous if known else {}
+    mine = {}
+    for rel, digest in _file_hashes(out).items():
+        if _is_workplace(rel) and (not known or previous.get(rel) != digest):
+            mine[rel] = (out / rel).read_bytes()
+    if not known:
+        # No record of what was generated: treat each file as generated-with-this-content, so a
+        # file the generator still writes identically is simply rewritten, and one that differs
+        # from the new skeleton is put aside rather than lost.
+        previous = {rel: None for rel in mine}
+    return mine, previous
+
+
 def generate(project_dir, out_dir, package):
     if not re.fullmatch(r"[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*", package):
         raise GateFailure(f"package {package!r} is not a Java package name")
@@ -517,13 +720,26 @@ def generate(project_dir, out_dir, package):
     test_java = Path("src/test/java") / Path(*package.split("."))
     files: dict[Path, str] = {}
     generated: dict[str, list[str]] = {e["id"]: [] for e in manifest["statements"]}
-    sql_entries, core_entries, plan_ids, native_entries = [], [], [], []
+    sql_entries, core_entries, plan_ids, native_entries, postgres_rows = [], [], [], [], []
+    dialect = manifest["source"]["dialect"]
     for entry in manifest["statements"]:
         sid, route, stmt = entry["id"], entry["route"], statements[entry["id"]]
         _, converted, plan = verdicts[sid]
         if route == "native_jdbc":
             generated[sid] += ["src/main/resources/native-jdbc.properties", "NATIVE-JDBC.md"]
             native_entries.append(stmt)
+        elif route == "postgres_sql":
+            generated[sid] += ["src/main/resources/postgres-frontend.properties", "POSTGRES-SQL.md"]
+            if stmt["language"] == "jpql":
+                postgres_rows.append((stmt, None, False, []))
+            else:
+                # _reconvert read this text already, so a changed source was refused there.
+                text = inventory_module.statement_text(stmt, project_dir=project)
+                sql, transpiled = _postgres_text(entry, stmt, text, dialect)
+                path = Path(f"src/main/resources/postgres/{sid}.sql")
+                files[path] = sql + ";\n"
+                generated[sid].insert(0, path.as_posix())
+                postgres_rows.append((stmt, sql, transpiled, _postgres_cautions(sql)))
         elif route == "schema":
             generated[sid].append("src/main/resources/schema.json")
         elif route == "scalardb_sql":
@@ -556,8 +772,12 @@ def generate(project_dir, out_dir, package):
         files[Path("src/main/resources/native-jdbc.properties")] = _native_jdbc_properties(native)
         files[Path("NATIVE-JDBC.md")] = _native_jdbc_checklist(native, native_entries)
     files[Path("src/main/resources/schema.json")] = json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
+    postgres = manifest["target"].get("postgres") if postgres_rows else None
+    if postgres:
+        files[Path("src/main/resources/postgres-frontend.properties")] = _postgres_properties(postgres)
+        files[Path("POSTGRES-SQL.md")] = _postgres_checklist(postgres, postgres_rows, schema)
     files[Path("build.gradle")] = _build_gradle(versions, manifest["target"]["edition"] == "enterprise_premium",
-                                                native["engine"] if native else None)
+                                                native["engine"] if native else None, bool(postgres))
     files[Path("settings.gradle")] = f"rootProject.name = '{out.name}'\n"
     files[Path(".gitignore")] = "build/\n.gradle/\n"
 
@@ -578,19 +798,47 @@ def generate(project_dir, out_dir, package):
         "requires_implementation": [e["id"] for e in manifest["statements"] if e["route"] in ("core_api", "app_side")],
         "not_generated": [e["id"] for e in manifest["statements"] if e["route"] in ("redesign", "retire")],
         "kept_native": [e["id"] for e in manifest["statements"] if e["route"] == "native_jdbc"],
+        "postgres_sql": [stmt["id"] for stmt, _, _, _ in postgres_rows],
+        "postgres_sql_transpiled": [stmt["id"] for stmt, _, transpiled, _ in postgres_rows if transpiled],
     }
 
+    # The module is this generator's own output (the gate proved it) — and also where people
+    # implement the core_api and app_side stubs and where golden captures live. Carry that work
+    # across the regeneration instead of deleting it with the directory.
+    mine, previous = _hand_written(out)
     if out.exists():
-        shutil.rmtree(out)  # the gate proved it is absent, empty or this generator's own output
+        shutil.rmtree(out)
     out.mkdir(parents=True)
     shutil.copytree(RUNTIME, out / "src/main/java/com/scalar/migrate")
     for rel, content in files.items():
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         (out / rel).write_text(content, encoding="utf-8")
+    listing = _file_hashes(out)
+    kept, superseded = [], []
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    for rel, data in sorted(mine.items()):
+        if hashlib.sha256(data).hexdigest() == listing.get(rel):
+            continue  # exactly what the generator writes now: nothing of theirs in it
+        if listing.get(rel) == previous.get(rel):
+            # Not generated before and not now (a person's file), or generated the same both
+            # times (an implemented stub whose skeleton did not change): theirs stays.
+            (out / rel).parent.mkdir(parents=True, exist_ok=True)
+            (out / rel).write_bytes(data)
+            kept.append(rel)
+        else:
+            # The generator now writes something different there: the new skeleton wins, and
+            # their version is put aside, never discarded.
+            aside = project / SUPERSEDED / stamp / rel
+            aside.parent.mkdir(parents=True, exist_ok=True)
+            aside.write_bytes(data)
+            superseded.append(rel)
+    summary["kept_hand_written"] = kept
+    summary["superseded_hand_written"] = ([f"{SUPERSEDED}/{stamp}/{rel}" for rel in superseded])
     (out / "migration-summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (out / MARKER).write_text(json.dumps({"generator": "implement-sql-migration",
                                           "manifest_sha256": summary["manifest_sha256"],
-                                          "module_sha256": module_sha256}) + "\n", encoding="utf-8")
+                                          "module_sha256": module_sha256,
+                                          "files": listing}) + "\n", encoding="utf-8")
     return summary
 
 
@@ -609,8 +857,17 @@ def main(argv=None):
         print(f"generation failed: {exc}", file=sys.stderr)
         return 1
     kept = f"; {len(summary['kept_native'])} kept native" if summary["kept_native"] else ""
+    if summary["postgres_sql"]:
+        kept += (f"; {len(summary['postgres_sql'])} through the PostgreSQL frontend"
+                 f" ({len(summary['postgres_sql_transpiled'])} transpiled)")
     print(f"{len(summary['statements'])} statements {summary['routes']}; "
           f"{len(summary['requires_implementation'])} to implement{kept} -> {args.out}")
+    if summary["kept_hand_written"]:
+        print(f"kept {len(summary['kept_hand_written'])} hand-written file(s): "
+              + ", ".join(summary["kept_hand_written"][:10]))
+    if summary["superseded_hand_written"]:
+        print("the generator now writes a different skeleton for these; your versions were put aside:\n  "
+              + "\n  ".join(summary["superseded_hand_written"]))
     return 0
 
 

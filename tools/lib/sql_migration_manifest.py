@@ -30,18 +30,23 @@ SCHEMA_PATH = os.path.join(BASE, "schema.json")
 TRACEABILITY_PATH = os.path.join("work", "traceability.json")
 LABEL = "sql migration manifest"
 
-ROUTES = ("schema", "scalardb_sql", "core_api", "plan", "app_side", "redesign", "retire", "native_jdbc")
+ROUTES = ("schema", "scalardb_sql", "core_api", "plan", "app_side", "redesign", "retire", "native_jdbc",
+          "postgres_sql")
 STATUSES = ("OK", "WARN", "PLANNED", "ERROR")
 # `native_jdbc` keeps the statement as the source database's own SQL through ScalarDB Native JDBC; the
 # converter's verdict is recorded but does not constrain it, so every status may take it.
-CONVERTED = {"schema", "scalardb_sql", "core_api", "app_side", "redesign", "retire", "native_jdbc"}
+# `postgres_sql` runs the statement as PostgreSQL SQL through the ScalarDB PostgreSQL wire protocol (ScalarDB
+# Cluster 3.20+ nodes, or the standalone scalardb-postgres-frontend): the frontend parses and plans it, so the
+# converter is not in the path there either.
+CONVERTED = {"schema", "scalardb_sql", "core_api", "app_side", "redesign", "retire", "native_jdbc", "postgres_sql"}
 ALLOWED_ROUTES = {"OK": CONVERTED, "WARN": CONVERTED,
-                  "PLANNED": {"plan", "app_side", "redesign", "retire", "native_jdbc"},
-                  "ERROR": {"app_side", "redesign", "retire", "native_jdbc"}}
-AUTOMATIC_ROUTES = {"schema", "scalardb_sql", "core_api", "plan", "native_jdbc"}
-QUERY_ROUTES = {"scalardb_sql", "core_api", "plan", "native_jdbc"}
+                  "PLANNED": {"plan", "app_side", "redesign", "retire", "native_jdbc", "postgres_sql"},
+                  "ERROR": {"app_side", "redesign", "retire", "native_jdbc", "postgres_sql"}}
+AUTOMATIC_ROUTES = {"schema", "scalardb_sql", "core_api", "plan", "native_jdbc", "postgres_sql"}
+QUERY_ROUTES = {"scalardb_sql", "core_api", "plan", "native_jdbc", "postgres_sql"}
 # The native driver wraps the vendor driver, so an ORM's generated SQL runs through it: JPQL may stay native.
-JPQL_ROUTES = {"app_side", "redesign", "retire", "native_jdbc"}
+# An ORM on its PostgreSQL dialect reaches the frontend through the PostgreSQL driver the same way.
+JPQL_ROUTES = {"app_side", "redesign", "retire", "native_jdbc", "postgres_sql"}
 EDITIONS = ("community", "enterprise_standard", "enterprise_premium")
 SQL_EDITION = "enterprise_premium"
 STORAGES = ("jdbc", "cassandra")
@@ -68,6 +73,30 @@ NATIVE_JDBC_REFUSED = (
     ("CALL / EXEC", re.compile(_W + r"^\s*(?:CALL|EXEC|EXECUTE)\b|^\s*\{\s*call\b")),
     ("TRUNCATE", re.compile(_W + r"^\s*TRUNCATE\b")),
 )
+POSTGRES_DEPLOYMENTS = ("cluster", "standalone")
+POSTGRES_REWRITES = ("as_written", "transpiled")
+# `source.dialect` is the inventory's (sqlglot's) name, `postgres`; `postgresql` is accepted as its synonym.
+POSTGRES_SOURCE_DIALECTS = ("postgres", "postgresql")
+# Statement shapes the ScalarDB PostgreSQL frontend refuses with an error (the 3.20 SQL reference and
+# limitations pages of the bundle's scalardb-postgres-frontend product), matched on the inventory's masked
+# text. Conservative: what a regex cannot see — a function outside the ~165 the frontend implements, a
+# RANGE / GROUPS frame with an offset, ON CONFLICT DO UPDATE on a key column — is left to verification.
+POSTGRES_SQL_REFUSED = (
+    ("COPY", re.compile(_W + r"^\s*COPY\b")),
+    ("MERGE", re.compile(_W + r"^\s*MERGE\b")),
+    ("a cursor (DECLARE / FETCH / WHERE CURRENT OF)",
+     re.compile(_W + r"^\s*(?:DECLARE\b.*?\bCURSOR\b|FETCH\b|MOVE\b|CLOSE\b)|\bWHERE\s+CURRENT\s+OF\b")),
+    ("SELECT ... INTO", re.compile(_W + r"^\s*SELECT\b(?:(?!\bFROM\b).)*?\bINTO\b")),
+    ("TABLESAMPLE", re.compile(_W + r"\bTABLESAMPLE\b")),
+    ("CALL / EXECUTE of a procedure or function", re.compile(_W + r"^\s*(?:CALL|EXEC|EXECUTE|DO)\b|^\s*\{\s*call\b")),
+    ("LISTEN / NOTIFY", re.compile(_W + r"^\s*(?:LISTEN|UNLISTEN|NOTIFY)\b")),
+    ("a sequence (nextval / currval / setval)", re.compile(_W + r"\b(?:nextval|currval|setval|lastval)\s*\(")),
+    ("an ordered-set aggregate (WITHIN GROUP)", re.compile(_W + r"\bWITHIN\s+GROUP\b")),
+    ("a regular-expression function that returns what matched",
+     re.compile(_W + r"\bregexp_(?:replace|match|matches|split_to_array|split_to_table|substr|instr|count)\s*\(")),
+    ("to_number", re.compile(_W + r"\bto_number\s*\(")),
+    ("LOCK TABLE", re.compile(_W + r"^\s*LOCK\b")),
+)
 APP_PATTERNS = ("read", "rmw", "conditional_write", "id_generation", "app_clock")
 KEY_SOURCES = ("design-scalardb", "investigation", "source_ddl", "user")
 VERIFICATION_STATUSES = ("pending", "verified", "failed", "skipped")
@@ -78,9 +107,9 @@ VERIFICATION_METHODS = ("golden", "difftest", "plan_validate", "unit")
 # method for a native_jdbc statement besides difftest. Statements that are not migrated cannot be verified at all.
 METHOD_ROUTES = {
     "golden": {"app_side"},
-    "difftest": {"plan", "scalardb_sql", "native_jdbc"},
+    "difftest": {"plan", "scalardb_sql", "native_jdbc", "postgres_sql"},
     "plan_validate": {"plan"},
-    "unit": {"schema", "scalardb_sql", "core_api", "plan", "app_side", "native_jdbc"},
+    "unit": {"schema", "scalardb_sql", "core_api", "plan", "app_side", "native_jdbc", "postgres_sql"},
 }
 NOT_MIGRATED = {"retire", "redesign"}
 # The generator writes this file into each generated module; its `module_sha256` is the fingerprint a verified
@@ -178,6 +207,53 @@ def _validate_route_payload(sid, entry, route, codes, errors):
         limit = plan.get("row_limit") if isinstance(plan, dict) else None
         if not isinstance(limit, int) or isinstance(limit, bool) or limit <= 0:
             errors.append("%s: plan.row_limit must be a positive integer" % sid)
+
+
+def _refused_postgres_shape(sql):
+    for label, pattern in POSTGRES_SQL_REFUSED:
+        if pattern.search(sql):
+            return label
+    return None
+
+
+def _validate_postgres_target(target, errors):
+    """The connection facts every `postgres_sql` statement shares; checked once, when the route is used."""
+    postgres = target.get("postgres")
+    if not isinstance(postgres, dict):
+        errors.append("target.postgres is required when a statement takes route postgres_sql "
+                      "(deployment, database)")
+        return
+    deployment = postgres.get("deployment")
+    if deployment not in POSTGRES_DEPLOYMENTS:
+        errors.append("target.postgres.deployment must be one of %s — the frontend inside ScalarDB Cluster "
+                      "nodes, or the standalone server" % "/".join(POSTGRES_DEPLOYMENTS))
+    elif deployment == "cluster" and target.get("edition") == "community":
+        errors.append("target.postgres.deployment cluster needs ScalarDB Cluster (an Enterprise edition); "
+                      "under community the frontend runs standalone, without authentication or TLS")
+    if not _text(postgres.get("database")):
+        errors.append("target.postgres.database is required — the ScalarDB namespace clients connect to as "
+                      "their database")
+
+
+def _validate_postgres_statement(sid, entry, stmt, source_dialect, errors):
+    sql = stmt.get("sql") if isinstance(stmt.get("sql"), str) else ""
+    shape = _refused_postgres_shape(sql)
+    if shape:
+        errors.append("%s: statement shape the PostgreSQL frontend refuses: %s; take app_side or redesign"
+                      % (sid, shape))
+    payload = entry.get("postgres_sql") if isinstance(entry.get("postgres_sql"), dict) else {}
+    rewrite = payload.get("rewrite")
+    if rewrite is not None and rewrite not in POSTGRES_REWRITES:
+        errors.append("%s: postgres_sql.rewrite must be one of %s" % (sid, "/".join(POSTGRES_REWRITES)))
+    elif stmt.get("language") == "jpql":
+        pass  # the ORM writes the SQL on its PostgreSQL dialect: there is no statement text to rewrite
+    elif source_dialect and source_dialect not in POSTGRES_SOURCE_DIALECTS and rewrite != "transpiled":
+        errors.append("%s: a %s statement takes route postgres_sql only with postgres_sql.rewrite transpiled "
+                      "— it is rewritten to PostgreSQL SQL, and only verification proves the rewrite"
+                      % (sid, source_dialect))
+    elif source_dialect in POSTGRES_SOURCE_DIALECTS and rewrite == "transpiled":
+        errors.append("%s: postgres_sql.rewrite transpiled on a PostgreSQL source — the statement runs as "
+                      "written" % sid)
 
 
 def _validate_native_jdbc_statement(sid, stmt, errors):
@@ -334,6 +410,9 @@ def validate_sql_migration_manifest(manifest, project_dir=None, inventory=None, 
     errors = []
     edition, target = _validate_target(manifest, errors)
     native_used = False
+    postgres_used = False
+    source = manifest.get("source") if isinstance(manifest.get("source"), dict) else {}
+    source_dialect = source.get("dialect") if isinstance(source.get("dialect"), str) else None
     inventory_statements = [s for s in _list((inventory or {}).get("statements")) if isinstance(s, dict)] \
         if isinstance(inventory, dict) else None
     by_id = {s.get("id"): s for s in inventory_statements or []}
@@ -396,6 +475,9 @@ def validate_sql_migration_manifest(manifest, project_dir=None, inventory=None, 
             if route == "native_jdbc":
                 native_used = True
                 _validate_native_jdbc_statement(sid, stmt, errors)
+            if route == "postgres_sql":
+                postgres_used = True
+                _validate_postgres_statement(sid, entry, stmt, source_dialect, errors)
             _validate_route_payload(sid, entry, route, codes, errors)
 
         upstream = entry.get("upstream", [])
@@ -413,6 +495,8 @@ def validate_sql_migration_manifest(manifest, project_dir=None, inventory=None, 
                 errors.append("%s: in the inventory but has no decision" % stmt.get("id"))
     if native_used and target is not None:
         _validate_native_jdbc_target(target, errors)
+    if postgres_used and target is not None:
+        _validate_postgres_target(target, errors)
     _validate_keys(manifest, schema, errors)
     if project_dir is not None and inventory_statements is not None:
         _validate_evidence(project_dir, inventory_statements, errors)
