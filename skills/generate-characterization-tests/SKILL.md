@@ -107,8 +107,10 @@ skill; the hooks are inert there.
    signature admits, and the error paths the code visibly handles. The mechanism is **the test
    class itself in recording mode**: the generated tests take a `-Precord=<dir>` (or equivalent)
    property under which they write what they observed instead of asserting; run the suite twice
-   into two directories, diff the two recordings with a small script emitted next to the tests
-   (`tools/derive_masks.py` or the language's equivalent) that turns every differing leaf into a
+   into two directories, diff the two recordings with a small script **this skill writes into the
+   target project next to the tests** (for example `<tests-dir>/derive_masks.py`, or the
+   language's equivalent — it is generated output, not a tool of this plugin: there is no
+   `derive_masks.py` under `${CLAUDE_PLUGIN_ROOT}/tools/`) that turns every differing leaf into a
    `masks` entry, and write the fixtures (`{seam, input, observed, masks}`) from run 1 plus the
    derived masks. Non-determinism **inside a string** (a proxy class name with a random suffix in
    an exception message, a truncated response body whose cut point moves) cannot be masked at the

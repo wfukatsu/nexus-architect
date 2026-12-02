@@ -20,7 +20,7 @@ repository root.
 ```bash
 bash tools/omnigent/load-skill.sh <plugin>:<name>   # architect:investigate, scalardb:model, product:define-vision
 bash tools/omnigent/load-skill.sh <name>            # bare name → architect (flat) namespace
-bash tools/omnigent/load-skill.sh --list            # enumerate every skill across all 3 plugins
+bash tools/omnigent/load-skill.sh --list            # enumerate every skill across all four plugins
 bash tools/omnigent/load-skill.sh --help            # usage
 ```
 

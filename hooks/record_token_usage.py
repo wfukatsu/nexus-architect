@@ -526,6 +526,11 @@ def main():
             merge_by_model(entry["by_model"], delta, pricing)
             flushed_pending = bool(pending)
             ledger["_pending"] = {"by_model": {}}
+        elif hook_event in TURN_END_EVENTS and progress_data is None and os.path.exists(progress_path):
+            # The registry is there but did not parse — another writer is mid-save. That is
+            # not "nothing attributable": keep the spend pending, so the next firing, which
+            # can read the registry, gives it to the phase that was running.
+            merge_by_model(pending, delta, pricing)
         elif hook_event in TURN_END_EVENTS:
             # Turn ended with nothing attributable: pending + delta is permanent
             # non-pipeline work.

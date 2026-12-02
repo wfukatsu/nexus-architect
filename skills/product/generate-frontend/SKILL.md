@@ -172,8 +172,11 @@ someone added by hand.
 | `@rules/product/design-system.md` | Token/component layered model the decomposition reads from |
 | `@rules/product/ui-to-domain.md` | How screens/flow were derived (upstream context) |
 
-Generation engines you may delegate to: `example-skills:frontend-design`,
-`example-skills:web-artifacts-builder`, `mcp__magic__21st_magic_component_builder`.
+Generation engines you may delegate to **when the session has them**: `example-skills:frontend-design`,
+`example-skills:web-artifacts-builder`, `mcp__magic__21st_magic_component_builder`. They are
+optional accelerators of a Claude Code session, not prerequisites: when one is absent — and under
+Codex or Omnigent, where none exists — write the components directly from the rules above. The
+output contract is the same either way.
 
 ## Related Skills
 

@@ -83,7 +83,12 @@ case "$cmd" in
     OUT="$ROOT/evals/results/outcomes-$task-$stamp"
     mkdir -p "$OUT"
     PROJECT="$OUT/project"
+    # The task's own files are the answer key — the thresholds, the reference scorecard, the brief
+    # that explains them. A task whose input is its own directory must not hand them to the
+    # sessions being measured (the grader reads them from $TASKS, and the input fingerprint
+    # already leaves them out).
     rsync -a --exclude reports --exclude generated --exclude work --exclude build --exclude .gradle \
+      --exclude /expected.json --exclude /reference-scorecard.json --exclude /task.json --exclude /task.md \
       "$ROOT/$input/" "$PROJECT/"
     # The scratch project is its own repository: a skill that reads `git log` or `git status`
     # (verify-implementation's test-first record, implement-backlog's git-ignore gate) must see

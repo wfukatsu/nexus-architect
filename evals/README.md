@@ -10,6 +10,11 @@ tools/eval-plugin.sh product --runs 1           # any `claude plugin eval` optio
 tools/eval-plugin.sh architect --case migrate-database --runs 6 -j 6
 ```
 
+**A run does not fail on a low score by itself.** `claude plugin eval` exits non-zero only when a
+`--threshold` is given, and `tools/eval-plugin.sh` passes none — add it to the command line
+(`tools/eval-plugin.sh architect --threshold <score>`) when the exit code has to mean something;
+otherwise read the report.
+
 One plugin per run, because a case is a statement about one plugin: with only `product` loaded,
 `product:start` is the right answer to a product idea; with all four it would compete with
 `architect:start` and the case would be measuring something else.
@@ -86,6 +91,12 @@ about USD 65 on `samples/ec-monolith` at list price, and under a lower cap it de
 to fit — narrower reviewer reads, no per-axis sub-agents — and says so under `warnings` in the
 registry (the 2026-11-15 reference run of `ec-monolith-implementation` did, at USD 60), so give
 the pipeline session USD 100 or more.
+
+**A scorecard PASS is not a quality-gate PASS.** `ec-monolith-implementation` accepts any of
+`PASS`, `CONDITIONAL_PASS` and `FAIL` for `quality_gate.verdict` on purpose: the check is that the
+gate ran and recorded a verdict, and the verdict itself is the result to read in the scorecard.
+The sessions under test never see a task's answer key: `run` leaves `expected.json`,
+`reference-scorecard.json`, `task.json` and `task.md` out of the scratch project.
 
 A task is `outcomes/<task>/`: `task.json` (the input directory, its `input_sha256` — the
 fingerprint `tools/lib/outcome_graders.py fingerprint <dir>` prints, so a changed input is

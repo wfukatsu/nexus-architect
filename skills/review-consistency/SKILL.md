@@ -96,6 +96,14 @@ the document's Open Items already records the missing ADR with an owner.
 
 In a **single message**, issue all three Agent() calls simultaneously so they run in parallel:
 
+**Two things are called `CON-`.** This perspective's finding IDs (`CON-1xx`, `CON-2xx`, …) exist
+only in `reports/review/` and are never written to `work/traceability.json`. In that graph, and
+therefore in an ADR's `upstream`, `CON-###` is a **product constraint** minted by
+`/product:define-scope`. Resolve a `CON-` cited by an ADR, a requirement or a design document
+against the graph and never against review findings; when a document has to cite one of this
+perspective's findings, it cites the review file and the ID together
+(`reports/review/individual/review-consistency.json#CON-204`), so the two cannot be read for each other.
+
 **Task A — Structural Coherence (CON-1xx)**
 ```
 Agent(

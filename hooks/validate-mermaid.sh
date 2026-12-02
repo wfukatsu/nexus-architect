@@ -25,13 +25,21 @@ validate_file() {
 
   while IFS= read -r -d $'\001' block; do
     BLOCK_NUM=$((BLOCK_NUM + 1))
-    FIRST_LINE=$(echo "$block" | grep -m1 '[a-zA-Z]')
+    # The diagram type is the first line that is not a comment or directive (`%% …`,
+    # `%%{init: …}%%`) and not inside a leading `---` … `---` configuration block.
+    BODY=$(printf '%s\n' "$block" | awk '
+      NR==1 && /^[[:space:]]*---[[:space:]]*$/ {cfg=1; next}
+      cfg && /^[[:space:]]*---[[:space:]]*$/ {cfg=0; next}
+      cfg {next}
+      /^[[:space:]]*%%/ {next}
+      {print}')
+    FIRST_LINE=$(printf '%s\n' "$BODY" | grep -m1 '[a-zA-Z]')
     if [ -n "$FIRST_LINE" ]; then
       if ! echo "$FIRST_LINE" | grep -qiE '^\s*(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4Context|mindmap|timeline|sankey|xychart|block-beta|packet-beta|kanban|architecture-beta)\b'; then
-        ERRORS="${ERRORS}Block $BLOCK_NUM: Unknown diagram type: $(echo "$FIRST_LINE" | head -c 60)\n"
+        ERRORS="${ERRORS}Block $BLOCK_NUM: Unknown diagram type: $(echo "$FIRST_LINE" | head -c 60)"$'\n'
       fi
     else
-      ERRORS="${ERRORS}Block $BLOCK_NUM: Empty mermaid block\n"
+      ERRORS="${ERRORS}Block $BLOCK_NUM: Empty mermaid block"$'\n'
     fi
 
     # Check for unbalanced brackets.
@@ -50,17 +58,17 @@ validate_file() {
     CLOSE_BRACES=$(echo "$STRIPPED" | tr -cd '}' | wc -c | tr -d ' ')
 
     [ "$OPEN_PARENS" -ne "$CLOSE_PARENS" ] && \
-      ERRORS="${ERRORS}Block $BLOCK_NUM: Unbalanced parentheses ($OPEN_PARENS open, $CLOSE_PARENS close)\n"
+      ERRORS="${ERRORS}Block $BLOCK_NUM: Unbalanced parentheses ($OPEN_PARENS open, $CLOSE_PARENS close)"$'\n'
     [ "$OPEN_BRACKETS" -ne "$CLOSE_BRACKETS" ] && \
-      ERRORS="${ERRORS}Block $BLOCK_NUM: Unbalanced brackets ($OPEN_BRACKETS open, $CLOSE_BRACKETS close)\n"
+      ERRORS="${ERRORS}Block $BLOCK_NUM: Unbalanced brackets ($OPEN_BRACKETS open, $CLOSE_BRACKETS close)"$'\n'
     [ "$OPEN_BRACES" -ne "$CLOSE_BRACES" ] && \
-      ERRORS="${ERRORS}Block $BLOCK_NUM: Unbalanced braces ($OPEN_BRACES open, $CLOSE_BRACES close)\n"
+      ERRORS="${ERRORS}Block $BLOCK_NUM: Unbalanced braces ($OPEN_BRACES open, $CLOSE_BRACES close)"$'\n'
 
   done < <(awk '/^```mermaid$/{found=1; block=""; next} /^```$/{if(found){printf "%s\001", block; found=0} next} found{block=block (block?"\n":"") $0}' "$FILE_PATH")
 
   if [ -n "$ERRORS" ]; then
     echo "MERMAID VALIDATION ERRORS in $FILE_PATH:" >&2
-    printf "$ERRORS" >&2
+    printf '%s' "$ERRORS" >&2
     echo "Fix the mermaid syntax before proceeding." >&2
     return 1
   fi
