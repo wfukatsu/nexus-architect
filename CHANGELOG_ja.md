@@ -7,6 +7,145 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.71.0] - 2026-12-02
+
+Backlog Delivery が開く pull request に Claude Ship を使えるようにしました。GitHub プロジェクトでは
+既定で ON、オプション 1 つで OFF にできます。Claude Ship（2026-11-23 発表）は GitHub の pull request
+に作用する 3 つのホスト型サービス（Code Review・PR Steward・Claude Approvals）と、利用者が入力した
+ときだけ起動する Claude Code の 2 つのコマンド（`/ship`・`/steward`）です。そのためツールキットは
+Ship を実行しません。リポジトリを Ship 向けに整え、Ship が pull request に書いた結果を読み、
+`/steward` を入力する価値がある時点を案内します。ゲートは 1 つも減らず、従来のゲートを経ずに
+マージされることもありません。
+
+あわせて、ScalarDB 3.20 が PostgreSQL ワイヤプロトコルで PostgreSQL の SQL 方言を受け付けるように
+なったことを受けた SQL 移行の `postgres_sql` ルートと、このリリースに対するツールキット全体レビューの
+修正を含みます（PR #228）。
+
+### 追加
+- **`/architect:setup-ship`** — プロジェクトの設計・ワークフロー・ビルドファイルから `REVIEW.md`
+  （Code Review が Important とみなすもの、CI が既に見ているもの、差分ごとに確認すること）と
+  `.claude/skills/steward/SKILL.md`（PR Steward と `/steward` の監視のハウスルール）を書きます。
+  `--approvals` を付け、課金の確認に同意した場合に限り、Claude はコメントのみ・作成者以外の人が
+  すべての枠を埋める observe モードの `.claude/approvals.yml` も書きます。`--status` は設定・
+  セッションで使える範囲・3 ファイルの状態を表示し、`--off` / `--on` は `options.claude_ship` を
+  書きます。ファイルを書くだけで、コミット・プッシュ・GitHub の設定は行いません。コマンド数は 119。
+- **`rules/claude-ship.md`** — Ship とは何か、ホスト側とローカル側の区別とランタイムごとの可否、
+  設定、各デリバリースキルの振る舞い、3 ファイルの制限、公式ドキュメントが述べていないこと
+  （分けて記載）。
+- **`tools/lib/claude_ship.py`** — `status`（設定、`hosted`、`local` とその理由）、`pr <number>`
+  （`Claude Code Review`・`Claude Approvals` のチェックランと PR Steward のラベルを `blocking` と
+  `advisory` に整理）、`files`（3 つのリポジトリファイルを文書化された制限に照らして検査）。
+  契約は `tools/lib/claude_ship.test.py`。
+- **`options.claude_ship`**（未設定は `true`）と、`deliver-backlog`・`review-issue`・`merge-issue`
+  の **`--no-ship`**。`CLAUDE_CODE_DISABLE_SHIP=1` は読むだけで書きません。
+- **このリポジトリ自身の `REVIEW.md` と `.claude/skills/steward/SKILL.md`。** ポリシーファイルは
+  置いていません。コミットすると Claude Approvals とその課金が始まるためです。
+
+- **SQL 移行: `postgres_sql` ルート。** ScalarDB 3.20 は PostgreSQL ワイヤプロトコル（ScalarDB Cluster
+  ノード内、またはスタンドアロンの `scalardb-postgres-frontend`）で PostgreSQL 16 の SQL 方言を受け付ける
+  ため、文を**変換せずに**移行できるようになりました。文は PostgreSQL の SQL のまま ScalarDB の
+  トランザクションとして実行され、結合・集計・ウィンドウ関数・サブクエリ・CTE はフロントエンドが
+  計画します。`design-sql-migration` は移行元が PostgreSQL のときこのルートを最初に提示し
+  （`--postgres-sql=cluster|standalone` で既定のルートになる）、このルートでは得られないもの
+  （ロック、主キー以外の制約、文字列の照合順序、メモリ上限）を利用者と確認します。バリデータは
+  `target.postgres` を必須とし、community エディションでの Cluster 形態、DDL、フロントエンドが拒否する
+  12 種の文の形を拒否し、PostgreSQL 以外の文は `postgres_sql.rewrite: transpiled` の場合に限り認めます。
+  `implement-sql-migration` は各文の PostgreSQL テキスト（Oracle・MySQL の移行元では sqlglot で書き換え）、
+  接続テンプレート、文ごとのチェックリスト `POSTGRES-SQL.md` を生成し、
+  `verify-sql-migration --postgres-profile` は生成したテキストをフロントエンド経由で実行して移行元の
+  結果と比較します。スキーマの所有者は引き続き Schema Loader のみなので、テーブルは ScalarDB の型の
+  ままです（`numeric(p,s)` の宣言型は持たない）。この点はルールと各チェックリストに明記しています。
+  実機のフロントエンドでは未検証で、比較の経路は偽の接続でテストしています。
+- **知識バンドル `5c3f64a`**（2026-11-22）: 製品 `scalardb-postgres-frontend` 3.20（フロントエンド自身の
+  SQL リファレンス、制限事項、設定、トランザクション、セキュリティの各ページ）を追加。
+  `rules/scalardb-postgres-frontend-patterns.md` をこれに基づく記述に改め（拒否される文の一覧、最上位の
+  データ変更 `WITH`、Cluster での `NUMERIC` 15 桁の上限、宣言型はフロントエンドが作成したテーブルのみ）、
+  フロントエンドを「バンドル外」としていた記述を修正しました。
+
+### 変更
+- **`/architect:review-issue`** — PR を開いて告知した後、`/steward <番号>` の引き継ぎ案内と入力
+  すべきチェックアウトを表示します（PR Steward が既に監視中なら省略）。`/ship` や `/steward` を
+  自分で起動することはありません。
+- **`/architect:deliver-backlog`** — 人間の承認ゲートで Code Review の未解決の指摘、Approvals の
+  タイトル、PR Steward の状態を表示します。Claude による承認レビューはこのゲートの回答になりません。
+- **`/architect:merge-issue`** — 未解決の Important 指摘、実行中のレビューまたは Approvals チェック、
+  失敗している `Claude Approvals` チェック、PR Steward の push 中はプリフライト失敗になります。
+  Nit、observe モードの判定、severity 行のないレビューは確認時に一覧表示します。
+- **`/architect:doctor`** — `claude`・`gh`・`git` が `/ship` と `/steward` の必要バージョン
+  （2.1.330・2.63・2.38）未満のとき、`CLAUDE_CODE_DISABLE_SHIP` が設定されているとき、
+  `options.claude_ship` が真偽値でないときに警告します。
+- **他のランタイム。** Codex、Gemini CLI、Omnigent など Claude Code 以外のエージェントでは、
+  これらのコマンドが存在しないため引き継ぎ案内を表示しません。ホスト側はそのまま使えます。
+  サービスは、どのエージェントが開いたかにかかわらず pull request に作用します。ただし文書化
+  された例外として、PR Steward は bot / App が作成した pull request をスキップします
+  （`docs/codex-usage.md`、`docs/runtimes-assessment.md`）。GitLab プロジェクトでは何も変わりません。
+- 新しい行を加えても Codex の 32 KiB に収まるよう `AGENTS.md` を整理しました。現在は上限ちょうどで、
+  今後の追加をどう賄うかは `docs/skill-authoring.md` に書いています。
+- **ドキュメント。** README、getting-started、2 つの入力要件ページ、Codex ガイド、
+  `docs/runtimes-assessment.md`、`docs/decision-roles.md`（Ship のファイルと課金を伴うものを誰が
+  承認するか）、`docs/skill-authoring.md`（`--strict` 検証は固定した Claude Code 2.1.293 で判定。
+  より新しい版は未変更のツリーでも警告を出す）。
+- `skills/common/backlog-gates.test.py` が `claude_ship.py` の動詞を claim の動詞として読まなく
+  なりました。
+
+### 修正
+このリリースに対するツールキット全体レビュー（6 領域、Issue #216〜#223 以外の約 50 件）とその修正。
+外部に影響する操作や判定を守るものを先に挙げます。
+
+- **Backlog Delivery。** `--integration-branch` が pull request に届くようになりました。
+  `deliver-backlog` は `implement-backlog`（新設の `--integration-branch`。claim に記録）へ渡し、
+  `review-issue` へは `--base` として渡します。これまでは各 Issue の PR/MR がデフォルトブランチ宛て
+  になり、Epic の最終ゲートを通りませんでした。`--steal` も `implement-backlog`（新フラグ）に届き
+  ます。タイトルと本文はインラインではなくファイルから `gh` / `glab` に渡します。トラッカーの
+  テキストに `$(…)` やバッククォートがあると利用者のシェルで実行されていました
+  （`capture-followup`、`export-backlog`、`review-issue`、`backlog-checklists.md`）。
+  `capture-followup` の承認ゲートは公開する本文を表示します。`review-issue` はゲートの前に、開いて
+  いる PR/MR の有無と claim を再確認するので、再開時に 2 つ目を開かず、claim の競合に負けた場合は
+  push 前に止まります。`capture-followup` は中断した実行が作成済みの Issue を引き取ります。
+  `merge-issue` はマージ済みの場合に「open でない」で止まらず後処理を再開します。`--parallel` の
+  サブエージェントは `--yes-pr` がなければ push+PR ゲートの手前で止まり、オーケストレーターが尋ねます。
+- **`backlog_claims.py`。** `worktree remove` は git-ignore されたファイルだけが残る checkout を
+  拒否します（人が確認した後に `ignored=discard`）。git は黙って削除していました。保持者以外による
+  `release` は、`reason=merged` / `reason=tracker` か `force=true` でない限り exit 3 です。
+- **SQL 移行。** 両側が 0 行の差分テストは `skipped`（「何も比較していない」）で、`verified` には
+  なりません。pass には行数を記録します。`implement-sql-migration` は再生成時に手書きのソースと
+  テストを保持し、新しい雛形が異なる場合は `work/sql-migration/superseded/` に退避します。以前は
+  モジュールごと削除していました。`verify-sql-migration` は、プロパティファイルが指す ScalarDB
+  クラスタへ行をロードする前に確認します。
+- **フック。** `validate-frontmatter.sh`（frontmatter と ELI5）は PyYAML なしでも動き、
+  マーケットプレイスのみのインストールで書かれるレポートをすべて拒否することがなくなりました。
+  `validate-mermaid.sh` は `%%{init}%%` ディレクティブ、`---` 設定ブロック、図種別の前のコメントを
+  受け入れ、ブロックの文字列をそのまま表示します。`record_token_usage.py` は、Stop 時にレジストリが
+  書き込み途中だった場合、費用を `_unassigned` に確定させず保留します。
+- **product パイプライン。** `--profile=ux-to-spec` が実行できます。プロファイルに含まれない
+  生成元は必須の前提ではなく、ファイルがあれば読み、なければ必要な事実を利用者に尋ねます
+  （`/product:start` 手順 7、`generate-persona`、`define-features`）。`/product:start --auto` は
+  計算上の `go` で進むとき、`GATE_SKIPPED` とスポンサー宛ての `unasked` の質問を記録します。
+  `adapt-change` は変更が前提に及ぶとき検証ゲートを再実行します。`gates` をレジストリのスキーマと
+  加算的書き込みの規則に加え、両方の `init-output --reset` は他方のパイプラインのエントリ
+  （共有する 4 つのフェーズ名を含む）・`options`・`gates` に触れません。実際に読んでいる 3 つの
+  入力をマニフェストの辺（`soft_depends_on`）にし、マニフェストの `start` の階層を `inherit` にしました。
+- **Claude Ship（初回リリース前）。** severity 行は位置によらず検出し、読めないレビュー結果は
+  「問題なし」とせずマージを止めます。Claude のアプリが書いたチェックランだけを読み、チェックランは
+  全ページ取得します。プラットフォームはリモートのホストで判定します（`github-sync` という名前の
+  GitLab プロジェクトは GitLab。GitHub Enterprise Server は `gh` のサインイン済みホストで認識）。
+  ポリシーファイルの引用符付きの値を検出します。`--no-ship` は `deliver-backlog` の (b)・(d) の
+  コマンドラインと並列サブエージェントに渡ります。`merge-issue` は Ship の状態が読めないとき
+  止まります。`setup-ship` はプロジェクトディレクトリ（設定）とリポジトリルート（ファイル）を区別します。
+- **レビュー判定。** `review-synthesizer` は、`review-registry.json` が CONDITIONAL PASS に既に
+  適用していた観点ごとの下限 2.0 を明記しました。
+- **ワークフロー。** `refresh-okf-k8s-tf.yml` は外部ページの取得と解析を読み取り専用ジョブで行い、
+  pull request は別ジョブで開きます。両ワークフローのアクションをコミット SHA で固定しました。
+- **Evals。** outcome ランナーは、タスクの閾値・参照スコアカード・説明を検証対象のプロジェクトに
+  コピーしなくなりました。`evals/README.md` に、スコアカードの PASS は品質ゲートの PASS ではない
+  こと、`eval-plugin.sh` は `--threshold` を付けたときだけスコアで失敗することを書きました。
+- **移植性とドキュメント。** 移行スキルは、どのランタイムでも解決される波括弧付きの
+  `${CLAUDE_PLUGIN_ROOT}` を読み、checkout のルートをフォールバックにします。`generate-frontend`
+  の生成エンジンは任意です。インストール手順に infra プラグインを加えました。`review-consistency`
+  は自身の `CON-` 指摘 ID と product の制約 ID を区別します。`generate-characterization-tests` は
+  スクリプトをプラグインのツールのように書かなくなりました。`.claude/settings.local.json` を
+  git-ignore しました。
+
 ## [0.70.0] - 2026-11-30
 
 ツールキット全体レビュー（追跡 Issue #224、Issue #205〜#215、PR #225）の優先度高の指摘への対応と、

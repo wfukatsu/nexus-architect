@@ -7,6 +7,147 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.71.0] - 2026-12-02
+
+Claude Ship on the pull requests Backlog Delivery opens — on by default on GitHub projects, off
+with one option. Claude Ship (announced 2026-11-23) is three hosted services on GitHub pull
+requests — Code Review, PR Steward and Claude Approvals — and two Claude Code commands, `/ship`
+and `/steward`, that only a person typing them can start. The toolkit therefore never runs Ship:
+it prepares the repository for it, reads what it wrote on a pull request, and says when typing
+`/steward` is worth it. No gate is removed and nothing merges without the gates that were there.
+
+Two more things ship with it: a `postgres_sql` route for SQL migration, now that ScalarDB 3.20
+accepts PostgreSQL's SQL dialect over the PostgreSQL wire protocol, and the fixes of a whole-toolkit
+review of this release (PR #228).
+
+### Added
+- **`/architect:setup-ship`** — writes `REVIEW.md` (what Code Review treats as Important, what CI
+  already covers, what to check on every diff) and `.claude/skills/steward/SKILL.md` (house rules
+  for PR Steward and the `/steward` watch) from the project's design, workflows and build files;
+  with `--approvals`, after a cost question, an observe-mode `.claude/approvals.yml` in which
+  Claude comments and people who are not the author fill every seat. `--status` reports the
+  setting, what the session can use and the three files; `--off` / `--on` write
+  `options.claude_ship`. It writes files only: no commit, push or GitHub setting. 119 commands.
+- **`rules/claude-ship.md`** — what Ship is, the hosted and local halves and which runtime gets
+  which, the setting, what each delivery skill does, the limits of the three files, and what the
+  documentation does not say, kept apart.
+- **`tools/lib/claude_ship.py`** — `status` (the setting, `hosted`, `local` and why), `pr <number>`
+  (the `Claude Code Review` and `Claude Approvals` check runs and PR Steward's labels, as
+  `blocking` and `advisory`), `files` (the three repository files against the documented limits).
+  `tools/lib/claude_ship.test.py` is its contract.
+- **`options.claude_ship`** (`true` when absent) and **`--no-ship`** on `deliver-backlog`,
+  `review-issue` and `merge-issue`. `CLAUDE_CODE_DISABLE_SHIP=1` is read, never written.
+- **This repository's own `REVIEW.md` and `.claude/skills/steward/SKILL.md`.** No policy file:
+  committing one starts Claude Approvals and its billing.
+
+- **SQL migration: the `postgres_sql` route.** ScalarDB 3.20 accepts PostgreSQL 16's SQL dialect over the
+  PostgreSQL wire protocol (inside ScalarDB Cluster nodes, or as the standalone
+  `scalardb-postgres-frontend`), so a statement can now be migrated by **not converting it**: it runs
+  as PostgreSQL SQL, as ScalarDB transactions, with joins, aggregates, window functions, subqueries
+  and CTEs planned by the frontend. `design-sql-migration` offers it first for a PostgreSQL source
+  (`--postgres-sql=cluster|standalone` makes it the default) and walks what the route does not give —
+  locks, constraints beyond the primary key, text collation, memory bounds; the validator requires
+  `target.postgres`, refuses the Cluster form under a community edition, DDL, and twelve statement
+  shapes the frontend rejects, and lets a non-PostgreSQL statement take it only as
+  `postgres_sql.rewrite: transpiled`. `implement-sql-migration` ships each statement's PostgreSQL
+  text (rewritten with sqlglot for Oracle and MySQL sources), the connection template and
+  `POSTGRES-SQL.md`, a per-statement checklist; `verify-sql-migration --postgres-profile` compares
+  the shipped text through the frontend with the source's answer. Schema Loader stays the one owner
+  of the schema, so tables keep ScalarDB's types (no declared `numeric(p,s)`): stated in the rule and
+  in every checklist. Not exercised against a live frontend — the comparison path is tested with a
+  fake connection.
+- **Knowledge bundle `5c3f64a`** (2026-11-22): adds the product `scalardb-postgres-frontend` 3.20 —
+  the frontend's own SQL reference, limitations, configuration, transactions and security pages.
+  `rules/scalardb-postgres-frontend-patterns.md` is re-grounded on it (the refused list, top-level
+  data-modifying `WITH`, the 15-digit `NUMERIC` limit in Cluster, declared types only for tables the
+  frontend created), and the statements that called the frontend "outside the bundle" are corrected.
+
+### Changed
+- **`/architect:review-issue`** — after the PR is opened and announced, prints the `/steward
+  <number>` hand-off with the checkout to type it in, unless PR Steward is already watching. It
+  never starts `/ship` or `/steward`.
+- **`/architect:deliver-backlog`** — the human approval gate shows Code Review's open findings,
+  the Approvals title and PR Steward's state. An approving review from Claude does not answer the
+  gate.
+- **`/architect:merge-issue`** — open Important findings, a review or Approvals check still
+  running, a failing `Claude Approvals` check and PR Steward mid-push fail the preflight; Nits,
+  observe-mode verdicts and a review with no severity line are listed at the confirmation.
+- **`/architect:doctor`** — warns when `claude`, `gh` or `git` is below what `/ship` and
+  `/steward` need (2.1.330, 2.63, 2.38) or `CLAUDE_CODE_DISABLE_SHIP` is set, and when
+  `options.claude_ship` is not a boolean.
+- **Other runtimes.** Under Codex, Gemini CLI, Omnigent and every agent that is not Claude Code
+  the hand-off is not printed — those commands do not exist there — and the hosted half is used
+  as it is: the services act on the pull request, whichever agent opened it, with the documented
+  exception that PR Steward skips bot- and app-authored pull requests (`docs/codex-usage.md`,
+  `docs/runtimes-assessment.md`). On GitLab projects nothing changes.
+- `AGENTS.md` trimmed to stay inside Codex's 32 KiB with the new rows; it is now exactly at the
+  limit, and `docs/skill-authoring.md` says how a later addition is paid for.
+- **Documentation.** README, getting-started, the two input-requirements pages, the Codex guide,
+  `docs/runtimes-assessment.md`, `docs/decision-roles.md` (who approves the Ship files and anything
+  billed) and `docs/skill-authoring.md` (the `--strict` validation is judged on the pinned Claude
+  Code 2.1.293; newer versions warn on an unchanged tree).
+- `skills/common/backlog-gates.test.py` no longer reads `claude_ship.py` verbs as claim verbs.
+
+### Fixed
+A whole-toolkit review of this release (six areas, about fifty findings beyond Issues #216–#223)
+and its fixes. The ones that guard an outward-facing action or a verdict come first.
+
+- **Backlog Delivery.** `--integration-branch` now reaches the pull request: `deliver-backlog`
+  passes it to `implement-backlog` (new `--integration-branch`, recorded on the claim) and as
+  `--base` to `review-issue` — before, every Issue's PR/MR targeted the default branch and the
+  Epic's final gate was never met. `--steal` reaches `implement-backlog` (new flag). Titles and
+  bodies go to `gh` / `glab` from a file, never inline: tracker text containing `$(…)` or a
+  backtick ran in the user's shell (`capture-followup`, `export-backlog`, `review-issue`,
+  `backlog-checklists.md`); `capture-followup`'s approval gate shows the body it will publish.
+  `review-issue` looks for an open PR/MR and re-verifies the claim before its gate, so a resumed
+  run does not open a second one and a lost claim race stops before the push;
+  `capture-followup` adopts an Issue an interrupted run already created. `merge-issue` resumes
+  after a merge that already happened instead of stopping at "not open". A `--parallel`
+  sub-agent without `--yes-pr` stops before the push-and-PR gate and the orchestrator asks it.
+- **`backlog_claims.py`.** `worktree remove` refuses a checkout holding only git-ignored files
+  (`ignored=discard` after a person has looked) — git deleted them silently. `release` by
+  someone other than the holder exits 3 unless `reason=merged` / `reason=tracker` or `force=true`.
+- **SQL migration.** A differential test returning 0 rows on both sides is `skipped` ("nothing
+  was compared"), never `verified`; each pass records its row count. `implement-sql-migration`
+  keeps hand-written sources and tests across a regeneration and puts them aside under
+  `work/sql-migration/superseded/` when the new skeleton differs — it used to delete the module.
+  `verify-sql-migration` asks before loading rows into the ScalarDB cluster a properties file names.
+- **Hooks.** `validate-frontmatter.sh` (frontmatter and ELI5) works without PyYAML instead of
+  rejecting every report a marketplace-only install writes. `validate-mermaid.sh` accepts an
+  `%%{init}%%` directive, a `---` configuration block and a comment before the diagram type, and
+  prints block text verbatim. `record_token_usage.py` keeps spend pending when the registry is
+  caught mid-save at Stop, instead of filing it under `_unassigned` for good.
+- **Product pipeline.** `--profile=ux-to-spec` runs: a producer the profile leaves out is not a
+  blocking prerequisite — the consumer reads the file when it exists and asks for the facts
+  otherwise (`/product:start` step 7, `generate-persona`, `define-features`). `/product:start
+  --auto` records `GATE_SKIPPED` and an `unasked` question for the sponsor when it proceeds on a
+  computed `go`. `adapt-change` re-runs the validation gate when a change reaches an assumption.
+  `gates` is in the registry schema and under the additive rule; both `init-output --reset`
+  leave the other pipeline's entries — the four shared phase names included — `options` and
+  `gates` alone. Three real reads are manifest edges (`soft_depends_on`); the manifest's
+  `start` tier is `inherit`.
+- **Claude Ship (before its first release).** The severity line is found wherever it sits, and a
+  finished review that cannot be read blocks the merge instead of passing for clean; only check
+  runs written by the Claude app are read; every page of check runs; the platform by the
+  remote's host (a GitLab project named `github-sync` is GitLab; a GitHub Enterprise Server is
+  recognised by `gh`'s signed-in hosts); quoted values in a policy file; `--no-ship` on
+  `deliver-backlog`'s stage (b) and (d) command lines and to the parallel sub-agents;
+  `merge-issue` stops on an unreadable Ship state; `setup-ship` separates the project directory
+  (the setting) from the repository root (the files).
+- **Review verdict.** `review-synthesizer` states the per-perspective floor of 2.0 that
+  `review-registry.json` already applied to CONDITIONAL PASS.
+- **Workflows.** `refresh-okf-k8s-tf.yml` fetches and parses third-party pages in a read-only
+  job and opens the pull request from a second one; both workflows pin actions to commit SHAs.
+- **Evals.** The outcome runner no longer copies a task's thresholds, reference scorecard and
+  brief into the project under test. `evals/README.md` says that a scorecard PASS is not a
+  quality-gate PASS and that `eval-plugin.sh` fails on a score only with `--threshold`.
+- **Portability and docs.** The migration skills read `${CLAUDE_PLUGIN_ROOT}` in the braced form
+  every runtime resolves, with the checkout root as the fallback; `generate-frontend`'s
+  generation engines are optional; install instructions include the infra plugin;
+  `review-consistency` separates its `CON-` finding IDs from product constraint IDs;
+  `generate-characterization-tests` no longer names a script as if it were a plugin tool;
+  `.claude/settings.local.json` is git-ignored.
+
 ## [0.70.0] - 2026-11-30
 
 The high-priority findings of a whole-toolkit review (tracking Issue #224, Issues #205–#215,
