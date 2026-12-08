@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.72.0] - 2026-12-08
+
+Motivated UI: the product pipeline's generated interfaces stop reading as machine-made. A generator
+left to itself converges on a recognisable average — eyebrow labels, always-on status badges,
+indigo gradients, cards inside cards, emoji as icons, marketing copy — and lets its own instructions
+leak onto the screen. One new rule file states the counterweight, and the four product skills that
+produce or check UI apply it (PR #230).
+
+### Added
+- **`rules/product/ui-restraint.md`** — the motivation test (every element orients, communicates
+  state or leads to the next action, or it is removed; a recorded brand fact is a motive), eight
+  smells with what to do instead (eyebrow labels, context leakage, fake telemetry, the default
+  palette, card inception, emoji as icons, performative copy, the "tasteful" over-correction), where
+  each skill applies them, and an eight-row per-screen audit. Adapted to the pipeline from birep's
+  *LLM UI Smells & How to Avoid Them*, cited as the source.
+- **`/product:generate-ui-mock` step 6b** — runs the audit on every screen and fixes a failing row
+  by removing the element or rewriting the string, never by substituting another flourish; the
+  exploration note records that it ran and what it removed.
+
+### Changed
+- **`/product:design-system`** (build mode) — every token and component variant has a motive:
+  neutrals plus one accent that traces to `POS-` (asked when no positioning supplies one, `TBD`
+  when unanswered), no gradient or ambient-motion token without a recorded reason, badge variants
+  for non-default states only, one icon set and no emoji. `guidelines.md` gains a one-sentence
+  rationale for why the look fits the domain and personas, and copy rules in its voice & tone
+  section. Incorporate mode normalizes an imported brand as it is and records what it observes; it
+  does not restyle it.
+- **`/product:generate-ui-mock`** — UI copy is the persona's words from the domain story, not the
+  positioning statement, the tech stack or a pipeline ID. The `STORY-`/`JNY-`/`JOB-`/`CMP-`
+  annotations, the step indicator and the back link are prototype chrome: one plain strip outside
+  the screen's own frame, so no ID appears inside the product UI. The no-design-system fallback is
+  black on white, system font, no accent color.
+- **`/product:generate-frontend`** — port, do not embellish: a component or page gets no animation,
+  gradient, badge, icon or copy its `CMP-` entry or mock screen lacks; the prototype strip is not
+  rendered; the verification step checks that no page fails an audit row its mock passed.
+- **`/product:review`** — when UI mocks exist, the consistency lens runs the audit over the screens:
+  a failing row is `minor`, or `major` when copy leaks internals or a badge states something untrue.
+- `AGENTS.md` counts 21 product rule files and stays at 32,768 bytes.
+- Weekly upstream refresh of the `okf-k8s-tf` collection state (`knowledge/okf-k8s-tf-upstream/`,
+  PR #204); the bundle's documents are unchanged.
+
 ## [0.71.0] - 2026-12-02
 
 Claude Ship on the pull requests Backlog Delivery opens — on by default on GitHub projects, off
