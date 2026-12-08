@@ -64,6 +64,10 @@ skill turns both into reusable, story-backed React components organized by **Ato
 - **Tokens only, never raw values.** Every `*.module.css` references `var(--token-*)` from
   `tokens.css`. A hard-coded color/space/type value is a defect. No active design system → copy the
   ad-hoc lo-fi styling from the mocks and note that no token theme was applied.
+- **Port, do not embellish.** A component or page gets nothing its `CMP-` entry or mock screen does
+  not have — no added animation, gradient, badge, icon, emoji or marketing copy
+  (`@rules/product/ui-restraint.md` §3). The mock's prototype strip (trace IDs) is not ported: IDs
+  go to traceability and code comments, never to rendered text.
 - **The mock's click path becomes routing.** Page routes and their `next`/`prev` links follow the
   story order encoded in the mock file names (`{STORY}-NN-{slug}.html`). A gap in the story is a
   disabled/`TBD` route, never a dead end — mirroring the mock's navigability contract.
@@ -141,7 +145,8 @@ skill turns both into reusable, story-backed React components organized by **Ato
    `build`, `storybook`, `build-storybook`, `typecheck`, `test`, `test:coverage`, `test:e2e` scripts), `vite.config.ts`, `tsconfig.json`,
    `index.html`, `src/main.tsx`, `src/App.tsx`.
 9. **Verify** — run `npm run typecheck && npm test`; then logically check that every `CMP-`/screen produced a component/page + story + test, imports
-   resolve, props/stories are consistent, and no `*.module.css` uses a raw value. List any `TBD`.
+   resolve, props/stories are consistent, no `*.module.css` uses a raw value, and no page fails the
+   audit of `@rules/product/ui-restraint.md` §4 where its mock passed. List any `TBD`.
 10. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add one `PG-` node per page to `work/traceability.json` (Upstream the
     `SCR-` it renders and the `STORY-` that ordered it, with `next`/`prev` route edges). Generated
     **components create no node of their own**: a React component is the implementation of a design
@@ -171,6 +176,7 @@ someone added by hand.
 | `@rules/product/atomic-react-storybook.md` | CMP-↔Atomic-level mapping, token→CSS-variable wiring, React/Storybook conventions, routing-from-flow rule |
 | `@rules/product/design-system.md` | Token/component layered model the decomposition reads from |
 | `@rules/product/ui-to-domain.md` | How screens/flow were derived (upstream context) |
+| `@rules/product/ui-restraint.md` | What must not be added while porting; the §4 audit |
 
 Generation engines you may delegate to **when the session has them**: `example-skills:frontend-design`,
 `example-skills:web-artifacts-builder`, `mcp__magic__21st_magic_component_builder`. They are

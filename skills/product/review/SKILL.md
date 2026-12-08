@@ -58,8 +58,10 @@ Produce one deliverable:
 2. **Consistency lens** — every context in `bounded-contexts.md` carries all nine Bounded Context
    Canvas parts, and on a rerun a `CTX-` whose purpose, classification or inbound/outbound set
    changed is recorded as a decision in `work/context.md`, not silently redrawn. Cross-check ID usage and terminology, and join every `TBD` to its `OQ-`
-   entry in `work/context.md` (orphan `TBD`s and orphan entries are both findings). Apply
-   `@rules/product/review-and-report.md`.
+   entry in `work/context.md` (orphan `TBD`s and orphan entries are both findings). When
+   `reports/02_spec/ui-mocks/` exists, run the `@rules/product/ui-restraint.md` §4 audit over the
+   screens: a failing row is `minor`, or `major` when copy leaks internals or a badge states
+   something untrue. Apply `@rules/product/review-and-report.md`.
 3. **Traceability lens** — validate the graph; flag orphans and dangling references, and run the
    three §1.5 checks (@docs/design.md §1.5): every `FR-` is reachable from a `FEAT-` through
    `upstream` (or is marked as elicited fresh); every `NFR-` row in `reports/04_quality/nfr.md` has
@@ -89,6 +91,7 @@ Designed to be re-run mid-pipeline as artifacts accumulate — it reviews whatev
 | Resource | Purpose |
 |----------|---------|
 | `@rules/product/review-and-report.md` | The four lenses and how to score findings |
+| `@rules/product/ui-restraint.md` | The per-screen audit (§4) the consistency lens runs on UI mocks |
 
 ## Related Skills
 

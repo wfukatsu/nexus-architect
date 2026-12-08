@@ -27,6 +27,9 @@ activities** (one activity ≈ one screen step), lay out the elements, and rende
 - **Fidelity rule**: optimize for *"a reader can tell what function and what data each screen
   involves"*, not visual polish. Low-fi is fine; ambiguous is not.
 - Each mock is "a rendering of a selected solution", not a random first draft.
+- **Restraint rule**: every element on a screen is motivated, the copy is the persona's, and the
+  trace annotations sit outside the screen frame — `@rules/product/ui-restraint.md`, whose §4 audit
+  runs on every screen.
 
 ## define-features — Action → Command
 

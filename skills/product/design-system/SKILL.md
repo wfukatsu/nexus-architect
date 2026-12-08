@@ -20,8 +20,9 @@ Produce one separately-managed design system under `design-system/{name}/`:
    (`color.bg/fg/primary/danger`, …).
 2. **Components** — `components.md` (`CMP-` IDs): a component inventory (Button, Input, Card, Modal,
    …) with variants/states and the token-based CSS classes used at **mid** fidelity.
-3. **Guidelines** — `guidelines.md`: when to use what, accessibility rules (contrast, target size,
-   reduced motion), voice & tone.
+3. **Guidelines** — `guidelines.md`: a one-sentence rationale for why this look fits the domain and
+   personas, when to use what, accessibility rules (contrast, target size, reduced motion), voice &
+   tone.
 4. **Manifest** — `manifest.json`: `name`, `version` (semver), `mode` (`built`|`imported`),
    `source`, `fidelity_support`, `generated_at`.
 5. **Preview** — `preview.html`: self-contained token + component gallery for visual review.
@@ -53,6 +54,12 @@ each screen does; the design system decides the shared *visual language*.
   → derive tokens from brand.
 - **Never fabricate brand values.** In incorporate mode, an unknown is asked, then `TBD` if it stays
   unanswered — never a guess.
+- **Every choice has a motive (build mode).** A color, typeface, gradient, motion or component
+  variant exists because it orients, shows state or leads to an action, or because the brand says
+  so (`POS-`). The generic defaults — an unprompted indigo/violet primary with gradients, or its
+  cream-serif-terracotta over-correction — are not choices. Neutrals plus one reasoned accent; no
+  ambient motion; badges for non-default states only; one icon set, no emoji
+  (`@rules/product/ui-restraint.md` §3). An imported system is normalized as it is, not restyled.
 - **Accessibility is a gate (build mode).** Body contrast ≥ 4.5:1, large text ≥ 3:1; meaning never
   by color alone; honor reduced motion. Record the checked pairs.
 - **Managed separately.** Write to `design-system/{name}/`, not under `reports/`; bump `version` on
@@ -77,14 +84,17 @@ each screen does; the design system decides the shared *visual language*.
    `default`) and `--fidelity` (default `lo`).
 2. **Build mode** — read positioning (brand), personas (a11y), vision (tone). Choose base hue + scale,
    type scale, spacing scale (4/8 base), radius/elevation steps; derive semantic aliases. Apply
-   `@rules/product/design-system.md`. Run the contrast gate.
+   `@rules/product/design-system.md` and `@rules/product/ui-restraint.md` §3; ask for the accent
+   when no `POS-` supplies one. Run the contrast gate.
 3. **Incorporate mode** — read `--import`; map its values into the DTCG schema (colors, type, spacing,
    radius, …). Ask about every unmapped concept (@rules/open-questions.md) and record only what stays
    unanswered as `TBD` + Open Question.
 4. **Emit tokens** — write `tokens.json` (DTCG) and the paired `tokens.css` (`:root` variables).
 5. **Inventory components** — write `components.md` with `CMP-` entries (variants/states) and, for
    **mid** fidelity, token-based CSS classes.
-6. **Write guidelines** — usage, accessibility, voice & tone.
+6. **Write guidelines** — the rationale sentence, usage, accessibility, and a voice & tone section
+   carrying the copy rules of `@rules/product/ui-restraint.md` (smells 2 and 7) for whoever writes
+   UI copy later; in incorporate mode, also what was observed in the imported system.
 7. **Manifest + preview** — write `manifest.json` (with `version`); render `preview.html` (token +
    component gallery, self-contained).
 8. **Activate** — set `work/pipeline-progress.json` → `options.design_system = "{name}"`.
@@ -109,6 +119,7 @@ at the active system. Frontmatter/JSON keys stay English; guideline prose uses
 |----------|---------|
 | `@rules/product/design-system.md` | Layered model, DTCG format, build vs incorporate, fidelity, a11y |
 | `@rules/product/positioning-kano-hook.md` | Brand personality / delighters feeding token choices |
+| `@rules/product/ui-restraint.md` | What the tokens, components and copy rules may be — the motivation test and the smells to design out |
 
 Generation engines you may delegate to: `example-skills:theme-factory`,
 `example-skills:brand-guidelines`, `example-skills:frontend-design`, `design-html`.

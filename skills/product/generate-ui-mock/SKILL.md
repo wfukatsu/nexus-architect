@@ -67,6 +67,12 @@ Produce one deliverable:
   an explicit rationale — the mock is a rendering of a *chosen* solution for the story's flow.
 - **Readability over fidelity.** A reader must be able to tell what function and what data each
   screen involves. Lo-fi is fine; ambiguous is not.
+- **Nothing unmotivated on a screen.** Each element orients, shows state or leads to the next
+  action; decoration is removed, not swapped (`@rules/product/ui-restraint.md`). Copy is the
+  persona's words for their task — literal verbs and nouns, never the positioning statement, the
+  tech stack or a pipeline ID. No status badge on a default state, no emoji as icons, no cards in
+  cards. The trace annotations, step indicator and back link are **prototype chrome**: one plain
+  strip outside the screen's own frame, so no ID appears inside the product UI.
 - **Trace every screen** to a `STORY-` activity (when present) / `JNY-` opportunity / `JOB-`.
 - **Stop condition**: each priority job has a selected approach and its screens rendered as
   self-contained HTML, each screen annotated with its `STORY-`/`JNY-`/`JOB-`, **and the whole story
@@ -97,12 +103,17 @@ Produce one deliverable:
    branches/alternate paths and any missing steps (→ `TBD`).
 4. **Lay out & render** — element placement → self-contained HTML per screen, injecting the design
    system's `tokens.css` inline and referencing tokens. At `--fidelity=mid`, also apply the `CMP-`
-   component styles; at `lo`, tokens only. No active system → ad-hoc inline CSS (noted).
+   component styles; at `lo`, tokens only. No active system → ad-hoc inline CSS (noted): black on
+   white, system font, no accent color. Write UI copy from the domain story's wording.
 5. **Wire the flow** — in each screen, make the flow-advancing action a real `<a href>` to the next
    activity's screen; add a back link to the previous screen and a `step N of M` indicator; link
    branches to their target screens; render any missing step as a disabled `TBD` link. Write a
    per-story flow index `{STORY}-index.html` that lists the activity sequence and links to step 1.
-6. **Annotate** — tag each screen with `STORY-` (when present) / `JNY-` / `JOB-` and the `CMP-` used.
+6. **Annotate** — tag each screen with `STORY-` (when present) / `JNY-` / `JOB-` and the `CMP-` used,
+   in the prototype strip outside the screen frame.
+6b. **Audit** — run the eight checks of `@rules/product/ui-restraint.md` §4 on every screen and fix
+   each failing row by removing the element or rewriting the string. Note in the exploration note
+   that the audit ran and what it removed.
 7. **Verify navigability** — confirm every screen is reachable by clicking from its flow index to the
    last activity, with no dead ends (gaps appear only as `TBD` links).
 8. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add one `SCR-` node per screen to `work/traceability.json` with
@@ -125,6 +136,7 @@ reachable by clicking through the story in order from its flow index.
 | Resource | Purpose |
 |----------|---------|
 | `@rules/product/ui-to-domain.md` | Solution exploration, screen derivation, lo-fi fidelity rule |
+| `@rules/product/ui-restraint.md` | The motivation test, the smells to keep out of a screen, and the per-screen audit (§4) |
 
 ## Related Skills
 

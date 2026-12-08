@@ -54,7 +54,16 @@ It is interoperable: convert to CSS variables, Tailwind, or native via Style Dic
 ```
 
 Emit a paired `tokens.css` (`:root { --color-primary: #2563eb; … }`) so mocks consume tokens via
-CSS variables.
+CSS variables. The values above illustrate the **format** only — a build never copies them.
+
+## Restraint (build mode)
+
+What the tokens and components are *allowed to be* is `@rules/product/ui-restraint.md` §3: neutrals
+plus one accent that traces to `POS-`, no gradient or ambient-motion token without a recorded
+reason, a typeface with a reason (a system stack is one), badge variants for non-default states
+only, one icon set and no emoji, and a `guidelines.md` that states in one sentence why this look
+fits this domain. Incorporate mode normalizes an imported system as it is and records what it
+observes; it does not restyle a brand.
 
 ## Separate management
 

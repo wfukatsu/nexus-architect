@@ -8,7 +8,9 @@ consolidates everything into one HTML deliverable that leads with the validation
 1. **Consistency** — missing/broken ID references, contradictions between documents, terminology
    drift (the same concept named differently); a Bounded Context Canvas with a missing part, or a
    `CTX-` redrawn on a rerun without a recorded decision. Cross-check `VIS-`/`NSM-`/`SCP-`/`FEAT-`/`ENT-`/
-   `CTX-`/`API-`/`NFR-` usage across files.
+   `CTX-`/`API-`/`NFR-` usage across files. When UI mocks exist, a screen failing a row of the
+   `@rules/product/ui-restraint.md` §4 audit (unmotivated decoration, leaked internals, performative
+   copy) is a finding here.
 2. **Traceability** — does `work/traceability.json` agree with the documents? Every node should
    have a valid Upstream chain to a `VIS-`/`NSM-` root; flag orphans (no upstream) and dangling
    references (upstream id that doesn't exist). A `Core` `CTX-` with no `VIS-` upstream, or one

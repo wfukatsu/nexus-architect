@@ -253,7 +253,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | skill authoring | docs/skill-authoring.md | Writing or changing a SKILL.md, its frontmatter, hooks or model tier — the measurements behind the rules |
 | contract suites | docs/test-suites.md | Changing anything a suite guards, or adding a suite |
 | product ↔ architect integration | docs/design.md | Touching the handoff (§1) or `adapt-change` (§7) |
-| product skill rules | rules/product/*.md (20 files) | Editing a `/product:*` skill, or `create-domain-story --mode=event-storming`; each SKILL.md names the one it needs — never load the set |
+| product skill rules | rules/product/*.md (21 files) | Editing a `/product:*` skill, or `create-domain-story --mode=event-storming`; each SKILL.md names the one it needs — never load the set |
 | infra skill rules | rules/infra/*.md (environments, multi-cloud) | Editing an `/infra:*` skill, or a question on the four environments or the portability boundary |
 | Open Questions protocol | rules/open-questions.md | Any point where a skill would write `TBD`; §9 for `--workshop` |
 | Learned rules | rules/learned-rules.md | A recurring review finding, or a design skill reading its accepted rules |

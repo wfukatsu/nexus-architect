@@ -50,6 +50,8 @@ inferred level and flag it `TBD` with an Open Question — do not silently inven
   union (`variant: 'primary' | 'secondary'`), each state → a boolean/enum (`disabled`, `loading`).
 - Components compose **upward only** (a molecule imports atoms; an organism imports molecules/atoms).
   No level imports a higher level. Keep components presentational; page-level state lives in pages.
+- **Port, do not embellish** (`@rules/product/ui-restraint.md` §3): no animation, gradient, badge,
+  icon or copy the `CMP-` entry or the mock screen lacks; the mock's trace strip is not rendered.
 - Identifiers (component names, props, files) are **English**; only user-facing copy and comments use
   `options.output_language`.
 
