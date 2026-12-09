@@ -7,6 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.73.0] - 2026-12-09
+
+Scalar product icons: a system configuration diagram that shows a Scalar product now draws it with
+the product's icon, in the style that sits beside the cloud's own icons. Diagrams stay Mermaid; the
+icon is an image node, and the renderers this toolkit owns embed it so a report still opens as one
+file on another machine (PR #233).
+
+### Added
+- **`templates/scalar-cloud-icons/`** — the Scalar cloud icon set, vendored unmodified: seven
+  components (ScalarDB Cluster, ScalarDB Saga, ScalarDB Analytics, ScalarDL Ledger, ScalarDL
+  Auditor, Scalar Envoy, Scalar Manager), each in four styles (AWS, Azure, Google Cloud, OCI) as
+  SVG and PNG, with a draw.io library and a standard diagram per cloud and the set's own
+  `ICON_GUIDELINES.md`.
+- **`rules/scalar-product-icons.md`** — when the rule applies (a `flowchart` of how the system is
+  deployed or runs; not sequence, ER, class or state diagrams, domain stories or context maps), the
+  product → icon table and what has no icon (ScalarDB Core embedded in an application, the Schema
+  Loader job, client SDKs, backend databases), one style per diagram chosen by the cloud it depicts
+  (`gcp` when there is no single cloud), the image-node syntax with a path relative to the report,
+  draw.io as an optional editable companion, and the grounding line: the icons and standard
+  diagrams are drawing material, never a source of product facts.
+- **`tools/lib/scalar_icons.py`** — `install <project> --style <aws|azure|gcp|oci> --for <report>`
+  copies the style's SVG files to `reports/assets/scalar-icons/<style>/` and prints one Mermaid
+  node per product with the path relative to that report (`--drawio` also copies the cloud's
+  library and standard diagram); `inline <file>` embeds local diagram images as data URIs for a
+  renderer that cannot resolve a relative path; `list` names the products and styles.
+- **`tools/lib/scalar_icons.test.py`** — the vendored set, the rule and the tool agree; install,
+  embedding, degradation and re-basing behave as documented.
+
+### Changed
+- **`tools/build-report.py`** — a Mermaid image node's local image is embedded as a data URI in
+  `full-report.html`, which stays self-contained; `full-report.md` keeps a path, re-based onto its
+  own directory. An image that cannot be read no longer fails the diagram: its node is drawn as a
+  plain labelled box and the path is reported on stderr.
+- **Docs site** (`tools/docs-site/sync_reports.py`) — embeds diagram images the same way, since a
+  page is served at a route of its own.
+- **`hooks/validate-mermaid.sh`** — rejects an image node whose path is absolute or does not
+  resolve from the document, because a missing image fails the whole diagram at render time.
+- **`/architect:design-infrastructure`, `/architect:design-microservices`,
+  `/architect:select-scalardb-edition`, `/product:design-architecture`, `/infra:design`** — cite the
+  rule where they draw a configuration diagram; `templates/infra/design-doc.md` says the same of
+  its per-layer diagrams. `rules/mermaid-best-practices.md` and `rules/output-conventions.md` point
+  to it for every other skill.
+- **`/architect:render-mermaid`** — embeds image nodes with `scalar_icons.py inline` before handing
+  a file to `mmdc`.
+- **`templates/output-structure.md`** — declares `reports/assets/scalar-icons/`.
+- **`AGENTS.md`** — the rule's row in the references table; a few neighbouring cells shortened to
+  stay under Codex's 32 KiB limit (32,760 bytes).
+
 ## [0.72.0] - 2026-12-08
 
 Motivated UI: the product pipeline's generated interfaces stop reading as machine-made. A generator
