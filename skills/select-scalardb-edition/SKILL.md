@@ -64,7 +64,8 @@ skill; the hooks are inert there.
 |------|---------|
 | `reports/03_design/scalardb-edition-selection.md` | Selection result and rationale — edition, version line, deployment mode, cluster topology, and any separately contracted Option add-ons |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/output-conventions.md. A cluster topology drawn as a
+diagram shows each Scalar product with its icon (@rules/scalar-product-icons.md).
 
 ## Related Skills
 

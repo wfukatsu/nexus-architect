@@ -95,6 +95,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import report_audience  # noqa: E402 — tools/lib, beside this script
+import scalar_icons  # noqa: E402
 import report_markdown  # noqa: E402
 
 try:
@@ -667,12 +668,27 @@ class ReportBuilder:
         body_protected = shift_headings(body_protected, delta=2)
         body_html = markdown.markdown(
             body_protected, extensions=MD_EXTENSIONS, output_format="html5")
-        body_html = substitute_fences(body_html, fences)
+        # A Mermaid image node (rules/scalar-product-icons.md) names its icon by a path
+        # relative to the document. The HTML report is one self-contained file, so the image
+        # is embedded there; the Markdown twin keeps a path, re-based onto its own directory.
+        doc_dir = os.path.dirname(path)
+        relpath = os.path.relpath(path, self.project_dir).replace(os.sep, "/")
+
+        def warn(src):
+            print("build-report: %s: diagram image not found, node drawn as a plain box: %s"
+                  % (relpath, src), file=sys.stderr)
+
+        def mermaid_only(transform):
+            return [(lang, transform(fence_body) if lang.strip().lower() == "mermaid"
+                     else fence_body) for lang, fence_body in fences]
+
+        body_html = substitute_fences(body_html, mermaid_only(
+            lambda b: scalar_icons.inline_images(b, doc_dir, warn)))
 
         stem = self.register_id(norm_stem(path))
-        relpath = os.path.relpath(path, self.project_dir).replace(os.sep, "/")
         self.md_articles[stem] = report_markdown.article(
-            stem, title, relpath, report_markdown.restore_fences(body_protected, fences))
+            stem, title, relpath, report_markdown.restore_fences(body_protected, mermaid_only(
+                lambda b: scalar_icons.rebase_images(b, doc_dir, self.output_dir))))
         mermaid_count = sum(1 for lang, _ in fences if lang.strip().lower() == "mermaid")
         self.mermaid_count += mermaid_count
         self.article_count += 1

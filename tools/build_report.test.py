@@ -762,6 +762,35 @@ try:
           named.returncode == 0 and os.path.exists(as_md)
           and os.path.exists(os.path.join(tmp, "named.html")), named.stderr.strip())
 
+    # ------------------------------------------------------------------ diagram images
+    print("A diagram's image nodes are embedded in the HTML and re-based in the Markdown")
+
+    icon_dir = os.path.join(tmp, "icons")
+    design = os.path.join(icon_dir, "reports", "03_design")
+    assets = os.path.join(icon_dir, "reports", "assets", "scalar-icons", "aws")
+    os.makedirs(assets)
+    write(os.path.join(assets, "ScalarDB_Cluster_AWS.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    icon_node = ('ScalarDBCluster@{ img: "%s", label: "ScalarDB Cluster", pos: "b", w: 56, h: 56, '
+                 'constraint: "on" }')
+    write(os.path.join(design, "target-architecture.md"), simple_doc(
+        "Target Architecture",
+        "```mermaid\nflowchart LR\n    App --> ScalarDBCluster\n    %s\n    %s\n```\n" % (
+            icon_node % "../assets/scalar-icons/aws/ScalarDB_Cluster_AWS.svg",
+            'Gone@{ img: "../assets/absent.svg", label: "ScalarDL Ledger" }')))
+    icon_out = os.path.join(icon_dir, "reports", "00_summary", "full-report.html")
+    proc = run(icon_dir)
+    icon_doc = html_mod.unescape(open(icon_out, encoding="utf-8").read()) if proc.returncode == 0 else ""
+    check("the icon is embedded as a data URI, so the HTML stays one self-contained file",
+          'ScalarDBCluster@{ img: "data:image/svg+xml;base64,' in icon_doc
+          and "scalar-icons/aws" not in icon_doc, proc.stderr.strip())
+    check("a missing image leaves a plain labelled node and is reported on stderr",
+          'Gone["ScalarDL Ledger"]' in icon_doc and "../assets/absent.svg" in proc.stderr,
+          proc.stderr.strip())
+    icon_md = open(icon_out[:-5] + ".md", encoding="utf-8").read() if proc.returncode == 0 else ""
+    check("the Markdown twin keeps a path, re-based onto its own directory",
+          icon_node % "../assets/scalar-icons/aws/ScalarDB_Cluster_AWS.svg" in icon_md
+          and "data:image" not in icon_md, icon_md[-400:])
+
     # ------------------------------------------------------------------ failure mode
     print("A directory that is not a project is refused, not half-rendered")
 

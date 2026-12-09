@@ -59,5 +59,7 @@ the technical list (`tools/lib/report_audience.py`), or any report at all when
 
 - Heading levels start at `##` (`#` is reserved for the title)
 - Place Mermaid diagrams at appropriate locations
+- A system configuration diagram that shows a Scalar product draws it with the product's icon
+  (@rules/scalar-product-icons.md); the icons it uses live under `reports/assets/scalar-icons/`
 - Tables use standard Markdown format
 - Code blocks must include language specification

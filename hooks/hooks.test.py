@@ -142,6 +142,19 @@ with tempfile.TemporaryDirectory() as tmp:
     r = cli_mode("validate-mermaid.sh", diagrams)
     check("the message prints the block text verbatim (no format-string expansion)",
           r.returncode == 1 and "foo 50% coverage\\c tail" in r.stderr and "Fix the mermaid syntax" in r.stderr, r.stderr)
+    icon = os.path.join(reports, "icon.svg")
+    with open(icon, "w", encoding="utf-8") as fh:
+        fh.write('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    node = 'flowchart LR\n  A@{ img: "%s", label: "ScalarDB Cluster (prod)", pos: "b" } --> B\n'
+    for src, want, what in (("icon.svg", 0, "an image node whose relative path resolves is valid"),
+                            ("https://example.com/icon.svg", 0, "a remote image is not checked"),
+                            ("absent/icon.svg", 1, "an image node whose file is missing is an error"),
+                            (icon, 1, "an absolute image path is an error")):
+        with open(diagrams, "w", encoding="utf-8") as fh:
+            fh.write("```mermaid\n" + node % src + "```\n")
+        r = cli_mode("validate-mermaid.sh", diagrams)
+        check(what, r.returncode == want and (want == 0 or src in r.stderr), r.stderr)
+    os.remove(icon)
     os.remove(diagrams)
     for name in ("valid.md", "no-eli5.md", "missing-keys.md"):
         os.remove(os.path.join(reports, name))

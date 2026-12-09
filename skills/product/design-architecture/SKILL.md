@@ -81,7 +81,8 @@ Produce two deliverables:
    `work/traceability.json`.
 2. **Synthesize diagrams** — build the runtime/container, critical-path, and deployment/scaling views.
    Apply `@rules/product/architecture-and-tech-fitness.md` (Part 1). Tag tiers; mark differentiators
-   and failure-mode defaults; record `TBD`s.
+   and failure-mode defaults; record `TBD`s. In the runtime and deployment views, a Scalar product
+   the architecture places is drawn with its icon (`@rules/scalar-product-icons.md`).
 3. **Assess technology fitness** — run the standing checklist (Kong, ScalarDB, ScalarDB Analytics,
    ScalarDB Saga, ScalarDL) against the artifacts; cite signals; decide Adopt/Conditional/Reject with rationale and
    architecture placement. Apply the rule (Part 2). Add project-relevant extras only when a signal

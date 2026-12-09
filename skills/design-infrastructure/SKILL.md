@@ -53,6 +53,10 @@ Output language and frontmatter: @rules/output-conventions.md.
 | `reports/08_infrastructure/infrastructure-architecture.md` | Overall infrastructure design |
 | `reports/08_infrastructure/deployment-guide.md` | Deployment procedures |
 
+A system configuration diagram that shows a Scalar product — ScalarDB Cluster, ScalarDB Saga,
+ScalarDB Analytics, ScalarDL Ledger / Auditor, Scalar Envoy, Scalar Manager — draws it with the
+product's icon, in the style of the cloud the diagram depicts: @rules/scalar-product-icons.md.
+
 ## Related Skills
 
 | Skill | Relationship |

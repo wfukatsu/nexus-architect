@@ -32,6 +32,13 @@ graph TD
 | Special characters | `(`, `)` inside labels | Wrap in quotes |
 | Empty block | `\`\`\`mermaid` immediately followed by `\`\`\`` | Add content |
 
+## Scalar Product Icons
+
+A `flowchart` of how the system is deployed or runs — infrastructure, deployment or cluster
+topology, runtime view — shows each Scalar product it contains with that product's icon, as an
+image node whose path is relative to the report. Products, styles per cloud and the install
+step: @rules/scalar-product-icons.md. Read it before drawing such a diagram.
+
 ## Complexity Guidelines
 
 - Maximum of 20 nodes per diagram

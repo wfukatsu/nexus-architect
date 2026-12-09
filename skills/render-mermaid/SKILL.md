@@ -27,6 +27,10 @@ Automatically fix any syntax errors found.
 ## Tools
 
 - Uses `mmdc` (mermaid-cli) if installed
+- `mmdc` cannot resolve an image node's path relative to the document (a Scalar product icon,
+  @rules/scalar-product-icons.md) and fails the diagram: when the source has `img:` nodes, embed
+  them first — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/scalar_icons.py" inline <file> -o <copy>` —
+  and render the copy
 - Falls back to syntax validation only if not installed
 
 ## Output

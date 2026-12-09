@@ -112,7 +112,8 @@ Either attach `templates/infra/env-matrix.md` as a separate document or expand i
 ### 4.7 Policy
 
 (Each section carries a diagram, the chosen technology, its version, and the bundle document
-that grounds it.)
+that grounds it. A Scalar product in a diagram is drawn with its icon, per
+`rules/scalar-product-icons.md`.)
 
 ## 5. Apply flow and promotion path
 

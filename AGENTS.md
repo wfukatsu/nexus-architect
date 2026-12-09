@@ -245,11 +245,11 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 
 | Resource | Location | When to read |
 |----------|----------|--------------|
-| product input requirements | docs/product-input-requirements.md | Inputs the user supplies before the product pipeline |
-| architect input requirements | docs/architect-input-requirements.md | Inputs the user supplies before the architect pipeline |
-| DDD technique coverage | docs/ddd-coverage.md | "Does the toolkit do <DDD technique>?", or adding/changing a DDD skill — update the row in the same commit |
-| report documentation site | docs/docs-site.md | Serving a project's `reports/` as a local site (`tools/docs-site.sh`) |
-| multi-cloud infrastructure guide | docs/infrastructure.md | Using `/infra:*` — setup, the four premises, the boundary with architect |
+| product input requirements | docs/product-input-requirements.md | Before the product pipeline |
+| architect input requirements | docs/architect-input-requirements.md | Before the architect pipeline |
+| DDD technique coverage | docs/ddd-coverage.md | "Does the toolkit do <DDD technique>?", or changing a DDD skill; update its row in the same commit |
+| report documentation site | docs/docs-site.md | Serving `reports/` as a local site (`tools/docs-site.sh`) |
+| multi-cloud infrastructure guide | docs/infrastructure.md | `/infra:*` — setup, the four premises, the boundary with architect |
 | skill authoring | docs/skill-authoring.md | Writing or changing a SKILL.md, its frontmatter, hooks or model tier — the measurements behind the rules |
 | contract suites | docs/test-suites.md | Changing anything a suite guards, or adding a suite |
 | product ↔ architect integration | docs/design.md | Touching the handoff (§1) or `adapt-change` (§7) |
@@ -257,7 +257,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | infra skill rules | rules/infra/*.md (environments, multi-cloud) | Editing an `/infra:*` skill, or a question on the four environments or the portability boundary |
 | Open Questions protocol | rules/open-questions.md | Any point where a skill would write `TBD`; §9 for `--workshop` |
 | Learned rules | rules/learned-rules.md | A recurring review finding, or a design skill reading its accepted rules |
-| Decision roles | docs/decision-roles.md | Setting an Open Question's `Role`, an ADR's `deciders` / `approved_by`, or asking who approves a gate |
+| Decision roles | docs/decision-roles.md | Setting an Open Question's `Role`, an ADR's `deciders` / `approved_by`, or who approves a gate |
 | Output conventions | rules/output-conventions.md | Writing or changing what a skill emits under `reports/` |
 | ELI5 summary | rules/eli5-summary.md | Writing a report for engineers — the plain-language section it opens with, and `options.eli5` |
 | Token pricing & usage | rules/token-pricing.md | Estimating run cost, or reading `work/token-usage.json` |
@@ -285,7 +285,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | ScalarDB config validation | rules/scalardb-config-validation.md | Configuration correctness |
 | ScalarDB schema design | rules/scalardb-schema-design.md | Schema and key design |
 | ScalarDB Java best practices | rules/scalardb-java-best-practices.md | Java coding standards |
-| ScalarDB coding patterns | rules/scalardb-coding-patterns.md | Code generation, design-scalardb, generate-scalardb-code |
+| ScalarDB coding patterns | rules/scalardb-coding-patterns.md | ScalarDB design and code generation |
 | ScalarDB edition profiles | rules/scalardb-edition-profiles.md | Edition selection |
 | Evaluation frameworks | rules/evaluation-frameworks.md | MMI/DDD scoring |
 | Aggregate design | rules/aggregate-design.md | Modeling, reviewing or generating the tactical model inside a bounded context |
@@ -294,6 +294,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | UX evaluation | rules/ux-evaluation.md | `evaluate-ux`, and merging its score |
 | State transition modeling | rules/state-modeling.md | An object with a lifecycle — states, events, the state × event matrix |
 | Mermaid best practices | rules/mermaid-best-practices.md | Creating diagrams |
+| Scalar product icons | rules/scalar-product-icons.md | A system diagram with a Scalar product |
 | Spring Boot integration | rules/spring-boot-integration.md | Java code generation |
 | Output structure contract | templates/output-structure.md | File dependencies |
 | Dependency manifests | skills/common/skill-dependencies.yaml, skills/product/common/skill-dependencies.yaml | Phase order, declared outputs, `model`, `id_prefix`, `conditions` — the source, not prose |
