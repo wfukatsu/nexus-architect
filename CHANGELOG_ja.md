@@ -7,6 +7,54 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.73.0] - 2026-12-09
+
+Scalar 製品アイコン：システム構成図に Scalar 製品が含まれる場合、その製品を専用アイコンで描きます。
+スタイルは図が描くクラウドの公式アイコンに並べられるものを使います。図は従来どおり Mermaid で、
+アイコンは画像ノードとして置きます。このツールキットが持つレンダラーは画像を埋め込むので、
+レポートは別のマシンでも 1 ファイルで開けます（PR #233）。
+
+### 追加
+- **`templates/scalar-cloud-icons/`** — Scalar クラウドアイコン一式を無改変で同梱。7 コンポーネント
+  （ScalarDB Cluster、ScalarDB Saga、ScalarDB Analytics、ScalarDL Ledger、ScalarDL Auditor、
+  Scalar Envoy、Scalar Manager）を 4 スタイル（AWS、Azure、Google Cloud、OCI）の SVG と PNG で
+  収録し、クラウドごとの draw.io ライブラリと標準構成図、アイコン集自身の `ICON_GUIDELINES.md` を
+  含みます。
+- **`rules/scalar-product-icons.md`** — 適用範囲（システムのデプロイ構成や実行時構成を描く
+  `flowchart`。シーケンス図・ER 図・クラス図・状態遷移図・ドメインストーリー・コンテキストマップは
+  対象外）、製品とアイコンの対応表とアイコンのないもの（アプリに組み込む ScalarDB Core、
+  Schema Loader のジョブ、クライアント SDK、バックエンド DB）、図が描くクラウドで決める 1 図 1
+  スタイル（単一のクラウドがなければ `gcp`）、レポートからの相対パスで書く画像ノードの構文、
+  編集可能な追加成果物としての draw.io、そして根拠の扱い（アイコンと標準構成図は作図の素材であり、
+  製品の事実の出典にはしない）を定めます。
+- **`tools/lib/scalar_icons.py`** — `install <project> --style <aws|azure|gcp|oci> --for <report>` は
+  そのスタイルの SVG を `reports/assets/scalar-icons/<style>/` にコピーし、製品ごとの Mermaid
+  ノードを、指定したレポートからの相対パスで出力します（`--drawio` でクラウドのライブラリと
+  標準構成図もコピー）。`inline <file>` は相対パスを解決できないレンダラー向けに、図のローカル画像を
+  data URI として埋め込みます。`list` は製品とスタイルを一覧します。
+- **`tools/lib/scalar_icons.test.py`** — 同梱したアイコン集・ルール・ツールが一致していること、
+  インストール・埋め込み・縮退・パスの付け替えが文書どおりに動くことを検査します。
+
+### 変更
+- **`tools/build-report.py`** — Mermaid の画像ノードが指すローカル画像を `full-report.html` に
+  data URI として埋め込み、HTML は 1 ファイルで完結したままです。`full-report.md` は自身の
+  ディレクトリ基準に付け替えたパスを保ちます。読めない画像があっても図全体は失敗しなくなり、
+  そのノードをラベルだけの箱として描き、パスを stderr に報告します。
+- **ドキュメントサイト**（`tools/docs-site/sync_reports.py`）— ページは独自のルートで配信される
+  ため、図の画像を同じ方法で埋め込みます。
+- **`hooks/validate-mermaid.sh`** — 画像ノードのパスが絶対パスの場合、または文書から解決できない
+  場合はエラーにします。画像が欠けると描画時に図全体が失敗するためです。
+- **`/architect:design-infrastructure`、`/architect:design-microservices`、
+  `/architect:select-scalardb-edition`、`/product:design-architecture`、`/infra:design`** — 構成図を
+  描く箇所でこのルールを参照します。`templates/infra/design-doc.md` も各レイヤーの図について
+  同じことを述べます。それ以外のスキルは `rules/mermaid-best-practices.md` と
+  `rules/output-conventions.md` から辿ります。
+- **`/architect:render-mermaid`** — ファイルを `mmdc` に渡す前に、`scalar_icons.py inline` で
+  画像ノードを埋め込みます。
+- **`templates/output-structure.md`** — `reports/assets/scalar-icons/` を宣言しました。
+- **`AGENTS.md`** — 参照表にこのルールの行を追加。Codex の 32 KiB 上限に収めるため、近くのセルを
+  数か所短くしました（32,760 バイト）。
+
 ## [0.72.0] - 2026-12-08
 
 動機のある UI：product パイプラインが生成する画面から「AI が作った」と分かる癖を取り除きます。
