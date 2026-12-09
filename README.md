@@ -357,6 +357,14 @@ Mermaid inlined, plus `full-report.md` beside it — the same report as Markdown
 an editor or a diff — and that is what `/architect:report` and `/product:report` run, so the
 report is generated rather than re-authored per run.
 
+A system configuration diagram that shows a Scalar product — ScalarDB Cluster, ScalarDB Saga,
+ScalarDB Analytics, ScalarDL Ledger / Auditor, Scalar Envoy, Scalar Manager — draws it with the
+product's icon, in the style that sits beside the cloud's own icons (AWS, Azure, Google Cloud,
+OCI). The set is vendored at `templates/scalar-cloud-icons/` with its draw.io libraries and
+standard diagrams; `tools/lib/scalar_icons.py install` copies a style into the project, and the
+HTML report and the docs site embed the images
+([`rules/scalar-product-icons.md`](rules/scalar-product-icons.md)).
+
 **C. Frontend** — `/product:generate-frontend` (offered by `/product:start` after the UI mocks) emits
 a runnable React + Storybook scaffold under `generated/frontend/`.
 

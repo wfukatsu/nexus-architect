@@ -35,6 +35,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "lib"))
+import scalar_icons  # noqa: E402 — tools/lib
+
 DOCS = HERE / "docs"
 PUBLIC = HERE / "public"
 SPECS = HERE / "specs"
@@ -285,6 +288,12 @@ def convert_markdown(reports: Path, rel: Path, known: dict[str, str],
         desc_bits.insert(0, scalar(fm, "id"))
     description = " · ".join(desc_bits) or rel.as_posix()
     rewrite = LinkRewriter(reports, rel, known)
+    # A page is served at a route of its own, so a diagram image named by a path relative to
+    # the report (rules/scalar-product-icons.md) is embedded rather than re-based.
+    body = scalar_icons.inline_markdown(
+        body, str((reports / rel).parent),
+        lambda src: print(f"sync_reports: {rel.as_posix()}: diagram image not found, "
+                          f"node drawn as a plain box: {src}", file=sys.stderr))
     body = provenance_block(fm, rewrite) + convert_body(body, rewrite)
     write_page(docs_path_for(rel), title, description, body, nexus_fm=fm, order=order)
 

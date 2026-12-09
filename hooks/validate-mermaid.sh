@@ -64,6 +64,17 @@ validate_file() {
     [ "$OPEN_BRACES" -ne "$CLOSE_BRACES" ] && \
       ERRORS="${ERRORS}Block $BLOCK_NUM: Unbalanced braces ($OPEN_BRACES open, $CLOSE_BRACES close)"$'\n'
 
+    # An image node (`Id@{ img: "…" }`) whose file is missing fails the whole diagram at
+    # render time, so a path relative to the document must resolve.
+    while IFS= read -r SRC; do
+      case "$SRC" in ""|http://*|https://*|data:*) continue ;; esac
+      case "$SRC" in
+        /*|file://*) ERRORS="${ERRORS}Block $BLOCK_NUM: Image path is not relative to the document: $SRC"$'\n' ;;
+        *) [ -f "$(dirname "$FILE_PATH")/$SRC" ] || \
+             ERRORS="${ERRORS}Block $BLOCK_NUM: Image not found: $SRC (relative to $(dirname "$FILE_PATH")); for a Scalar product icon run tools/lib/scalar_icons.py install"$'\n' ;;
+      esac
+    done < <(printf '%s\n' "$block" | grep -oE 'img:[[:space:]]*"[^"]*"' | sed -E 's/^img:[[:space:]]*"//; s/"$//')
+
   done < <(awk '/^```mermaid$/{found=1; block=""; next} /^```$/{if(found){printf "%s\001", block; found=0} next} found{block=block (block?"\n":"") $0}' "$FILE_PATH")
 
   if [ -n "$ERRORS" ]; then

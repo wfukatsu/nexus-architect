@@ -77,6 +77,10 @@ target architecture — whichever runs second completes the catalog.
 | `reports/03_design/domain-event-catalog.json` / `.md` | Updated in place — consumer side of every published event (only when the catalog exists) |
 | `reports/03_design/adr/adr-NNN-<slug>.md`, `adr/index.md` | This skill's Architecture Decision Records, appended to the log `redesign` opened (or opening it when this is the first skill to write one) |
 
+A system configuration diagram that shows a Scalar product — ScalarDB Cluster, ScalarDB Saga,
+ScalarDB Analytics, ScalarDL Ledger / Auditor, Scalar Envoy, Scalar Manager — draws it with the
+product's icon, in the style of the cloud the diagram depicts: @rules/scalar-product-icons.md.
+
 ## Completion Criteria
 
 1. `target-architecture.md` and `transformation-plan.md` written, every cross-service transaction

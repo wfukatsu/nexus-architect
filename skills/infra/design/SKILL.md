@@ -120,6 +120,10 @@ every layer what stays identical across environments and what may differ**
 | L4 delivery | The GitOps boundary, CI stages, environment protection, image identity | `delivery/*.md` |
 | Cross-cutting | Secrets, observability, policy | `secrets/*.md`, `operations/*.md`, `security/*.md` |
 
+A layer's diagram that shows a Scalar product (ScalarDB Cluster, ScalarDL Ledger / Auditor, Scalar
+Envoy, …) draws it with the product's icon in the style of the cloud the diagram depicts — one
+diagram per cloud rather than one mixing styles (@rules/scalar-product-icons.md).
+
 Any version named here is **looked up, not recalled**, and must be stable and non-EOL
 (@rules/dependency-versions.md). State the version *and* its support horizon so
 `/infra:implement` pins the same set.

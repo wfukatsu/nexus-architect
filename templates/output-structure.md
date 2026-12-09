@@ -81,6 +81,9 @@ reports/
 │   ├── adr/adr-{NNN}-{slug}.md    # /infra:design
 │   └── reviews/                   # /infra:review
 │       └── review-{target}-r{n}.md
+├── assets/scalar-icons/           # Scalar product icons a diagram references (tools/lib/scalar_icons.py install)
+│   ├── {aws|azure|gcp|oci}/       # one directory per style in use: {IconId}_{STYLE}.svg
+│   └── drawio/                    # optional (--drawio): Scalar_{Cloud}_library.xml, Scalar_on_{Cloud}.drawio
 ├── explanations/                  # explain --save (optional; never read by another skill)
 │   └── {target}-{focus}.md
 └── review/                        # review-* agents
