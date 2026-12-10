@@ -106,6 +106,9 @@ def main():
           and relative["within_25pct"] == 0.8
           and result["hours_per_point"]["elapsed"]["median"] == 4.0, (relative,
                                                                       result["hours_per_point"]))
+    check("history hours come from recorded time only, per stratum",
+          result["history_hours"] == {"docs/M": {"n": 5, "median_hours": 13.0, "p25": 13.0,
+                                                 "p75": 13.0}}, result["history_hours"])
     check("a cell under min-n is not a number",
           V.analyze(dataset(), 7)["ai_effect"]["measured"] is False
           and result["by_member"]["dan"]["speed"]["measured"] is True
