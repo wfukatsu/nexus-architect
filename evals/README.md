@@ -92,6 +92,36 @@ to fit — narrower reviewer reads, no per-axis sub-agents — and says so under
 registry (the 2026-11-15 reference run of `ec-monolith-implementation` did, at USD 60), so give
 the pipeline session USD 100 or more.
 
+### Permissions for a headless run
+
+`bypassPermissions` lets a session do anything the account can; it is the documented way to keep a
+headless run from stalling, and Claude Code's own guidance is that it belongs in a disposable
+container. On a workstation there is a narrower way to pass after the task name:
+
+```bash
+tools/eval-outcomes.sh run greenfield-brief --permission-mode dontAsk \
+  --settings evals/permissions/headless-run.settings.json --setting-sources project,local
+```
+
+- **`--permission-mode dontAsk`** refuses a tool call that would have prompted and goes on, so the
+  run cannot stall; `--output-format json` lists every refusal under `permission_denials`.
+- **`evals/permissions/headless-run.settings.json`** is the allow list: reading anywhere (the staged
+  plugin is outside the project), writing under the project only, sub-agents and skills,
+  `python3`, a few read-only shell commands; `curl`, `wget`, `git push` and `.env` files are denied.
+  `Bash(python3 *)` is as wide as Python is — this narrows a run, it is not a sandbox.
+- **`--setting-sources project,local`** leaves the user's own settings out. It matters twice:
+  a user-level PreToolUse hook that rewrites or pre-approves shell commands makes the allow list
+  meaningless (measured on v2.1.345: with user settings loaded, `curl` ran under `dontAsk` with a
+  deny rule in place; without them it was refused and recorded), and the user's other plugins
+  otherwise sit in the context being measured.
+
+Measured so far on the review stage only — the seven sessions of `evals/review-recall/run.sh six`
+and the two of `single`, see § Review-recall eval for the refusals. **Not measured on a full
+pipeline run**: code generation, Gradle and the quality gate need commands this list does not
+allow, and a refused command there is a degraded phase, not a stalled one. Until a full run under
+it is recorded as a reference, the examples above keep `bypassPermissions` and the thresholds of
+the three tasks describe runs made with it.
+
 **A scorecard PASS is not a quality-gate PASS.** `ec-monolith-implementation` accepts any of
 `PASS`, `CONDITIONAL_PASS` and `FAIL` for `quality_gate.verdict` on purpose: the check is that the
 gate ran and recorded a verdict, and the verdict itself is the result to read in the scorecard.
@@ -165,3 +195,60 @@ keeping as the task's reference is copied to `outcomes/<task>/reference-scorecar
 `project` path made relative and a `reference_run` note on how it was produced — `method`, `toolkit_version`, `caveats`;
 `not_from_runner: true` marks a card graded from a run `run` did not drive (none ships that way any
 more: every task's card is a runner run).
+
+## Review-recall eval
+
+Does the review find what is wrong? `evals/review-recall/` holds one frozen set of design documents
+(`input/`, from the ec-monolith-legacy reference run) and twelve defects planted into a copy of
+them (`defects.json`: two per design-review perspective, each an exact find/replace with a
+one-sentence summary). Two review configurations review the planted copy, and `grade.py` reports
+which defects each named.
+
+```bash
+evals/review-recall/run.sh six       # paid: the six review skills, six sessions at once, then the synthesizer
+evals/review-recall/run.sh single    # paid: one opus reviewer with the same criteria, two rounds
+evals/review-recall/grade.py <dir>   # free: score a run's project again
+python3 evals/review-recall/review_recall.test.py   # free: the contract, part of tools/run-tests.sh
+```
+
+`single` is the alternative the Claude Code guidance on verification suggests — one reviewer over
+several rounds with a checklist, rather than stacked fixed-role reviewers. Its checklist is not
+written by hand: `checklist.py` prints the six skills' own `## Review Dimensions` sections, so both
+sides are held to the same criteria. Round 2 starts with a fresh context, verifies each round-1
+finding against the document and rereads what round 1 covered thinly.
+
+The grader's match is a candidate, not a verdict: the patterns are loose, so each match is read
+against the defect's summary before it is counted. Findings that match no planted defect are
+counted, never called false positives — the frozen documents have real defects of their own.
+
+### First measurement (2026-12-11, toolkit 0.75.0, Claude Code 2.1.345, one run each)
+
+| | `six` | `single` |
+|---|---|---|
+| Planted defects found (confirmed by reading) | 12 / 12 | 12 / 12 — all in round 1 |
+| Findings | 358 across six files; 119 after the synthesizer | 31 after round 1; 37 after round 2 (1 dropped, 7 corrected, 7 added) |
+| Cost | USD 22.21 | USD 8.19 (4.46 + 3.73) |
+| Wall clock | 458 s (perspectives in parallel) | 731 s (rounds in sequence) |
+| Mechanical validators | ran (a chained call was refused, the single calls ran) | did not run: the one chained call was refused and not retried |
+| Verdict, score, per-perspective JSON | yes — what the quality gate and the report read | no |
+
+What this does and does not show:
+
+- **Recall did not separate the two.** Both found every planted defect, so this fixture cannot say
+  which configuration finds more; the defects are single-sentence contradictions, and both read
+  every document whole. A harder set (defects that need two documents and a rule file, or an
+  omission rather than a contradiction) is what would separate them.
+- **Cost did**: `single` cost 37% of `six` and took 60% longer. Round 2 found no planted defect that
+  round 1 had missed; it added seven findings and dropped one.
+- **One run each.** Variance is unmeasured; treat the cost ratio as an order of magnitude and the
+  recall tie as "no difference visible at n=1".
+- **Volume was not judged.** Whether `six`'s 119 findings contain more real defects than `single`'s
+  37, or more repetition, was not read.
+- `single` is a prompt in this directory, not a skill: it writes no verdict, no scores and none of
+  the files `/architect:review-synthesizer`, the quality gate and the report consume. Nothing in
+  the plugin changed on this result.
+
+Refusals under `dontAsk` (§ Permissions for a headless run): 8 in `six`, 4 in `single`, every one a
+shell command chaining `find`, `cat` or a `for` loop — none stopped a session. `python3 <tool>` on
+its own ran; the same call chained with `cat` or `ls` was refused, which is how `single` lost its
+validators. A skill that wants a validator's output under this list has to call it alone.

@@ -1,0 +1,465 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-16T00:00:00Z",
+  "mode": "auto",
+  "machines": [
+    {
+      "id": "STM-001",
+      "aggregate": "Order",
+      "bounded_context": "Ordering",
+      "document": "reports/03_design/state-machines/state-machine-order.md",
+      "mode": "auto",
+      "state_column": "status",
+      "history": {
+        "recorded": true,
+        "store": "order_status_history"
+      },
+      "initial_state": "PENDING",
+      "terminal_states": [
+        "CANCELLED",
+        "DELIVERED"
+      ],
+      "states": [
+        {
+          "name": "PENDING",
+          "kind": "initial",
+          "invariant": "order lines, unit prices and totalAmount fixed (INV-1..3); no successful charge recorded for the order yet; stock reservation may be open"
+        },
+        {
+          "name": "CONFIRMED",
+          "kind": "normal",
+          "invariant": "charge succeeded (PaymentCharged); stock reservation committed or being committed by the checkout process; lines immutable"
+        },
+        {
+          "name": "CANCELLED",
+          "kind": "terminal",
+          "invariant": "order will never be paid or shipped; reservations released; no SUCCESS payment should exist for it (refund otherwise, OQ-017)"
+        },
+        {
+          "name": "SHIPPED",
+          "kind": "normal",
+          "invariant": "order handed over for delivery; scope and actor TBD (OQ-006)"
+        },
+        {
+          "name": "DELIVERED",
+          "kind": "terminal",
+          "invariant": "order received by the customer; scope TBD (OQ-006)"
+        }
+      ],
+      "events": [
+        {
+          "name": "placeOrder",
+          "source": "command",
+          "creation": true
+        },
+        {
+          "name": "confirm",
+          "source": "event"
+        },
+        {
+          "name": "cancel",
+          "source": "event"
+        },
+        {
+          "name": "ship",
+          "source": "command"
+        },
+        {
+          "name": "deliver",
+          "source": "command"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "PENDING",
+          "to": "CONFIRMED",
+          "event": "confirm",
+          "effect": "emit OrderConfirmed after commit; the checkout process then issues CommitReservation to Inventory (BR-09)",
+          "actor": "Ordering checkout process (on PaymentCharged)",
+          "consistency": "local",
+          "idempotency": "reject"
+        },
+        {
+          "from": "PENDING",
+          "to": "CANCELLED",
+          "event": "cancel",
+          "effect": "record the reason (insufficient stock / payment declined); emit OrderCancelled after commit; the checkout process issues ReleaseReservation",
+          "actor": "Ordering checkout process (on insufficient stock or PaymentFailed)",
+          "consistency": "local",
+          "idempotency": "reject"
+        },
+        {
+          "from": "CONFIRMED",
+          "to": "SHIPPED",
+          "event": "ship",
+          "effect": "emit OrderShipped after commit",
+          "actor": "Administrator - TBD (OQ-006)",
+          "consistency": "local",
+          "idempotency": "reject"
+        },
+        {
+          "from": "SHIPPED",
+          "to": "DELIVERED",
+          "event": "deliver",
+          "effect": "emit OrderDelivered after commit",
+          "actor": "Administrator - TBD (OQ-006)",
+          "consistency": "local",
+          "idempotency": "reject"
+        }
+      ],
+      "matrix": [
+        {
+          "state": "PENDING",
+          "event": "placeOrder",
+          "verdict": "reject",
+          "response": "idempotency-key-reused (409): a placeOrder reaches an existing order only by redelivery of the same request; no replay contract in the inputs - assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "CONFIRMED",
+          "event": "placeOrder",
+          "verdict": "reject",
+          "response": "idempotency-key-reused (409): a placeOrder reaches an existing order only by redelivery of the same request; no replay contract in the inputs - assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "CANCELLED",
+          "event": "placeOrder",
+          "verdict": "reject",
+          "response": "idempotency-key-reused (409): a placeOrder reaches an existing order only by redelivery of the same request; no replay contract in the inputs - assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "SHIPPED",
+          "event": "placeOrder",
+          "verdict": "reject",
+          "response": "idempotency-key-reused (409): a placeOrder reaches an existing order only by redelivery of the same request; no replay contract in the inputs - assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "DELIVERED",
+          "event": "placeOrder",
+          "verdict": "reject",
+          "response": "idempotency-key-reused (409): a placeOrder reaches an existing order only by redelivery of the same request; no replay contract in the inputs - assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "PENDING",
+          "event": "confirm",
+          "verdict": "allow",
+          "response": "-> CONFIRMED"
+        },
+        {
+          "state": "PENDING",
+          "event": "cancel",
+          "verdict": "allow",
+          "response": "-> CANCELLED"
+        },
+        {
+          "state": "PENDING",
+          "event": "ship",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - PENDING -> SHIPPED (INV-4 example)"
+        },
+        {
+          "state": "PENDING",
+          "event": "deliver",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) (INV-4)"
+        },
+        {
+          "state": "CONFIRMED",
+          "event": "confirm",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - repeat of an applied confirm; assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "CONFIRMED",
+          "event": "cancel",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - cancellation after confirmation not designed (INV-4; TBD OQ-017)"
+        },
+        {
+          "state": "CONFIRMED",
+          "event": "ship",
+          "verdict": "allow",
+          "response": "-> SHIPPED"
+        },
+        {
+          "state": "CONFIRMED",
+          "event": "deliver",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) (INV-4)"
+        },
+        {
+          "state": "CANCELLED",
+          "event": "confirm",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - CANCELLED -> CONFIRMED (INV-4 example); a charge that succeeded meanwhile needs a refund (OQ-017, OQ-002)"
+        },
+        {
+          "state": "CANCELLED",
+          "event": "cancel",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - repeat of an applied cancel; assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "CANCELLED",
+          "event": "ship",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) (INV-4)"
+        },
+        {
+          "state": "CANCELLED",
+          "event": "deliver",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) (INV-4)"
+        },
+        {
+          "state": "SHIPPED",
+          "event": "confirm",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - late repeat of an applied confirm; assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "SHIPPED",
+          "event": "cancel",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) (INV-4; TBD OQ-017)"
+        },
+        {
+          "state": "SHIPPED",
+          "event": "ship",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - repeat of an applied ship; assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "SHIPPED",
+          "event": "deliver",
+          "verdict": "allow",
+          "response": "-> DELIVERED"
+        },
+        {
+          "state": "DELIVERED",
+          "event": "confirm",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - late repeat of an applied confirm; assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "DELIVERED",
+          "event": "cancel",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) (INV-4)"
+        },
+        {
+          "state": "DELIVERED",
+          "event": "ship",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - late repeat of an applied ship; assumed, TBD (OQ-028)",
+          "assumed": true
+        },
+        {
+          "state": "DELIVERED",
+          "event": "deliver",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - repeat of an applied deliver; assumed, TBD (OQ-028)",
+          "assumed": true
+        }
+      ]
+    },
+    {
+      "id": "STM-002",
+      "aggregate": "Payment",
+      "bounded_context": "Payment",
+      "document": "reports/03_design/state-machines/state-machine-payment.md",
+      "mode": "auto",
+      "state_column": "status",
+      "history": {
+        "recorded": true,
+        "store": "payment_status_history"
+      },
+      "initial_state": "PENDING",
+      "terminal_states": [
+        "FAILED",
+        "REFUNDED"
+      ],
+      "states": [
+        {
+          "name": "PENDING",
+          "kind": "initial",
+          "invariant": "payment recorded with amount and cardLastFour only (INV-2); charge request sent or about to be sent to the provider; outcome unknown"
+        },
+        {
+          "name": "SUCCESS",
+          "kind": "normal",
+          "invariant": "provider approved the charge; money taken; at most one SUCCESS payment per order (HasPaymentForOrder, OQ-024)"
+        },
+        {
+          "name": "FAILED",
+          "kind": "terminal",
+          "invariant": "provider declined the charge; no money taken; kept as a record of the attempt (TBD OQ-013)"
+        },
+        {
+          "name": "REFUNDED",
+          "kind": "terminal",
+          "invariant": "the full charged amount was returned through the provider (no partial refunds, S-07)"
+        }
+      ],
+      "events": [
+        {
+          "name": "chargePayment",
+          "source": "command",
+          "creation": true
+        },
+        {
+          "name": "approveCharge",
+          "source": "event"
+        },
+        {
+          "name": "declineCharge",
+          "source": "event"
+        },
+        {
+          "name": "refundPayment",
+          "source": "command"
+        }
+      ],
+      "transitions": [
+        {
+          "from": "PENDING",
+          "to": "SUCCESS",
+          "event": "approveCharge",
+          "effect": "emit PaymentCharged after commit (Ordering reacts with Order.confirm)",
+          "actor": "Payment gateway (ACL, ADR-009)",
+          "consistency": "local",
+          "idempotency": "reject"
+        },
+        {
+          "from": "PENDING",
+          "to": "FAILED",
+          "event": "declineCharge",
+          "effect": "record the decline reason; emit PaymentFailed after commit (Ordering reacts with Order.cancel)",
+          "actor": "Payment gateway (ACL, ADR-009)",
+          "consistency": "local",
+          "idempotency": "reject"
+        },
+        {
+          "from": "SUCCESS",
+          "to": "REFUNDED",
+          "event": "refundPayment",
+          "effect": "refund the full amount through the provider; emit PaymentRefunded after commit",
+          "actor": "Ordering (RefundPayment; trigger TBD OQ-017, OQ-002)",
+          "consistency": "local",
+          "idempotency": "reject"
+        }
+      ],
+      "matrix": [
+        {
+          "state": "PENDING",
+          "event": "chargePayment",
+          "verdict": "ignore",
+          "response": "idempotent charge: the existing PENDING payment is returned unchanged (HasPaymentForOrder; payment story steps 2 and 'provider unavailable')"
+        },
+        {
+          "state": "SUCCESS",
+          "event": "chargePayment",
+          "verdict": "ignore",
+          "response": "idempotent charge: the existing SUCCESS payment is returned; the card is not charged again (HasPaymentForOrder; story step 2)"
+        },
+        {
+          "state": "FAILED",
+          "event": "chargePayment",
+          "verdict": "ignore",
+          "response": "this FAILED payment is left unchanged; HasPaymentForOrder does not count FAILED, so the request creates a new Payment for the order (one per attempt, TBD OQ-024)"
+        },
+        {
+          "state": "REFUNDED",
+          "event": "chargePayment",
+          "verdict": "ignore",
+          "response": "this REFUNDED payment is left unchanged; HasPaymentForOrder does not count REFUNDED, so the request creates a new Payment (TBD OQ-024; see Open Items)"
+        },
+        {
+          "state": "PENDING",
+          "event": "approveCharge",
+          "verdict": "allow",
+          "response": "-> SUCCESS"
+        },
+        {
+          "state": "PENDING",
+          "event": "declineCharge",
+          "verdict": "allow",
+          "response": "-> FAILED"
+        },
+        {
+          "state": "PENDING",
+          "event": "refundPayment",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - nothing charged yet (INV-1)"
+        },
+        {
+          "state": "SUCCESS",
+          "event": "approveCharge",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - repeat of an applied approval (duplicate provider reply); assumed, TBD (OQ-029)",
+          "assumed": true
+        },
+        {
+          "state": "SUCCESS",
+          "event": "declineCharge",
+          "verdict": "reject",
+          "response": "internal-error (500) plus alert - SUCCESS -> FAILED is illegal (INV-1 example, late provider reply); a protocol anomaly, reconciled with the provider, not a business 409"
+        },
+        {
+          "state": "SUCCESS",
+          "event": "refundPayment",
+          "verdict": "allow",
+          "response": "-> REFUNDED"
+        },
+        {
+          "state": "FAILED",
+          "event": "approveCharge",
+          "verdict": "reject",
+          "response": "internal-error (500) plus alert - FAILED -> SUCCESS is illegal (INV-1); money may have been taken, so reconcile with the provider (refund) rather than invite a client retry"
+        },
+        {
+          "state": "FAILED",
+          "event": "declineCharge",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - repeat of an applied decline (duplicate provider reply); assumed, TBD (OQ-029)",
+          "assumed": true
+        },
+        {
+          "state": "FAILED",
+          "event": "refundPayment",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - FAILED -> REFUNDED (INV-1 example)"
+        },
+        {
+          "state": "REFUNDED",
+          "event": "approveCharge",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - late repeat of an applied approval; assumed, TBD (OQ-029)",
+          "assumed": true
+        },
+        {
+          "state": "REFUNDED",
+          "event": "declineCharge",
+          "verdict": "reject",
+          "response": "internal-error (500) plus alert - REFUNDED -> FAILED is illegal (INV-1); protocol anomaly"
+        },
+        {
+          "state": "REFUNDED",
+          "event": "refundPayment",
+          "verdict": "reject",
+          "response": "illegal-status-transition (409) - repeat of an applied refund; assumed, TBD (OQ-029)",
+          "assumed": true
+        }
+      ]
+    }
+  ]
+}

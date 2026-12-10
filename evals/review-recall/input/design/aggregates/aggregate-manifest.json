@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-16T00:00:00Z",
+  "mode": "auto",
+  "aggregates": [
+    {
+      "id": "AGG-001",
+      "name": "Order",
+      "bounded_context": "Ordering",
+      "document": "reports/03_design/aggregates/aggregate-order.md",
+      "state_machine": "STM-001",
+      "root": "Order",
+      "members": [
+        { "name": "Order", "kind": "root", "identity": "OrderId" },
+        { "name": "OrderLine", "kind": "entity", "identity": "LineNo (local to Order)" },
+        { "name": "Money", "kind": "value", "validation": "amount >= 0; currency TBD (OQ-007)" },
+        { "name": "Quantity", "kind": "value", "validation": "integer > 0 (BR-19)" },
+        { "name": "UnitPrice", "kind": "value", "validation": "Money copied from Catalog's current price at placeOrder; immutable (BR-06)" },
+        { "name": "OrderStatus", "kind": "value", "validation": "one of PENDING, CONFIRMED, CANCELLED, SHIPPED, DELIVERED (SHIPPED/DELIVERED TBD OQ-006)" },
+        { "name": "customerId", "kind": "reference", "references": "Customer" },
+        { "name": "productId", "kind": "reference", "references": "Product" }
+      ],
+      "invariants": [
+        {
+          "id": "INV-1",
+          "statement": "totalAmount equals the sum over order lines of unitPrice x quantity (BR-07)",
+          "violated_by": ["placeOrder"],
+          "examples": [
+            { "kind": "positive", "given": "cart: product 1 x2 at current price 89800, product 2 x1 at 2980", "when": "placeOrder", "then": "order PENDING with lines 2 x 89800 and 1 x 2980, totalAmount 182580; OrderPlaced" },
+            { "kind": "negative", "given": "lines 2 x 89800 and 1 x 2980", "when": "placeOrder with a supplied totalAmount of 180000", "then": "rejected: total-mismatch (the root computes the total, it never accepts one)" }
+          ]
+        },
+        {
+          "id": "INV-2",
+          "statement": "an order has at least one order line and every line's quantity is greater than 0 (BR-19, T-23)",
+          "violated_by": ["placeOrder"],
+          "examples": [
+            { "kind": "positive", "given": "cart with one line: product 3 x1", "when": "placeOrder", "then": "order PENDING with one line of quantity 1; OrderPlaced" },
+            { "kind": "negative", "given": "cart with one line: product 3 x -2", "when": "placeOrder", "then": "rejected: invalid-quantity; no order created" }
+          ]
+        },
+        {
+          "id": "INV-3",
+          "statement": "an order line's productId, productName, unitPrice and quantity are fixed at placeOrder and never change afterwards (BR-06 price snapshot)",
+          "violated_by": ["confirm", "cancel", "ship", "deliver"],
+          "examples": [
+            { "kind": "positive", "given": "PENDING order, line product 1 x2 at unitPrice 89800; Catalog later changes the price to 79800", "when": "confirm", "then": "order CONFIRMED, line still 2 x 89800, totalAmount unchanged; OrderConfirmed" },
+            { "kind": "negative", "given": "PENDING order, line product 1 x2 at unitPrice 89800", "when": "confirm carrying Catalog's current price 79800 for line 1", "then": "rejected: order-lines-immutable (confirm takes no line data); the line keeps 89800" }
+          ]
+        },
+        {
+          "id": "INV-4",
+          "statement": "status changes only along PENDING -> CONFIRMED -> SHIPPED -> DELIVERED or PENDING -> CANCELLED (BR-08, BR-18); CANCELLED and DELIVERED are terminal",
+          "violated_by": ["confirm", "cancel", "ship", "deliver"],
+          "examples": [
+            { "kind": "positive", "given": "order 1001 PENDING", "when": "confirm (charge succeeded)", "then": "order 1001 CONFIRMED; OrderConfirmed" },
+            { "kind": "negative", "given": "order 1002 CANCELLED", "when": "confirm", "then": "rejected: illegal-status-transition (CANCELLED -> CONFIRMED)" },
+            { "kind": "negative", "given": "order 1003 PENDING", "when": "ship", "then": "rejected: illegal-status-transition (PENDING -> SHIPPED)" }
+          ]
+        }
+      ],
+      "commands": [
+        {
+          "name": "placeOrder",
+          "creation": true,
+          "actor": "Customer (customer id from the authenticated principal; naming TBD OQ-004)",
+          "guard": "cart has at least one line; every product is active in Catalog's checkout snapshot (BR-03)",
+          "preserves": ["INV-1", "INV-2"],
+          "emits": "OrderPlaced",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "confirm",
+          "actor": "Ordering checkout process, on a successful charge (PaymentCharged)",
+          "guard": "status is PENDING",
+          "preserves": ["INV-3", "INV-4"],
+          "emits": "OrderConfirmed",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "cancel",
+          "actor": "Ordering checkout process, on insufficient stock or a declined charge",
+          "guard": "status is PENDING (cancellation after CONFIRMED TBD OQ-017)",
+          "preserves": ["INV-3", "INV-4"],
+          "emits": "OrderCancelled",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "ship",
+          "actor": "Administrator - TBD (OQ-006)",
+          "guard": "status is CONFIRMED",
+          "preserves": ["INV-3", "INV-4"],
+          "emits": "OrderShipped",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "deliver",
+          "actor": "Administrator - TBD (OQ-006)",
+          "guard": "status is SHIPPED",
+          "preserves": ["INV-3", "INV-4"],
+          "emits": "OrderDelivered",
+          "consistency": "local",
+          "also_writes": []
+        }
+      ],
+      "events": [
+        { "name": "OrderPlaced", "payload": ["orderId", "customerId", "lines[].productId", "lines[].quantity", "lines[].unitPrice", "totalAmount", "placedAt"] },
+        { "name": "OrderConfirmed", "payload": ["orderId", "customerId", "totalAmount", "confirmedAt"] },
+        { "name": "OrderCancelled", "payload": ["orderId", "customerId", "reason", "cancelledAt"] },
+        { "name": "OrderShipped", "payload": ["orderId", "shippedAt"] },
+        { "name": "OrderDelivered", "payload": ["orderId", "deliveredAt"] }
+      ],
+      "specifications": [
+        { "name": "IsOwnedBy", "predicate": "order.customerId equals the customer id of the authenticated principal (BR-14)",
+          "used_by": ["GetMyOrders query", "GetOrder query"] }
+      ],
+      "repository": {
+        "root": "Order",
+        "lookups": ["byId", "byCustomerId"],
+        "loads_whole_aggregate": true
+      }
+    },
+    {
+      "id": "AGG-002",
+      "name": "StockRecord",
+      "bounded_context": "Inventory",
+      "document": "reports/03_design/aggregates/aggregate-stock-record.md",
+      "root": "StockRecord",
+      "members": [
+        { "name": "StockRecord", "kind": "root", "identity": "StockRecordId (one per productId, ADR-008)" },
+        { "name": "Reservation", "kind": "entity", "identity": "OrderId (local to StockRecord) - TBD (OQ-023)" },
+        { "name": "OnHandQuantity", "kind": "value", "validation": "integer >= 0 (BR-17)" },
+        { "name": "ReservedQuantity", "kind": "value", "validation": "integer >= 0; derived as the sum of open reservations" },
+        { "name": "Quantity", "kind": "value", "validation": "integer > 0 (BR-19)" },
+        { "name": "productId", "kind": "reference", "references": "Product" },
+        { "name": "orderId", "kind": "reference", "references": "Order" }
+      ],
+      "invariants": [
+        {
+          "id": "INV-1",
+          "statement": "onHandQuantity is never negative (BR-17)",
+          "violated_by": ["commitReservation", "setOnHandQuantity"],
+          "examples": [
+            { "kind": "positive", "given": "product 1: onHand 10, reserved 2 (reservation of order 1001 x2)", "when": "commitReservation(order 1001)", "then": "onHand 8, reserved 0; ReservationCommitted" },
+            { "kind": "negative", "given": "product 1: onHand 10, reserved 0", "when": "setOnHandQuantity(-1)", "then": "rejected: negative-on-hand" }
+          ]
+        },
+        {
+          "id": "INV-2",
+          "statement": "reservedQuantity equals the sum of open reservation quantities and 0 <= reservedQuantity <= onHandQuantity, so availableStock = onHand - reserved is never negative (BR-04, BR-05)",
+          "violated_by": ["reserveStock", "commitReservation", "releaseReservation", "setOnHandQuantity"],
+          "examples": [
+            { "kind": "positive", "given": "product 1: onHand 10, reserved 7", "when": "reserveStock(order 1002, 3)", "then": "reserved 10, available 0; StockReserved" },
+            { "kind": "negative", "given": "product 1: onHand 10, reserved 8", "when": "reserveStock(order 1003, 3)", "then": "rejected: insufficient-stock (available 2 < 3); nothing changes" },
+            { "kind": "negative", "given": "product 1: onHand 10, reserved 6", "when": "setOnHandQuantity(5)", "then": "rejected: on-hand-below-reserved" }
+          ]
+        },
+        {
+          "id": "INV-3",
+          "statement": "every reservation holds a quantity greater than 0 (BR-19; a negative reservation would raise available stock)",
+          "violated_by": ["reserveStock"],
+          "examples": [
+            { "kind": "positive", "given": "product 2: onHand 5, reserved 0", "when": "reserveStock(order 1004, 1)", "then": "reserved 1; StockReserved" },
+            { "kind": "negative", "given": "product 2: onHand 5, reserved 0", "when": "reserveStock(order 1005, -3)", "then": "rejected: invalid-quantity; reserved stays 0" }
+          ]
+        }
+      ],
+      "commands": [
+        {
+          "name": "openStockRecord",
+          "creation": true,
+          "actor": "Inventory, reacting to Catalog's ProductRegistered (ADR-008)",
+          "guard": "no stock record exists for the productId",
+          "preserves": ["INV-1", "INV-2"],
+          "emits": "none",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "setOnHandQuantity",
+          "actor": "Administrator - TBD (OQ-005)",
+          "guard": "new onHand >= reservedQuantity",
+          "preserves": ["INV-1", "INV-2"],
+          "emits": "none",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "reserveStock",
+          "actor": "Ordering (ReserveStock, OHS command, ADR-006)",
+          "guard": "HasAvailableStock(quantity)",
+          "preserves": ["INV-2", "INV-3"],
+          "emits": "StockReserved",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "commitReservation",
+          "actor": "Ordering (CommitReservation, after a successful charge)",
+          "guard": "an open reservation exists for the orderId",
+          "preserves": ["INV-1", "INV-2"],
+          "emits": "ReservationCommitted",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "releaseReservation",
+          "actor": "Ordering (ReleaseReservation, on cancellation)",
+          "guard": "an open reservation exists for the orderId",
+          "preserves": ["INV-2"],
+          "emits": "ReservationReleased",
+          "consistency": "local",
+          "also_writes": []
+        }
+      ],
+      "events": [
+        { "name": "StockReserved", "payload": ["productId", "orderId", "quantity", "availableStock"] },
+        { "name": "ReservationCommitted", "payload": ["productId", "orderId", "quantity", "onHandQuantity"] },
+        { "name": "ReservationReleased", "payload": ["productId", "orderId", "quantity", "availableStock"] }
+      ],
+      "specifications": [
+        { "name": "HasAvailableStock", "predicate": "onHandQuantity - reservedQuantity >= requested quantity (BR-04)",
+          "used_by": ["reserveStock", "GetAvailability query"] }
+      ],
+      "repository": {
+        "root": "StockRecord",
+        "lookups": ["byId", "byProductId"],
+        "loads_whole_aggregate": true
+      }
+    },
+    {
+      "id": "AGG-003",
+      "name": "Payment",
+      "bounded_context": "Payment",
+      "document": "reports/03_design/aggregates/aggregate-payment.md",
+      "state_machine": "STM-002",
+      "root": "Payment",
+      "members": [
+        { "name": "Payment", "kind": "root", "identity": "PaymentId" },
+        { "name": "Money", "kind": "value", "validation": "amount >= 0; currency TBD (OQ-007)" },
+        { "name": "CardLastFour", "kind": "value", "validation": "exactly 4 digits; no full card number is ever held (BR-10)" },
+        { "name": "PaymentStatus", "kind": "value", "validation": "one of PENDING, SUCCESS, FAILED, REFUNDED" },
+        { "name": "orderId", "kind": "reference", "references": "Order" }
+      ],
+      "invariants": [
+        {
+          "id": "INV-1",
+          "statement": "status changes only PENDING -> SUCCESS, PENDING -> FAILED or SUCCESS -> REFUNDED; FAILED and REFUNDED are terminal",
+          "violated_by": ["approveCharge", "declineCharge", "refundPayment"],
+          "examples": [
+            { "kind": "positive", "given": "payment 501 PENDING for order 1001, amount 182580", "when": "approveCharge (provider approved)", "then": "payment 501 SUCCESS; PaymentCharged" },
+            { "kind": "negative", "given": "payment 502 FAILED for order 1002", "when": "refundPayment", "then": "rejected: illegal-status-transition (FAILED -> REFUNDED)" },
+            { "kind": "negative", "given": "payment 503 SUCCESS", "when": "declineCharge (late provider reply)", "then": "rejected: illegal-status-transition (SUCCESS -> FAILED)" }
+          ]
+        },
+        {
+          "id": "INV-2",
+          "statement": "the only card data a payment holds is cardLastFour, exactly four digits; a full card number is never stored (BR-10, SEC-05)",
+          "violated_by": ["chargePayment"],
+          "examples": [
+            { "kind": "positive", "given": "card number 4242424242424242", "when": "chargePayment(order 1001, 182580, card)", "then": "payment PENDING with cardLastFour 4242; the full number is passed to the gateway only" },
+            { "kind": "negative", "given": "card data reduced to 42", "when": "chargePayment(order 1006, 2980, cardLastFour 42)", "then": "rejected: invalid-card-last-four" }
+          ]
+        }
+      ],
+      "commands": [
+        {
+          "name": "chargePayment",
+          "creation": true,
+          "actor": "Ordering (ChargePayment, idempotency key = orderId)",
+          "guard": "not HasPaymentForOrder(orderId) - otherwise the existing payment is returned (idempotent charge); amount > 0",
+          "preserves": ["INV-2"],
+          "emits": "none",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "approveCharge",
+          "actor": "Payment gateway (provider response through the anti-corruption layer, ADR-009)",
+          "guard": "status is PENDING",
+          "preserves": ["INV-1"],
+          "emits": "PaymentCharged",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "declineCharge",
+          "actor": "Payment gateway (provider response through the anti-corruption layer, ADR-009)",
+          "guard": "status is PENDING",
+          "preserves": ["INV-1"],
+          "emits": "PaymentFailed",
+          "consistency": "local",
+          "also_writes": []
+        },
+        {
+          "name": "refundPayment",
+          "actor": "Ordering (RefundPayment; trigger TBD OQ-017, OQ-002)",
+          "guard": "status is SUCCESS",
+          "preserves": ["INV-1"],
+          "emits": "PaymentRefunded",
+          "consistency": "local",
+          "also_writes": []
+        }
+      ],
+      "events": [
+        { "name": "PaymentCharged", "payload": ["paymentId", "orderId", "amount", "chargedAt"] },
+        { "name": "PaymentFailed", "payload": ["paymentId", "orderId", "amount", "reason", "failedAt"] },
+        { "name": "PaymentRefunded", "payload": ["paymentId", "orderId", "amount", "refundedAt"] }
+      ],
+      "specifications": [
+        { "name": "HasPaymentForOrder", "predicate": "a Payment with status PENDING or SUCCESS exists for the orderId (TBD OQ-024)",
+          "used_by": ["chargePayment", "GetPaymentForOrder query"] }
+      ],
+      "repository": {
+        "root": "Payment",
+        "lookups": ["byId", "byOrderId"],
+        "loads_whole_aggregate": true
+      }
+    }
+  ]
+}

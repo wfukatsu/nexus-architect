@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-15T22:45:00Z",
+  "contexts": [
+    "Ordering",
+    "Inventory",
+    "Catalog",
+    "Payment",
+    "Identity and Customer",
+    "Notification",
+    "Loyalty",
+    "Fulfilment"
+  ],
+  "events": [
+    {
+      "name": "OrderPlaced",
+      "scope": "published",
+      "publisher": {
+        "aggregate": "Order",
+        "bounded_context": "Ordering"
+      },
+      "consumers": [
+        {
+          "bounded_context": "Notification",
+          "relationship": "published-language",
+          "purpose": "admin notification of each new order (BR-13); R-06, ADR-004; consumed by notification-service (conditional, OQ-003) via the ordering outbox relay (ADR-013)",
+          "candidate": true
+        }
+      ],
+      "payload": [
+        "orderId",
+        "customerId",
+        "lines[].productId",
+        "lines[].quantity",
+        "lines[].unitPrice",
+        "totalAmount",
+        "placedAt"
+      ],
+      "delivery": "at-least-once",
+      "idempotency_key": "orderId + eventType (OrderPlaced)",
+      "version": 1,
+      "evolution": "additive-only"
+    },
+    {
+      "name": "OrderConfirmed",
+      "scope": "published",
+      "publisher": {
+        "aggregate": "Order",
+        "bounded_context": "Ordering"
+      },
+      "consumers": [
+        {
+          "bounded_context": "Notification",
+          "relationship": "published-language",
+          "purpose": "order confirmation e-mail to the customer (BR-13); R-06, ADR-004; consumed by notification-service (conditional, OQ-003) via the ordering outbox relay (ADR-013)",
+          "candidate": true
+        },
+        {
+          "bounded_context": "Loyalty",
+          "relationship": "published-language",
+          "purpose": "award floor(totalAmount / 100) points once per order (BR-12); R-07, ADR-004; consumed by loyalty-service (conditional, OQ-003) via the ordering outbox relay (ADR-013)",
+          "candidate": true
+        },
+        {
+          "bounded_context": "Fulfilment",
+          "relationship": "customer-supplier",
+          "purpose": "start shipment of the confirmed order - only if Fulfilment becomes separate; R-08, ADR-005; consumed by no service until OQ-006 via the ordering outbox relay (ADR-013)",
+          "candidate": true
+        }
+      ],
+      "payload": [
+        "orderId",
+        "customerId",
+        "totalAmount",
+        "confirmedAt"
+      ],
+      "delivery": "at-least-once",
+      "idempotency_key": "orderId + eventType (OrderConfirmed)",
+      "version": 1,
+      "evolution": "additive-only"
+    },
+    {
+      "name": "OrderCancelled",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "Order",
+        "bounded_context": "Ordering"
+      },
+      "consumers": [],
+      "payload": [
+        "orderId",
+        "customerId",
+        "reason",
+        "cancelledAt"
+      ]
+    },
+    {
+      "name": "OrderShipped",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "Order",
+        "bounded_context": "Ordering"
+      },
+      "consumers": [],
+      "payload": [
+        "orderId",
+        "shippedAt"
+      ]
+    },
+    {
+      "name": "OrderDelivered",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "Order",
+        "bounded_context": "Ordering"
+      },
+      "consumers": [],
+      "payload": [
+        "orderId",
+        "deliveredAt"
+      ]
+    },
+    {
+      "name": "StockReserved",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "StockRecord",
+        "bounded_context": "Inventory"
+      },
+      "consumers": [],
+      "payload": [
+        "productId",
+        "orderId",
+        "quantity",
+        "availableStock"
+      ]
+    },
+    {
+      "name": "ReservationCommitted",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "StockRecord",
+        "bounded_context": "Inventory"
+      },
+      "consumers": [],
+      "payload": [
+        "productId",
+        "orderId",
+        "quantity",
+        "onHandQuantity"
+      ]
+    },
+    {
+      "name": "ReservationReleased",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "StockRecord",
+        "bounded_context": "Inventory"
+      },
+      "consumers": [],
+      "payload": [
+        "productId",
+        "orderId",
+        "quantity",
+        "availableStock"
+      ]
+    },
+    {
+      "name": "PaymentCharged",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "Payment",
+        "bounded_context": "Payment"
+      },
+      "consumers": [],
+      "payload": [
+        "paymentId",
+        "orderId",
+        "amount",
+        "chargedAt"
+      ]
+    },
+    {
+      "name": "PaymentFailed",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "Payment",
+        "bounded_context": "Payment"
+      },
+      "consumers": [],
+      "payload": [
+        "paymentId",
+        "orderId",
+        "amount",
+        "reason",
+        "failedAt"
+      ]
+    },
+    {
+      "name": "PaymentRefunded",
+      "scope": "internal",
+      "publisher": {
+        "aggregate": "Payment",
+        "bounded_context": "Payment"
+      },
+      "consumers": [],
+      "payload": [
+        "paymentId",
+        "orderId",
+        "amount",
+        "refundedAt"
+      ]
+    }
+  ],
+  "orphan_events": [
+    {
+      "name": "ProductRegistered",
+      "named_in": "reports/03_design/bounded-contexts-redesign.md; reports/03_design/context-map.md (R-05); reports/04_stories/domain-story-catalog.md",
+      "reason": "Product was not modeled as an aggregate - no multi-attribute invariant stated in any input (OQ-021). Would be published to Inventory (conformist, R-05, ADR-008) and triggers StockRecord.openStockRecord"
+    },
+    {
+      "name": "ProductDeactivated",
+      "named_in": "reports/03_design/bounded-contexts-redesign.md; reports/04_stories/domain-story-catalog.md",
+      "reason": "Product was not modeled (OQ-021)"
+    },
+    {
+      "name": "PriceChanged",
+      "named_in": "reports/03_design/bounded-contexts-redesign.md; reports/04_stories/domain-story-catalog.md",
+      "reason": "Product was not modeled (OQ-021)"
+    },
+    {
+      "name": "CustomerRegistered",
+      "named_in": "reports/03_design/bounded-contexts-redesign.md (BC-5 canvas)",
+      "reason": "Account and Customer were not modeled - no multi-attribute invariant stated (OQ-022); naming TBD (OQ-004)"
+    },
+    {
+      "name": "PointsAwarded",
+      "named_in": "reports/03_design/bounded-contexts-redesign.md (BC-7 canvas)",
+      "reason": "PointsAccount was not modeled - BC-7 Loyalty is a candidate context (OQ-003)"
+    },
+    {
+      "name": "ReservationRejected",
+      "named_in": "reports/03_design/bounded-contexts-redesign.md (BC-2 canvas); reports/04_stories/domain-story-inventory.md",
+      "reason": "A rejected reserveStock commits nothing, so this is the command's error reply (insufficient-stock), not a fact the StockRecord publishes; design-api renders it as a problem type"
+    }
+  ]
+}

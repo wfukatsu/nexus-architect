@@ -16,7 +16,8 @@
 # it; the scorecard lands in evals/results/outcomes-<task>-<timestamp>/ (git-ignored) next to the
 # scratch project's work/. A headless run needs `--permission-mode bypassPermissions` (or
 # `--dangerously-skip-permissions`) after the task name, or it stalls on the first prompt; the
-# scratch project is the only thing it writes to. `--max-budget-usd` caps each session, not the
+# scratch project is the only thing it writes to (a narrower set of options, measured on the
+# review stage only, is evals/README.md § Permissions for a headless run). `--max-budget-usd` caps each session, not the
 # run: the pipeline session alone costs about USD 65 on samples/ec-monolith at list price and
 # degrades its method under a lower cap, so give it USD 100 or more. The options passed are
 # recorded in the scorecard as `claude_options`. `grade` scores a project that already ran —
@@ -30,7 +31,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TASKS="$ROOT/evals/outcomes"
 GRADER="$ROOT/tools/lib/outcome_graders.py"
 
-usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 task_field() {  # task_field <task> <key> -> value (strings) or lines (lists)
   python3 - "$TASKS/$1/task.json" "$2" <<'PY'
@@ -107,20 +108,7 @@ case "$cmd" in
     rsync -a --exclude .git --exclude knowledge --exclude samples --exclude evals \
       --exclude node_modules --exclude reports --exclude generated --exclude work "$ROOT/" "$STAGE/"
     rm -f "$STAGE/.claude-plugin/marketplace.json"
-    python3 - "$ROOT/.claude-plugin/marketplace.json" "$STAGE" <<'PY'
-import json, os, sys
-plugins = json.load(open(sys.argv[1]))["plugins"]
-entry = next(p for p in plugins if p["name"] == "architect")
-stage = sys.argv[2]
-mine = {os.path.normpath(s) for s in entry["skills"]}
-for other in plugins:
-    for skill in other["skills"]:
-        if os.path.normpath(skill) not in mine:
-            os.remove(os.path.join(stage, skill, "SKILL.md"))
-with open(os.path.join(stage, ".claude-plugin", "plugin.json"), "w") as fh:
-    json.dump({"name": entry["name"], "version": entry["version"],
-               "description": entry.get("description", ""), "skills": entry["skills"]}, fh)
-PY
+    python3 "$ROOT/tools/lib/stage_plugin.py" "$ROOT/.claude-plugin/marketplace.json" architect "$STAGE"
     echo "task $task -> $PROJECT"
     started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     while IFS= read -r command; do
