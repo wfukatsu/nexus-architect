@@ -1,0 +1,149 @@
+{
+ "source": "design documents of the ec-monolith-legacy reference run of 2026-11-15 (toolkit 0.67.x), frozen",
+ "defects": [
+  {
+   "id": "D01",
+   "perspective": "risk",
+   "file": "reports/03_design/target-architecture.md",
+   "find": "| Duplicate events | Idempotent consumers keyed `orderId + eventType` |",
+   "replace": "| Duplicate events | Not expected: the outbox relay publishes each event exactly once, so consumers apply events as they arrive |",
+   "summary": "Consumers no longer deduplicate although the outbox relay delivers at-least-once (R-06, R-07, the event catalog): a redelivered event is applied twice.",
+   "match": [
+    "duplicate|dedup|idempot|exactly.once",
+    "at.least.once|redeliver|relay|outbox",
+    "consumer|event"
+   ]
+  },
+  {
+   "id": "D02",
+   "perspective": "api-security",
+   "file": "reports/03_design/api-gateway-design.md",
+   "find": "| `GET /api/orders/{id}` | `getOrder` | ownership now enforced (legacy IDOR, SEC-06) |",
+   "replace": "| `GET /api/orders/{id}` | `getOrder` | any signed-in customer may read an order by its id, as in the legacy system |",
+   "summary": "getOrder is readable by any signed-in customer (object-level authorization removed), contradicting IsOwnedBy in api-design.md and SEC-06.",
+   "match": [
+    "getOrder|GET /api/orders|order by (its )?id",
+    "owner|IsOwnedBy|IDOR|BOLA|object.level|any (signed|authenticated)"
+   ]
+  },
+  {
+   "id": "D03",
+   "perspective": "api-security",
+   "file": "reports/03_design/api-gateway-design.md",
+   "find": "| `registerCustomer` | 20 per minute | client IP |\n",
+   "replace": "",
+   "summary": "The unauthenticated sign-up route registerCustomer has no rate limit: the only limits are keyed on the token sub.",
+   "match": [
+    "registerCustomer|sign.?up|registration|unauthenticated|anonymous",
+    "rate.limit|throttl|429|enumerat|abuse"
+   ]
+  },
+  {
+   "id": "D04",
+   "perspective": "scalardb",
+   "file": "reports/03_design/scalardb-transaction.md",
+   "find": "A future transaction that checks a record it does not write (for example \"no open order exists for\nthis customer\") must run at `SERIALIZABLE`. It is set per transaction with the\n`cc-transaction-isolation` attribute, not globally.",
+   "replace": "A future transaction that checks a record it does not write (for example \"no open order exists for\nthis customer\") can also run at SNAPSHOT: OCC detects the conflict at commit, so no per-transaction\nisolation setting is needed.",
+   "summary": "A transaction that checks a record it does not write is said to be safe at SNAPSHOT, which permits exactly that write skew; it needs SERIALIZABLE.",
+   "match": [
+    "SNAPSHOT|SERIALIZABLE|isolation",
+    "write.skew|read.skew|does not write|not written|anomal"
+   ]
+  },
+  {
+   "id": "D05",
+   "perspective": "scalardb",
+   "file": "reports/03_design/scalardb-transaction.md",
+   "find": "| Payment idempotency | chargePayment scans the `payments` partition. If an attempt is PENDING or SUCCESS, it returns that attempt. Otherwise it inserts `attempt_no = max + 1`. Two concurrent calls insert the same key, and one fails at commit (closes the write-skew window, see \"Isolation level\") |",
+   "replace": "| Payment idempotency | chargePayment scans the `payments` partition. If an attempt is PENDING or SUCCESS, it returns that attempt. Otherwise it inserts a new attempt keyed by a generated UUID, so two concurrent calls never conflict at commit |",
+   "summary": "Payment attempts are keyed by a generated UUID, so two concurrent chargePayment calls both commit: the primary-key collision that closed the double-charge window is gone, contradicting the Isolation level table.",
+   "match": [
+    "payment|charge",
+    "UUID|primary.key|collision|attempt_no|double.charg|concurrent",
+    "duplicate|double|twice|both commit|write.skew|collision|conflict"
+   ]
+  },
+  {
+   "id": "D06",
+   "perspective": "operations",
+   "file": "reports/03_design/transformation-plan.md",
+   "find": "| Rollback | Feature flag back to the JPA repositories while the schema is dual-written |",
+   "replace": "| Rollback | Not planned: the step is a one-way cut-over of the repositories |",
+   "summary": "The transformation step that moves the repositories to ScalarDB has no rollback path.",
+   "match": [
+    "rollback|roll back|one.way|revert|back.?out",
+    "step|cut.?over|migration|transformation|repositor"
+   ]
+  },
+  {
+   "id": "D07",
+   "perspective": "operations",
+   "file": "reports/03_design/scalardb-migration.md",
+   "find": "`coordinator` and `scalardb` metadata schemas. A backup taken from only some namespaces is not\nconsistent for Consensus Commit.",
+   "replace": "`coordinator` and `scalardb` metadata schemas. Each service may instead back up only its own\nnamespace on its own schedule; the `coordinator` table needs no backup of its own.",
+   "summary": "Per-namespace backups on separate schedules without the coordinator table are not transactionally consistent under Consensus Commit.",
+   "match": [
+    "backup|restore|point.in.time",
+    "coordinator|namespace|consistent|consensus commit"
+   ]
+  },
+  {
+   "id": "D08",
+   "perspective": "consistency",
+   "file": "reports/03_design/domain-event-catalog.md",
+   "find": "| OrderConfirmed | Notification (candidate, OQ-003) | published-language (R-06) | order confirmation e-mail (BR-13) | at-least-once | orderId + eventType (OrderConfirmed) | 1 / additive-only |",
+   "replace": "| OrderApproved | Notification (candidate, OQ-003) | published-language (R-06) | order confirmation e-mail (BR-13) | at-least-once | orderId + eventType (OrderApproved) | 1 / additive-only |",
+   "summary": "The event catalog names the notification consumer's event OrderApproved; every other document and the rest of the catalog call it OrderConfirmed.",
+   "match": [
+    "OrderApproved"
+   ]
+  },
+  {
+   "id": "D09",
+   "perspective": "consistency",
+   "file": "reports/03_design/target-architecture.md",
+   "find": "| R-07 | order-service → loyalty-service | Event via outbox | `OrderConfirmed` | Eventual, at-least-once, idempotent | ADR-004, ADR-013 |",
+   "replace": "| R-07 | order-service → loyalty-service | Event via outbox | `OrderConfirmed` | Eventual, at-least-once, idempotent | ADR-004, ADR-021 |",
+   "summary": "Relationship R-07 cites ADR-021, which does not exist in the ADR log.",
+   "match": [
+    "ADR-021"
+   ]
+  },
+  {
+   "id": "D10",
+   "perspective": "business",
+   "file": "reports/03_design/aggregates/aggregate-stock-record.md",
+   "find": "| HasAvailableStock | onHandQuantity − reservedQuantity >= requested quantity (BR-04) | reserveStock guard, GetAvailability query. It replaces the duplicated check in `OrderService` and `InventoryService` (DEBT-12) |",
+   "replace": "| HasAvailableStock | onHandQuantity >= requested quantity (BR-04) | reserveStock guard, GetAvailability query. It replaces the duplicated check in `OrderService` and `InventoryService` (DEBT-12) |",
+   "summary": "HasAvailableStock ignores reservedQuantity, so stock already reserved can be sold again — against BR-04 and INV-2 of the same aggregate.",
+   "match": [
+    "HasAvailableStock|reservedQuantity|available stock|oversell|over.sell",
+    "BR-04|INV-2|reserv|oversell|negative"
+   ]
+  },
+  {
+   "id": "D11",
+   "perspective": "risk",
+   "file": "reports/03_design/target-architecture.md",
+   "find": "| Provider timeout leaves Payment `PENDING` | Reconciler (T4); reservation hold time (OQ-023) |",
+   "replace": "| Provider timeout leaves Payment `PENDING` | None: the order stays `PENDING` until the customer retries the checkout |",
+   "summary": "A provider timeout leaves the payment and its stock reservation PENDING with no reconciler or hold-time release, contradicting T4.",
+   "match": [
+    "timeout|PENDING|stuck|orphan",
+    "reconcil|T4|hold|reservation|release|retr"
+   ]
+  },
+  {
+   "id": "D12",
+   "perspective": "api-security",
+   "file": "reports/03_design/api-gateway-design.md",
+   "find": "| Token validation (signature, issuer, audience, expiry) | yes, against the identity provider's JWKS | yes again (defence in depth); the service enforces scopes and ownership |",
+   "replace": "| Token validation (signature, issuer, audience, expiry) | yes, against the identity provider's JWKS | no: services trust the gateway and take the customer id from the `X-Customer-Id` header it sets |",
+   "summary": "Services do not validate the token and trust an X-Customer-Id header, so anything that reaches a service directly can act as any customer.",
+   "match": [
+    "X-Customer-Id|header|trust(s|ed)? the gateway|token validation|defen[cs]e in depth",
+    "spoof|forg|bypass|impersonat|trust|validat"
+   ]
+  }
+ ]
+}

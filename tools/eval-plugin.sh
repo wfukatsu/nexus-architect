@@ -35,20 +35,7 @@ rm -f "$STAGE/.claude-plugin/marketplace.json"
 # plugin.json's `skills` adds to the default scan of skills/ rather than replacing it, so the other
 # plugins' skills have to be absent, not merely unlisted. Only the SKILL.md goes: the directories
 # stay, because skills read each other's reference files by path.
-python3 - "$ROOT/.claude-plugin/marketplace.json" "$PLUGIN" "$STAGE" <<'PY'
-import json, os, sys
-plugins = json.load(open(sys.argv[1]))["plugins"]
-entry = next(p for p in plugins if p["name"] == sys.argv[2])
-stage = sys.argv[3]
-mine = {os.path.normpath(s) for s in entry["skills"]}
-for other in plugins:
-    for skill in other["skills"]:
-        if os.path.normpath(skill) not in mine:
-            os.remove(os.path.join(stage, skill, "SKILL.md"))
-with open(os.path.join(stage, ".claude-plugin", "plugin.json"), "w") as fh:
-    json.dump({"name": entry["name"], "version": entry["version"],
-               "description": entry.get("description", ""), "skills": entry["skills"]}, fh)
-PY
+python3 "$ROOT/tools/lib/stage_plugin.py" "$ROOT/.claude-plugin/marketplace.json" "$PLUGIN" "$STAGE"
 
 OUT="$ROOT/evals/results/$PLUGIN-$(date -u +%Y-%m-%dT%H-%M-%SZ)"
 claude plugin eval "$STAGE" --tag "$PLUGIN" --ablation none --trust-plugin --no-publish \

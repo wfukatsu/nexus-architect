@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "nodes": [
+    {
+      "id": "ADR-001",
+      "type": "decision",
+      "title": "Payment context owns the payment record; Ordering is its customer via an open host service",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-001-payment-owns-payment-record.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#microservice-boundary-classification",
+        "reports/02_evaluation/unified-improvement-plan.md#medium-to-long-term-structural",
+        "reports/before/ec-monolith/issues-and-debt.md"
+      ]
+    },
+    {
+      "id": "ADR-002",
+      "type": "decision",
+      "title": "Split User into Account (login identity) and Customer (buyer profile)",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-002-split-user-into-account-and-customer.md",
+      "upstream": [],
+      "sources": [
+        "reports/01_analysis/ubiquitous-language.md#synonyms-one-concept-several-names",
+        "reports/03_design/domain-analysis.md#subdomain-classification"
+      ]
+    },
+    {
+      "id": "ADR-003",
+      "type": "decision",
+      "title": "Ordering conforms to Identity: customer id from the authenticated principal, no object association",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-003-ordering-conforms-to-identity.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#relationship-table",
+        "reports/01_analysis/actors-roles-permissions.md"
+      ]
+    },
+    {
+      "id": "ADR-004",
+      "type": "decision",
+      "title": "Loyalty and Notification become separate contexts fed by Ordering's published events",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-004-loyalty-and-notification-as-event-fed-contexts.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#relationship-table",
+        "reports/02_evaluation/unified-improvement-plan.md#medium-to-long-term-structural",
+        "reports/before/ec-monolith/issues-and-debt.md"
+      ]
+    },
+    {
+      "id": "ADR-005",
+      "type": "decision",
+      "title": "Fulfilment stays inside Ordering as lifecycle transitions until shipping scope is decided",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-005-fulfilment-folded-into-ordering.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#microservice-boundary-classification",
+        "reports/02_evaluation/unified-improvement-plan.md#medium-to-long-term-structural"
+      ]
+    },
+    {
+      "id": "ADR-006",
+      "type": "decision",
+      "title": "Inventory is a supplier to Ordering through published reserve, commit and release commands",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-006-inventory-supplier-via-open-host-service.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#relationship-table",
+        "reports/02_evaluation/unified-improvement-plan.md#short-term-quick-wins-before-any-split",
+        "reports/before/ec-monolith/issues-and-debt.md",
+        "reports/01_analysis/ubiquitous-language.md#homonyms-one-name-several-concepts"
+      ]
+    },
+    {
+      "id": "ADR-007",
+      "type": "decision",
+      "title": "Catalog serves Ordering through an open host service with a published product language",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-007-catalog-open-host-service-published-language.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#relationship-table",
+        "reports/02_evaluation/unified-improvement-plan.md#medium-to-long-term-structural"
+      ]
+    },
+    {
+      "id": "ADR-008",
+      "type": "decision",
+      "title": "Inventory conforms to Catalog's product id and creates a stock record on product registration",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-008-inventory-conforms-to-catalog.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#relationship-table"
+      ]
+    },
+    {
+      "id": "ADR-009",
+      "type": "decision",
+      "title": "An anti-corruption layer separates Payment from the payment service provider",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-009-anti-corruption-layer-for-payment-provider.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#relationship-table",
+        "reports/02_evaluation/unified-improvement-plan.md#medium-to-long-term-structural"
+      ]
+    },
+    {
+      "id": "ADR-010",
+      "type": "decision",
+      "title": "No Shared Kernel between business contexts; Money is part of each context's published language",
+      "skill": "redesign",
+      "source_file": "reports/03_design/adr/adr-010-no-shared-kernel-money-per-context.md",
+      "upstream": [],
+      "sources": [
+        "reports/03_design/domain-analysis.md#relationship-table",
+        "reports/02_evaluation/unified-improvement-plan.md#short-term-quick-wins-before-any-split"
+      ]
+    },
+    {
+      "id": "AGG-001",
+      "type": "aggregate",
+      "title": "Order",
+      "skill": "design-aggregate",
+      "source_file": "reports/03_design/aggregates/aggregate-order.md",
+      "upstream": []
+    },
+    {
+      "id": "AGG-002",
+      "type": "aggregate",
+      "title": "StockRecord",
+      "skill": "design-aggregate",
+      "source_file": "reports/03_design/aggregates/aggregate-stock-record.md",
+      "upstream": []
+    },
+    {
+      "id": "AGG-003",
+      "type": "aggregate",
+      "title": "Payment",
+      "skill": "design-aggregate",
+      "source_file": "reports/03_design/aggregates/aggregate-payment.md",
+      "upstream": []
+    },
+    {
+      "id": "ADR-011",
+      "type": "decision",
+      "title": "Split the monolith into five deployable services plus two conditional ones, one service per bounded context",
+      "skill": "design-microservices",
+      "source_file": "reports/03_design/adr/adr-011-service-split-five-services-two-conditional.md",
+      "upstream": [
+        "ADR-001",
+        "ADR-002",
+        "ADR-004",
+        "ADR-005",
+        "ADR-007",
+        "ADR-009"
+      ],
+      "sources": [
+        "reports/03_design/bounded-contexts-redesign.md#context-overview",
+        "reports/02_evaluation/unified-improvement-plan.md#medium-to-long-term-structural",
+        "reports/02_evaluation/mmi-by-module.md"
+      ]
+    },
+    {
+      "id": "ADR-012",
+      "type": "decision",
+      "title": "Checkout uses ScalarDB shared-cluster one-phase commit (Microservice Transaction API) in two global transactions around the external charge",
+      "skill": "design-microservices",
+      "source_file": "reports/03_design/adr/adr-012-checkout-shared-cluster-one-phase-commit.md",
+      "upstream": [
+        "ADR-001",
+        "ADR-006",
+        "ADR-011",
+        "AGG-001",
+        "AGG-002",
+        "AGG-003"
+      ],
+      "sources": [
+        "reports/before/ec-monolith/issues-and-debt.md",
+        "reports/03_design/context-map.md#cross-context-consistency-hotspot",
+        "reports/02_evaluation/unified-improvement-plan.md#medium-to-long-term-structural"
+      ]
+    },
+    {
+      "id": "ADR-013",
+      "type": "decision",
+      "title": "Synchronous calls for checkout edges, events through a ScalarDB transactional outbox for reaction edges",
+      "skill": "design-microservices",
+      "source_file": "reports/03_design/adr/adr-013-sync-commands-and-outbox-events-per-edge.md",
+      "upstream": [
+        "ADR-003",
+        "ADR-004",
+        "ADR-006",
+        "ADR-007",
+        "ADR-008",
+        "ADR-011",
+        "ADR-012"
+      ],
+      "sources": [
+        "reports/03_design/context-map.md#relationships",
+        "reports/03_design/domain-event-catalog.json"
+      ]
+    },
+    {
+      "id": "STM-001",
+      "type": "state-machine",
+      "title": "Order lifecycle",
+      "skill": "design-state-machine",
+      "source_file": "reports/03_design/state-machines/state-machine-order.md",
+      "upstream": [
+        "AGG-001"
+      ]
+    },
+    {
+      "id": "STM-002",
+      "type": "state-machine",
+      "title": "Payment lifecycle",
+      "skill": "design-state-machine",
+      "source_file": "reports/03_design/state-machines/state-machine-payment.md",
+      "upstream": [
+        "AGG-003"
+      ]
+    },
+    {
+      "id": "ADR-014",
+      "type": "decision",
+      "title": "ScalarDB Cluster, Enterprise Standard, version 3.20, one shared cluster, CRUD API only",
+      "skill": "design-scalardb",
+      "source_file": "reports/03_design/adr/adr-014-scalardb-cluster-enterprise-standard-3-20.md",
+      "upstream": [
+        "ADR-011",
+        "ADR-012"
+      ],
+      "sources": [
+        "reports/before/ec-monolith/technology-stack.md",
+        "reports/03_design/target-architecture.md#cross-service-transactions-and-their-mechanism"
+      ]
+    },
+    {
+      "id": "ADR-015",
+      "type": "decision",
+      "title": "All ScalarDB-managed namespaces on one MySQL 8 database through the JDBC adapter",
+      "skill": "design-scalardb",
+      "source_file": "reports/03_design/adr/adr-015-single-mysql-backend-jdbc-adapter.md",
+      "upstream": [
+        "ADR-011",
+        "ADR-012"
+      ],
+      "sources": [
+        "reports/before/ec-monolith/technology-stack.md",
+        "reports/01_analysis/data-model-analysis.md#implications-for-the-target-design"
+      ]
+    },
+    {
+      "id": "ADR-016",
+      "type": "decision",
+      "title": "Partition every aggregate by its root identity; serve other lookups with written index tables, not secondary indexes",
+      "skill": "design-scalardb",
+      "source_file": "reports/03_design/adr/adr-016-partition-key-per-aggregate-root.md",
+      "upstream": [
+        "AGG-001",
+        "AGG-002",
+        "AGG-003",
+        "STM-001",
+        "STM-002",
+        "ADR-012"
+      ],
+      "sources": [
+        "reports/01_analysis/data-model-analysis.md#index-analysis"
+      ]
+    },
+    {
+      "id": "ADR-017",
+      "type": "decision",
+      "title": "No CQRS: every aggregate is read from its write tables; read models are adopted only on named triggers",
+      "skill": "design-scalardb",
+      "source_file": "reports/03_design/adr/adr-017-no-cqrs-read-models.md",
+      "upstream": [
+        "AGG-001",
+        "AGG-002",
+        "AGG-003"
+      ],
+      "sources": [
+        "reports/01_analysis/data-model-analysis.md#index-analysis"
+      ]
+    },
+    {
+      "id": "ADR-018",
+      "type": "decision",
+      "title": "No event sourcing: state is stored as current rows plus a transition-history table written in the same transaction",
+      "skill": "design-scalardb",
+      "source_file": "reports/03_design/adr/adr-018-no-event-sourcing-status-history-tables.md",
+      "upstream": [
+        "STM-001",
+        "STM-002",
+        "AGG-001",
+        "AGG-003"
+      ],
+      "sources": [
+        "reports/01_analysis/data-model-analysis.md#domain-rules-found-in-the-data-layer"
+      ]
+    },
+    {
+      "id": "ADR-019",
+      "type": "decision",
+      "title": "REST for every synchronous surface (internal checkout branches included), AsyncAPI for Ordering's published events, no GraphQL",
+      "skill": "design-api",
+      "source_file": "reports/03_design/adr/adr-019-rest-and-asyncapi-per-surface-no-graphql.md",
+      "upstream": [
+        "ADR-011",
+        "ADR-012",
+        "ADR-013"
+      ],
+      "sources": [
+        "reports/before/ec-monolith/technology-stack.md",
+        "reports/01_analysis/actors-roles-permissions.md",
+        "reports/03_design/target-architecture.md#communication-patterns-per-edge"
+      ]
+    },
+    {
+      "id": "ADR-020",
+      "type": "decision",
+      "title": "RFC 9457 Problem Details is the only error envelope, with one project problem-type registry and idempotency keys on state-changing commands",
+      "skill": "design-api",
+      "source_file": "reports/03_design/adr/adr-020-rfc-9457-problem-details-error-standard.md",
+      "upstream": [
+        "ADR-012",
+        "ADR-019"
+      ],
+      "sources": [
+        "reports/before/ec-monolith/issues-and-debt.md",
+        "reports/01_analysis/actors-roles-permissions.md",
+        "reports/03_design/scalardb-transaction.md"
+      ]
+    }
+  ]
+}

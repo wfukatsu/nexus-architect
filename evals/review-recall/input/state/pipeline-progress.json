@@ -1,0 +1,388 @@
+{
+  "$schema": "progress-registry-v1",
+  "project_name": "ec-monolith",
+  "target_path": ".",
+  "created_at": "2026-11-15T21:52:19Z",
+  "updated_at": "2026-11-15T23:07:33Z",
+  "options": {
+    "scalardb_enabled": true,
+    "workflow_type": "legacy",
+    "output_language": "en",
+    "confirm_versions": true,
+    "eli5": "technical",
+    "skip_phases": [],
+    "profile": "full",
+    "depth": "standard",
+    "learnings": true
+  },
+  "phases": {
+    "define-requirements": {
+      "status": "skipped",
+      "plugin": "architect",
+      "started_at": null,
+      "completed_at": "2026-11-15T21:52:27Z",
+      "updated_at": "2026-11-15T21:52:27Z",
+      "note": "",
+      "outputs": [],
+      "summary": "legacy path: no requirement documents supplied"
+    },
+    "investigate": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T21:52:27Z",
+      "completed_at": "2026-11-15T21:54:50Z",
+      "updated_at": "2026-11-15T21:54:50Z",
+      "note": "",
+      "outputs": [
+        "reports/before/ec-monolith/codebase-structure.md",
+        "reports/before/ec-monolith/ddd-readiness.md",
+        "reports/before/ec-monolith/issues-and-debt.md",
+        "reports/before/ec-monolith/technology-stack.md"
+      ],
+      "summary": "Java17/Spring Boot 3.2.5 REST monolith on MySQL; no presentation layer; 21 issues (3 critical); DDD readiness 32.7/100"
+    },
+    "analyze-ui": {
+      "status": "skipped",
+      "plugin": "architect",
+      "started_at": null,
+      "completed_at": "2026-11-15T21:54:50Z",
+      "updated_at": "2026-11-15T21:54:50Z",
+      "note": "",
+      "outputs": [],
+      "summary": "no presentation layer (no templates, static assets or routed views)"
+    },
+    "analyze": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T21:54:50Z",
+      "completed_at": "2026-11-15T22:00:54Z",
+      "updated_at": "2026-11-15T22:00:54Z",
+      "note": "",
+      "outputs": [
+        "reports/01_analysis/system-overview.md",
+        "reports/01_analysis/ubiquitous-language.md",
+        "reports/01_analysis/actors-roles-permissions.md",
+        "reports/01_analysis/domain-code-mapping.md"
+      ],
+      "summary": "REST-only shop backend, 5 packages/business areas; roles assigned but never checked; 19 business rules (5 unenforced); 42-term glossary"
+    },
+    "analyze-data-model": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:03:51Z",
+      "completed_at": "2026-11-15T22:05:26Z",
+      "updated_at": "2026-11-15T22:05:26Z",
+      "note": "",
+      "outputs": [
+        "reports/01_analysis/data-model-analysis.md",
+        "reports/01_analysis/er-diagram-current.md"
+      ],
+      "summary": "6 JPA tables, 3NF; only 2/5 relationships are real FKs; no CHECK/@Version; schema derived from annotations"
+    },
+    "evaluate-mmi": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:00:54Z",
+      "completed_at": "2026-11-15T22:03:51Z",
+      "updated_at": "2026-11-15T22:03:51Z",
+      "note": "",
+      "outputs": [
+        "reports/02_evaluation/mmi-overview.md",
+        "reports/02_evaluation/mmi-by-module.md"
+      ],
+      "summary": "System MMI avg 47.0% (Needs Improvement); order 20, config 32, catalog 64, inventory 62"
+    },
+    "evaluate-ddd": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:00:54Z",
+      "completed_at": "2026-11-15T22:03:51Z",
+      "updated_at": "2026-11-15T22:03:51Z",
+      "note": "",
+      "outputs": [
+        "reports/02_evaluation/ddd-strategic-evaluation.md",
+        "reports/02_evaluation/ddd-tactical-architecture-evaluation.md"
+      ],
+      "summary": "DDD score 45.2% (weak alignment); strategic 3.3/5, tactical 1.7/5, architecture 2.0/5"
+    },
+    "evaluate-ux": {
+      "status": "skipped",
+      "plugin": "architect",
+      "started_at": null,
+      "completed_at": "2026-11-15T22:00:54Z",
+      "updated_at": "2026-11-15T22:00:54Z",
+      "note": "",
+      "outputs": [],
+      "summary": "no UI inventory (analyze-ui skipped: no presentation layer)"
+    },
+    "integrate-evaluations": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:03:53Z",
+      "completed_at": "2026-11-15T22:05:26Z",
+      "updated_at": "2026-11-15T22:05:26Z",
+      "note": "",
+      "outputs": [
+        "reports/02_evaluation/integrated-evaluation.md",
+        "reports/02_evaluation/unified-improvement-plan.md"
+      ],
+      "summary": "Not ready to split as-is; order gates everything; 7 quick wins + 10 structural items"
+    },
+    "redesign": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:05:26Z",
+      "completed_at": "2026-11-15T22:12:36Z",
+      "updated_at": "2026-11-15T22:12:36Z",
+      "note": "",
+      "outputs": [
+        "reports/03_design/bounded-contexts-redesign.md",
+        "reports/03_design/context-map.md",
+        "reports/03_design/adr/index.md"
+      ],
+      "summary": "8 bounded contexts (BC-1..8); Ordering core (assumed); 10 ADRs proposed"
+    },
+    "map-domains": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:00:54Z",
+      "completed_at": "2026-11-15T22:03:51Z",
+      "updated_at": "2026-11-15T22:03:51Z",
+      "note": "",
+      "outputs": [
+        "reports/03_design/domain-analysis.md"
+      ],
+      "summary": "Ordering core (assumed, OQ-009); Inventory/Catalog/Payment/Loyalty/Fulfilment supporting; Identity/gateway/Notification generic; 10 context relationships"
+    },
+    "create-domain-story": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:12:36Z",
+      "completed_at": "2026-11-15T22:21:46Z",
+      "updated_at": "2026-11-15T22:21:46Z",
+      "note": "",
+      "outputs": [
+        "reports/04_stories/domain-story-catalog.md",
+        "reports/04_stories/domain-story-identity-customer.md",
+        "reports/04_stories/domain-story-inventory.md",
+        "reports/04_stories/domain-story-ordering.md",
+        "reports/04_stories/domain-story-payment.md"
+      ],
+      "summary": "5 stories (ordering, inventory, catalog, payment, identity-customer); auto-mode assumptions recorded; OQ-016, OQ-017"
+    },
+    "design-aggregate": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:12:36Z",
+      "completed_at": "2026-11-15T22:21:46Z",
+      "updated_at": "2026-11-15T22:21:46Z",
+      "note": "",
+      "outputs": [
+        "reports/03_design/aggregates/aggregate-manifest.json",
+        "reports/03_design/domain-event-catalog.json",
+        "reports/03_design/domain-event-catalog.md"
+      ],
+      "summary": "3 aggregates: Order, StockRecord, Payment; 11-event catalog; OQ-018..024"
+    },
+    "design-state-machine": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:21:46Z",
+      "completed_at": "2026-11-15T22:30:30Z",
+      "updated_at": "2026-11-15T22:30:30Z",
+      "note": "",
+      "outputs": [
+        "reports/03_design/state-machines/state-machine-manifest.json",
+        "reports/03_design/state-machines/state-machine-order.md",
+        "reports/03_design/state-machines/state-machine-payment.md"
+      ],
+      "summary": "Order (5 states) and Payment (4 states) lifecycles; 16 matrix cells defaulted to reject; OQ-028..030"
+    },
+    "design-microservices": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:21:46Z",
+      "completed_at": "2026-11-15T22:30:30Z",
+      "updated_at": "2026-11-15T22:30:30Z",
+      "note": "",
+      "outputs": [
+        "reports/03_design/target-architecture.md",
+        "reports/03_design/transformation-plan.md"
+      ],
+      "summary": "5 services (order, inventory, payment, catalog, customer); checkout as two ScalarDB txs on shared Cluster + outbox events; 11-step strangler plan; ADR-011..013"
+    },
+    "design-scalardb": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:30:30Z",
+      "completed_at": "2026-11-15T22:50:20Z",
+      "updated_at": "2026-11-15T22:50:20Z",
+      "note": "",
+      "outputs": [
+        "reports/03_design/scalardb-schema.md",
+        "reports/03_design/scalardb-transaction.md",
+        "reports/03_design/scalardb-migration.md"
+      ],
+      "summary": "ScalarDB Cluster 3.20 (Enterprise Std, assumed OQ-026) on MySQL; checkout = two global txs + reconciler; legacy DECIMAL/ENUM columns need copy migration; ADR-014..018"
+    },
+    "design-data-layer": {
+      "status": "skipped",
+      "plugin": "architect",
+      "started_at": null,
+      "completed_at": "2026-11-15T22:30:30Z",
+      "updated_at": "2026-11-15T22:30:30Z",
+      "note": "",
+      "outputs": [],
+      "summary": "scalardb_enabled is true"
+    },
+    "design-api": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:30:30Z",
+      "completed_at": "2026-11-15T22:50:20Z",
+      "updated_at": "2026-11-15T22:50:20Z",
+      "note": "",
+      "outputs": [
+        "reports/03_design/api-style-decisions.md",
+        "reports/03_design/api-style-decisions.json",
+        "reports/03_design/api-specifications/"
+      ],
+      "summary": "REST + AsyncAPI, no GraphQL; 28 operations across 5 services; RFC 9457 errors; ADR-019/020"
+    },
+    "design-graphql": {
+      "status": "skipped",
+      "plugin": "architect",
+      "started_at": null,
+      "completed_at": "2026-11-15T22:50:20Z",
+      "updated_at": "2026-11-15T22:50:20Z",
+      "note": "",
+      "outputs": [],
+      "summary": "design-api chose REST + AsyncAPI only; no GraphQL/hybrid surface in api-style-decisions.json"
+    },
+    "review-consistency": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:50:20Z",
+      "completed_at": "2026-11-15T22:57:06Z",
+      "updated_at": "2026-11-15T22:57:06Z",
+      "note": "",
+      "outputs": [
+        "reports/review/individual/review-consistency.json"
+      ],
+      "summary": "score 3.70/5; 0 critical, 5 major, 12 minor, 3 info"
+    },
+    "review-api-security": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:50:20Z",
+      "completed_at": "2026-11-15T22:57:07Z",
+      "updated_at": "2026-11-15T22:57:07Z",
+      "note": "",
+      "outputs": [
+        "reports/review/individual/review-api-security.json"
+      ],
+      "summary": "score 2.75/5; 1 critical (legacy admin/order routes proxied until step 8), 11 major, 11 minor, 5 info; security-design.md input missing"
+    },
+    "review-scalardb": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:50:20Z",
+      "completed_at": "2026-11-15T22:57:07Z",
+      "updated_at": "2026-11-15T22:57:07Z",
+      "note": "",
+      "outputs": [
+        "reports/review/individual/review-scalardb.json"
+      ],
+      "summary": "score 3.40/5; 0 critical, 12 major, 7 minor, 4 info; OQ-039, OQ-040"
+    },
+    "review-data-integrity": {
+      "status": "skipped",
+      "plugin": "architect",
+      "started_at": null,
+      "completed_at": "2026-11-15T22:50:20Z",
+      "updated_at": "2026-11-15T22:50:20Z",
+      "note": "",
+      "outputs": [],
+      "summary": "scalardb_enabled is true (review-scalardb runs instead)"
+    },
+    "review-operations": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:57:07Z",
+      "completed_at": "2026-11-15T23:03:15Z",
+      "updated_at": "2026-11-15T23:03:15Z",
+      "note": "",
+      "outputs": [
+        "reports/review/individual/review-operations.json"
+      ],
+      "summary": "score 2.1/5; 5 critical, 18 major, 7 minor, 4 info; no SLOs/DR/observability design; OQ-044..046"
+    },
+    "review-risk": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:57:07Z",
+      "completed_at": "2026-11-15T23:03:15Z",
+      "updated_at": "2026-11-15T23:03:15Z",
+      "note": "",
+      "outputs": [
+        "reports/review/individual/review-risk.json"
+      ],
+      "summary": "score 2.15/5; 5 critical, 24 major, 13 minor, 3 info; late provider approval after reconciler cancel unrecoverable"
+    },
+    "review-business": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T22:57:07Z",
+      "completed_at": "2026-11-15T23:03:15Z",
+      "updated_at": "2026-11-15T23:03:15Z",
+      "note": "",
+      "outputs": [
+        "reports/review/individual/review-business.json"
+      ],
+      "summary": "score 3.05/5; 1 critical (no NFR targets), 12 major, 9 minor, 5 info; OQ-041..043"
+    },
+    "review-synthesizer": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T23:03:15Z",
+      "completed_at": "2026-11-15T23:06:04Z",
+      "updated_at": "2026-11-15T23:06:04Z",
+      "note": "",
+      "outputs": [
+        "reports/review/review-synthesis.md",
+        "reports/review/review-synthesis.json"
+      ],
+      "summary": "Verdict FAIL: aggregate 2.81; 9 critical, 46 major after dedup (177 raw -> 114); 11 learned rules proposed"
+    },
+    "report": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T23:06:04Z",
+      "completed_at": "2026-11-15T23:06:36Z",
+      "updated_at": "2026-11-15T23:06:36Z",
+      "note": "",
+      "outputs": [
+        "reports/00_summary/full-report.html",
+        "reports/00_summary/full-report.md"
+      ],
+      "summary": "Consolidated report: 63 articles, 36 Mermaid blocks; states verdict FAIL 2.81"
+    },
+    "review-report": {
+      "status": "completed",
+      "plugin": "architect",
+      "started_at": "2026-11-15T23:06:36Z",
+      "completed_at": "2026-11-15T23:07:33Z",
+      "updated_at": "2026-11-15T23:07:33Z",
+      "note": "",
+      "outputs": [
+        "reports/review/quality-review.md"
+      ],
+      "summary": "Report quality review PASS 4.9/5; 2 minor findings (bare TBD without OQ id)"
+    }
+  },
+  "errors": [],
+  "warnings": [
+    "review-report did not spawn per-dimension sub-agents; it ran its five dimension checks itself with scripts over the HTML (not independently scored). Redo at full method with --rerun-from=review-report."
+  ],
+  "status": "completed"
+}
