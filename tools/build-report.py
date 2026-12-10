@@ -97,6 +97,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 import report_audience  # noqa: E402 — tools/lib, beside this script
 import scalar_icons  # noqa: E402
 import report_markdown  # noqa: E402
+import security_masking  # noqa: E402
 
 try:
     import markdown
@@ -1636,6 +1637,18 @@ def main(argv=None):
     builder = builder_cls(project_dir, lang=args.lang or resolve_language(project_dir),
                           mermaid_js=args.mermaid_js, output_dir=os.path.dirname(out_path))
     html_doc, mermaid_src = builder.build()
+
+    # This script runs from the shell, so the Write/Edit hook that scans reports/ for live
+    # secrets never sees what it writes. The same scanner runs here, on the Markdown twin (the
+    # same articles without the inlined Mermaid bundle), and nothing is written when it finds one.
+    leaks = security_masking.scan_text(builder.markdown_doc)
+    if leaks:
+        print("build-report: unmasked credentials or secrets in the compiled report; nothing written.\n"
+              "Replace them in the source report with a placeholder (${ENV_VAR}, <password>, [REDACTED]):",
+              file=sys.stderr)
+        for v in leaks:
+            print("  %s (%s)" % (v["rule_name"], v["preview"]), file=sys.stderr)
+        return 1
 
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:

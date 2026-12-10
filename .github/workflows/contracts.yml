@@ -51,7 +51,7 @@ jobs:
       # pull request that bumps it, not an unrelated one.
       - name: Validate against Claude Code
         env:
-          CLAUDE_CODE_VERSION: 2.1.293
+          CLAUDE_CODE_VERSION: 2.1.345
         run: |
           npx --yes "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" plugin validate . --strict
           npx --yes "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" plugin validate skills --strict

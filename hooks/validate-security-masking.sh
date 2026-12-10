@@ -14,9 +14,15 @@ validate_file() {
   case "$FILE_PATH" in *.md|*.html|*.htm|*.json|*.yaml|*.yml|*.txt|*.csv) ;; *) return 0 ;; esac
   [ -f "$FILE_PATH" ] || return 0
 
-  if command -v python3 &>/dev/null; then
-    local ERRORS
-    ERRORS=$(python3 -I - "$FILE_PATH" "$LIB_DIR" <<'PY'
+  # A scanner that cannot run has not passed the file: no python3, or a crash inside the scan,
+  # fails the check with its own message instead of letting the report through unscanned.
+  if ! command -v python3 &>/dev/null; then
+    echo "SECURITY MASKING CHECK DID NOT RUN on $FILE_PATH: python3 is not on PATH." >&2
+    echo "  The report was not scanned for secrets. Install python3 or put it on PATH." >&2
+    return 1
+  fi
+  local ERRORS RC
+  ERRORS=$(python3 -I - "$FILE_PATH" "$LIB_DIR" 2>&1 <<'PY'
 import sys
 report, lib = sys.argv[1:3]
 sys.path.insert(0, lib)
@@ -26,16 +32,21 @@ violations = security_masking.scan_file(report)
 if violations:
     for v in violations:
         print(f"  Line {v['line_number']}: {v['rule_name']} detected ({v['preview']})")
-    sys.exit(1)
+    sys.exit(3)
 PY
-    )
-    if [ $? -ne 0 ]; then
-      echo "SECURITY MASKING ERROR in $FILE_PATH:" >&2
-      echo "  Unmasked credentials or secrets detected in report output." >&2
-      echo "  Please replace live secrets with placeholders (e.g. \${ENV_VAR}, <password>, [REDACTED])." >&2
-      echo "$ERRORS" >&2
-      return 1
-    fi
+  )
+  RC=$?
+  if [ "$RC" -eq 3 ]; then
+    echo "SECURITY MASKING ERROR in $FILE_PATH:" >&2
+    echo "  Unmasked credentials or secrets detected in report output." >&2
+    echo "  Please replace live secrets with placeholders (e.g. \${ENV_VAR}, <password>, [REDACTED])." >&2
+    echo "$ERRORS" >&2
+    return 1
+  elif [ "$RC" -ne 0 ]; then
+    echo "SECURITY MASKING CHECK DID NOT RUN on $FILE_PATH: the scanner failed (exit $RC)." >&2
+    echo "  The report was not scanned for secrets. This is a fault in the toolkit, not in the report:" >&2
+    echo "$ERRORS" >&2
+    return 1
   fi
   return 0
 }

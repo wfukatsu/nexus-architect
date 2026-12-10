@@ -16,6 +16,7 @@ Exit 1 on failure.
 import json
 import os
 import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -55,6 +56,8 @@ front = handlers("validate-frontmatter.sh")
 check("the frontmatter validator is filtered to reports/ for each tool it matches",
       sorted(m for m, _ in front) == ["Edit", "Write"]
       and all(h.get("if") == "%s(**/reports/**)" % m for m, h in front), front)
+check("every hook command quotes ${CLAUDE_PLUGIN_ROOT} — an install path with a space must not split it",
+      not re.search(r'(?<!")\$\{CLAUDE_PLUGIN_ROOT\}', open(os.path.join(HERE, "hooks.json")).read().replace('\\"', '"')))
 sec = handlers("validate-security-masking.sh")
 check("the security masking validator is filtered to reports/ for each tool it matches",
       sorted(m for m, _ in sec) == ["Edit", "Write"]
@@ -202,6 +205,34 @@ with tempfile.TemporaryDirectory() as tmp:
         fh.write('<pre>MYSQL_PASSWORD="s3cr3tPassw0rd"</pre>\n')
     check("validate-security-masking.sh: an HTML report is scanned too",
           fire_sec("toolu_SEC4", extra={"tool_input": {"file_path": html_secret}}).returncode == 2)
+
+    # A scanner that cannot run has not passed the report: a crash inside it, or no python3 at
+    # all, fails the check under its own message instead of letting the file through unscanned.
+    broken = os.path.join(tmp, "broken-plugin")
+    os.makedirs(os.path.join(broken, "hooks"))
+    os.makedirs(os.path.join(broken, "tools", "lib"))
+    for name in ("validate-security-masking.sh", "hook_input.sh", "claim.sh"):
+        shutil.copy(os.path.join(HERE, name), os.path.join(broken, "hooks", name))
+    with open(os.path.join(broken, "tools", "lib", "security_masking.py"), "w") as fh:
+        fh.write('raise RuntimeError("scanner is broken")\n')
+    clean_report = os.path.join(reports, "clean-for-broken-scanner.md")
+    with open(clean_report, "w", encoding="utf-8") as fh:
+        fh.write("Nothing secret here.\n")
+    r = subprocess.run(["bash", os.path.join(broken, "hooks", "validate-security-masking.sh"), clean_report],
+                       capture_output=True, text=True)
+    check("validate-security-masking.sh: a scanner that crashes fails the check, and says the scan did not run",
+          r.returncode == 1 and "DID NOT RUN" in r.stderr and "SECURITY MASKING ERROR" not in r.stderr, r.stderr)
+    nopy = os.path.join(tmp, "nopy-bin")
+    os.makedirs(nopy)
+    for d in ("/bin", "/usr/bin"):
+        for name in os.listdir(d):
+            link = os.path.join(nopy, name)
+            if not name.startswith("python") and not os.path.lexists(link):
+                os.symlink(os.path.join(d, name), link)
+    r = subprocess.run(["/bin/bash", os.path.join(HERE, "validate-security-masking.sh"), clean_report],
+                       env=dict(env, PATH=nopy), capture_output=True, text=True)
+    check("validate-security-masking.sh: without python3 the check fails instead of passing unscanned",
+          r.returncode == 1 and "python3 is not on PATH" in r.stderr, r.stderr)
 
     # Without jq (it is not a required tool) a validator must still read its event: an empty tool
     # name reads as "not a Write" and the hook stands down, silently off on that machine.
