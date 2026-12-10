@@ -18,7 +18,7 @@ You are generating ScalarDB migration documentation from a PostgreSQL schema rep
 8. Write the migration steps to: <OUTPUT_DIR>/scalardb_migration_steps.md
 9. Record end time and compute duration using Bash: `END_SECS=$(date +%s) && echo $((END_SECS - START_SECS))`
 
-After completion, report back with EXACTLY this format:
+After completion, report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - FILES_WRITTEN: scalardb_migration_analysis.md, scalardb_migration_steps.md
 - COMPLEXITY_SCORE: <the calculated migration complexity score, e.g. "78/100 - High">

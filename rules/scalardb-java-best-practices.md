@@ -230,7 +230,7 @@ Do computation outside the transaction, same as the CRUD API.
 
 ### JDBC Driver Class Name
 
-The ScalarDB JDBC driver is auto-loaded via SPI. You do NOT need to call `Class.forName()`:
+The ScalarDB JDBC driver is auto-loaded via SPI. You do not need to call `Class.forName()`:
 
 ```java
 // NOT needed — driver is loaded automatically:

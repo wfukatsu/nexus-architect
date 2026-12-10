@@ -21,7 +21,7 @@ Rules:
 - Skip sections entirely if no data exists (no empty tables, no "N/A")
 - Calculate summary metrics for the Executive Summary from actual data
 
-After completion, report back with EXACTLY this format:
+After completion, report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - REPORT_FILE: <OUTPUT_DIR>/oracle_schema_report.md
 - DURATION_SECONDS: <elapsed seconds computed in step 6>

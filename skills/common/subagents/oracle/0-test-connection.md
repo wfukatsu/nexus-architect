@@ -84,7 +84,7 @@ After the commands complete, inspect the output and determine the result:
   {"success": false, "message": "<the raw output>"}
   ```
 
-Report back with EXACTLY this format:
+Report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - If SUCCESS: include the Oracle version banner line
 - If FAILURE: include the exact error message (ORA- code, or SQL*Plus not found message)

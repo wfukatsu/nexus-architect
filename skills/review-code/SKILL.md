@@ -27,11 +27,11 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
 2. **Transaction lifecycle**:
    - Is `commit()` always called, even for read-only transactions?
    - Is `rollback()`/`abort()` always called in catch blocks?
-   - Is rollback NOT called for `UnknownTransactionStatusException`?
+   - Is rollback not called for `UnknownTransactionStatusException`?
 
 3. **UnknownTransactionStatusException handling**:
    - Is it handled separately from other exceptions?
-   - Is the code NOT blindly retrying after this exception?
+   - Is the code free of blind retrying after this exception?
    - Is the transaction ID logged?
 
 ### Major Issues
@@ -76,7 +76,7 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
 10. **Java best practices**:
     - Is `TransactionFactory` created once and reused?
     - Is `DistributedTransactionManager` closed properly (try-with-resources or Closeable)?
-    - Are transaction objects NOT shared across threads?
+    - Are transaction objects kept from being shared across threads?
     - Are transactions kept short?
 
 ### JDBC/SQL-Specific Issues
@@ -85,7 +85,7 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
     - Is `setAutoCommit(false)` called on every Connection?
     - Is `conn.commit()` called, even for read-only transactions?
     - Is `conn.rollback()` called in catch blocks (except for error code 301)?
-    - Are connections NOT shared across threads?
+    - Are connections kept from being shared across threads?
 
 12. **JDBC resource management**:
     - Is try-with-resources used for Connection, PreparedStatement, and ResultSet?
@@ -104,7 +104,7 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
 
 15. **JDBC exception handling**:
     - Is error code 301 (`UnknownTransactionStatusException`) handled separately?
-    - Is rollback NOT called for error code 301?
+    - Is rollback not called for error code 301?
     - For non-301 errors, is rollback called before retry?
     - Is retry logic bounded with a maximum retry limit?
 

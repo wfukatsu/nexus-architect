@@ -23,7 +23,7 @@ Rules:
 - This is a pure schema report — do not add migration commentary or compatibility assessments
 - Do not mark types as "supported" or "not supported" — that is the job of the migration skill
 
-After completion, report back with EXACTLY this format:
+After completion, report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - REPORT_FILE: <OUTPUT_DIR>/postgresql_schema_report.md
 - DURATION_SECONDS: <elapsed seconds computed in step 6>

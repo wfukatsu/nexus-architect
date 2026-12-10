@@ -52,7 +52,7 @@ Agent(
   model: "sonnet",
   description: "DDD strategic design layer evaluation",
   prompt: """
-You are a DDD expert evaluating the STRATEGIC DESIGN layer (30% of total DDD score).
+You are a DDD expert evaluating the Strategic Design layer (30% of total DDD score).
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>
@@ -66,7 +66,7 @@ Evaluate these 3 Strategic Design criteria, each scored 1-5:
 2. **Bounded Context**: Are context boundaries clear with explicit responsibility separation? Is context mapping documented?
 3. **Subdomain Classification**: Are Core/Supporting/Generic subdomains identified? Is investment level aligned with subdomain importance?
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "layer": "Strategic Design",
   "weight": 0.30,
@@ -107,7 +107,7 @@ Agent(
   model: "sonnet",
   description: "DDD tactical design layer evaluation",
   prompt: """
-You are a DDD expert evaluating the TACTICAL DESIGN layer (45% of total DDD score).
+You are a DDD expert evaluating the Tactical Design layer (45% of total DDD score).
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>
@@ -124,7 +124,7 @@ Evaluate these 6 Tactical Design criteria, each scored 1-5:
 8. **Domain Services**: Are stateless cross-aggregate operations placed in domain services? Are they distinct from application services?
 9. **Domain Events**: Are state changes published as domain events? Is event-driven design used for cross-context communication?
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "layer": "Tactical Design",
   "weight": 0.45,
@@ -186,7 +186,7 @@ Agent(
   model: "sonnet",
   description: "DDD architecture layer evaluation",
   prompt: """
-You are a DDD expert evaluating the ARCHITECTURE layer (25% of total DDD score).
+You are a DDD expert evaluating the Architecture layer (25% of total DDD score).
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>
@@ -200,7 +200,7 @@ Evaluate these 3 Architecture criteria, each scored 1-5:
 11. **Dependency Direction**: Do dependencies point inward (toward domain)? Is the Dependency Inversion Principle applied?
 12. **Ports & Adapters**: Are external system connections abstracted via interfaces (ports)? Are concrete adapters kept in the infrastructure layer?
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "layer": "Architecture",
   "weight": 0.25,

@@ -28,7 +28,7 @@ input_files:
 
 ## File Naming Conventions
 
-- **kebab-case only**: `ubiquitous-language.md` (NOT `ubiquitous_language.md`)
+- **kebab-case only**: `ubiquitous-language.md` (not `ubiquitous_language.md`)
 - Directories indicate the phase, so no phase prefix is needed in file names
 - Suffix examples: `-analysis.md`, `-evaluation.md`, `-design.md`, `-specs.md`
 

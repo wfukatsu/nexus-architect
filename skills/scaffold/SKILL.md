@@ -55,7 +55,7 @@ this project (`options.confirm_versions: false` in `work/pipeline-progress.json`
 
 ### Step 5: Generate Project
 
-Generate ALL of the following files:
+Generate all of the following files:
 
 1. **`build.gradle`** — Complete with plugins, dependencies, application config
 2. **`database.properties`** (or `scalardb-sql.properties`) — Configuration file

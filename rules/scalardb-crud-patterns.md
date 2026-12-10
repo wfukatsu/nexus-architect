@@ -16,7 +16,7 @@ Scan.newBuilder().namespace("ns").table("tbl").partitionKey(key).build();
 Insert.newBuilder().namespace("ns").table("tbl").partitionKey(key).build();
 ```
 
-Do NOT use deprecated constructors like `new Get(key)`.
+Use the builders; the constructors such as `new Get(key)` are deprecated.
 
 ## Always Specify Namespace and Table
 

@@ -48,7 +48,7 @@ Record the full list of found file paths — these will be passed to all sub-age
 ### Step 3: Spawn Four Parallel Axis Evaluators
 
 In a **single message**, issue all four Agent() calls simultaneously so they run in parallel.
-Each evaluator scores ALL identified modules on its specific axis.
+Each evaluator scores all identified modules on its specific axis.
 
 **Task A — Cohesion Axis**
 ```
@@ -76,7 +76,7 @@ For each module, score its Cohesion on a scale of 1-5:
 - 2 (Concerning): Multiple unrelated responsibilities coexist
 - 1 (Critical): No clear responsibility, god-class or utility-dumping-ground pattern
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "axis": "Cohesion",
   "weight": 0.30,
@@ -118,7 +118,7 @@ For each module, score its Coupling (lower coupling = higher score) on a scale o
 - 2 (Concerning): High fan-out or fan-in, implicit dependencies
 - 1 (Critical): Circular dependencies, tight coupling, impossible to change in isolation
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "axis": "Coupling",
   "weight": 0.30,
@@ -160,7 +160,7 @@ For each module, score its Independence on a scale of 1-5:
 - 2 (Concerning): Frequent coordination required; shared DB or shared runtime
 - 1 (Critical): Cannot be deployed or tested independently; monolithic entanglement
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "axis": "Independence",
   "weight": 0.20,
@@ -202,7 +202,7 @@ For each module, score its Reusability on a scale of 1-5:
 - 2 (Concerning): Highly context-specific, hard to reuse without modification
 - 1 (Critical): Single-use implementation, no abstraction, not reusable
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "axis": "Reusability",
   "weight": 0.20,

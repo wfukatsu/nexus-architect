@@ -141,7 +141,7 @@ INSERT INTO sample.orders (customer_id, "timestamp") VALUES (?, ?)
 | TIMESTAMP | `setObject(LocalDateTime)` | `getObject(LocalDateTime.class)` |
 | TIMESTAMPTZ | `setObject(Instant)` | `getObject(Instant.class)` |
 
-**Important**: For DATE, TIME, TIMESTAMP, TIMESTAMPTZ — you MUST use `setObject()`/`getObject()`, NOT the legacy JDBC methods (`setDate()`, `setTimestamp()`, `getDate()`, `getTimestamp()`).
+For DATE, TIME, TIMESTAMP, TIMESTAMPTZ use `setObject()`/`getObject()`, not the legacy JDBC methods (`setDate()`, `setTimestamp()`, `getDate()`, `getTimestamp()`).
 
 ## JDBC Exception Handling
 
@@ -184,7 +184,7 @@ FROM ns.orders o
 RIGHT JOIN ns.customers c ON o.customer_id = c.customer_id
 ```
 
-**JOIN constraints**: JOIN predicates must include either all primary-key columns OR a secondary-index column from the joined table. FULL OUTER JOIN is NOT supported.
+**JOIN constraints**: JOIN predicates must include either all primary-key columns OR a secondary-index column from the joined table. FULL OUTER JOIN is not supported.
 
 ## Aggregate Functions
 

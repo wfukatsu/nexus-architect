@@ -4,9 +4,9 @@ This file contains comprehensive reference information for ScalarDB migration, c
 
 ---
 
-## MANDATORY REFERENCES FOR MIGRATION
+## References for Migration
 
-The following references MUST be consulted during Oracle → ScalarDB migration:
+Consult these references during Oracle → ScalarDB migration — the type mappings and SQL limits below come from them:
 
 ### Primary Migration Path: ScalarDB Java Transaction API
 

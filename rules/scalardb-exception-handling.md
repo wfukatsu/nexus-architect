@@ -12,7 +12,7 @@ mapping and the complete catch-block patterns for the CRUD, 2PC, JDBC and SQL AP
 `skills/common/references/exception-hierarchy.md`; read it when writing the code, this file when
 deciding what the code has to do.
 
-## Catch Order (CRITICAL)
+## Catch Order
 
 Catch specific conflict exceptions **before** their parent classes. Catching the parent first makes
 the conflict catch block unreachable:

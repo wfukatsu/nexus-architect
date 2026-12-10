@@ -51,7 +51,7 @@ echo "DURATION_SECONDS: $DURATION_SECONDS"
 
 Parse the output line starting with `SUCCESS|` or `FAILURE|`.
 
-Report back with EXACTLY this format:
+Report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - If SUCCESS: include `databaseProduct` (MySQL) and `databaseVersion` from the response
 - If FAILURE: include the error message

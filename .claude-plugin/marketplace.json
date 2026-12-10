@@ -36,6 +36,9 @@
         "consulting"
       ],
       "source": "./",
+      "agents": [
+        "./skills/common/agents/design-reviewer.md"
+      ],
       "skills": [
         "./skills/start",
         "./skills/define-requirements",

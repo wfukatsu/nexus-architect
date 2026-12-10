@@ -22,7 +22,7 @@ Rules:
 - Calculate summary metrics for the Executive Summary from actual data
 - This is a pure schema report — do not add migration commentary or compatibility assessments
 
-After completion, report back with EXACTLY this format:
+After completion, report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - REPORT_FILE: <OUTPUT_DIR>/mysql_schema_report.md
 - DURATION_SECONDS: <elapsed seconds computed in step 6>

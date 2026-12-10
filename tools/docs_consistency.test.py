@@ -624,15 +624,22 @@ print("Instructions are stated, not shouted")
 
 # A capitalised MUST or "Do NOT" adds nothing a current model needs and hides whether the
 # instruction has a reason; the reason is what lets it be applied to a case the text did not
-# foresee (issue #56). Code fences are exempt (comments in generated-code examples), and so is the
-# frontmatter, whose description is matched on by the model and changes only with an eval.
+# foresee (issue #56). So do the other capitalised boosters — an uncalibrated second effort signal
+# that makes a current model over-apply the line (claude.dev/blog/unhobbling-agent-harnesses).
+# Code fences are exempt (comments in generated-code examples) unless the fence is a sub-agent
+# call, whose prompt is an instruction like any other; so is the frontmatter, whose description is
+# matched on by the model and changes only with an eval. Top-level rules are held to the same.
 import subprocess as _sp
 prose = [f for f in _sp.run(["git", "ls-files", "skills"], cwd=ROOT, capture_output=True,
                             text=True).stdout.split()
          if f.endswith("/SKILL.md") or f.startswith("skills/common/subagents/")]
+prose += sorted("rules/" + f for f in os.listdir(os.path.join(ROOT, "rules")) if f.endswith(".md"))
+SHOUT = re.compile(r"\b(?:MUST|NEVER|ALWAYS|EVERY|EXACTLY|IMPORTANT|MANDATORY)\b|\b[Dd][Oo] NOT\b"
+                   r"|\b(?:Evaluate|Return|Read|Use|Report) ONLY\b")
 shouted = []
 for rel in prose:
     fenced = False
+    agent_call = False
     front = None
     for number, line in enumerate(read(rel).splitlines(), 1):
         if number == 1 and line.strip() == "---":
@@ -643,10 +650,13 @@ for rel in prose:
             continue
         if line.lstrip().startswith("```"):
             fenced = not fenced
+            agent_call = False
             continue
-        if not fenced and re.search(r"\bMUST\b|\b[Dd][Oo] NOT\b", line):
+        if fenced and re.match(r"\s*Agent\(", line):
+            agent_call = True
+        if (not fenced or agent_call) and SHOUT.search(line):
             shouted.append("%s:%d" % (rel, number))
-check("no skill or sub-agent prompt uses MUST / Do NOT in prose (%d files)" % len(prose),
+check("no skill, rule or sub-agent prompt shouts an instruction (%d files)" % len(prose),
       prose and not shouted, shouted)
 
 # ------------------------------------------------------------ allowed-tools

@@ -33,7 +33,7 @@ You are generating ScalarDB Java application code from Oracle PL/SQL stored proc
 - PascalCase the Oracle object names for Java class names (e.g., CALCULATE_ORDER_TOTAL → CalculateOrderTotalService)
 - **Target Java 17**: Use Java 17 language features where they improve clarity — `var` for local type inference, records for result/value objects, `instanceof` pattern matching, switch expressions, text blocks (`"""`), `List.of()` / `Map.of()`, and `String.formatted()`. Do not use preview features or Java 21+ features — the generated code has to compile on Java 17.
 
-After completion, report back with EXACTLY this format:
+After completion, report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - REPORT_FILE: <OUTPUT_DIR>/scalardb_sp_migration_report.md
 - JAVA_DIR: <OUTPUT_DIR>/generated-java/

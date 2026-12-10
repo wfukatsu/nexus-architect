@@ -42,28 +42,32 @@ Record the full list of found file paths — these will be passed to sub-agents.
 
 In a **single message**, issue all four Agent() calls simultaneously so they run in parallel:
 
+Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
+tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
+not registered, repeat it with `general-purpose` and the same prompt.
+
 **Task A — Requirements Traceability (BIZ-1xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Requirements traceability dimension review",
   prompt: """
-You are a business analyst reviewing design documents for REQUIREMENTS TRACEABILITY.
+You are a business analyst reviewing design documents for Requirements Traceability.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Requirements Traceability dimension:
+Evaluate only the Requirements Traceability dimension:
 - Can each design component be traced back to a stated business requirement?
 - Are there design elements with no corresponding requirement (over-engineering)?
 - Are there stated requirements not reflected anywhere in the design (gaps)?
 
 Score 1-5: 5=Exemplary (full bidirectional traceability), 4=Good, 3=Acceptable, 2=Concerning, 1=Critical (major untraceable elements)
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Requirements Traceability",
   "weight": 0.35,
@@ -86,25 +90,25 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task B — NFR Quantification (BIZ-2xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "NFR quantification dimension review",
   prompt: """
-You are a business analyst reviewing design documents for NFR QUANTIFICATION.
+You are a business analyst reviewing design documents for NFR Quantification.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the NFR Quantification dimension:
+Evaluate only the NFR Quantification dimension:
 - Are non-functional requirements stated with measurable, testable targets (e.g., p99 latency < 200ms)?
 - Are performance targets linked to specific business scenarios (e.g., peak Black Friday load)?
 - Are capacity projections grounded in business growth forecasts?
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "NFR Quantification",
   "weight": 0.30,
@@ -127,25 +131,25 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task C — Stakeholder Alignment (BIZ-3xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Stakeholder alignment dimension review",
   prompt: """
-You are a business analyst reviewing design documents for STAKEHOLDER ALIGNMENT.
+You are a business analyst reviewing design documents for Stakeholder Alignment.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Stakeholder Alignment dimension:
+Evaluate only the Stakeholder Alignment dimension:
 - Are concerns of different stakeholders (business, ops, security, end-users) addressed?
 - Are tradeoff decisions documented with rationale?
 - Does the migration plan account for business continuity requirements?
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Stakeholder Alignment",
   "weight": 0.20,
@@ -168,25 +172,25 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task D — ROI and Feasibility (BIZ-4xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "ROI and feasibility dimension review",
   prompt: """
-You are a business analyst reviewing design documents for ROI AND FEASIBILITY.
+You are a business analyst reviewing design documents for ROI and Feasibility.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the ROI and Feasibility dimension:
+Evaluate only the ROI and Feasibility dimension:
 - Are implementation timelines realistic given the scope and team size implied by the design?
 - Is the phasing aligned with business priorities (high-value items delivered first)?
 - Are quick wins identified that can demonstrate value early?
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "ROI and Feasibility",
   "weight": 0.15,

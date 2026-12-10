@@ -21,7 +21,7 @@ You are generating ScalarDB migration documentation from an Oracle schema report
 The migration analysis follows the strategy defined in Section 1 of the template. Consider all database aspects: views (full SQL analysis), complex queries inside stored procedures, database usage patterns, whether ScalarDB Analytics is needed, JOIN limitations, and aggregate function requirements.
 9. Record end time and compute duration using Bash: `END_SECS=$(date +%s) && echo $((END_SECS - START_SECS))`
 
-After completion, report back with EXACTLY this format:
+After completion, report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - FILES_WRITTEN: scalardb_migration_analysis.md, scalardb_migration_steps.md
 - COMPLEXITY_SCORE: <the calculated migration complexity score, e.g. "72/100 - High"> — ScalarDB Core is the default component (open source). Only recommend Cluster if SQL interface is specifically needed. Recommend Analytics for complex queries.

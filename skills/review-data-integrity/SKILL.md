@@ -41,28 +41,32 @@ Record the full list of found file paths — these will be passed to sub-agents.
 
 In a **single message**, issue all three Agent() calls simultaneously so they run in parallel:
 
+Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
+tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
+not registered, repeat it with `general-purpose` and the same prompt.
+
 **Task A — Transaction Safety (DIN-1xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Transaction safety dimension review",
   prompt: """
-You are a database architect reviewing designs for TRANSACTION SAFETY.
+You are a database architect reviewing designs for Transaction Safety.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Transaction Safety dimension:
+Evaluate only the Transaction Safety dimension:
 - Are transaction boundaries appropriate (not too broad causing lock contention, not too narrow losing atomicity)?
 - Are ACID properties (Atomicity, Consistency, Isolation, Durability) guaranteed for critical operations?
 - Is deadlock avoidance addressed (consistent lock ordering, timeout strategies, retry logic)?
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Transaction Safety",
   "weight": 0.40,
@@ -85,25 +89,25 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task B — Data Consistency (DIN-2xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Data consistency dimension review",
   prompt: """
-You are a database architect reviewing designs for DATA CONSISTENCY.
+You are a database architect reviewing designs for Data Consistency.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Data Consistency dimension:
+Evaluate only the Data Consistency dimension:
 - Is the acceptable range for eventual consistency defined and aligned with business requirements?
 - Are conflict resolution strategies defined for concurrent updates (last-write-wins, merge, versioning)?
 - Are referential integrity constraints enforced (foreign keys, cascade rules, orphan prevention)?
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Data Consistency",
   "weight": 0.35,
@@ -126,18 +130,18 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task C — Schema Design Quality (DIN-3xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Schema design quality dimension review",
   prompt: """
-You are a database architect reviewing designs for SCHEMA DESIGN QUALITY.
+You are a database architect reviewing designs for Schema Design Quality.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Schema Design Quality dimension:
+Evaluate only the Schema Design Quality dimension:
 - Is the normalization level appropriate (avoid over-normalization causing excessive joins; avoid under-normalization causing update anomalies)?
 - Is index design sound (covering indexes for common queries, no redundant indexes, index selectivity)?
 - Is migration safety addressed (backward-compatible migrations, no blocking ALTER TABLE on large tables)?
@@ -145,7 +149,7 @@ Evaluate ONLY the Schema Design Quality dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Schema Design Quality",
   "weight": 0.25,

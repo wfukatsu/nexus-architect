@@ -21,7 +21,7 @@ This skill is responsible for:
 - Calculating migration complexity and effort
 - Generating migration documentation
 
-This skill is **NOT** responsible for:
+This skill is not responsible for:
 - Orchestration or command handling (handled by `/mysql-to-scalardb` command)
 - User interaction or query parsing
 - Configuration loading (received from command)
@@ -193,7 +193,7 @@ Using templates, generate:
 
 ---
 
-## ScalarDB SQL Limitations (CRITICAL)
+## ScalarDB SQL Limitations
 
 > **Reference**: https://scalardb.scalar-labs.com/docs/latest/scalardb-sql/grammar/
 
@@ -215,7 +215,7 @@ Using templates, generate:
 | Arbitrary combinations | May not parse correctly |
 | Partition key | Should include partition key for optimal performance |
 
-### 3. Features NOT Supported in ScalarDB SQL
+### 3. Features Not Supported in ScalarDB SQL
 
 | Feature | Workaround |
 |---------|------------|
@@ -229,7 +229,7 @@ Using templates, generate:
 
 ---
 
-## ScalarDB Analytics (REQUIRED for Complex Queries)
+## ScalarDB Analytics (Required for Complex Queries)
 
 > **When to Use**: If your MySQL schema uses complex JOINs, subqueries, window functions, or analytical queries, plan for ScalarDB Analytics deployment — ScalarDB SQL has no subqueries or window functions and resolves JOINs partition by partition (see the limitations above).
 

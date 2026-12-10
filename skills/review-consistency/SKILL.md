@@ -96,6 +96,10 @@ the document's Open Items already records the missing ADR with an owner.
 
 In a **single message**, issue all three Agent() calls simultaneously so they run in parallel:
 
+Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
+tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
+not registered, repeat it with `general-purpose` and the same prompt.
+
 **Two things are called `CON-`.** This perspective's finding IDs (`CON-1xx`, `CON-2xx`, …) exist
 only in `reports/review/` and are never written to `work/traceability.json`. In that graph, and
 therefore in an ADR's `upstream`, `CON-###` is a **product constraint** minted by
@@ -107,11 +111,11 @@ perspective's findings, it cites the review file and the ID together
 **Task A — Structural Coherence (CON-1xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Structural coherence dimension review",
   prompt: """
-You are a technical reviewer evaluating design document STRUCTURAL COHERENCE.
+You are a technical reviewer evaluating design document Structural Coherence.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
@@ -128,14 +132,14 @@ Write the text of every finding in the project's configured output language
 (`options.output_language` in `work/pipeline-progress.json`); keep JSON keys, IDs and file paths
 as they are.
 
-Evaluate ONLY the Structural Coherence dimension:
+Evaluate only the Structural Coherence dimension:
 - Consistency of structure and heading levels across documents
 - Detection of orphaned sections and broken references
 - Logical soundness of the hierarchical structure
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Structural Coherence",
   "weight": 0.35,
@@ -158,11 +162,11 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task B — Traceability (CON-2xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Traceability dimension review",
   prompt: """
-You are a technical reviewer evaluating design document TRACEABILITY.
+You are a technical reviewer evaluating design document Traceability.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
@@ -179,7 +183,7 @@ Write the text of every finding in the project's configured output language
 (`options.output_language` in `work/pipeline-progress.json`); keep JSON keys, IDs and file paths
 as they are.
 
-Evaluate ONLY the Traceability dimension:
+Evaluate only the Traceability dimension:
 - Ability to trace from requirements to design to implementation
 - Presence of forward and backward references
 - Whether gaps are documented
@@ -190,7 +194,7 @@ Evaluate ONLY the Traceability dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Traceability",
   "weight": 0.35,
@@ -213,11 +217,11 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task C — Terminology Consistency (CON-3xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Terminology consistency dimension review",
   prompt: """
-You are a technical reviewer evaluating design document TERMINOLOGY CONSISTENCY.
+You are a technical reviewer evaluating design document Terminology Consistency.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
@@ -234,7 +238,7 @@ Write the text of every finding in the project's configured output language
 (`options.output_language` in `work/pipeline-progress.json`); keep JSON keys, IDs and file paths
 as they are.
 
-Evaluate ONLY the Terminology Consistency dimension:
+Evaluate only the Terminology Consistency dimension:
 - Consistent use of ubiquitous language
 - Detection of different names for the same concept
 - Abbreviations defined at first occurrence and used consistently
@@ -243,7 +247,7 @@ Evaluate ONLY the Terminology Consistency dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Terminology Consistency",
   "weight": 0.30,

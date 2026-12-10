@@ -35,21 +35,25 @@ Record the full list of found file paths — these will be passed to sub-agents.
 
 In a **single message**, issue all four Agent() calls simultaneously so they run in parallel:
 
+Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
+tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
+not registered, repeat it with `general-purpose` and the same prompt.
+
 **Task A — Monitoring and Observability (OPS-1xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Monitoring and observability dimension review",
   prompt: """
-You are an SRE reviewing design documents for MONITORING AND OBSERVABILITY readiness.
+You are an SRE reviewing design documents for Monitoring and Observability readiness.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Monitoring and Observability dimension:
+Evaluate only the Monitoring and Observability dimension:
 - SLI/SLO definitions present and measurable
 - Distributed tracing design (span propagation, sampling strategy)
 - Alert thresholds defined with runbook references
@@ -57,7 +61,7 @@ Evaluate ONLY the Monitoring and Observability dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Monitoring and Observability",
   "weight": 0.30,
@@ -80,18 +84,18 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task B — Disaster Recovery (OPS-2xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Disaster recovery dimension review",
   prompt: """
-You are an SRE reviewing design documents for DISASTER RECOVERY readiness.
+You are an SRE reviewing design documents for Disaster Recovery readiness.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Disaster Recovery dimension:
+Evaluate only the Disaster Recovery dimension:
 - RTO/RPO targets defined and achievable with the proposed design
 - Backup strategy (frequency, retention, tested restoration)
 - Failover design (automatic vs. manual, detection time)
@@ -99,7 +103,7 @@ Evaluate ONLY the Disaster Recovery dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Disaster Recovery",
   "weight": 0.30,
@@ -122,18 +126,18 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task C — Security Posture (OPS-3xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Security posture dimension review",
   prompt: """
-You are a security engineer reviewing design documents for SECURITY POSTURE.
+You are a security engineer reviewing design documents for Security Posture.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Security Posture dimension:
+Evaluate only the Security Posture dimension:
 - Authentication and authorization design (least privilege, RBAC/ABAC)
 - Secret management (no hardcoded credentials, rotation strategy)
 - Network isolation (segmentation, mTLS between services)
@@ -141,7 +145,7 @@ Evaluate ONLY the Security Posture dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Security Posture",
   "weight": 0.20,
@@ -164,18 +168,18 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task D — Deployment Safety (OPS-4xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Deployment safety dimension review",
   prompt: """
-You are an SRE reviewing design documents for DEPLOYMENT SAFETY.
+You are an SRE reviewing design documents for Deployment Safety.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Deployment Safety dimension:
+Evaluate only the Deployment Safety dimension:
 - Deployment strategy (blue-green/canary defined with traffic shift plan)
 - Rollback procedures (automated triggers, estimated time)
 - DB migration safety (backward-compatible migrations, no locking operations)
@@ -183,7 +187,7 @@ Evaluate ONLY the Deployment Safety dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Deployment Safety",
   "weight": 0.20,
