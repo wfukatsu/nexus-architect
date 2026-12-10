@@ -7,6 +7,37 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.75.1] - 2026-12-11
+
+設計レビューが埋め込んだ欠陥を見つけるかを測る eval、ヘッドレス実行の権限を絞る設定、eval 用に
+stage したプラグインがエージェントを運ぶ修正を加えました（PR #243、#244）。スキル・ルール・フックの
+変更はありません。
+
+### 追加
+- **review-recall eval**（`evals/review-recall/`）。凍結した設計書一式、埋め込み欠陥 12 件
+  （設計レビューの 6 視点に 2 件ずつ）、2 つのレビュー構成（6 つのレビュースキルと synthesizer、
+  同じ基準を持つレビュアー 1 人の 2 ラウンド）を実行するランナー、採点ツール、モデルを呼ばない
+  契約スイート（`evals/review-recall/review_recall.test.py`）です。初回の計測は各 1 回で、
+  どちらも 12 件中 12 件を検出しました。費用と時間は 6 スキルが USD 22.21・458 秒、レビュアー
+  1 人が USD 8.19・731 秒です。この欠陥セットでは検出率に差が出ず、レビュースキルは変えていません
+  （`evals/README.md` § Review-recall eval）。
+- **`evals/permissions/headless-run.settings.json`**。eval を `bypassPermissions` ではなく
+  `--permission-mode dontAsk` と `--setting-sources project,local` で実行するための許可リストです。
+  計測したのはレビュー段だけで、9 セッションが完走し、拒否 12 件はすべて連結したシェルコマンド
+  でした。パイプライン全体はこの設定で実行していないため、outcome ランナーの既定は
+  `bypassPermissions` のままです。
+
+### 修正
+- **eval 用に stage したプラグインが `agents` を運ぶようになりました。** `tools/eval-outcomes.sh`
+  と `tools/eval-plugin.sh` は `agents` のない `plugin.json` を書いていたため、eval の中では
+  `architect:design-reviewer` が登録されず、レビューはすべて `general-purpose` にフォールバック
+  していました。どちらも `tools/lib/stage_plugin.py` を通すようにしました。
+
+### 変更
+- `docs/skill-authoring.md` § Plugin agents に、0.75.0 の公開後に marketplace エントリ経由で計測した
+  結果を記録しました。エージェントは architect プラグインにだけ登録され、使える道具は Read・Grep・
+  Glob です。
+
 ## [0.75.0] - 2026-12-11
 
 書き込めないレビュー用サブエージェント、強調語を使わない指示文、検査とその対象を同時に緩める変更を

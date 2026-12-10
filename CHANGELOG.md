@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.75.1] - 2026-12-11
+
+An eval that measures whether a design review finds planted defects, a narrower permission setup
+for headless eval runs, and staged plugins that carry their agents (PRs #243, #244). No skill,
+rule or hook changes.
+
+### Added
+- **Review-recall eval** (`evals/review-recall/`): one frozen set of design documents, twelve
+  planted defects (two per design-review perspective), a runner for two review configurations —
+  the six review skills plus the synthesizer, and one reviewer holding the same criteria over two
+  rounds — a grader, and a contract suite that calls no model
+  (`evals/review-recall/review_recall.test.py`). First measurement, one run each: both found
+  12 of 12; the six skills cost USD 22.21 in 458 s, the single reviewer USD 8.19 in 731 s. Recall
+  did not separate the two on this fixture, and the review skills are unchanged
+  (`evals/README.md` § Review-recall eval).
+- **`evals/permissions/headless-run.settings.json`**, an allow list for running an eval under
+  `--permission-mode dontAsk` with `--setting-sources project,local` instead of
+  `bypassPermissions`. Measured on the review stage only: nine sessions finished, and the twelve
+  refusals were all chained shell commands. A full pipeline run under it has not been made, so
+  `bypassPermissions` stays the outcome runner's documented default.
+
+### Fixed
+- **A plugin staged for an eval carries its `agents`.** `tools/eval-outcomes.sh` and
+  `tools/eval-plugin.sh` wrote a `plugin.json` without them, so `architect:design-reviewer` was
+  not registered under an eval and every review took the `general-purpose` fallback. Both now
+  stage through `tools/lib/stage_plugin.py`.
+
+### Changed
+- `docs/skill-authoring.md` § Plugin agents records the measurement made after 0.75.0 through the
+  marketplace entry: the agent registers on the architect plugin only and has Read, Grep and Glob.
+
 ## [0.75.0] - 2026-12-11
 
 Review sub-agents that cannot write, instructions stated instead of shouted, and a review rule
