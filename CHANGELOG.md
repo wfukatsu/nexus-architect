@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.75.2] - 2026-12-11
+
+A secret-masking check that fails when it cannot run, a compiled report that is scanned, and hook
+commands that pass the current Claude Code's strict validation (PR #246).
+
+### Fixed
+- **`validate-security-masking.sh` fails when it cannot scan.** With no `python3` on `PATH` the
+  hook let a report through unscanned; a crash inside the scanner was reported as a secret found.
+  Both now fail the check under "SECURITY MASKING CHECK DID NOT RUN", with the cause.
+- **`tools/build-report.py` scans the report it compiles.** It runs from the shell, so the
+  Write/Edit hook never saw `full-report.html` or its Markdown twin. It now runs the same scanner
+  and writes nothing, exiting 1, when a source report carries a live secret.
+- **`hooks/hooks.json` quotes `${CLAUDE_PLUGIN_ROOT}`** in all eight commands. Newer Claude Code
+  versions warn about the unquoted form, and an install path containing a space would have split
+  the command.
+
+### Changed
+- CI runs `claude plugin validate --strict` on Claude Code 2.1.345 instead of 2.1.293.
+- `docs/skill-authoring.md` describes the three points above and drops the stale note that
+  `AGENTS.md` is exactly 32,768 bytes.
+
 ## [0.75.1] - 2026-12-11
 
 An eval that measures whether a design review finds planted defects, a narrower permission setup
