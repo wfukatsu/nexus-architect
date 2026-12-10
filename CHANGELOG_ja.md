@@ -7,6 +7,59 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.74.0] - 2026-12-10
+
+工数見積もり：各段階で人の工数を見積もり、GitHub / GitLab から実際にかかった時間を集め、後者で
+前者を補正する 6 コマンドを追加しました。メンバー別・作業種別・コーディングエージェントの有無別に
+乖離を分析できます（PR #235）。
+
+### 追加
+- **`rules/effort-estimation.md`** — すべての見積もりに共通の形（数えた規模 × 係数、low〜high の
+  幅つき、`EST-` ID で記録）、段階ごとの手法（構想は参照クラス・T シャツサイズ・三点見積もり、
+  要件は COSMIC 機能規模、既存システムは移行ステップ、設計は設計要素の数、バックログは Issue ごとの
+  実績、DB 移行は Effort Units）、補正要因とその根拠、エージェント利用時の内訳、実績記録から
+  言えることと言えないこと、時間ではなくスループットから日付を予測する方法を定めます。
+- **`skills/common/references/effort-model.json`** — 係数。すべて未較正の仮値で、ファイル自身が
+  そう明記しています。プロジェクトの `calibration.json` があればそちらで補正します。
+- **`tools/lib/effort_model.py`** — 計算本体。カウントファイルを入力に、時間・人日・幅、
+  グループ別と活動別の内訳を出力します。`ai` は記録済みの見積もりを、エージェントで構築した場合に
+  人に残る時間（手作業・指示・レビュー・手直し）へ、楽観・標準・悲観の 3 ケースで分解します。
+  `work/estimation/estimates.json` は追記のみです。
+- **`tools/lib/delivery_metrics.py`** — GitHub（`gh`）と GitLab（`glab`）のマージ済み PR / MR を
+  作業項目ごとの記録にします：作成者と担当者、サイクルタイムとリードタイム、記録された作業時間、
+  規模、見積もり（GitLab の weight / time estimate、`estimate:` / `points:` / `size/` ラベル、
+  バックログのマニフェスト）、エージェントの関与。関与は根拠（エージェントの `Co-Authored-By`、
+  エージェントの作成者、AI ラベル、PR のフッター）があるときだけ `ai`、なければ `unknown` です。
+- **`tools/lib/estimate_variance.py`** — 同種の作業（作業種別 × 規模クラス）に対するメンバーごとの
+  相対速度と得意・不得意、見積もり精度（絶対値は記録時間と時間見積もりが揃う場合のみ）、層ごとの
+  中央値の比としてのエージェント効果、`min-n` 未満のセルは「未計測」と報告、1 回でまとめて
+  コミットされた記録の除外、週次スループットのシード付きモンテカルロ予測。`write` で
+  `work/estimation/calibration.json` を保存します。
+- **`/product:estimate-effort`** — 構想段階でスコープ項目に規模を付け、×0.25〜×4 の幅つきの人月に
+  集計し、RICE の Effort に戻します。
+- **`/architect:estimate-effort`** — 要件・既存分析・設計・DB 移行のうち、プロジェクトが到達した
+  段階での見積もり。
+- **`/architect:estimate-backlog`** — バックログ Issue ごとの時間、Epic 集計、完了予測。トラッカー
+  への書き込みは承認ゲートの後だけです。
+- **`/architect:estimate-ai-effort`** — エージェントが構築のどの部分をどれだけ短縮し、人の時間が
+  何に残るか。チームで実測されるまでは仮定値です。
+- **`/architect:collect-delivery-metrics`**、**`/architect:analyze-estimate-variance`** — 収集と
+  分析。分析はメンバーをアカウント名、または渡された表示名で示します。
+- **契約スイート** `effort_model.test.py`、`delivery_metrics.test.py`、
+  `estimate_variance.test.py`（計 56 スイート）。
+
+### 変更
+- **拡張ティア** — architect の 5 コマンドを追加（24 → 29、全 125 コマンド）：
+  `EXTENSION_PHASES`、`AGENTS.md`、`README.md`、両言語のスキルカタログ。
+- **`/architect:export-backlog`** — マニフェストのノードが `estimate` を持ちうることを追記。
+- **`AGENTS.md`** — 参照表にこのルールの行を追加。Codex の 32 KiB 上限に収めるため、プロダクトの
+  ワークフロー行と、入力要件ドキュメントへの重複した案内を短くしました（32,755 バイト）。
+
+### 既知の制限
+- GitLab の収集はフィクスチャでの検証のみで、実プロジェクトでは未実行です。
+- GitHub には記録された作業時間がないため、超過はチーム中央値との相対値で、絶対値では示しません。
+- Jira は収集元に含みません。
+
 ## [0.73.0] - 2026-12-09
 
 Scalar 製品アイコン：システム構成図に Scalar 製品が含まれる場合、その製品を専用アイコンで描きます。

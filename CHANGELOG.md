@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.74.0] - 2026-12-10
+
+Effort estimation: six commands that estimate people's hours at each stage, collect what delivery
+really took from GitHub or GitLab, and correct the first with the second — per member, per kind of
+work, and with or without a coding agent (PR #235).
+
+### Added
+- **`rules/effort-estimation.md`** — one shape for every estimate (counted size × coefficient, with
+  a low–high band, recorded under an `EST-` ID), the method per stage (reference class / T-shirt /
+  three-point at concept, COSMIC function points at requirements, transformation steps for legacy,
+  design-element counts at design, per-Issue history at backlog, Effort Units for database
+  migration), the drivers and the evidence each needs, the with-agent split, what delivery records
+  can and cannot say, and forecasting a date from throughput rather than from hours.
+- **`skills/common/references/effort-model.json`** — the coefficients. Every value is an
+  uncalibrated placeholder and the file says so; a project's own `calibration.json` corrects them.
+- **`tools/lib/effort_model.py`** — the arithmetic: a counts file in; hours, person-days, the band,
+  and the split by group and by activity out. `ai` splits a recorded estimate into the hours left
+  when a coding agent builds it — hands-on, specifying, reviewing, reworking — as optimistic,
+  typical and pessimistic cases. `work/estimation/estimates.json` is append-only.
+- **`tools/lib/delivery_metrics.py`** — merged pull / merge requests from GitHub (`gh`) and GitLab
+  (`glab`) as one record per work item: author and assignees, cycle and lead time, recorded time,
+  size, estimate (GitLab weight / time estimate, an `estimate:` / `points:` / `size/` label, the
+  backlog manifest) and agent involvement, which is `ai` only on evidence (a coding agent's
+  `Co-Authored-By` trailer, an agent author, an AI label, an agent's PR footer) and `unknown`
+  otherwise.
+- **`tools/lib/estimate_variance.py`** — speed relative to like work (work type × size class) per
+  member with strengths and weaknesses, estimate accuracy (absolute only where recorded time meets
+  an hours estimate), the agent effect as a ratio of medians inside each stratum, cells under
+  `min-n` reported as not measured, single-burst commits set aside, and a seeded Monte Carlo
+  forecast over weekly throughput. `write` stores `work/estimation/calibration.json`.
+- **`/product:estimate-effort`** — concept-stage sizing of scope items, rolled up into
+  person-months with a ×0.25–×4 band and fed back as the RICE Effort term.
+- **`/architect:estimate-effort`** — the requirements-, legacy-, design- or migration-stage
+  estimate, whichever the project has reached.
+- **`/architect:estimate-backlog`** — hours per backlog Issue, Epic roll-ups and the delivery
+  forecast; writes estimates to the tracker only after an approval gate.
+- **`/architect:estimate-ai-effort`** — which parts of the build an agent shortens, by how much,
+  and what people still spend their hours on; assumed until measured on the team.
+- **`/architect:collect-delivery-metrics`** and **`/architect:analyze-estimate-variance`** — the
+  collection and the analysis, the latter naming members by account or by a supplied display name.
+- **Contract suites** `effort_model.test.py`, `delivery_metrics.test.py`,
+  `estimate_variance.test.py` (56 suites).
+
+### Changed
+- **Extension tier** — the five architect commands join it (24 → 29; 125 commands in all):
+  `EXTENSION_PHASES`, `AGENTS.md`, `README.md` and both skill catalogues.
+- **`/architect:export-backlog`** — notes that a manifest node may carry an `estimate` object.
+- **`AGENTS.md`** — the rule's row in the reference table; the product workflow line and the
+  duplicated pointer to the input-requirements documents were shortened to stay under Codex's
+  32 KiB limit (32,755 bytes).
+
+### Known limits
+- GitLab collection is covered by fixtures, not yet by a run against a live project.
+- GitHub has no recorded time, so overrun there is relative to the team's median, never absolute.
+- Jira is not a source.
+
 ## [0.73.0] - 2026-12-09
 
 Scalar product icons: a system configuration diagram that shows a Scalar product now draws it with
