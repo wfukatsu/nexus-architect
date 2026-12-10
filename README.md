@@ -653,6 +653,8 @@ work/             # Pipeline state and intermediate files
 | [Database Migration](docs/database-migration.md) | Migration guide (Oracle/MySQL/PostgreSQL) |
 | [Codex Usage](docs/codex-usage.md) | Using the same skills from Codex |
 | [Skill Authoring](docs/skill-authoring.md) | Writing and changing skills: frontmatter, size, hooks, where `model` takes effect — the measurements behind `AGENTS.md` |
+| [Pipeline Map](docs/pipeline-map.md) | What each command group does, phase order, the extension tier, the product → architect handoff and the infra boundary |
+| [Rules Index](docs/rules-index.md) | Every rule and reference, with the condition under which to read it |
 | [Changelog](CHANGELOG.md) | Release notes and version history |
 
 Japanese translations:

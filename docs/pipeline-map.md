@@ -1,0 +1,146 @@
+# Pipeline Map
+
+What each group of commands does, the order the phases run in, and where one pipeline hands over to
+another. `AGENTS.md` § Pipelines points here; read it before adding, moving or regrouping a skill.
+The phase order itself is data — the two dependency manifests — and this page is the prose around
+it, which `tools/docs_consistency.test.py` holds to the registry and to `EXTENSION_PHASES` /
+`CODEGEN_PHASES`.
+
+## Workflows
+
+- **Product direction**: vision → metrics / revenue → scope → validate → personas → UI/features/data → domains/API → SLA/NFR → architecture → review/report (handoff to `/architect:define-requirements`)
+- **Legacy refactoring**: investigate → analyze → evaluate → redesign → implement
+- **Greenfield design**: requirements → domain modeling → ScalarDB design → infra → deploy
+- **Consulting deliverables**: reports, cost and effort estimates, domain stories
+- **Infrastructure**: triage (bundle / freshness / environment / cloud) → design → implement → review, per environment and per cloud
+
+## Command Reference
+
+**125 slash commands across four plugins.** The catalogue — every command with its model,
+prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
+demand. This table maps *which group does what*; the counts
+partition all 125.
+
+| Group | Entry point | What it does | n |
+|-------|-------------|--------------|---|
+| **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 29 |
+| **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
+| **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |
+| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract, acceptance and characterization tests / IaC / docs), verification and the quality gate, infrastructure / security / observability / DR design, cost and effort estimation, SQL migration to ScalarDB. Enumerated under Pipeline Dependencies | 29 |
+| **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items. Writes **merge-bound code into the project's real source tree**, never `generated/`, stops at every human gate; claims and per-Issue worktrees for several people at once (`skills/common/backlog-claims.md`) | 8 |
+| **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion (the router delegates to nested sub-skills) | 4 |
+| **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice | 11 |
+| **Multi-Cloud Infrastructure** `/infra:*` | `/infra:start` | Terraform / Kubernetes / Helm / Kustomize / Argo CD / GitLab CI / Cosign / Vault / ESO / Prometheus / Kyverno across AWS-Azure-GCP × local-test-staging-production, grounded in `okf-k8s-tf`. Skills under `skills/infra/`, rules under `rules/infra/` | 4 |
+| **Status & utility** | `/architect:report-status` | One dashboard (`tools/nexus-status.sh`; `Tab` cycles four views), `render-mermaid`, `update-knowledge`, `revise-knowledge`, `investigate-db-design` (DDL/design documents), `investigate-db-live` (catalogs and statistics), `explain` (any generated artifact), `doctor` (install and project health) | 8 |
+
+Which phases `/architect:pipeline` runs is the manifest's — narrowed by its `profiles` / `depths`
+tables (`--profile`, `--depth`); which the dashboard files under Code Generation is
+`CODEGEN_PHASES` in `tools/lib/pipeline_status_data.py`.
+
+## Pipeline Dependencies
+
+```
+[define-requirements (optional; the greenfield entry point)]
+investigate -> [analyze-ui (optional)] -> analyze -> [evaluate-mmi, evaluate-ddd, evaluate-ux (optional)] -> integrate-evaluations
+            \-> [map-domains, analyze-data-model (optional)]
+  -> redesign -> [create-domain-story (optional, per domain),
+                  design-aggregate (optional, per bounded context),
+                  design-state-machine (optional, per aggregate)]
+  -> design-microservices -> [design-scalardb | design-data-layer, design-api -> design-graphql (conditional)]
+  -> [review-consistency, review-scalardb|review-data-integrity, review-api-security, review-operations, review-risk, review-business]
+  -> review-synthesizer -> report -> review-report
+```
+
+Dependency manifest (architect): `skills/common/skill-dependencies.yaml`. The **product** plugin
+has its own: `skills/product/common/skill-dependencies.yaml` (vision → success-metrics/revenue →
+scope → validate-assumptions [gate] → persona/journey/positioning → create-domain-story/design-system
+→ ui-mock/features/example-map/data-model/frontend → map-domains/api → sla/nfr → design-architecture
+→ review → report; `adapt-change` on demand), ending in the handoff to `/architect:define-requirements`.
+
+The manifest covers the core pipeline only. Twenty-nine further architect skills —
+`investigate-security`, `select-scalardb-edition`, `design-scalardb-analytics`,
+`design-implementation`, `generate-test-specs`, `generate-characterization-tests`,
+`generate-scalardb-code`, `generate-api-code`, `generate-graphql-code`, `generate-contract-tests`,
+`generate-acceptance-tests`, `generate-infra-code`, `generate-docs`, `verify-implementation`,
+`design-sql-migration`, `implement-sql-migration`, `verify-sql-migration`, `design-infrastructure`,
+`design-security`, `design-observability`, `design-disaster-recovery`, `estimate-cost`,
+`estimate-token-cost`, `report-token-cost`, `estimate-effort`, `estimate-backlog`,
+`estimate-ai-effort`, `collect-delivery-metrics`, `analyze-estimate-variance` — form a **manual extension tier**: not executed by
+`/architect:pipeline` nor by `/architect:start`, invoked individually, typically after the core
+pipeline. That list is exactly `EXTENSION_PHASES` in `tools/lib/pipeline_status_data.py`, which the
+status dashboard renders as its own group, so the two are edited together.
+
+The extension tier is **not** everything outside the manifest. Three further groups sit outside
+both, none run by `/architect:pipeline`: orchestration and setup (`start`, `pipeline`,
+`init-output`); status and utility (`report-status`, `render-mermaid`, `update-knowledge`,
+`revise-knowledge`, `investigate-db-design`, `investigate-db-live`, `explain`, `doctor`); and two pipelines
+in their own right — **Backlog Delivery** (`deliver-backlog`, `export-backlog`,
+`implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `setup-ship`, `report-backlog-status`)
+and **Database Migration** (`migrate-database`, `migrate-oracle`, `migrate-mysql`,
+`migrate-postgresql`).
+
+Within that tier the codegen skills have a fixed follow-on order — **generate code → test it →
+document it → verify it**: `generate-api-code` (REST/OpenAPI) or `generate-graphql-code` (Spring
+GraphQL), and `generate-scalardb-code` (`domain/` + `infrastructure/`) emit the service between
+them; `generate-contract-tests` turns the contract into executable tests and
+`generate-acceptance-tests` the Gherkin scenarios into the ATDD outer loop; `generate-infra-code`
+emits the IaC plus the CI workflow that enforces the eight-stage quality gate (and
+`/product:generate-frontend` the frontend); then `generate-docs` documents what was emitted and
+`verify-implementation` checks it against the design — with `--gate`, running that same gate
+in-session (`rules/ai-code-quality-gate.md`). On the legacy path `generate-characterization-tests`
+sits before all of this, pinning the modules a transformation step touches; on the
+backlog-delivery path the same step is Step 5b of `implement-backlog`. SQL migration is a sequence
+of its own inside the tier: `design-sql-migration` decides one route per inventoried statement,
+`implement-sql-migration` generates the migration module behind an offline gate, and
+`verify-sql-migration` proves the routes on data.
+
+**Product → architect handoff.** Both pipelines run in the same project directory. Detect the
+handoff by globbing for **files** under `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`,
+`reports/03_domain/`, `reports/04_quality/` and `work/traceability.json` (`/product:init-output`
+creates two of those directories empty); when any exist, `define-requirements` reads them instead
+of re-eliciting — `docs/design.md` §1.3 maps each artifact to its deliverable, §1.4 lists what
+product deliberately does not supply. Three files under `work/` are shared, so **every write is
+additive** (`skills/common/progress-registry.md` § One Registry, Two Pipelines):
+
+| File | Rule |
+|------|------|
+| `pipeline-progress.json` | One `phases` map keyed by bare phase name, holding both pipelines. Never re-register it, drop another manifest's entry, or reset another pipeline's `options` (notably `output_language`). Stamp `"plugin": "product"\|"architect"` on every entry — `map-domains`, `design-api`, `create-domain-story` and `report` exist in both manifests. Where it is absent, confirm a `completed` against the phase's `outputs:` on disk |
+| `traceability.json` | One graph. `define-requirements` appends `FR-`/`NFR-` (and `RULE-`/`EX-` for requirements product did not map) to what product wrote; never a second file, never truncated to `[]`. `id_prefix` on each manifest phase says which skill mints which prefix |
+| `context.md` | Decisions, plus **the** Open Questions store for both plugins; `reports/00_requirements/open-questions.md` is a view rendered from it. New IDs are `max(OQ-###) + 1` over the store. Create only when absent; never overwrite |
+
+`/product:adapt-change` walks the shared graph; it **reports** architect nodes in its blast radius
+and stops, never re-running an architect skill (`docs/design.md` §7.5).
+
+**The infra plugin is outside all of this** — no manifest, not a phase, not on the dashboard. It
+overlaps three architect skills on purpose:
+
+| Architect | Infra | Boundary |
+|-----------|-------|----------|
+| `/architect:design-infrastructure` → `reports/08_infrastructure/infrastructure-design.md` | `/infra:design` | Upstream/downstream: architect decides the *logical* infrastructure; infra turns it into a concrete multi-cloud, four-environment configuration grounded in `okf-k8s-tf` |
+| `/architect:generate-infra-code` → `generated/` | `/infra:implement` | Output location: codegen emits scaffolding plus the quality-gate CI workflow into `generated/`; `/infra:implement` writes merge-bound code into the **real infrastructure repository** |
+| `/architect:design-security`, `design-observability`, `design-disaster-recovery` | `/infra:design` sections | Policy vs. means: architect sets the authorization model, SLI/SLO and RTO/RPO; infra decides Vault / ESO / Prometheus / Kyverno and their deployment |
+| `/architect:review-operations` | `/infra:review` | Artefact: architect reviews design documents; infra reviews Terraform, manifests and CI, adding ownership overlap, image digest continuity, secret exposure |
+
+## Model Assignment
+
+| Model | Use for | Examples |
+|-------|---------|----------|
+| **opus** | Architecture decisions, tradeoff analysis, risk, strategy | analyze, redesign, design-microservices, review-risk, product strategy skills, `infra:design` / `infra:review` |
+| **sonnet** | Standard analysis, document generation, reviews, implementation | investigate, review-consistency, evaluate-mmi, `infra:implement` |
+| **haiku** | Template generation, status checks, simple transforms | init-output, render-mermaid, report, report-status |
+
+The per-skill tier is **data, not prose**: `skills/common/skill-dependencies.yaml` and
+`skills/product/common/skill-dependencies.yaml` for pipeline phases, each SKILL.md's `model` for
+everything else (`docs/skill-reference.md` lists them). Where the assignment takes effect is
+measured in `docs/skill-authoring.md` § Where `model` takes effect; two rules follow, enforced by
+`skills/common/subagent-model.test.py`:
+
+- **Every sub-agent call names its `model`**, the calling skill's own tier unless it says otherwise.
+- **`/architect:pipeline` runs every phase as a sub-agent on the manifest's `model`**, never inline, in the foreground, three phases at a time.
+
+`/architect:start` and `/product:start` declare `model: inherit`: dialogue-driven phases run
+inline on the session's model and every other
+phase goes to a sub-agent on its manifest model, whose questions are settled before a dependent
+phase starts. No phase declares `effort`. `implement-backlog` is a thin sonnet orchestrator
+over tiered sub-agents (haiku digests, sonnet implementation, opus planning and verdicts);
+other runtimes keep that structure on the session model.

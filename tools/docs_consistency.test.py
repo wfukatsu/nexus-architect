@@ -2,8 +2,8 @@
 """Consistency checks for the documentation that describes the skill corpus.
 
 The catalogue of commands lives in docs/skill-reference.md (+ _ja); AGENTS.md (the one entry doc
-every runtime reads; CLAUDE.md is a stub that imports it) and README.md carry only a grouped
-summary and pointers. That split is only safe if something asserts
+every runtime reads; CLAUDE.md is a stub that imports it) carries pointers, and
+docs/pipeline-map.md and README.md carry a grouped summary. That split is only safe if something asserts
 the pieces still agree with the registry (.claude-plugin/marketplace.json), with the manifests, and
 with each SKILL.md — otherwise the summaries rot exactly the way the full lists did.
 
@@ -78,6 +78,8 @@ JA = read("docs/skill-reference_ja.md")
 ENTRY = read("AGENTS.md")
 STUB = read("CLAUDE.md")
 README = read("README.md")
+MAP = read("docs/pipeline-map.md")
+RULES_INDEX = read("docs/rules-index.md")
 
 # ---------------------------------------------------------------- catalogue
 
@@ -380,7 +382,7 @@ expected = {
 check("the %d groups partition all %d commands" % (len(expected), len(CMDS)),
       sum(expected.values()) == len(CMDS), expected)
 
-for doc_name, doc in (("AGENTS.md", ENTRY), ("README.md", README)):
+for doc_name, doc in (("docs/pipeline-map.md", MAP), ("README.md", README)):
     rows = dict(re.findall(r"^\| \*\*([^*]+)\*\*[^|]*\|.*\| (\d+) \|$", doc, re.M))
     check("%s group table is present" % doc_name, len(rows) == len(expected), sorted(rows))
     wrong = {g: (rows.get(g), n) for g, n in expected.items() if rows.get(g) != str(n)}
@@ -388,6 +390,11 @@ for doc_name, doc in (("AGENTS.md", ENTRY), ("README.md", README)):
     check("%s states the corpus size" % doc_name,
           ("%d slash commands" % len(CMDS)) in doc or ("%d skills" % len(CMDS)) in doc)
     check("%s points at the catalogue" % doc_name, "docs/skill-reference.md" in doc)
+
+# AGENTS.md is loaded into every session, so the group table and the tier prose live in
+# docs/pipeline-map.md and the entry doc only says where they are.
+for target in ("docs/pipeline-map.md", "docs/skill-reference.md", "docs/rules-index.md"):
+    check("AGENTS.md points at %s" % target, target in ENTRY)
 
 # The pointer must not be @-imported: an @-path in a file Claude Code loads is pulled into every
 # session, which would re-add the catalogue this split exists to keep out. Nor anything else:
@@ -425,24 +432,31 @@ rows = re.findall(r"^\| `([^`]+?)`", SUITES_DOC, re.M)
 unlisted = [s for s in tracked if not any(fnmatch.fnmatch(s, row.split(" ")[0]) for row in rows)]
 check("docs/test-suites.md names every suite the runner discovers (%d)" % len(tracked),
       tracked and not unlisted, unlisted)
+# The entry doc is read whole at the start of every session on every runtime: what it holds is what
+# cannot be found by reading the repository, and Claude Code's memory guide puts the useful size
+# under 200 lines (code.claude.com/docs/en/memory). Detail goes to docs/, read on demand.
+ENTRY_LINE_BUDGET = 200
+check("AGENTS.md stays within %d lines" % ENTRY_LINE_BUDGET,
+      len(ENTRY.splitlines()) <= ENTRY_LINE_BUDGET, len(ENTRY.splitlines()))
+
 check("AGENTS.md points at the per-suite reference", "docs/test-suites.md" in ENTRY)
 
 # --------------------------------------------------------- tier enumeration
 
-print("AGENTS.md tier prose matches the code that renders it")
+print("docs/pipeline-map.md tier prose matches the code that renders it")
 
-tier_para = ENTRY.split("**manual extension tier**", 1)[0].rsplit("The manifest covers", 1)[-1]
+tier_para = MAP.split("**manual extension tier**", 1)[0].rsplit("The manifest covers", 1)[-1]
 check("extension tier list == EXTENSION_PHASES",
       set(re.findall(r"`([a-z][a-z0-9-]*)`", tier_para)) == ext,
       sorted(ext ^ set(re.findall(r"`([a-z][a-z0-9-]*)`", tier_para))))
 
-rest_para = ENTRY.split("The extension tier is **not** everything", 1)[1].split("Within that tier", 1)[0]
+rest_para = MAP.split("The extension tier is **not** everything", 1)[1].split("Within that tier", 1)[0]
 check("out-of-tier groups == the rest of the architect skills",
       set(re.findall(r"`([a-z][a-z0-9-]*)`", rest_para)) == (arch - core - ext),
       sorted((arch - core - ext) ^ set(re.findall(r"`([a-z][a-z0-9-]*)`", rest_para))))
 
 cg = codegen_phases()
-chain = ENTRY.split("Within that tier the codegen skills", 1)[-1].split("**Product → architect handoff.**", 1)[0]
+chain = MAP.split("Within that tier the codegen skills", 1)[-1].split("**Product → architect handoff.**", 1)[0]
 named = set(re.findall(r"`/?(?:product:)?([a-z-]+)`", chain))
 check("the codegen chain names every CODEGEN_PHASES entry", cg.issubset(named), sorted(cg - named))
 
@@ -588,8 +602,8 @@ check("every @-path a SKILL.md cites exists", not dangling, dangling)
 print("Rules index is complete")
 
 rules = sorted(f for f in os.listdir(os.path.join(ROOT, "rules")) if f.endswith(".md"))
-missing = [r for r in rules if "rules/" + r not in ENTRY]
-check("every top-level rules/*.md is listed in AGENTS.md", not missing, missing)
+missing = [r for r in rules if "rules/" + r not in RULES_INDEX]
+check("every top-level rules/*.md is listed in docs/rules-index.md", not missing, missing)
 
 # The ELI5 skill list (tools/lib/report_audience.py) names registered skills only; `infra-<name>`
 # is the `skill:` value the infra templates carry for skills/infra/<name>.
