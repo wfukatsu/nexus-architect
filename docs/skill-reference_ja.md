@@ -139,6 +139,11 @@
 | `/architect:render-mermaid` | haiku | Mermaid から PNG/SVG + 構文修正 |
 | `/architect:estimate-cost` | sonnet | インフラ、ライセンス、運用コスト |
 | `/architect:estimate-token-cost` | sonnet | エージェント実行のトークン使用量と USD コスト（事前見積り、実績で校正） |
+| `/architect:estimate-effort` | sonnet | 納品までの人の工数。要件（COSMIC 機能規模）、既存分析（移行ステップ）、設計（要素数）のいずれかから、low / typical / high をコンテキスト別・活動別に算出し `EST-` ID で記録（`rules/effort-estimation.md`） |
+| `/architect:estimate-backlog` | sonnet | バックログ Issue ごとの時間（類似の完了実績、なければ設計要素から）、Epic 集計、週次スループットのモンテカルロによる完了予測。トラッカーへの書き込みは承認後のみ |
+| `/architect:estimate-ai-effort` | sonnet | コーディングエージェントで構築した場合の同じ見積もり。活動別・コンテキスト別の楽観 / 標準 / 悲観と、人の時間の行き先（手作業、指示、レビュー、手直し）。実測されるまでは仮定値 |
+| `/architect:collect-delivery-metrics` | haiku | GitHub（`gh`）/ GitLab（`glab`）のマージ済み PR / MR を作業項目ごとの記録に正規化: 担当者、サイクルタイム、記録時間、規模、見積もり、エージェント関与（`tools/lib/delivery_metrics.py`） |
+| `/architect:analyze-estimate-variance` | sonnet | 見積もりと実績の乖離をメンバー別・作業種別・エージェント有無別に分析: 同種作業での得意不得意、見積もり精度、見積もりスキルが適用する実測係数（`tools/lib/estimate_variance.py`） |
 | `/architect:report-token-cost` | haiku | 記録済み実績コストのターミナルレポート（既定は対話型2ペインダッシュボード/10秒間隔・上ペインで選択、下ペインに詳細やセッションログ、`--once` 単発、`--follow` ストリーム、`--session=ID` 単一セッション+ログ、`--since`、`--breakdown=tokens\|cost`（ダッシュボードは内訳列を既定で `$` 表示、`b` で切替）、`--ascii`（グリフ欠落で文字化けする端末向けの ASCII 描画）、`--ambiguous-width=2`（East Asian Ambiguous 文字を2桁で描画する端末向けの幅補正）、`--debug`、`--md`、`--json`） |
 | `/architect:report-status` | haiku | パイプライン進捗のターミナルダッシュボード: フェーズツリーに状態(完了後に上流が更新されたフェーズは `stale`)・宣言出力の充足度・稼働中ハートビート・未充足の依存・フェーズ別コストを表示、次コマンド生成のアクションメニュー、Claude への質問キー、`Tab` で4つのビュー（Product / Architect / Code Generation / Backlog Delivery）を巡回(`tools/nexus-status.sh` をラップ) |
 
@@ -218,6 +223,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 | `/product:research-landscape` | opus | 1. プロダクトコア | 市場・競合リサーチ：市場規模（TAM/SAM/SOM）、トレンド、Kano 分類 |
 | `/product:design-revenue` | opus | 1. プロダクトコア | 収益・ビジネスモデルと再計算可能な便益評価テンプレート |
 | `/product:define-scope` | sonnet | 1. プロダクトコア | 制約を正規化しプロダクトスコープ（対象/対象外）を決定 |
+| `/product:estimate-effort` | sonnet | オンデマンド | 構想段階の工数: スコープ項目ごとに参照クラス、Tシャツサイズ、三点見積もりで規模を付け、×0.25〜×4 の幅つきの人月に集計して RICE の Effort に戻す |
 | `/product:validate-assumptions` | opus | ゲート | 最もリスクの高い前提を抽出し、最も安価な検証と Go/No-Go を付与（再実行可能） |
 | `/product:generate-persona` | opus | 2. UX 基盤 | Jobs-to-be-Done に紐づくペルソナ（ジョブストーリー + ペルソナカード） |
 | `/product:map-journey` | sonnet | 2. UX 基盤 | カスタマージャーニーをステージ × レイヤーのグリッドで作成（接点、行動、感情） |
@@ -335,6 +341,11 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:render-mermaid [target_path]
 /architect:estimate-cost
 /architect:estimate-token-cost [target_path]
+/architect:estimate-effort [--stage=auto|requirements|legacy|design|migration] [--scope=<context|service>] [--auto] [--lang=ja|en]
+/architect:estimate-backlog [--epic=<id>] [--write-tracker] [--dry-run] [--auto] [--lang=ja|en]
+/architect:estimate-ai-effort [--estimate=<EST-id>] [--auto] [--lang=ja|en]
+/architect:collect-delivery-metrics [--repo=<path>] [--provider=auto|github|gitlab] [--since=YYYY-MM-DD] [--limit=N] [--assume-human]
+/architect:analyze-estimate-variance [--members=<file.json>] [--min-n=N] [--since=YYYY-MM-DD] [--no-calibrate] [--lang=ja|en]
 /architect:report-token-cost [--once] [--follow] [--session=ID] [--since=7d] [--breakdown=tokens|cost] [--ascii] [--ambiguous-width=2] [--md] [--json] [--lang=ja|en]
 /architect:report-status [--once] [--view=product|architect|codegen|backlog] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 /architect:update-knowledge [--latest] [--status] [--bundle=<name>]
@@ -376,6 +387,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /product:research-landscape [target] [--input=<file|dir>] [--auto] [--lang=ja|en] [--no-research]
 /product:design-revenue [--input=<file|dir>] [--auto] [--lang=ja|en]
 /product:define-scope [--constraints=<file|text>] [--input=<file|dir>] [--auto] [--workshop] [--lang=ja|en]
+/product:estimate-effort [--input=<file|dir>] [--auto] [--lang=ja|en]
 /product:validate-assumptions [--auto] [--workshop] [--lang=ja|en]
 /product:generate-persona [--input=<file|dir>] [--auto] [--lang=ja|en]
 /product:map-journey [--auto] [--lang=ja|en]

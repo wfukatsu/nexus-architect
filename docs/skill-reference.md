@@ -140,6 +140,11 @@ merges).
 | `/architect:render-mermaid` | haiku | Mermaid to PNG/SVG + syntax fix |
 | `/architect:estimate-cost` | sonnet | Infrastructure, license, and operational costs |
 | `/architect:estimate-token-cost` | sonnet | Token usage and USD cost of running the agent (a-priori, calibrated by actuals) |
+| `/architect:estimate-effort` | sonnet | People's hours to deliver, from the requirements (COSMIC function points), the legacy analysis (transformation steps) or the design (element counts): low / typical / high, by context and activity, recorded under an `EST-` ID (`rules/effort-estimation.md`) |
+| `/architect:estimate-backlog` | sonnet | Hours per backlog Issue (from similar finished work, else its design elements), Epic roll-ups, and a delivery forecast by Monte Carlo over recorded weekly throughput; writes estimates to the tracker only after approval |
+| `/architect:estimate-ai-effort` | sonnet | The same estimate when a coding agent builds it: per activity and context, optimistic / typical / pessimistic hours and where people's time goes (hands-on, specifying, reviewing, reworking) — assumed until measured |
+| `/architect:collect-delivery-metrics` | haiku | Merged pull / merge requests from GitHub (`gh`) or GitLab (`glab`) as one record per work item: author, cycle time, recorded time, size, estimate, agent involvement (`tools/lib/delivery_metrics.py`) |
+| `/architect:analyze-estimate-variance` | sonnet | Estimate against actual per member, per kind of work and with or without an agent: strengths and weaknesses on like work, estimate accuracy, the measured factors the estimators apply (`tools/lib/estimate_variance.py`) |
 | `/architect:report-token-cost` | haiku | Terminal report of the recorded actual agent cost — interactive two-pane dashboard by default (10s poll; selection above, detail/session log below), `--once`, `--follow`, `--session=ID`, `--since`, `--breakdown=tokens\|cost` (dashboard defaults to `$`, `b` toggles), `--ascii`, `--ambiguous-width=2`, `--debug`, `--md`, `--json` |
 | `/architect:report-status` | haiku | Terminal dashboard for pipeline progress: phase tree with status (`stale` once an upstream phase changed after it finished), declared-output completion, "running now" heartbeat, unmet dependencies and per-phase cost, with a next-command action menu, an ask-Claude key and `Tab` cycling its four views — Product, Architect, Code Generation, Backlog Delivery (wraps `tools/nexus-status.sh`) |
 
@@ -218,6 +223,7 @@ Phase order and the `mvp`/`core-only`/`ux-to-spec`/`full` profiles are defined i
 | `/product:research-landscape` | opus | 1. Product Core | Market/competitor research: sizing (TAM/SAM/SOM), trends, Kano classification |
 | `/product:design-revenue` | opus | 1. Product Core | Revenue/business model and a recomputable benefit-evaluation template |
 | `/product:define-scope` | sonnet | 1. Product Core | Normalize constraints and decide product scope (in/out) |
+| `/product:estimate-effort` | sonnet | On demand | Concept-stage effort: each scope item as a reference class, T-shirt size or three-point estimate, rolled up into person-months with a ×0.25–×4 band and fed back as the RICE Effort term |
 | `/product:validate-assumptions` | opus | Gate | Extract riskiest assumptions, attach cheapest test and Go/No-Go (re-runnable) |
 | `/product:generate-persona` | opus | 2. UX Foundation | Jobs-to-be-Done–anchored personas (job stories + persona cards) |
 | `/product:map-journey` | sonnet | 2. UX Foundation | Customer journey as a stages × layers grid (touchpoints, actions, emotions) |
@@ -335,6 +341,11 @@ path by their router, so they are not slash commands and have no signature here.
 /architect:render-mermaid [target_path]
 /architect:estimate-cost
 /architect:estimate-token-cost [target_path]
+/architect:estimate-effort [--stage=auto|requirements|legacy|design|migration] [--scope=<context|service>] [--auto] [--lang=ja|en]
+/architect:estimate-backlog [--epic=<id>] [--write-tracker] [--dry-run] [--auto] [--lang=ja|en]
+/architect:estimate-ai-effort [--estimate=<EST-id>] [--auto] [--lang=ja|en]
+/architect:collect-delivery-metrics [--repo=<path>] [--provider=auto|github|gitlab] [--since=YYYY-MM-DD] [--limit=N] [--assume-human]
+/architect:analyze-estimate-variance [--members=<file.json>] [--min-n=N] [--since=YYYY-MM-DD] [--no-calibrate] [--lang=ja|en]
 /architect:report-token-cost [--once] [--follow] [--session=ID] [--since=7d] [--breakdown=tokens|cost] [--ascii] [--ambiguous-width=2] [--md] [--json] [--lang=ja|en]
 /architect:report-status [--once] [--view=product|architect|codegen|backlog] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 /architect:update-knowledge [--latest] [--status] [--bundle=<name>]
@@ -376,6 +387,7 @@ path by their router, so they are not slash commands and have no signature here.
 /product:research-landscape [target] [--input=<file|dir>] [--auto] [--lang=ja|en] [--no-research]
 /product:design-revenue [--input=<file|dir>] [--auto] [--lang=ja|en]
 /product:define-scope [--constraints=<file|text>] [--input=<file|dir>] [--auto] [--workshop] [--lang=ja|en]
+/product:estimate-effort [--input=<file|dir>] [--auto] [--lang=ja|en]
 /product:validate-assumptions [--auto] [--workshop] [--lang=ja|en]
 /product:generate-persona [--input=<file|dir>] [--auto] [--lang=ja|en]
 /product:map-journey [--auto] [--lang=ja|en]

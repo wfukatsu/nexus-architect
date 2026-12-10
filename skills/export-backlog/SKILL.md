@@ -175,6 +175,7 @@ is written — the plan is shown in the conversation; the manifest is written th
 - `reports/backlog/backlog-manifest.json` — machine-readable array of nodes:
   `{ local_id, level, title, body, labels, parent_local_id, source_reports, traceability,
   remote: null }`. This is the source of truth for creation and idempotency.
+  `/architect:estimate-backlog` later adds an `estimate` object to a node; leave it in place.
 
   **`labels` is the creation seed, not live state.** It records what was attached when the item was
   created (`status::todo` and the type/domain labels) and is *never* advanced afterwards — status

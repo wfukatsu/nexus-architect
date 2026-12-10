@@ -9,23 +9,21 @@ generic orchestrator, through `tools/omnigent/load-skill.sh`). All three run the
 
 A four-plugin system-architecture toolkit:
 
-- **product** — product direction: a validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
+- **product** — product direction: a validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect
 - **architect** — system architecture for legacy refactoring, greenfield design and consulting deliverables
 - **scalardb** — ScalarDB application development toolkit
 - **infra** — multi-cloud (AWS / Azure / GCP) × four-environment (local / test / staging / production) infrastructure: design, implementation and review of Terraform / Kubernetes / GitOps, grounded in the vendored OKF `okf-k8s-tf` bundle
 
 Workflows:
-- **Product direction**: vision → success metrics / revenue → scope → validate → personas/journey/positioning → domain-stories/design-system → UI/features/data/frontend → domains/API → SLA/NFR → architecture/tech-fitness → review/report (handoff to `/architect:define-requirements`)
+- **Product direction**: vision → metrics / revenue → scope → validate → personas → UI/features/data → domains/API → SLA/NFR → architecture → review/report (handoff to `/architect:define-requirements`)
 - **Legacy refactoring**: investigate → analyze → evaluate → redesign → implement
 - **Greenfield design**: requirements → domain modeling → ScalarDB design → infra → deploy
-- **Consulting deliverables**: reports, cost estimates, domain stories
+- **Consulting deliverables**: reports, cost and effort estimates, domain stories
 - **Infrastructure**: triage (bundle / freshness / environment / cloud) → design → implement → review, per environment and per cloud
 
 Commands are `/product:<name>`, `/architect:<name>`, `/scalardb:<name>`, `/infra:<name>`. Entry
 points: `/product:start` (product direction), `/architect:start` (interactive analysis/design),
-`/architect:pipeline` (automated), `/infra:start` (infrastructure). Before an entry point, the
-inputs the user must supply are `docs/product-input-requirements.md` and
-`docs/architect-input-requirements.md`.
+`/architect:pipeline` (automated), `/infra:start` (infrastructure).
 
 ## Runtimes
 
@@ -78,7 +76,7 @@ the manifest's `model`; elsewhere run the phases in manifest order on the sessio
 ## Repository Mechanics
 
 This repo is not an application — it is a **plugin marketplace** whose product is a corpus of
-~120 skill instruction files (119 registered as commands, plus the ten nested migration
+~125 skill instruction files (125 registered as commands, plus the ten nested migration
 sub-skills). There is no build step. The authoring rules, with the measurements behind them, are `docs/skill-authoring.md`. In brief:
 
 - **Packaging.** `.claude-plugin/marketplace.json` defines the four plugins, each with its version, and lists the skill directories it ships. Adding a skill is two edits: `skills/<name>/SKILL.md` **and** its path in the plugin's `skills` array. Only the migration sub-skills stay unregistered, by design.
@@ -89,17 +87,17 @@ sub-skills). There is no build step. The authoring rules, with the measurements 
 
 ## Command Reference
 
-**119 slash commands across four plugins.** The catalogue — every command with its model,
+**125 slash commands across four plugins.** The catalogue — every command with its model,
 prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
 demand and deliberately not imported here. This table maps *which group does what*; the counts
-partition all 119.
+partition all 125.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
-| **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 28 |
+| **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |
-| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract, acceptance and characterization tests / IaC / docs), verification and the quality gate, infrastructure / security / observability / DR design, cost estimation, SQL migration to ScalarDB. Enumerated under Pipeline Dependencies | 24 |
+| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract, acceptance and characterization tests / IaC / docs), verification and the quality gate, infrastructure / security / observability / DR design, cost and effort estimation, SQL migration to ScalarDB. Enumerated under Pipeline Dependencies | 29 |
 | **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items. Writes **merge-bound code into the project's real source tree**, never `generated/`, stops at every human gate; claims and per-Issue worktrees for several people at once (`skills/common/backlog-claims.md`) | 8 |
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion (the router delegates to nested sub-skills) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice | 11 |
@@ -130,14 +128,15 @@ scope → validate-assumptions [gate] → persona/journey/positioning → create
 → ui-mock/features/example-map/data-model/frontend → map-domains/api → sla/nfr → design-architecture
 → review → report; `adapt-change` on demand), ending in the handoff to `/architect:define-requirements`.
 
-The manifest covers the core pipeline only. Twenty-four further architect skills —
+The manifest covers the core pipeline only. Twenty-nine further architect skills —
 `investigate-security`, `select-scalardb-edition`, `design-scalardb-analytics`,
 `design-implementation`, `generate-test-specs`, `generate-characterization-tests`,
 `generate-scalardb-code`, `generate-api-code`, `generate-graphql-code`, `generate-contract-tests`,
 `generate-acceptance-tests`, `generate-infra-code`, `generate-docs`, `verify-implementation`,
 `design-sql-migration`, `implement-sql-migration`, `verify-sql-migration`, `design-infrastructure`,
 `design-security`, `design-observability`, `design-disaster-recovery`, `estimate-cost`,
-`estimate-token-cost`, `report-token-cost` — form a **manual extension tier**: not executed by
+`estimate-token-cost`, `report-token-cost`, `estimate-effort`, `estimate-backlog`,
+`estimate-ai-effort`, `collect-delivery-metrics`, `analyze-estimate-variance` — form a **manual extension tier**: not executed by
 `/architect:pipeline` nor by `/architect:start`, invoked individually, typically after the core
 pipeline. That list is exactly `EXTENSION_PHASES` in `tools/lib/pipeline_status_data.py`, which the
 status dashboard renders as its own group, so the two are edited together.
@@ -260,6 +259,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | Decision roles | docs/decision-roles.md | Setting an Open Question's `Role`, an ADR's `deciders` / `approved_by`, or who approves a gate |
 | Output conventions | rules/output-conventions.md | Writing or changing what a skill emits under `reports/` |
 | ELI5 summary | rules/eli5-summary.md | Writing a report for engineers — the plain-language section it opens with, and `options.eli5` |
+| Effort estimation | rules/effort-estimation.md | Estimating effort; delivery actuals and estimate variance |
 | Token pricing & usage | rules/token-pricing.md | Estimating run cost, or reading `work/token-usage.json` |
 | Dependency version selection | rules/dependency-versions.md | Writing any file that pins a version |
 | OKF bundle: Kubernetes/Terraform | rules/okf-k8s-tf-bundle.md | Any infrastructure design, implementation or review |
