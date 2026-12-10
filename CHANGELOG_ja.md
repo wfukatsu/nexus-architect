@@ -7,6 +7,27 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.75.2] - 2026-12-11
+
+秘密のマスキング検査が動かないときに失敗するようにし、統合レポートにも同じ検査をかけ、フックの
+コマンドを現行の Claude Code の strict 検証に通る形にしました（PR #246）。
+
+### 修正
+- **`validate-security-masking.sh` は、検査できないときに失敗します。** `PATH` に `python3` が
+  無いとレポートを無検査で通しており、スキャナが落ちたときは「秘密を検出した」と報告していました。
+  どちらも「SECURITY MASKING CHECK DID NOT RUN」というメッセージと原因を出して失敗します。
+- **`tools/build-report.py` は、まとめたレポートを自分で検査します。** このツールはシェルから
+  動くため、Write/Edit のフックは `full-report.html` とその Markdown 版を見ていませんでした。
+  同じスキャナをかけ、元のレポートに生の秘密があれば何も書かずに終了コード 1 で止まります。
+- **`hooks/hooks.json` の `${CLAUDE_PLUGIN_ROOT}` を 8 か所すべて引用符で囲みました。** 新しい
+  Claude Code は引用符のない形に警告を出します。インストール先のパスに空白があると、コマンドが
+  分割されるおそれもありました。
+
+### 変更
+- CI の `claude plugin validate --strict` を Claude Code 2.1.293 から 2.1.345 に上げました。
+- `docs/skill-authoring.md` に上の 3 点を書き、「`AGENTS.md` はちょうど 32,768 バイト」という
+  古い記述を直しました。
+
 ## [0.75.1] - 2026-12-11
 
 設計レビューが埋め込んだ欠陥を見つけるかを測る eval、ヘッドレス実行の権限を絞る設定、eval 用に
