@@ -46,7 +46,7 @@ here disagrees with them, trust them.
 | `reports/03_design/aggregates/`, `state-machines/` | `design-aggregate`, `design-state-machine` | Tactical model and lifecycles (canonical `*-manifest.json` plus views) |
 | `reports/03_design/adr/` | `redesign` and later design skills | Architecture Decision Records |
 | `reports/04_stories/` | `architect:create-domain-story` | Domain stories per domain |
-| `reports/05_estimate/` | `estimate-cost`, `estimate-token-cost` | Cost estimates |
+| `reports/05_estimate/` | `estimate-cost`, `estimate-token-cost`, `estimate-effort`, `estimate-backlog`, `estimate-ai-effort`, `analyze-estimate-variance` | Cost estimates; effort estimates and estimate variance (`rules/effort-estimation.md`) |
 | `reports/06_implementation/` | `design-implementation`, `generate-test-specs`, the codegen skills | Implementation specs, test specs, contract maps |
 | `reports/08_infrastructure/` | `design-infrastructure`, `design-security`, `design-observability`, `design-disaster-recovery`, `/infra:*` | Infrastructure, security, observability and DR design |
 | `reports/09_verification/` | `verify-implementation`, `review-api-security`, `verify-sql-migration` | Verification and quality-gate results |

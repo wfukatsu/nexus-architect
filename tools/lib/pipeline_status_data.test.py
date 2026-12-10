@@ -231,6 +231,8 @@ DOC_EXTENSION_TIER = [
     "design-infrastructure", "design-security",
     "design-observability", "design-disaster-recovery", "estimate-cost",
     "estimate-token-cost", "report-token-cost",
+    "estimate-effort", "estimate-backlog", "estimate-ai-effort",
+    "collect-delivery-metrics", "analyze-estimate-variance",
 ]
 
 

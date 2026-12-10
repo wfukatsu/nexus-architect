@@ -1,0 +1,70 @@
+{
+  "schema_version": "1.0",
+  "note": "Coefficients for the effort estimators (rules/effort-estimation.md). Every number here is an UNCALIBRATED PLACEHOLDER, not a benchmark: it gives a first estimate a shape and is replaced by the team's own figures once work/estimation/calibration.json exists. Edit a value here only from measured data.",
+  "hours_per_day": 8,
+  "days_per_month": 20,
+  "stage_band": {
+    "note": "Multipliers on the typical figure, by how much is known at that stage (cone of uncertainty).",
+    "concept": { "low": 0.25, "high": 4.0 },
+    "requirements": { "low": 0.5, "high": 2.0 },
+    "legacy": { "low": 0.5, "high": 2.0 },
+    "design": { "low": 0.67, "high": 1.5 },
+    "backlog": { "low": 0.8, "high": 1.25 },
+    "migration": { "low": 0.5, "high": 2.0 }
+  },
+  "tshirt_hours": { "XS": 16, "S": 40, "M": 120, "L": 320, "XL": 800 },
+  "cfp_hours": {
+    "note": "Delivery hours per COSMIC function point (one data movement: entry, exit, read or write).",
+    "typical": 10
+  },
+  "components": {
+    "note": "Delivery hours per design element, by complexity class. One element = design refinement through release of that element.",
+    "api_operation": { "simple": 6, "medium": 12, "complex": 24 },
+    "graphql_operation": { "simple": 6, "medium": 12, "complex": 24 },
+    "aggregate": { "simple": 16, "medium": 32, "complex": 64 },
+    "state_transition": { "simple": 2, "medium": 4, "complex": 8 },
+    "table": { "simple": 4, "medium": 8, "complex": 16 },
+    "cross_service_transaction": { "simple": 24, "medium": 48, "complex": 96 },
+    "event_flow": { "simple": 8, "medium": 16, "complex": 32 },
+    "screen": { "simple": 8, "medium": 20, "complex": 40 },
+    "external_integration": { "simple": 16, "medium": 40, "complex": 80 },
+    "batch_job": { "simple": 8, "medium": 20, "complex": 40 },
+    "infra_environment": { "simple": 16, "medium": 40, "complex": 80 },
+    "transformation_step": { "simple": 24, "medium": 60, "complex": 120 }
+  },
+  "drivers": {
+    "note": "Multipliers on the total, each applied once when its condition holds. The estimating skill names the evidence for every driver it applies.",
+    "no_characterization_tests": 1.25,
+    "high_coupling": 1.2,
+    "low_cohesion": 1.1,
+    "undocumented_domain": 1.15,
+    "new_technology_for_team": 1.2,
+    "regulated_domain": 1.15,
+    "distributed_team": 1.1
+  },
+  "activity_split": {
+    "note": "Share of delivery effort per activity. Sums to 1.",
+    "requirements": 0.1,
+    "design": 0.15,
+    "implementation": 0.35,
+    "test": 0.2,
+    "review": 0.1,
+    "integration_release": 0.1
+  },
+  "migration_unit_hours": {
+    "note": "Hours per Effort Unit of the database migration analysis report (§ Migration Effort Estimation).",
+    "typical": 8
+  },
+  "ai": {
+    "note": "With-AI hours of an activity = H*(1-share) + H*share*oversight. share = the part of the activity an agent can produce; oversight = human hours spent specifying, reviewing and reworking per hour of work the agent replaced. Assumptions, not measurements: a measured factor in calibration.json replaces the implementation and test rows.",
+    "activities": {
+      "requirements": { "share": { "low": 0.2, "typical": 0.35, "high": 0.5 }, "oversight": { "low": 0.4, "typical": 0.6, "high": 0.8 } },
+      "design": { "share": { "low": 0.3, "typical": 0.45, "high": 0.6 }, "oversight": { "low": 0.4, "typical": 0.55, "high": 0.8 } },
+      "implementation": { "share": { "low": 0.5, "typical": 0.7, "high": 0.85 }, "oversight": { "low": 0.25, "typical": 0.4, "high": 0.7 } },
+      "test": { "share": { "low": 0.5, "typical": 0.7, "high": 0.85 }, "oversight": { "low": 0.25, "typical": 0.35, "high": 0.6 } },
+      "review": { "share": { "low": 0.1, "typical": 0.25, "high": 0.4 }, "oversight": { "low": 0.5, "typical": 0.7, "high": 0.9 } },
+      "integration_release": { "share": { "low": 0.1, "typical": 0.2, "high": 0.35 }, "oversight": { "low": 0.5, "typical": 0.7, "high": 0.9 } }
+    },
+    "oversight_split": { "specify": 0.2, "review": 0.5, "rework": 0.3 }
+  }
+}

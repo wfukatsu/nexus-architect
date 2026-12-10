@@ -547,6 +547,17 @@ EXTENSION_PHASES = {
     "estimate-token-cost": dict(category="extension", model="sonnet", depends_on=[],
                                 outputs=["reports/05_estimate/token-cost-estimate.md"]),
     "report-token-cost": dict(category="extension", model="sonnet", depends_on=[], outputs=[]),
+    "estimate-effort": dict(category="extension", model="sonnet", depends_on=[],
+                            outputs=["reports/05_estimate/effort-estimate.md"]),
+    "estimate-backlog": dict(category="extension", model="sonnet", depends_on=[],
+                             outputs=["reports/05_estimate/backlog-estimate.md"]),
+    "estimate-ai-effort": dict(category="extension", model="sonnet", depends_on=[],
+                               outputs=["reports/05_estimate/ai-effort-estimate.md"]),
+    "collect-delivery-metrics": dict(category="extension", model="haiku", depends_on=[],
+                                     outputs=[]),
+    "analyze-estimate-variance": dict(category="extension", model="sonnet",
+                                      depends_on=["collect-delivery-metrics"],
+                                      outputs=["reports/05_estimate/estimate-variance.md"]),
 }
 
 # Code generation is its own dashboard tab, not a step of either pipeline. These phases
