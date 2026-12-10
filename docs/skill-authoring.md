@@ -148,9 +148,11 @@ seven design-review skills spawn it as `architect:design-reviewer`. Its `tools` 
 Glob, so a reviewer cannot write: the skill that spawned it writes the report. Measured on Claude
 Code v2.1.345 with a one-agent probe plugin: spawned from inside a `general-purpose` sub-agent
 (the position a review phase's reviewers are in under `/architect:pipeline`), the agent listed
-exactly those three tools and could not create a file. Not measured: the same agent loaded through
-this marketplace's own entry rather than a `plugin.json` — the review skills therefore say to
-repeat the call with `general-purpose` when the type is not registered.
+exactly those three tools and could not create a file. The same holds for the released plugin,
+loaded through this marketplace's own entry with no `plugin.json` (v0.75.0, measured the same
+way): `claude plugin details` lists the agent under architect and under none of the other three
+plugins. The review skills still say to repeat the call with `general-purpose` when the type is
+not registered, for runtimes without plugin agents.
 
 An agent file goes anywhere but a root `agents/` directory. The four plugins share one source
 root, and a plugin entry that lists no `agents` scans the default directory, so a file there would
