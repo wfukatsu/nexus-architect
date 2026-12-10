@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.74.1] - 2026-12-10
+
+A guide to how effort is computed, and one gap the guide exposed (PR #237).
+
+### Added
+- **`docs/effort-estimation.md`** (and `_ja`) — how an effort figure is arrived at: the formula,
+  what each stage counts, the coefficient and driver tables, a worked example at the design stage
+  and its with-agent split, what delivery records can and cannot say, how actuals correct the next
+  estimate, forecasting a date, and the limits. Linked from `README.md` and
+  `rules/effort-estimation.md`.
+- `tools/lib/effort_model.test.py` checks that both guides quote the worked example's computed
+  figures and name every component, driver and coefficient value of the model.
+
+### Fixed
+- **`/architect:estimate-backlog` named a history median that was never stored.** The skill
+  estimated an Issue from the median of comparable completed work, but `calibration.json` did not
+  carry it. `estimate_variance.py analyze` now writes `history_hours` — median, p25 and p75 per
+  work type and size class — from recorded time only, for cells with at least `min-n` items. A
+  team on GitHub alone has no recorded time, so its Issues are always estimated from components.
+
 ## [0.74.0] - 2026-12-10
 
 Effort estimation: six commands that estimate people's hours at each stage, collect what delivery
