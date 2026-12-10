@@ -1,7 +1,7 @@
 # Effort Estimation
 
 How the toolkit estimates delivery effort, measures what delivery really took, and corrects the
-first with the second. Read by `/product:estimate-effort`, `/architect:estimate-effort`,
+first with the second. A worked example is `docs/effort-estimation.md`. Read by `/product:estimate-effort`, `/architect:estimate-effort`,
 `/architect:estimate-backlog`, `/architect:estimate-ai-effort`,
 `/architect:collect-delivery-metrics` and `/architect:analyze-estimate-variance`.
 
@@ -37,7 +37,7 @@ n items" instead.
 | `requirements` | FR-, example maps, entity × CRUD matrix | COSMIC function points: one point per data movement — entry, exit, read, write — per functional process | ×0.5 – ×2 |
 | `legacy` | investigation, MMI / DDD scores, transformation plan | Transformation steps by complexity, with drivers (§3) from the evaluation evidence | ×0.5 – ×2 |
 | `design` | API contract, aggregates, state machines, schema | Component count: each operation, aggregate, transition, table, cross-service transaction, screen and integration, by complexity class | ×0.67 – ×1.5 |
-| `backlog` | Issues | Per Issue: the median of similar past items when the history has them (§5), else its components; delivery date by Monte Carlo over weekly throughput (§6) | ×0.8 – ×1.25 |
+| `backlog` | Issues | Per Issue: the median recorded time of similar past items when the history has them (`history_hours`, §5), else its components; delivery date by Monte Carlo over weekly throughput (§6) | ×0.8 – ×1.25 |
 | `migration` | database migration analysis | The report's Effort Units × hours per unit | ×0.5 – ×2 |
 
 Three-point items carry their own spread (mean `(o + 4m + p) / 6`, deviation `(p − o) / 6`,

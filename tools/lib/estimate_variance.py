@@ -27,6 +27,8 @@ How the figures are made:
     agents are not assigned to work at random.
   - Elapsed time says nothing about work committed once at the end: an item with no recorded
     time whose cycle is under `min-hours` is set aside and counted under `excluded.burst`.
+  - `history_hours` is the median recorded time per stratum, from which a like backlog item is
+    estimated. It is built from recorded time only, never from elapsed time.
   - A cell with fewer than `min-n` items is not reported (`"measured": false`), never shown as
     a number.
 
@@ -121,6 +123,19 @@ def normalise(items, min_n):
         base = medians.get(item["_stratum"])
         item["_rel"] = item["_hours"] / base if base else None
     return medians
+
+
+def history_hours(items, min_n):
+    """Median recorded hours per stratum — the figure a like item can be estimated from.
+
+    Recorded time only: elapsed cycle time is not effort and is never offered as an estimate."""
+    groups = {}
+    for item in items:
+        if item["_basis"] == "spent":
+            groups.setdefault(item["_stratum"], []).append(item["_hours"])
+    return {name: {"n": len(v), "median_hours": r(median(v)), "p25": r(quantile(v, 0.25)),
+                   "p75": r(quantile(v, 0.75))}
+            for name, v in sorted(groups.items()) if len(v) >= min_n}
 
 
 def speed(items, min_n):
@@ -296,6 +311,7 @@ def analyze(records, min_n=5, display=None, min_hours=0.25):
                                       min_n)},
         "hours_per_point": hours_per_point,
         "by_work_type": grouped(items, lambda i: [i.get("work_type") or "unknown"], speed, min_n),
+        "history_hours": history_hours(items, min_n),
         "by_ai": by_ai,
         "ai_effect": ai_effect(items, min_n),
         "ai_effect_by_work_type": ai_effect_by_type(items, min_n),

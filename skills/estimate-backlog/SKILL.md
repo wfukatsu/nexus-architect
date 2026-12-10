@@ -24,10 +24,11 @@ Read @rules/effort-estimation.md first (§2 `backlog`, §5, §6).
 
 ## Decision Criteria
 
-- **History before coefficients.** An Issue is estimated from the median of finished items of the
-  same work type and size class when `work/estimation/calibration.json` has that cell measured;
-  otherwise from its design elements (`effort_model.py`, stage `backlog`). The report marks each
-  Issue `history` or `model`.
+- **History before coefficients.** An Issue is estimated from the median recorded time of finished
+  items of the same work type and size class when `work/estimation/calibration.json` has that
+  cell under `history_hours` (recorded time only — elapsed cycle time is never used as an
+  estimate); otherwise from its design elements (`effort_model.py`, stage `backlog`). The report
+  marks each Issue `history` or `model`.
 - **An Issue too large to estimate is a finding.** Above 40 hours typical, recommend the split
   instead of trusting the number.
 - **The tracker is written only on `--write-tracker`, after an approval gate** — it is
@@ -57,8 +58,8 @@ skill; the hooks are inert there.
 
 1. **Select** the `level: issue` nodes that are not done (the tracker label or `impl.status`, never
    the node's `labels` — @skills/common/backlog-checklists.md); `--epic` narrows to one subtree.
-2. **Estimate each Issue.** Classify its work type and size class, then take the history cell when
-   measured, else count its elements into a counts file with one item per Issue (`group` = its
+2. **Estimate each Issue.** Classify its work type and size class, then take the `history_hours`
+   cell (`<work type>/<S|M|L>`) when it exists, else count its elements into a counts file with one item per Issue (`group` = its
    Epic) and run
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/effort_model.py" <project_dir> estimate input=<counts file> record`.
    History-based Issues go into the same file as `hours` items, so one `EST-` ID covers the backlog.

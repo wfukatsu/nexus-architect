@@ -122,6 +122,23 @@ def main():
           and "n=9 with / 11 without" in mrows["implementation"]["basis"]
           and mrows["design"] == rows["design"], mrows["implementation"])
 
+    # The guide's worked example is this file's COUNTS; its figures are the tool's, not prose.
+    for doc in ("effort-estimation.md", "effort-estimation_ja.md"):
+        with open(os.path.join(M.ROOT, "docs", doc), encoding="utf-8") as fh:
+            text = fh.read()
+        figures = ["%.1f" % est[k] for k in ("typical", "low", "high")] + \
+            ["%.1f" % ai["with_agent"][k] for k in ("typical", "low", "high")] + \
+            ["%.1f" % v for v in ai["where_people_spend_it"].values()]
+        check("docs/%s quotes the worked example's computed figures" % doc,
+              all(f in text for f in figures), [f for f in figures if f not in text])
+        names = [k for k in list(model["components"]) + list(model["drivers"]) if k != "note"]
+        check("docs/%s names every component and driver of the model" % doc,
+              all("`%s`" % k in text for k in names), [k for k in names if "`%s`" % k not in text])
+        values = [str(v) for k, c in model["components"].items() if k != "note"
+                  for v in c.values()] + [str(v) for k, v in model["drivers"].items() if k != "note"]
+        check("docs/%s shows every coefficient value of the model" % doc,
+              all(v in text for v in values), [v for v in values if v not in text])
+
     root = tempfile.mkdtemp(prefix="nx-em-")
     try:
         proj = os.path.join(root, "p")

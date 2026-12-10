@@ -648,6 +648,7 @@ work/             # Pipeline state and intermediate files
 | [DDD Technique Coverage](docs/ddd-coverage.md) | Which DDD techniques are implemented, where, and how far |
 | [ScalarDB Development](docs/scalardb-development.md) | ScalarDB development guide |
 | [Multi-Cloud Infrastructure](docs/infrastructure.md) | Infrastructure design, implementation and review guide |
+| [Effort Estimation](docs/effort-estimation.md) | How effort is calculated per stage, with a worked example; delivery actuals, estimate variance and the with-agent forecast |
 | [Report Documentation Site](docs/docs-site.md) | Browsing a project's `reports/` as a local site |
 | [Database Migration](docs/database-migration.md) | Migration guide (Oracle/MySQL/PostgreSQL) |
 | [Codex Usage](docs/codex-usage.md) | Using the same skills from Codex |
@@ -661,6 +662,7 @@ Japanese translations:
 [Skill Reference (日本語)](docs/skill-reference_ja.md) |
 [ScalarDB Development (日本語)](docs/scalardb-development_ja.md) |
 [Multi-Cloud Infrastructure (日本語)](docs/infrastructure_ja.md) |
+[Effort Estimation (日本語)](docs/effort-estimation_ja.md) |
 [DDD Technique Coverage (日本語)](docs/ddd-coverage_ja.md) |
 [Report Documentation Site (日本語)](docs/docs-site_ja.md) |
 [Database Migration (日本語)](docs/database-migration_ja.md) |
