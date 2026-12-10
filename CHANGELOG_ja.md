@@ -7,6 +7,41 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.74.2] - 2026-12-11
+
+このリポジトリ自身のエージェント設定を、Claude Code のベストプラクティスに合わせて見直しました
+（PR #239）。プラグインとして配布するもの（スキル・ルール・フック・ツール）に変更はありません。
+
+### 変更
+- **`AGENTS.md` を 304 行・32.7 KB から 161 行・15 KB に縮めました。** このファイルはどの
+  ランタイムでもセッション開始時に全文が読まれ、ここ数リリースは Codex の上限 32 KiB ちょうどに
+  ありました。コマンドグループの表、パイプライン依存関係の説明、モデルの表は、新しい
+  `docs/pipeline-map.md` へそのまま移しました。ルールの全表と出力規約の要約は、新しい
+  `docs/rules-index.md` へ移しました。`AGENTS.md` に残るのは、参照先へのポインタ、Codex が
+  必要とするランタイムの読み替え、領域別のルール索引です。2 つのページは `README.md` から
+  リンクしています。
+- `tools/docs_consistency.test.py` は、グループ表と tier の説明を `docs/pipeline-map.md` から、
+  ルール一覧を `docs/rules-index.md` から読みます。`AGENTS.md` がこの 2 ページとコマンド一覧を
+  指していることも検査します。
+
+### 追加
+- **`AGENTS.md` の上限 200 行**を `tools/docs_consistency.test.py` が検査します。
+- **`.claude/skills/release` と `.claude/skills/add-skill`** — リリースの手順と、スキルを追加した
+  ときに直す場所の一覧です。Claude Code では `/release`（ユーザーだけが起動できます）と
+  `/add-skill` として使い、他のランタイムではファイルを開いて従います。`AGENTS.md`
+  § Repository Mechanics は手順を繰り返さず、この 2 つを指します。
+- **`.claude/rules/`** — スキル・フック・スイート・ルールを編集するときにだけ Claude Code が読む、
+  パス指定つきの短い案内を 4 本置きました。
+- **`.claude/settings.json`**（このリポジトリで作業する人向け）:
+  - deny ルール — `.env` の読み取り、`CLAUDE.md` の編集、ScalarDB ナレッジバンドルの
+    サブモジュールの編集を拒否します。
+  - Stop フック `.claude/hooks/contracts-on-stop.sh` — 対象のパスに HEAD との差分があるとき、
+    ターンを終える前に `tools/run-tests.sh` を実行し、失敗したスイートを Claude に差し戻します。
+    同じ作業ツリーの状態は 1 回だけ判定します。`NEXUS_SKIP_STOP_CHECK=1` で無効にできます。
+    契約は `.claude/hooks/contracts-on-stop.test.sh` で、`docs/test-suites.md` に載せています。
+- SQL 移行のスイートは `sqlglot` がないとローカルでは SKIP になり、CI では失敗することを
+  `AGENTS.md` に書きました。
+
 ## [0.74.1] - 2026-12-10
 
 工数の算出方法を説明するガイドを追加し、その執筆中に見つかった不整合を 1 件修正しました（PR #237）。
