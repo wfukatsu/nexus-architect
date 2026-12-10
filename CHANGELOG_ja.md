@@ -7,6 +7,49 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.75.0] - 2026-12-11
+
+書き込めないレビュー用サブエージェント、強調語を使わない指示文、検査とその対象を同時に緩める変更を
+指摘するレビュー規則を加えました（PR #241）。
+
+### 追加
+- **architect プラグインに読み取り専用エージェント `architect:design-reviewer` を同梱しました**
+  （`skills/common/agents/design-reviewer.md`、`tools: Read, Grep, Glob`）。設計レビューの 7 スキル
+  （`review-consistency`・`review-scalardb`・`review-data-integrity`・`review-api-security`・
+  `review-operations`・`review-risk`・`review-business`）は、観点ごとのレビュアー 24 個を
+  `general-purpose` ではなくこのエージェントとして起動します。レビュアーが指摘を返し、起動した
+  スキルがレポートを書く流れは従来どおりです。変わるのは、レビュアーが書き込めないことを
+  プロンプトではなくハーネスが保証する点です。Claude Code v2.1.345 で検証用プラグインを使って
+  計測したところ、サブエージェントの中から起動したこのエージェントが使えたのは Read・Grep・Glob
+  で、ファイルは作成できませんでした。エージェントの型が登録されていない場合、各スキルは
+  `general-purpose` で呼び直します。説明は `skills/common/sub-agent-patterns.md`
+  § Read-only reviewers と `docs/skill-authoring.md` § Plugin agents にあります。
+- `skills/common/subagent-model.test.py` が次の 3 点を検査します。スキルが起動するプラグイン
+  エージェントの型が marketplace に登録されていること、レビュアーのエージェントの道具が読み取り
+  専用であること、ルートの `agents/` ディレクトリにエージェントのファイルがないこと（4 つの
+  プラグインがソースのルートを共有しており、置くとそれぞれが読み込むためです）。
+- **`REVIEW.md`** — 検査と、その検査が裁く対象を同じ変更で緩めた場合を Important としました。
+  保証そのものを変える旨が説明に書かれていれば対象外です。あわせて、変更の説明にどう検証したかを
+  書くことを求めます。
+
+### 変更
+- **スキル・ルール・サブエージェントのプロンプト 47 ファイルで、指示文を平叙の文に直しました。**
+  `Evaluate ONLY`、`Return ONLY this JSON`、`EXACTLY this format`、大文字の `MUST`・`ANY`・`ALL`、
+  レビューと評価のプロンプトにあった全大文字の観点名、移行スキルの `(CRITICAL)` 付き見出しが
+  対象です。大文字の強調語は、現行のモデルにその行を必要以上に強く適用させます。指示の内容は
+  変えていません。重大度のラベル（`CRITICAL`）、表のセル（`NOT SUPPORTED`）、コードのコメント、
+  スキルが埋める出力テンプレートは指示ではないので、そのままです。
+- `tools/docs_consistency.test.py` の表現の検査を広げました。対象の語を増やし、トップレベルの
+  ルールと、`Agent(` のコードフェンス内に書かれたプロンプトも検査します。規則は
+  `docs/skill-authoring.md` § Wording に書きました。
+- `AGENTS.md` § Repository Mechanics に、コミットやプルリクエストにどう検証したかを書くことを
+  加えました。
+
+### 未計測
+- このエージェントが `plugin.json` ではなく、この marketplace 自身のエントリ経由で読み込まれるか
+  どうか。また、表現の変更がレビューの出力に与える影響。今回のリリースでは有料の outcome eval を
+  実行していません。
+
 ## [0.74.2] - 2026-12-11
 
 このリポジトリ自身のエージェント設定を、Claude Code のベストプラクティスに合わせて見直しました

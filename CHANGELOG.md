@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.75.0] - 2026-12-11
+
+Review sub-agents that cannot write, instructions stated instead of shouted, and a review rule
+against weakening a check together with what it judges (PR #241).
+
+### Added
+- **`architect:design-reviewer`, a read-only agent shipped with the architect plugin**
+  (`skills/common/agents/design-reviewer.md`, `tools: Read, Grep, Glob`). The 24 dimension
+  reviewers of the seven design-review skills — `review-consistency`, `review-scalardb`,
+  `review-data-integrity`, `review-api-security`, `review-operations`, `review-risk`,
+  `review-business` — are spawned as this agent instead of `general-purpose`. A reviewer returns
+  its findings and the skill that spawned it writes the report, as before; what changes is that
+  the harness, not the prompt, keeps a reviewer from writing. Measured on Claude Code v2.1.345 with
+  a probe plugin: spawned from inside a sub-agent, the agent had Read, Grep and Glob and could not
+  create a file. Where the agent type is not registered, each skill repeats the call with
+  `general-purpose`. `skills/common/sub-agent-patterns.md` § Read-only reviewers and
+  `docs/skill-authoring.md` § Plugin agents describe it.
+- `skills/common/subagent-model.test.py` checks that every plugin agent type a skill spawns is
+  registered in the marketplace, that a reviewer agent's tools are read-only, and that no agent
+  file sits in a root `agents/` directory — the four plugins share one source root and each would
+  load it.
+- **`REVIEW.md`** — a check weakened in the same change as the thing it judges is Important,
+  unless the description says the guarantee itself changes; and a change says how it was verified.
+
+### Changed
+- **Instructions in 47 skill, rule and sub-agent prompt files are stated plainly.**
+  `Evaluate ONLY`, `Return ONLY this JSON`, `EXACTLY this format`, capitalised `MUST` / `ANY` /
+  `ALL`, all-caps dimension names in the review and evaluation prompts, and `(CRITICAL)` headings
+  in the migration skills are now ordinary sentences. A capitalised booster is a second,
+  uncalibrated effort signal that makes a current model over-apply the line. What an instruction
+  requires is unchanged. Severity labels (`CRITICAL`), table cells (`NOT SUPPORTED`), code
+  comments and the output templates a skill fills in are data and are untouched.
+- `tools/docs_consistency.test.py` extends its wording check to more words, to every top-level
+  rule and to prompts written inside an `Agent(` code fence. `docs/skill-authoring.md` § Wording
+  states the rule.
+- `AGENTS.md` § Repository Mechanics: a commit or pull request says how it was verified.
+
+### Not measured
+- The agent loaded through this marketplace's own entry rather than a `plugin.json`, and the
+  effect of the wording change on review output: no paid outcome eval was run for this release.
+
 ## [0.74.2] - 2026-12-11
 
 The repository's own agent setup, brought in line with the Claude Code best-practices guide
