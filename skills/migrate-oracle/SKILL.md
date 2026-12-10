@@ -57,7 +57,7 @@ Never read the file with the Read tool, and never print a `*_PASSWORD=` value. T
 - These will be shown in "Keep current" option descriptions
 - If the masked output shows a literal `ORACLE_PASSWORD=<redacted>` line, the file holds a plaintext password. Set `PASSWORD_LITERAL = true`: the password is not kept in the file and is migrated to an environment reference in Steps 3 and 5. Do not display or copy its value.
 
-**B) File DOES NOT EXIST** → Set `CONFIG_EXISTS = false`
+**B) File does not exist** → Set `CONFIG_EXISTS = false`
 - Inform the user: "No existing configuration found. This appears to be a first-time setup — I'll collect all connection parameters from you."
 - Ensure the configuration directory exists using Bash: `mkdir -p .claude/configuration`
 - All parameters will need to be collected fresh (no "Keep current" option available)

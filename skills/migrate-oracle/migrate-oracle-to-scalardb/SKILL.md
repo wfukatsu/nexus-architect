@@ -21,7 +21,7 @@ This skill is responsible for:
 - Calculating migration complexity and effort
 - Generating migration documentation
 
-This skill is **NOT** responsible for:
+This skill is not responsible for:
 - Orchestration or command handling (handled by `/migrate-oracle-to-scalardb` command)
 - User interaction or query parsing
 - Configuration loading (received from command)
@@ -192,7 +192,7 @@ Using templates, generate:
 
 ---
 
-## ScalarDB SQL Limitations (CRITICAL)
+## ScalarDB SQL Limitations
 
 > **Reference**: https://scalardb.scalar-labs.com/docs/latest/scalardb-sql/grammar/
 
@@ -228,8 +228,8 @@ ScalarDB SQL has significant differences from traditional RDBMS SQL. These must 
 
 | Feature | Encrypted Columns |
 |---------|-------------------|
-| WHERE conditions | ❌ NOT allowed |
-| ORDER BY clauses | ❌ NOT allowed |
+| WHERE conditions | ❌ Not allowed |
+| ORDER BY clauses | ❌ Not allowed |
 | Secondary indexes | ❌ Cannot be created |
 
 ### 5. Secondary Index Limitations
@@ -239,7 +239,7 @@ ScalarDB SQL has significant differences from traditional RDBMS SQL. These must 
 | Encrypted tables | Cannot create secondary indexes |
 | Object storage backends | May not support secondary indexes |
 
-### 6. Features NOT Supported in ScalarDB SQL
+### 6. Features Not Supported in ScalarDB SQL
 
 | Feature | Workaround |
 |---------|------------|
@@ -253,7 +253,7 @@ ScalarDB SQL has significant differences from traditional RDBMS SQL. These must 
 
 ---
 
-## ScalarDB Analytics (REQUIRED for Complex Queries)
+## ScalarDB Analytics (Required for Complex Queries)
 
 > **When to Use**: If your Oracle schema uses complex JOINs, subqueries, window functions, or analytical queries, plan for ScalarDB Analytics deployment — ScalarDB SQL has no subqueries or window functions and resolves JOINs partition by partition (see the limitations above).
 

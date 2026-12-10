@@ -30,7 +30,7 @@ This skill is responsible for:
 - Generating message POJO classes and helper utilities
 - Producing an AQ migration report
 
-This skill is **NOT** responsible for:
+This skill is not responsible for:
 - Orchestration or command handling (handled by `/oracle-to-scalardb` command)
 - Schema extraction (handled by Subagent 1)
 - Schema report generation (handled by Subagent 2)
@@ -276,7 +276,7 @@ The following JAR files are required for AQ consumer functionality:
 
 **Note:** ScalarDB Core is the default component (open source/community edition). Only add ScalarDB Cluster dependencies if the SQL interface is needed. For the Java Transaction API used by these consumers, ScalarDB Core is sufficient.
 
-**Note:** `aqapi.jar` is NOT available in Maven Central for most versions. It must be obtained from inside the Oracle DB installation directory and added to the project's `libs/` folder.
+**Note:** `aqapi.jar` is not available in Maven Central for most versions. It must be obtained from inside the Oracle DB installation directory and added to the project's `libs/` folder.
 
 ### File Naming
 

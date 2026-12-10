@@ -62,14 +62,18 @@ Record the full list of found file paths — these will be passed to sub-agents.
 
 In a **single message**, issue all three Agent() calls simultaneously so they run in parallel:
 
+Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
+tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
+not registered, repeat it with `general-purpose` and the same prompt.
+
 **Task A — Cross-Service Transaction Mechanism (SDB-1xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Cross-service transaction mechanism dimension review",
   prompt: """
-You are a ScalarDB architect reviewing designs for the CROSS-SERVICE TRANSACTION MECHANISM.
+You are a ScalarDB architect reviewing designs for the Cross-service Transaction Mechanism.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
@@ -91,7 +95,7 @@ ScalarDB offers four mechanisms for a transaction that spans services, in order 
    reservations (TCC), for cases where a single ACID transaction is not possible or not wanted.
    Its store must run Consensus Commit.
 
-Evaluate ONLY the Cross-Service Transaction Mechanism dimension:
+Evaluate only the Cross-Service Transaction Mechanism dimension:
 - Does the design name a mechanism for each cross-service transaction, with a recorded reason?
 - Was a simpler mechanism available and skipped (shared cluster, or the Microservice Transaction
   API when the pinned version and edition allow it)?
@@ -113,7 +117,7 @@ Score 1-5: 5=Exemplary (mechanism chosen and justified per transaction, simplest
 used), 4=Good, 3=Acceptable, 2=Concerning, 1=Critical (wide hand-written 2PC scope, or no
 mechanism stated)
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Cross-Service Transaction Mechanism",
   "weight": 0.40,
@@ -136,11 +140,11 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task B — OCC Contention Analysis (SDB-2xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "OCC contention analysis dimension review",
   prompt: """
-You are a ScalarDB architect reviewing designs for OCC CONTENTION ANALYSIS.
+You are a ScalarDB architect reviewing designs for OCC Contention Analysis.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
@@ -149,14 +153,14 @@ Read all of the following files using the Read tool:
 
 ScalarDB uses Optimistic Concurrency Control (OCC). Conflict rates above 5% degrade performance significantly.
 
-Evaluate ONLY the OCC Contention Analysis dimension:
+Evaluate only the OCC Contention Analysis dimension:
 - Which tables/partitions are write hotspots (multiple concurrent writes to the same partition key)?
 - Can the design achieve an OCC conflict rate below 5% under expected load?
 - Are contention mitigation strategies applied (partitioning, CQRS, event sourcing, etc.)? Read the design's "Read Model, CQRS and Event Sourcing Decisions" table: an aggregate with a hot partition and `none` / `no` there is a finding, and an aggregate absent from the table is *undecided* — a finding too, not "not needed"
 
 Score 1-5: 5=Exemplary (minimal hotspots, clear mitigation), 4=Good, 3=Acceptable, 2=Concerning, 1=Critical (high contention)
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "OCC Contention Analysis",
   "weight": 0.35,
@@ -179,18 +183,18 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task C — Schema and API Compatibility (SDB-3xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "sonnet",
   description: "Schema and API compatibility dimension review",
   prompt: """
-You are a ScalarDB architect reviewing designs for SCHEMA AND API COMPATIBILITY.
+You are a ScalarDB architect reviewing designs for Schema and API Compatibility.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Schema and API Compatibility dimension, against the constraints of the ScalarDB
+Evaluate only the Schema and API Compatibility dimension, against the constraints of the ScalarDB
 release the design pins (state the version you assumed if the design does not name one):
 - Partition key design (even distribution, no hot partitions, no monotonically increasing sole partition keys)
 - Clustering key design (appropriate sort order for access patterns)
@@ -207,7 +211,7 @@ release the design pins (state the version you assumed if the design does not na
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Schema and API Compatibility",
   "weight": 0.25,

@@ -21,7 +21,7 @@ Where `<INCLUDE_SOURCE_FLAG>` is:
 - `--include-source` if MYSQL_INCLUDE_SOURCE is "true"
 - omitted entirely if MYSQL_INCLUDE_SOURCE is "false"
 
-After the command completes, report back with EXACTLY this format:
+After the command completes, report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - OUTPUT_FILE: <the path to raw_mysql_schema_data.json as shown in script output>
 - DURATION_SECONDS: <elapsed seconds from START_SECS to END_SECS>

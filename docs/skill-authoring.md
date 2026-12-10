@@ -64,6 +64,19 @@ exemption until its manifest shape, catalog shape and document template moved to
 names the reference file that gives its shape, and the judgment rules the validator cannot check
 stay in the body.
 
+### Wording
+
+An instruction is stated with its reason, not shouted. A capitalised MUST, NEVER, ALWAYS, EVERY,
+EXACTLY, IMPORTANT or MANDATORY, a "Do NOT", or an `Evaluate ONLY`-style verb is a second,
+uncalibrated effort signal: a current model follows the plain sentence and over-applies the loud
+one (claude.dev/blog/unhobbling-agent-harnesses, read 2026-12-11; the same article's other
+anti-patterns — scripted reasoning, verification rituals, mandatory delegation — are the reason a
+skill gives a goal and a completion check rather than "think step by step" or "double-check").
+`tools/docs_consistency.test.py` checks the wording in every SKILL.md, every top-level rule and
+every sub-agent prompt, including a prompt written inside an `Agent(` code fence. Other code
+fences and the output templates a skill fills in are not instructions and are exempt; severity
+labels such as `CRITICAL` and table cells such as `NOT SUPPORTED` are data.
+
 ### Registration
 
 `.claude-plugin/marketplace.json` lists the skill directories each plugin ships. Adding a skill is
@@ -126,6 +139,24 @@ differs from the tiers above and is stated in `skills/infra/start/SKILL.md` § M
 hard the error is to undo, times how many tokens it generates. Design and review emit little and
 cost much when wrong; implementation emits the most and is held by written conventions plus
 verification commands.
+
+## Plugin agents
+
+The architect plugin ships one custom agent, `skills/common/agents/design-reviewer.md`, listed in
+the plugin's `agents` array in `.claude-plugin/marketplace.json`; the dimension reviewers of the
+seven design-review skills spawn it as `architect:design-reviewer`. Its `tools` are Read, Grep and
+Glob, so a reviewer cannot write: the skill that spawned it writes the report. Measured on Claude
+Code v2.1.345 with a one-agent probe plugin: spawned from inside a `general-purpose` sub-agent
+(the position a review phase's reviewers are in under `/architect:pipeline`), the agent listed
+exactly those three tools and could not create a file. Not measured: the same agent loaded through
+this marketplace's own entry rather than a `plugin.json` — the review skills therefore say to
+repeat the call with `general-purpose` when the type is not registered.
+
+An agent file goes anywhere but a root `agents/` directory. The four plugins share one source
+root, and a plugin entry that lists no `agents` scans the default directory, so a file there would
+register once per plugin. `skills/common/subagent-model.test.py` checks that every plugin agent
+type a skill spawns is registered, that a reviewer's tools are read-only and that no root
+`agents/` directory exists.
 
 ## Hooks: one copy per enabled plugin
 

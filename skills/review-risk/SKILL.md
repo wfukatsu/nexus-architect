@@ -57,14 +57,18 @@ Record the full list of found file paths — these will be passed to sub-agents.
 
 In a **single message**, issue all four Agent() calls simultaneously so they run in parallel:
 
+Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
+tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
+not registered, repeat it with `general-purpose` and the same prompt.
+
 **Task A — Distributed System Risks (RSK-1xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "opus",
   description: "Distributed system risks dimension review",
   prompt: """
-You are an adversarial distributed systems architect reviewing for DISTRIBUTED SYSTEM RISKS.
+You are an adversarial distributed systems architect reviewing for Distributed System Risks.
 Find risks the designer did not consider.
 
 Read all of the following files using the Read tool:
@@ -72,7 +76,7 @@ Read all of the following files using the Read tool:
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Distributed System Risks dimension:
+Evaluate only the Distributed System Risks dimension:
 - Behavior during network partitions (documented CAP theorem tradeoffs)
 - Clock skew sensitivity
 - Split-brain scenarios
@@ -80,7 +84,7 @@ Evaluate ONLY the Distributed System Risks dimension:
 
 Score 1-5: 5=Exemplary (all risks addressed), 4=Good, 3=Acceptable, 2=Concerning, 1=Critical (major risks unaddressed)
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Distributed System Risks",
   "weight": 0.30,
@@ -103,11 +107,11 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task B — Failure Mode Analysis (RSK-2xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "opus",
   description: "Failure mode analysis dimension review",
   prompt: """
-You are an adversarial distributed systems architect reviewing FAILURE MODE ANALYSIS.
+You are an adversarial distributed systems architect reviewing Failure Mode Analysis.
 Find failure paths the designer overlooked.
 
 Read all of the following files using the Read tool:
@@ -115,7 +119,7 @@ Read all of the following files using the Read tool:
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Failure Mode Analysis dimension:
+Evaluate only the Failure Mode Analysis dimension:
 - Behavior on timeout/error in inter-service calls
 - Circuit breaker patterns
 - Bulkhead isolation
@@ -123,7 +127,7 @@ Evaluate ONLY the Failure Mode Analysis dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Failure Mode Analysis",
   "weight": 0.30,
@@ -146,18 +150,18 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task C — Saga Design Adequacy (RSK-3xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "opus",
   description: "Saga design adequacy dimension review",
   prompt: """
-You are an adversarial distributed systems architect reviewing SAGA DESIGN ADEQUACY.
+You are an adversarial distributed systems architect reviewing Saga Design Adequacy.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Saga Design Adequacy dimension:
+Evaluate only the Saga Design Adequacy dimension:
 - Definition of compensating transactions
 - Rationale for orchestration vs. choreography choice
 - Handling of partial failures (failure of compensation itself)
@@ -174,7 +178,7 @@ Evaluate ONLY the Saga Design Adequacy dimension:
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Saga Design Adequacy",
   "weight": 0.25,
@@ -197,25 +201,25 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task D — Data Consistency Risks (RSK-4xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "opus",
   description: "Data consistency risks dimension review",
   prompt: """
-You are an adversarial distributed systems architect reviewing DATA CONSISTENCY RISKS.
+You are an adversarial distributed systems architect reviewing Data Consistency Risks.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-Evaluate ONLY the Data Consistency Risks dimension:
+Evaluate only the Data Consistency Risks dimension:
 - Business impact of eventual consistency windows
 - Read-your-write consistency guarantees
 - Conflict resolution strategies
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Data Consistency Risks",
   "weight": 0.15,

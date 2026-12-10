@@ -21,7 +21,7 @@ This skill is responsible for:
 - Generating Java service classes with ScalarDB Java Transaction API implementations
 - Producing a summary migration report indexing all generated files
 
-This skill is **NOT** responsible for:
+This skill is not responsible for:
 - Orchestration or command handling (handled by `/postgresql-to-scalardb` command)
 - Schema extraction (handled by Subagent 1)
 - Schema report generation (handled by Subagent 2)

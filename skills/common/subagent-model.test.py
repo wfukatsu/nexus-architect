@@ -32,7 +32,7 @@ def check(label, condition, detail=""):
 
 # The call's model sits on the same line or the next one, in any of the corpus's three spellings
 # (`model: "x"` in a block or in backticks, `model="x"` in the pattern library).
-MODEL_AFTER = re.compile(r'subagent_type\s*[:=]\s*"[A-Za-z-]+"`?,\s*`?model\s*[:=]\s*"([^"]+)"')
+MODEL_AFTER = re.compile(r'subagent_type\s*[:=]\s*"[A-Za-z:-]+"`?,\s*`?model\s*[:=]\s*"([^"]+)"')
 
 # Skills that run other skills' phases. Their phase call takes its model from the manifest, so the
 # placeholder is right there and wrong anywhere else.
@@ -143,6 +143,40 @@ starts = [m.start() for m in re.finditer(r"subagent_type", patterns)]
 bare = [patterns.count("\n", 0, s) + 1 for s in starts
         if (MODEL_AFTER.match(patterns, s) or [None, None])[1] != "{phase_model}"]
 check("every pattern passes {phase_model} (found %d)" % len(starts), starts and not bare, bare)
+
+# A plugin agent type (`<plugin>:<agent>`) a skill spawns has to be one that plugin registers, or
+# the call fails at run time; and the reviewer agent exists to be unable to write, so its `tools`
+# stay read-only. The file sits outside a root `agents/` directory because the four plugins share
+# one source root and each would scan the default directory (sub-agent-patterns.md § Read-only
+# reviewers).
+import json
+with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as fh:
+    plugins = {p["name"]: p for p in json.load(fh)["plugins"]}
+registered_agents = {}
+for plugin, entry in plugins.items():
+    for rel in entry.get("agents", []):
+        path = os.path.join(ROOT, rel)
+        front = open(path, encoding="utf-8").read().split("---", 2)[1] if os.path.exists(path) else ""
+        name = re.search(r"^name:\s*(\S+)", front, re.M)
+        tools = re.search(r"^tools:\s*(.+)$", front, re.M)
+        registered_agents["%s:%s" % (plugin, name.group(1) if name else "?")] = (
+            rel, {t.strip() for t in tools.group(1).split(",")} if tools else None)
+spawned = {}
+for dirpath, _, names in os.walk(os.path.join(ROOT, "skills")):
+    if "SKILL.md" in names:
+        with open(os.path.join(dirpath, "SKILL.md"), encoding="utf-8") as fh:
+            for kind in re.findall(r'subagent_type\s*[:=]\s*"([a-z-]+:[a-z-]+)"', fh.read()):
+                spawned.setdefault(kind, []).append(os.path.relpath(dirpath, ROOT))
+unknown = {k: v for k, v in spawned.items() if k not in registered_agents}
+check("every plugin agent type a skill spawns is registered (%d type(s))" % len(spawned),
+      spawned and not unknown, unknown)
+READ_ONLY = {"Read", "Grep", "Glob"}
+writable = {k: sorted(t or ["<all tools>"]) for k, (_, t) in registered_agents.items()
+            if k.endswith("-reviewer") and not (t and t <= READ_ONLY)}
+check("a reviewer agent has read-only tools", not writable, writable)
+misplaced = [rel for rel, _ in registered_agents.values() if rel.lstrip("./").startswith("agents/")]
+check("no registered agent sits in the root agents/ directory", not os.path.isdir(os.path.join(ROOT, "agents"))
+      and not misplaced, misplaced)
 
 # Every phase runs as a sub-agent under the orchestrators, and Claude Code refuses a sub-agent's
 # Write of a Markdown file whose name starts with `report`, `summary` or `findings` ("Subagents

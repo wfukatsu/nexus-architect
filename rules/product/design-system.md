@@ -67,7 +67,7 @@ observes; it does not restyle a brand.
 
 ## Separate management
 
-- Output to a **dedicated `design-system/<name>/` tree** (sibling to `reports/`, NOT inside it), so a
+- Output to a **dedicated `design-system/<name>/` tree** (sibling to `reports/`, not inside it), so a
   pipeline rerun does not overwrite it and it can be shared across projects.
 - Each system carries a `manifest.json`: `name`, `version` (semver — bump on change), `mode`
   (`built` | `imported`), `source`, `fidelity_support`, `generated_at`.

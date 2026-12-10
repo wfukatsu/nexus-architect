@@ -4,9 +4,9 @@ This file contains comprehensive reference information for MySQL to ScalarDB mig
 
 ---
 
-## MANDATORY REFERENCES FOR MIGRATION
+## References for Migration
 
-The following references MUST be consulted during MySQL -> ScalarDB migration:
+Consult these references during MySQL -> ScalarDB migration — the type mappings and SQL limits below come from them:
 
 ### Primary Migration Path: ScalarDB SQL
 

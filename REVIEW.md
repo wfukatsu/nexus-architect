@@ -20,6 +20,12 @@ or state something that is not true:
   knowledge bundles do not support, or a dependency version written from memory rather than
   looked up.
 - A tool under `tools/` that changes behaviour its `*.test.py` / `*.test.sh` suite does not cover.
+- A check weakened in the same change as the thing it judges: an assertion in a `*.test.py` /
+  `*.test.sh` suite removed, loosened or pointed at a different file, a hook validator relaxed, or
+  a deny rule or the Stop hook in `.claude/settings.json` removed — alongside the skill, rule,
+  tool or document that check guards. It is not Important when the description says the guarantee
+  itself changes and why; a check that moved with the text it reads, unchanged in what it asserts,
+  is not weakened.
 - A secret, token or personal detail in a committed file, including test fixtures not marked as
   dummy values.
 
@@ -51,5 +57,7 @@ Report at most five Nits per review.
   keeps what the documentation states apart from what was inferred.
 - A new skill is self-contained: it restates its usage line, opens with the `Shared files:` line
   when it cites `@rules/…` paths, and reads a rule on demand rather than copying it.
-- A change to `AGENTS.md` keeps it under Codex's 32 KiB limit by trimming, not by moving required
-  runtime translation out of it.
+- A change to `AGENTS.md` keeps it within its 200-line ceiling by moving detail to `docs/`, not by
+  moving required runtime translation out of it.
+- The description says how the change was verified: the suites run and their summary line, a
+  paid eval or smoke run and what it showed, or that nothing was run.

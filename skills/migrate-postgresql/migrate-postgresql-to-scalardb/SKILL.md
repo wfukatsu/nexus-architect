@@ -21,7 +21,7 @@ This skill is responsible for:
 - Calculating migration complexity and effort
 - Generating migration documentation
 
-This skill is **NOT** responsible for:
+This skill is not responsible for:
 - Orchestration or command handling (handled by `/postgresql-to-scalardb` command)
 - User interaction or query parsing
 - Configuration loading (received from command)
@@ -96,9 +96,9 @@ Read `postgresql_schema_report.md` and extract:
 
 > **Reference**: https://scalardb.scalar-labs.com/docs/latest/schema-loader-import#data-type-mapping-from-jdbc-databases-to-scalardb
 
-> ⚠️ **IMPORTANT**: Only the data types listed below are officially supported. **Data types NOT listed in the official documentation are NOT SUPPORTED.** This includes any PostgreSQL extensions, custom types, or unlisted built-in types.
+> Only the data types listed below are officially supported; a type the official documentation does not list is not supported. This includes any PostgreSQL extensions, custom types, or unlisted built-in types.
 
-#### Supported PostgreSQL Data Types (ONLY THESE 14 TYPES)
+#### Supported PostgreSQL Data Types (these 14 only)
 
 | PostgreSQL Type | ScalarDB Type | Notes |
 |-----------------|---------------|-------|
@@ -117,9 +117,9 @@ Read `postgresql_schema_report.md` and extract:
 | timestamp | TIMESTAMP | Direct mapping |
 | timestamp with time zone | TIMESTAMPTZ | Direct mapping |
 
-#### NOT Supported PostgreSQL Data Types
+#### Unsupported PostgreSQL Data Types
 
-> **Data types not listed above are NOT SUPPORTED.** The following are common data types that are explicitly NOT supported:
+> A data type not listed above is not supported. The common ones:
 
 | Category | Unsupported Types |
 |----------|-------------------|
@@ -270,7 +270,7 @@ Using templates, generate:
 
 ---
 
-## ScalarDB SQL Limitations (CRITICAL)
+## ScalarDB SQL Limitations
 
 > **Reference**: https://scalardb.scalar-labs.com/docs/latest/scalardb-sql/grammar/
 
@@ -294,7 +294,7 @@ ScalarDB SQL has significant differences from traditional RDBMS SQL. These must 
 | Arbitrary combinations | May not parse correctly |
 | Partition key | Should include partition key for optimal performance |
 
-### 3. Features NOT Supported in ScalarDB SQL
+### 3. Features Not Supported in ScalarDB SQL
 
 | Feature | PostgreSQL | Workaround |
 |---------|------------|------------|
@@ -309,7 +309,7 @@ ScalarDB SQL has significant differences from traditional RDBMS SQL. These must 
 
 ---
 
-## ScalarDB Analytics (REQUIRED for Complex Queries)
+## ScalarDB Analytics (Required for Complex Queries)
 
 > **When to Use**: If your PostgreSQL schema uses complex JOINs, subqueries, window functions, or analytical queries, plan for ScalarDB Analytics deployment — ScalarDB SQL has no subqueries or window functions and resolves JOINs partition by partition (see the limitations above).
 
@@ -342,7 +342,7 @@ ScalarDB SQL has significant differences from traditional RDBMS SQL. These must 
 
 | Reference | URL |
 |-----------|-----|
-| **ScalarDB SQL Grammar (CRITICAL)** | https://scalardb.scalar-labs.com/docs/latest/scalardb-sql/grammar/ |
+| **ScalarDB SQL Grammar** | https://scalardb.scalar-labs.com/docs/latest/scalardb-sql/grammar/ |
 | ScalarDB Cluster SQL (JDBC) | https://scalardb.scalar-labs.com/docs/latest/scalardb-cluster/getting-started-with-scalardb-cluster-sql-jdbc/ |
 | ScalarDB SQL Migration Guide | https://scalardb.scalar-labs.com/docs/latest/scalardb-sql/migration-guide |
 | **Decoupling Transaction Metadata (RECOMMENDED)** | https://scalardb.scalar-labs.com/docs/latest/schema-loader-import/#decoupling-transaction-metadata |

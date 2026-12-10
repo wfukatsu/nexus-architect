@@ -55,7 +55,7 @@ You are generating Oracle AQ setup SQL and Java consumer code from Oracle PL/SQL
 - Document in the report that the database must be imported into ScalarDB first before the consumer can work
 - Write every Java file listed in the Generated File Index to disk. Verify that every file referenced in the report exists in generated-java/.
 
-After completion, report back with EXACTLY this format:
+After completion, report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
 - SQL_FILE: <OUTPUT_DIR>/aq_setup.sql
 - REPORT_FILE: <OUTPUT_DIR>/scalardb_aq_migration_report.md

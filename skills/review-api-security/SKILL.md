@@ -121,14 +121,18 @@ note or accept equivalent prose elsewhere.
 
 In a **single message**, issue all three Agent() calls simultaneously so they run in parallel.
 
+Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
+tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
+not registered, repeat it with `general-purpose` and the same prompt.
+
 **Task A — Authorization and Tenant Isolation (ASEC-1xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "opus",
   description: "API authorization and tenant isolation dimension review",
   prompt: """
-You are an application security reviewer evaluating API AUTHORIZATION AND TENANT ISOLATION.
+You are an application security reviewer evaluating API Authorization and Tenant Isolation.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
@@ -139,7 +143,7 @@ Mode: <design|code>. In design mode, judge whether the control is DECIDED and lo
 judge whether it is IMPLEMENTED at the point the design named — read the handler bodies; do not infer
 a check from a method name or an annotation you have not seen on that method.
 
-Evaluate ONLY this dimension, per rules/api-security-checks.md:
+Evaluate only this dimension, per rules/api-security-checks.md:
 - Object-level authorization (API1/BOLA): per operation taking a resource identifier, is an ownership
   predicate evaluated against a verified token claim, before read-back and before mutation? A check
   against a client-supplied value is not a check.
@@ -149,7 +153,7 @@ Evaluate ONLY this dimension, per rules/api-security-checks.md:
 - Authentication (API2): signature, issuer, audience and expiry verified in the service; no permissive
   fallback catching what the explicit rules missed.
 - Tenant isolation: tenant identifier originating from a verified token claim, reaching the data layer
-  on EVERY path including administrative endpoints, batch jobs, saga compensations and 2PC participant
+  on every path including administrative endpoints, batch jobs, saga compensations and 2PC participant
   operations; part of the partition key where the schema says so; cache/idempotency/rate-limit keys
   including the tenant.
 - Transaction-boundary security: authorization decided outside the transaction that acts on the data;
@@ -163,7 +167,7 @@ request a caller would send and what they would get back. A finding that cannot 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical.
 A dimension with an unmitigated critical finding scores at most 2.
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Authorization and Tenant Isolation",
   "weight": 0.40,
@@ -189,11 +193,11 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task B — Data Exposure and Input Handling (ASEC-2xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "opus",
   description: "API data exposure and input handling dimension review",
   prompt: """
-You are an application security reviewer evaluating API DATA EXPOSURE AND INPUT HANDLING.
+You are an application security reviewer evaluating API Data Exposure and Input Handling.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
@@ -203,7 +207,7 @@ Read all of the following files using the Read tool:
 Mode: <design|code>. In code mode, read the DTOs and mappers themselves — a field list in a design
 document is not evidence about the code.
 
-Evaluate ONLY this dimension, per rules/api-security-checks.md:
+Evaluate only this dimension, per rules/api-security-checks.md:
 - Mass assignment (API3 write side): request DTO that IS the domain object or the persistence entity;
   a mapper copying fields wholesale or reflectively; any mapper-writable field the request schema does
   not declare. Critical when a privileged field (role, status, price, tenantId) is reachable.
@@ -224,7 +228,7 @@ Every finding must state the concrete failure scenario. A finding that cannot st
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical.
 A dimension with an unmitigated critical finding scores at most 2.
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Data Exposure and Input Handling",
   "weight": 0.35,
@@ -250,11 +254,11 @@ Return ONLY this JSON (no markdown fences, no explanation):
 **Task C — Resource, Flow, and Configuration Controls (ASEC-3xx)**
 ```
 Agent(
-  subagent_type: "general-purpose",
+  subagent_type: "architect:design-reviewer",
   model: "opus",
   description: "API resource, flow and configuration controls dimension review",
   prompt: """
-You are an application security reviewer evaluating API RESOURCE, FLOW AND CONFIGURATION CONTROLS.
+You are an application security reviewer evaluating API Resource, Flow and Configuration Controls.
 
 Read all of the following files using the Read tool:
 <FILE_LIST>
@@ -264,10 +268,10 @@ Read all of the following files using the Read tool:
 Mode: <design|code>. In code mode, a limit declared in a design document but absent from configuration
 is a finding, not a pass.
 
-Evaluate ONLY this dimension, per rules/api-security-checks.md:
+Evaluate only this dimension, per rules/api-security-checks.md:
 - Resource consumption (API4): page-size maximum present and not caller-overridable — an unbounded
   limit reaching a ScalarDB Scan is major; request payload size limits; rate limits actually configured
-  and keyed to the right subject (per-account where the threat is per-account); a timeout on EVERY
+  and keyed to the right subject (per-account where the threat is per-account); a timeout on every
   outbound call; retries bounded and backed off; cost bounds on analytics, export and report operations.
 - Sensitive business flows (API6): flows the design flagged as abuse-sensitive with no corresponding
   control; enumeration oracles in signup, login or password-reset paths (differing responses or timings
@@ -285,7 +289,7 @@ Every finding must state the concrete failure scenario. A finding that cannot st
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical.
 A dimension with an unmitigated critical finding scores at most 2.
 
-Return ONLY this JSON (no markdown fences, no explanation):
+Return only this JSON (no markdown fences, no explanation):
 {
   "name": "Resource, Flow and Configuration Controls",
   "weight": 0.25,

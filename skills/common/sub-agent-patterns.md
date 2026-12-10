@@ -41,6 +41,24 @@ review phases under `/architect:pipeline`). Pass `run_in_background: false` on e
 orchestrators say so in the prompt they give a phase, which is why the patterns below do not
 repeat it.
 
+## Read-only reviewers
+
+A sub-agent whose job is to judge and report back gets no tool that writes. The architect plugin
+ships one agent for this, `skills/common/agents/design-reviewer.md` (`tools: Read, Grep, Glob`),
+registered in the plugin's `agents` list in `.claude-plugin/marketplace.json` and spawned by
+naming `architect:design-reviewer` as the agent type. The dimension reviewers of the seven design-review
+skills use it: each returns JSON, and the skill that spawned it merges the dimensions and writes
+the report. The restriction is the harness's, not the prompt's — measured on Claude Code v2.1.345,
+the agent spawned from inside a `general-purpose` sub-agent listed Read, Grep and Glob as its
+tools and could not create a file.
+
+The `model` on the call still decides the tier; the agent file names none. The file lives outside
+a root `agents/` directory on purpose: the four plugins share one source root, and a default
+`agents/` directory would be scanned by every plugin that does not list its own. Where the type is
+not registered — a runtime without plugin agents, or the plugin enabled under another name — the
+call fails naming the type, and the skill repeats it with `general-purpose` and the same prompt,
+which is self-contained.
+
 ## Pattern 1: Codebase Exploration
 
 Used for surveying the structure of large codebases.

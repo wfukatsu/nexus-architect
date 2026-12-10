@@ -155,7 +155,7 @@ holds such code must move it to the Microservice Transaction API before upgradin
 
 ## Protocol Order
 
-The 2PC protocol MUST follow this order:
+The 2PC protocol follows this order — a participant that commits before every participant has prepared cannot be rolled back:
 
 ```
 Coordinator: begin() → CRUD → prepare() → validate() → commit()
@@ -207,7 +207,7 @@ alert on it, rather than folding it into the retryable family.
 
 ## All Participants Must Prepare
 
-If ANY prepare fails, ALL participants MUST rollback:
+If any prepare fails, every participant rolls back:
 
 ```java
 try {
@@ -222,16 +222,16 @@ try {
 
 ## Commit Is Best-Effort
 
-If ANY commit succeeds, the transaction is considered committed. Other commits should succeed but are not strictly required:
+If any commit succeeds, the transaction is considered committed. Other commits should succeed but are not strictly required:
 
 ```java
 tx1.commit();
 tx2.commit(); // Should succeed; if it fails, the data will eventually be reconciled
 ```
 
-## Rollback ALL on Failure
+## Roll Back Every Participant on Failure
 
-On any exception (except `UnknownTransactionStatusException`), rollback ALL participants:
+On any exception (except `UnknownTransactionStatusException`), roll back every participant:
 
 ```java
 } catch (TransactionException e) {
@@ -256,12 +256,12 @@ application calls `validate()`):
 
 - **ScalarDB 3.19+**: the `serializable_strategy` key no longer exists. The consensus-commit
   documentation requires the validate-records phase **whenever `isolation_level=SERIALIZABLE`** —
-  so in application-driven 2PC, `validate()` MUST be called on every participant. There is no
+  so in application-driven 2PC, `validate()` must be called on every participant. There is no
   skippable combination.
 - **Older lines (≤3.13 Community, and where `serializable_strategy` is documented)**: `validate()`
   was required only for `SERIALIZABLE` + `EXTRA_READ`.
 
-Any design that omits `validate()` MUST cite the pinned release's `consensus-commit.md` from the
+Any design that omits `validate()` must cite the pinned release's `consensus-commit.md` from the
 OKF bundle (@rules/okf-knowledge-bundle.md) as evidence — a design document claiming "validate is
 optional" without a version-pinned citation is a review finding (this exact defect shipped once as
 SDB-101). When in doubt, call `validate()` unconditionally: it is correct on every release.
@@ -276,7 +276,7 @@ Group commit (`scalar.db.consensus_commit.coordinator.group_commit.enabled=true`
 
 ## Request Routing
 
-All operations in a 2PC transaction MUST route to the same ScalarDB Cluster node:
+All operations in a 2PC transaction must route to the same ScalarDB Cluster node:
 - Use gRPC with same connection (automatic)
 - With L7 load balancer: use session affinity
 - With `direct-kubernetes` mode: handled automatically via consistent hashing
@@ -296,7 +296,7 @@ In a microservice architecture with gRPC:
 4. Coordinator calls `prepare()` on itself, then tells participants to `prepare()`
 5. Coordinator calls `validate()` on itself, then tells participants to `validate()`
 6. Coordinator calls `commit()` on itself, then tells participants to `commit()`
-7. On failure at any step, coordinator tells ALL to `rollback()`
+7. On failure at any step, coordinator tells every participant to `rollback()`
 
 Participants expose gRPC endpoints for: `prepare(txId)`, `validate(txId)`, `commit(txId)`, `rollback(txId)`.
 Each of these endpoints calls `resume(txId)` then the corresponding operation.
@@ -371,4 +371,4 @@ try (Connection conn = getConnection()) {
 
 - Transaction ID is managed internally by the connection — you cannot directly access it like `tx.getId()`
 - Participant coordination between microservices still requires an RPC mechanism (gRPC, REST)
-- All statements in a 2PC transaction MUST route to the same ScalarDB Cluster node (use session affinity with L7 load balancers)
+- All statements in a 2PC transaction must route to the same ScalarDB Cluster node (use session affinity with L7 load balancers)
