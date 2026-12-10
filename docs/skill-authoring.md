@@ -195,14 +195,20 @@ Three things to know before a change that looks unrelated fails:
   the branch (`gh workflow run contracts.yml --ref <branch>`), before trusting a green tree.
   Its actions are pinned to commit SHAs with the tag in a trailing comment — raise both together.
 
-- **`AGENTS.md` has no spare bytes.** Since 0.71.0 it is exactly 32,768 bytes — Codex's default
-  `project_doc_max_bytes`, which `tools/docs_consistency.test.py` enforces. A new command, rule row
-  or runtime translation is paid for by trimming prose in the same commit; the detail belongs in
-  the rule or the `docs/` page the row points at, never in `AGENTS.md` itself.
+- **`AGENTS.md` stays short.** Since 0.74.2 it is about 160 lines and 15 KB, under a 200-line
+  ceiling and Codex's 32 KiB `project_doc_max_bytes`, both of which `tools/docs_consistency.test.py`
+  enforces. A new command, rule row or runtime translation goes in the page the entry document
+  points at — `docs/pipeline-map.md`, `docs/rules-index.md`, a rule — never in `AGENTS.md` itself.
 - **`claude plugin validate . --strict` is judged on the pinned version.** CI runs it on Claude
-  Code 2.1.293 (`CLAUDE_CODE_VERSION` in `.github/workflows/contracts.yml`), where it passes. A
-  newer local Claude Code (measured: 2.1.333, 2026-12-02) adds warnings `--strict` turns into
-  failures — `${CLAUDE_PLUGIN_ROOT}` unquoted in `hooks/hooks.json`, and the README lacking a
-  one-step install line per plugin — on an unchanged tree too. Reproduce CI with `npx --yes
-  "@anthropic-ai/claude-code@2.1.293" plugin validate . --strict`; resolve the newer warnings when
-  the pin is raised, not as part of an unrelated change.
+  Code 2.1.345 (`CLAUDE_CODE_VERSION` in `.github/workflows/contracts.yml`), raised from 2.1.293 in
+  0.75.2 together with the fix for the warning the newer versions added: `${CLAUDE_PLUGIN_ROOT}` is
+  quoted in every command of `hooks/hooks.json`, which `hooks/hooks.test.py` keeps. A newer local
+  Claude Code may add warnings `--strict` turns into failures on an unchanged tree; reproduce CI
+  with `npx --yes "@anthropic-ai/claude-code@2.1.345" plugin validate . --strict`, and resolve
+  newer warnings in the change that raises the pin, not in an unrelated one.
+- **A report check that cannot run fails.** `validate-security-masking.sh` exits non-zero, under
+  the message "SECURITY MASKING CHECK DID NOT RUN", when `python3` is missing or the scanner
+  crashes — a report nobody scanned is not a report that passed. The hooks fire on Write and Edit
+  only, so a report a tool writes from the shell is scanned by the tool: `tools/build-report.py`
+  runs the same scanner on the compiled report and writes nothing when it finds a secret. A new
+  tool that writes under `reports/` from the shell does the same.

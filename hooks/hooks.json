@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-mermaid.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/validate-mermaid.sh\""
           }
         ]
       },
@@ -15,12 +15,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-frontmatter.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/validate-frontmatter.sh\"",
             "if": "Write(**/reports/**)"
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-security-masking.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/validate-security-masking.sh\"",
             "if": "Write(**/reports/**)"
           }
         ]
@@ -30,12 +30,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-frontmatter.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/validate-frontmatter.sh\"",
             "if": "Edit(**/reports/**)"
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/validate-security-masking.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/validate-security-masking.sh\"",
             "if": "Edit(**/reports/**)"
           }
         ]
@@ -45,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/record_token_usage.py",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/record_token_usage.py\"",
             "async": true
           }
         ]
@@ -56,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/record_token_usage.py"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/record_token_usage.py\""
           }
         ]
       }
@@ -66,7 +66,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/record_token_usage.py"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/record_token_usage.py\""
           }
         ]
       }

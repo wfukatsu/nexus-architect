@@ -341,6 +341,20 @@ def run(project_dir, output=None, *extra):
 
 tmp = tempfile.mkdtemp(prefix="build-report-test-")
 try:
+    # ------------------------------------------------------------- secrets
+    print("A compiled report is scanned for live secrets — it is written from the shell, past the hook")
+    leak_dir = os.path.join(tmp, "leak")
+    build_project(leak_dir, "en")
+    write(os.path.join(leak_dir, "reports", "03_design", "leaky-design.md"),
+          '---\ntitle: "Leaky"\nschema_version: 1\n---\n\n## ELI5\n\nx\n\n```\nMYSQL_PASSWORD="s3cr3tPassw0rd"\n```\n')
+    leak_out = os.path.join(tmp, "leak-report.html")
+    proc = run(leak_dir, leak_out)
+    check("exit 1 when a source report carries a live secret", proc.returncode == 1, proc.stdout + proc.stderr)
+    check("neither the HTML nor the Markdown is written",
+          not os.path.exists(leak_out) and not os.path.exists(leak_out[:-5] + ".md"))
+    check("the message names the rule and repeats none of the secret",
+          "unmasked credentials" in proc.stderr and "s3cr3t" not in proc.stderr, proc.stderr)
+
     # ------------------------------------------------------------- English project
     print("A project whose review has not run yet still produces a complete report")
 
