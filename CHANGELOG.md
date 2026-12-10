@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.74.2] - 2026-12-11
+
+The repository's own agent setup, brought in line with the Claude Code best-practices guide
+(PR #239). Nothing the plugins ship changes: no skill, rule, hook or tool is touched.
+
+### Changed
+- **`AGENTS.md` is 161 lines and 15 KB, down from 304 lines and 32.7 KB.** It is read whole at the
+  start of every session on every runtime, and for several releases it sat exactly at Codex's
+  32 KiB limit. The command group table, the pipeline dependency prose and the model table moved
+  verbatim to the new `docs/pipeline-map.md`; the full rules table and the house rules in brief
+  moved to the new `docs/rules-index.md`. The entry doc keeps pointers, the runtime translation
+  Codex needs and a rules index by area. Both pages are linked from `README.md`.
+- `tools/docs_consistency.test.py` reads the group table and the tier prose from
+  `docs/pipeline-map.md` and the rules list from `docs/rules-index.md`, and checks that `AGENTS.md`
+  points at both and at the catalogue.
+
+### Added
+- **A 200-line ceiling on `AGENTS.md`**, checked by `tools/docs_consistency.test.py`.
+- **`.claude/skills/release` and `.claude/skills/add-skill`** — the release steps and the list of
+  every place a new skill is named. Under Claude Code they are `/release` (started only by the
+  user) and `/add-skill`; other runtimes open the file. `AGENTS.md` § Repository Mechanics points
+  at them instead of restating the steps.
+- **`.claude/rules/`** — four path-scoped pointers that Claude Code loads when skills, hooks,
+  suites or rules are being edited.
+- **`.claude/settings.json`**, for people working on this repository:
+  - deny rules — reading `.env` files, editing `CLAUDE.md`, editing the ScalarDB knowledge bundle
+    submodule;
+  - a Stop hook, `.claude/hooks/contracts-on-stop.sh`, that runs `tools/run-tests.sh` before a
+    turn ends when a guarded path differs from HEAD, and sends the failing suites back when one
+    fails. One tree state is judged once; `NEXUS_SKIP_STOP_CHECK=1` skips it. Its contract is
+    `.claude/hooks/contracts-on-stop.test.sh`, listed in `docs/test-suites.md`.
+- `AGENTS.md` says that the SQL migration suites print SKIP locally without `sqlglot`, where CI
+  fails.
+
 ## [0.74.1] - 2026-12-10
 
 A guide to how effort is computed, and one gap the guide exposed (PR #237).
