@@ -1,0 +1,385 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-12T13:00:00Z",
+  "generated_by": "design-migration-bridge",
+  "strategy": {
+    "pattern": "strangler",
+    "incremental": true,
+    "rationale": "Stock, payments and orders have separate tables and one program in front; each can move behind the order command",
+    "alternatives": [
+      {
+        "pattern": "big_bang",
+        "rejected_because": "One night for three databases, with no way back after the first target payment"
+      },
+      {
+        "pattern": "parallel_run",
+        "rejected_because": "Two systems capturing the same card payment cannot both be live"
+      }
+    ]
+  },
+  "state_groups": [
+    {
+      "id": "STG-001",
+      "name": "Orders",
+      "stores": [
+        "ord"
+      ]
+    },
+    {
+      "id": "STG-002",
+      "name": "Stock",
+      "stores": [
+        "item"
+      ]
+    },
+    {
+      "id": "STG-003",
+      "name": "Payments",
+      "stores": [
+        "pay"
+      ]
+    },
+    {
+      "id": "STG-004",
+      "name": "Customers",
+      "stores": [
+        "cust"
+      ]
+    }
+  ],
+  "transaction_groups": [
+    {
+      "id": "TXG-001",
+      "description": "Placing or cancelling an order changes the order, the stock and the payment in one local transaction",
+      "behaviors": [
+        "BHV-001",
+        "BHV-003",
+        "BHV-004"
+      ],
+      "state_groups": [
+        "STG-001",
+        "STG-002",
+        "STG-003"
+      ]
+    },
+    {
+      "id": "TXG-002",
+      "description": "The nightly job expires orders and returns their stock in one transaction",
+      "behaviors": [
+        "BHV-007"
+      ],
+      "state_groups": [
+        "STG-001",
+        "STG-002"
+      ]
+    }
+  ],
+  "seams": [
+    {
+      "id": "SEAM-001",
+      "kind": "api",
+      "legacy": "shop.py order",
+      "behaviors": [
+        "BHV-001",
+        "BHV-002",
+        "BHV-003",
+        "BHV-005",
+        "BHV-006"
+      ],
+      "reads": [
+        "STG-004"
+      ],
+      "writes": [
+        "STG-001",
+        "STG-002",
+        "STG-003"
+      ],
+      "bridge": {
+        "pattern": "acl",
+        "location": "bridge/order-acl",
+        "description": "The legacy order command calls the inventory and payment services through a translating client instead of writing their tables"
+      }
+    },
+    {
+      "id": "SEAM-002",
+      "kind": "api",
+      "legacy": "shop.py cancel",
+      "behaviors": [
+        "BHV-004"
+      ],
+      "reads": [],
+      "writes": [
+        "STG-001",
+        "STG-002",
+        "STG-003"
+      ],
+      "bridge": {
+        "pattern": "acl",
+        "location": "bridge/order-acl",
+        "description": "The same client, for release and refund"
+      }
+    },
+    {
+      "id": "SEAM-003",
+      "kind": "batch",
+      "legacy": "shop.py expire, nightly",
+      "behaviors": [
+        "BHV-007"
+      ],
+      "reads": [],
+      "writes": [
+        "STG-001",
+        "STG-002"
+      ],
+      "bridge": {
+        "pattern": "acl",
+        "location": "bridge/order-acl",
+        "description": "The job releases stock through the inventory service"
+      }
+    },
+    {
+      "id": "SEAM-004",
+      "kind": "database",
+      "legacy": "The finance report reads the ord and pay tables directly",
+      "behaviors": [],
+      "reads": [
+        "STG-001",
+        "STG-003"
+      ],
+      "writes": [],
+      "bridge": {
+        "pattern": "db_view",
+        "location": "bridge/finance-views",
+        "description": "Read-only views over the services' databases with the old column names"
+      }
+    }
+  ],
+  "waves": [
+    {
+      "id": "WAV-001",
+      "title": "Stock moves to the inventory service",
+      "behaviors": [
+        "BHV-006"
+      ],
+      "seams": [
+        "SEAM-001",
+        "SEAM-002",
+        "SEAM-003"
+      ],
+      "depends_on": [],
+      "ownership": [
+        {
+          "state_group": "STG-001",
+          "writer": "legacy"
+        },
+        {
+          "state_group": "STG-002",
+          "writer": "target"
+        },
+        {
+          "state_group": "STG-003",
+          "writer": "legacy"
+        },
+        {
+          "state_group": "STG-004",
+          "writer": "legacy"
+        }
+      ],
+      "routing": [
+        {
+          "seam": "SEAM-001",
+          "rule": "all_legacy"
+        },
+        {
+          "seam": "SEAM-002",
+          "rule": "all_legacy"
+        },
+        {
+          "seam": "SEAM-003",
+          "rule": "all_legacy"
+        },
+        {
+          "seam": "SEAM-004",
+          "rule": "all_legacy"
+        }
+      ],
+      "prerequisites": [
+        "The readiness gate is ready for BHV-006",
+        "Stock levels are reconciled at one watermark"
+      ],
+      "stop_criteria": [
+        "A reserved quantity with no order after five minutes",
+        "Stock negative in either system"
+      ],
+      "rollback": {
+        "possible": true,
+        "method": "Route the order command back to the item table and copy stock levels back",
+        "data": "Stock levels are copied from the inventory service at a quiesced point"
+      },
+      "cross_boundary": [
+        {
+          "transaction_group": "TXG-001",
+          "handling": "reservation",
+          "assumption": "The legacy transaction reserves stock in the inventory service first and releases it when the local transaction rolls back; a crash between the two leaves a reservation that the release job clears"
+        },
+        {
+          "transaction_group": "TXG-002",
+          "handling": "idempotent_retry",
+          "assumption": "The job marks the order expired locally, then releases stock with the order number as the idempotency key, and retries the release until it succeeds"
+        }
+      ],
+      "status": "approved",
+      "approved_by": "Shop operations lead",
+      "approved_at": "2026-12-12T13:30:00Z"
+    },
+    {
+      "id": "WAV-002",
+      "title": "Payments move to the payment service",
+      "behaviors": [
+        "BHV-002",
+        "BHV-003",
+        "BHV-004"
+      ],
+      "seams": [
+        "SEAM-001",
+        "SEAM-002",
+        "SEAM-004"
+      ],
+      "depends_on": [
+        "WAV-001"
+      ],
+      "ownership": [
+        {
+          "state_group": "STG-001",
+          "writer": "legacy"
+        },
+        {
+          "state_group": "STG-002",
+          "writer": "target"
+        },
+        {
+          "state_group": "STG-003",
+          "writer": "target"
+        },
+        {
+          "state_group": "STG-004",
+          "writer": "legacy"
+        }
+      ],
+      "routing": [
+        {
+          "seam": "SEAM-001",
+          "rule": "all_legacy"
+        },
+        {
+          "seam": "SEAM-002",
+          "rule": "all_legacy"
+        },
+        {
+          "seam": "SEAM-003",
+          "rule": "all_legacy"
+        },
+        {
+          "seam": "SEAM-004",
+          "rule": "all_legacy"
+        }
+      ],
+      "prerequisites": [
+        "WAV-001 has run for one settlement cycle",
+        "Captured payments are reconciled to the cent"
+      ],
+      "stop_criteria": [
+        "A captured payment with no paid order",
+        "A refund the acquirer rejects"
+      ],
+      "rollback": {
+        "possible": false,
+        "irreversible_because": "Payments captured by the payment service exist only there, under identifiers the pay table cannot hold",
+        "roll_forward": "Fix forward in the payment service; the legacy pay table stays read-only as a record of what was captured before the wave"
+      },
+      "cross_boundary": [
+        {
+          "transaction_group": "TXG-001",
+          "handling": "saga",
+          "assumption": "Reserve, create, capture; a refused or failed capture releases the reservation and rolls the local order back. The capture is idempotent on the order number"
+        },
+        {
+          "transaction_group": "TXG-002",
+          "handling": "idempotent_retry",
+          "assumption": "As in WAV-001"
+        }
+      ],
+      "status": "proposed"
+    },
+    {
+      "id": "WAV-003",
+      "title": "Orders, customers and the expiry job move to the order service",
+      "behaviors": [
+        "BHV-001",
+        "BHV-005",
+        "BHV-007"
+      ],
+      "seams": [
+        "SEAM-001",
+        "SEAM-002",
+        "SEAM-003",
+        "SEAM-004"
+      ],
+      "depends_on": [
+        "WAV-002"
+      ],
+      "ownership": [
+        {
+          "state_group": "STG-001",
+          "writer": "target"
+        },
+        {
+          "state_group": "STG-002",
+          "writer": "target"
+        },
+        {
+          "state_group": "STG-003",
+          "writer": "target"
+        },
+        {
+          "state_group": "STG-004",
+          "writer": "target"
+        }
+      ],
+      "routing": [
+        {
+          "seam": "SEAM-001",
+          "rule": "all_target"
+        },
+        {
+          "seam": "SEAM-002",
+          "rule": "all_target"
+        },
+        {
+          "seam": "SEAM-003",
+          "rule": "all_target"
+        },
+        {
+          "seam": "SEAM-004",
+          "rule": "all_target"
+        }
+      ],
+      "prerequisites": [
+        "Open orders are migrated and reconciled",
+        "No unpaid order is in flight at the switch"
+      ],
+      "stop_criteria": [
+        "An order number issued by both systems",
+        "An order the nightly job expires twice"
+      ],
+      "rollback": {
+        "possible": false,
+        "irreversible_because": "Orders placed in the order service carry numbers the legacy program cannot store",
+        "roll_forward": "Fix forward; the legacy program is kept read-only until decommission"
+      },
+      "cross_boundary": [],
+      "status": "proposed"
+    }
+  ],
+  "not_migrated": []
+}

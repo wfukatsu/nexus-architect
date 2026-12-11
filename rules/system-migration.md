@@ -452,3 +452,39 @@ python3 tools/lib/migration_run.py start    <project_dir> phase=<name>
 python3 tools/lib/migration_run.py complete <project_dir> phase=<name>
 python3 tools/lib/migration_run.py gate     <project_dir> gate=<name> decision=approved|rejected by=<name>
 ```
+
+## 16. Waves and the coexistence bridge
+
+The artifacts from here on are *stage artifacts* (`tools/lib/migration_stage.py`): each has its own
+`schema_version` and its own schema under `skills/common/system-migration/stages/`, is optional,
+is not listed in the manifest, and is validated with the rest when its file exists.
+
+`/architect:design-migration-bridge` maintains `migration-waves.json`;
+`tools/lib/migration_waves.py` holds its rules. Ids: `STG-` state group, `TXG-` transaction group,
+`SEAM-` seam, `WAV-` wave.
+
+- **One writer.** Every wave names the writer of every state group: `legacy`, `target`, or
+  `partitioned` by the state group's declared `partition_key`. Ownership that reached the target
+  does not return in a later wave; that is a rollback.
+- **Routing.** Every wave routes every seam. A seam that writes is not routed `by_percentage` or
+  `by_cohort`; `by_partition` only on the key its state is partitioned by; and to the side that
+  does not own what it writes only when the seam has a bridge.
+- **Cross-boundary transactions are explicit.** A transaction group whose state groups are on both
+  sides in a wave, and a seam whose writes are, each need a `cross_boundary` entry with a
+  `handling` and the `assumption` it rests on. `avoided` does not describe a transaction the wave
+  splits.
+- **Order.** `depends_on` names earlier waves only; the graph has no cycle.
+- **Completeness.** Every catalog behavior moves in exactly one wave or is under `not_migrated`
+  with a reason. Every seam belongs to a wave.
+- **Every wave** has prerequisites, stop criteria and a rollback: possible with a method and the
+  fate of the data, or impossible with the reason and the roll-forward.
+- **Bridge and adapter stay apart.** A bridge's `location` is not a verification adapter's, nor
+  under it, nor above it.
+- **Strategy.** At least one alternative is recorded as rejected. A strategy that is not
+  incremental has one wave, `incremental_unsafe_because` and `decided_by`.
+- **Approval** of a wave carries `approved_by` and `approved_at`; the skill does not approve.
+
+```bash
+python3 tools/lib/migration_waves.py check <project_dir>
+python3 tools/lib/migration_waves.py plan  <project_dir>
+```
