@@ -29,7 +29,7 @@ import migration_waves as W  # noqa: E402
 import system_migration_artifacts as M  # noqa: E402
 
 REPO = M.REPO
-SAMPLE = os.path.join(REPO, "samples", "migration-shop", "project")
+SAMPLE = os.path.join(REPO, "samples", "migration-shop", "project")  # its migration/ is a project's reports/10_migration/
 FIXTURE = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures", "stages", "migration-waves.json")
 SKILL = os.path.join(REPO, "skills", "design-migration-bridge")
 SCRATCH = tempfile.mkdtemp(prefix="migration-waves-")
@@ -48,8 +48,7 @@ def check(label, condition, detail=""):
 
 def stage(document=None):
     project = tempfile.mkdtemp(dir=SCRATCH)
-    shutil.rmtree(project)
-    shutil.copytree(SAMPLE, project)
+    shutil.copytree(os.path.join(SAMPLE, "migration"), os.path.join(project, M.BASE))
     if document is not None:
         S.write(project, "migration_waves", document)
     return project
@@ -65,7 +64,7 @@ def run(module, *argv):
 def main():
     with open(FIXTURE, encoding="utf-8") as handle:
         good = json.load(handle)
-    documents, _, _ = M.read_artifacts(SAMPLE)
+    documents, _, _ = M.read_artifacts(stage())
 
     def errors(change):
         document = copy.deepcopy(good)
