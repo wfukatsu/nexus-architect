@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.75.4] - 2026-12-11
+
+Measurements of the review configurations and of headless permissions, with the runner and prompt
+fixes they led to; private-source documents leave the weekly re-verification list (PR #266).
+
+### Changed
+- **`/architect:pipeline` tells each phase to run a named tool as its own shell call**, and that a
+  refused call is not an unavailable shell. Measured under `dontAsk` with an allow list: one
+  refused chain (`P=…; pwd; ls … | head`) ended all shell use in the session, and `design-api`
+  failed on an output its renderer was never asked to write.
+- **A k8s-tf document whose every source is private is not listed weekly for a passed
+  `stale_after`** (`platform-architecture.md`, `supporting-stack.md`, `technology-stack.md`).
+  `REPORT.md` names them under "Private sources only"; they are re-verified when the repository
+  owner asks (`/architect:revise-knowledge --doc=<path>`). The stale date still applies when a
+  document is quoted.
+- `evals/permissions/headless-run.settings.json` allows the read-only commands the refused chains
+  used and denies `find -delete` / `-exec`; `headless-shell-rule.txt` is the rule to append to a
+  headless session's system prompt.
+
+### Added
+- `evals/review-recall/defects-hard.json`, a harder ten-defect key selected with
+  `REVIEW_RECALL_DEFECTS`: rule violations stated consistently, cross-document contradictions,
+  numeric relations and omissions.
+
+### Fixed
+- The review-recall runner removes `ScheduleWakeup` from its sessions — a pending wakeup held
+  `claude -p` open for 22 minutes after the result was written — and passes an absolute write
+  rule, because `Edit(./**)` follows the session's directory and a `cd` made later writes fail.
+
+### Measured (recorded in `evals/README.md`)
+- Review configurations on the harder set, four runs each: six perspectives found 9, 9, 8
+  (partial run), 9 of 10; one reviewer over two rounds 8, 9, 9, 9, at about a third of the cost.
+  No ranking. The removed checklist row was found in none of the eight runs.
+- `greenfield-brief` under the allow list: FAIL 8/9, FAIL 7/9 with a wider list, PASS 9/9 once
+  the sessions are told the list's shape. `bypassPermissions` stays the default; the tasks that
+  generate code have not been tried under the list.
+
 ## [0.75.3] - 2026-12-11
 
 The k8s-tf knowledge bundle re-verified against its public upstream (PRs #232, #264). No skill,

@@ -7,6 +7,41 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.75.4] - 2026-12-11
+
+レビュー構成とヘッドレス実行の権限を計測し、そこから出たランナーとプロンプトの修正を入れました。
+出典が非公開のみの文書は、週次の再検証待ち一覧から外れます（PR #266）。
+
+### 変更
+- **`/architect:pipeline` が各フェーズに「スキルが名指しするツールは単独のシェル呼び出しで実行する」
+  「拒否はそのコマンド行の拒否で、シェルが使えないわけではない」と伝えるようにしました。**
+  `dontAsk` + 許可リストでの計測では、連結コマンド（`P=…; pwd; ls … | head`）が 1 回拒否されると
+  セッションがシェルを使わなくなり、`design-api` はレンダラを試さないまま出力不足で失敗しました。
+- **出典がすべて非公開の k8s-tf 文書は、`stale_after` を過ぎても週次一覧に載せません**
+  （`platform-architecture.md`、`supporting-stack.md`、`technology-stack.md`）。`REPORT.md` の
+  「Private sources only」に別枠で載り、リポジトリ所有者の指示
+  （`/architect:revise-knowledge --doc=<path>`）で再検証します。引用時に期限切れと明記する規則は
+  変わりません。
+- `evals/permissions/headless-run.settings.json` に、拒否された連結で使われていた読み取り系
+  コマンドを追加し、`find -delete` / `-exec` を拒否に入れました。`headless-shell-rule.txt` は
+  ヘッドレス実行のシステムプロンプトに追加するルールです。
+
+### 追加
+- `evals/review-recall/defects-hard.json`: `REVIEW_RECALL_DEFECTS` で選ぶ、難しい欠陥 10 件の
+  正解表（一貫して書かれたルール違反、文書間の矛盾、数値の関係、欠落）。
+
+### 修正
+- review-recall ランナーがセッションから `ScheduleWakeup` を外します（予約済みの wakeup が残り、
+  結果を書いたあと `claude -p` が 22 分終了しませんでした）。書き込みルールは絶対パスでも渡します
+  （`Edit(./**)` はセッションの現在のディレクトリ基準で、`cd` のあとの書き込みが拒否されました）。
+
+### 計測（`evals/README.md` に記録）
+- 難しいセットでのレビュー構成、各 4 回: 6 視点は 10 件中 9・9・8（不完全な実行）・9、
+  単一レビュアー 2 ラウンドは 8・9・9・9 で、費用は約 3 分の 1。優劣はつきません。削除した
+  チェックリストの 1 行は 8 回とも検出されませんでした。
+- 許可リストでの `greenfield-brief`: FAIL 8/9、リスト拡大で FAIL 7/9、セッションにリストの形を
+  伝えて PASS 9/9。既定は `bypassPermissions` のままで、コード生成を伴うタスクは未検証です。
+
 ## [0.75.3] - 2026-12-11
 
 k8s-tf ナレッジバンドルを公開 upstream と照合して再検証しました（PR #232、#264）。スキル・ルール・
