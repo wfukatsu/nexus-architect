@@ -1,0 +1,609 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wfukatsu/nexus-architect/skills/common/system-migration/stages/replay-shadow.v1.schema.json",
+  "title": "Record/replay and shadow testing design",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "production",
+    "capture",
+    "sequences",
+    "replay",
+    "runs"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "production": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "databases",
+        "topics",
+        "endpoints"
+      ],
+      "properties": {
+        "databases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "kind",
+              "address"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "payment",
+                  "email",
+                  "event",
+                  "webhook",
+                  "file",
+                  "other"
+                ]
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "scope",
+        "sampling",
+        "sanitization",
+        "retention",
+        "access",
+        "storage"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "proposed",
+            "approved"
+          ]
+        },
+        "approved_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approved_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "sampling": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "strategy",
+            "max_sequences"
+          ],
+          "properties": {
+            "strategy": {
+              "type": "string",
+              "minLength": 1
+            },
+            "max_sequences": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            }
+          }
+        },
+        "sanitization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rules",
+            "verified_by"
+          ],
+          "properties": {
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "field",
+                  "method"
+                ],
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "method": {
+                    "enum": [
+                      "drop",
+                      "mask",
+                      "tokenize",
+                      "synthesize"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "minItems": 1
+            },
+            "verified_by": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "retention": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "days",
+            "deletion"
+          ],
+          "properties": {
+            "days": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "deletion": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "access": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "roles"
+          ],
+          "properties": {
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "audit": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "storage": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "approved"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "approved_by",
+          "approved_at"
+        ]
+      }
+    },
+    "sequences": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "flow",
+          "file",
+          "initial_state",
+          "clock",
+          "dependencies"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^SEQ-[0-9]{3,}$"
+          },
+          "flow": {
+            "type": "string",
+            "minLength": 1
+          },
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "initial_state": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "version",
+              "watermark"
+            ],
+            "properties": {
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "watermark": {
+                "type": [
+                  "integer",
+                  "string"
+                ]
+              }
+            }
+          },
+          "clock": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start"
+            ],
+            "properties": {
+              "start": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "mode"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "mode": {
+                  "enum": [
+                    "recorded_responses",
+                    "stub"
+                  ]
+                }
+              }
+            }
+          },
+          "behaviors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^BHV-[0-9]{3,}$"
+            }
+          }
+        }
+      }
+    },
+    "replay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "environment",
+        "isolation",
+        "comparison"
+      ],
+      "properties": {
+        "environment": {
+          "enum": [
+            "offline",
+            "test",
+            "staging"
+          ]
+        },
+        "isolation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "egress"
+          ],
+          "properties": {
+            "egress": {
+              "const": "deny"
+            },
+            "allow": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "comparison": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "shadow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mirroring",
+        "isolation",
+        "comparison",
+        "sampling",
+        "retention",
+        "access"
+      ],
+      "properties": {
+        "mirroring": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "method"
+          ],
+          "properties": {
+            "source": {
+              "type": "string",
+              "minLength": 1
+            },
+            "method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effect_on_live": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "isolation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "database",
+            "topics",
+            "sinks",
+            "egress",
+            "uses_production_credentials",
+            "writes_to_production"
+          ],
+          "properties": {
+            "database": {
+              "type": "string",
+              "minLength": 1
+            },
+            "topics": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "sinks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "replaces",
+                  "mode"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "replaces": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "mode": {
+                    "enum": [
+                      "stub",
+                      "sandbox",
+                      "dropped",
+                      "separate_topic"
+                    ]
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "egress": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "default",
+                "allow"
+              ],
+              "properties": {
+                "default": {
+                  "const": "deny"
+                },
+                "allow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "uses_production_credentials": {
+              "const": false
+            },
+            "writes_to_production": {
+              "const": false
+            }
+          }
+        },
+        "comparison": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lag_limit_seconds",
+            "state_compatibility"
+          ],
+          "properties": {
+            "lag_limit_seconds": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "state_compatibility": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "sampling": {
+          "type": "string",
+          "minLength": 1
+        },
+        "retention": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "days",
+            "deletion"
+          ],
+          "properties": {
+            "days": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "deletion": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "access": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "roles"
+          ],
+          "properties": {
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          }
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "mode",
+          "environment",
+          "at",
+          "evidence",
+          "verdict"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^RPL-[0-9]{3,}$"
+          },
+          "mode": {
+            "enum": [
+              "replay",
+              "shadow"
+            ]
+          },
+          "sequence": {
+            "type": "string",
+            "minLength": 1
+          },
+          "environment": {
+            "enum": [
+              "offline",
+              "test",
+              "staging"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string",
+            "pattern": "^EVD-[0-9]{3,}$"
+          },
+          "verdict": {
+            "enum": [
+              "passed",
+              "failed",
+              "inconclusive"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

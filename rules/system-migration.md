@@ -583,3 +583,35 @@ python3 tools/lib/migration_coexistence.py check  <project_dir>
 python3 tools/lib/migration_coexistence.py record <project_dir> scenario=<CXS-id> trace=<json> environment=offline|test|staging
 python3 tools/lib/migration_coexistence.py status <project_dir>
 ```
+
+## 20. Record/replay and shadow testing
+
+`/architect:design-replay-shadow` maintains `replay-shadow.json` (a stage artifact, §16);
+`tools/lib/migration_replay.py` holds its rules, scans captured files and judges runs. Ids:
+`SEQ-`, `RPL-`.
+
+- **Capture** is `proposed` or `approved` by a named person; no sequence is listed before
+  approval. It states scope, sampling, a sanitization rule per field (`drop`, `mask`, `tokenize`,
+  `synthesize`), retention, access roles and storage.
+- **A sequence** carries its initial state version, logical watermark and clock, and its
+  dependencies' stand-ins. Its file is inside the project and sanitized: no credential, no e-mail
+  address outside the reserved example domains, no card number, no field in a form its rule
+  forbids. The same holds for a run file.
+- **Isolation.** Replay and shadow egress is `deny` by default; no production database, topic or
+  endpoint is on an allow list. The shadow has its own database and topics, a sink (`stub`,
+  `sandbox`, `dropped`, `separate_topic`) replacing every production endpoint, its own
+  credentials, and does not write to production.
+- **Verdicts**: `passed`, `failed`, `inconclusive`. Anything delivered to production or to a
+  destination the design does not allow, or any reported production update, is `failed` whatever
+  else the run shows. A run with no egress log; a replay from another state version or watermark
+  or without the recording's clock; a shadow over its lag limit or on a state not confirmed
+  compatible; an unreadable or empty sequence — `inconclusive`. Otherwise the causal comparison
+  decides: every reference event has its counterpart with the same content and the same causes,
+  and nothing is extra. Arrival order between causally unrelated events is not compared.
+- A verdict is recomputed at validation. Runs happen in `offline`, `test` or `staging`.
+
+```bash
+python3 tools/lib/migration_replay.py check  <project_dir>
+python3 tools/lib/migration_replay.py scan   <project_dir> file=<json>
+python3 tools/lib/migration_replay.py record <project_dir> run=<json> environment=offline|test|staging
+```
