@@ -86,7 +86,9 @@ Read @rules/okf-k8s-tf-bundle.md §1, §4 and §6 before editing.
 2. **Fix the scope.** Read `pending` in `state.json` — each document with the reasons it is listed
    (a cited page changed, a cited page redirected to a different page or has not answered for a
    week, a stated version fell a level further behind or its stated cycle reached end of life,
-   `stale_after` passed).
+   `stale_after` passed). A document with private sources only is never listed for its date
+   (`REPORT.md`, "Private sources only"); it enters the scope through `--doc`, when the repository
+   owner asks, and its observed tier is then checked by them, not from public pages.
    With `--doc`, keep only those documents; a `--doc` that is not pending is still re-verified,
    because the user asked. An empty scope ends the run: say "nothing awaits re-verification".
    With `--dry-run`, print the scope with its reasons and stop — nothing is written.

@@ -13,21 +13,11 @@ Observed-implementation statements (対象実装) are facts about a private snap
 
 ## Awaiting re-verification
 
-Cumulative: a document leaves this list when it is re-verified
-(`/architect:revise-knowledge`, which moves its `verified.at`).
-
-| Document | Why |
-|---|---|
-| `architecture/platform-architecture.md` | past stale_after 2026-11-19 |
-| `architecture/supporting-stack.md` | past stale_after 2026-11-19 |
+None.
 
 ## Pages
 
 Checked 54 public pages.
-
-### Newly cited
-
-- https://kyverno.io/blog/2026/11/12/announcing-kyverno-release-1.20/ — cited by `security/kyverno.md`
 
 ## Releases
 
@@ -39,7 +29,7 @@ Checked 54 public pages.
 | Argo CD Image Updater | — | 1.5.1 | 2026-11-24 | — | https://github.com/argoproj-labs/argocd-image-updater/releases |
 | Beyla | — | 3.46.0 | 2026-12-02 | — | https://github.com/grafana/beyla/releases |
 | Cosign | 2.6.1 | 3.1.6 | 2026-11-25 | major | https://github.com/sigstore/cosign/releases |
-| Docker Engine | 27 (EOL 2025-05-03) | **29.10.2** | 2026-12-10 | major | https://endoflife.date/docker-engine |
+| Docker Engine | 27 (EOL 2025-05-03) | 29.10.2 | 2026-12-10 | major | https://endoflife.date/docker-engine |
 | External Secrets Operator | — | 2.15.0 | 2026-11-10 | — | https://github.com/external-secrets/external-secrets/releases |
 | GitLab Runner | — | 19.6.2 | 2026-12-03 | — | https://gitlab.com/gitlab-org/gitlab-runner/-/releases |
 | Grafana | — | 13.4.0 | 2026-12-08 | — | https://github.com/grafana/grafana/releases |
@@ -73,3 +63,13 @@ that recorded something else.
 
 - https://gitlab.com/scalar-labs/ai-driven-devops/ai-devops-project-template/aidd-ci-templates — private; cited by `architecture/platform-architecture.md`, `architecture/technology-stack.md`, `delivery/docker-cosign.md`, `delivery/gitlab-cicd.md`
 - https://gitlab.com/scalar-labs/ai-driven-devops/ai-devops-project-template/aidd-infrastructure — private; cited by `architecture/platform-architecture.md`, `architecture/supporting-stack.md`, `architecture/technology-stack.md`, `delivery/argocd.md`, `foundation/helm.md`, `foundation/kubernetes.md`, `foundation/kustomize.md`, `foundation/terraform.md`, `operations/observability.md`, `secrets/external-secrets.md`, `secrets/vault.md`, `security/kyverno.md`
+
+## Private sources only
+
+Every source of these documents is private, so a passed `stale_after` does not list them
+above. They are re-verified on the repository owner's instruction
+(`/architect:revise-knowledge --doc=<path>`).
+
+- `architecture/platform-architecture.md` — stale_after 2026-11-19 (passed)
+- `architecture/supporting-stack.md` — stale_after 2026-11-19 (passed)
+- `architecture/technology-stack.md` — stale_after 2026-12-28

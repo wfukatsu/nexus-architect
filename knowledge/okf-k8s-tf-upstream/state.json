@@ -1914,13 +1914,6 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     }
   },
-  "pending": {
-    "architecture/platform-architecture.md": [
-      "past stale_after 2026-11-19"
-    ],
-    "architecture/supporting-stack.md": [
-      "past stale_after 2026-11-19"
-    ]
-  },
+  "pending": {},
   "pending_as_of": "2026-12-11"
 }

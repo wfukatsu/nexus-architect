@@ -246,6 +246,24 @@ def private_sources(bundle):
 
 # ------------------------------------------------------------------------------ release feeds
 
+def private_only_documents(bundle):
+    """Documents whose every source is private, as {relative path: stale_after}.
+
+    No public page can re-verify them, so a passed `stale_after` does not put them on the weekly
+    pending list — it would stay there every week. They are re-verified when the repository owner,
+    who can read the private repositories, asks for it (`/architect:revise-knowledge --doc=…`).
+    """
+    out = {}
+    for rel, fm in bundle_documents(bundle).items():
+        urls = [(s or {}).get("resource", "") for s in fm.get("sources") or []]
+        if fm.get("resource"):
+            urls.append(fm["resource"])
+        urls = [u for u in urls if u]
+        if urls and all(is_private(u) for u in urls):
+            out[rel] = _date(fm.get("stale_after"))
+    return out
+
+
 FEED_KINDS = ("github", "gitlab", "terraform-provider", "endoflife")
 
 
@@ -582,9 +600,11 @@ def pending_documents(bundle, state, today):
       moved site). Like a redirect, it stays listed until the page answers again or the source is
       replaced;
     * the stated cycle of a version it states reached end of life after it was verified;
-    * its `stale_after` has passed.
+    * its `stale_after` has passed — unless every source it cites is private
+      (`private_only_documents`): nothing public can re-verify it, so the date alone does not list it.
     """
     docs = bundle_documents(bundle)
+    private_only = private_only_documents(bundle)
     out = {}
     for rel, fm in docs.items():
         verified = _date((fm.get("verified") or {}).get("at") if isinstance(fm.get("verified"), dict) else "")
@@ -613,7 +633,7 @@ def pending_documents(bundle, state, today):
             if eol and verified < eol <= today:
                 why.append("release %s: stated %s reached end of life %s" % (name, r["bundle_states"], eol))
         stale = _date(fm.get("stale_after"))
-        if stale and stale < today:
+        if stale and stale < today and rel not in private_only:
             why.append("past stale_after %s" % stale)
         if why:
             out[rel] = sorted(why)
@@ -691,7 +711,7 @@ def log_redirects(bundle, applied, today):
         fh.write("\n".join(lines) + "\n")
 
 
-def render_report(state, delta, errors, private, applied=()):
+def render_report(state, delta, errors, private, applied=(), private_only=None):
     """REPORT.md — the run's findings, written for the reviewer of the weekly pull request."""
     L = ["---", 'title: "okf-k8s-tf upstream report"', "schema_version: 1",
          'generated_at: "%s"' % state["checked_at"], "generator: tools/refresh-okf-k8s-tf.py", "---", "",
@@ -755,4 +775,12 @@ def render_report(state, delta, errors, private, applied=()):
         L.append("")
     L += ["## Not fetched by design", ""]
     L += ["- %s — private; cited by %s" % (u, ", ".join("`%s`" % r for r in rels)) for u, rels in private.items()]
+    if private_only:
+        L += ["", "## Private sources only", "",
+              "Every source of these documents is private, so a passed `stale_after` does not list them",
+              "above. They are re-verified on the repository owner's instruction",
+              "(`/architect:revise-knowledge --doc=<path>`).", ""]
+        L += ["- `%s` — stale_after %s%s" % (rel, stale or "not set",
+                                             " (passed)" if stale and stale < _date(state["checked_at"]) else "")
+              for rel, stale in private_only.items()]
     return "\n".join(L) + "\n"
