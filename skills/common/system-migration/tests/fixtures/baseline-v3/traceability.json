@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "project": "order-desk",
+  "nodes": [
+    {"id": "VIS-001", "type": "vision", "title": "Orders without re-keying", "skill": "define-vision", "source_file": "reports/00_core/product-vision.md", "upstream": []},
+    {"id": "FEAT-001", "type": "feature", "title": "Place an order", "skill": "define-features", "source_file": "reports/02_spec/feature-list.md", "upstream": ["VIS-001"], "priority": "must"},
+    {"id": "FR-001", "type": "requirement", "title": "A customer places an order", "skill": "define-requirements", "source_file": "reports/00_requirements/requirements-definition.md", "upstream": ["FEAT-001"]},
+    {"id": "UIF-001", "type": "ui-feature", "title": "Order entry screen", "skill": "analyze-ui", "source_file": "reports/01_analysis/ui/ui-inventory.json", "upstream": []},
+    {"id": "SQM-001", "type": "sql-statement", "title": "insert into orders", "skill": "design-sql-migration", "source_file": "reports/03_design/sql-migration/sql-migration-manifest.json", "upstream": ["FR-001"]}
+  ]
+}

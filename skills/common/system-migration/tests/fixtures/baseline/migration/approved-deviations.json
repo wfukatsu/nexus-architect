@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "generated_at": "2026-12-05T10:00:00Z",
   "generated_by": "define-behavioral-contracts",
   "deviations": [
@@ -19,7 +19,8 @@
       "decided_at": "2026-12-05T09:30:00Z",
       "evidence": [
         "EVD-006"
-      ]
+      ],
+      "owner": "Finance controller"
     },
     {
       "id": "DEV-002",

@@ -72,6 +72,7 @@
         "./skills/generate-characterization-tests",
         "./skills/discover-behaviors",
         "./skills/capture-baseline",
+        "./skills/define-behavioral-contracts",
         "./skills/generate-acceptance-tests",
         "./skills/generate-scalardb-code",
         "./skills/generate-api-code",

@@ -119,6 +119,63 @@ def _evidence_1_to_2(document):
     return _bump(2)(document)
 
 
+TARGET_NOTE = "Upgraded from schema_version 3, which did not record the target functions"
+RELATION_DISPOSITIONS = {
+    "preserved": ("preserve", "unknown"), "changed": ("improve",), "retired": ("retire",),
+    "split": ("preserve", "improve", "unknown"), "merged": ("preserve", "improve", "unknown"),
+}
+
+
+def contract_fingerprint(contract):
+    """SHA-256 of what a contract requires: the behaviors it covers, its basis, its clauses, its side
+    effects and how outcomes are compared. Title, status, approval and verification are not part of
+    it, so approving or verifying a contract does not change the fingerprint; rewording a clause does."""
+    content = {"behaviors": sorted(contract.get("behaviors", [])), "basis": contract.get("basis"),
+               "clauses": contract.get("clauses"), "side_effects": contract.get("side_effects", []),
+               "comparison": contract.get("comparison")}
+    return hashlib.sha256(json.dumps(content, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _contracts_3_to_4(document):
+    document = _bump(4)(document)
+    for contract in document.get("contracts", []):
+        contract["revision"] = 1
+        contract["fingerprint"] = contract_fingerprint(contract)
+        verification = contract.get("verification", {})
+        if verification.get("status") in ("passed", "failed", "inconclusive"):
+            # Version 3 had no way to say otherwise: a verification applied to the contract as written.
+            verification["contract_fingerprint"] = contract["fingerprint"]
+    return document
+
+
+def _mappings_3_to_4(document):
+    document = _bump(4)(document)
+    for mapping in document.get("mappings", []):
+        relation = mapping.get("relation")
+        if relation == "new":
+            continue
+        # Version 3's own rule: a mapping that changes or retires a behavior names a deviation.
+        mapping["disposition"] = {"retired": "retire", "changed": "improve", "preserved": "preserve"}.get(
+            relation, "improve" if mapping.get("deviations") else "preserve")
+    document["target_inventory"] = {"sources": [], "items": [], "note": TARGET_NOTE}
+    return document
+
+
+def _deviations_3_to_4(document):
+    document = _bump(4)(document)
+    for deviation in document.get("deviations", []):
+        if deviation.get("status") == "approved" and "decided_by" in deviation:
+            # Version 3 recorded one person; they are the only owner it can name.
+            deviation["owner"] = deviation["decided_by"]
+    return document
+
+
+for _artifact in ARTIFACTS:
+    if _artifact.since <= 3:
+        UPGRADES[(_artifact.name, 3)] = _bump(4)
+UPGRADES[("behavioral_contracts", 3)] = _contracts_3_to_4
+UPGRADES[("behavior_mappings", 3)] = _mappings_3_to_4
+UPGRADES[("approved_deviations", 3)] = _deviations_3_to_4
 for _artifact in ARTIFACTS:
     for _version in range(_artifact.since, 3):
         # Version 3 adds the migration baseline as a seventh artifact and changes none of the six.
@@ -532,7 +589,23 @@ def _cross_reference_errors(project_dir, documents):
             if unseen:
                 errors.append("%s: approved on the basis observed_legacy, but %s was never observed — capture it, "
                               "or approve the contract on the basis approved_business" % (cid, ", ".join(unseen)))
+        upstream(cid, contract)
+        if contract["revision"] < 1:
+            errors.append("%s: revision starts at 1" % cid)
+        if contract["fingerprint"] != contract_fingerprint(contract):
+            errors.append("%s: its fingerprint does not match what it requires — the contract was changed without "
+                          "`behavior_contracts.py revise`, so what was verified against it is not known to hold" % cid)
         verification = contract["verification"]
+        if "contract_fingerprint" in verification and verification["contract_fingerprint"] != contract["fingerprint"]:
+            errors.append("%s: verification is %s for an earlier content of the contract — a changed contract is "
+                          "unverified until it is run again" % (cid, verification["status"]))
+        if contract["status"] == "approved":
+            defects = [ref for ref in contract["behaviors"]
+                       if ref in behaviors and behaviors[ref]["business_status"] == "defect"]
+            if defects and contract["basis"] == "observed_legacy":
+                errors.append("%s: approved on the basis observed_legacy, but %s is reviewed as a defect — what the "
+                              "legacy system was seen to do there is not what the target has to do" % (
+                                  cid, ", ".join(defects)))
         _refs(cid, "verification.evidence", verification["evidence"], evidence, evidence_file, errors)
         runs = [evidence[ref] for ref in verification["evidence"] if ref in evidence]
         outcomes = [(record["kind"], record.get("outcome")) for record in runs]
@@ -551,10 +624,46 @@ def _cross_reference_errors(project_dir, documents):
             for ref in mapping["contracts"]:
                 if ref in contracts and not set(contracts[ref]["behaviors"]) & set(mapping["legacy"]):
                     errors.append("%s: cites %s, which covers none of the behaviors this mapping moves" % (mid, ref))
+        disposition = mapping.get("disposition")
+        if disposition is not None:
+            if mapping["relation"] == "new":
+                errors.append("%s: relation is new, so there is no legacy behavior to give a disposition" % mid)
+            elif disposition not in RELATION_DISPOSITIONS[mapping["relation"]]:
+                errors.append("%s: relation %s does not go with disposition %s" % (mid, mapping["relation"], disposition))
+            if disposition == "preserve":
+                defects = [ref for ref in mapping["legacy"]
+                           if ref in behaviors and behaviors[ref]["business_status"] == "defect"]
+                if defects:
+                    errors.append("%s: disposition is preserve, but %s is reviewed as a defect — a known defect is "
+                                  "improved or retired, or reviewed again; it is not carried over by default" % (
+                                      mid, ", ".join(defects)))
+            if has_store and "open_question" in mapping:
+                _refs(mid, "open_question", [mapping["open_question"]], question_ids,
+                      "in the Open Questions store (work/context.md)", errors)
+        if mapping["relation"] == "new" and not mapping.get("upstream"):
+            errors.append("%s: relation is new, but no upstream says what asks for it — a target function with "
+                          "neither a legacy behavior nor a requirement behind it is an orphan" % mid)
         if not _deviation_refs(mid, mapping, deviations, errors) and mapping["relation"] in ("changed", "retired") \
                 and all(ref in deviations for ref in mapping.get("deviations", [])):
             errors.append("%s: relation is %s, but no deviation that still stands allows it" % (mid, mapping["relation"]))
         upstream(mid, mapping)
+
+    inventory = documents.get("behavior_mappings", {}).get("target_inventory")
+    if inventory is not None:
+        label = BY_NAME["behavior_mappings"].file
+        keys = [target_key(item) for item in inventory["items"]]
+        if duplicates(keys):
+            errors.append("%s: a target function appears twice in target_inventory" % label)
+        if not keys and "note" not in inventory:
+            errors.append("%s: target_inventory is empty, and no note says why" % label)
+        for item in inventory["items"]:
+            upstream("%s: target %s" % (label, target_key(item)), item)
+        if keys:
+            for mid, mapping in mappings.items():
+                for target in mapping["target"]:
+                    if target_key(target) not in keys:
+                        errors.append("%s: target %s is not a target function of target_inventory" % (
+                            mid, target_key(target)))
 
     baseline = documents.get("migration_baseline")
     if baseline:
@@ -564,6 +673,11 @@ def _cross_reference_errors(project_dir, documents):
         _refs(did, "applies_to", deviation["applies_to"], own, "a behavior, contract or mapping of this migration", errors)
         _refs(did, "evidence", deviation.get("evidence"), evidence, evidence_file, errors)
     return errors
+
+
+def target_key(target):
+    """`service:kind:ref` — how a target function is named in reports and compared between lists."""
+    return "%s:%s:%s" % (target.get("service", "-"), target["kind"], target["ref"])
 
 
 def _file_errors(project_dir, owner, what, relative, sha256):
@@ -805,7 +919,7 @@ def _upstream_of(name, entry):
     if name == "behavior_catalog":
         return list(entry.get("upstream", []))
     if name == "behavioral_contracts":
-        return list(entry["behaviors"])
+        return list(entry["behaviors"]) + list(entry.get("upstream", []))
     if name == "behavior_mappings":
         return list(entry["legacy"]) + list(entry["contracts"]) + list(entry.get("upstream", []))
     return list(entry["applies_to"])
