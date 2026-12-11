@@ -4,7 +4,7 @@
     python3 samples/migration-shop/evaluate.py            the scorecard; exit 1 when any expectation is missed
     python3 samples/migration-shop/evaluate.py json       the same, as JSON
 
-Each run copies `project/` to a scratch directory, starts the legacy program and the target
+Each run lays `project/` out in a scratch directory, starts the legacy program and the target
 services there on loopback, and removes everything afterwards. `ground-truth.json` says what each
 defect has to produce; this script only measures and compares. See README.md.
 """
@@ -40,13 +40,22 @@ def write(project, name, document):
     artifacts._write_json(artifacts.artifact_path(project, name), document)
 
 
+def stage(destination):
+    """Lay the sample out as a project directory: `project/migration/` becomes `reports/10_migration/`.
+    (The sample keeps its artifacts outside `reports/`, which this repository does not track.)"""
+    shutil.copytree(os.path.join(HERE, "project", "migration"), os.path.join(destination, artifacts.BASE))
+    for name in ("scenarios", "sql"):
+        shutil.copytree(os.path.join(HERE, "project", name), os.path.join(destination, name))
+    return destination
+
+
 class Bench:
     """One scratch copy of the project with both systems running."""
 
     def __init__(self):
         self.root = tempfile.mkdtemp(prefix="migration-shop-")
         self.project = os.path.join(self.root, "project")
-        shutil.copytree(os.path.join(HERE, "project"), self.project)
+        stage(self.project)
         self.data = os.path.join(self.root, "target-data")
         legacy_app = os.path.join(HERE, "legacy", "shop.py")
         self.env = {"SHOP_PYTHON": sys.executable, "SHOP_LEGACY_APP": legacy_app, "SHOP_TARGET_TOKEN": TOKEN,

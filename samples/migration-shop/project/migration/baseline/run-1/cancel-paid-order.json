@@ -1,0 +1,72 @@
+{
+  "adapter": "ADP-001",
+  "effects": {
+    "order_event": {
+      "$not_observed": "The legacy shop publishes no events"
+    }
+  },
+  "initial_state_verified": true,
+  "not_observed": [
+    "effects.order_event"
+  ],
+  "scenario": "cancel-paid-order",
+  "state": {
+    "customer": [
+      {
+        "blocked": false,
+        "customer": "C-1"
+      },
+      {
+        "blocked": true,
+        "customer": "C-9"
+      }
+    ],
+    "order": [
+      {
+        "customer": "C-1",
+        "item": "WIDGET",
+        "order_ref": "5000",
+        "placed_day": 1,
+        "quantity": 2,
+        "status": "cancelled",
+        "total": "7.37"
+      }
+    ],
+    "payment": [
+      {
+        "amount": "7.37",
+        "order_ref": "5000",
+        "status": "refunded"
+      }
+    ],
+    "stock": [
+      {
+        "item": "WIDGET",
+        "on_hand": 10,
+        "unit_price": "3.35"
+      }
+    ]
+  },
+  "status": "completed",
+  "steps": [
+    {
+      "action": "place_order",
+      "name": "place",
+      "outcome": "ok",
+      "response": {
+        "order_ref": "5000",
+        "status": "paid",
+        "total": "7.37"
+      }
+    },
+    {
+      "action": "cancel_order",
+      "name": "cancel",
+      "outcome": "ok",
+      "response": {
+        "status": "cancelled"
+      }
+    }
+  ],
+  "system": "legacy"
+}
