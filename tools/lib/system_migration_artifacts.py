@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The system-migration artifacts: their schemas, their cross-references and the shared files.
 
-A system migration keeps six JSON artifacts under `reports/10_migration/` — the migration manifest,
-the behavior catalog, the behavioral contracts, the behavior mappings, the evidence index and the
-approved deviations (@rules/system-migration.md). Their shape is the versioned JSON Schema under
+A system migration keeps seven JSON artifacts under `reports/10_migration/` — the migration manifest,
+the behavior catalog, the behavioral contracts, the behavior mappings, the evidence index, the
+approved deviations and the migration baseline (@rules/system-migration.md). Their shape is the versioned JSON Schema under
 `skills/common/system-migration/schemas/v<N>/`; this module reads those files as the only statement
 of shape, then checks what a schema cannot say: that every ID an artifact cites exists, that cited
 evidence is a file still carrying the content it was recorded with, that a behavior called
@@ -50,18 +50,25 @@ PLUGIN = "architect"
 
 # name, file under BASE, the key of its entry list, the ID prefix it mints, its traceability node type.
 # Evidence records are cited from the artifacts and are not derivation nodes, so they stay out of the graph.
-Artifact = namedtuple("Artifact", "name file key prefix node_type")
+# `since` is the first schema version that has the artifact.
+Artifact = namedtuple("Artifact", "name file key prefix node_type since")
 ARTIFACTS = (
-    Artifact("migration_manifest", "migration-manifest.json", None, None, None),
-    Artifact("behavior_catalog", "behavior-catalog.json", "behaviors", "BHV-", "behavior"),
-    Artifact("behavioral_contracts", "behavioral-contracts.json", "contracts", "BCT-", "behavioral-contract"),
-    Artifact("behavior_mappings", "behavior-mappings.json", "mappings", "MAP-", "behavior-mapping"),
-    Artifact("evidence_index", "evidence-index.json", "evidence", "EVD-", None),
-    Artifact("approved_deviations", "approved-deviations.json", "deviations", "DEV-", "deviation"),
+    Artifact("migration_manifest", "migration-manifest.json", None, None, None, 1),
+    Artifact("behavior_catalog", "behavior-catalog.json", "behaviors", "BHV-", "behavior", 1),
+    Artifact("behavioral_contracts", "behavioral-contracts.json", "contracts", "BCT-", "behavioral-contract", 1),
+    Artifact("behavior_mappings", "behavior-mappings.json", "mappings", "MAP-", "behavior-mapping", 1),
+    Artifact("evidence_index", "evidence-index.json", "evidence", "EVD-", None, 1),
+    Artifact("approved_deviations", "approved-deviations.json", "deviations", "DEV-", "deviation", 1),
+    # Baseline cases cite evidence and are cited by nothing downstream of the graph: not nodes either.
+    Artifact("migration_baseline", "migration-baseline.json", "cases", "BSL-", None, 3),
 )
 BY_NAME = {artifact.name: artifact for artifact in ARTIFACTS}
 MANIFEST = "migration_manifest"
 ID_PREFIXES = tuple(artifact.prefix for artifact in ARTIFACTS if artifact.prefix)
+# Minted inside an artifact and never allocated across files; listed so the prefix audit covers it.
+LOCAL_PREFIXES = ("MSK-",)
+# The evidence a baseline run produces: the legacy system executing, captured by a skill.
+RUN_EVIDENCE = ("execution_capture", "test_run")
 
 # Evidence that comes from running a system. Anything else supports an inference, not an observation.
 EXECUTABLE_EVIDENCE = ("execution_capture", "test_run", "differential_run")
@@ -113,7 +120,9 @@ def _evidence_1_to_2(document):
 
 
 for _artifact in ARTIFACTS:
-    UPGRADES[(_artifact.name, 1)] = _bump(2)
+    for _version in range(_artifact.since, 3):
+        # Version 3 adds the migration baseline as a seventh artifact and changes none of the six.
+        UPGRADES[(_artifact.name, _version)] = _bump(_version + 1)
 UPGRADES[("behavior_catalog", 1)] = _catalog_1_to_2
 UPGRADES[("evidence_index", 1)] = _evidence_1_to_2
 
@@ -263,6 +272,9 @@ def upgrade_document(name, document, target, upgrades=None):
     version = document.get("schema_version") if isinstance(document, dict) else None
     if isinstance(version, bool) or not isinstance(version, int) or version < 1:
         return None, "%s: schema_version must be a positive integer, found %s" % (label, json.dumps(version))
+    if version < BY_NAME[name].since:
+        return None, "%s: schema_version %d predates this artifact, which exists from version %d" % (
+            label, version, BY_NAME[name].since)
     if version > target:
         return None, ("%s: schema_version %d is newer than this toolkit reads (%d) — update the toolkit, "
                       "do not edit the number" % (label, version, target))
@@ -544,9 +556,153 @@ def _cross_reference_errors(project_dir, documents):
             errors.append("%s: relation is %s, but no deviation that still stands allows it" % (mid, mapping["relation"]))
         upstream(mid, mapping)
 
+    baseline = documents.get("migration_baseline")
+    if baseline:
+        errors += _baseline_errors(project_dir, baseline, behaviors, evidence, question_ids if has_store else None)
+
     for did, deviation in deviations.items():
         _refs(did, "applies_to", deviation["applies_to"], own, "a behavior, contract or mapping of this migration", errors)
         _refs(did, "evidence", deviation.get("evidence"), evidence, evidence_file, errors)
+    return errors
+
+
+def _file_errors(project_dir, owner, what, relative, sha256):
+    """A cited file is inside the project, has the recorded content and carries no secret."""
+    path = os.path.realpath(os.path.join(project_dir, relative))
+    if not path.startswith(os.path.realpath(project_dir) + os.sep):
+        return ["%s: %s %s is outside the project" % (owner, what, relative)]
+    if not os.path.isfile(path) or os.path.getsize(path) == 0:
+        return ["%s: %s %s does not exist or is empty" % (owner, what, relative)]
+    with open(path, "rb") as handle:
+        content = handle.read()
+    errors = []
+    if hashlib.sha256(content).hexdigest() != sha256:
+        errors.append("%s: %s %s no longer has the recorded sha256" % (owner, what, relative))
+    if len(content) <= TEXT_SCAN_LIMIT and b"\0" not in content:
+        errors += _secret_errors("%s (%s)" % (owner, relative), content.decode("utf-8", errors="replace"))
+    return errors
+
+
+def _leaves(value, path=""):
+    """Every leaf of a JSON value by its path: `response.body.total`, `database.orders[0].status`."""
+    if isinstance(value, dict):
+        for key in value:
+            yield from _leaves(value[key], "%s.%s" % (path, key) if path else key)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _leaves(item, "%s[%d]" % (path, index))
+    else:
+        yield path, value
+
+
+def differing_paths(captures):
+    """The paths at which JSON captures of the same case differ, sorted; a path only some have counts."""
+    flat = [dict(_leaves(capture)) for capture in captures]
+    missing = object()
+    return sorted(path for path in set().union(*flat)
+                  if any(one.get(path, missing) != flat[0].get(path, missing) for one in flat[1:]))
+
+
+def _captures(project_dir, records):
+    """The parsed captures when every one is a readable JSON file, else None."""
+    captures = []
+    for record in records:
+        try:
+            captures.append(_read_json(os.path.join(project_dir, record["artifact"])))
+        except (OSError, ValueError):
+            return None
+    return captures
+
+
+def _baseline_errors(project_dir, baseline, behaviors, evidence, question_ids):
+    """What makes a baseline case an observation (@rules/system-migration.md §10): the legacy system
+    ran, twice, from a reset state; whatever differed between the runs is a field a person agreed to
+    ignore; and a case that falls short says `unstable` or `blocked` instead."""
+    errors = []
+    label = BY_NAME["migration_baseline"].file
+    legacy, environment = baseline["legacy"], baseline["environment"]
+    masks = {mask["id"]: mask for mask in baseline["masks"]}
+    runs = {run["id"] for run in baseline["runs"]}
+    for what, ids in (("mask", [m["id"] for m in baseline["masks"]]), ("run", [r["id"] for r in baseline["runs"]])):
+        if duplicates(ids):
+            errors.append("%s: a %s id appears twice" % (label, what))
+    if not legacy["runnable"] and baseline["runs"]:
+        errors.append("%s: the legacy system is recorded as not runnable, yet runs are listed" % label)
+    for mask in baseline["masks"]:
+        if mask.get("decided_by") == mask["proposed_by"]:
+            errors.append("%s: its proposer decided it — a mask is approved by a named person, not by the skill "
+                          "that proposed it" % mask["id"])
+    for case in baseline["cases"]:
+        cid = case["id"]
+        behavior = behaviors.get(case["behavior"])
+        if behavior is None:
+            errors.append("%s: behavior %s is not in %s" % (cid, case["behavior"], BY_NAME["behavior_catalog"].file))
+        elif case["scenario"] not in [s["title"] for s in behavior.get("scenario_candidates", [])]:
+            errors.append("%s: %s has no scenario candidate titled %s" % (cid, case["behavior"], json.dumps(case["scenario"])))
+        fixture = case["initial_state"]
+        errors += _file_errors(project_dir, cid, "initial-state fixture", fixture["fixture"], fixture["sha256"])
+        if "not_captured" in case["aspects"].values() and "not_captured_reason" not in case:
+            errors.append("%s: an aspect is not_captured, but not_captured_reason does not say why" % cid)
+        if environment["database"]["substitute"] and "affected_by_substitute" not in case:
+            errors.append("%s: the database is a substitute, but the case does not say whether that affects it "
+                          "(affected_by_substitute)" % cid)
+        if duplicates([entry["run"] for entry in case["runs"]]) or duplicates([entry["evidence"] for entry in case["runs"]]):
+            errors.append("%s: two of its runs are the same run or cite the same evidence" % cid)
+        records = []
+        for entry in case["runs"]:
+            if entry["run"] not in runs:
+                errors.append("%s: run %s is not one of the baseline's runs" % (cid, entry["run"]))
+            record = evidence.get(entry["evidence"])
+            if record is None:
+                errors.append("%s: runs cites %s, which is not in %s" % (cid, entry["evidence"], BY_NAME["evidence_index"].file))
+            elif record["kind"] not in RUN_EVIDENCE or record["system"] != "legacy" \
+                    or record["provenance"]["origin"] != "captured":
+                errors.append("%s: %s is not a captured run of the legacy system (%s, system legacy, provenance "
+                              "captured) — an outcome a person or a model wrote down is not a baseline" % (
+                                  cid, entry["evidence"], " / ".join(RUN_EVIDENCE)))
+            elif record["environment"] != environment["kind"]:
+                errors.append("%s: %s was captured in %s, not in the baseline's %s environment" % (
+                    cid, entry["evidence"], record["environment"], environment["kind"]))
+            else:
+                records.append(record)
+        for difference in case["differences"]:
+            if "mask" in difference and difference["mask"] not in masks:
+                errors.append("%s: difference %s cites %s, which is not a mask of this baseline" % (
+                    cid, difference["path"], difference["mask"]))
+        check = case.get("expectation_check", {})
+        if question_ids is not None and "open_question" in check:
+            _refs(cid, "expectation_check.open_question", [check["open_question"]], question_ids,
+                  "in the Open Questions store (work/context.md)", errors)
+        if len(records) == len(case["runs"]) >= 2:
+            listed = sorted(difference["path"] for difference in case["differences"])
+            captures = _captures(project_dir, records)
+            if captures is None:
+                # Not comparable field by field: the hashes still say whether anything differed.
+                identical = len({record["sha256"] for record in records}) == 1
+                if identical and listed:
+                    errors.append("%s: its runs are byte-identical, yet differences are listed" % cid)
+                if not identical and not listed:
+                    errors.append("%s: its runs differ, but no difference is recorded — list each differing field" % cid)
+            else:
+                actual = differing_paths(captures)
+                for path in [path for path in actual if path not in listed]:
+                    errors.append("%s: %s differs between its runs and is not listed in differences" % (cid, path))
+                for path in [path for path in listed if path not in actual]:
+                    errors.append("%s: differences lists %s, which is the same in every run" % (cid, path))
+        if case["status"] != "observed":
+            continue
+        if not legacy["runnable"]:
+            errors.append("%s: status is observed, but the legacy system was not runnable — nothing was observed" % cid)
+        if not environment["reset"]["verified"]:
+            errors.append("%s: status is observed, but the reset between runs was not verified" % cid)
+        for difference in case["differences"]:
+            mask = masks.get(difference.get("mask"))
+            if "mask" not in difference:
+                errors.append("%s: status is observed, but %s differed between the runs and no mask covers it" % (
+                    cid, difference["path"]))
+            elif mask is not None and mask["status"] != "approved":
+                errors.append("%s: status is observed, but it relies on %s, which is %s — a mask counts once a "
+                              "named person approved it" % (cid, mask["id"], mask["status"]))
     return errors
 
 

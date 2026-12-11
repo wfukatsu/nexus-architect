@@ -7,19 +7,20 @@ The artifacts keep those two apart. This rule is the contract `tools/lib/system_
 enforces; the shape of each file is the JSON Schema under
 `skills/common/system-migration/schemas/v<N>/`, which that tool reads rather than restates.
 
-## 1. The six artifacts
+## 1. The seven artifacts
 
-All six are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
+All seven are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
 writes beside them is a view, and where the two disagree the JSON is right.
 
 | File | Holds | Entry ID |
 |---|---|---|
-| `migration-manifest.json` | which of the other five the project carries, and whether anything may touch production (§7) | — |
+| `migration-manifest.json` | which of the others the project carries, and whether anything may touch production (§7) | — |
 | `behavior-catalog.json` | what the legacy system does, one entry per behavior; the inventory they are counted against and the scope that was read (§9) | `BHV-` |
 | `behavioral-contracts.json` | what the target system has to do, stated so it can be run against both systems | `BCT-` |
 | `behavior-mappings.json` | where each legacy behavior lands in the target, many-to-many | `MAP-` |
 | `evidence-index.json` | every file the other artifacts cite as evidence | `EVD-` |
 | `approved-deviations.json` | every place the target is allowed to differ from the legacy system, and who decided | `DEV-` |
+| `migration-baseline.json` | what the legacy system did when it was run, case by case, and the environment it ran in (§10); from schema version 3 | `BSL-` |
 
 A project carries only the artifacts it has reached: after behavior discovery it has the manifest, the
 catalog and the evidence index, and that set is valid. The manifest's `artifacts` list and the files on
@@ -27,7 +28,8 @@ disk have to agree — a declared file that is missing and a file nobody declare
 
 ## 2. IDs
 
-`BHV-`, `BCT-`, `MAP-`, `EVD-` and `DEV-` followed by three or more digits. They were allocated after
+`BHV-`, `BCT-`, `MAP-`, `EVD-`, `DEV-` and `BSL-` followed by three or more digits. A mask (`MSK-`)
+is numbered inside the one baseline file that holds it and is cited nowhere else. They were allocated after
 auditing the prefixes in use — the `id_prefix` entries of both dependency manifests and the prefixes
 rules and skills mint outside them (`SQM-`, `OQ-`, `CHAR-`, `VER-`, ...); `CON-` is product's
 constraint and `EX-` its example, which is why a contract is `BCT-` and evidence `EVD-`. The suite
@@ -107,12 +109,14 @@ highest is current.
   being rewritten. `upgrade` rewrites the files, keeps each previous version beside it as
   `<name>.v<N>.json`, and writes nothing if the result does not validate.
 - A newer artifact is refused. It is never read as if the fields this toolkit does not know were absent.
-- Changing a schema means a new `v<N>/` directory with all six files and one upgrade step per artifact
-  from the previous version. A released version's files are not edited.
+- Changing a schema means a new `v<N>/` directory with every artifact's file and one upgrade step per
+  artifact from the previous version. A released version's files are not edited.
 - An upgrade step never invents what the older version did not record. Version 2 added the inventory,
   the scope, a risk per behavior and evidence provenance; a version 1 project arrives with an empty
   inventory, an unknown-scope entry saying so, `risk.level: unrated` and `provenance.origin: unrecorded`,
-  and the gap measurement reports it as having no known denominator.
+  and the gap measurement reports it as having no known denominator. Version 3 added the migration
+  baseline as a seventh artifact and changed none of the six; an older project has no baseline, and
+  none is made up for it.
 
 ## 7. Production
 
@@ -180,4 +184,47 @@ then. A covered item is not an observed behavior: the two are counted separately
 ```bash
 python3 tools/lib/behavior_discovery.py inventory <project_dir> items=<json file>
 python3 tools/lib/behavior_discovery.py gaps      <project_dir> [out=<path under the project>]
+```
+
+## 10. The baseline: what the legacy system did
+
+`/architect:capture-baseline` runs the scenario candidates of the catalog against the legacy system and
+writes `migration-baseline.json`. The model chooses what goes in; only the legacy system produces
+what is expected to come out. The file has no field for an expected value: a case cites the captures
+of its runs in the evidence index, and its `observed_summary` restates them.
+
+- **The environment is recorded as it was**: `isolation`, how state is `reset` before each run and
+  whether that reset was verified, how the `clock` and generated `ids` are controlled (or why one
+  is not), the legacy `version` and the SHA-256 of the build that ran, and the `fidelity` to
+  production with notes. `kind` is `offline`, `test` or `staging`; a baseline is never captured
+  from production.
+- **A substitute database is declared**: `substitute: true` with `substitute_for` and at least one
+  limitation, and then every case says whether the substitute affects it. An affected case is listed
+  apart and is not promoted: what ran was the substitute.
+- **A case covers the whole outcome**: its initial-state fixture (a retained, sanitized file with
+  its SHA-256), the request sequence, and five `aspects` — response, errors, database changes,
+  transaction outcome, side effects — each `captured`, `not_applicable` or `not_captured` with a
+  reason.
+- **A case has one of three statuses.** `observed` needs a runnable legacy system, a verified reset
+  and at least two runs, each an `execution_capture` or `test_run` of the legacy system with
+  `provenance.origin: captured`. `blocked` says why it could not run and cites no run. `unstable`
+  ran and would not repeat. Only `observed` cases say anything about the legacy system.
+- **Differences are compared, not declared.** The validator reads a case's captures and requires
+  `differences` to list exactly the paths at which they differ.
+- **Masks are approved, never automatic.** A difference is covered by a mask (`MSK-`) with a path, a
+  kind and a reason. An observed case needs every difference covered by an `approved` mask, decided
+  by a named person other than its proposer. A business value that differs is not a mask candidate:
+  the case is `unstable` until someone finds out why.
+
+`migration_baseline.py status` counts observed, unstable and blocked cases apart, by id, with the
+masks waiting for approval, the cases the substitute affects and the scenario candidates nobody
+attempted. `observed_baseline` is false when the legacy system did not run or no unaffected case was
+observed. `promote` carries each observed, unaffected case into the catalog: the behavior cites the
+captures and becomes `observed`, and its scenario expectation takes the observed outcome. Where the
+run contradicts what discovery inferred, the inferred expectation stays and the contradiction is
+added to `conflicts` with an Open Question — which of the two is wanted is a person's decision.
+
+```bash
+python3 tools/lib/migration_baseline.py status  <project_dir> [out=<path under the project>]
+python3 tools/lib/migration_baseline.py promote <project_dir>
 ```

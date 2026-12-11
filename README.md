@@ -1,6 +1,6 @@
 # Nexus Architect
 
-System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as four plugins with 126 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
+System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as four plugins with 127 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
 - **product** (28 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
 - **architect** (75 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
@@ -176,20 +176,20 @@ Claude Code continues to use the plugin metadata and slash commands unchanged, a
 
 ## Commands
 
-**126 slash commands across four plugins.** The full catalogue — every command with its model, its
+**127 slash commands across four plugins.** The full catalogue — every command with its model, its
 prerequisites and its complete flag signature — lives in one place:
 
 > **[docs/skill-reference.md](docs/skill-reference.md)** · [日本語](docs/skill-reference_ja.md)
 
 It is the single source of truth; this table is the map of which group does what, and the counts
-partition all 126.
+partition all 127.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions before deep design; hands off to `/architect:define-requirements` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |
-| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract tests / acceptance tests / characterization tests / IaC / docs), verification and the eight-stage quality gate, infrastructure / security / observability / DR design, cost estimation, SQL migration to ScalarDB (design / generation / verification), effort estimation and estimate-variance analysis (`rules/effort-estimation.md`) — see [Code Generation & Delivery](#code-generation--delivery) | 30 |
+| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract tests / acceptance tests / characterization tests / IaC / docs), verification and the eight-stage quality gate, infrastructure / security / observability / DR design, cost estimation, SQL migration to ScalarDB (design / generation / verification), effort estimation and estimate-variance analysis (`rules/effort-estimation.md`) — see [Code Generation & Delivery](#code-generation--delivery) | 31 |
 | **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items; writes merge-bound code into the project's real source tree and stops at every human gate; on GitHub the pull requests get Claude Ship (`setup-ship`, on by default, `options.claude_ship: false` turns it off) | 8 |
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion — see [Database Migration Guide](docs/database-migration.md) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice — see [ScalarDB Development Guide](docs/scalardb-development.md) | 11 |
@@ -245,7 +245,9 @@ gated on that suite before and after (`rules/tdd-workflow.md` §5).
 
 Before a system with few tests or none is migrated, `/architect:discover-behaviors` catalogs what it
 does — every way in, the behaviors behind each, what is known by a run and what only by reading —
-and measures what discovery could not reach (`rules/system-migration.md`).
+and measures what discovery could not reach. `/architect:capture-baseline` then runs the legacy
+system twice per scenario in an isolated environment and records what it did, so the migration is
+held to an observation and not to a reading (`rules/system-migration.md`).
 
 ### Greenfield Design
 

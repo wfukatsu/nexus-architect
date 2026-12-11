@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Executable check of the system-migration artifact contract (@rules/system-migration.md).
 
-The six artifacts under `reports/10_migration/` are what every migration skill reads and writes, so
+The artifacts under `reports/10_migration/` are what every migration skill reads and writes, so
 a defect the validator lets through becomes a claim about the migrated system. Each negative case
 below is an artifact set that reads perfectly well and is wrong — evidence that is cited but absent,
 an id that points nowhere, a status nobody established passing as a result — and the suite fails if
@@ -112,6 +112,11 @@ def check_schemas():
     check("at least one schema version ships", versions and versions[0] == 1, versions)
     for version in versions:
         for artifact in M.ARTIFACTS:
+            if version < artifact.since:
+                check("v%d has no %s: the artifact starts at version %d" % (version, artifact.file, artifact.since),
+                      not os.path.exists(os.path.join(M.SCHEMA_ROOT, "v%d" % version,
+                                                      artifact.file[:-len(".json")] + ".schema.json")))
+                continue
             schema = M.load_schema(artifact.name, version)
             unsupported = M.unsupported_keywords(schema)
             check("v%d %s uses only keywords the validator enforces" % (version, artifact.file), not unsupported,
@@ -121,7 +126,7 @@ def check_schemas():
             check("v%d %s refuses unknown top-level fields" % (version, artifact.file),
                   schema.get("additionalProperties") is False)
     missing = [(artifact.name, version) for artifact in M.ARTIFACTS for version in versions[:-1]
-               if (artifact.name, version) not in M.UPGRADES]
+               if version >= artifact.since and (artifact.name, version) not in M.UPGRADES]
     check("every older version of every artifact has a registered upgrade", not missing, missing)
     check("a keyword the validator does not enforce is reported, not ignored",
           M.unsupported_keywords({"type": "object", "properties": {"a": {"format": "date-time"}}})
@@ -149,12 +154,12 @@ def check_prefix_audit():
         if True:
             for prefix in re.findall(r"`([A-Z][A-Z0-9]*-)(?:[0-9#<N.…]|`)", text):
                 claimed.setdefault(prefix, set()).add(os.path.relpath(path, REPO))
-    for prefix in M.ID_PREFIXES:
+    for prefix in M.ID_PREFIXES + M.LOCAL_PREFIXES:
         check("%s is used by nothing else in the toolkit" % prefix, prefix not in claimed,
               sorted(claimed.get(prefix, ())))
     check("the prefixes in use were found (OQ-, SQM-, CON-, EX-)",
           {"OQ-", "SQM-", "CON-", "EX-"} <= set(claimed))
-    check("the five prefixes are distinct", len(set(M.ID_PREFIXES)) == 5, M.ID_PREFIXES)
+    check("the six prefixes are distinct", len(set(M.ID_PREFIXES)) == 6, M.ID_PREFIXES)
     rule = open(own_rule, encoding="utf-8").read() if os.path.isfile(own_rule) else ""
     check("the rule names every prefix", all("`%s`" % prefix in rule for prefix in M.ID_PREFIXES))
 
@@ -369,7 +374,7 @@ def check_sensitive_data():
     check("a credential inside a retained evidence file", any("EVD-002" in e and "unmasked secret" in e for e in errors),
           errors)
     check("the report never repeats the credential", not any(credential in e for e in errors), errors)
-    for artifact in M.ARTIFACTS:
+    for artifact in M.ARTIFACTS[:6]:
         text = open(os.path.join(FIXTURE, "migration", artifact.file), encoding="utf-8").read()
         check("the committed fixture %s carries no secret" % artifact.file, not M.scan_text(text))
 
