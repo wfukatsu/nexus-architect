@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.81.0] - 2026-12-11
+
+Verification adapters, the fourth skill of the evidence-driven system migration pipeline (#248):
+one business scenario runs against the legacy system and its replacement, whatever their APIs and
+schemas (Issue #253, PR #281).
+
+### Added
+- **`/architect:generate-migration-adapters`** (extension tier, sonnet; 129 commands): derives a
+  technology-neutral model — actions, state entities, effects, error classes — from the behavioral
+  contracts, and writes one declarative `ADP-` adapter per system over `http`, `cli` and `db`
+  transports. An adapter is for verification and is kept apart from the anti-corruption layer the
+  target ships.
+- **`migration-adapters.json`**, the eighth migration artifact, as **schema v5**. The other seven
+  artifacts are unchanged; a version 1–4 project upgrades with no adapters invented.
+- **`tools/lib/migration_adapter.py`** (`check`, `run`): the runtime that interprets an adapter with
+  the protocol reset → prepare → execute → observe, and returns the canonical observation of a
+  scenario.
+  - An adapter renames, casts and translates codes through a table. An expression, a condition, a
+    default, or a function in a query that observes state is a violation.
+  - Every field a system returns is projected or ignored with a reason, or the run stops; what a
+    system cannot show comes out as `$not_observed`.
+  - A reset that does not reset, or an initial state that does not match the scenario, blocks the
+    run before any step. A transport failure blocks it too and is never read as a business error.
+  - The environment cannot be production, HTTP goes to loopback unless the host is listed, and an
+    outbound effect is stubbed or blocked unless the manifest authorizes production mutation.
+  - Credentials are `${env:NAME}` references: unset fails with no fallback, and resolved values are
+    masked in results.
+- `rules/system-migration.md` §12 and the suite `tools/lib/migration_adapter.test.py`, which starts
+  two stand-in systems and runs the same scenarios against both.
+
+### Not included
+- Comparing the two observations and deciding pass or fail is the differential verification runtime
+  (#254). The skill has not been run against a model; that is #257.
+
 ## [0.80.0] - 2026-12-11
 
 Behavioral contracts and mappings, the third skill of the evidence-driven system migration pipeline
