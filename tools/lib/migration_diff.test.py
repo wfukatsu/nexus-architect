@@ -380,6 +380,20 @@ def check_rules(project, compared):
     comparison = D._Comparison({"approved_changes": [], "tolerances": []}, {})
     D._compare_rows(comparison, "effects.order_event", sorted(events, key=json.dumps), sorted(events[::-1], key=json.dumps), ordered=False)
     check("an unordered one as a multiset: the order does not matter, the count does", comparison.findings == [])
+    declared = {"path": "effects.order_event", "deviation": "DEV-003", "legacy": "$not_observed", "target": events[::-1]}
+    comparison = D._Comparison({"approved_changes": [declared], "tolerances": []}, {"DEV-003": {"status": "approved"}})
+    comparison.leaf("effects.order_event", {D.NOT_OBSERVED: "no events"}, events)
+    check("the rows an approved change declares for an unordered effect match in any order",
+          [f["class"] for f in comparison.findings] == ["approved_change"], comparison.findings)
+    comparison = D._Comparison({"approved_changes": [declared], "tolerances": []}, {"DEV-003": {"status": "approved"}})
+    comparison.ordered = {"effects.order_event"}
+    comparison.leaf("effects.order_event", {D.NOT_OBSERVED: "no events"}, events)
+    check("and for an ordered effect only in the declared order",
+          [f["class"] for f in comparison.findings] == ["mismatch"], comparison.findings)
+    comparison = D._Comparison({"approved_changes": [declared], "tolerances": []}, {"DEV-003": {"status": "approved"}})
+    comparison.leaf("effects.order_event", {D.NOT_OBSERVED: "no events"}, events + events[:1])
+    check("a declared row that shows up twice is still a mismatch",
+          [f["class"] for f in comparison.findings] == ["mismatch"], comparison.findings)
     comparison = D._Comparison({"approved_changes": [], "tolerances": []}, {})
     D._compare_rows(comparison, "effects.order_event", events, events + events[:1], ordered=False)
     check("a row counted twice on one side is reported with its count",

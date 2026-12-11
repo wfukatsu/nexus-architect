@@ -347,6 +347,7 @@ contracts, a scenario file inside the project, a legacy and a target adapter, an
   (`"$not_observed"` on the legacy side when it cannot show the value). Anything else on that path
   is a mismatch — including a target that equals the legacy system. A tolerance works the same way
   with a `max`. A rule under a deviation that is not approved is void. One path has one rule.
+  Rows declared for an effect that is not `ordered` match in any order; their number still counts.
 - **Invariants** (`unique`, `references`, `non_negative`, `unchanged_on_error`) are evaluated on
   each system and reported per system. A violation on the target fails the case; one on the legacy
   system only is reported.
@@ -435,7 +436,9 @@ not a migration artifact: it has no schema directory, and the tool is its only w
   when a dependency was completed again later, or when a dependency is not done. Stale phases are
   run again in order. A change made while a phase is running is that phase's work.
 - **Human gates.** `catalog_review` after discovery, `contract_approval` after the contracts,
-  `readiness_decision` after the readiness assessment. Nothing after an undecided gate starts. A
+  `adapter_review` after the adapters, `readiness_decision` after the readiness assessment. The
+  adapters are the instrument every comparison is read through, and no tool can tell a false
+  translation table from a true one, so they are read by a person and read again when they change. Nothing after an undecided gate starts. A
   decision names who made it; it is asked again when the phase is completed again or its outputs
   change outside a phase run. A rejection sends the phase back. No gate is recorded under `--auto`.
 - **Offline only.** No phase starts while the manifest's execution mode is `production`.

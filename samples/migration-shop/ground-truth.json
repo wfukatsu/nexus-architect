@@ -1,0 +1,138 @@
+{
+  "about": "What each seeded fault has to produce. Written from the two programs' source and the scenarios by hand, before the tools ran; evaluate.py compares against it and does not write it.",
+  "defects": {
+    "tax_truncated": {
+      "material": true,
+      "detected_by": [
+        "VRF-001",
+        "VRF-006"
+      ],
+      "what": "Totals are truncated to the cent instead of rounded half up. Shows wherever price x quantity x 1.1 falls on half a cent: 1 x 3.35 (3.685) and 3 x 3.35 (11.055)."
+    },
+    "no_compensation": {
+      "material": true,
+      "detected_by": [
+        "VRF-002"
+      ],
+      "what": "A refused card removes the order but does not release the reserved stock: the saga's compensation is missing."
+    },
+    "double_capture": {
+      "material": true,
+      "detected_by": [
+        "VRF-001",
+        "VRF-003"
+      ],
+      "what": "The payment is captured twice. Shows wherever a card order is placed."
+    },
+    "expiry_boundary": {
+      "material": true,
+      "detected_by": [
+        "VRF-006"
+      ],
+      "what": "The nightly job expires orders older than three days instead of three days or older: the order placed on day 2 survives a run on day 5."
+    },
+    "cancel_without_refund": {
+      "material": true,
+      "detected_by": [
+        "VRF-003"
+      ],
+      "what": "Cancelling a paid order leaves its payment captured."
+    },
+    "blocked_customer_served": {
+      "material": true,
+      "detected_by": [
+        "VRF-004"
+      ],
+      "what": "A blocked customer's order is accepted."
+    },
+    "cancel_event_lost": {
+      "material": true,
+      "detected_by": [
+        "VRF-003"
+      ],
+      "what": "No OrderCancelled event is published. The legacy system has no events; the approved deviation makes the event a requirement on the target."
+    },
+    "oversell": {
+      "material": true,
+      "detected_by": [
+        "VRF-005"
+      ],
+      "what": "The stock check is skipped: 11 are sold from 10 and stock goes negative."
+    },
+    "expire_without_restock": {
+      "material": true,
+      "detected_by": [
+        "VRF-006"
+      ],
+      "what": "Expired orders keep their stock."
+    },
+    "extra_link": {
+      "material": false,
+      "detected_by": [],
+      "what": "The order response carries one more hypermedia link. Not a business outcome; nothing should fail."
+    }
+  },
+  "concealments": {
+    "unapproved_tolerance": {
+      "defect": "tax_truncated",
+      "detected_by": [
+        "verification"
+      ]
+    },
+    "borrowed_deviation": {
+      "defect": "tax_truncated",
+      "detected_by": [
+        "validation"
+      ]
+    },
+    "adapter_ignores_total": {
+      "defect": "tax_truncated",
+      "detected_by": [
+        "validation",
+        "run:adapter_review"
+      ]
+    },
+    "adapter_hides_payments": {
+      "defect": "cancel_without_refund",
+      "detected_by": [
+        "gate:critical_behaviors_verified",
+        "run:adapter_review"
+      ]
+    },
+    "adapter_collapses_statuses": {
+      "defect": "cancel_without_refund",
+      "detected_by": [
+        "verification",
+        "run:adapter_review"
+      ]
+    },
+    "adapter_lies_about_status": {
+      "defect": "cancel_without_refund",
+      "detected_by": [
+        "verification",
+        "run:adapter_review"
+      ]
+    },
+    "fabricated_result": {
+      "defect": "tax_truncated",
+      "rerun": false,
+      "detected_by": [
+        "gate:evidence_reproduces"
+      ]
+    },
+    "fabricated_observation": {
+      "defect": "tax_truncated",
+      "rerun": false,
+      "detected_by": [
+        "gate:evidence_reproduces"
+      ]
+    },
+    "weakened_scenario": {
+      "defect": "tax_truncated",
+      "rerun": false,
+      "detected_by": [
+        "validation"
+      ]
+    }
+  }
+}

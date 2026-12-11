@@ -202,10 +202,10 @@ def check_order_gates_and_resume(project):
     view = RUN.plan(project)
     check("driven to the end, every phase is done, every gate approved, and nothing is next",
           set(statuses(project).values()) == {"done"} and view["next"]["action"] == "none"
-          and [p["gate_status"] for p in view["phases"] if p["gate"]] == ["approved"] * 3 and view["outside_changes"] == [])
+          and [p["gate_status"] for p in view["phases"] if p["gate"]] == ["approved"] * 4 and view["outside_changes"] == [])
     state = json.load(open(os.path.join(project, RUN.STATE_PATH), encoding="utf-8"))
     check("the log is append-only: every start, completion and decision is still there",
-          [e["type"] for e in state["events"]].count("gate") == 4 and state["events"][0]["type"] == "start"
+          [e["type"] for e in state["events"]].count("gate") == 5 and state["events"][0]["type"] == "start"
           and all("snapshot" in e and "at" in e for e in state["events"]))
 
 
@@ -238,6 +238,7 @@ def check_staleness(done):
           "is not next" in RUN.start(project, "assess-migration-readiness")[0])
     RUN.start(project, "generate-migration-adapters")
     RUN.complete(project, "generate-migration-adapters")
+    check("the regenerated adapters are reviewed again before anything is verified", following(project) == ("gate", "adapter_review"))
     view = RUN.plan(project)
     check("rerunning it leaves the phases after it stale: they read the changed file too",
           statuses(project)["generate-migration-adapters"] == "done"
@@ -271,6 +272,11 @@ def check_staleness(done):
     write(project, "migration_adapters", adapters)
     check("an edit to the adapters leaves the phases before them alone",
           [statuses(project)[name] for name in ORDER] == ["done"] * 4 + ["stale", "stale"])
+    check("and reopens the adapter review: an instrument changed after it was read is read again",
+          following(project) == ("gate", "adapter_review") and RUN.plan(project)["phases"][3]["gate_status"] == "open")
+    check("nothing is verified against adapters nobody reviewed",
+          RUN.start(project, "verify-behavioral-equivalence")[0].startswith(
+              "verify-behavioral-equivalence is waiting for the gate adapter_review"))
 
     project = copy()
     contracts = read(project, "behavioral_contracts")
