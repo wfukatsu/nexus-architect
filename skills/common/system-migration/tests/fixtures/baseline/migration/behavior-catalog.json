@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-05T10:00:00Z",
+  "generated_by": "discover-behavior",
+  "behaviors": [
+    {
+      "id": "BHV-001",
+      "title": "Placing an order stores it and returns its number",
+      "kind": "response",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /order/create.do"
+      },
+      "sources": [
+        "src/order/OrderService.java:40-118"
+      ],
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001"
+      ],
+      "upstream": [
+        "UIF-001"
+      ],
+      "reviewed_by": "Order desk lead",
+      "reviewed_at": "2026-12-05T08:00:00Z"
+    },
+    {
+      "id": "BHV-002",
+      "title": "An order total is rounded half down",
+      "kind": "data_change",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /order/create.do"
+      },
+      "observation": "observed",
+      "business_status": "defect",
+      "evidence": [
+        "EVD-001"
+      ],
+      "deviations": [
+        "DEV-001"
+      ],
+      "reviewed_by": "Order desk lead",
+      "reviewed_at": "2026-12-05T08:00:00Z"
+    },
+    {
+      "id": "BHV-003",
+      "title": "Cancelling an order returns its lines to stock",
+      "kind": "data_change",
+      "trigger": {
+        "type": "ui",
+        "ref": "Order detail > Cancel"
+      },
+      "observation": "inferred",
+      "business_status": "unreviewed",
+      "evidence": [
+        "EVD-002"
+      ]
+    },
+    {
+      "id": "BHV-004",
+      "title": "The nightly reconciliation batch",
+      "kind": "scheduled",
+      "trigger": {
+        "type": "schedule",
+        "ref": "ReconcileBatch"
+      },
+      "observation": "unobserved",
+      "unobserved_reason": "Started by a scheduler outside the repository; no run could be captured offline",
+      "business_status": "unreviewed",
+      "evidence": [],
+      "open_questions": [
+        "OQ-001"
+      ]
+    },
+    {
+      "id": "BHV-005",
+      "title": "A failed payment leaves no order behind",
+      "kind": "transaction",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /order/create.do"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-005"
+      ],
+      "reviewed_by": "Order desk lead",
+      "reviewed_at": "2026-12-05T08:00:00Z"
+    },
+    {
+      "id": "BHV-006",
+      "title": "A fax is sent to customers that have a fax number",
+      "kind": "side_effect",
+      "trigger": {
+        "type": "internal",
+        "ref": "FaxNotifier.send"
+      },
+      "observation": "inferred",
+      "business_status": "retired",
+      "evidence": [
+        "EVD-002"
+      ],
+      "reviewed_by": "Order desk lead",
+      "reviewed_at": "2026-12-05T08:00:00Z"
+    }
+  ]
+}

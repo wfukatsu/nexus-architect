@@ -1,0 +1,142 @@
+# System migration artifacts
+
+Applies to every skill of the evidence-driven system migration pipeline, and to anyone reading what it
+writes. A migration rearchitects a legacy system that has few tests or none, so what the legacy system
+does is established by evidence, and what the target system has to do is a decision a person approves.
+The artifacts keep those two apart. This rule is the contract `tools/lib/system_migration_artifacts.py`
+enforces; the shape of each file is the JSON Schema under
+`skills/common/system-migration/schemas/v<N>/`, which that tool reads rather than restates.
+
+## 1. The six artifacts
+
+All six are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
+writes beside them is a view, and where the two disagree the JSON is right.
+
+| File | Holds | Entry ID |
+|---|---|---|
+| `migration-manifest.json` | which of the other five the project carries, and whether anything may touch production (§7) | — |
+| `behavior-catalog.json` | what the legacy system does, one entry per behavior | `BHV-` |
+| `behavioral-contracts.json` | what the target system has to do, stated so it can be run against both systems | `BCT-` |
+| `behavior-mappings.json` | where each legacy behavior lands in the target, many-to-many | `MAP-` |
+| `evidence-index.json` | every file the other artifacts cite as evidence | `EVD-` |
+| `approved-deviations.json` | every place the target is allowed to differ from the legacy system, and who decided | `DEV-` |
+
+A project carries only the artifacts it has reached: after behavior discovery it has the manifest, the
+catalog and the evidence index, and that set is valid. The manifest's `artifacts` list and the files on
+disk have to agree — a declared file that is missing and a file nobody declared are both violations.
+
+## 2. IDs
+
+`BHV-`, `BCT-`, `MAP-`, `EVD-` and `DEV-` followed by three or more digits. They were allocated after
+auditing the prefixes in use — the `id_prefix` entries of both dependency manifests and the prefixes
+rules and skills mint outside them (`SQM-`, `OQ-`, `CHAR-`, `VER-`, ...); `CON-` is product's
+constraint and `EX-` its example, which is why a contract is `BCT-` and evidence `EVD-`. The suite
+repeats the audit on every run, so a prefix a later skill claims elsewhere fails there.
+
+Allocate a new ID as the highest number under its prefix in the artifacts **and** in
+`work/traceability.json`, plus one (`next-id`; @docs/design.md §1.5 rule 4). An entry keeps its ID for
+life: a rerun updates it in place, and an entry that no longer applies is marked (`retired`,
+`superseded`, `rejected`), never deleted or renumbered. An unknown is an Open Question (`OQ-`,
+@rules/open-questions.md) that the behavior cites in `open_questions`, not a new kind of ID.
+
+## 3. Two statuses that are never merged
+
+A behavior carries both, and neither implies the other.
+
+| Field | Values | Says |
+|---|---|---|
+| `observation` | `observed`, `inferred`, `unobserved` | how the behavior is known |
+| `business_status` | `unreviewed`, `approved`, `defect`, `retired` | whether the business wants it kept |
+
+- `observed` requires evidence that is a run of the legacy system: `execution_capture`, `test_run` or
+  `differential_run` with `system` `legacy` or `both`. Reading code, a document or an interview makes a
+  behavior `inferred`, however confident the reading.
+- `unobserved` requires `unobserved_reason`. It is a statement that the behavior is believed to exist
+  and was not captured — not that it is absent, and not that it is fine.
+- `approved`, `defect` and `retired` require `reviewed_by` and `reviewed_at`. An observed behavior is
+  not thereby correct: `defect` is the legacy system doing something the business does not want
+  carried over, and it requires a deviation (§5).
+
+A contract's `basis` keeps the same distinction: `observed_legacy` pins what the legacy system was seen
+to do, `approved_business` what a person approved. A contract cannot be `approved` on the basis
+`observed_legacy` while one of its behaviors is not `observed`.
+
+## 4. Evidence
+
+- Every evidence record names a file inside the project (`artifact`) and its `sha256`. The file has to
+  exist and still hash to that value; evidence that changed is re-captured under a new `EVD-`, not
+  edited under the old one.
+- Every ID an artifact cites has to exist: evidence, behaviors, contracts, mappings, deviations, an
+  `upstream` node of the shared graph, an `OQ-` of the Open Questions store. A dangling ID is a
+  violation, never an empty result.
+- `verification.status` of a contract is `unverified`, `passed`, `failed` or `inconclusive`. There is no
+  default: the field is required, and `unverified` cites no evidence.
+
+| Status | Requires |
+|---|---|
+| `passed` | at least one cited `differential_run` whose `outcome` is `passed`, and no cited run whose `outcome` is `failed` |
+| `failed` | at least one cited run whose `outcome` is `failed` |
+| `inconclusive` | cited evidence and a `note` saying why it settles nothing |
+| `unverified` | no evidence |
+
+`summarize` counts `unobserved`, `unverified` and `inconclusive` as their own numbers. A report or a
+gate built on it states them; it never folds them into `passed`, and a run over sampled cases is
+recorded as what it is — the artifacts have no field that claims full equivalence.
+
+## 5. Deviations and mappings
+
+- A mapping's `relation` is `preserved`, `changed`, `split`, `merged`, `retired` or `new`. `split` names
+  two or more targets, `merged` two or more legacy behaviors, `retired` no target, `new` no legacy
+  behavior. A contract a mapping cites covers at least one of the behaviors the mapping moves.
+- `changed` and `retired` mappings, and `defect` behaviors, cite a deviation. The deviation's
+  `applies_to` names every entry that cites it, so the two directions cannot disagree.
+- A deviation is `proposed`, `approved` or `rejected`; the last two require `decided_by` and
+  `decided_at`. A `proposed` deviation is recorded and counted as proposed. A `rejected` one allows
+  nothing: an entry that rests only on rejected deviations is a violation.
+
+## 6. Schema versions
+
+Every artifact carries an integer `schema_version`. The schemas ship as one directory per version; the
+highest is current.
+
+- An older artifact is carried to the current version in memory, one registered step at a time
+  (`UPGRADES`), and validated there — a project written by an earlier toolkit keeps validating without
+  being rewritten. `upgrade` rewrites the files, keeps each previous version beside it as
+  `<name>.v<N>.json`, and writes nothing if the result does not validate.
+- A newer artifact is refused. It is never read as if the fields this toolkit does not know were absent.
+- Changing a schema means a new `v<N>/` directory with all six files and one upgrade step per artifact
+  from the previous version. A released version's files are not edited.
+
+## 7. Production
+
+`execution.mode` is `offline`, `coexistence` or `production`, and `production_mutation.authorized` is a
+boolean. Anything but `offline` requires `authorized: true`, and that requires `authorized_by`,
+`authorized_at` and `scope`. A plan is not an authorization: no skill sets these fields from its own
+design, and a skill that would change a production system reads them first and stops when they do not
+cover what it is about to do.
+
+Evidence is retained, so it is sanitized before it is recorded: every record declares
+`sanitized: true`, and the validator scans the artifacts and each text evidence file with the report
+secret scanner (`tools/lib/security_masking.py`). Credentials, tokens and personal data are masked in
+the capture, not in a later pass.
+
+## 8. The shared files
+
+`work/traceability.json` and `work/pipeline-progress.json` belong to both pipelines
+(@skills/common/progress-registry.md § One Registry, Two Pipelines; @docs/design.md §1.5). A migration
+skill writes them only through the tool:
+
+- `trace` upserts one node per `BHV-`, `BCT-`, `MAP-` and `DEV-` entry in the existing node shape and
+  writes every other node back as it was read. Evidence records are cited, not derived from, and stay
+  out of the graph. It refuses — writing nothing — when the artifacts do not validate, when an upstream
+  does not resolve, or when one of its IDs already belongs to a node another artifact wrote.
+- `stamp` writes one phase entry with `"plugin": "architect"` and leaves the other phases, `options`
+  and `gates` alone. An entry another pipeline holds under the same name is refused, not taken over.
+
+```bash
+python3 tools/lib/system_migration_artifacts.py validate <project_dir>
+python3 tools/lib/system_migration_artifacts.py next-id  <project_dir> BHV-
+python3 tools/lib/system_migration_artifacts.py trace    <project_dir>
+python3 tools/lib/system_migration_artifacts.py stamp    <project_dir> <phase> <status> [--summary=...] [--output=path]
+python3 tools/lib/system_migration_artifacts.py upgrade  <project_dir>
+```
