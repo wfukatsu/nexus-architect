@@ -7,6 +7,24 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.76.1] - 2026-12-11
+
+出典が非公開のみの k8s-tf 文書 2 本を、リポジトリ所有者の指示で再検証しました（PR #270）。
+
+### 変更
+- `architecture/platform-architecture.md` と `architecture/supporting-stack.md` を、所有者の権限で
+  非公開の 2 リポジトリを読み取り専用で参照し、1 項目ずつ照合しました。記述は記録済みの snapshot と
+  現行のリポジトリの両方で成立しており、本文は変更していません。`verified.at` は 2026-12-11、
+  `stale_after` は 2027-03-11 です。非公開リポジトリの内容はバンドルに転記していません。
+- `architecture/technology-stack.md` の確認事項に 1 項目を追加しました。対象実装の基準 snapshot
+  以降もリポジトリは更新されており、snapshot を取り直すかどうかは未決定です。本書の日付は
+  動かしていません。
+
+### 修正
+- `tools/refresh-okf-k8s-tf.py --offline` が、出典が非公開のみの文書の日付が動いたときに
+  `REPORT.md` の「Private sources only」欄を更新するようにしました（これまでは再検証待ち一覧が
+  変わったときにしか書き直されませんでした）。
+
 ## [0.76.0] - 2026-12-11
 
 レビューの計測で一度も見つからなかった種類の欠陥、つまり「チェックリストの項目がただ欠けている」

@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.76.1] - 2026-12-11
+
+The two k8s-tf documents whose sources are private, re-verified on the repository owner's
+instruction (PR #270).
+
+### Changed
+- `architecture/platform-architecture.md` and `architecture/supporting-stack.md` were checked
+  claim by claim against the two private repositories, read-only with the owner's access. Every
+  statement holds at the recorded snapshot and at the repositories' current heads; the wording is
+  unchanged, `verified.at` is 2026-12-11 and `stale_after` 2027-03-11. Nothing from the private
+  repositories is copied into the bundle.
+- `architecture/technology-stack.md` gains one open question: the repositories have moved on since
+  the snapshot the observed tier describes, and whether to re-snapshot is undecided. Its dates are
+  not moved.
+
+### Fixed
+- `tools/refresh-okf-k8s-tf.py --offline` refreshes `REPORT.md`'s "Private sources only" section
+  when a private-only document's date moves; it was rewritten only when the pending list changed.
+
 ## [0.76.0] - 2026-12-11
 
 A mechanical check for the one kind of defect the review measurements never found: a checklist
