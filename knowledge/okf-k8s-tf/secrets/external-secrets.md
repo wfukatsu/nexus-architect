@@ -5,9 +5,9 @@ description: Vault の secret を Kubernetes Secret に同期する際の store�
 resource: "https://external-secrets.io/latest/"
 tags: [external-secrets, vault, kubernetes, secrets]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:official-document-cross-check", at: "2026-08-19T00:00:00+09:00" }
+verified: { by: "process:official-document-cross-check", at: "2026-12-11T00:00:00+09:00" }
 status: stable
-stale_after: 2026-11-19
+stale_after: 2027-03-11
 sources:
   - { id: eso-api, resource: "https://external-secrets.io/latest/api/externalsecret/", title: ExternalSecret API, author: "team:external-secrets" }
   - { id: eso-lifecycle, resource: "https://external-secrets.io/latest/guides/ownership-deletion-policy/", title: Lifecycle ownership and deletion, author: "team:external-secrets" }
@@ -31,7 +31,7 @@ External Secrets Operator（ESO）が Vault の値を Kubernetes Secret とし�
 - `OnChange`: ExternalSecret の metadata/spec 変更時だけ同期する。
 - `CreatedOnce`: ExternalSecret object ごとに初回同期する。ただし object の再作成で再同期され得る。[eso-api]
 
-アプリが初回 secret を DB 等へ永続化し、その後 Vault 値を変えてはいけない場合は、`CreatedOnce` だけでなく target の `immutable: true` と ownership を検討する。
+アプリが初回 secret を DB 等へ永続化し、その後 Vault 値を変えてはいけない場合は、`CreatedOnce` に target の `immutable: true` を組み合わせる。`CreatedOnce` は ExternalSecret object の再作成で再同期され、`creationPolicy`（`Orphan` を含む）は既存 target の上書きを防がないため、上書きを防げるのは `immutable: true` だけである。[eso-api]
 
 # Lifecycle
 

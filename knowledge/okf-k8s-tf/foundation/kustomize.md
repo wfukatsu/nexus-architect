@@ -5,9 +5,9 @@ description: base と overlay で Kubernetes マニフェストの環境差を�
 resource: "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/"
 tags: [kustomize, kubernetes, manifests, overlays]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:official-document-cross-check", at: "2026-08-19T00:00:00+09:00" }
+verified: { by: "process:official-document-cross-check", at: "2026-12-11T00:00:00+09:00" }
 status: stable
-stale_after: 2026-11-19
+stale_after: 2027-03-11
 sources:
   - { id: kustomize-docs, resource: "https://kubernetes.io/docs/tasks/manage-kubernetes-objects/kustomization/", title: Declarative Management Using Kustomize, author: "team:kubernetes" }
   - { id: infrastructure-repo, resource: "https://gitlab.com/scalar-labs/ai-driven-devops/ai-devops-project-template/aidd-infrastructure", title: aidd-infrastructure }
