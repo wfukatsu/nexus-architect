@@ -7,9 +7,9 @@ The artifacts keep those two apart. This rule is the contract `tools/lib/system_
 enforces; the shape of each file is the JSON Schema under
 `skills/common/system-migration/schemas/v<N>/`, which that tool reads rather than restates.
 
-## 1. The eight artifacts
+## 1. The nine artifacts
 
-All eight are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
+All nine are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
 writes beside them is a view, and where the two disagree the JSON is right.
 
 | File | Holds | Entry ID |
@@ -22,6 +22,7 @@ writes beside them is a view, and where the two disagree the JSON is right.
 | `approved-deviations.json` | every place the target is allowed to differ from the legacy system, and who decided | `DEV-` |
 | `migration-baseline.json` | what the legacy system did when it was run, case by case, and the environment it ran in (§10); from schema version 3 | `BSL-` |
 | `migration-adapters.json` | how one scenario is run against each system: the canonical model and one adapter per system (§12); from schema version 5 | `ADP-` |
+| `migration-verification.json` | the differential verification cases, the rules of each comparison and the last result (§13); from schema version 6 | `VRF-` |
 
 A project carries only the artifacts it has reached: after behavior discovery it has the manifest, the
 catalog and the evidence index, and that set is valid. The manifest's `artifacts` list and the files on
@@ -29,7 +30,7 @@ disk have to agree — a declared file that is missing and a file nobody declare
 
 ## 2. IDs
 
-`BHV-`, `BCT-`, `MAP-`, `EVD-`, `DEV-`, `BSL-` and `ADP-` followed by three or more digits. A mask (`MSK-`)
+`BHV-`, `BCT-`, `MAP-`, `EVD-`, `DEV-`, `BSL-`, `ADP-` and `VRF-` followed by three or more digits. A mask (`MSK-`)
 is numbered inside the one baseline file that holds it and is cited nowhere else. They were allocated after
 auditing the prefixes in use — the `id_prefix` entries of both dependency manifests and the prefixes
 rules and skills mint outside them (`SQM-`, `OQ-`, `CHAR-`, `VER-`, ...); `CON-` is product's
@@ -122,7 +123,8 @@ highest is current.
   verification taken to apply to it as written; a disposition is read off the relation and the
   deviations the mapping already cited; the target inventory arrives empty with a note; and an
   approved deviation's owner is whoever decided it — the only person version 3 recorded. Version 5
-  added the migration adapters as an eighth artifact and changed none of the seven.
+  added the migration adapters as an eighth artifact and changed none of the seven. Version 6
+  added the verification cases as a ninth, and an optional `ordered` on a canonical effect.
 
 ## 7. Production
 
@@ -318,4 +320,46 @@ model — actions, state entities, effects and error classes in business terms �
 ```bash
 python3 tools/lib/migration_adapter.py check <project_dir>
 python3 tools/lib/migration_adapter.py run   <project_dir> adapter=<ADP-id> scenario=<json file> [out=<path under the project>]
+```
+
+## 13. Differential verification: comparing the two observations
+
+`/architect:verify-behavioral-equivalence` writes `migration-verification.json`;
+`tools/lib/migration_diff.py` runs its cases and records the results. A case (`VRF-`) names its
+contracts, a scenario file inside the project, a legacy and a target adapter, and its `rules`.
+
+- **Five verdicts, worst first.** `blocked` — a run did not complete, did not start from the
+  scenario's initial state, or the two observations are not of the same scenario, systems and
+  adapters; nothing is compared. `mismatch` — a difference no approved rule covers, or an invariant
+  the target violates. `not_observed` — a value one side could not show; never agreement.
+  `approved_change` — only differences an approved deviation declares. `equivalent` — none of these.
+  `equivalent` and `approved_change` pass; the others do not.
+- **What is compared.** Each step's outcome, error class and response fields; each entity row by
+  row on its key and field by field; each effect as a multiset, or as a sequence when the canonical
+  model declares it `ordered`. Values are compared exactly, type included.
+- **Identity.** A field in `rules.identity` is replaced on each side by tokens in order of first
+  use (`<order_ref#1>`), so identifiers agree when each system uses its own consistently.
+- **An approved change is a requirement, not a mask.** It states `path`, `legacy`, `target` and a
+  `deviation` that is `approved` and applies to one of the case's contracts or their behaviors.
+  The finding is an approved change only when both sides show exactly the declared values
+  (`"$not_observed"` on the legacy side when it cannot show the value). Anything else on that path
+  is a mismatch — including a target that equals the legacy system. A tolerance works the same way
+  with a `max`. A rule under a deviation that is not approved is void. One path has one rule.
+- **Invariants** (`unique`, `references`, `non_negative`, `unchanged_on_error`) are evaluated on
+  each system and reported per system. A violation on the target fails the case; one on the legacy
+  system only is reported.
+- **A result is evidence.** It is written under `evidence/differential/`, indexed as a
+  `differential_run` whose outcome is `passed`, `failed` or `inconclusive`, and carries the SHA-256
+  of the scenario, the rules, the adapters and both observations, the id, revision and fingerprint
+  of each contract, and the two builds. `last_run` on the case repeats the verdict, the counts and
+  those inputs; a verdict that its counts or its evidence contradict is a violation.
+- **A contract's verification is all of its cases together**: `failed` when any failed,
+  `inconclusive` when any is blocked, not observed or not run, `passed` otherwise.
+- **Staleness.** `status` reports a result whose scenario, rules, adapters or contracts changed
+  since the run; a stale result does not count as passing.
+
+```bash
+python3 tools/lib/migration_diff.py run     <project_dir> [case=<VRF-id>] [build_legacy=<text>] [build_target=<text>]
+python3 tools/lib/migration_diff.py compare <project_dir> case=<VRF-id> legacy=<observation.json> target=<observation.json>
+python3 tools/lib/migration_diff.py status  <project_dir>
 ```

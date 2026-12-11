@@ -1,0 +1,711 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v6/migration-adapters.schema.json",
+  "title": "Migration adapters",
+  "description": "How one business scenario is run against two systems that share neither API nor schema. `canonical` is the technology-neutral vocabulary: actions, state entities, effects and error classes. Each adapter binds that vocabulary to one system \u2014 calls that prepare, execute, observe and reset, and projections from what the system returns to canonical fields. An adapter is data, interpreted by a fixed runtime: it can rename, cast and translate codes, and cannot compute. Adapters exist for verification and are never the production integration layer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "canonical",
+    "adapters"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 6
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "generated_by": {
+      "$ref": "#/$defs/text"
+    },
+    "canonical": {
+      "$ref": "#/$defs/canonical"
+    },
+    "adapters": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/adapter"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "transport"
+      ],
+      "properties": {
+        "transport": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "path": {
+          "$ref": "#/$defs/text"
+        },
+        "headers": {
+          "type": "object"
+        },
+        "body": {},
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stdin": {
+          "type": "string"
+        },
+        "sql": {
+          "$ref": "#/$defs/text"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "file": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fields"
+      ],
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "from"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "from": {
+                "$ref": "#/$defs/text"
+              },
+              "cast": {
+                "enum": [
+                  "string",
+                  "integer",
+                  "decimal",
+                  "boolean"
+                ]
+              },
+              "map": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "raw",
+                    "canonical"
+                  ],
+                  "properties": {
+                    "raw": {},
+                    "canonical": {}
+                  }
+                }
+              },
+              "scale": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "unobservable": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "reason"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "reason": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "ignore": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "reason"
+            ],
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/text"
+              },
+              "reason": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "canonical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actions",
+        "entities",
+        "effects",
+        "errors"
+      ],
+      "properties": {
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "input",
+              "response"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "input": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              },
+              "response": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              },
+              "contracts": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^BCT-[0-9]{3,}$"
+                }
+              }
+            }
+          }
+        },
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "key",
+              "fields"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "key": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "minItems": 1
+              },
+              "fields": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              }
+            }
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "fields"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "fields": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              },
+              "ordered": {
+                "type": "boolean",
+                "description": "Rows are kept in the order the system produced them, and compared as a sequence."
+              }
+            }
+          }
+        },
+        "errors": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      }
+    },
+    "transport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "enum": [
+            "http",
+            "cli",
+            "db"
+          ]
+        },
+        "base_url": {
+          "$ref": "#/$defs/text"
+        },
+        "allowed_hosts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "timeout_seconds": {
+          "type": "integer"
+        },
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "driver": {
+          "enum": [
+            "sqlite",
+            "command"
+          ]
+        },
+        "database": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "http"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "base_url"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "cli"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "command"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "db"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "driver"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "driver"
+            ],
+            "properties": {
+              "driver": {
+                "const": "sqlite"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "database"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "driver"
+            ],
+            "properties": {
+              "driver": {
+                "const": "command"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "command"
+            ]
+          }
+        }
+      ]
+    },
+    "adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "system",
+        "purpose",
+        "environment",
+        "location",
+        "transports",
+        "outbound",
+        "reset",
+        "prepare",
+        "actions",
+        "state",
+        "effects"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ADP-[0-9]{3,}$"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "system": {
+          "enum": [
+            "legacy",
+            "target"
+          ]
+        },
+        "purpose": {
+          "const": "verification"
+        },
+        "environment": {
+          "enum": [
+            "offline",
+            "test",
+            "staging"
+          ]
+        },
+        "location": {
+          "$ref": "#/$defs/text"
+        },
+        "transports": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transport"
+          }
+        },
+        "outbound": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "mode"
+            ],
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/text"
+              },
+              "mode": {
+                "enum": [
+                  "stub",
+                  "blocked",
+                  "real"
+                ]
+              },
+              "note": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        },
+        "reset": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/call"
+          }
+        },
+        "prepare": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entity",
+              "call"
+            ],
+            "properties": {
+              "entity": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "call": {
+                "$ref": "#/$defs/call"
+              },
+              "encode": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "field",
+                    "map"
+                  ],
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "map": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "canonical",
+                          "raw"
+                        ],
+                        "properties": {
+                          "canonical": {},
+                          "raw": {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "action"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "unsupported": {
+                "$ref": "#/$defs/text"
+              },
+              "calls": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/call"
+                }
+              },
+              "response": {
+                "$ref": "#/$defs/projection"
+              },
+              "errors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "when",
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "when": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [],
+                      "properties": {
+                        "status": {
+                          "type": "integer"
+                        },
+                        "exit_code": {
+                          "type": "integer"
+                        },
+                        "contains": {
+                          "$ref": "#/$defs/text"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "state": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entity"
+            ],
+            "properties": {
+              "entity": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "unobservable": {
+                "$ref": "#/$defs/text"
+              },
+              "call": {
+                "$ref": "#/$defs/call"
+              },
+              "rows": {
+                "$ref": "#/$defs/text"
+              },
+              "projection": {
+                "$ref": "#/$defs/projection"
+              }
+            }
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "effect"
+            ],
+            "properties": {
+              "effect": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "unobservable": {
+                "$ref": "#/$defs/text"
+              },
+              "call": {
+                "$ref": "#/$defs/call"
+              },
+              "rows": {
+                "$ref": "#/$defs/text"
+              },
+              "projection": {
+                "$ref": "#/$defs/projection"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

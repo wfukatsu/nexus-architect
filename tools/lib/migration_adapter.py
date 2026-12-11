@@ -532,6 +532,9 @@ class Adapter:
             if not isinstance(rows, list):
                 raise AdapterError("%s: the system returned %s, not a list of rows" % (owner, type(rows).__name__))
             projected = [project(row, entry["projection"], owner) for row in rows]
+            if known[name].get("ordered"):
+                result[name] = projected  # an ordered effect keeps the order the system produced it in
+                continue
             order = known[name].get("key") or known[name]["fields"]
             result[name] = sorted(projected, key=lambda row: json.dumps([row.get(field) for field in order], sort_keys=True))
         return result

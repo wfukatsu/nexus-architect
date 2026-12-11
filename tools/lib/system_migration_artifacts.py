@@ -63,6 +63,8 @@ ARTIFACTS = (
     Artifact("migration_baseline", "migration-baseline.json", "cases", "BSL-", None, 3),
     # Verification adapters (@rules/system-migration.md §12): how a scenario is run, not a claim about either system.
     Artifact("migration_adapters", "migration-adapters.json", "adapters", "ADP-", None, 5),
+    # Differential verification cases (§13): what was compared, under which rules, and what came of it.
+    Artifact("migration_verification", "migration-verification.json", "cases", "VRF-", None, 6),
 )
 BY_NAME = {artifact.name: artifact for artifact in ARTIFACTS}
 MANIFEST = "migration_manifest"
@@ -172,6 +174,11 @@ def _deviations_3_to_4(document):
     return document
 
 
+for _artifact in ARTIFACTS:
+    if _artifact.since <= 5:
+        # Version 6 adds the verification cases as a ninth artifact, and an optional `ordered` on a
+        # canonical effect; nothing an older file holds changes meaning.
+        UPGRADES[(_artifact.name, 5)] = _bump(6)
 for _artifact in ARTIFACTS:
     if _artifact.since <= 4:
         # Version 5 adds the migration adapters as an eighth artifact and changes none of the seven.
@@ -679,6 +686,10 @@ def _cross_reference_errors(project_dir, documents):
     if adapters:
         import migration_adapter  # the runtime owns what an adapter may say; imported late, it imports this module
         errors += migration_adapter.spec_errors(adapters, documents)
+    verification = documents.get("migration_verification")
+    if verification:
+        import migration_diff  # likewise: the comparison owns what a case and its rules may say
+        errors += migration_diff.spec_errors(verification, documents)
 
     for did, deviation in deviations.items():
         _refs(did, "applies_to", deviation["applies_to"], own, "a behavior, contract or mapping of this migration", errors)

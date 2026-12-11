@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v6/evidence-index.schema.json",
+  "title": "Evidence index",
+  "description": "Every piece of evidence the other artifacts cite: a file retained in the project, pinned by its SHA-256. Only `execution_capture`, `test_run` and `differential_run` are executable evidence; reading code or a document supports an inference, never an observation. `provenance` says where a record came from, so that a file the user handed over is not mistaken for one a skill captured.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "evidence"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 6
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "generated_by": {
+      "$ref": "#/$defs/text"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "system",
+        "environment",
+        "artifact",
+        "sha256",
+        "captured_at",
+        "sanitized",
+        "provenance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^EVD-[0-9]{3,}$"
+        },
+        "kind": {
+          "enum": [
+            "execution_capture",
+            "test_run",
+            "differential_run",
+            "static_analysis",
+            "document",
+            "interview"
+          ]
+        },
+        "system": {
+          "enum": [
+            "legacy",
+            "target",
+            "both"
+          ]
+        },
+        "environment": {
+          "enum": [
+            "offline",
+            "test",
+            "staging",
+            "production"
+          ]
+        },
+        "artifact": {
+          "$ref": "#/$defs/text"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "captured_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "sanitized": {
+          "const": true
+        },
+        "outcome": {
+          "enum": [
+            "passed",
+            "failed",
+            "inconclusive"
+          ]
+        },
+        "command": {
+          "$ref": "#/$defs/text"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "origin"
+          ],
+          "properties": {
+            "origin": {
+              "enum": [
+                "captured",
+                "provided",
+                "derived",
+                "unrecorded"
+              ]
+            },
+            "collected_by": {
+              "$ref": "#/$defs/text"
+            },
+            "source": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "if": {
+            "required": [
+              "origin"
+            ],
+            "properties": {
+              "origin": {
+                "enum": [
+                  "captured",
+                  "provided",
+                  "derived"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "collected_by"
+            ]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "test_run",
+                  "differential_run"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "outcome"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "differential_run"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "system": {
+                "const": "both"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

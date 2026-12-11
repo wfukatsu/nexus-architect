@@ -1,0 +1,437 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v6/migration-verification.schema.json",
+  "title": "Migration verification",
+  "description": "Differential verification cases: one scenario run on the legacy and the target system through their adapters, the rules its comparison follows, and the last result (@rules/system-migration.md \u00a713).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 6
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "generated_by": {
+      "$ref": "#/$defs/text"
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "contracts",
+        "scenario",
+        "adapters",
+        "rules"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^VRF-[0-9]{3,}$"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "contracts": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^BCT-[0-9]{3,}$"
+          }
+        },
+        "scenario": {
+          "$ref": "#/$defs/text"
+        },
+        "adapters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "legacy",
+            "target"
+          ],
+          "properties": {
+            "legacy": {
+              "type": "string",
+              "pattern": "^ADP-[0-9]{3,}$"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^ADP-[0-9]{3,}$"
+            }
+          }
+        },
+        "rules": {
+          "$ref": "#/$defs/rules"
+        },
+        "last_run": {
+          "$ref": "#/$defs/run"
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "approved_changes",
+        "tolerances",
+        "invariants"
+      ],
+      "properties": {
+        "identity": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        },
+        "approved_changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "deviation",
+              "legacy",
+              "target"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(steps\\.[a-z][a-z0-9_]*\\.(outcome|error|response\\.[a-z][a-z0-9_]*)|state\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?|effects\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?)$"
+              },
+              "deviation": {
+                "type": "string",
+                "pattern": "^DEV-[0-9]{3,}$"
+              },
+              "legacy": {},
+              "target": {}
+            }
+          }
+        },
+        "tolerances": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "max",
+              "deviation"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "pattern": "^(steps\\.[a-z][a-z0-9_]*\\.(outcome|error|response\\.[a-z][a-z0-9_]*)|state\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?|effects\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?)$"
+              },
+              "max": {
+                "type": "string",
+                "pattern": "^[0-9]+(\\.[0-9]+)?$"
+              },
+              "deviation": {
+                "type": "string",
+                "pattern": "^DEV-[0-9]{3,}$"
+              }
+            }
+          }
+        },
+        "invariants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "description": {
+                "$ref": "#/$defs/text"
+              },
+              "kind": {
+                "enum": [
+                  "unique",
+                  "references",
+                  "non_negative",
+                  "unchanged_on_error"
+                ]
+              },
+              "collection": {
+                "type": "string",
+                "pattern": "^(steps\\.[a-z][a-z0-9_]*\\.(outcome|error|response\\.[a-z][a-z0-9_]*)|state\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?|effects\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?)$"
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^(steps\\.[a-z][a-z0-9_]*\\.(outcome|error|response\\.[a-z][a-z0-9_]*)|state\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?|effects\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?)$"
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^(steps\\.[a-z][a-z0-9_]*\\.(outcome|error|response\\.[a-z][a-z0-9_]*)|state\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?|effects\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?)$"
+              },
+              "field": {
+                "type": "string",
+                "pattern": "^(steps\\.[a-z][a-z0-9_]*\\.(outcome|error|response\\.[a-z][a-z0-9_]*)|state\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?|effects\\.[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?)$"
+              },
+              "step": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "entities": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                }
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "unique"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "collection",
+                    "fields"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "references"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "from",
+                    "to"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "non_negative"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "field"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "unchanged_on_error"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "step",
+                    "entities"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "evidence",
+        "compared_at",
+        "inputs",
+        "counts"
+      ],
+      "properties": {
+        "verdict": {
+          "enum": [
+            "equivalent",
+            "approved_change",
+            "mismatch",
+            "not_observed",
+            "blocked"
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "pattern": "^EVD-[0-9]{3,}$"
+        },
+        "compared_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scenario_sha256",
+            "rules_sha256",
+            "adapters_sha256",
+            "legacy_observation_sha256",
+            "target_observation_sha256",
+            "contracts",
+            "builds"
+          ],
+          "properties": {
+            "scenario_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "rules_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "adapters_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "legacy_observation_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "target_observation_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "contracts": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "revision",
+                  "fingerprint"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^BCT-[0-9]{3,}$"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "fingerprint": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              }
+            },
+            "builds": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "legacy",
+                "target"
+              ],
+              "properties": {
+                "legacy": {
+                  "$ref": "#/$defs/text"
+                },
+                "target": {
+                  "$ref": "#/$defs/text"
+                }
+              }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mismatch",
+            "approved_change",
+            "not_observed",
+            "invariant_violation"
+          ],
+          "properties": {
+            "mismatch": {
+              "type": "integer"
+            },
+            "approved_change": {
+              "type": "integer"
+            },
+            "not_observed": {
+              "type": "integer"
+            },
+            "invariant_violation": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    }
+  }
+}

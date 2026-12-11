@@ -1,0 +1,232 @@
+{
+  "schema_version": 5,
+  "generated_at": "2026-12-08T11:00:00Z",
+  "generated_by": "capture-baseline",
+  "evidence": [
+    {
+      "id": "EVD-001",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/legacy-place-order-capture.json",
+      "sha256": "2bbd3c6898a9d0471926686bac1e44172a0a5c9a2f1f33368aff8370c62a7ef5",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "command": "replay order-create case 1 against the legacy container",
+      "provenance": {
+        "origin": "provided",
+        "collected_by": "Order desk lead",
+        "source": "a replay against the legacy container kept by the order desk"
+      }
+    },
+    {
+      "id": "EVD-002",
+      "kind": "static_analysis",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/legacy-order-service-reading.md",
+      "sha256": "aa6f2ac9ba7dec0ac7461a73fcd9ac1a96340e50144ecc7b862fdc25f2aed0ad",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "provenance": {
+        "origin": "derived",
+        "collected_by": "discover-behaviors"
+      }
+    },
+    {
+      "id": "EVD-003",
+      "kind": "differential_run",
+      "system": "both",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/differential-place-order.json",
+      "sha256": "ef6a91821887a21e4b463e6c5ea7d2bf2828166fbc88c31d135063de79d7ec98",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "outcome": "passed",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "verify-migration"
+      }
+    },
+    {
+      "id": "EVD-004",
+      "kind": "differential_run",
+      "system": "both",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/differential-cancel-order.json",
+      "sha256": "fe812e6ca99ef4ecf259609e008a8eb074874bb6607e144a469c8c40c90db2f9",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "outcome": "failed",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "verify-migration"
+      }
+    },
+    {
+      "id": "EVD-005",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/legacy-payment-failure-capture.json",
+      "sha256": "25079b38a08462bd61c42db52a2d95198f42379e5ba0fad93000f8940e41b647",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "provenance": {
+        "origin": "provided",
+        "collected_by": "Order desk lead",
+        "source": "a replay against the legacy container kept by the order desk"
+      }
+    },
+    {
+      "id": "EVD-006",
+      "kind": "document",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/rounding-decision.md",
+      "sha256": "71933b431f6d4e160992149ce0c1243e858bce411dee860f2f980fff79f030f1",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "description": "Finance decision on rounding",
+      "provenance": {
+        "origin": "provided",
+        "collected_by": "Finance controller",
+        "source": "decision memo"
+      }
+    },
+    {
+      "id": "EVD-007",
+      "kind": "static_analysis",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/legacy-triggers-and-config-reading.md",
+      "sha256": "627c118feb98041a8f7d4708228329e27d6f560d9062854b60a2cdcf8259f681",
+      "captured_at": "2026-12-04T10:00:00Z",
+      "sanitized": true,
+      "provenance": {
+        "origin": "derived",
+        "collected_by": "discover-behaviors"
+      }
+    },
+    {
+      "id": "EVD-008",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/baseline/cancel-placed-order-run-1.json",
+      "sha256": "d9e08493e013f39580a8246365a1847c815a4ff79509dce32066efdf14ea0ed1",
+      "captured_at": "2026-12-08T10:19:00Z",
+      "sanitized": true,
+      "command": "baseline BSL-001 run-1 against order-desk 4.12.3 in the capture container",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline"
+      }
+    },
+    {
+      "id": "EVD-009",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/baseline/cancel-placed-order-run-2.json",
+      "sha256": "243ae8cf142d8184318e87a75e87b15757f57d5a04ceeb198252ff68d2700e05",
+      "captured_at": "2026-12-08T10:20:00Z",
+      "sanitized": true,
+      "command": "baseline BSL-001 run-2 against order-desk 4.12.3 in the capture container",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline"
+      }
+    },
+    {
+      "id": "EVD-010",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/baseline/order-for-customer-on-hold-run-1.json",
+      "sha256": "8b927411ac0746d32c4972f74b560483debb595723c6da8da077f1bce0b5d0f4",
+      "captured_at": "2026-12-08T10:21:00Z",
+      "sanitized": true,
+      "command": "baseline BSL-002 run-1 against order-desk 4.12.3 in the capture container",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline"
+      }
+    },
+    {
+      "id": "EVD-011",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/baseline/order-for-customer-on-hold-run-2.json",
+      "sha256": "8b927411ac0746d32c4972f74b560483debb595723c6da8da077f1bce0b5d0f4",
+      "captured_at": "2026-12-08T10:22:00Z",
+      "sanitized": true,
+      "command": "baseline BSL-002 run-2 against order-desk 4.12.3 in the capture container",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline"
+      }
+    },
+    {
+      "id": "EVD-012",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/baseline/exactly-1000-units-run-1.json",
+      "sha256": "cfa27129d714a4d1718dcd1526a0e5b9b2ec6c3ab0045d9cc28b6eed5c370bb8",
+      "captured_at": "2026-12-08T10:23:00Z",
+      "sanitized": true,
+      "command": "baseline BSL-003 run-1 against order-desk 4.12.3 in the capture container",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline"
+      }
+    },
+    {
+      "id": "EVD-013",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/baseline/exactly-1000-units-run-2.json",
+      "sha256": "cfa27129d714a4d1718dcd1526a0e5b9b2ec6c3ab0045d9cc28b6eed5c370bb8",
+      "captured_at": "2026-12-08T10:24:00Z",
+      "sanitized": true,
+      "command": "baseline BSL-003 run-2 against order-desk 4.12.3 in the capture container",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline"
+      }
+    },
+    {
+      "id": "EVD-014",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/baseline/cancel-writes-audit-row-run-1.json",
+      "sha256": "053f353a918249f9d42ec392a6258811e727b3fe99d6c5d470fbee224137a47d",
+      "captured_at": "2026-12-08T10:25:00Z",
+      "sanitized": true,
+      "command": "baseline BSL-005 run-1 against order-desk 4.12.3 in the capture container",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline"
+      }
+    },
+    {
+      "id": "EVD-015",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/baseline/cancel-writes-audit-row-run-2.json",
+      "sha256": "5a3e5bf4ca15ae51f385a2de5d84d94133dac88bb9e5120104373fc8ba570d84",
+      "captured_at": "2026-12-08T10:26:00Z",
+      "sanitized": true,
+      "command": "baseline BSL-005 run-2 against order-desk 4.12.3 in the capture container",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline"
+      }
+    }
+  ]
+}

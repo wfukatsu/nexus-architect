@@ -1,5 +1,5 @@
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "generated_at": "2026-12-09T10:00:00Z",
   "generated_by": "define-behavioral-contracts",
   "mappings": [
@@ -138,7 +138,7 @@
       "rationale": "One transaction places the order and takes the payment",
       "disposition": "preserve",
       "legacy_seams": [
-        "OrderService.place() — one JDBC transaction"
+        "OrderService.place() \u2014 one JDBC transaction"
       ]
     }
   ],

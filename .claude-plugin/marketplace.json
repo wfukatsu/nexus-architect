@@ -74,6 +74,7 @@
         "./skills/capture-baseline",
         "./skills/define-behavioral-contracts",
         "./skills/generate-migration-adapters",
+        "./skills/verify-behavioral-equivalence",
         "./skills/generate-acceptance-tests",
         "./skills/generate-scalardb-code",
         "./skills/generate-api-code",
