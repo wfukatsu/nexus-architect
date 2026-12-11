@@ -615,3 +615,36 @@ python3 tools/lib/migration_replay.py check  <project_dir>
 python3 tools/lib/migration_replay.py scan   <project_dir> file=<json>
 python3 tools/lib/migration_replay.py record <project_dir> run=<json> environment=offline|test|staging
 ```
+
+## 21. Status, operational assurance and decommission
+
+`/architect:plan-decommission` shows the migration's status and maintains
+`decommission-plan.json` (a stage artifact, §16); `tools/lib/migration_status.py` computes the
+dashboard, the gate and the sign-off. Ids: `DCM-`, `RSK-`.
+
+- **The dashboard** is computed from the artifacts, the run state and the progress registry. Each
+  figure carries its evidence id, file and age; evidence older than the limit (30 days unless
+  stated), stale or interrupted phases and stale sign-offs are listed under `stale`. The same
+  inputs and `now=` give the same output.
+- **Assurance** covers `slo`, `disaster_recovery`, `security` and `acceptance`, each `met`,
+  `not_met` or `unknown`; `met` cites evidence.
+- **A system** lists its consumers (status, last seen, how discovered), the discovery (methods,
+  window, completion), retention, archive, rollback decision, access revocation, risks and steps.
+  Every step is `manual` with an owner and a verification; a step that destroys data follows a
+  step that verifies the archive when data is kept.
+- **The gate** blocks on: an active consumer, or one seen inside the discovery window; discovery
+  not complete; an open critical risk; no retention decision; kept data with no archive or with
+  an archive not restored in a test that passed; no rollback decision; no access revocation; an
+  assurance area not `met`; no readiness assessment, or a latest one that is not ready; a wave
+  the system waits for without an approved cutover runbook.
+- **Sign-off** is recorded by `sign` for a named role, only when nothing blocks, with a
+  fingerprint of the system's plan, the assurance, the evidence they cite, the readiness
+  assessment and the runbooks. An `approved` system that is blocked, or whose fingerprint no
+  longer matches, is a violation: the sign-off is stale and is given again.
+- Nothing in this toolkit deletes data, revokes access or stops a system.
+
+```bash
+python3 tools/lib/migration_status.py status <project_dir> [now=<ISO time>] [stale_days=<n>] [format=text|json]
+python3 tools/lib/migration_status.py gate   <project_dir> [system=<DCM-id>]
+python3 tools/lib/migration_status.py sign   <project_dir> system=<DCM-id> by=<role>
+```
