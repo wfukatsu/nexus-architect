@@ -195,7 +195,51 @@ The allow list does not carry the whole pipeline, so the default stays `bypassPe
   and `api-style-decisions.md` carries `source_sha256: not-computed`).
 - What would have to change before the list can be the default: the skills call each tool alone
   (no `&&`, `;`, pipe or `$?` echo), or the list is widened to the read-only commands the chains
-  use (`find`, `cat`, `grep`, `head`) — and a rerun shows `report` built. Neither is done.
+  use (`find`, `cat`, `grep`, `head`) — and a rerun shows `report` built.
+
+**Widening the list did not fix it (second run, same day).** With `find`, `cat`, `grep`, `head`,
+`tail`, `sort` and `echo` added (and `find … -delete` / `-exec` denied), the rerun did worse:
+FAIL 7/9, the pipeline stopped at `design-api` (3 phases completed, the reviews and `report`
+skipped as dependents), 8 ADR validator errors, USD 13.55 in 1620 s. Only 8 shell calls were made
+in the whole run, 4 of them refused — each a chain opening with a variable assignment
+(`P=/…/plugin; pwd; ls …`), a `2>&1 | head` tail or `find … -exec`. The sessions then reported
+"Bash was denied in this session" and stopped calling the shell at all; `design-api` never tried
+the renderer that writes `api-style-decisions.md`, and its missing output failed the phase.
+
+So the limit is not which commands the list names: one refused chain makes the model treat the
+shell as gone. An allow list is workable for the pipeline only if the sessions are told its shape
+up front.
+
+**Telling the sessions the rule fixed it (third run, same day): PASS 9/9.** Two changes: the
+runner appends `evals/permissions/headless-shell-rule.txt` to the system prompt (one command per
+call, no assignment, chain, pipe or redirection; a refusal is of that command line, so issue it
+again alone; pass the rule to every sub-agent), and `/architect:pipeline`'s phase prompt says the
+same about the tools a skill names.
+
+| | reference (`bypassPermissions`) | run 1 (list) | run 2 (wider list) | run 3 (wider list + rule) |
+|---|---|---|---|---|
+| Thresholds | PASS 9/9 | FAIL 8/9 | FAIL 7/9 | **PASS 9/9** |
+| Phases completed / failed | 8 / 0 | 7 / 1 | 3 / 1 | 8 / 0 |
+| Shell calls (refused) | — | 25 (12) | 8 (4) | 271 (30) |
+| ADR validator errors | 0 | 0 (not run) | 8 | 0 |
+| Cost, wall clock | USD 20.63, 2413 s | USD 16.32, 4320 s | USD 13.55, 1620 s | USD 21.04, 2055 s |
+
+The 30 refusals left are single read commands (`ls`, `grep`, `find`, `head`) on the staged plugin
+directory, outside the project; the sessions read those files with Read instead and carried on. No
+write was refused in this run, though it did not pass the absolute write rule the review-recall
+runner now does (§ Third measurement) — pass it too. The command that passed:
+
+```bash
+tools/eval-outcomes.sh run greenfield-brief --permission-mode dontAsk \
+  --settings "$PWD/evals/permissions/headless-run.settings.json" --setting-sources project,local \
+  --disallowedTools ScheduleWakeup \
+  --append-system-prompt "$(cat evals/permissions/headless-shell-rule.txt)" \
+  --max-budget-usd 40 --output-format json
+```
+
+One passing run, on the smallest task. The tasks that generate code and run Gradle have not been
+tried under the list, so `bypassPermissions` remains what the reference scorecards were made with;
+for `greenfield-brief` the command above is a measured alternative.
 
 ### Comparing with another toolkit (the AI-DLC protocol)
 
@@ -324,3 +368,41 @@ later — whether a run hangs depended on the model remembering to cancel. `run.
 `--disallowedTools ScheduleWakeup`; a probe session confirmed the tool is then absent and the
 session ends on its last turn. `tools/eval-outcomes.sh` takes its options from the caller, so add
 the same flag there when a task's sessions use background agents.
+
+### Third measurement: the harder set, three more runs each (2026-12-11, same versions, widened allow list)
+
+Matches confirmed by reading, as before. Together with the second measurement this is four runs
+of each configuration.
+
+| Run | `six` found | `six` cost | `single` found | `single` cost |
+|---|---|---|---|---|
+| second measurement | 9 / 10 (H10) | USD 22.60 | 8 / 10 (H08, H10) | USD 7.94 |
+| 1 | 9 / 10 (H10) | USD 22.65 | 9 / 10 (H10) | USD 5.87 |
+| 2 | 8 / 10 (H06, H10) — **partial run**, see below | USD 23.92 | 9 / 10 (H10) | USD 9.08 |
+| 3 | 9 / 10 (H10) | USD 23.28 | 9 / 10 (H10) | USD 8.52 |
+
+- **No ranking.** Over four runs `six` found 9, 9, 8 (partial), 9 and `single` 8, 9, 9, 9. The
+  one-defect gap of the second measurement did not repeat: `single` found H08 in all three new
+  runs (in round 1 twice, in round 2 once). What a single run showed as a difference was variance.
+- **H10 was found in none of the eight runs.** A checklist row removed without leaving a
+  contradiction is invisible to both configurations; the grader's loose patterns reported it as
+  a candidate every time. If omissions matter, neither more reviewers nor more rounds is the fix —
+  a structural check is (for example, the saga and expiring-state checklists validated for their
+  numbered points by a script).
+- **Cost is the stable difference**: `single` USD 5.87–9.08 against `six` USD 22.60–23.92, about a
+  third. `six` returns six to eight times as many findings; whether those hold more real defects
+  was again not judged.
+- **Run 2 of `six` is partial, and the cause is the allow list.** Three perspectives (business,
+  operations, scalardb) had their `Write` of `reports/review/individual/<name>.json` refused and
+  ended asking for write permission; only three result files exist, and H06 is among what the
+  missing three would have carried. The same sessions wrote that file in the other three runs
+  under the same settings.
+  **Cause, found afterwards:** the list's `Edit(./**)` is relative to the session's current
+  directory. Each refused session had first run an allowed `cd reports/03_design && grep …`, which
+  moved the directory for the rest of the session; a `Write` to `reports/review/…` was then
+  outside `./**`. Over the 36 sessions of the hard-set runs, 5 changed directory and the same 5
+  had a write refused; none of the other 31 did. Two probe sessions reproduce it (write after
+  `cd sub/deep`: refused; without: written), and a third shows the fix: an absolute rule,
+  `--allowedTools "Edit(//abs/project/**)"`, still matches after the `cd`. `run.sh` now passes
+  it. `tools/eval-outcomes.sh` callers have to add the same option for the scratch project.
+- Nothing in the plugin changed on this result.

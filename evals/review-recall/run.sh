@@ -15,6 +15,9 @@
 # ScheduleWakeup is removed from every session: `claude -p` does not exit while a wakeup is pending,
 # and a reviewer that scheduled a 30-minute "fallback heartbeat" beside its sub-agents held the run
 # open for that long after writing its result (2026-12-11).
+# The write rule is passed as an absolute path as well: the list's `Edit(./**)` is relative to the
+# session's current directory, so after one `cd reports/03_design && …` every later Write to the
+# project was refused (5 of 36 sessions, 2026-12-11 — each had changed directory first).
 # Sessions run under `--permission-mode dontAsk` with evals/permissions/headless-run.settings.json,
 # not bypassPermissions: a tool call outside the allow list is refused and the session goes on,
 # and summary.json lists every refusal. REVIEW_RECALL_CAP (USD, default 6) caps each session, not
@@ -53,6 +56,7 @@ session() {  # session <name> <model> <prompt> [claude options...]
   (cd "$PROJECT" && env -u CLAUDE_CODE_SUBAGENT_MODEL -u CLAUDE_EFFORT \
       claude -p "$prompt" --plugin-dir "$STAGE" --model "$model" --setting-sources project,local \
       --settings "$ROOT/evals/permissions/headless-run.settings.json" --permission-mode dontAsk --disallowedTools ScheduleWakeup \
+      --allowedTools "Edit(/$OUT/project/**)" \
       --output-format json --max-budget-usd "$CAP" "$@" < /dev/null \
       > "$OUT/session-$name.json" 2> "$OUT/session-$name.err") || echo "session $name exited non-zero" >&2
 }

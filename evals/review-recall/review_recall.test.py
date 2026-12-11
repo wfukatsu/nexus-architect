@@ -120,6 +120,7 @@ for needle, why in (("< /dev/null", "stdin is redirected, or the first session s
                     ("--permission-mode dontAsk", "sessions refuse instead of bypassing permissions"),
                     ("--setting-sources project,local", "user hooks and plugins stay out of the measurement"),
                     ("--disallowedTools ScheduleWakeup", "no session can hold the run open on a pending wakeup"),
+                    ('--allowedTools "Edit(/$OUT/project/**)"', "writes stay allowed after a session changes directory"),
                     ("headless-run.settings.json", "the allow list is the shared one"),
                     ("--max-budget-usd", "each session is capped"),
                     ("stage_plugin.py", "the plugin is staged with its agents")):
