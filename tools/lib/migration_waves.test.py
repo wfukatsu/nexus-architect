@@ -49,6 +49,8 @@ def check(label, condition, detail=""):
 def stage(document=None):
     project = tempfile.mkdtemp(dir=SCRATCH)
     shutil.copytree(os.path.join(SAMPLE, "migration"), os.path.join(project, M.BASE))
+    for name in ("scenarios", "sql"):
+        shutil.copytree(os.path.join(SAMPLE, name), os.path.join(project, name))
     if document is not None:
         S.write(project, "migration_waves", document)
     return project
