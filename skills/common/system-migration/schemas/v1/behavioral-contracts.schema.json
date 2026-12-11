@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v1/behavioral-contracts.schema.json",
+  "title": "Behavioral contracts",
+  "description": "What the target system has to do, stated so that it can be executed against both systems. `basis` says whether a contract pins what the legacy system was observed to do or what the business approved; `verification.status` is `unverified` until a differential run says otherwise.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_at", "generated_by", "contracts"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "generated_at": {"$ref": "#/$defs/timestamp"},
+    "generated_by": {"$ref": "#/$defs/text"},
+    "contracts": {"type": "array", "items": {"$ref": "#/$defs/contract"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "evidence_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^EVD-[0-9]{3,}$"}
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "behaviors", "basis", "status", "clauses", "comparison", "verification"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^BCT-[0-9]{3,}$"},
+        "title": {"$ref": "#/$defs/text"},
+        "behaviors": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^BHV-[0-9]{3,}$"}
+        },
+        "basis": {"enum": ["observed_legacy", "approved_business"]},
+        "status": {"enum": ["draft", "approved", "superseded"]},
+        "approved_by": {"$ref": "#/$defs/text"},
+        "approved_at": {"$ref": "#/$defs/timestamp"},
+        "superseded_by": {"type": "string", "pattern": "^BCT-[0-9]{3,}$"},
+        "clauses": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["when", "then"],
+          "properties": {
+            "given": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+            "when": {"$ref": "#/$defs/text"},
+            "then": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}}
+          }
+        },
+        "side_effects": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "comparison": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode"],
+          "properties": {
+            "mode": {"enum": ["exact", "normalized", "semantic"]},
+            "normalizations": {"type": "array", "items": {"$ref": "#/$defs/text"}}
+          },
+          "if": {"required": ["mode"], "properties": {"mode": {"enum": ["normalized", "semantic"]}}},
+          "then": {"required": ["normalizations"], "properties": {"normalizations": {"minItems": 1}}}
+        },
+        "deviations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^DEV-[0-9]{3,}$"}
+        },
+        "verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "evidence"],
+          "properties": {
+            "status": {"enum": ["unverified", "passed", "failed", "inconclusive"]},
+            "evidence": {"$ref": "#/$defs/evidence_refs"},
+            "note": {"$ref": "#/$defs/text"}
+          },
+          "allOf": [
+            {
+              "if": {"required": ["status"], "properties": {"status": {"enum": ["passed", "failed", "inconclusive"]}}},
+              "then": {"properties": {"evidence": {"minItems": 1}}}
+            },
+            {
+              "if": {"required": ["status"], "properties": {"status": {"const": "unverified"}}},
+              "then": {"properties": {"evidence": {"maxItems": 0}}}
+            },
+            {
+              "if": {"required": ["status"], "properties": {"status": {"const": "inconclusive"}}},
+              "then": {"required": ["note"]}
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {"required": ["status"], "properties": {"status": {"const": "approved"}}},
+          "then": {"required": ["approved_by", "approved_at"]}
+        },
+        {
+          "if": {"required": ["status"], "properties": {"status": {"const": "superseded"}}},
+          "then": {"required": ["superseded_by"]}
+        }
+      ]
+    }
+  }
+}

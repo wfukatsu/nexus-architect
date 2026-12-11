@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v1/behavior-mappings.schema.json",
+  "title": "Behavior mappings",
+  "description": "Where each legacy behavior lands in the target system. Many-to-many: one mapping may join several legacy behaviors to several target elements. A mapping that changes or retires a behavior names the deviation that allows it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_at", "generated_by", "mappings"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "generated_at": {"$ref": "#/$defs/timestamp"},
+    "generated_by": {"$ref": "#/$defs/text"},
+    "mappings": {"type": "array", "items": {"$ref": "#/$defs/mapping"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "service": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["api", "event", "job", "data", "ui", "internal"]},
+        "ref": {"$ref": "#/$defs/text"}
+      }
+    },
+    "mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "relation", "legacy", "target", "contracts", "rationale"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^MAP-[0-9]{3,}$"},
+        "title": {"$ref": "#/$defs/text"},
+        "relation": {"enum": ["preserved", "changed", "split", "merged", "retired", "new"]},
+        "legacy": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^BHV-[0-9]{3,}$"}
+        },
+        "target": {"type": "array", "items": {"$ref": "#/$defs/target"}},
+        "contracts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^BCT-[0-9]{3,}$"}
+        },
+        "deviations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^DEV-[0-9]{3,}$"}
+        },
+        "rationale": {"$ref": "#/$defs/text"},
+        "upstream": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[A-Za-z0-9][A-Za-z0-9._-]*$"}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"required": ["relation"], "properties": {"relation": {"const": "new"}}},
+          "then": {"properties": {"legacy": {"maxItems": 0}}},
+          "else": {"properties": {"legacy": {"minItems": 1}}}
+        },
+        {
+          "if": {"required": ["relation"], "properties": {"relation": {"const": "retired"}}},
+          "then": {"properties": {"target": {"maxItems": 0}}},
+          "else": {"properties": {"target": {"minItems": 1}}}
+        },
+        {
+          "if": {"required": ["relation"], "properties": {"relation": {"enum": ["changed", "retired"]}}},
+          "then": {"required": ["deviations"], "properties": {"deviations": {"minItems": 1}}}
+        },
+        {
+          "if": {"required": ["relation"], "properties": {"relation": {"const": "split"}}},
+          "then": {"properties": {"target": {"minItems": 2}}}
+        },
+        {
+          "if": {"required": ["relation"], "properties": {"relation": {"const": "merged"}}},
+          "then": {"properties": {"legacy": {"minItems": 2}}}
+        }
+      ]
+    }
+  }
+}

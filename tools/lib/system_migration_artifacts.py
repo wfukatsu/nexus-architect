@@ -1,0 +1,738 @@
+#!/usr/bin/env python3
+"""The system-migration artifacts: their schemas, their cross-references and the shared files.
+
+A system migration keeps six JSON artifacts under `reports/10_migration/` — the migration manifest,
+the behavior catalog, the behavioral contracts, the behavior mappings, the evidence index and the
+approved deviations (@rules/system-migration.md). Their shape is the versioned JSON Schema under
+`skills/common/system-migration/schemas/v<N>/`; this module reads those files as the only statement
+of shape, then checks what a schema cannot say: that every ID an artifact cites exists, that cited
+evidence is a file still carrying the content it was recorded with, that a behavior called
+`observed` was in fact run, and that a contract called `passed` has a passing differential run to
+show for it. A status that nobody established stays `unobserved` / `unverified` and is counted
+apart; nothing here defaults to success.
+
+It also owns the two writes a migration skill makes to files it shares with both pipelines:
+`work/traceability.json` (upsert of the `BHV-` / `BCT-` / `MAP-` / `DEV-` nodes) and one phase
+entry of `work/pipeline-progress.json`. Both are additive: every node, phase, option and gate the
+caller does not own is written back as it was read.
+
+Usage:
+  python3 tools/lib/system_migration_artifacts.py validate <project_dir>   (exit 1 on violations)
+  python3 tools/lib/system_migration_artifacts.py upgrade  <project_dir>   rewrite older artifacts
+  python3 tools/lib/system_migration_artifacts.py trace    <project_dir>   upsert the graph nodes
+  python3 tools/lib/system_migration_artifacts.py next-id  <project_dir> <PREFIX->
+  python3 tools/lib/system_migration_artifacts.py stamp    <project_dir> <phase> <status>
+                                                           [--summary=...] [--note=...] [--output=path ...]
+"""
+
+import copy
+import hashlib
+import json
+import os
+import re
+import sys
+import tempfile
+from collections import namedtuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from audit_log import now_iso  # noqa: E402
+from manifest_common import duplicates  # noqa: E402
+from open_questions import read_store  # noqa: E402
+from security_masking import scan_text  # noqa: E402
+
+REPO = os.path.dirname(os.path.dirname(HERE))
+SCHEMA_ROOT = os.path.join(REPO, "skills", "common", "system-migration", "schemas")
+BASE = os.path.join("reports", "10_migration")
+TRACEABILITY_PATH = os.path.join("work", "traceability.json")
+PROGRESS_PATH = os.path.join("work", "pipeline-progress.json")
+PLUGIN = "architect"
+
+# name, file under BASE, the key of its entry list, the ID prefix it mints, its traceability node type.
+# Evidence records are cited from the artifacts and are not derivation nodes, so they stay out of the graph.
+Artifact = namedtuple("Artifact", "name file key prefix node_type")
+ARTIFACTS = (
+    Artifact("migration_manifest", "migration-manifest.json", None, None, None),
+    Artifact("behavior_catalog", "behavior-catalog.json", "behaviors", "BHV-", "behavior"),
+    Artifact("behavioral_contracts", "behavioral-contracts.json", "contracts", "BCT-", "behavioral-contract"),
+    Artifact("behavior_mappings", "behavior-mappings.json", "mappings", "MAP-", "behavior-mapping"),
+    Artifact("evidence_index", "evidence-index.json", "evidence", "EVD-", None),
+    Artifact("approved_deviations", "approved-deviations.json", "deviations", "DEV-", "deviation"),
+)
+BY_NAME = {artifact.name: artifact for artifact in ARTIFACTS}
+MANIFEST = "migration_manifest"
+ID_PREFIXES = tuple(artifact.prefix for artifact in ARTIFACTS if artifact.prefix)
+
+# Evidence that comes from running a system. Anything else supports an inference, not an observation.
+EXECUTABLE_EVIDENCE = ("execution_capture", "test_run", "differential_run")
+TEXT_SCAN_LIMIT = 4 * 1024 * 1024
+PHASE_STATUSES = ("pending", "in_progress", "awaiting_approval", "revising", "completed", "failed", "skipped")
+STATUS_STAMP = {"in_progress": "started_at", "completed": "completed_at", "failed": "completed_at",
+                "skipped": "completed_at"}
+
+# Registered as (artifact name, from_version) -> function(document) -> the document at from_version + 1.
+# A new `schemas/v<N>/` directory needs one step per artifact from v<N-1>; the suite fails without it.
+UPGRADES = {}
+
+
+# ---------------------------------------------------------------------------------------------
+# The JSON Schema subset the schema files use. Reading them here, rather than restating them in
+# Python, keeps one statement of shape; an unsupported keyword is refused instead of ignored, so
+# a schema cannot promise a check this module does not make.
+# ---------------------------------------------------------------------------------------------
+
+ANNOTATIONS = ("$schema", "$id", "title", "description", "$defs")
+SUBSCHEMA_MAPS = ("properties", "$defs")
+SUBSCHEMAS = ("items", "if", "then", "else")
+KEYWORDS = ANNOTATIONS + SUBSCHEMAS + (
+    "$ref", "type", "const", "enum", "pattern", "minLength", "minItems", "maxItems", "uniqueItems",
+    "required", "properties", "additionalProperties", "allOf")
+_TYPES = {
+    "object": lambda v: isinstance(v, dict),
+    "array": lambda v: isinstance(v, list),
+    "string": lambda v: isinstance(v, str),
+    "boolean": lambda v: isinstance(v, bool),
+    "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    "number": lambda v: isinstance(v, (int, float)) and not isinstance(v, bool),
+    "null": lambda v: v is None,
+}
+
+
+def unsupported_keywords(schema, where="#"):
+    """Every keyword of a schema file this module would not enforce, as `<pointer>: <keyword>`."""
+    if not isinstance(schema, dict):
+        return ["%s: a schema must be an object" % where]
+    found = ["%s: %s" % (where, key) for key in schema if key not in KEYWORDS]
+    for key in SUBSCHEMA_MAPS:
+        for name, sub in (schema.get(key) or {}).items():
+            found += unsupported_keywords(sub, "%s/%s/%s" % (where, key, name))
+    for key in SUBSCHEMAS:
+        if key in schema:
+            found += unsupported_keywords(schema[key], "%s/%s" % (where, key))
+    for index, sub in enumerate(schema.get("allOf") or []):
+        found += unsupported_keywords(sub, "%s/allOf/%d" % (where, index))
+    if isinstance(schema.get("additionalProperties"), dict):
+        found += unsupported_keywords(schema["additionalProperties"], where + "/additionalProperties")
+    for name in ([schema["type"]] if isinstance(schema.get("type"), str) else schema.get("type") or []):
+        if name not in _TYPES:
+            found.append("%s: type %s" % (where, name))
+    return found
+
+
+def _same(left, right):
+    return left == right and isinstance(left, bool) == isinstance(right, bool)
+
+
+def _resolve(root, ref):
+    if not ref.startswith("#/"):
+        raise ValueError("only local $ref is supported: %s" % ref)
+    node = root
+    for part in ref[2:].split("/"):
+        node = node[part]
+    return node
+
+
+def _item_path(path, index, item):
+    label = item["id"] if isinstance(item, dict) and isinstance(item.get("id"), str) else index
+    return "%s[%s]" % (path, label)
+
+
+def schema_errors(value, schema, root=None, path="$"):
+    """Violations of `schema` by `value`, each as `<path>: <what is wrong>`."""
+    root = schema if root is None else root
+    errors = []
+    if "$ref" in schema:
+        errors += schema_errors(value, _resolve(root, schema["$ref"]), root, path)
+    if "const" in schema and not _same(value, schema["const"]):
+        errors.append("%s: must be %s" % (path, json.dumps(schema["const"])))
+    if "enum" in schema and not any(_same(value, allowed) for allowed in schema["enum"]):
+        errors.append("%s: %s is not one of %s" % (path, json.dumps(value), ", ".join(map(json.dumps, schema["enum"]))))
+    declared = schema.get("type")
+    if declared is not None:
+        names = [declared] if isinstance(declared, str) else declared
+        if not any(_TYPES[name](value) for name in names):
+            return errors + ["%s: must be %s" % (path, " or ".join(names))]
+    if isinstance(value, str):
+        if len(value) < schema.get("minLength", 0):
+            errors.append("%s: must not be empty" % path)
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            errors.append("%s: %s does not match %s" % (path, json.dumps(value), schema["pattern"]))
+    if isinstance(value, list):
+        if len(value) < schema.get("minItems", 0):
+            errors.append("%s: needs at least %d item(s), has %d" % (path, schema["minItems"], len(value)))
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            errors.append("%s: allows at most %d item(s), has %d" % (path, schema["maxItems"], len(value)))
+        if schema.get("uniqueItems") and duplicates(value):
+            errors.append("%s: repeats an item" % path)
+        if "items" in schema:
+            for index, item in enumerate(value):
+                errors += schema_errors(item, schema["items"], root, _item_path(path, index, item))
+    if isinstance(value, dict):
+        for key in schema.get("required", []):
+            if key not in value:
+                errors.append("%s: %s is required" % (path, key))
+        properties = schema.get("properties", {})
+        for key, sub in properties.items():
+            if key in value:
+                errors += schema_errors(value[key], sub, root, "%s.%s" % (path, key))
+        extra = schema.get("additionalProperties")
+        for key in value:
+            if key in properties:
+                continue
+            if extra is False:
+                errors.append("%s: %s is not a known field" % (path, key))
+            elif isinstance(extra, dict):
+                errors += schema_errors(value[key], extra, root, "%s.%s" % (path, key))
+    for sub in schema.get("allOf", []):
+        errors += schema_errors(value, sub, root, path)
+    if "if" in schema:
+        branch = "else" if schema_errors(value, schema["if"], root, path) else "then"
+        if branch in schema:
+            errors += schema_errors(value, schema[branch], root, path)
+    return errors
+
+
+# ---------------------------------------------------------------------------------------------
+# Versions
+# ---------------------------------------------------------------------------------------------
+
+def schema_versions(schema_root=SCHEMA_ROOT):
+    """The schema versions shipped, ascending — one `v<N>/` directory each."""
+    found = []
+    for name in os.listdir(schema_root):
+        match = re.fullmatch(r"v([1-9][0-9]*)", name)
+        if match and os.path.isdir(os.path.join(schema_root, name)):
+            found.append(int(match.group(1)))
+    return sorted(found)
+
+
+def load_schema(name, version, schema_root=SCHEMA_ROOT):
+    stem = BY_NAME[name].file[:-len(".json")]
+    with open(os.path.join(schema_root, "v%d" % version, stem + ".schema.json"), encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def upgrade_document(name, document, target, upgrades=None):
+    """(document at `target`, error). An older document is carried forward one registered step at a
+    time; a newer one is refused, never read as if its extra meaning were absent."""
+    upgrades = UPGRADES if upgrades is None else upgrades
+    label = BY_NAME[name].file
+    version = document.get("schema_version") if isinstance(document, dict) else None
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        return None, "%s: schema_version must be a positive integer, found %s" % (label, json.dumps(version))
+    if version > target:
+        return None, ("%s: schema_version %d is newer than this toolkit reads (%d) — update the toolkit, "
+                      "do not edit the number" % (label, version, target))
+    document = copy.deepcopy(document)
+    while version < target:
+        step = upgrades.get((name, version))
+        if step is None:
+            return None, "%s: no upgrade is registered from schema_version %d to %d" % (label, version, version + 1)
+        document = step(document)
+        if not isinstance(document, dict) or document.get("schema_version") != version + 1:
+            return None, "%s: the upgrade from schema_version %d did not produce version %d" % (
+                label, version, version + 1)
+        version += 1
+    return document, None
+
+
+# ---------------------------------------------------------------------------------------------
+# Reading
+# ---------------------------------------------------------------------------------------------
+
+def artifact_path(project_dir, name):
+    return os.path.join(project_dir, BASE, BY_NAME[name].file)
+
+
+def _relative(name):
+    return os.path.join(BASE, BY_NAME[name].file).replace(os.sep, "/")
+
+
+def _read_json(path):
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _write_json(path, data):
+    """Replace `path` in one step, so a reader never sees half of a shared file."""
+    directory = os.path.dirname(path)
+    os.makedirs(directory, exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=directory, prefix=".tmp-", suffix=".json")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump(data, out, indent=2, ensure_ascii=False)
+            out.write("\n")
+        os.replace(temporary, path)
+    except BaseException:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+        raise
+
+
+def read_artifacts(project_dir, schema_root=SCHEMA_ROOT, upgrades=None):
+    """(documents, on_disk, errors): each artifact present, carried to the current schema version in
+    memory; the version each file actually has; and what could not be read."""
+    current = schema_versions(schema_root)[-1]
+    documents, on_disk, errors = {}, {}, []
+    for artifact in ARTIFACTS:
+        path = artifact_path(project_dir, artifact.name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            raw = _read_json(path)
+        except (OSError, ValueError) as exc:
+            errors.append("%s: unreadable — %s" % (artifact.file, exc))
+            on_disk[artifact.name] = None
+            continue
+        if not isinstance(raw, dict):
+            errors.append("%s: must be a JSON object" % artifact.file)
+            on_disk[artifact.name] = None
+            continue
+        document, error = upgrade_document(artifact.name, raw, current, upgrades)
+        on_disk[artifact.name] = raw.get("schema_version")
+        if error:
+            errors.append(error)
+        else:
+            documents[artifact.name] = document
+    return documents, on_disk, errors
+
+
+def _entries(documents, name):
+    document = documents.get(name)
+    return document.get(BY_NAME[name].key, []) if document else []
+
+
+def _graph_ids(project_dir):
+    """The IDs in the shared graph, or None when the project has none yet."""
+    path = os.path.join(project_dir, TRACEABILITY_PATH)
+    if not os.path.isfile(path):
+        return None
+    try:
+        graph = _read_json(path)
+    except (OSError, ValueError):
+        return None
+    nodes = graph.get("nodes") if isinstance(graph, dict) else None
+    return {node.get("id") for node in nodes if isinstance(node, dict)} if isinstance(nodes, list) else None
+
+
+# ---------------------------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------------------------
+
+def _secret_errors(label, text):
+    return ["%s line %d: looks like an unmasked secret (%s) — mask it before it is recorded" % (
+        label, hit["line_number"], hit["rule_name"]) for hit in scan_text(text)]
+
+
+def _evidence_errors(project_dir, records):
+    """A cited piece of evidence is a file inside the project that still has the recorded content."""
+    errors = []
+    root = os.path.realpath(project_dir) + os.sep
+    for record in records:
+        rid, relative = record["id"], record["artifact"]
+        path = os.path.realpath(os.path.join(project_dir, relative))
+        if not path.startswith(root):
+            errors.append("%s: evidence file %s is outside the project" % (rid, relative))
+            continue
+        if not os.path.isfile(path) or os.path.getsize(path) == 0:
+            errors.append("%s: evidence file %s does not exist or is empty" % (rid, relative))
+            continue
+        with open(path, "rb") as handle:
+            content = handle.read()
+        if hashlib.sha256(content).hexdigest() != record["sha256"]:
+            errors.append("%s: evidence file %s no longer has the recorded sha256 — re-capture it, or record "
+                          "the new evidence under a new id" % (rid, relative))
+        if len(content) <= TEXT_SCAN_LIMIT and b"\0" not in content:
+            errors += _secret_errors("%s (%s)" % (rid, relative), content.decode("utf-8", errors="replace"))
+    return errors
+
+
+def _refs(owner, field, ids, known, what, errors):
+    for ref in ids or []:
+        if ref not in known:
+            errors.append("%s: %s cites %s, which is not %s" % (owner, field, ref, what))
+
+
+def _deviation_refs(owner, entry, deviations, errors):
+    """A cited deviation exists, names this entry in `applies_to`, and was not rejected."""
+    live = 0
+    for ref in entry.get("deviations", []):
+        deviation = deviations.get(ref)
+        if deviation is None:
+            errors.append("%s: deviations cites %s, which is not in %s" % (owner, ref, BY_NAME["approved_deviations"].file))
+            continue
+        if owner not in deviation["applies_to"]:
+            errors.append("%s: cites %s, whose applies_to does not name %s" % (owner, ref, owner))
+        if deviation["status"] == "rejected":
+            errors.append("%s: cites %s, which was rejected — a rejected deviation allows nothing" % (owner, ref))
+        else:
+            live += 1
+    return live
+
+
+def _cross_reference_errors(project_dir, documents):
+    errors = []
+    for artifact in ARTIFACTS:
+        if artifact.key and duplicates([e["id"] for e in _entries(documents, artifact.name)]):
+            errors.append("%s: an id appears twice" % artifact.file)
+    behaviors = {e["id"]: e for e in _entries(documents, "behavior_catalog")}
+    contracts = {e["id"]: e for e in _entries(documents, "behavioral_contracts")}
+    mappings = {e["id"]: e for e in _entries(documents, "behavior_mappings")}
+    evidence = {e["id"]: e for e in _entries(documents, "evidence_index")}
+    deviations = {e["id"]: e for e in _entries(documents, "approved_deviations")}
+    own = set(behaviors) | set(contracts) | set(mappings) | set(deviations)
+    graph = _graph_ids(project_dir)
+    questions, has_store = read_store(project_dir)
+    question_ids = {row["id"] for row in questions}
+    evidence_file = "in " + BY_NAME["evidence_index"].file
+
+    errors += _evidence_errors(project_dir, evidence.values())
+
+    def upstream(owner, entry):
+        if graph is None:
+            return
+        for ref in entry.get("upstream", []):
+            if ref not in graph and ref not in own:
+                errors.append("%s: upstream %s is not a node in %s" % (owner, ref, TRACEABILITY_PATH))
+
+    for bid, behavior in behaviors.items():
+        _refs(bid, "evidence", behavior["evidence"], evidence, evidence_file, errors)
+        cited = [evidence[ref] for ref in behavior["evidence"] if ref in evidence]
+        if behavior["observation"] == "observed" and not any(
+                record["kind"] in EXECUTABLE_EVIDENCE and record["system"] in ("legacy", "both") for record in cited):
+            errors.append("%s: observation is observed, but none of its evidence is a run of the legacy system "
+                          "(%s) — reading code or a document makes it inferred" % (bid, " / ".join(EXECUTABLE_EVIDENCE)))
+        if has_store:
+            _refs(bid, "open_questions", behavior.get("open_questions"), question_ids,
+                  "in the Open Questions store (work/context.md)", errors)
+        if not _deviation_refs(bid, behavior, deviations, errors) and behavior["business_status"] == "defect" \
+                and all(ref in deviations for ref in behavior.get("deviations", [])):
+            errors.append("%s: business_status is defect, but no deviation that still stands covers it" % bid)
+        upstream(bid, behavior)
+
+    for cid, contract in contracts.items():
+        _refs(cid, "behaviors", contract["behaviors"], behaviors, "in " + BY_NAME["behavior_catalog"].file, errors)
+        _deviation_refs(cid, contract, deviations, errors)
+        successor = contract.get("superseded_by")
+        if successor is not None and (successor == cid or successor not in contracts):
+            errors.append("%s: superseded_by %s is not another contract" % (cid, successor))
+        if contract["status"] == "approved" and contract["basis"] == "observed_legacy":
+            unseen = [ref for ref in contract["behaviors"]
+                      if ref in behaviors and behaviors[ref]["observation"] != "observed"]
+            if unseen:
+                errors.append("%s: approved on the basis observed_legacy, but %s was never observed — capture it, "
+                              "or approve the contract on the basis approved_business" % (cid, ", ".join(unseen)))
+        verification = contract["verification"]
+        _refs(cid, "verification.evidence", verification["evidence"], evidence, evidence_file, errors)
+        runs = [evidence[ref] for ref in verification["evidence"] if ref in evidence]
+        outcomes = [(record["kind"], record.get("outcome")) for record in runs]
+        if verification["status"] == "passed":
+            if ("differential_run", "passed") not in outcomes:
+                errors.append("%s: verification is passed, but it cites no differential_run whose outcome is passed" % cid)
+            if any(outcome == "failed" for _, outcome in outcomes):
+                errors.append("%s: verification is passed, but it cites a run whose outcome is failed" % cid)
+        if verification["status"] == "failed" and not any(outcome == "failed" for _, outcome in outcomes):
+            errors.append("%s: verification is failed, but it cites no run whose outcome is failed" % cid)
+
+    for mid, mapping in mappings.items():
+        _refs(mid, "legacy", mapping["legacy"], behaviors, "in " + BY_NAME["behavior_catalog"].file, errors)
+        _refs(mid, "contracts", mapping["contracts"], contracts, "in " + BY_NAME["behavioral_contracts"].file, errors)
+        if mapping["legacy"]:
+            for ref in mapping["contracts"]:
+                if ref in contracts and not set(contracts[ref]["behaviors"]) & set(mapping["legacy"]):
+                    errors.append("%s: cites %s, which covers none of the behaviors this mapping moves" % (mid, ref))
+        if not _deviation_refs(mid, mapping, deviations, errors) and mapping["relation"] in ("changed", "retired") \
+                and all(ref in deviations for ref in mapping.get("deviations", [])):
+            errors.append("%s: relation is %s, but no deviation that still stands allows it" % (mid, mapping["relation"]))
+        upstream(mid, mapping)
+
+    for did, deviation in deviations.items():
+        _refs(did, "applies_to", deviation["applies_to"], own, "a behavior, contract or mapping of this migration", errors)
+        _refs(did, "evidence", deviation.get("evidence"), evidence, evidence_file, errors)
+    return errors
+
+
+def validate_project(project_dir, schema_root=SCHEMA_ROOT, upgrades=None):
+    """Every violation of @rules/system-migration.md in a project's migration artifacts. An empty list
+    for a project that carries none: the migration is optional, and there is nothing to check."""
+    documents, on_disk, errors = read_artifacts(project_dir, schema_root, upgrades)
+    if not on_disk:
+        return []
+    if MANIFEST not in on_disk:
+        errors.append("%s is missing — the other artifacts are not a migration without it" % BY_NAME[MANIFEST].file)
+    current = schema_versions(schema_root)[-1]
+    for name, document in documents.items():
+        label = BY_NAME[name].file
+        errors += ["%s: %s" % (label, error[2:] if error.startswith("$.") else error)
+                   for error in schema_errors(document, load_schema(name, current, schema_root))]
+        with open(artifact_path(project_dir, name), encoding="utf-8") as handle:
+            errors += _secret_errors(label, handle.read())
+    if errors:
+        # Cross-references are only meaningful between artifacts that have their shape.
+        return errors
+    declared = set(documents[MANIFEST]["artifacts"])
+    present = set(documents) - {MANIFEST}
+    errors += ["%s: declares %s, but %s does not exist" % (BY_NAME[MANIFEST].file, name, BY_NAME[name].file)
+               for name in sorted(declared - present)]
+    errors += ["%s exists, but %s does not declare %s" % (BY_NAME[name].file, BY_NAME[MANIFEST].file, name)
+               for name in sorted(present - declared)]
+    return errors + _cross_reference_errors(project_dir, documents)
+
+
+def summarize(documents):
+    """Counts for a report or a gate. What nobody established is its own number — `unobserved`,
+    `unverified`, `inconclusive` — and is never folded into `passed`."""
+    behaviors = _entries(documents, "behavior_catalog")
+    contracts = _entries(documents, "behavioral_contracts")
+    mappings = _entries(documents, "behavior_mappings")
+    deviations = _entries(documents, "approved_deviations")
+
+    def tally(entries, read, values):
+        counts = {value: 0 for value in values}
+        for entry in entries:
+            counts[read(entry)] += 1
+        return counts
+
+    contracted = {ref for contract in contracts for ref in contract["behaviors"]}
+    mapped = {ref for mapping in mappings for ref in mapping["legacy"]}
+    return {
+        "behaviors": len(behaviors),
+        "observation": tally(behaviors, lambda b: b["observation"], ("observed", "inferred", "unobserved")),
+        "business_status": tally(behaviors, lambda b: b["business_status"],
+                                 ("unreviewed", "approved", "defect", "retired")),
+        "without_contract": sorted(b["id"] for b in behaviors if b["id"] not in contracted),
+        "without_mapping": sorted(b["id"] for b in behaviors if b["id"] not in mapped),
+        "contracts": len(contracts),
+        "verification": tally(contracts, lambda c: c["verification"]["status"],
+                              ("passed", "failed", "inconclusive", "unverified")),
+        "deviations": tally(deviations, lambda d: d["status"], ("approved", "proposed", "rejected")),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# Upgrade on disk
+# ---------------------------------------------------------------------------------------------
+
+def upgrade_project(project_dir, schema_root=SCHEMA_ROOT, upgrades=None):
+    """(rewritten file names, errors). Each older artifact is rewritten at the current version, its
+    previous content kept beside it as `<name>.v<N>.json`. Nothing is written unless the upgraded set
+    validates; an artifact already current is left alone."""
+    documents, on_disk, errors = read_artifacts(project_dir, schema_root, upgrades)
+    if errors:
+        return [], errors
+    current = schema_versions(schema_root)[-1]
+    stale = [name for name in documents if on_disk[name] != current]
+    if not stale:
+        return [], []
+    originals = {name: open(artifact_path(project_dir, name), "rb").read() for name in stale}
+    try:
+        for name in stale:
+            _write_json(artifact_path(project_dir, name), documents[name])
+        errors = validate_project(project_dir, schema_root, upgrades)
+    finally:
+        if errors:
+            for name, content in originals.items():
+                with open(artifact_path(project_dir, name), "wb") as handle:
+                    handle.write(content)
+    if errors:
+        return [], ["the upgraded artifacts do not validate; nothing was changed"] + errors
+    for name, content in originals.items():
+        path = artifact_path(project_dir, name)
+        with open("%s.v%d.json" % (path[:-len(".json")], on_disk[name]), "wb") as handle:
+            handle.write(content)
+    return [BY_NAME[name].file for name in stale], []
+
+
+# ---------------------------------------------------------------------------------------------
+# The shared files
+# ---------------------------------------------------------------------------------------------
+
+def _upstream_of(name, entry):
+    if name == "behavior_catalog":
+        return list(entry.get("upstream", []))
+    if name == "behavioral_contracts":
+        return list(entry["behaviors"])
+    if name == "behavior_mappings":
+        return list(entry["legacy"]) + list(entry["contracts"]) + list(entry.get("upstream", []))
+    return list(entry["applies_to"])
+
+
+def trace_nodes(documents):
+    """The graph nodes the artifacts stand for, in the shape of @docs/design.md §1.5."""
+    nodes = []
+    for artifact in ARTIFACTS:
+        if not artifact.node_type or artifact.name not in documents:
+            continue
+        for entry in _entries(documents, artifact.name):
+            title = entry.get("title") or "%s: %s" % (entry["relation"], ", ".join(entry["legacy"]) or "new")
+            nodes.append({"id": entry["id"], "type": artifact.node_type, "title": title,
+                          "skill": documents[artifact.name]["generated_by"], "source_file": _relative(artifact.name),
+                          "upstream": _upstream_of(artifact.name, entry)})
+    return nodes
+
+
+def upsert_traceability(project_dir, schema_root=SCHEMA_ROOT, upgrades=None):
+    """((added ids, updated ids), errors). Upserts this migration's nodes into `work/traceability.json`
+    — created as an empty graph when absent — and writes every other node back untouched. Refuses,
+    writing nothing, when the artifacts do not validate, when an upstream does not resolve, or when one
+    of the ids already belongs to a node some other artifact wrote."""
+    errors = validate_project(project_dir, schema_root, upgrades)
+    if errors:
+        return ([], []), ["the migration artifacts do not validate; the graph was not touched"] + errors
+    documents, _, _ = read_artifacts(project_dir, schema_root, upgrades)
+    path = os.path.join(project_dir, TRACEABILITY_PATH)
+    if os.path.isfile(path):
+        try:
+            graph = _read_json(path)
+        except (OSError, ValueError) as exc:
+            return ([], []), ["%s: unreadable — %s" % (TRACEABILITY_PATH, exc)]
+        if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list):
+            return ([], []), ["%s: has no nodes list — repair it rather than start a second graph" % TRACEABILITY_PATH]
+    else:
+        graph = {"schema_version": 1, "nodes": []}
+    before = copy.deepcopy(graph)
+    ours = {_relative(artifact.name) for artifact in ARTIFACTS}
+    existing = {node.get("id"): node for node in graph["nodes"] if isinstance(node, dict)}
+    wanted = trace_nodes(documents)
+    known = set(existing) | {node["id"] for node in wanted}
+    for node in wanted:
+        held = existing.get(node["id"])
+        if held is not None and held.get("source_file") not in ours:
+            errors.append("%s: the graph already has this id from %s (%s) — allocate another with next-id" % (
+                node["id"], held.get("skill"), held.get("source_file")))
+        errors += ["%s: upstream %s is not a node in %s" % (node["id"], ref, TRACEABILITY_PATH)
+                   for ref in node["upstream"] if ref not in known]
+    if errors:
+        return ([], []), errors
+    added, updated = [], []
+    for node in wanted:
+        held = existing.get(node["id"])
+        if held is None:
+            graph["nodes"].append(node)
+            added.append(node["id"])
+        elif any(held.get(key) != value for key, value in node.items()):
+            held.update(node)
+            updated.append(node["id"])
+    if graph != before or not os.path.isfile(path):
+        _write_json(path, graph)
+    return (added, updated), []
+
+
+def next_id(project_dir, prefix, schema_root=SCHEMA_ROOT, upgrades=None):
+    """The next free id under `prefix`: highest number in the graph and in the artifacts, plus one
+    (@docs/design.md §1.5 rule 4) — numbering from one file alone is how two meanings share an id."""
+    if prefix not in ID_PREFIXES:
+        raise ValueError("%s is not a system-migration prefix (%s)" % (prefix, ", ".join(ID_PREFIXES)))
+    documents, _, _ = read_artifacts(project_dir, schema_root, upgrades)
+    seen = set(_graph_ids(project_dir) or ())
+    for artifact in ARTIFACTS:
+        if artifact.key:
+            seen |= {entry.get("id") for entry in _entries(documents, artifact.name) if isinstance(entry, dict)}
+    numbers = [int(match.group(1)) for match in
+               (re.fullmatch(re.escape(prefix) + r"([0-9]+)", value) for value in seen if isinstance(value, str))
+               if match]
+    return "%s%03d" % (prefix, max(numbers, default=0) + 1)
+
+
+def stamp_phase(project_dir, phase, status, at=None, outputs=None, summary=None, note=None):
+    """Errors, empty on success. Writes one architect phase entry of `work/pipeline-progress.json`
+    (@skills/common/progress-registry.md) and nothing else: the other phases, `options`, `gates` and
+    every key this function does not know are written back as read. An entry another pipeline owns
+    under the same name is refused, not taken over."""
+    if status not in PHASE_STATUSES:
+        return ["%s is not a registry status (%s)" % (status, ", ".join(PHASE_STATUSES))]
+    path = os.path.join(project_dir, PROGRESS_PATH)
+    if not os.path.isfile(path):
+        return ["%s does not exist — run /architect:init-output first" % PROGRESS_PATH]
+    try:
+        registry = _read_json(path)
+    except (OSError, ValueError) as exc:
+        return ["%s: unreadable — %s" % (PROGRESS_PATH, exc)]
+    if not isinstance(registry, dict) or not isinstance(registry.setdefault("phases", {}), dict):
+        return ["%s: phases is not a map" % PROGRESS_PATH]
+    entry = registry["phases"].get(phase)
+    if entry is not None and not isinstance(entry, dict):
+        return ["%s: the %s entry is not an object" % (PROGRESS_PATH, phase)]
+    if entry is not None and entry.get("plugin") not in (None, PLUGIN):
+        return ["%s: the %s entry belongs to the %s pipeline and was left as it is" % (
+            PROGRESS_PATH, phase, entry.get("plugin"))]
+    at = at or now_iso()
+    entry = registry["phases"].setdefault(phase, {})
+    entry.update({"status": status, "plugin": PLUGIN, "updated_at": at})
+    if status in STATUS_STAMP:
+        entry[STATUS_STAMP[status]] = at
+    for key, value in (("outputs", outputs), ("summary", summary), ("note", note)):
+        if value is not None:
+            entry[key] = value
+    registry["updated_at"] = at
+    _write_json(path, registry)
+    return []
+
+
+# ---------------------------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------------------------
+
+def _fail(errors):
+    for error in errors:
+        print(error)
+    print("%d violation(s)" % len(errors))
+    return 1
+
+
+def main(argv):
+    options = [arg for arg in argv if arg.startswith("--")]
+    args = [arg for arg in argv if not arg.startswith("--")]
+    if len(args) < 2 or args[0] not in ("validate", "upgrade", "trace", "next-id", "stamp"):
+        print(__doc__.split("Usage:")[1].strip())
+        return 2
+    command, project_dir = args[0], args[1]
+    if command == "validate":
+        errors = validate_project(project_dir)
+        if errors:
+            return _fail(errors)
+        documents, on_disk, _ = read_artifacts(project_dir)
+        if not on_disk:
+            print("no migration artifacts in %s — nothing to validate" % project_dir)
+            return 0
+        print("the migration artifacts are well-formed")
+        print(json.dumps(summarize(documents), indent=2))
+        return 0
+    if command == "upgrade":
+        rewritten, errors = upgrade_project(project_dir)
+        if errors:
+            return _fail(errors)
+        print("upgraded: %s" % ", ".join(rewritten) if rewritten else "every artifact is already current")
+        return 0
+    if command == "trace":
+        (added, updated), errors = upsert_traceability(project_dir)
+        if errors:
+            return _fail(errors)
+        print("%s: %d node(s) added, %d updated" % (TRACEABILITY_PATH, len(added), len(updated)))
+        return 0
+    if command == "next-id":
+        if len(args) != 3:
+            print("next-id needs a prefix: %s" % ", ".join(ID_PREFIXES))
+            return 2
+        try:
+            print(next_id(project_dir, args[2]))
+        except ValueError as exc:
+            print(exc)
+            return 2
+        return 0
+    if len(args) != 4:
+        print("stamp needs a phase and a status")
+        return 2
+    values = {key: value for key, _, value in (option[2:].partition("=") for option in options)
+              if key in ("summary", "note", "at")}
+    outputs = [option.partition("=")[2] for option in options if option.startswith("--output=")]
+    errors = stamp_phase(project_dir, args[2], args[3], at=values.get("at"), outputs=outputs or None,
+                         summary=values.get("summary"), note=values.get("note"))
+    if errors:
+        return _fail(errors)
+    print("%s: %s is %s" % (PROGRESS_PATH, args[2], args[3]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

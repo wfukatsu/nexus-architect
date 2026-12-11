@@ -40,6 +40,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | TDD workflow | rules/tdd-workflow.md | Writing merge-bound code or generating a domain layer |
 | SQL migration | rules/sql-migration.md | `design-` / `implement-` / `verify-sql-migration` — one route per statement, evidence, verification states |
 | Database investigation | rules/database-investigation.md | Design-document and live catalog investigation |
+| System migration artifacts | rules/system-migration.md | Reading or writing anything under `reports/10_migration/` — the six artifacts, the `BHV-` / `BCT-` / `MAP-` / `EVD-` / `DEV-` IDs, observed versus approved, evidence, schema versions, production authorization |
 | ScalarDB exception handling | rules/scalardb-exception-handling.md | Exception handling, retry logic |
 | ScalarDB CRUD patterns | rules/scalardb-crud-patterns.md | CRUD API operations |
 | ScalarDB JDBC patterns | rules/scalardb-jdbc-patterns.md | JDBC/SQL operations |
@@ -63,6 +64,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | Spring Boot integration | rules/spring-boot-integration.md | Java code generation |
 | Output structure contract | templates/output-structure.md | File dependencies |
 | Dependency manifests | skills/common/skill-dependencies.yaml, skills/product/common/skill-dependencies.yaml | Phase order, declared outputs, `model`, `id_prefix`, `conditions` — the source, not prose |
+| System migration schemas | skills/common/system-migration/schemas/v<N>/ | The JSON Schema of each migration artifact, one directory per `schema_version`; changing one is a new directory plus an upgrade step (`rules/system-migration.md` §6) |
 | Sub-agent patterns | skills/common/sub-agent-patterns.md | Spawning sub-agents |
 | Progress registry | skills/common/progress-registry.md | `pipeline-progress.json` schema and resume behavior |
 | Backlog checklist contract | skills/common/backlog-checklists.md | Ticking Epic/Sub-Epic/Issue checkboxes during backlog delivery |

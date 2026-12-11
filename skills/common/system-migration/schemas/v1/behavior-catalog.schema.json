@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v1/behavior-catalog.schema.json",
+  "title": "Behavior catalog",
+  "description": "What the legacy system does, one entry per behavior. `observation` says how the behavior is known; `business_status` says whether the business wants it kept. The two are never merged: an observed behavior is not thereby correct, and an unobserved one is not thereby absent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_at", "generated_by", "behaviors"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "generated_at": {"$ref": "#/$defs/timestamp"},
+    "generated_by": {"$ref": "#/$defs/text"},
+    "behaviors": {"type": "array", "items": {"$ref": "#/$defs/behavior"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "behavior": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "kind", "trigger", "observation", "business_status", "evidence"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^BHV-[0-9]{3,}$"},
+        "title": {"$ref": "#/$defs/text"},
+        "description": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["response", "data_change", "side_effect", "error", "transaction", "scheduled"]},
+        "trigger": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "ref"],
+          "properties": {
+            "type": {"enum": ["api", "ui", "batch", "message", "schedule", "database", "internal"]},
+            "ref": {"$ref": "#/$defs/text"}
+          }
+        },
+        "sources": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+        "observation": {"enum": ["observed", "inferred", "unobserved"]},
+        "unobserved_reason": {"$ref": "#/$defs/text"},
+        "business_status": {"enum": ["unreviewed", "approved", "defect", "retired"]},
+        "reviewed_by": {"$ref": "#/$defs/text"},
+        "reviewed_at": {"$ref": "#/$defs/timestamp"},
+        "evidence": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^EVD-[0-9]{3,}$"}
+        },
+        "deviations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^DEV-[0-9]{3,}$"}
+        },
+        "open_questions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^OQ-[0-9]{3,}$"}
+        },
+        "upstream": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*-[A-Za-z0-9][A-Za-z0-9._-]*$"}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"required": ["observation"], "properties": {"observation": {"const": "unobserved"}}},
+          "then": {"required": ["unobserved_reason"]},
+          "else": {"properties": {"evidence": {"minItems": 1}}}
+        },
+        {
+          "if": {
+            "required": ["business_status"],
+            "properties": {"business_status": {"enum": ["approved", "defect", "retired"]}}
+          },
+          "then": {"required": ["reviewed_by", "reviewed_at"]}
+        },
+        {
+          "if": {"required": ["business_status"], "properties": {"business_status": {"const": "defect"}}},
+          "then": {"required": ["deviations"], "properties": {"deviations": {"minItems": 1}}}
+        }
+      ]
+    }
+  }
+}
