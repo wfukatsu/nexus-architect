@@ -7,6 +7,30 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.75.3] - 2026-12-11
+
+k8s-tf ナレッジバンドルを公開 upstream と照合して再検証しました（PR #232、#264）。スキル・ルール・
+フック・ツールの変更はありません。
+
+### 変更
+- **`security/kyverno.md` から「Kyverno v1.20 で従来型 policy が removal される」という記述を
+  改めました。** v1.20.0（2026-11-12 GA）は `kyverno.io` の ClusterPolicy・Policy・CleanupPolicy・
+  従来の PolicyException を実行しなくなり、作成と spec 更新を拒否しますが、CRD は残ります。削除は
+  v1.21 の予定で、日付は公表されていません。Helm の upgrade gate とその acknowledge flag、
+  `policies.kyverno.io` の storage version の `v1beta1` → `v1` 移行、upgrade 時に従来型の結果が
+  report から削られる点も加えました。出典に 1.20 の release 告知を、確認事項に 2 項目を追加して
+  います。`stale_after` は v1.21 の前に再確認するため 2027-03-01 です。
+- `secrets/external-secrets.md`: `CreatedOnce` だけでは既存の target Secret の上書きを防げず、
+  防げるのは `immutable: true` である、と明記しました。
+- `architecture/technology-stack.md`: 確認事項に残っていた「v1.20 で removal」の 1 行を直しました。
+- 8 文書は指針を変えずに再確認し、日付を更新しました。`delivery/argocd.md`・
+  `delivery/gitlab-cicd.md`・`architecture/design-build-checklist.md`・`foundation/helm.md`・
+  `delivery/docker-cosign.md`・`secrets/vault.md`・`operations/observability.md`・
+  `foundation/kustomize.md` です。
+- `knowledge/okf-k8s-tf-upstream/` は 2026-12-11 時点の状態です。再検証待ちには
+  `architecture/platform-architecture.md` と `architecture/supporting-stack.md` の 2 文書が残って
+  います。どちらも出典が対象実装の非公開 2 リポジトリだけで、公開情報からは再確認できません。
+
 ## [0.75.2] - 2026-12-11
 
 秘密のマスキング検査が動かないときに失敗するようにし、統合レポートにも同じ検査をかけ、フックの

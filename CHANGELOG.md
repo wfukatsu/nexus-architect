@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.75.3] - 2026-12-11
+
+The k8s-tf knowledge bundle re-verified against its public upstream (PRs #232, #264). No skill,
+rule, hook or tool changes.
+
+### Changed
+- **`security/kyverno.md` no longer says Kyverno v1.20 removes the legacy policy types.** v1.20.0
+  (GA 2026-11-12) stops executing `kyverno.io` ClusterPolicy, Policy, CleanupPolicy and the legacy
+  PolicyException and blocks their creation and spec updates, but keeps the CRDs; removal is
+  planned for v1.21, with no date published. The document now also covers the Helm upgrade gate
+  and its acknowledge flag, the `v1beta1` → `v1` storage migration of `policies.kyverno.io`, and
+  the pruning of legacy results from reports on upgrade, with the 1.20 announcement as a new
+  source and two new open questions. Its `stale_after` is 2027-03-01, ahead of v1.21.
+- `secrets/external-secrets.md`: `CreatedOnce` alone does not protect an existing target Secret
+  from being overwritten; `immutable: true` does.
+- `architecture/technology-stack.md`: the open-question line that repeated "removal in v1.20".
+- Eight documents re-verified with no change to their guidance and their dates moved:
+  `delivery/argocd.md`, `delivery/gitlab-cicd.md`, `architecture/design-build-checklist.md`,
+  `foundation/helm.md`, `delivery/docker-cosign.md`, `secrets/vault.md`,
+  `operations/observability.md`, `foundation/kustomize.md`.
+- `knowledge/okf-k8s-tf-upstream/` carries the state of 2026-12-11. Two documents remain on the
+  re-verification list — `architecture/platform-architecture.md` and
+  `architecture/supporting-stack.md` — because their only sources are the two private
+  repositories behind the observed tier.
+
 ## [0.75.2] - 2026-12-11
 
 A secret-masking check that fails when it cannot run, a compiled report that is scanned, and hook
