@@ -56,6 +56,11 @@ and why, exactly as for a passed `stale_after` (§6). `status` prints both lists
 `stale_after` and awaiting re-verification — as the freshness list `/infra:start` passes to the
 mode skills.
 
+A document whose every source is private is not put on the pending list by a passed `stale_after`:
+no public page can re-verify it. `REPORT.md` names these under "Private sources only"; the
+repository owner, who can read the private repositories, asks for their re-verification
+(`/architect:revise-knowledge --doc=<path>`). The stale date itself still holds (§6).
+
 **Never edit `$OKF` during a skill run.** A correction belongs in the citing skill or in a
 report's "OKF addendum candidates" section, stated as a correction. The bundle changes by two
 paths only, each landing as a reviewed change and each appending to `$OKF/log.md`:

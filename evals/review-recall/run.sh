@@ -12,6 +12,12 @@
 # builds from those same six skills, then a second session that verifies round 1 and rereads what
 # it covered thinly. Both review the project stage.py builds; neither sees defects.json.
 #
+# ScheduleWakeup is removed from every session: `claude -p` does not exit while a wakeup is pending,
+# and a reviewer that scheduled a 30-minute "fallback heartbeat" beside its sub-agents held the run
+# open for that long after writing its result (2026-12-11).
+# The write rule is passed as an absolute path as well: the list's `Edit(./**)` is relative to the
+# session's current directory, so after one `cd reports/03_design && …` every later Write to the
+# project was refused (5 of 36 sessions, 2026-12-11 — each had changed directory first).
 # Sessions run under `--permission-mode dontAsk` with evals/permissions/headless-run.settings.json,
 # not bypassPermissions: a tool call outside the allow list is refused and the session goes on,
 # and summary.json lists every refusal. REVIEW_RECALL_CAP (USD, default 6) caps each session, not
@@ -25,7 +31,9 @@ CONFIG="${1:-}"; shift || true
 case "$CONFIG" in six|single) ;; *) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;; esac
 CAP="${REVIEW_RECALL_CAP:-6}"
 
-OUT="$ROOT/evals/results/review-recall-$CONFIG-$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+export REVIEW_RECALL_DEFECTS="${REVIEW_RECALL_DEFECTS:-defects.json}"   # the answer key: defects.json or defects-hard.json
+SET="$(basename "$REVIEW_RECALL_DEFECTS" .json)"
+OUT="$ROOT/evals/results/review-recall-$CONFIG-$SET-$(date -u +%Y-%m-%dT%H-%M-%SZ)"
 PROJECT="$OUT/project"
 mkdir -p "$PROJECT"
 python3 "$HERE/stage.py" "$PROJECT"
@@ -47,7 +55,8 @@ session() {  # session <name> <model> <prompt> [claude options...]
   # two variables are what a parent Claude Code session exports to a child it starts.
   (cd "$PROJECT" && env -u CLAUDE_CODE_SUBAGENT_MODEL -u CLAUDE_EFFORT \
       claude -p "$prompt" --plugin-dir "$STAGE" --model "$model" --setting-sources project,local \
-      --settings "$ROOT/evals/permissions/headless-run.settings.json" --permission-mode dontAsk \
+      --settings "$ROOT/evals/permissions/headless-run.settings.json" --permission-mode dontAsk --disallowedTools ScheduleWakeup \
+      --allowedTools "Edit(/$OUT/project/**)" \
       --output-format json --max-budget-usd "$CAP" "$@" < /dev/null \
       > "$OUT/session-$name.json" 2> "$OUT/session-$name.err") || echo "session $name exited non-zero" >&2
 }
@@ -95,7 +104,7 @@ for path in sorted(glob.glob(os.path.join(out, "session-*.json"))):
                      "turns": sum(r.get("num_turns") or 0 for r in results),
                      "is_error": results[-1].get("is_error"), "subtype": results[-1].get("subtype"),
                      "permission_denials": refused})
-json.dump({"config": config, "started": started, "wall_clock_s": int(wall), "cap_usd_per_session": float(cap),
+json.dump({"config": config, "defects": os.environ.get("REVIEW_RECALL_DEFECTS"), "started": started, "wall_clock_s": int(wall), "cap_usd_per_session": float(cap),
            "cost_usd": round(total, 4), "sessions": sessions}, open(os.path.join(out, "summary.json"), "w"), indent=1)
 print("cost USD %.2f, wall clock %ss, refusals %d" % (total, wall, sum(len(s.get("permission_denials", [])) for s in sessions)))
 PY

@@ -168,6 +168,79 @@ graded (`validate_expected`, exit 2), and a value its rule cannot compare is a f
 carrying the error, never a traceback. The verdict is PASS when no check fails. `grade` exits 0 on
 PASS, 1 on FAIL, 2 on a usage error.
 
+#### Whole pipeline under the allow list (2026-12-11, toolkit 0.75.3, Claude Code 2.1.345, one run)
+
+`greenfield-brief` end to end with `--permission-mode dontAsk --settings
+evals/permissions/headless-run.settings.json --setting-sources project,local`:
+
+| | reference (`bypassPermissions`, 2026-11-15) | this run (`dontAsk` + allow list) |
+|---|---|---|
+| Thresholds | PASS 9/9 | **FAIL 8/9** — `phase_completion.failed` = 1 |
+| Phases | 8 completed, 0 failed | 7 completed, `report` failed |
+| Requirement coverage | 12/12 | 14/17 |
+| Report validity | 31 files, 0 failures | 29 files, 0 failures |
+| Cost | USD 20.63 | USD 16.32 |
+| Wall clock | 2413 s | 4320 s (two review-recall runs shared the machine) |
+
+The allow list does not carry the whole pipeline, so the default stays `bypassPermissions`:
+
+- 12 of 25 shell calls were refused (3 of 4 in the main thread, 9 of 21 in sub-agents). Eleven
+  were chained commands (`find … && cat …`, `P=…; wc -l …`); the twelfth was
+  `python3 …/adr_records.py <project>; echo exit=$?` — a validator the list allows, refused
+  because of the trailing `; echo`.
+- After a refusal the sessions treated the shell as unavailable rather than retrying the command
+  alone. `report` never attempted `tools/build-report.py` and stamped itself failed;
+  `init-output`, `adr_records.py`, the API-style validator and renderer, `example_chain.py`,
+  `learned_rules.py` and most `audit_log.py` events did not run (the registry's warnings say so,
+  and `api-style-decisions.md` carries `source_sha256: not-computed`).
+- What would have to change before the list can be the default: the skills call each tool alone
+  (no `&&`, `;`, pipe or `$?` echo), or the list is widened to the read-only commands the chains
+  use (`find`, `cat`, `grep`, `head`) — and a rerun shows `report` built.
+
+**Widening the list did not fix it (second run, same day).** With `find`, `cat`, `grep`, `head`,
+`tail`, `sort` and `echo` added (and `find … -delete` / `-exec` denied), the rerun did worse:
+FAIL 7/9, the pipeline stopped at `design-api` (3 phases completed, the reviews and `report`
+skipped as dependents), 8 ADR validator errors, USD 13.55 in 1620 s. Only 8 shell calls were made
+in the whole run, 4 of them refused — each a chain opening with a variable assignment
+(`P=/…/plugin; pwd; ls …`), a `2>&1 | head` tail or `find … -exec`. The sessions then reported
+"Bash was denied in this session" and stopped calling the shell at all; `design-api` never tried
+the renderer that writes `api-style-decisions.md`, and its missing output failed the phase.
+
+So the limit is not which commands the list names: one refused chain makes the model treat the
+shell as gone. An allow list is workable for the pipeline only if the sessions are told its shape
+up front.
+
+**Telling the sessions the rule fixed it (third run, same day): PASS 9/9.** Two changes: the
+runner appends `evals/permissions/headless-shell-rule.txt` to the system prompt (one command per
+call, no assignment, chain, pipe or redirection; a refusal is of that command line, so issue it
+again alone; pass the rule to every sub-agent), and `/architect:pipeline`'s phase prompt says the
+same about the tools a skill names.
+
+| | reference (`bypassPermissions`) | run 1 (list) | run 2 (wider list) | run 3 (wider list + rule) |
+|---|---|---|---|---|
+| Thresholds | PASS 9/9 | FAIL 8/9 | FAIL 7/9 | **PASS 9/9** |
+| Phases completed / failed | 8 / 0 | 7 / 1 | 3 / 1 | 8 / 0 |
+| Shell calls (refused) | — | 25 (12) | 8 (4) | 271 (30) |
+| ADR validator errors | 0 | 0 (not run) | 8 | 0 |
+| Cost, wall clock | USD 20.63, 2413 s | USD 16.32, 4320 s | USD 13.55, 1620 s | USD 21.04, 2055 s |
+
+The 30 refusals left are single read commands (`ls`, `grep`, `find`, `head`) on the staged plugin
+directory, outside the project; the sessions read those files with Read instead and carried on. No
+write was refused in this run, though it did not pass the absolute write rule the review-recall
+runner now does (§ Third measurement) — pass it too. The command that passed:
+
+```bash
+tools/eval-outcomes.sh run greenfield-brief --permission-mode dontAsk \
+  --settings "$PWD/evals/permissions/headless-run.settings.json" --setting-sources project,local \
+  --disallowedTools ScheduleWakeup \
+  --append-system-prompt "$(cat evals/permissions/headless-shell-rule.txt)" \
+  --max-budget-usd 40 --output-format json
+```
+
+One passing run, on the smallest task. The tasks that generate code and run Gradle have not been
+tried under the list, so `bypassPermissions` remains what the reference scorecards were made with;
+for `greenfield-brief` the command above is a measured alternative.
+
 ### Comparing with another toolkit (the AI-DLC protocol)
 
 1. **Same brief, same model, same harness.** Give the other toolkit `greenfield-brief/brief.md`
@@ -201,7 +274,8 @@ more: every task's card is a runner run).
 Does the review find what is wrong? `evals/review-recall/` holds one frozen set of design documents
 (`input/`, from the ec-monolith-legacy reference run) and twelve defects planted into a copy of
 them (`defects.json`: two per design-review perspective, each an exact find/replace with a
-one-sentence summary). Two review configurations review the planted copy, and `grade.py` reports
+one-sentence summary). A second, harder key is `defects-hard.json` (ten defects), selected with
+`REVIEW_RECALL_DEFECTS=defects-hard.json` for `run.sh`, `stage.py` and `grade.py`. Two review configurations review the planted copy, and `grade.py` reports
 which defects each named.
 
 ```bash
@@ -252,3 +326,83 @@ Refusals under `dontAsk` (§ Permissions for a headless run): 8 in `six`, 4 in `
 shell command chaining `find`, `cat` or a `for` loop — none stopped a session. `python3 <tool>` on
 its own ran; the same call chained with `cat` or `ls` was refused, which is how `single` lost its
 validators. A skill that wants a validator's output under this list has to call it alone.
+
+### Second measurement: the harder set (2026-12-11, toolkit 0.75.3, Claude Code 2.1.345, one run each)
+
+`defects-hard.json` plants ten defects of the kinds the first set lacked: a rule violation written
+consistently in two places (an unknown commit status retried under a new `order_id`), three
+cross-document contradictions, three numeric or guarantee relations (assumed clock skew above the
+grace window, a dedup key that changes per publish attempt) and three omissions (no write freeze,
+no retry bound, one checklist row removed).
+
+| | `six` | `single` |
+|---|---|---|
+| Planted defects found (confirmed by reading) | 9 / 10 — missed H10 | 8 / 10 — missed H08, H10; 7 in round 1, H07 added in round 2 |
+| Grader's candidate recall | 10 / 10 (H10 a false candidate) | 9 / 10 (H10 a false candidate) |
+| Findings | 201 across six files | 17 after round 1; 27 after round 2 (8 corrected, 10 added) |
+| Cost | USD 22.60 | USD 7.94 (2.70 + 5.24) |
+| Wall clock | 449 s | about 530 s of work; round 2 then sat idle for 22 minutes on a pending wakeup and was stopped by hand |
+
+- **H10, the removed checklist row, was found by neither.** Nothing in either run says the
+  expiring-state checklist lacks its catch-up point; the findings that mention a checkpoint are
+  about other things. A silent omission with no contradicting text left behind is the one kind
+  neither configuration caught.
+- **H08 separates them, by coverage, not by judgement.** `single` recorded
+  `aggregates/aggregate-order.md` as not read in both rounds, and the defect is in that file.
+  Three of `six`'s perspectives found it. One reviewer with a budget skips documents; six
+  reviewers each choosing what to read covered all of them.
+- **Round 2 earned something this time**: it found H07 and corrected eight round-1 findings.
+- **Cost ratio unchanged**: `single` at 35% of `six`.
+- **Still one run each**, and a one-defect difference at n=1 is not a ranking. The grader's loose
+  patterns produced a false candidate for H10 in both runs — read the match before counting it.
+- Nothing in the plugin changed on this result. If `single` were ever made a skill, the two things
+  it needs first are a coverage rule (every document read, or the unread ones named in the
+  verdict) and the verdict files the gate consumes.
+
+**Why round 2 did not exit.** It launched four background sub-agents and, beside them, called
+`ScheduleWakeup` with `delaySeconds: 1800` as a "fallback heartbeat". The agents finished in three
+minutes and the result was written, but `claude -p` does not exit while a wakeup is pending, so the
+process waited for 10:12 with nothing left to do. The first measurement's round 2 also scheduled
+one (1200 s) but ended it with a `stop` call after writing its result, and exited 13 seconds
+later — whether a run hangs depended on the model remembering to cancel. `run.sh` now passes
+`--disallowedTools ScheduleWakeup`; a probe session confirmed the tool is then absent and the
+session ends on its last turn. `tools/eval-outcomes.sh` takes its options from the caller, so add
+the same flag there when a task's sessions use background agents.
+
+### Third measurement: the harder set, three more runs each (2026-12-11, same versions, widened allow list)
+
+Matches confirmed by reading, as before. Together with the second measurement this is four runs
+of each configuration.
+
+| Run | `six` found | `six` cost | `single` found | `single` cost |
+|---|---|---|---|---|
+| second measurement | 9 / 10 (H10) | USD 22.60 | 8 / 10 (H08, H10) | USD 7.94 |
+| 1 | 9 / 10 (H10) | USD 22.65 | 9 / 10 (H10) | USD 5.87 |
+| 2 | 8 / 10 (H06, H10) — **partial run**, see below | USD 23.92 | 9 / 10 (H10) | USD 9.08 |
+| 3 | 9 / 10 (H10) | USD 23.28 | 9 / 10 (H10) | USD 8.52 |
+
+- **No ranking.** Over four runs `six` found 9, 9, 8 (partial), 9 and `single` 8, 9, 9, 9. The
+  one-defect gap of the second measurement did not repeat: `single` found H08 in all three new
+  runs (in round 1 twice, in round 2 once). What a single run showed as a difference was variance.
+- **H10 was found in none of the eight runs.** A checklist row removed without leaving a
+  contradiction is invisible to both configurations; the grader's loose patterns reported it as
+  a candidate every time. If omissions matter, neither more reviewers nor more rounds is the fix —
+  a structural check is (for example, the saga and expiring-state checklists validated for their
+  numbered points by a script).
+- **Cost is the stable difference**: `single` USD 5.87–9.08 against `six` USD 22.60–23.92, about a
+  third. `six` returns six to eight times as many findings; whether those hold more real defects
+  was again not judged.
+- **Run 2 of `six` is partial, and the cause is the allow list.** Three perspectives (business,
+  operations, scalardb) had their `Write` of `reports/review/individual/<name>.json` refused and
+  ended asking for write permission; only three result files exist, and H06 is among what the
+  missing three would have carried. The same sessions wrote that file in the other three runs
+  under the same settings.
+  **Cause, found afterwards:** the list's `Edit(./**)` is relative to the session's current
+  directory. Each refused session had first run an allowed `cd reports/03_design && grep …`, which
+  moved the directory for the rest of the session; a `Write` to `reports/review/…` was then
+  outside `./**`. Over the 36 sessions of the hard-set runs, 5 changed directory and the same 5
+  had a write refused; none of the other 31 did. Two probe sessions reproduce it (write after
+  `cd sub/deep`: refused; without: written), and a third shows the fix: an absolute rule,
+  `--allowedTools "Edit(//abs/project/**)"`, still matches after the `cd`. `run.sh` now passes
+  it. `tools/eval-outcomes.sh` callers have to add the same option for the scratch project.
+- Nothing in the plugin changed on this result.

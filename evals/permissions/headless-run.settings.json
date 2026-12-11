@@ -13,6 +13,13 @@
       "Bash(ls *)",
       "Bash(date *)",
       "Bash(wc *)",
+      "Bash(find *)",
+      "Bash(cat *)",
+      "Bash(grep *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(sort *)",
+      "Bash(echo *)",
       "Bash(git status*)",
       "Bash(git log*)",
       "Bash(git diff*)",
@@ -23,7 +30,9 @@
       "Read(.env.*)",
       "Bash(git push*)",
       "Bash(curl *)",
-      "Bash(wget *)"
+      "Bash(wget *)",
+      "Bash(find * -delete*)",
+      "Bash(find * -exec*)"
     ]
   }
 }

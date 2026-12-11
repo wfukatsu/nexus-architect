@@ -284,6 +284,21 @@ try:
     check("a passed stale_after lists it on its own",
           U.pending_documents(b, s3, "2026-09-22") == {"foundation/x.md": ["past stale_after 2026-09-01"]},
           U.pending_documents(b, s3, "2026-09-22"))
+    y = os.path.join(os.path.dirname(x), "private-only.md")
+    with open(y, "w") as fh:
+        fh.write('---\ntitle: P\nverified: { by: "process:x", at: "2026-08-19T00:00:00+09:00" }\n'
+                 'stale_after: 2026-09-01\nsources:\n'
+                 '  - { id: p, resource: "https://gitlab.com/scalar-labs/private", title: P }\n---\n# p\n')
+    check("a document with private sources only is known, with its date",
+          U.private_only_documents(b) == {"foundation/private-only.md": "2026-09-01"}, U.private_only_documents(b))
+    check("its passed stale_after does not put it on the pending list — nothing public can re-verify it",
+          "foundation/private-only.md" not in U.pending_documents(b, s3, "2026-09-22"),
+          U.pending_documents(b, s3, "2026-09-22"))
+    rep_p = U.render_report(dict(s3, pending={}), d3, [],
+                            U.private_sources(b), private_only=U.private_only_documents(b))
+    check("the report names it apart, as re-verified on the owner's instruction",
+          "## Private sources only" in rep_p and "`foundation/private-only.md` — stale_after 2026-09-01 (passed)" in rep_p, rep_p[-400:])
+    os.remove(y)
     with open(x, "w") as fh:
         fh.write(DOC % "2027-01-01")
 

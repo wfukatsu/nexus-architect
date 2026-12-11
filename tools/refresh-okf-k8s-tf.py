@@ -120,7 +120,8 @@ def main(argv):
             json.dump(state, fh, indent=2, ensure_ascii=False)
             fh.write("\n")
         with open(os.path.join(UPSTREAM, "REPORT.md"), "w", encoding="utf-8") as fh:
-            fh.write(up.render_report(state, delta, errors, up.private_sources(BUNDLE), applied))
+            fh.write(up.render_report(state, delta, errors, up.private_sources(BUNDLE), applied,
+                                      private_only=up.private_only_documents(BUNDLE)))
         print("okf-upstream: wrote state.json and REPORT.md")
     return 0
 
@@ -144,7 +145,8 @@ def recompute(state_path, today):
         print("okf-upstream: wrote state.json")
     if state["pending"] != prev.get("pending"):
         with open(os.path.join(UPSTREAM, "REPORT.md"), "w", encoding="utf-8") as fh:
-            fh.write(up.render_report(state, delta, [], up.private_sources(BUNDLE)))
+            fh.write(up.render_report(state, delta, [], up.private_sources(BUNDLE),
+                                      private_only=up.private_only_documents(BUNDLE)))
         print("okf-upstream: wrote REPORT.md")
     return 0
 

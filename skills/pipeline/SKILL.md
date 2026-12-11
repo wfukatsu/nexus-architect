@@ -163,6 +163,11 @@ Agent(
            on each and do not finish until they have returned and the phase's outputs are written.
            If a call is refused because the concurrent sub-agent limit is reached, do not retry:
            do that part yourself and say in the output which parts were not delegated.
+           Run each tool the skill names (`python3 <tool> <arguments>`) as its own shell call:
+           one command, with no variable assignment, `&&`, `;`, pipe or redirection around it, so
+           a permission allow list can match it. A refused shell call means that command line
+           was refused, not that the shell is unavailable: run the tool again on its own before
+           reporting it as not run.
            Do not write this phase's entry in work/pipeline-progress.json — the orchestrator does.
            Reply with: the files you wrote, a two-line summary of what the phase concluded, and
            the `OQ-` IDs you recorded. If the phase could not complete, say so and why."
@@ -181,6 +186,11 @@ is assigned — the opus phases (`analyze`, `redesign`, every `design-*`, `revie
 call (measured: @skills/common/sub-agent-patterns.md § Always pass `model`), and a phase run this
 way may still spawn the sub-agents its own skill describes. It also keeps each phase's working
 context out of this one, which is what lets a long run finish.
+
+The sentence about shell calls is there because of a measurement (2026-12-11, `dontAsk` with an
+allow list): sessions opened with chains such as `P=…; pwd; ls … | head`, the chain was refused,
+and the phase then stopped calling the shell at all — `design-api` never ran the renderer the list
+allowed, and failed on its missing output. Follow the same rule in your own shell calls.
 
 **Run every phase sub-agent in the foreground**, by passing `run_in_background: false` on the call —
 on every call of a parallel group too, which is several foreground calls in one message that return
