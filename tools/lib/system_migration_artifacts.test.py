@@ -159,7 +159,7 @@ def check_prefix_audit():
               sorted(claimed.get(prefix, ())))
     check("the prefixes in use were found (OQ-, SQM-, CON-, EX-)",
           {"OQ-", "SQM-", "CON-", "EX-"} <= set(claimed))
-    check("the six prefixes are distinct", len(set(M.ID_PREFIXES)) == 6, M.ID_PREFIXES)
+    check("the seven prefixes are distinct", len(set(M.ID_PREFIXES)) == 7, M.ID_PREFIXES)
     rule = open(own_rule, encoding="utf-8").read() if os.path.isfile(own_rule) else ""
     check("the rule names every prefix", all("`%s`" % prefix in rule for prefix in M.ID_PREFIXES))
 

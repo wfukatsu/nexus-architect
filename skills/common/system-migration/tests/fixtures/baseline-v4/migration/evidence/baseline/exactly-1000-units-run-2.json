@@ -1,0 +1,41 @@
+{
+  "case": "BSL-003",
+  "clock": "2026-12-08T09:00:00Z",
+  "id_seed": "1000",
+  "requests": [
+    "POST /order/create.do customerId=C-100 itemId=A-1 qty=1000"
+  ],
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "orderId": 1000,
+      "total": "3168.25"
+    }
+  },
+  "errors": [],
+  "database": {
+    "orders": [
+      {
+        "order_id": 1000,
+        "status": "N",
+        "total": "3168.25"
+      }
+    ],
+    "order_lines": [
+      {
+        "order_id": 1000,
+        "item_id": "A-1",
+        "qty": 1000
+      }
+    ],
+    "items": [
+      {
+        "item_id": "A-1",
+        "stock": 4000
+      }
+    ]
+  },
+  "transaction": "committed",
+  "side_effects": []
+}

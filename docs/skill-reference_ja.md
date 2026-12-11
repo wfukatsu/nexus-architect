@@ -79,6 +79,7 @@
 | `/architect:discover-behaviors` | sonnet | `reports/before/{project}/`（レガシーパス） | 移行前にレガシーシステムの振る舞いを洗い出す — すべての入口の棚卸し（版つきの分母）、根拠箇所・依存・リスク・情報源どうしの矛盾・判定表・シナリオ候補を持つ `BHV-` の振る舞い、そして計測した抜け（未観測・未カバー・読めなかった情報源）（`rules/system-migration.md`） |
 | `/architect:capture-baseline` | sonnet | `reports/10_migration/behavior-catalog.json`（discover-behaviors） | 移行ベースラインの取得 — 隔離してリセットできる環境で、時計と採番を固定したうえで各シナリオ候補をレガシーシステムに 2 回実行し、応答・エラー・DB の変化・トランザクション結果・副作用を記録する。マスクは指名された人が承認したものだけ。実行できなかったケースと再現しなかったケースは別に数え、レガシーが動かなければ「観測済みベースライン」とは言わない（`rules/system-migration.md` §10） |
 | `/architect:define-behavioral-contracts` | opus | `reports/10_migration/behavior-catalog.json`（discover-behaviors）、`reports/03_design/target-architecture.md` | ターゲットが果たすべきことと、レガシーの各振る舞いの行き先を決める — 実例マップと受け入れシナリオを引き写した、技術に依存しない `BCT-` の契約。ターゲットのサービスへの多対多の `MAP-` マッピングと処遇（維持・改善・廃止・未決）。`FR-` / `RULE-` / `EX-` / `AGG-` / `STM-` へのリンク。行き先のない振る舞いと、由来のないターゲット機能の件数。変更には指名された責任者が必要で、内容を変えた契約は未検証に戻る（`rules/system-migration.md` §11） |
+| `/architect:generate-migration-adapters` | sonnet | `reports/10_migration/behavioral-contracts.json`、`behavior-mappings.json`（define-behavioral-contracts） | 検証用アダプタの生成 — 契約から導いた、技術に依存しない語彙（操作・状態・副作用・エラー分類）と、システムごとの宣言的な `ADP-` アダプタ（HTTP・CLI・データベース）。リセット・準備・実行・観測の 4 操作を持ち、同じシナリオをレガシーとターゲットの両方で実行できる。アダプタにできるのは名前の付け替え・型変換・コードの読み替えだけで、計算や観測の取りこぼしはできない。本番と実際の外部送信は既定で拒否。認証情報は `${env:NAME}` で渡す（`rules/system-migration.md` §12） |
 | `/architect:generate-scalardb-code` | opus | `reports/06_implementation/` + `scalardb-schema.md` | Spring Boot + ScalarDB コード生成 — `domain/` と `infrastructure/` に加え、不変条件ごとの具体例テストと jqwik プロパティテストを担当 |
 | `/architect:generate-api-code` | opus | `api-specifications/` + `api-layer-spec.md` | OpenAPI 契約から API レイヤーを生成 — `operationId` と 1:1 の Controller、スキーマ制約から導出した Bean Validation 付き DTO、マッパー、RFC 9457 ハンドラ、`api-contract-map.json` |
 | `/architect:generate-graphql-code` | opus | GraphQL 仕様 + `api-layer-spec.md` | Spring GraphQL API レイヤー — resolver binding、DTO/mapper、security/context、DataLoader、error、query limit、統合 contract map |
@@ -309,6 +310,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:discover-behaviors [target_path] [--scope=<path>] [--logs=<path>] [--dry-run] [--auto] [--lang=en|ja]
 /architect:capture-baseline [target_path] [--behaviors=<ids>] [--dry-run] [--auto] [--lang=en|ja]
 /architect:define-behavioral-contracts [--behaviors=<ids>] [--dry-run] [--auto] [--lang=en|ja]
+/architect:generate-migration-adapters [--system=legacy|target|both] [--dry-run] [--auto] [--lang=en|ja]
 /architect:generate-scalardb-code
 /architect:generate-api-code [--service=<name>] [--out=<path>] [--confirm-versions|--no-confirm-versions] [--dry-run] [--auto] [--lang=en|ja]
 /architect:generate-graphql-code [--service=<name>] [--out=<path>] [--confirm-versions|--no-confirm-versions] [--dry-run] [--auto] [--lang=en|ja]

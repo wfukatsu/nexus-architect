@@ -7,9 +7,9 @@ The artifacts keep those two apart. This rule is the contract `tools/lib/system_
 enforces; the shape of each file is the JSON Schema under
 `skills/common/system-migration/schemas/v<N>/`, which that tool reads rather than restates.
 
-## 1. The seven artifacts
+## 1. The eight artifacts
 
-All seven are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
+All eight are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
 writes beside them is a view, and where the two disagree the JSON is right.
 
 | File | Holds | Entry ID |
@@ -21,6 +21,7 @@ writes beside them is a view, and where the two disagree the JSON is right.
 | `evidence-index.json` | every file the other artifacts cite as evidence | `EVD-` |
 | `approved-deviations.json` | every place the target is allowed to differ from the legacy system, and who decided | `DEV-` |
 | `migration-baseline.json` | what the legacy system did when it was run, case by case, and the environment it ran in (§10); from schema version 3 | `BSL-` |
+| `migration-adapters.json` | how one scenario is run against each system: the canonical model and one adapter per system (§12); from schema version 5 | `ADP-` |
 
 A project carries only the artifacts it has reached: after behavior discovery it has the manifest, the
 catalog and the evidence index, and that set is valid. The manifest's `artifacts` list and the files on
@@ -28,7 +29,7 @@ disk have to agree — a declared file that is missing and a file nobody declare
 
 ## 2. IDs
 
-`BHV-`, `BCT-`, `MAP-`, `EVD-`, `DEV-` and `BSL-` followed by three or more digits. A mask (`MSK-`)
+`BHV-`, `BCT-`, `MAP-`, `EVD-`, `DEV-`, `BSL-` and `ADP-` followed by three or more digits. A mask (`MSK-`)
 is numbered inside the one baseline file that holds it and is cited nowhere else. They were allocated after
 auditing the prefixes in use — the `id_prefix` entries of both dependency manifests and the prefixes
 rules and skills mint outside them (`SQM-`, `OQ-`, `CHAR-`, `VER-`, ...); `CON-` is product's
@@ -120,7 +121,8 @@ highest is current.
   the target inventory and a deviation's owner. A version 3 contract arrives at revision 1 with its
   verification taken to apply to it as written; a disposition is read off the relation and the
   deviations the mapping already cited; the target inventory arrives empty with a note; and an
-  approved deviation's owner is whoever decided it — the only person version 3 recorded.
+  approved deviation's owner is whoever decided it — the only person version 3 recorded. Version 5
+  added the migration adapters as an eighth artifact and changed none of the seven.
 
 ## 7. Production
 
@@ -276,4 +278,44 @@ has an orphan, a disposition is unknown, or the inventory is empty.
 ```bash
 python3 tools/lib/behavior_contracts.py links  <project_dir> [out=<path under the project>]
 python3 tools/lib/behavior_contracts.py revise <project_dir>
+```
+
+## 12. Verification adapters: one scenario, two systems
+
+`/architect:generate-migration-adapters` writes `migration-adapters.json`;
+`tools/lib/migration_adapter.py` checks it and runs it. The file has two parts: the `canonical`
+model — actions, state entities, effects and error classes in business terms — and one adapter
+(`ADP-`) per system binding that model to calls and projections.
+
+- **The protocol is reset, prepare, execute, observe.** `reset` empties the system. `prepare` loads
+  a scenario's initial state and reads it back; a system that did not start where the scenario says
+  is `blocked` and nothing is executed. `execute` performs each step. `observe` reads every entity
+  and effect afterwards. A scenario is written in canonical terms only, and takes an identifier
+  from an earlier step as `${steps.<name>.response.<field>}`, so each system keeps its own.
+- **An adapter is data and does not compute.** A call may substitute `${input.<field>}`,
+  `${row.<field>}` (in prepare) and `${env:NAME}`. A projection may rename, `cast` (`string`,
+  `integer`, `decimal` with `scale`, `boolean`) or translate through a `map`. Anything else in
+  `${...}`, and an expression, function or `CASE` in the column list of a query that observes, is a
+  violation. A decimal is carried as an exact string and never read through a float.
+- **Nothing is dropped.** Each canonical action is bound or `unsupported` with a reason; each
+  entity, effect and field is projected or `unobservable` with a reason. At run time every leaf a
+  system returns is projected or under an `ignore` entry with a reason, or the run stops. A raw
+  value a `map` does not list stops the run. An unobservable value comes out as
+  `{"$not_observed": reason}` and is listed in the observation's `not_observed`.
+- **A failure to reach the system is not the system's answer.** A transport error blocks the
+  scenario. A refusal by the system is mapped to a canonical error class by the adapter's `errors`
+  rules; one that matches none is `unclassified`, with what the system said.
+- **Deny by default.** `environment` is `offline`, `test` or `staging`. An HTTP transport goes to
+  loopback unless its host is in `allowed_hosts` and the adapter is not `offline` — checked on the
+  definition and again on the resolved address. An `outbound` effect is `stub` or `blocked`; `real`
+  requires the manifest's production authorization (§7).
+- **Credentials are environment references.** A credential header and a URL carry `${env:NAME}`,
+  not a value. The runtime fails when the variable is unset and replaces every resolved value with
+  `[env:NAME]` in what it returns.
+- **Adapters are for verification.** `purpose` is `verification`, and `location` is inside the
+  project and outside `src/main`: an adapter is not the anti-corruption layer the target ships.
+
+```bash
+python3 tools/lib/migration_adapter.py check <project_dir>
+python3 tools/lib/migration_adapter.py run   <project_dir> adapter=<ADP-id> scenario=<json file> [out=<path under the project>]
 ```

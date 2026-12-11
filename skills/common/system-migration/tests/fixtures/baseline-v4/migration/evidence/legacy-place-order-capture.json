@@ -1,0 +1,5 @@
+{
+  "request": {"method": "POST", "path": "/order/create.do", "body": {"customerId": "C-100", "lines": [{"sku": "A-1", "qty": 3, "unitPrice": "3.335"}]}},
+  "response": {"status": 200, "body": {"orderNo": "<generated>", "total": "10.00"}},
+  "database": {"orders": {"inserted": 1}, "order_lines": {"inserted": 1}, "stock": {"updated": 1}}
+}
