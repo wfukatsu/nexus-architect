@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.77.0] - 2026-12-11
+
+The foundation of the evidence-driven system migration pipeline (#248): the artifacts every later
+migration skill reads and writes, with a validator and a rule (Issue #249, PR #273). No command is
+added yet. Also the record of a review run with the checklist validator in place (PR #272).
+
+### Added
+- **`rules/system-migration.md`** — the contract of the six JSON artifacts a migration keeps under
+  `reports/10_migration/`: migration manifest, behavior catalog, behavioral contracts, behavior
+  mappings, evidence index and approved deviations. How a behavior is known (`observed`,
+  `inferred`, `unobserved`) and whether the business wants it kept (`unreviewed`, `approved`,
+  `defect`, `retired`) are separate fields, and a contract is `passed` only on a passing
+  differential run; `unobserved`, `unverified` and `inconclusive` are counted apart from `passed`.
+- **`skills/common/system-migration/schemas/v1/`** — the JSON Schema of each artifact, one
+  directory per `schema_version`.
+- **`tools/lib/system_migration_artifacts.py`** — `validate` (shape from the schema files, every
+  cited ID resolving, evidence files present with the recorded SHA-256, no unmasked secret in an
+  artifact or a text evidence file), `upgrade` (older artifacts carried to the current version,
+  the previous content kept beside them; a newer artifact is refused), `next-id`, `trace` and
+  `stamp`. The last two write `work/traceability.json` and `work/pipeline-progress.json`
+  additively: every node, phase, option and gate they do not own is written back as read.
+- New ID prefixes `BHV-`, `BCT-`, `MAP-`, `EVD-` and `DEV-`, allocated after auditing the prefixes
+  in use; the suite repeats the audit on every run.
+- A mode beyond `offline` in the migration manifest requires a named, dated and scoped
+  authorization — a plan is not one.
+- `tools/lib/system_migration_artifacts.test.py`: the 60th contract suite (178 checks), over the
+  fixture project in `skills/common/system-migration/tests/fixtures/baseline/`.
+
+### Changed
+- `docs/rules-index.md`, `docs/test-suites.md` and `docs/pipeline-map.md` list the new rule,
+  schemas and suite, and the traceability nodes the migration artifacts add.
+- `evals/README.md` records the review-recall run made with the checklist validator in place.
+
 ## [0.76.1] - 2026-12-11
 
 The two k8s-tf documents whose sources are private, re-verified on the repository owner's

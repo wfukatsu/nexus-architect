@@ -7,6 +7,39 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.77.0] - 2026-12-11
+
+証跡にもとづくシステム移行パイプライン（#248）の土台として、以降の移行スキルが読み書きする成果物の
+形式と、その検証ツール・ルールを追加しました（Issue #249、PR #273）。コマンドの追加はまだありません。
+あわせて、チェックリスト検証ツール導入後のレビュー計測の記録を載せました（PR #272）。
+
+### 追加
+- **`rules/system-migration.md`**: 移行で `reports/10_migration/` に置く 6 つの JSON 成果物
+  （移行マニフェスト、振る舞いカタログ、振る舞い契約、マッピング、証跡インデックス、承認済み逸脱）の
+  契約です。振る舞いを「どう知ったか」（`observed`・`inferred`・`unobserved`）と「業務として残すか」
+  （`unreviewed`・`approved`・`defect`・`retired`）は別の項目で、契約が `passed` になるのは合格した
+  差分実行の証跡があるときだけです。`unobserved`・`unverified`・`inconclusive` は `passed` に
+  含めず、別に数えます。
+- **`skills/common/system-migration/schemas/v1/`**: 各成果物の JSON Schema。`schema_version` ごとに
+  ディレクトリを分けます。
+- **`tools/lib/system_migration_artifacts.py`**: `validate`（スキーマファイルによる形の検査、参照する
+  ID がすべて実在すること、証跡ファイルが存在し記録時の SHA-256 と一致すること、成果物とテキストの
+  証跡ファイルにマスクされていない秘密情報がないこと）、`upgrade`（古い版の成果物を現行版に書き換え、
+  元の内容は隣に残す。新しすぎる版は読まずに拒否）、`next-id`、`trace`、`stamp`。`trace` と `stamp` は
+  `work/traceability.json` と `work/pipeline-progress.json` への追記だけを行い、自分のものでない
+  ノード・フェーズ・オプション・ゲートは読んだとおりに書き戻します。
+- ID プレフィックス `BHV-`・`BCT-`・`MAP-`・`EVD-`・`DEV-` を新設しました。使用中のプレフィックスを
+  監査したうえで割り当てており、同じ監査をスイートが毎回やり直します。
+- 移行マニフェストで `offline` 以外のモードにするには、承認者・日時・範囲を伴う明示の承認が必要です。
+  計画は承認ではありません。
+- `tools/lib/system_migration_artifacts.test.py`: 60 本目の契約スイート（178 チェック）。
+  フィクスチャは `skills/common/system-migration/tests/fixtures/baseline/` にあります。
+
+### 変更
+- `docs/rules-index.md`、`docs/test-suites.md`、`docs/pipeline-map.md` に、新しいルール・スキーマ・
+  スイートと、移行成果物が追加するトレーサビリティのノードを記載しました。
+- `evals/README.md` に、チェックリスト検証ツール導入後の review-recall 実行結果を記録しました。
+
 ## [0.76.1] - 2026-12-11
 
 出典が非公開のみの k8s-tf 文書 2 本を、リポジトリ所有者の指示で再検証しました（PR #270）。
