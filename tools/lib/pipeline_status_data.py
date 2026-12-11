@@ -509,6 +509,8 @@ EXTENSION_PHASES = {
                                        depends_on=["verify-behavioral-equivalence"],
                                        outputs=["reports/10_migration/migration-readiness.json",
                                                 "reports/10_migration/readiness-report.md"]),
+    "migrate-system": dict(category="extension", model="opus", depends_on=[],
+                           outputs=["work/migration-run.json"]),
     "generate-scalardb-code": dict(category="extension", model="sonnet", depends_on=["design-implementation"],
                                    outputs=["generated/*/src/main/java/",
                                             "generated/*/build.gradle",
