@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.80.0] - 2026-12-11
+
+Behavioral contracts and mappings, the third skill of the evidence-driven system migration pipeline
+(#248): what the target system has to do, and where each legacy behavior lands (Issue #252,
+PR #279).
+
+### Added
+- **`/architect:define-behavioral-contracts`** (extension tier, opus; 128 commands now) — writes
+  technology-neutral `BCT-` contracts in given / when / then form and many-to-many `MAP-` mappings
+  from legacy behaviors to target services. A contract restates the example map (`RULE-`, `EX-`)
+  or an acceptance scenario where one covers the case, and contracts, mappings and target functions
+  link to the `FR-` / `RULE-` / `EX-` / `AGG-` / `STM-` nodes they correspond to. The skill writes
+  drafts and proposed deviations; approving is a named person's step, and under `--auto` nothing
+  is approved.
+- **Schema version 4** of the migration artifacts:
+  - a `disposition` on every mapping that moves a legacy behavior — `preserve`, `improve`, `retire`
+    or `unknown`. `improve` and `retire` cite a deviation; `unknown` cites an Open Question;
+  - `target_inventory`, the target functions the design names. A mapping's target has to be one of
+    them, and a new function has to cite what asks for it;
+  - a `revision` and a content `fingerprint` on every contract, and on a verification the
+    fingerprint it ran against;
+  - the `owner` of an approved deviation, beside who decided it, when and why.
+- **`tools/lib/behavior_contracts.py`** — `links` lists behaviors no mapping moves and target
+  functions no mapping reaches, behaviors per disposition, behaviors split across services and
+  mappings that merge several, changes approved and waiting, and each known defect with whether an
+  approved deviation covers it; `mapping_is_complete` is false while either side has an orphan or
+  anything is undecided. `revise` gives a contract whose content changed its next revision and moves
+  the earlier verification into `verification.invalidated`, so the contract is unverified again.
+- `tools/lib/behavior_contracts.test.py`: the 63rd contract suite (111 checks).
+
+### Changed
+- A behavior reviewed as a defect stays `observed` and is no longer accepted by default: mapping it
+  `preserve`, or approving a contract over it on the basis `observed_legacy`, fails validation.
+- A contract edited without `revise`, and a verification result carried onto content it was not run
+  against, fail validation.
+- Projects written with schema versions 1 to 3 keep validating and tracing as they are, and
+  `system_migration_artifacts.py upgrade` rewrites them. Nothing is invented: a disposition is read
+  off the version 3 relation and the deviations already cited, a contract arrives at revision 1, the
+  target inventory arrives empty with a note, and an approved deviation's owner is whoever decided it.
+- `rules/system-migration.md` gains §11 (contracts and mappings); `docs/skill-reference.md` and
+  `_ja`, `docs/pipeline-map.md`, `README.md`, `docs/rules-index.md` and `docs/test-suites.md` list
+  the skill, its count and the suite.
+
 ## [0.79.0] - 2026-12-11
 
 The migration baseline, the second skill of the evidence-driven system migration pipeline (#248):
