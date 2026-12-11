@@ -29,7 +29,9 @@ sys.path.insert(0, HERE)
 import system_migration_artifacts as M  # noqa: E402
 
 REPO = M.REPO
-FIXTURE = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures", "baseline")
+FIXTURES = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures")
+FIXTURE = os.path.join(FIXTURES, "baseline")
+CURRENT = M.schema_versions()[-1]
 FAILURES = 0
 CHECKS = 0
 SCRATCH = tempfile.mkdtemp(prefix="system-migration-")
@@ -44,8 +46,9 @@ def check(label, condition, detail=""):
         FAILURES += 1
 
 
-def stage(name="project", work=True):
-    """A scratch project carrying the baseline fixture where a real project keeps it."""
+def stage(name="project", work=True, fixture="baseline"):
+    """A scratch project carrying a fixture where a real project keeps it."""
+    FIXTURE = os.path.join(FIXTURES, fixture)
     project = tempfile.mkdtemp(prefix=name + "-", dir=SCRATCH)
     shutil.copytree(os.path.join(FIXTURE, "migration"), os.path.join(project, M.BASE))
     if work:
@@ -138,10 +141,13 @@ def check_prefix_audit():
     own_rule = os.path.join(REPO, "rules", "system-migration.md")
     for path in glob.glob(os.path.join(REPO, "rules", "**", "*.md"), recursive=True) \
             + glob.glob(os.path.join(REPO, "skills", "**", "*.md"), recursive=True):
-        if os.path.abspath(path) == own_rule or os.sep + "system-migration" + os.sep in path:
-            continue
         with open(path, encoding="utf-8") as handle:
-            for prefix in re.findall(r"`([A-Z][A-Z0-9]*-)(?:[0-9#<N.…]|`)", handle.read()):
+            text = handle.read()
+        # The rule itself and the migration skills, which cite it, are the prefixes' legitimate users.
+        if os.path.abspath(path) == own_rule or "rules/system-migration.md" in text:
+            continue
+        if True:
+            for prefix in re.findall(r"`([A-Z][A-Z0-9]*-)(?:[0-9#<N.…]|`)", text):
                 claimed.setdefault(prefix, set()).add(os.path.relpath(path, REPO))
     for prefix in M.ID_PREFIXES:
         check("%s is used by nothing else in the toolkit" % prefix, prefix not in claimed,
@@ -159,15 +165,15 @@ def check_well_formed():
     errors = M.validate_project(project)
     check("the baseline artifact set validates", not errors, errors)
     documents, on_disk, _ = M.read_artifacts(project)
-    check("all six artifacts are read at version 1", sorted(on_disk.values()) == [1] * 6, on_disk)
+    check("all six artifacts are at the current version", sorted(on_disk.values()) == [CURRENT] * 6, on_disk)
     summary = M.summarize(documents)
     check("an unobserved behavior is counted as unobserved",
-          summary["observation"] == {"observed": 3, "inferred": 2, "unobserved": 1}, summary["observation"])
+          summary["observation"] == {"observed": 3, "inferred": 7, "unobserved": 1}, summary["observation"])
     check("unverified contracts are counted apart from passed ones",
           summary["verification"] == {"passed": 1, "failed": 1, "inconclusive": 0, "unverified": 2},
           summary["verification"])
-    check("behaviors nobody wrote a contract for are named", summary["without_contract"] == ["BHV-004", "BHV-006"])
-    check("behaviors nothing maps are named", summary["without_mapping"] == ["BHV-004"])
+    check("behaviors nobody wrote a contract for are named", summary["without_contract"] == ["BHV-004", "BHV-006", "BHV-007", "BHV-008", "BHV-009", "BHV-010", "BHV-011"])
+    check("behaviors nothing maps are named", summary["without_mapping"] == ["BHV-004", "BHV-007", "BHV-008", "BHV-009", "BHV-010", "BHV-011"])
     check("a proposed deviation is not counted as approved",
           summary["deviations"] == {"approved": 1, "proposed": 1, "rejected": 0})
     check("a project with no migration artifacts has nothing to validate",
@@ -385,16 +391,17 @@ def check_sensitive_data():
 
 
 def future_schema_root():
-    """A schema root with a version 2 this repository does not ship: every artifact pinned to 2, and
-    the behavior catalog changed the way a real revision would be — a field renamed, a field added."""
+    """A schema root with one version more than this repository ships: every artifact pinned to it,
+    and the behavior catalog changed the way a real revision would be — a field renamed, a field added."""
     root = tempfile.mkdtemp(prefix="schemas-", dir=SCRATCH)
-    for version in (1, 2):
-        shutil.copytree(os.path.join(M.SCHEMA_ROOT, "v1"), os.path.join(root, "v%d" % version))
+    for version in M.schema_versions():
+        shutil.copytree(os.path.join(M.SCHEMA_ROOT, "v%d" % version), os.path.join(root, "v%d" % version))
+    shutil.copytree(os.path.join(M.SCHEMA_ROOT, "v%d" % CURRENT), os.path.join(root, "v%d" % NEXT))
     for artifact in M.ARTIFACTS:
-        path = os.path.join(root, "v2", artifact.file[:-len(".json")] + ".schema.json")
+        path = os.path.join(root, "v%d" % NEXT, artifact.file[:-len(".json")] + ".schema.json")
         with open(path, encoding="utf-8") as handle:
             schema = json.load(handle)
-        schema["properties"]["schema_version"] = {"const": 2}
+        schema["properties"]["schema_version"] = {"const": NEXT}
         if artifact.name == "behavior_catalog":
             behavior = schema["$defs"]["behavior"]
             behavior["properties"]["code_locations"] = behavior["properties"].pop("sources")
@@ -405,12 +412,15 @@ def future_schema_root():
     return root
 
 
+NEXT = CURRENT + 1
+
+
 def bump(document):
-    document["schema_version"] = 2
+    document["schema_version"] = NEXT
     return document
 
 
-def catalog_to_v2(document):
+def catalog_to_next(document):
     for behavior in document["behaviors"]:
         if "sources" in behavior:
             behavior["code_locations"] = behavior.pop("sources")
@@ -418,64 +428,103 @@ def catalog_to_v2(document):
     return bump(document)
 
 
+def check_released_versions():
+    """Version 1 shipped in 0.77.0. A project written then has to keep working."""
+    print("Version 1 projects under the current reader")
+    project = stage(fixture="baseline-v1")
+    catalog_path = M.artifact_path(project, "behavior_catalog")
+    before = snapshot(catalog_path)
+    errors = M.validate_project(project)
+    check("the version 1 fixture validates as it is", not errors, errors)
+    check("validating it does not rewrite it", snapshot(catalog_path) == before)
+    documents, on_disk, _ = M.read_artifacts(project)
+    check("the files are still version 1 on disk", set(on_disk.values()) == {1})
+    catalog = documents["behavior_catalog"]
+    check("a version 1 source string becomes a located code source",
+          entry(catalog, "BHV-001")["sources"] == [{"kind": "code", "location": "src/order/OrderService.java:40-118"}])
+    check("risk arrives unrated, not guessed", all(b["risk"] == {"level": "unrated"} for b in catalog["behaviors"]))
+    check("the inventory arrives empty, with its fingerprint",
+          catalog["inventory"] == {"version": 1, "fingerprint": M.inventory_fingerprint([]), "items": []})
+    check("the scope says it was never recorded",
+          catalog["scope"] == {"sources_consulted": [], "unknown_scope": [{"description": M.UPGRADE_NOTE}]})
+    check("evidence provenance arrives unrecorded",
+          all(r["provenance"] == {"origin": "unrecorded"} for r in documents["evidence_index"]["evidence"]))
+    (added, _), errors = M.upsert_traceability(project)
+    check("a version 1 project traces without being rewritten", not errors and len(added) == 18
+          and snapshot(catalog_path) == before, errors)
+    rewritten, errors = M.upgrade_project(project)
+    check("upgrade rewrites all six files", not errors and len(rewritten) == 6, errors or rewritten)
+    check("to the current version", read(project, "behavior_catalog")["schema_version"] == CURRENT)
+    backup = catalog_path[:-len(".json")] + ".v1.json"
+    check("keeping the version 1 content beside each", os.path.isfile(backup) and snapshot(backup) == before)
+    check("the result validates and a second upgrade changes nothing",
+          not M.validate_project(project) and M.upgrade_project(project) == ([], []))
+    check("a still-older reader would refuse it: the current schema is not version 1",
+          M.schema_errors(read(project, "behavior_catalog"), M.load_schema("behavior_catalog", 1)) != [])
+
+
 def check_versions():
-    print("Schema upgrade and backward compatibility")
+    print("Schema upgrade and backward compatibility (a future version)")
     root = future_schema_root()
-    upgrades = {(artifact.name, 1): bump for artifact in M.ARTIFACTS}
-    upgrades[("behavior_catalog", 1)] = catalog_to_v2
-    check("the future root offers versions 1 and 2", M.schema_versions(root) == [1, 2])
+    upgrades = dict(M.UPGRADES)
+    upgrades.update({(artifact.name, CURRENT): bump for artifact in M.ARTIFACTS})
+    upgrades[("behavior_catalog", CURRENT)] = catalog_to_next
+    check("the future root offers one version more", M.schema_versions(root)[-1] == NEXT)
 
     project = stage()
     catalog_path = M.artifact_path(project, "behavior_catalog")
     before = snapshot(catalog_path)
     errors = M.validate_project(project, schema_root=root, upgrades=upgrades)
-    check("a version 1 project validates under a version 2 reader", not errors, errors)
+    check("a current project validates under the next reader", not errors, errors)
     check("reading an older project does not rewrite it", snapshot(catalog_path) == before)
     documents, on_disk, _ = M.read_artifacts(project, schema_root=root, upgrades=upgrades)
-    check("the reader reports the version on disk", set(on_disk.values()) == {1})
-    check("and hands over the document at the current version",
-          documents["behavior_catalog"]["schema_version"] == 2
+    check("the reader reports the version on disk", set(on_disk.values()) == {CURRENT})
+    check("and hands over the document at the next version",
+          documents["behavior_catalog"]["schema_version"] == NEXT
           and "code_locations" in entry(documents["behavior_catalog"], "BHV-001")
           and entry(documents["behavior_catalog"], "BHV-004")["criticality"] == "unrated")
     check("an older project is still checked: a dangling id is caught through the upgrade",
           any("EVD-099" in e for e in _mutated(project, root, upgrades)))
+    oldest = stage(fixture="baseline-v1")
+    errors = M.validate_project(oldest, schema_root=root, upgrades=upgrades)
+    check("a version 1 project is carried through every step to the next version", not errors, errors)
 
     rewritten, errors = M.upgrade_project(project, schema_root=root, upgrades=upgrades)
     check("upgrade rewrites all six artifacts", not errors and len(rewritten) == 6, errors or rewritten)
-    check("the rewritten catalog is version 2 on disk",
-          read(project, "behavior_catalog")["schema_version"] == 2
+    check("the rewritten catalog is the next version on disk",
+          read(project, "behavior_catalog")["schema_version"] == NEXT
           and "sources" not in entry(read(project, "behavior_catalog"), "BHV-001"))
-    backup = catalog_path[:-len(".json")] + ".v1.json"
-    check("the version 1 content is kept beside it", os.path.isfile(backup) and snapshot(backup) == before)
+    backup = "%s.v%d.json" % (catalog_path[:-len(".json")], CURRENT)
+    check("the previous content is kept beside it", os.path.isfile(backup) and snapshot(backup) == before)
     check("the upgraded project validates natively", not M.validate_project(project, schema_root=root, upgrades={}),
           M.validate_project(project, schema_root=root, upgrades={}))
     check("upgrading again changes nothing", M.upgrade_project(project, schema_root=root, upgrades=upgrades) == ([], []))
     (added, _), errors = M.upsert_traceability(project, schema_root=root, upgrades=upgrades)
-    check("the upgraded project still traces into the shared graph", not errors and len(added) == 18, errors)
+    check("the upgraded project still traces into the shared graph", not errors and len(added) == NODES, errors)
 
     errors = M.validate_project(project)
-    check("a version 2 project is refused by a version 1 reader, not half-read",
-          any("schema_version 2 is newer than this toolkit reads (1)" in e for e in errors), errors)
+    check("a newer project is refused by this reader, not half-read",
+          any("schema_version %d is newer than this toolkit reads (%d)" % (NEXT, CURRENT) in e for e in errors), errors)
 
     project = stage()
-    errors = M.validate_project(project, schema_root=root, upgrades={("behavior_catalog", 1): catalog_to_v2})
+    errors = M.validate_project(project, schema_root=root, upgrades={("behavior_catalog", CURRENT): catalog_to_next})
     check("an artifact with no registered upgrade is named",
-          any("evidence-index.json: no upgrade is registered from schema_version 1 to 2" in e for e in errors), errors)
-    errors = M.validate_project(project, schema_root=root, upgrades={**upgrades, ("behavior_catalog", 1): lambda d: d})
+          any("evidence-index.json: no upgrade is registered from schema_version %d to %d" % (CURRENT, NEXT) in e
+              for e in errors), errors)
+    errors = M.validate_project(project, schema_root=root, upgrades={**upgrades, ("behavior_catalog", CURRENT): lambda d: d})
     check("an upgrade that does not arrive at the next version is refused",
-          any("did not produce version 2" in e for e in errors), errors)
-    broken = {**upgrades, ("behavior_catalog", 1): bump}
+          any("did not produce version %d" % NEXT in e for e in errors), errors)
+    broken = {**upgrades, ("behavior_catalog", CURRENT): bump}
     before = snapshot(M.artifact_path(project, "behavior_catalog"))
     rewritten, errors = M.upgrade_project(project, schema_root=root, upgrades=broken)
     check("an upgrade whose result does not validate writes nothing",
           not rewritten and "nothing was changed" in errors[0]
           and snapshot(M.artifact_path(project, "behavior_catalog")) == before
-          and not glob.glob(os.path.join(project, M.BASE, "*.v1.json")), errors[:2])
+          and not glob.glob(os.path.join(project, M.BASE, "*.v%d.json" % CURRENT)), errors[:2])
     for bad in ("1", 0, True, None, 1.5):
         rejects("schema_version %r" % (bad,), "evidence_index", lambda d, bad=bad: d.update(schema_version=bad),
                 expect="schema_version must be a positive integer")
-    check("this repository's current version needs no upgrade to be read",
-          M.upgrade_project(stage()) == ([], []))
+    check("the current fixture needs no upgrade to be read", M.upgrade_project(stage()) == ([], []))
 
 
 def _mutated(project, root, upgrades):
@@ -488,6 +537,82 @@ def _mutated(project, root, upgrades):
     return M.validate_project(copy, schema_root=root, upgrades=upgrades)
 
 
+NODES = 23  # 11 behaviors, 4 contracts, 6 mappings, 2 deviations
+
+
+def check_discovery_fields():
+    print("Inventory, scope and what a behavior carries (schema version 2)")
+    def item(document, item_id):
+        return next(i for i in document["inventory"]["items"] if i["id"] == item_id)
+    rejects("a catalog with no inventory", "behavior_catalog", lambda d: d.pop("inventory"), expect="inventory is required")
+    rejects("a catalog with no scope", "behavior_catalog", lambda d: d.pop("scope"), expect="scope is required")
+    rejects("a behavior with no risk", "behavior_catalog", edit("BHV-001", risk=None), expect="risk is required")
+    rejects("a rated risk with no reason", "behavior_catalog", edit("BHV-011", risk={"level": "high"}),
+            expect="reason is required")
+    rejects("an item added without a new inventory version", "behavior_catalog",
+            lambda d: d["inventory"]["items"].append({"id": "api:/order/export", "kind": "api", "ref": "GET /order/export.do",
+                                                      "found_in": "access log", "status": "uncovered", "behaviors": [],
+                                                      "reason": "seen in a log only"}),
+            expect="inventory.fingerprint does not match its items")
+    rejects("an item removed without a new inventory version", "behavior_catalog",
+            lambda d: d["inventory"]["items"].pop(), expect="inventory.fingerprint does not match its items")
+    rejects("two inventory items under one id", "behavior_catalog",
+            lambda d: d["inventory"]["items"].append(dict(d["inventory"]["items"][0])), expect="an inventory item id appears twice")
+    rejects("a covered item naming no behavior", "behavior_catalog",
+            lambda d: item(d, "api:/order/cancel").update(behaviors=[]), expect="behaviors: needs at least 1 item")
+    rejects("an uncovered item that does not say why", "behavior_catalog",
+            lambda d: item(d, "role:order-clerk").pop("reason"), expect="reason is required")
+    rejects("an item marked out of scope with no reason", "behavior_catalog",
+            lambda d: item(d, "ui:admin/reprice-done.jsp").pop("reason"), expect="reason is required")
+    rejects("an uncovered item that still lists behaviors", "behavior_catalog",
+            lambda d: item(d, "role:order-clerk").update(behaviors=["BHV-011"]), expect="behaviors: allows at most 0 item")
+    rejects("an item covered by a behavior that does not exist", "behavior_catalog",
+            lambda d: item(d, "api:/order/cancel").update(behaviors=["BHV-404"]),
+            expect="inventory api:/order/cancel: behaviors cites BHV-404")
+    rejects("an item whose id belies its kind", "behavior_catalog",
+            lambda d: item(d, "api:/order/cancel").update(kind="batch"), expect="its id does not start with its kind")
+    rejects("an inaccessible source with no reason", "behavior_catalog",
+            lambda d: d["scope"]["sources_consulted"][8].pop("reason"), expect="reason is required")
+    rejects("a source status outside the vocabulary", "behavior_catalog",
+            lambda d: d["scope"]["sources_consulted"][0].update(status="skimmed"), expect='"skimmed" is not one of')
+    rejects("an unknown scope citing a question the store does not have", "behavior_catalog",
+            lambda d: d["scope"]["unknown_scope"][0].update(open_question="OQ-777"), expect="unknown_scope open_question cites OQ-777")
+    rejects("a conflict nobody resolved and nobody was asked about", "behavior_catalog",
+            lambda d: entry(d, "BHV-002")["conflicts"][0].pop("resolution") and entry(d, "BHV-002")["conflicts"][0].pop("open_question"),
+            expect="open_question is required")
+    rejects("a conflict resolved by nobody", "behavior_catalog",
+            lambda d: entry(d, "BHV-002")["conflicts"][0].pop("resolved_by"), expect="resolved_by is required")
+    rejects("a conflict between one source", "behavior_catalog",
+            lambda d: entry(d, "BHV-002")["conflicts"][0].update(sources=["config/app.properties"]),
+            expect="sources: needs at least 2 item")
+    rejects("a dependency on a behavior that does not exist", "behavior_catalog",
+            lambda d: entry(d, "BHV-007")["dependencies"].append({"kind": "behavior", "ref": "BHV-404"}),
+            expect="BHV-007: depends on behavior BHV-404")
+    rejects("a decision rule called observed with no evidence", "behavior_catalog",
+            lambda d: entry(d, "BHV-007")["decision_table"]["rules"][1].update(basis="observed"),
+            expect="evidence is required")
+    rejects("a decision rule called observed on the strength of reading code", "behavior_catalog",
+            lambda d: entry(d, "BHV-007")["decision_table"]["rules"][1].update(basis="observed", evidence=["EVD-007"]),
+            expect="BHV-007: decision rule 2 says observed, but none of its evidence is a run")
+    rejects("a decision rule with a value missing", "behavior_catalog",
+            lambda d: entry(d, "BHV-007")["decision_table"]["rules"][2].update(when=["no"]),
+            expect="BHV-007: decision rule 3 gives 1 value(s) for 2 condition(s)")
+    rejects("two decision rules for the same case", "behavior_catalog",
+            lambda d: entry(d, "BHV-007")["decision_table"]["rules"][3].update(when=["no", "yes"]),
+            expect="BHV-007: two decision rules have the same condition values")
+    rejects("a scenario expectation called observed on the strength of reading code", "behavior_catalog",
+            lambda d: entry(d, "BHV-008")["scenario_candidates"][0]["expectation"].update(basis="observed", evidence=["EVD-007"]),
+            expect="BHV-008: scenario candidate")
+    rejects("an inferred scenario with no expected outcome", "behavior_catalog",
+            lambda d: entry(d, "BHV-008")["scenario_candidates"][0]["expectation"].pop("then"), expect="then is required")
+    rejects("a source location with no kind", "behavior_catalog",
+            lambda d: entry(d, "BHV-001")["sources"][0].pop("kind"), expect="kind is required")
+    rejects("evidence with no provenance", "evidence_index", edit("EVD-001", provenance=None),
+            expect="provenance is required")
+    rejects("provided evidence that does not say who provided it", "evidence_index",
+            edit("EVD-001", provenance={"origin": "provided"}), expect="collected_by is required")
+
+
 def check_traceability():
     print("Shared traceability graph")
     project = stage()
@@ -495,7 +620,7 @@ def check_traceability():
     before = json.loads(snapshot(path))
     (added, updated), errors = M.upsert_traceability(project)
     after = json.loads(snapshot(path))
-    check("the nodes are added without error", not errors and len(added) == 18 and not updated, errors or added)
+    check("the nodes are added without error", not errors and len(added) == NODES and not updated, errors or added)
     check("every node that was there is byte-for-byte what it was, in place",
           after["nodes"][:len(before["nodes"])] == before["nodes"])
     check("a key of the graph this module does not know survives", after.get("project") == "order-desk")
@@ -508,7 +633,7 @@ def check_traceability():
     check("a behavior node has the shared node shape",
           by_id["BHV-001"] == {"id": "BHV-001", "type": "behavior",
                                "title": "Placing an order stores it and returns its number",
-                               "skill": "discover-behavior",
+                               "skill": "discover-behaviors",
                                "source_file": "reports/10_migration/behavior-catalog.json", "upstream": ["UIF-001"]})
     check("a contract derives from its behaviors", by_id["BCT-001"]["upstream"] == ["BHV-001"])
     check("a mapping derives from its behaviors, contracts and declared upstream",
@@ -562,7 +687,7 @@ def check_traceability():
     (added, _), errors = M.upsert_traceability(project)
     created = json.loads(snapshot(os.path.join(project, M.TRACEABILITY_PATH)))
     check("with no graph yet, one is created in the shared shape", not errors and created["schema_version"] == 1
-          and len(created["nodes"]) == 18, errors)
+          and len(created["nodes"]) == NODES, errors)
 
     project = stage()
     with open(os.path.join(project, M.TRACEABILITY_PATH), "w") as handle:
@@ -572,7 +697,7 @@ def check_traceability():
 
     print("ID allocation")
     project = stage()
-    check("the next id follows the artifacts", M.next_id(project, "BHV-") == "BHV-007" and M.next_id(project, "DEV-") == "DEV-003")
+    check("the next id follows the artifacts", M.next_id(project, "BHV-") == "BHV-012" and M.next_id(project, "DEV-") == "DEV-003")
     graph = json.loads(snapshot(os.path.join(project, M.TRACEABILITY_PATH)))
     graph["nodes"].append({"id": "MAP-041", "type": "behavior-mapping", "title": "from an earlier run",
                            "skill": "define-behavioral-contracts",
@@ -594,16 +719,16 @@ def check_progress():
     project = stage()
     path = os.path.join(project, M.PROGRESS_PATH)
     before = json.loads(snapshot(path))
-    errors = M.stamp_phase(project, "discover-behavior", "in_progress", at="2026-12-05T10:00:00Z")
+    errors = M.stamp_phase(project, "discover-behaviors", "in_progress", at="2026-12-05T10:00:00Z")
     running = json.loads(snapshot(path))
     check("a phase is stamped in_progress with its pipeline and start",
-          not errors and running["phases"]["discover-behavior"] == {
+          not errors and running["phases"]["discover-behaviors"] == {
               "status": "in_progress", "plugin": "architect", "updated_at": "2026-12-05T10:00:00Z",
-              "started_at": "2026-12-05T10:00:00Z"}, errors or running["phases"].get("discover-behavior"))
-    errors = M.stamp_phase(project, "discover-behavior", "completed", at="2026-12-05T11:00:00Z",
+              "started_at": "2026-12-05T10:00:00Z"}, errors or running["phases"].get("discover-behaviors"))
+    errors = M.stamp_phase(project, "discover-behaviors", "completed", at="2026-12-05T11:00:00Z",
                            outputs=["reports/10_migration/behavior-catalog.json"], summary="6 behaviors, 1 unobserved")
     after = json.loads(snapshot(path))
-    done = after["phases"]["discover-behavior"]
+    done = after["phases"]["discover-behaviors"]
     check("completion keeps the start and adds the end, outputs and summary",
           not errors and done["started_at"] == "2026-12-05T10:00:00Z" and done["completed_at"] == "2026-12-05T11:00:00Z"
           and done["outputs"] == ["reports/10_migration/behavior-catalog.json"] and done["status"] == "completed", done)
@@ -619,9 +744,9 @@ def check_progress():
     check("a phase name the product pipeline holds is refused, not taken over",
           errors and "belongs to the product pipeline" in errors[0] and snapshot(path) == stamp, errors)
     check("a status outside the registry vocabulary is refused",
-          "is not a registry status" in M.stamp_phase(project, "discover-behavior", "done")[0] and snapshot(path) == stamp)
+          "is not a registry status" in M.stamp_phase(project, "discover-behaviors", "done")[0] and snapshot(path) == stamp)
     check("a project with no registry is told to initialize, and none is invented",
-          "run /architect:init-output" in M.stamp_phase(stage(work=False), "discover-behavior", "in_progress")[0])
+          "run /architect:init-output" in M.stamp_phase(stage(work=False), "discover-behaviors", "in_progress")[0])
 
 
 def run(*argv):
@@ -637,15 +762,15 @@ def check_cli():
     code, out = run("validate", project)
     check("validate exits 0 on the baseline and prints the counts", code == 0 and '"unverified": 2' in out, out)
     code, out = run("trace", project)
-    check("trace exits 0 and says what it added", code == 0 and "18 node(s) added, 0 updated" in out, out)
+    check("trace exits 0 and says what it added", code == 0 and "%d node(s) added, 0 updated" % NODES in out, out)
     code, out = run("next-id", project, "BCT-")
     check("next-id prints the id", code == 0 and out.strip() == "BCT-005", out)
-    code, out = run("stamp", project, "discover-behavior", "completed", "--summary=6 behaviors",
-                    "--output=reports/10_migration/behavior-catalog.json", "--at=2026-12-05T11:00:00Z")
-    stamped = json.loads(snapshot(os.path.join(project, M.PROGRESS_PATH)))["phases"]["discover-behavior"]
-    check("stamp records the summary and outputs it was given",
-          code == 0 and stamped["summary"] == "6 behaviors" and stamped["outputs"] == ["reports/10_migration/behavior-catalog.json"],
-          out)
+    code, out = run("stamp", project, "discover-behaviors", "completed", "summary=6 behaviors",
+                    "output=reports/10_migration/behavior-catalog.json", "at=2026-12-05T11:00:00Z")
+    stamped = json.loads(snapshot(os.path.join(project, M.PROGRESS_PATH)))["phases"]["discover-behaviors"]
+    check("stamp records the summary, outputs and time it was given",
+          code == 0 and stamped["summary"] == "6 behaviors" and stamped["outputs"] == ["reports/10_migration/behavior-catalog.json"]
+          and stamped["completed_at"] == "2026-12-05T11:00:00Z", out)
     catalog = read(project, "behavior_catalog")
     entry(catalog, "BHV-001")["evidence"] = ["EVD-099"]
     write(project, "behavior_catalog", catalog)
@@ -665,6 +790,8 @@ def main():
         check_shape()
         check_references()
         check_sensitive_data()
+        check_discovery_fields()
+        check_released_versions()
         check_versions()
         check_traceability()
         check_progress()

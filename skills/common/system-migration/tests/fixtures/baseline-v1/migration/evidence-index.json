@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-05T10:00:00Z",
+  "generated_by": "capture-baseline",
+  "evidence": [
+    {
+      "id": "EVD-001",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/legacy-place-order-capture.json",
+      "sha256": "2bbd3c6898a9d0471926686bac1e44172a0a5c9a2f1f33368aff8370c62a7ef5",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "command": "replay order-create case 1 against the legacy container"
+    },
+    {
+      "id": "EVD-002",
+      "kind": "static_analysis",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/legacy-order-service-reading.md",
+      "sha256": "aa6f2ac9ba7dec0ac7461a73fcd9ac1a96340e50144ecc7b862fdc25f2aed0ad",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true
+    },
+    {
+      "id": "EVD-003",
+      "kind": "differential_run",
+      "system": "both",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/differential-place-order.json",
+      "sha256": "ef6a91821887a21e4b463e6c5ea7d2bf2828166fbc88c31d135063de79d7ec98",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "outcome": "passed"
+    },
+    {
+      "id": "EVD-004",
+      "kind": "differential_run",
+      "system": "both",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/differential-cancel-order.json",
+      "sha256": "fe812e6ca99ef4ecf259609e008a8eb074874bb6607e144a469c8c40c90db2f9",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "outcome": "failed"
+    },
+    {
+      "id": "EVD-005",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/legacy-payment-failure-capture.json",
+      "sha256": "25079b38a08462bd61c42db52a2d95198f42379e5ba0fad93000f8940e41b647",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true
+    },
+    {
+      "id": "EVD-006",
+      "kind": "document",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/rounding-decision.md",
+      "sha256": "71933b431f6d4e160992149ce0c1243e858bce411dee860f2f980fff79f030f1",
+      "captured_at": "2026-12-04T09:00:00Z",
+      "sanitized": true,
+      "description": "Finance decision on rounding"
+    }
+  ]
+}

@@ -70,6 +70,7 @@
         "./skills/design-implementation",
         "./skills/generate-test-specs",
         "./skills/generate-characterization-tests",
+        "./skills/discover-behaviors",
         "./skills/generate-acceptance-tests",
         "./skills/generate-scalardb-code",
         "./skills/generate-api-code",

@@ -28,7 +28,7 @@ TECHNICAL_REPORT_SKILLS = frozenset({
     "select-scalardb-edition", "design-scalardb", "design-scalardb-analytics", "design-data-layer",
     "design-api", "design-graphql", "design-implementation", "design-infrastructure",
     "design-security", "design-observability", "design-disaster-recovery",
-    "design-sql-migration", "verify-sql-migration",
+    "design-sql-migration", "verify-sql-migration", "discover-behaviors",
     # architect — review synthesis, verification, estimation
     "review-synthesizer", "verify-implementation", "estimate-cost",
     # product — the technical tail of the product pipeline

@@ -1,0 +1,9 @@
+{
+  "contract": "BCT-001",
+  "cases": 40,
+  "sampling": "sampled",
+  "normalizations": ["orderNo ignored"],
+  "legacy": {"passed": 40},
+  "target": {"passed": 40},
+  "differences": []
+}
