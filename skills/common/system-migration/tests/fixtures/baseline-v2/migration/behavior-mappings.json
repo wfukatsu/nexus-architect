@@ -1,0 +1,119 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-05T10:00:00Z",
+  "generated_by": "define-behavioral-contracts",
+  "mappings": [
+    {
+      "id": "MAP-001",
+      "relation": "preserved",
+      "legacy": [
+        "BHV-001"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "api",
+          "ref": "POST /orders"
+        }
+      ],
+      "contracts": [
+        "BCT-001"
+      ],
+      "rationale": "Same use case behind a REST resource"
+    },
+    {
+      "id": "MAP-002",
+      "relation": "changed",
+      "legacy": [
+        "BHV-002"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "data",
+          "ref": "orders.total"
+        }
+      ],
+      "contracts": [
+        "BCT-002"
+      ],
+      "deviations": [
+        "DEV-001"
+      ],
+      "rationale": "Finance wants half-up rounding"
+    },
+    {
+      "id": "MAP-003",
+      "relation": "split",
+      "legacy": [
+        "BHV-003"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "api",
+          "ref": "POST /orders/{id}/cancel"
+        },
+        {
+          "service": "inventory",
+          "kind": "event",
+          "ref": "OrderCancelled"
+        }
+      ],
+      "contracts": [
+        "BCT-003"
+      ],
+      "rationale": "Stock belongs to the inventory service"
+    },
+    {
+      "id": "MAP-004",
+      "relation": "retired",
+      "legacy": [
+        "BHV-006"
+      ],
+      "target": [],
+      "contracts": [],
+      "deviations": [
+        "DEV-002"
+      ],
+      "rationale": "No customer has used fax since 2019"
+    },
+    {
+      "id": "MAP-005",
+      "title": "Order placed event",
+      "relation": "new",
+      "legacy": [],
+      "target": [
+        {
+          "service": "order",
+          "kind": "event",
+          "ref": "OrderPlaced"
+        }
+      ],
+      "contracts": [],
+      "rationale": "The inventory service subscribes to it",
+      "upstream": [
+        "FR-001"
+      ]
+    },
+    {
+      "id": "MAP-006",
+      "relation": "merged",
+      "legacy": [
+        "BHV-001",
+        "BHV-005"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "internal",
+          "ref": "PlaceOrderUseCase"
+        }
+      ],
+      "contracts": [
+        "BCT-004"
+      ],
+      "rationale": "One transaction places the order and takes the payment"
+    }
+  ]
+}

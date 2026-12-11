@@ -16,17 +16,17 @@ it, which `tools/docs_consistency.test.py` holds to the registry and to `EXTENSI
 
 ## Command Reference
 
-**126 slash commands across four plugins.** The catalogue — every command with its model,
+**127 slash commands across four plugins.** The catalogue — every command with its model,
 prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
 demand. This table maps *which group does what*; the counts
-partition all 126.
+partition all 127.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |
-| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract, acceptance and characterization tests / IaC / docs), verification and the quality gate, infrastructure / security / observability / DR design, cost and effort estimation, SQL migration to ScalarDB, behavior discovery for a system migration. Enumerated under Pipeline Dependencies | 30 |
+| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract, acceptance and characterization tests / IaC / docs), verification and the quality gate, infrastructure / security / observability / DR design, cost and effort estimation, SQL migration to ScalarDB, behavior discovery and baseline capture for a system migration. Enumerated under Pipeline Dependencies | 31 |
 | **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items. Writes **merge-bound code into the project's real source tree**, never `generated/`, stops at every human gate; claims and per-Issue worktrees for several people at once (`skills/common/backlog-claims.md`) | 8 |
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion (the router delegates to nested sub-skills) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice | 11 |
@@ -57,10 +57,10 @@ scope → validate-assumptions [gate] → persona/journey/positioning → create
 → ui-mock/features/example-map/data-model/frontend → map-domains/api → sla/nfr → design-architecture
 → review → report; `adapt-change` on demand), ending in the handoff to `/architect:define-requirements`.
 
-The manifest covers the core pipeline only. Thirty further architect skills —
+The manifest covers the core pipeline only. Thirty-one further architect skills —
 `investigate-security`, `select-scalardb-edition`, `design-scalardb-analytics`,
 `design-implementation`, `generate-test-specs`, `generate-characterization-tests`,
-`discover-behaviors`,
+`discover-behaviors`, `capture-baseline`,
 `generate-scalardb-code`, `generate-api-code`, `generate-graphql-code`, `generate-contract-tests`,
 `generate-acceptance-tests`, `generate-infra-code`, `generate-docs`, `verify-implementation`,
 `design-sql-migration`, `implement-sql-migration`, `verify-sql-migration`, `design-infrastructure`,
