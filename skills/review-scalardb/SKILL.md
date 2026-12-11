@@ -58,6 +58,18 @@ Glob for all available ScalarDB design documents:
 
 Record the full list of found file paths — these will be passed to sub-agents.
 
+Then run the checklist validator, as its own shell call:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/transaction_checklists.py" <project_dir>
+```
+
+It reports a point missing from a saga design checklist (0–5) or a TCC / expiring-state checklist
+(1–4) of `scalardb-transaction.md`. Each violation is a `major` finding of dimension 1 in its own
+right — write it into the output in Step 3 whatever the reviewers return, because a reviewer reads
+what the document says and an absent point says nothing (measured: a removed checklist row was
+found in none of eight review runs). Pass the validator's output to Task A as context.
+
 ### Step 2: Spawn Three Parallel Dimension Reviewers
 
 In a **single message**, issue all three Agent() calls simultaneously so they run in parallel:

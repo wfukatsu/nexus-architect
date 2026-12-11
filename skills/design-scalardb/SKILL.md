@@ -100,6 +100,12 @@ blocker-or-major finding the first time it was left implicit:
    consumed by a 2PC) re-checks expiry in-tx and documents how the OCC conflict with the sweeper
    resolves.
 
+Write each checklist under a heading that names it (`Saga design checklist — <process>`,
+`TCC / expiring-state checklist`) as a table or numbered list that keeps the point numbers above,
+one row per point — a point that does not apply is answered with the reason, never left out.
+`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/transaction_checklists.py" <project_dir>` checks that no
+point is missing; run it before completing, and fix what it reports.
+
 Detailed patterns: @rules/scalardb-coding-patterns.md
 Cross-service transactions: @rules/scalardb-2pc-patterns.md
 Saga / TCC: @rules/scalardb-saga-patterns.md
