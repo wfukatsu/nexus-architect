@@ -1,0 +1,723 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v5/migration-baseline.schema.json",
+  "title": "Migration baseline",
+  "description": "What the legacy system was observed to do, case by case: the inputs a skill chose, and the outcomes the legacy system produced when it was run twice in an isolated environment. No expected value is written here \u2014 the outcome is the retained capture a case cites. A case is `observed` only when the legacy system ran; `blocked` and `unstable` cases are counted apart and observe nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "legacy",
+    "environment",
+    "masks",
+    "runs",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 5
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "generated_by": {
+      "$ref": "#/$defs/text"
+    },
+    "legacy": {
+      "$ref": "#/$defs/legacy"
+    },
+    "environment": {
+      "$ref": "#/$defs/environment"
+    },
+    "masks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/mask"
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/run"
+      }
+    },
+    "cases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "legacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runnable"
+      ],
+      "properties": {
+        "runnable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
+        "version": {
+          "$ref": "#/$defs/text"
+        },
+        "build_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "start_command": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "if": {
+        "required": [
+          "runnable"
+        ],
+        "properties": {
+          "runnable": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "version",
+          "build_sha256",
+          "start_command"
+        ]
+      },
+      "else": {
+        "required": [
+          "reason"
+        ]
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "isolation",
+        "reset",
+        "clock",
+        "ids",
+        "database",
+        "fidelity"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "offline",
+            "test",
+            "staging"
+          ]
+        },
+        "isolation": {
+          "enum": [
+            "container",
+            "in_process",
+            "dedicated_host"
+          ]
+        },
+        "reset": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "verified"
+          ],
+          "properties": {
+            "method": {
+              "enum": [
+                "recreate",
+                "restore_snapshot",
+                "truncate_and_seed"
+              ]
+            },
+            "verified": {
+              "type": "boolean"
+            }
+          }
+        },
+        "clock": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "controlled"
+          ],
+          "properties": {
+            "controlled": {
+              "type": "boolean"
+            },
+            "method": {
+              "$ref": "#/$defs/text"
+            },
+            "reason": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "if": {
+            "required": [
+              "controlled"
+            ],
+            "properties": {
+              "controlled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "method"
+            ]
+          },
+          "else": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "ids": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "controlled"
+          ],
+          "properties": {
+            "controlled": {
+              "type": "boolean"
+            },
+            "method": {
+              "$ref": "#/$defs/text"
+            },
+            "reason": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "if": {
+            "required": [
+              "controlled"
+            ],
+            "properties": {
+              "controlled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "method"
+            ]
+          },
+          "else": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        "database": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "engine",
+            "version",
+            "substitute"
+          ],
+          "properties": {
+            "engine": {
+              "$ref": "#/$defs/text"
+            },
+            "version": {
+              "$ref": "#/$defs/text"
+            },
+            "substitute": {
+              "type": "boolean"
+            },
+            "substitute_for": {
+              "$ref": "#/$defs/text"
+            },
+            "limitations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          },
+          "if": {
+            "required": [
+              "substitute"
+            ],
+            "properties": {
+              "substitute": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "substitute_for",
+              "limitations"
+            ],
+            "properties": {
+              "limitations": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        "fidelity": {
+          "enum": [
+            "production_like",
+            "reduced",
+            "substitute"
+          ]
+        },
+        "fidelity_notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      },
+      "if": {
+        "required": [
+          "fidelity"
+        ],
+        "properties": {
+          "fidelity": {
+            "enum": [
+              "reduced",
+              "substitute"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "fidelity_notes"
+        ],
+        "properties": {
+          "fidelity_notes": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    "mask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "path",
+        "kind",
+        "reason",
+        "status",
+        "proposed_by"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^MSK-[0-9]{3,}$"
+        },
+        "path": {
+          "$ref": "#/$defs/text"
+        },
+        "kind": {
+          "enum": [
+            "timestamp",
+            "generated_id",
+            "ordering",
+            "session",
+            "other"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "approved",
+            "rejected"
+          ]
+        },
+        "proposed_by": {
+          "$ref": "#/$defs/text"
+        },
+        "decided_by": {
+          "$ref": "#/$defs/text"
+        },
+        "decided_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      },
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "decided_by",
+          "decided_at"
+        ]
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "started_at",
+        "completed_at",
+        "reset_before"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^run-[0-9]+$"
+        },
+        "started_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "completed_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "reset_before": {
+          "const": true
+        },
+        "clock": {
+          "$ref": "#/$defs/text"
+        },
+        "id_seed": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "behavior",
+        "scenario",
+        "input_origin",
+        "initial_state",
+        "requests",
+        "aspects",
+        "status",
+        "runs",
+        "differences"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^BSL-[0-9]{3,}$"
+        },
+        "behavior": {
+          "type": "string",
+          "pattern": "^BHV-[0-9]{3,}$"
+        },
+        "scenario": {
+          "$ref": "#/$defs/text"
+        },
+        "input_origin": {
+          "enum": [
+            "generated",
+            "provided",
+            "recorded_traffic"
+          ]
+        },
+        "initial_state": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "fixture",
+            "sha256",
+            "sanitized"
+          ],
+          "properties": {
+            "fixture": {
+              "$ref": "#/$defs/text"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "sanitized": {
+              "const": true
+            }
+          }
+        },
+        "requests": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "aspects": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "response",
+            "errors",
+            "database_changes",
+            "transaction_outcome",
+            "side_effects"
+          ],
+          "properties": {
+            "response": {
+              "enum": [
+                "captured",
+                "not_applicable",
+                "not_captured"
+              ]
+            },
+            "errors": {
+              "enum": [
+                "captured",
+                "not_applicable",
+                "not_captured"
+              ]
+            },
+            "database_changes": {
+              "enum": [
+                "captured",
+                "not_applicable",
+                "not_captured"
+              ]
+            },
+            "transaction_outcome": {
+              "enum": [
+                "captured",
+                "not_applicable",
+                "not_captured"
+              ]
+            },
+            "side_effects": {
+              "enum": [
+                "captured",
+                "not_applicable",
+                "not_captured"
+              ]
+            }
+          }
+        },
+        "not_captured_reason": {
+          "$ref": "#/$defs/text"
+        },
+        "status": {
+          "enum": [
+            "observed",
+            "unstable",
+            "blocked"
+          ]
+        },
+        "blocked_reason": {
+          "$ref": "#/$defs/text"
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "run",
+              "evidence"
+            ],
+            "properties": {
+              "run": {
+                "type": "string",
+                "pattern": "^run-[0-9]+$"
+              },
+              "evidence": {
+                "type": "string",
+                "pattern": "^EVD-[0-9]{3,}$"
+              }
+            }
+          }
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "$ref": "#/$defs/text"
+              },
+              "mask": {
+                "type": "string",
+                "pattern": "^MSK-[0-9]{3,}$"
+              }
+            }
+          }
+        },
+        "observed_summary": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "expectation_check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "result": {
+              "enum": [
+                "confirmed",
+                "contradicted",
+                "no_prior"
+              ]
+            },
+            "open_question": {
+              "type": "string",
+              "pattern": "^OQ-[0-9]{3,}$"
+            },
+            "note": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "if": {
+            "required": [
+              "result"
+            ],
+            "properties": {
+              "result": {
+                "const": "contradicted"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "open_question"
+            ]
+          }
+        },
+        "affected_by_substitute": {
+          "type": "boolean"
+        },
+        "substitute_note": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "const": "observed"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "observed_summary",
+              "expectation_check"
+            ],
+            "properties": {
+              "runs": {
+                "minItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "const": "blocked"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "blocked_reason"
+            ],
+            "properties": {
+              "runs": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "const": "unstable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "runs": {
+                "minItems": 2
+              },
+              "differences": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "affected_by_substitute"
+            ],
+            "properties": {
+              "affected_by_substitute": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "substitute_note"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

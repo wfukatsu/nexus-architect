@@ -1,0 +1,154 @@
+{
+  "schema_version": 4,
+  "generated_at": "2026-12-09T10:00:00Z",
+  "generated_by": "define-behavioral-contracts",
+  "contracts": [
+    {
+      "id": "BCT-001",
+      "title": "Place an order",
+      "behaviors": [
+        "BHV-001"
+      ],
+      "basis": "observed_legacy",
+      "status": "approved",
+      "clauses": {
+        "given": [
+          "a customer and a stocked item"
+        ],
+        "when": "the order is placed",
+        "then": [
+          "one order and its lines are stored",
+          "the order number is returned"
+        ]
+      },
+      "side_effects": [
+        "stock is reduced by the ordered quantity"
+      ],
+      "comparison": {
+        "mode": "normalized",
+        "normalizations": [
+          "the generated order number is ignored"
+        ]
+      },
+      "verification": {
+        "status": "passed",
+        "evidence": [
+          "EVD-003"
+        ],
+        "contract_fingerprint": "7b2b2ad8428ff3af4a5738bf43f436397f0a8c6e7499734e30cff24e579c6946"
+      },
+      "approved_by": "Order desk lead",
+      "approved_at": "2026-12-05T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "7b2b2ad8428ff3af4a5738bf43f436397f0a8c6e7499734e30cff24e579c6946",
+      "upstream": [
+        "FR-001",
+        "AGG-001"
+      ],
+      "acceptance": [
+        "features/place-order.feature: A clerk places an order for a stocked item"
+      ]
+    },
+    {
+      "id": "BCT-002",
+      "title": "Order totals round half up",
+      "behaviors": [
+        "BHV-002"
+      ],
+      "basis": "approved_business",
+      "status": "approved",
+      "clauses": {
+        "when": "an order of 3 x 3.335 is placed",
+        "then": [
+          "the stored total is 10.01"
+        ]
+      },
+      "comparison": {
+        "mode": "exact"
+      },
+      "deviations": [
+        "DEV-001"
+      ],
+      "verification": {
+        "status": "unverified",
+        "evidence": []
+      },
+      "approved_by": "Order desk lead",
+      "approved_at": "2026-12-05T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "201638362e7e3007ae6c1b2681b1fdd21ba208476d67a05df48da03acc1e99e2",
+      "upstream": [
+        "RULE-001",
+        "EX-001"
+      ],
+      "acceptance": [
+        "features/place-order.feature: A total that falls on half a cent"
+      ]
+    },
+    {
+      "id": "BCT-003",
+      "title": "Cancel an order",
+      "behaviors": [
+        "BHV-003"
+      ],
+      "basis": "observed_legacy",
+      "status": "draft",
+      "clauses": {
+        "given": [
+          "a placed order"
+        ],
+        "when": "it is cancelled",
+        "then": [
+          "its lines are back in stock"
+        ]
+      },
+      "comparison": {
+        "mode": "exact"
+      },
+      "verification": {
+        "status": "failed",
+        "evidence": [
+          "EVD-004"
+        ],
+        "contract_fingerprint": "53563ad4de60b521fe25a6bdfe605ae37eefb34a5548dfc1f33655812ff8f8ae"
+      },
+      "revision": 1,
+      "fingerprint": "53563ad4de60b521fe25a6bdfe605ae37eefb34a5548dfc1f33655812ff8f8ae",
+      "upstream": [
+        "STM-001"
+      ]
+    },
+    {
+      "id": "BCT-004",
+      "title": "A failed payment rolls the order back",
+      "behaviors": [
+        "BHV-005"
+      ],
+      "basis": "observed_legacy",
+      "status": "approved",
+      "clauses": {
+        "given": [
+          "the payment gateway refuses"
+        ],
+        "when": "the order is placed",
+        "then": [
+          "no order, line or stock change is stored"
+        ]
+      },
+      "comparison": {
+        "mode": "exact"
+      },
+      "verification": {
+        "status": "unverified",
+        "evidence": []
+      },
+      "approved_by": "Order desk lead",
+      "approved_at": "2026-12-05T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "34c5cb302dc795f730bd07ff61b32a8cea7a56d043339cddfed94af2420c02a7",
+      "upstream": [
+        "AGG-001"
+      ]
+    }
+  ]
+}

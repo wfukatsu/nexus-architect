@@ -61,6 +61,8 @@ ARTIFACTS = (
     Artifact("approved_deviations", "approved-deviations.json", "deviations", "DEV-", "deviation", 1),
     # Baseline cases cite evidence and are cited by nothing downstream of the graph: not nodes either.
     Artifact("migration_baseline", "migration-baseline.json", "cases", "BSL-", None, 3),
+    # Verification adapters (@rules/system-migration.md §12): how a scenario is run, not a claim about either system.
+    Artifact("migration_adapters", "migration-adapters.json", "adapters", "ADP-", None, 5),
 )
 BY_NAME = {artifact.name: artifact for artifact in ARTIFACTS}
 MANIFEST = "migration_manifest"
@@ -170,6 +172,10 @@ def _deviations_3_to_4(document):
     return document
 
 
+for _artifact in ARTIFACTS:
+    if _artifact.since <= 4:
+        # Version 5 adds the migration adapters as an eighth artifact and changes none of the seven.
+        UPGRADES[(_artifact.name, 4)] = _bump(5)
 for _artifact in ARTIFACTS:
     if _artifact.since <= 3:
         UPGRADES[(_artifact.name, 3)] = _bump(4)
@@ -668,6 +674,11 @@ def _cross_reference_errors(project_dir, documents):
     baseline = documents.get("migration_baseline")
     if baseline:
         errors += _baseline_errors(project_dir, baseline, behaviors, evidence, question_ids if has_store else None)
+
+    adapters = documents.get("migration_adapters")
+    if adapters:
+        import migration_adapter  # the runtime owns what an adapter may say; imported late, it imports this module
+        errors += migration_adapter.spec_errors(adapters, documents)
 
     for did, deviation in deviations.items():
         _refs(did, "applies_to", deviation["applies_to"], own, "a behavior, contract or mapping of this migration", errors)
