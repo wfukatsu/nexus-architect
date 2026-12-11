@@ -406,3 +406,13 @@ of each configuration.
   `--allowedTools "Edit(//abs/project/**)"`, still matches after the `cd`. `run.sh` now passes
   it. `tools/eval-outcomes.sh` callers have to add the same option for the scratch project.
 - Nothing in the plugin changed on this result.
+
+### After the checklist validator (2026-12-11, toolkit 0.76.1, one `six` run)
+
+One more `six` run on the harder set, with `tools/lib/transaction_checklists.py` wired into
+`/architect:review-scalardb` and both runner fixes in place: **10 / 10**. H10 is in
+`review-scalardb.json` as a `major` finding that names the validator ("TCC / expiring-state
+checklist is missing point 2 (catch-up)") — the defect no reviewer found in the eight earlier runs
+is found by the script, not by reading. All six result files were written, no `Write` was refused
+(7 refusals, each a chained shell command), every session ended on its last turn; USD 22.00, 450 s.
+
