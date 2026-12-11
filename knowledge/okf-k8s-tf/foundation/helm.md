@@ -5,9 +5,9 @@ description: Kubernetes 共通コンポーネントを chart と release で安�
 resource: "https://helm.sh/docs/"
 tags: [helm, kubernetes, charts, releases]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:official-document-cross-check", at: "2026-11-12T00:00:00+09:00" }
+verified: { by: "process:official-document-cross-check", at: "2026-12-11T00:00:00+09:00" }
 status: stable
-stale_after: 2027-02-12
+stale_after: 2027-03-11
 sources:
   - { id: helm-intro, resource: "https://helm.sh/docs/intro/introduction/", title: Introduction to Helm, author: "team:helm" }
   - { id: helm-use, resource: "https://helm.sh/docs/intro/using_helm/", title: Using Helm, author: "team:helm" }
@@ -64,4 +64,4 @@ Helm 3 以降、uninstall は release record も削除するため、uninstall �
 
 # 確認事項
 
-- Helm 4 の `helm upgrade` には `--atomic` が無い。失敗時の rollback は `--rollback-on-failure`（指定すると `--wait` の既定が `watcher` になる）、置換による強制更新は `--force-replace`、`--wait` は strategy を取る（省略時 `hookOnly`、指定時 `watcher`）、`--cleanup-on-fail` は従来どおり（Helm 4.3.1 版の CLI reference）。対象実装の Terraform helm provider 2.17.0 の `atomic`・`force_update`・`wait` 属性が、provider 3.x（2026-11-01 時点の最新は 2026-09-02 リリースの 3.3.0）で Helm 4 のどの挙動に対応するかを確認してから、「Terraform との組み合わせ」の `atomic` の項を読み替える。[helm-upgrade]
+- Helm 4 の `helm upgrade` には `--atomic` が無い。失敗時の rollback は `--rollback-on-failure`（指定すると `--wait` の既定が `watcher` になる）、置換による強制更新は `--force-replace`、`--wait` は strategy を取る（省略時 `hookOnly`、指定時 `watcher`）、`--cleanup-on-fail` は従来どおり（Helm 4.3.3 版の CLI reference で再確認）。対象実装の Terraform helm provider 2.17.0 の `atomic`・`force_update`・`wait` 属性が、provider 3.x（2026-11-01 時点の最新は 2026-09-02 リリースの 3.3.0）で Helm 4 のどの挙動に対応するかを確認してから、「Terraform との組み合わせ」の `atomic` の項を読み替える。[helm-upgrade]

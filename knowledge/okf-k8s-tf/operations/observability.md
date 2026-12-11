@@ -4,9 +4,9 @@ title: Prometheus と Grafana スタックの可観測性設計
 description: metrics、alerts、dashboards、logs、traces、SLO を一貫して設計・運用する知識。
 tags: [prometheus, grafana, alertmanager, loki, tempo, observability, slo]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:official-document-cross-check", at: "2026-08-19T00:00:00+09:00" }
+verified: { by: "process:official-document-cross-check", at: "2026-12-11T00:00:00+09:00" }
 status: stable
-stale_after: 2026-11-19
+stale_after: 2027-03-11
 sources:
   - { id: prometheus-alerting, resource: "https://prometheus.io/docs/practices/alerting/", title: Alerting practices, author: "team:prometheus" }
   - { id: prometheus-rules, resource: "https://prometheus.io/docs/practices/rules/", title: Recording rules, author: "team:prometheus" }

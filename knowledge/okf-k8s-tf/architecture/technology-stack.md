@@ -93,4 +93,4 @@ Kong Gateway Operator/Konnect、Gateway API、cert-manager、trust-manager、Key
 | kubectl Provider | 1.14.0 | 1.19.0 | minor | |
 
 - major 差の Provider は、各 Provider の upgrade guide で破壊的変更を確認し、Terraform 本体を含めた upgrade 順序と root module ごとの MR 単位を決める。
-- Kyverno の version はスナップショットの記述から特定できない。v1.20 で ClusterPolicy が removal されるため、[Kyverno](/security/kyverno.md) の確認事項を先に扱う。
+- Kyverno の version はスナップショットの記述から特定できない。v1.20（2026-11-12 GA）で ClusterPolicy は実行されなくなり、CRD は v1.21 で削除予定のため、[Kyverno](/security/kyverno.md) の確認事項を先に扱う。

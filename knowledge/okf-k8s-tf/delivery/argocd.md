@@ -5,9 +5,9 @@ description: staging 環境を app-of-apps で安全に同期するための設�
 resource: "https://argo-cd.readthedocs.io/en/stable/"
 tags: [argocd, gitops, kubernetes, deployment]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:official-document-cross-check", at: "2026-11-12T00:00:00+09:00" }
+verified: { by: "process:official-document-cross-check", at: "2026-12-11T00:00:00+09:00" }
 status: stable
-stale_after: 2027-02-12
+stale_after: 2027-03-11
 sources:
   - { id: argocd-auto-sync, resource: "https://argo-cd.readthedocs.io/en/stable/user-guide/auto_sync/", title: Automated Sync Policy, author: "team:argoproj" }
   - { id: argocd-declarative, resource: "https://argo-cd.readthedocs.io/en/stable/operator-manual/declarative-setup/", title: Declarative Setup, author: "team:argoproj" }

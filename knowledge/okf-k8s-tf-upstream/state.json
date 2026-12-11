@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-08T03:21:31Z",
+  "checked_at": "2026-12-11T00:14:54Z",
   "pages": {
     "https://argo-cd.readthedocs.io/en/stable/": {
       "title": "Argo CD - Declarative GitOps CD for Kubernetes",
@@ -34,8 +34,8 @@
       "cited_by": [
         "delivery/argocd.md"
       ],
-      "sha256": "sha256:6f94d1676fbc3df13e033d2837034ea14631bff7e29b76729d4b3ff94726a716",
-      "chars": 70216,
+      "sha256": "sha256:9dae4cb030c933cf2dfbda451e09dbcaf4a0a0371b969da260ebd115e95575ce",
+      "chars": 70430,
       "outline": [
         "# Declarative Setup¶",
         "## Quick Reference¶",
@@ -76,7 +76,7 @@
         "# changes to config maps",
         "### Server-Side Apply Requirement¶"
       ],
-      "changed_at": "2026-12-08T03:21:31Z"
+      "changed_at": "2026-12-11T00:06:44Z"
     },
     "https://argo-cd.readthedocs.io/en/stable/operator-manual/security/": {
       "title": "Overview - Argo CD - Declarative GitOps CD for Kubernetes",
@@ -698,8 +698,8 @@
       "cited_by": [
         "delivery/gitlab-cicd.md"
       ],
-      "sha256": "sha256:9fa2cfbe448f386f5208a0d267f79cdbf07eb285c50508bc17133c5787b87fca",
-      "chars": 210799,
+      "sha256": "sha256:2aee3f07a5143c08fe399fb1e9742adc6db362f9baa52df4863ae78b28bbbfb1",
+      "chars": 212700,
       "outline": [
         "# CI/CD YAML syntax reference",
         "## Keywords",
@@ -766,7 +766,7 @@
         "### Default variables",
         "### variables:expand"
       ],
-      "changed_at": "2026-12-08T03:21:31Z"
+      "changed_at": "2026-12-11T00:06:44Z"
     },
     "https://docs.sigstore.dev/cosign/signing/overview/": {
       "title": "Overview - SigstoreExpandCollapseExpandCollapse",
@@ -1014,7 +1014,7 @@
       "cited_by": [
         "foundation/helm.md"
       ],
-      "sha256": "sha256:1fee4841233d51e0fbb4409ec923ba108512a6474a40cdcc1d4614c5ee9f85dd",
+      "sha256": "sha256:6cda1071187da8cee88259b93f9c5437e15769a645c8ffdde36fa9017c865182",
       "chars": 838,
       "outline": [
         "## 📄️Docs Home",
@@ -1030,7 +1030,7 @@
         "## 🗃Go SDK",
         "## 📄️Glossary"
       ],
-      "changed_at": "2026-10-26T19:45:19Z"
+      "changed_at": "2026-12-11T00:06:44Z"
     },
     "https://helm.sh/docs/chart_best_practices/": {
       "title": "Best Practices | Helm",
@@ -1040,7 +1040,7 @@
       "cited_by": [
         "foundation/helm.md"
       ],
-      "sha256": "sha256:8397d00c195de6538f7f94236f310d623ce95dd12fe90b393fb6118d68e8f2a6",
+      "sha256": "sha256:8f79fd13af96cd8c47940457abbf1e845c32d61e67bce1f532f5ec5e50805cdb",
       "chars": 1027,
       "outline": [
         "## 📄️General Conventions",
@@ -1052,7 +1052,7 @@
         "## 📄️Custom Resource Definitions",
         "## 📄️Role-Based Access Control"
       ],
-      "changed_at": "2026-10-26T19:45:19Z"
+      "changed_at": "2026-12-11T00:06:44Z"
     },
     "https://helm.sh/docs/helm/helm_upgrade/": {
       "title": "helm upgrade | Helm",
@@ -1062,7 +1062,7 @@
       "cited_by": [
         "foundation/helm.md"
       ],
-      "sha256": "sha256:d2e65749d322b766271a0836967283eafdd5b084e468cb8537a54e44c502b0b9",
+      "sha256": "sha256:b3008fac662a2db5392571234e4670e5aebf2f88939072a76e6b40a1d56cab0b",
       "chars": 12042,
       "outline": [
         "### Synopsis​",
@@ -1070,7 +1070,7 @@
         "### Options inherited from parent commands​",
         "### SEE ALSO​"
       ],
-      "changed_at": "2026-10-31T21:04:02Z"
+      "changed_at": "2026-12-11T00:06:44Z"
     },
     "https://helm.sh/docs/intro/introduction/": {
       "title": "Introduction to Helm | Helm",
@@ -1080,7 +1080,7 @@
       "cited_by": [
         "foundation/helm.md"
       ],
-      "sha256": "sha256:79a66a8b2dfd4014c472c888d43f4ffab3f52b7a30135933d136c678cf91bdaf",
+      "sha256": "sha256:fa5398016e13f6e12f96ba1c918fc59942676ef6b35fd161fb502855a255ec73",
       "chars": 5365,
       "outline": [
         "## What can Helm do?​",
@@ -1092,7 +1092,7 @@
         "## Architecture​",
         "## Next Steps​"
       ],
-      "changed_at": "2026-10-26T19:45:19Z"
+      "changed_at": "2026-12-11T00:06:44Z"
     },
     "https://helm.sh/docs/intro/using_helm/": {
       "title": "Using Helm | Helm",
@@ -1102,7 +1102,7 @@
       "cited_by": [
         "foundation/helm.md"
       ],
-      "sha256": "sha256:264a19d6ddd4273ca02a8d73c9117eeda5af7e23cf5067997ac433d5f071e670",
+      "sha256": "sha256:ce9db70edf0bfdefa637b121c04122d11efebaa614b7cb760f380077e5918312",
       "chars": 18660,
       "outline": [
         "## 'helm search': Finding Charts​",
@@ -1122,7 +1122,7 @@
         "## Creating Your Own Charts​",
         "## Conclusion​"
       ],
-      "changed_at": "2026-11-09T23:17:26Z"
+      "changed_at": "2026-12-11T00:06:44Z"
     },
     "https://helm.sh/docs/topics/charts_hooks/": {
       "title": "Chart Hooks | Helm",
@@ -1132,7 +1132,7 @@
       "cited_by": [
         "foundation/helm.md"
       ],
-      "sha256": "sha256:a035b39642c5d155b13b3252581e9a95559592a5f184a2b371df97c1c0356b59",
+      "sha256": "sha256:ad373c452892136990f9f0cd8e65cf262e9e054f006067c7908aaa2719198498",
       "chars": 8416,
       "outline": [
         "## The Available Hooks​",
@@ -1141,7 +1141,7 @@
         "## Writing a Hook​",
         "### Hook deletion policies​"
       ],
-      "changed_at": "2026-10-26T19:45:19Z"
+      "changed_at": "2026-12-11T00:06:44Z"
     },
     "https://kubernetes.io/docs/concepts/security/cloud-native-security/": {
       "title": "Cloud Native Security and Kubernetes | Kubernetes",
@@ -1314,6 +1314,35 @@
         "## Feedback"
       ],
       "changed_at": null
+    },
+    "https://kyverno.io/blog/2026/11/12/announcing-kyverno-release-1.20/": {
+      "title": "Kyverno",
+      "source_ids": [
+        "kyverno-release-1-20"
+      ],
+      "cited_by": [
+        "security/kyverno.md"
+      ],
+      "sha256": "sha256:3e877531d2f91e85ec36f9f4a2d58229e868d54c1dbe1271eae48020323d96ab",
+      "chars": 11237,
+      "outline": [
+        "## TL;DR",
+        "## CEL policy types are now the only engine",
+        "## Image verification: more sources, stronger guarantees",
+        "## A CLI built for policy pipelines",
+        "## More in 1.20",
+        "### Policy exceptions that carry their justification",
+        "### JSON mutation beyond Kubernetes",
+        "### Simpler GeneratingPolicy",
+        "### Global context and autogen",
+        "### Pod Security Standards in the Helm chart",
+        "### Security and performance",
+        "### Operations",
+        "## Upgrading to 1.20",
+        "## What's next",
+        "## Thank you"
+      ],
+      "changed_at": "2026-12-11T00:14:54Z"
     },
     "https://kyverno.io/docs/guides/migration-to-cel/": {
       "title": "Migrating to CEL Policies | Kyverno",
@@ -1543,27 +1572,27 @@
       "drift_changed_at": null
     },
     "Alloy": {
-      "latest": "1.22.0",
-      "released": "2026-11-13",
+      "latest": "1.22.1",
+      "released": "2026-12-10",
       "source": "https://github.com/grafana/alloy/releases",
       "bundle_states": "",
       "cited_by": [
         "operations/observability.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-02T02:25:14Z",
+      "changed_at": "2026-12-11T00:06:44Z",
       "drift_changed_at": null
     },
     "Argo CD": {
-      "latest": "3.6.4",
-      "released": "2026-12-02",
+      "latest": "3.6.6",
+      "released": "2026-12-10",
       "source": "https://github.com/argoproj/argo-cd/releases",
       "bundle_states": "",
       "cited_by": [
         "delivery/argocd.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-08T03:21:31Z",
+      "changed_at": "2026-12-11T00:06:44Z",
       "drift_changed_at": null
     },
     "Argo CD Image Updater": {
@@ -1604,8 +1633,8 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     },
     "Docker Engine": {
-      "latest": "29.10.1",
-      "released": "2026-11-24",
+      "latest": "29.10.2",
+      "released": "2026-12-10",
       "source": "https://endoflife.date/docker-engine",
       "eol": "2025-05-03",
       "bundle_states": "27",
@@ -1614,7 +1643,7 @@
         "delivery/docker-cosign.md"
       ],
       "drift": "major",
-      "changed_at": "2026-12-02T02:25:14Z",
+      "changed_at": "2026-12-11T00:14:54Z",
       "drift_changed_at": "2026-09-28T06:00:00Z"
     },
     "External Secrets Operator": {
@@ -1642,15 +1671,15 @@
       "drift_changed_at": null
     },
     "Grafana": {
-      "latest": "13.3.2",
-      "released": "2026-11-24",
+      "latest": "13.4.0",
+      "released": "2026-12-08",
       "source": "https://github.com/grafana/grafana/releases",
       "bundle_states": "",
       "cited_by": [
         "operations/observability.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-02T02:25:14Z",
+      "changed_at": "2026-12-11T00:06:44Z",
       "drift_changed_at": null
     },
     "Helm": {
@@ -1666,8 +1695,8 @@
       "drift_changed_at": null
     },
     "Kubernetes": {
-      "latest": "1.37.3",
-      "released": "2026-11-25",
+      "latest": "1.37.4",
+      "released": "2026-12-08",
       "source": "https://endoflife.date/kubernetes",
       "eol": "2027-02-28",
       "bundle_states": "1.35",
@@ -1676,7 +1705,7 @@
         "foundation/kubernetes.md"
       ],
       "drift": "minor",
-      "changed_at": "2026-12-02T02:25:14Z",
+      "changed_at": "2026-12-11T00:06:44Z",
       "drift_changed_at": "2026-09-28T06:00:00Z"
     },
     "Kustomize": {
@@ -1752,15 +1781,15 @@
       "drift_changed_at": null
     },
     "Tempo": {
-      "latest": "3.1.1",
-      "released": "2026-10-21",
+      "latest": "3.1.2",
+      "released": "2026-12-10",
       "source": "https://github.com/grafana/tempo/releases",
       "bundle_states": "",
       "cited_by": [
         "operations/observability.md"
       ],
       "drift": "",
-      "changed_at": "2026-10-26T19:45:19Z",
+      "changed_at": "2026-12-11T00:06:44Z",
       "drift_changed_at": null
     },
     "Terraform": {
@@ -1886,42 +1915,12 @@
     }
   },
   "pending": {
-    "architecture/design-build-checklist.md": [
-      "page changed 2026-12-08: https://docs.gitlab.com/ci/components/"
-    ],
     "architecture/platform-architecture.md": [
       "past stale_after 2026-11-19"
     ],
     "architecture/supporting-stack.md": [
       "past stale_after 2026-11-19"
-    ],
-    "delivery/argocd.md": [
-      "page changed 2026-12-08: https://argo-cd.readthedocs.io/en/stable/operator-manual/declarative-setup/"
-    ],
-    "delivery/docker-cosign.md": [
-      "page changed 2026-12-08: https://docs.docker.com/build/building/best-practices/"
-    ],
-    "delivery/gitlab-cicd.md": [
-      "page changed 2026-12-02: https://docs.gitlab.com/ci/secrets/id_token_authentication/",
-      "page changed 2026-12-08: https://docs.gitlab.com/ci/components/",
-      "page changed 2026-12-08: https://docs.gitlab.com/ci/yaml/"
-    ],
-    "foundation/kustomize.md": [
-      "past stale_after 2026-11-19"
-    ],
-    "operations/observability.md": [
-      "page changed 2026-12-02: https://grafana.com/docs/grafana/latest/administration/provisioning/",
-      "past stale_after 2026-11-19"
-    ],
-    "secrets/external-secrets.md": [
-      "past stale_after 2026-11-19"
-    ],
-    "secrets/vault.md": [
-      "page changed 2026-12-02: https://developer.hashicorp.com/vault/docs/concepts/policies"
-    ],
-    "security/kyverno.md": [
-      "past stale_after 2026-12-01"
     ]
   },
-  "pending_as_of": "2026-12-08"
+  "pending_as_of": "2026-12-11"
 }
