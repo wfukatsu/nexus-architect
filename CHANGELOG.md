@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.79.0] - 2026-12-11
+
+The migration baseline, the second skill of the evidence-driven system migration pipeline (#248):
+what the legacy system did when it was run, kept apart from what anyone read in its code
+(Issue #251, PR #277).
+
+### Added
+- **`/architect:capture-baseline`** (extension tier; 127 commands now) — runs each scenario
+  candidate of the behavior catalog twice against the legacy system in an isolated, reset
+  environment with a controlled clock and ids, and records the initial state, the requests, the
+  response, the errors, the database changes, the transaction outcome and the side effects. Seam
+  selection, starting the system and recording mode are `/architect:generate-characterization-tests`,
+  which it calls. The model chooses the inputs; only the legacy system produces what is expected.
+- **`migration-baseline.json`** (`BSL-` cases, `MSK-` masks), a seventh migration artifact in
+  **schema version 3**. It has no field for an expected value: a case cites the captures of its
+  runs. The validator reads those captures and compares them field by field, so an observed case
+  needs a runnable legacy system, a verified reset, two runs captured by the skill, and for every
+  field that differed a mask approved by a named person other than its proposer. A business value
+  that differs leaves the case unstable. A substitute database declares what it stands in for and
+  its limitations, and every case says whether it is affected.
+- **`tools/lib/migration_baseline.py`** — `status` counts observed, unstable and blocked cases
+  apart, with the masks waiting for approval, the cases the substitute affects and the scenarios
+  nobody attempted; `observed_baseline` is false when the legacy system did not run. `promote`
+  carries observed cases into the catalog; a run that contradicts what discovery inferred leaves
+  the inferred expectation in place and becomes a conflict with its Open Question.
+- `tools/lib/migration_baseline.test.py`: the 62nd contract suite (131 checks).
+
+### Changed
+- Projects written with schema versions 1 and 2 keep validating and tracing as they are, and
+  `system_migration_artifacts.py upgrade` rewrites their six files. No baseline is made up for
+  them, and the six existing artifacts do not change in version 3.
+- `rules/system-migration.md` gains §10 (the baseline) and lists seven artifacts;
+  `docs/skill-reference.md` and `_ja`, `docs/pipeline-map.md`, `README.md`, `docs/rules-index.md`
+  and `docs/test-suites.md` list the skill, its count and the suite.
+
 ## [0.78.0] - 2026-12-11
 
 Behavior discovery, the first skill of the evidence-driven system migration pipeline (#248): what a
