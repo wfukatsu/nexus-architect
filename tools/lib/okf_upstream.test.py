@@ -298,6 +298,11 @@ try:
                             U.private_sources(b), private_only=U.private_only_documents(b))
     check("the report names it apart, as re-verified on the owner's instruction",
           "## Private sources only" in rep_p and "`foundation/private-only.md` — stale_after 2026-09-01 (passed)" in rep_p, rep_p[-400:])
+    moved = U.replace_private_only_section(rep_p, {"foundation/private-only.md": "2027-03-11"}, "2026-09-22")
+    check("re-verifying it updates that section alone, when the pending list did not change",
+          "`foundation/private-only.md` — stale_after 2027-03-11\n" in moved and "(passed)" not in moved.split(U.PRIVATE_ONLY_HEADING)[1]
+          and moved.split(U.PRIVATE_ONLY_HEADING)[0] == rep_p.split(U.PRIVATE_ONLY_HEADING)[0]
+          and U.replace_private_only_section(rep_p, U.private_only_documents(b), "2026-09-22") == rep_p, moved[-300:])
     os.remove(y)
     with open(x, "w") as fh:
         fh.write(DOC % "2027-01-01")

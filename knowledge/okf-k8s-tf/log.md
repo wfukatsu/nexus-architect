@@ -76,3 +76,10 @@
 - `operations/observability.md`（`stale_after` 2026-11-19 到来による再確認）: 変更なし（再確認のみ）。出典 `prometheus-naming`（base unit と suffix）、`prometheus-rules`（`level:metric:operations`）、`prometheus-alerting`（symptom 中心の少数の alert）、`grafana-provisioning`（datasource と dashboard の file provisioning）、`loki-labels`（bounded/static な label、trace ID や order ID を label にしない）は、いずれも本書の記述を支持する。
 - `foundation/kustomize.md`（`stale_after` 2026-11-19 到来による再確認）: 変更なし（再確認のみ）。出典 `kustomize-docs`（Declarative Management Using Kustomize）は 2026-11-12 以降変わっておらず、base と overlay の関係、`images` transformer、generator の記述を支持する。
 - 再確認していない文書: `architecture/platform-architecture.md` と `architecture/supporting-stack.md` は `stale_after` 2026-11-19 を過ぎているが、出典が非公開の 2 リポジトリだけで、公開 upstream からは再確認できない。日付は動かさず、再確認待ちのまま残した。
+
+リポジトリ所有者の指示による、出典が非公開のみの文書の再確認（同日、`/architect:revise-knowledge --doc` 相当）。所有者の権限で 2 リポジトリを読み取り専用で参照し、記述を 1 項目ずつ照合した。非公開リポジトリの内容は本バンドルに転記していない。
+
+- `architecture/platform-architecture.md`（`stale_after` 2026-11-19 到来による再確認）: 変更なし（再確認のみ）。責任分界の 5 行（宣言の置き場と適用者）、適用フローの 6 段、test は直接適用・staging は GitOps という非対称性は、記録済みの snapshot と 2026-12-11 時点の両リポジトリの双方で成立している。`verified.at` を 2026-12-11、`stale_after` を 2027-03-11 に更新。
+- `architecture/supporting-stack.md`（同上）: 変更なし（再確認のみ）。Kubernetes 周辺の 9 行とクラウドサービスの列挙は、いずれも現行のリポジトリに存在する。日付は同じく更新。
+- 対象実装の階層は引き続き §4 の snapshot に対する記述である。snapshot 以降にリポジトリ側で増減した周辺コンポーネントは、本書の記述範囲を変えないため反映していない（snapshot の取り直しは別の判断）。
+- `architecture/technology-stack.md`: 確認事項に 1 項目を追加（基準 snapshot 以降のリポジトリ更新と、snapshot を取り直すかどうかの判断）。本書は今回の再確認対象ではなく、`verified` と `stale_after` は動かしていない。

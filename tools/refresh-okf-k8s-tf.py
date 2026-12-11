@@ -148,6 +148,15 @@ def recompute(state_path, today):
             fh.write(up.render_report(state, delta, [], up.private_sources(BUNDLE),
                                       private_only=up.private_only_documents(BUNDLE)))
         print("okf-upstream: wrote REPORT.md")
+    else:
+        path = os.path.join(UPSTREAM, "REPORT.md")
+        if os.path.isfile(path):
+            old = open(path, encoding="utf-8").read()
+            new = up.replace_private_only_section(old, up.private_only_documents(BUNDLE), today)
+            if new != old:
+                with open(path, "w", encoding="utf-8") as fh:
+                    fh.write(new)
+                print("okf-upstream: updated REPORT.md (private sources only)")
     return 0
 
 
