@@ -1,0 +1,876 @@
+{
+  "schema_version": 6,
+  "generated_at": "2026-12-05T10:00:00Z",
+  "generated_by": "discover-behaviors",
+  "behaviors": [
+    {
+      "id": "BHV-001",
+      "title": "Placing an order stores it and returns its number",
+      "kind": "response",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /order/create.do"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "src/order/OrderService.java:19-39"
+        },
+        {
+          "kind": "api_spec",
+          "location": "web/WEB-INF/struts-config.xml:4"
+        },
+        {
+          "kind": "ui",
+          "location": "web/order-entry.jsp:2-6"
+        }
+      ],
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001"
+      ],
+      "upstream": [
+        "UIF-001"
+      ],
+      "reviewed_by": "Order desk lead",
+      "reviewed_at": "2026-12-05T08:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "The main revenue path; every other order behavior starts here"
+      },
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "orders"
+        },
+        {
+          "kind": "table",
+          "ref": "order_lines"
+        },
+        {
+          "kind": "table",
+          "ref": "stock"
+        },
+        {
+          "kind": "external_system",
+          "ref": "payment gateway"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "A clerk places an order for a stocked item",
+          "given": [
+            "customer C-100 is not on credit hold",
+            "item A-1 is in stock"
+          ],
+          "when": "the order for 3 x A-1 is placed",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "one order and one line are stored",
+              "stock is reduced by 3",
+              "the order number is returned"
+            ],
+            "evidence": [
+              "EVD-001"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-002",
+      "title": "An order total is rounded half down",
+      "kind": "data_change",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /order/create.do"
+      },
+      "observation": "observed",
+      "business_status": "defect",
+      "evidence": [
+        "EVD-001"
+      ],
+      "deviations": [
+        "DEV-001"
+      ],
+      "reviewed_by": "Order desk lead",
+      "reviewed_at": "2026-12-05T08:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "Changes a stored amount of money"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "src/order/OrderService.java:30"
+        },
+        {
+          "kind": "config",
+          "location": "config/app.properties:2"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "behavior",
+          "ref": "BHV-001"
+        },
+        {
+          "kind": "config",
+          "ref": "rounding.mode",
+          "note": "set, but no class reads it"
+        }
+      ],
+      "frequency": "routine",
+      "conflicts": [
+        {
+          "description": "The configuration asks for half-up rounding; the code and the captured run round half down",
+          "sources": [
+            "config/app.properties: rounding.mode=HALF_UP",
+            "src/order/OrderService.java: RoundingMode.HALF_DOWN",
+            "EVD-001: 3 x 3.335 stored as 10.00"
+          ],
+          "open_question": "OQ-002",
+          "resolution": "Half up is intended; the legacy rounding is a defect (DEV-001)",
+          "resolved_by": "Finance controller"
+        }
+      ],
+      "scenario_candidates": [
+        {
+          "title": "A total that falls on half a cent",
+          "when": "an order of 3 x 3.335 is placed",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "the stored total is 10.00"
+            ],
+            "evidence": [
+              "EVD-001"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-003",
+      "title": "Cancelling an order returns its lines to stock",
+      "kind": "data_change",
+      "trigger": {
+        "type": "ui",
+        "ref": "Order detail > Cancel"
+      },
+      "observation": "inferred",
+      "business_status": "unreviewed",
+      "evidence": [
+        "EVD-002"
+      ],
+      "risk": {
+        "level": "medium",
+        "reason": "Moves stock; never run in this discovery"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "src/order/OrderService.java:46-50"
+        },
+        {
+          "kind": "api_spec",
+          "location": "web/WEB-INF/struts-config.xml:7"
+        },
+        {
+          "kind": "ui",
+          "location": "web/order-entry.jsp:8"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "orders"
+        },
+        {
+          "kind": "table",
+          "ref": "stock"
+        },
+        {
+          "kind": "behavior",
+          "ref": "BHV-009",
+          "note": "the status change fires the audit trigger"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "Cancelling a placed order",
+          "given": [
+            "a placed order of 3 x A-1"
+          ],
+          "when": "it is cancelled",
+          "expectation": {
+            "basis": "inferred",
+            "then": [
+              "its status becomes X",
+              "stock of A-1 goes up by 3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-004",
+      "title": "The nightly reconciliation batch",
+      "kind": "scheduled",
+      "trigger": {
+        "type": "schedule",
+        "ref": "ReconcileBatch"
+      },
+      "observation": "unobserved",
+      "unobserved_reason": "Started by a scheduler outside the repository; no run could be captured offline",
+      "business_status": "unreviewed",
+      "evidence": [],
+      "open_questions": [
+        "OQ-001"
+      ],
+      "risk": {
+        "level": "high",
+        "reason": "Rewrites order status outside any screen, on a schedule nobody in the project has seen"
+      },
+      "sources": [
+        {
+          "kind": "batch",
+          "location": "batch/ReconcileBatch.java:8-13"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "orders"
+        },
+        {
+          "kind": "table",
+          "ref": "unshipped_v",
+          "note": "a view that is not in db/schema.sql"
+        },
+        {
+          "kind": "external_system",
+          "ref": "operations job server"
+        }
+      ],
+      "frequency": "unknown",
+      "scenario_candidates": [
+        {
+          "title": "The nightly run over a charged, unshipped order",
+          "given": [
+            "an order in status P that unshipped_v lists"
+          ],
+          "when": "ReconcileBatch runs",
+          "expectation": {
+            "basis": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-005",
+      "title": "A failed payment leaves no order behind",
+      "kind": "transaction",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /order/create.do"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-005"
+      ],
+      "reviewed_by": "Order desk lead",
+      "reviewed_at": "2026-12-05T08:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "A transaction boundary the target splits across services"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "src/order/OrderService.java:36-41"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "behavior",
+          "ref": "BHV-001"
+        },
+        {
+          "kind": "external_system",
+          "ref": "payment gateway"
+        }
+      ],
+      "frequency": "rare",
+      "scenario_candidates": [
+        {
+          "title": "The payment gateway refuses",
+          "given": [
+            "the gateway answers 402"
+          ],
+          "when": "the order is placed",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "no order, line or stock change is stored",
+              "the request fails"
+            ],
+            "evidence": [
+              "EVD-005"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-006",
+      "title": "A fax is sent to customers that have a fax number",
+      "kind": "side_effect",
+      "trigger": {
+        "type": "internal",
+        "ref": "FaxNotifier.send"
+      },
+      "observation": "inferred",
+      "business_status": "retired",
+      "evidence": [
+        "EVD-002"
+      ],
+      "reviewed_by": "Order desk lead",
+      "reviewed_at": "2026-12-05T08:00:00Z",
+      "risk": {
+        "level": "low",
+        "reason": "Runs after commit; a failure does not undo the order"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "src/order/FaxNotifier.java:12-16"
+        },
+        {
+          "kind": "code",
+          "location": "src/order/OrderService.java:38"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "behavior",
+          "ref": "BHV-001"
+        },
+        {
+          "kind": "external_system",
+          "ref": "fax gateway"
+        },
+        {
+          "kind": "config",
+          "ref": "fax.enabled",
+          "note": "set, but no class found reads it"
+        }
+      ],
+      "frequency": "rare"
+    },
+    {
+      "id": "BHV-007",
+      "title": "An order of 1000 units or more gets 5% off",
+      "kind": "data_change",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /order/create.do"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "src/order/OrderService.java:26-28"
+        }
+      ],
+      "observation": "inferred",
+      "business_status": "unreviewed",
+      "evidence": [
+        "EVD-007"
+      ],
+      "dependencies": [
+        {
+          "kind": "behavior",
+          "ref": "BHV-001"
+        }
+      ],
+      "risk": {
+        "level": "high",
+        "reason": "Changes a price on a branch no captured run reached"
+      },
+      "frequency": "rare",
+      "decision_table": {
+        "conditions": [
+          "quantity is 1000 or more",
+          "customer is on credit hold"
+        ],
+        "rules": [
+          {
+            "when": [
+              "no",
+              "no"
+            ],
+            "then": "total = unit price x quantity, rounded",
+            "basis": "observed",
+            "evidence": [
+              "EVD-001"
+            ]
+          },
+          {
+            "when": [
+              "yes",
+              "no"
+            ],
+            "then": "total = unit price x quantity x 0.95, rounded",
+            "basis": "inferred"
+          },
+          {
+            "when": [
+              "no",
+              "yes"
+            ],
+            "then": "the order is refused",
+            "basis": "inferred"
+          },
+          {
+            "when": [
+              "yes",
+              "yes"
+            ],
+            "then": "the order is refused",
+            "basis": "inferred"
+          }
+        ]
+      },
+      "scenario_candidates": [
+        {
+          "title": "Exactly 1000 units",
+          "when": "an order of 1000 x A-1 is placed",
+          "expectation": {
+            "basis": "inferred",
+            "then": [
+              "the total is 5% below unit price x 1000"
+            ]
+          }
+        },
+        {
+          "title": "999 units",
+          "when": "an order of 999 x A-1 is placed",
+          "expectation": {
+            "basis": "inferred",
+            "then": [
+              "no discount is applied"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-008",
+      "title": "A customer on credit hold cannot place an order",
+      "kind": "error",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /order/create.do"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "src/order/OrderService.java:21-22"
+        }
+      ],
+      "observation": "inferred",
+      "business_status": "unreviewed",
+      "evidence": [
+        "EVD-007"
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "customers"
+        },
+        {
+          "kind": "behavior",
+          "ref": "BHV-001"
+        }
+      ],
+      "risk": {
+        "level": "medium",
+        "reason": "A refusal the UI shows as a generic error page"
+      },
+      "frequency": "rare",
+      "scenario_candidates": [
+        {
+          "title": "An order for a customer on hold",
+          "given": [
+            "customer C-200 has credit_status H"
+          ],
+          "when": "an order is placed",
+          "expectation": {
+            "basis": "inferred",
+            "then": [
+              "the order is refused",
+              "nothing is stored"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-009",
+      "title": "Every change of an order's status writes an audit row",
+      "kind": "side_effect",
+      "trigger": {
+        "type": "database",
+        "ref": "trg_order_audit"
+      },
+      "sources": [
+        {
+          "kind": "trigger",
+          "location": "db/triggers.sql:1-6"
+        }
+      ],
+      "observation": "inferred",
+      "business_status": "unreviewed",
+      "evidence": [
+        "EVD-007"
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "order_audit"
+        }
+      ],
+      "risk": {
+        "level": "high",
+        "reason": "Lives in the database only; a target that does not carry the trigger loses the audit trail silently"
+      },
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "Cancelling writes an audit row",
+          "given": [
+            "a placed order"
+          ],
+          "when": "its status changes",
+          "expectation": {
+            "basis": "inferred",
+            "then": [
+              "one order_audit row holds the old and the new status"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-010",
+      "title": "Stock is refused below zero",
+      "kind": "error",
+      "trigger": {
+        "type": "database",
+        "ref": "trg_stock_not_negative"
+      },
+      "sources": [
+        {
+          "kind": "trigger",
+          "location": "db/triggers.sql:10-15"
+        }
+      ],
+      "observation": "inferred",
+      "business_status": "unreviewed",
+      "evidence": [
+        "EVD-007"
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "stock"
+        },
+        {
+          "kind": "behavior",
+          "ref": "BHV-001"
+        }
+      ],
+      "risk": {
+        "level": "high",
+        "reason": "The only stock check there is, and it is not in the application"
+      },
+      "frequency": "rare",
+      "scenario_candidates": [
+        {
+          "title": "Ordering more than is in stock",
+          "given": [
+            "2 x A-1 in stock"
+          ],
+          "when": "an order of 3 x A-1 is placed",
+          "expectation": {
+            "basis": "inferred",
+            "then": [
+              "the database raises ORA-20001",
+              "the order is rolled back"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-011",
+      "title": "An order admin changes a price",
+      "kind": "data_change",
+      "trigger": {
+        "type": "api",
+        "ref": "POST /admin/reprice.do"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "src/order/OrderService.java:55-56"
+        },
+        {
+          "kind": "api_spec",
+          "location": "web/WEB-INF/struts-config.xml:10"
+        },
+        {
+          "kind": "role",
+          "location": "config/roles.xml:4"
+        }
+      ],
+      "observation": "inferred",
+      "business_status": "unreviewed",
+      "evidence": [
+        "EVD-007"
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "prices"
+        },
+        {
+          "kind": "role",
+          "ref": "order-admin"
+        }
+      ],
+      "risk": {
+        "level": "unrated"
+      },
+      "frequency": "unknown"
+    }
+  ],
+  "scope": {
+    "sources_consulted": [
+      {
+        "kind": "code",
+        "ref": "src/",
+        "status": "read"
+      },
+      {
+        "kind": "ui",
+        "ref": "web/*.jsp",
+        "status": "read"
+      },
+      {
+        "kind": "api_spec",
+        "ref": "web/WEB-INF/struts-config.xml",
+        "status": "read"
+      },
+      {
+        "kind": "sql",
+        "ref": "db/schema.sql",
+        "status": "read"
+      },
+      {
+        "kind": "trigger",
+        "ref": "db/triggers.sql",
+        "status": "read"
+      },
+      {
+        "kind": "batch",
+        "ref": "batch/",
+        "status": "read"
+      },
+      {
+        "kind": "config",
+        "ref": "config/app.properties",
+        "status": "read"
+      },
+      {
+        "kind": "role",
+        "ref": "config/roles.xml",
+        "status": "read"
+      },
+      {
+        "kind": "batch",
+        "ref": "job definitions on the operations job server",
+        "status": "inaccessible",
+        "reason": "Outside the repository; no export was available",
+        "open_question": "OQ-001"
+      },
+      {
+        "kind": "runtime_log",
+        "ref": "application and database logs",
+        "status": "not_provided",
+        "reason": "None were handed over; rare branches could not be confirmed against real traffic"
+      },
+      {
+        "kind": "interview",
+        "ref": "order desk and operations",
+        "status": "not_provided",
+        "reason": "Not held yet"
+      },
+      {
+        "kind": "test",
+        "ref": "automated tests",
+        "status": "not_provided",
+        "reason": "The repository has none"
+      }
+    ],
+    "unknown_scope": [
+      {
+        "description": "The view unshipped_v that ReconcileBatch reads is not in db/schema.sql, and what else the job server runs is not known",
+        "open_question": "OQ-003"
+      }
+    ]
+  },
+  "inventory": {
+    "version": 1,
+    "fingerprint": "14a391a4e7b8d3bffe977892ee3896f307fc9679b63fac27032cf513745fc0b7",
+    "items": [
+      {
+        "id": "ui:order-entry.jsp",
+        "kind": "ui",
+        "ref": "Order entry screen",
+        "found_in": "web/order-entry.jsp",
+        "status": "covered",
+        "behaviors": [
+          "BHV-001"
+        ]
+      },
+      {
+        "id": "ui:order-entry.jsp#cancel",
+        "kind": "ui",
+        "ref": "Cancel link",
+        "found_in": "web/order-entry.jsp",
+        "status": "covered",
+        "behaviors": [
+          "BHV-003"
+        ]
+      },
+      {
+        "id": "ui:admin/reprice-done.jsp",
+        "kind": "ui",
+        "ref": "Reprice confirmation page",
+        "found_in": "web/WEB-INF/struts-config.xml",
+        "status": "out_of_scope",
+        "behaviors": [],
+        "reason": "A static confirmation page; the file is not in the repository"
+      },
+      {
+        "id": "api:/order/create",
+        "kind": "api",
+        "ref": "POST /order/create.do",
+        "found_in": "web/WEB-INF/struts-config.xml",
+        "status": "covered",
+        "behaviors": [
+          "BHV-001",
+          "BHV-002",
+          "BHV-005",
+          "BHV-006",
+          "BHV-007",
+          "BHV-008"
+        ]
+      },
+      {
+        "id": "api:/order/cancel",
+        "kind": "api",
+        "ref": "POST /order/cancel.do",
+        "found_in": "web/WEB-INF/struts-config.xml",
+        "status": "covered",
+        "behaviors": [
+          "BHV-003"
+        ]
+      },
+      {
+        "id": "api:/admin/reprice",
+        "kind": "api",
+        "ref": "POST /admin/reprice.do",
+        "found_in": "web/WEB-INF/struts-config.xml",
+        "status": "covered",
+        "behaviors": [
+          "BHV-011"
+        ]
+      },
+      {
+        "id": "batch:ReconcileBatch",
+        "kind": "batch",
+        "ref": "batch.ReconcileBatch",
+        "found_in": "batch/ReconcileBatch.java",
+        "status": "covered",
+        "behaviors": [
+          "BHV-004"
+        ]
+      },
+      {
+        "id": "database:trg_order_audit",
+        "kind": "database",
+        "ref": "trigger trg_order_audit",
+        "found_in": "db/triggers.sql",
+        "status": "covered",
+        "behaviors": [
+          "BHV-009"
+        ]
+      },
+      {
+        "id": "database:trg_stock_not_negative",
+        "kind": "database",
+        "ref": "trigger trg_stock_not_negative",
+        "found_in": "db/triggers.sql",
+        "status": "covered",
+        "behaviors": [
+          "BHV-010"
+        ]
+      },
+      {
+        "id": "config:rounding.mode",
+        "kind": "config",
+        "ref": "rounding.mode",
+        "found_in": "config/app.properties",
+        "status": "covered",
+        "behaviors": [
+          "BHV-002"
+        ]
+      },
+      {
+        "id": "config:fax.enabled",
+        "kind": "config",
+        "ref": "fax.enabled",
+        "found_in": "config/app.properties",
+        "status": "uncovered",
+        "behaviors": [],
+        "reason": "No class found reads the key; whether it switches the fax off is an open question (OQ-004)"
+      },
+      {
+        "id": "role:order-admin",
+        "kind": "role",
+        "ref": "order-admin",
+        "found_in": "config/roles.xml",
+        "status": "covered",
+        "behaviors": [
+          "BHV-011"
+        ]
+      },
+      {
+        "id": "role:order-clerk",
+        "kind": "role",
+        "ref": "order-clerk",
+        "found_in": "config/roles.xml",
+        "status": "uncovered",
+        "behaviors": [],
+        "reason": "No action names the role; what it restricts is not in the repository"
+      }
+    ]
+  }
+}

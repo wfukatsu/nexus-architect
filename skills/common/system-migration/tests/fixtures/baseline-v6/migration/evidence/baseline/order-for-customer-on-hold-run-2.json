@@ -1,0 +1,36 @@
+{
+  "case": "BSL-002",
+  "clock": "2026-12-08T09:00:00Z",
+  "id_seed": "1000",
+  "requests": [
+    "POST /order/create.do customerId=C-200 itemId=A-1 qty=1"
+  ],
+  "response": {
+    "status": 500,
+    "headers": {},
+    "body": {
+      "error": "CreditHoldException"
+    }
+  },
+  "errors": [
+    "order.CreditHoldException: customer C-200 is on credit hold"
+  ],
+  "database": {
+    "orders": [
+      {
+        "order_id": 1000,
+        "status": "N",
+        "total": "0.00"
+      }
+    ],
+    "order_lines": [],
+    "items": [
+      {
+        "item_id": "A-1",
+        "stock": 5000
+      }
+    ]
+  },
+  "transaction": "committed",
+  "side_effects": []
+}

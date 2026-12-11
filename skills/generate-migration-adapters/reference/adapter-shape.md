@@ -1,12 +1,12 @@
 # `migration-adapters.json` and a scenario — shape
 
-The schema is `skills/common/system-migration/schemas/v6/migration-adapters.schema.json`; this is a
+The schema is `skills/common/system-migration/schemas/v7/migration-adapters.schema.json`; this is a
 valid example to copy from: a legacy system driven through a command line and its database, and a
 target driven through an authenticated HTTP API. Field rules are `rules/system-migration.md` §12.
 
 ```json
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "generated_at": "2026-12-10T10:00:00Z",
   "generated_by": "generate-migration-adapters",
   "canonical": {

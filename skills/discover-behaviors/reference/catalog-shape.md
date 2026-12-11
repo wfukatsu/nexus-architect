@@ -1,13 +1,13 @@
 # Behavior catalog — shape
 
-The authoritative shape is `${CLAUDE_PLUGIN_ROOT}/skills/common/system-migration/schemas/v6/behavior-catalog.schema.json`;
+The authoritative shape is `${CLAUDE_PLUGIN_ROOT}/skills/common/system-migration/schemas/v7/behavior-catalog.schema.json`;
 the validator reads that file. This is one entry of each kind, to copy from. A complete example is
 `${CLAUDE_PLUGIN_ROOT}/skills/common/system-migration/tests/fixtures/baseline/migration/behavior-catalog.json`,
 discovered from `${CLAUDE_PLUGIN_ROOT}/samples/legacy-order-desk/`.
 
 ```json
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "generated_at": "2026-12-05T10:00:00Z",
   "generated_by": "discover-behaviors",
   "inventory": {

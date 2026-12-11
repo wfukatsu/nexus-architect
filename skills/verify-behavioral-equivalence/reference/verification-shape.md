@@ -1,12 +1,12 @@
 # `migration-verification.json` — shape
 
-The schema is `skills/common/system-migration/schemas/v6/migration-verification.schema.json`; this
+The schema is `skills/common/system-migration/schemas/v7/migration-verification.schema.json`; this
 is a valid example to copy from. Field rules are `rules/system-migration.md` §13. `last_run` is
 written by `migration_diff.py`, never by hand.
 
 ```json
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "generated_at": "2026-12-11T10:00:00Z",
   "generated_by": "verify-behavioral-equivalence",
   "cases": [

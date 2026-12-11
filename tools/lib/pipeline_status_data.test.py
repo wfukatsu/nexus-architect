@@ -223,7 +223,7 @@ def check_real_manifests():
 DOC_EXTENSION_TIER = [
     "investigate-security", "select-scalardb-edition", "design-scalardb-analytics",
     "design-implementation", "generate-test-specs", "generate-characterization-tests",
-    "discover-behaviors", "capture-baseline", "define-behavioral-contracts", "generate-migration-adapters", "verify-behavioral-equivalence", "generate-scalardb-code",
+    "discover-behaviors", "capture-baseline", "define-behavioral-contracts", "generate-migration-adapters", "verify-behavioral-equivalence", "assess-migration-readiness", "generate-scalardb-code",
     "generate-api-code", "generate-graphql-code", "generate-contract-tests",
     "generate-acceptance-tests",
     "generate-infra-code", "generate-docs", "verify-implementation",
