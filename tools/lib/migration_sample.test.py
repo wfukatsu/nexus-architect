@@ -21,7 +21,10 @@ import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,7 +32,6 @@ import system_migration_artifacts as M  # noqa: E402
 
 REPO = M.REPO
 SAMPLE = os.path.join(REPO, "samples", "migration-shop")
-PROJECT = os.path.join(SAMPLE, "project")
 FAILURES = 0
 CHECKS = 0
 
@@ -76,9 +78,16 @@ def main():
     after = tree()
 
     print("The sample is what it claims")
-    errors = M.validate_project(PROJECT)
+    scratch = tempfile.mkdtemp(prefix="migration-sample-")
+    project = evaluate.stage(os.path.join(scratch, "project"))
+    errors = M.validate_project(project)
     check("the committed project validates", not errors, errors[:3])
-    documents, _, _ = M.read_artifacts(PROJECT)
+    documents, _, _ = M.read_artifacts(project)
+    shutil.rmtree(scratch)
+    ignored = subprocess.run(["git", "-C", REPO, "ls-files", "--others", "--ignored", "--exclude-standard", "--", "samples/migration-shop"],
+                             capture_output=True, text=True)
+    hidden = [line for line in ignored.stdout.splitlines() if "__pycache__" not in line]
+    check("no file of the sample is git-ignored: what runs here is what is committed", ignored.returncode != 0 or hidden == [], hidden[:3])
     manifest = documents["migration_manifest"]
     check("it is offline, with no production authorization",
           manifest["execution"] == {"mode": "offline", "production_mutation": {"authorized": False}})

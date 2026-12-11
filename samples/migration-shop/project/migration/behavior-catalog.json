@@ -1,0 +1,525 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "discover-behaviors",
+  "behaviors": [
+    {
+      "id": "BHV-001",
+      "title": "Placing an order stores it, reduces stock and returns its number",
+      "kind": "response",
+      "trigger": {
+        "type": "api",
+        "ref": "shop.py order"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001",
+        "EVD-002"
+      ],
+      "reviewed_by": "Shop operations lead",
+      "reviewed_at": "2026-12-12T09:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "The revenue path"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "legacy/shop.py:31-53"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "ord"
+        },
+        {
+          "kind": "table",
+          "ref": "item"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "Placing an order stores it, reduces stock and returns its number",
+          "given": [
+            "an unblocked customer",
+            "a stocked item"
+          ],
+          "when": "the order is placed",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "one order is stored",
+              "stock is reduced by the quantity",
+              "the order number, total and status are returned"
+            ],
+            "evidence": [
+              "EVD-002"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-002",
+      "title": "The total is price times quantity plus 10% tax, rounded half up to the cent",
+      "kind": "data_change",
+      "trigger": {
+        "type": "api",
+        "ref": "shop.py order"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001",
+        "EVD-002"
+      ],
+      "reviewed_by": "Shop operations lead",
+      "reviewed_at": "2026-12-12T09:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "Money"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "legacy/shop.py:39"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "ord"
+        },
+        {
+          "kind": "table",
+          "ref": "pay"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "The total is price times quantity plus 10% tax, rounded half up to the cent",
+          "given": [
+            "an item priced 3.35"
+          ],
+          "when": "one is ordered by card",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "the total is 3.69",
+              "a payment of 3.69 is captured",
+              "the order is paid"
+            ],
+            "evidence": [
+              "EVD-002"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-003",
+      "title": "A refused card leaves no order, no payment and no stock change",
+      "kind": "transaction",
+      "trigger": {
+        "type": "api",
+        "ref": "shop.py order"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001",
+        "EVD-003"
+      ],
+      "reviewed_by": "Shop operations lead",
+      "reviewed_at": "2026-12-12T09:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "One local transaction that the target splits across three services"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "legacy/shop.py:44-47"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "ord"
+        },
+        {
+          "kind": "table",
+          "ref": "item"
+        },
+        {
+          "kind": "table",
+          "ref": "pay"
+        },
+        {
+          "kind": "external_system",
+          "ref": "card acquirer"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "A refused card leaves no order, no payment and no stock change",
+          "given": [
+            "a card the acquirer refuses"
+          ],
+          "when": "the order is placed",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "the request fails",
+              "no order or payment is stored",
+              "stock is unchanged"
+            ],
+            "evidence": [
+              "EVD-003"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-004",
+      "title": "Cancelling an order returns its stock and refunds a captured payment",
+      "kind": "data_change",
+      "trigger": {
+        "type": "api",
+        "ref": "shop.py cancel"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001",
+        "EVD-004"
+      ],
+      "reviewed_by": "Shop operations lead",
+      "reviewed_at": "2026-12-12T09:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "Money is returned"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "legacy/shop.py:56-66"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "ord"
+        },
+        {
+          "kind": "table",
+          "ref": "item"
+        },
+        {
+          "kind": "table",
+          "ref": "pay"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "Cancelling an order returns its stock and refunds a captured payment",
+          "given": [
+            "a paid order"
+          ],
+          "when": "it is cancelled",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "the order is cancelled",
+              "stock is returned",
+              "the payment is refunded"
+            ],
+            "evidence": [
+              "EVD-004"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-005",
+      "title": "A blocked customer cannot order",
+      "kind": "error",
+      "trigger": {
+        "type": "api",
+        "ref": "shop.py order"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001",
+        "EVD-005"
+      ],
+      "reviewed_by": "Shop operations lead",
+      "reviewed_at": "2026-12-12T09:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "A credit control"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "legacy/shop.py:35-36"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "cust"
+        },
+        {
+          "kind": "role",
+          "ref": "blocked customer"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "A blocked customer cannot order",
+          "given": [
+            "a blocked customer"
+          ],
+          "when": "an order is placed",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "the request is refused",
+              "nothing is stored"
+            ],
+            "evidence": [
+              "EVD-005"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-006",
+      "title": "An order for more than the stock on hand is refused",
+      "kind": "error",
+      "trigger": {
+        "type": "api",
+        "ref": "shop.py order"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001",
+        "EVD-006"
+      ],
+      "reviewed_by": "Shop operations lead",
+      "reviewed_at": "2026-12-12T09:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "Overselling"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "legacy/shop.py:37-38"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "item"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "An order for more than the stock on hand is refused",
+          "given": [
+            "10 on hand"
+          ],
+          "when": "11 are ordered",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "the request is refused",
+              "stock is unchanged"
+            ],
+            "evidence": [
+              "EVD-006"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "BHV-007",
+      "title": "The nightly job expires unpaid orders held three days or more and returns their stock",
+      "kind": "scheduled",
+      "trigger": {
+        "type": "schedule",
+        "ref": "shop.py expire, nightly"
+      },
+      "observation": "observed",
+      "business_status": "approved",
+      "evidence": [
+        "EVD-001",
+        "EVD-007"
+      ],
+      "reviewed_by": "Shop operations lead",
+      "reviewed_at": "2026-12-12T09:00:00Z",
+      "risk": {
+        "level": "high",
+        "reason": "A boundary on a date; stock is released"
+      },
+      "sources": [
+        {
+          "kind": "code",
+          "location": "legacy/shop.py:69-77"
+        }
+      ],
+      "dependencies": [
+        {
+          "kind": "table",
+          "ref": "ord"
+        },
+        {
+          "kind": "table",
+          "ref": "item"
+        }
+      ],
+      "frequency": "routine",
+      "scenario_candidates": [
+        {
+          "title": "The nightly job expires unpaid orders held three days or more and returns their stock",
+          "given": [
+            "unpaid orders placed on days 1, 2 and 3"
+          ],
+          "when": "the job runs on day 5",
+          "expectation": {
+            "basis": "observed",
+            "then": [
+              "the orders of days 1 and 2 are expired",
+              "the order of day 3 is kept",
+              "the stock of the expired orders is returned"
+            ],
+            "evidence": [
+              "EVD-007"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "scope": {
+    "sources_consulted": [
+      {
+        "kind": "code",
+        "ref": "legacy/shop.py",
+        "status": "read"
+      },
+      {
+        "kind": "test",
+        "ref": "legacy/test_shop.py",
+        "status": "read"
+      },
+      {
+        "kind": "runtime_log",
+        "ref": "production logs",
+        "status": "not_provided",
+        "reason": "The sample has no production"
+      }
+    ],
+    "unknown_scope": []
+  },
+  "inventory": {
+    "version": 1,
+    "fingerprint": "069968dcb356bd328a725c26bab43ba90e980fc62b3469786bfa672191c808e3",
+    "items": [
+      {
+        "id": "api:shop.py order",
+        "kind": "api",
+        "ref": "order command",
+        "found_in": "legacy/shop.py",
+        "status": "covered",
+        "behaviors": [
+          "BHV-001",
+          "BHV-002",
+          "BHV-003",
+          "BHV-005",
+          "BHV-006"
+        ]
+      },
+      {
+        "id": "api:shop.py cancel",
+        "kind": "api",
+        "ref": "cancel command",
+        "found_in": "legacy/shop.py",
+        "status": "covered",
+        "behaviors": [
+          "BHV-004"
+        ]
+      },
+      {
+        "id": "schedule:shop.py expire",
+        "kind": "schedule",
+        "ref": "nightly expiry job",
+        "found_in": "legacy/shop.py",
+        "status": "covered",
+        "behaviors": [
+          "BHV-007"
+        ]
+      },
+      {
+        "id": "database:ord",
+        "kind": "database",
+        "ref": "ord table",
+        "found_in": "legacy/shop.py",
+        "status": "covered",
+        "behaviors": [
+          "BHV-001",
+          "BHV-004",
+          "BHV-007"
+        ]
+      },
+      {
+        "id": "database:item",
+        "kind": "database",
+        "ref": "item table",
+        "found_in": "legacy/shop.py",
+        "status": "covered",
+        "behaviors": [
+          "BHV-001",
+          "BHV-006"
+        ]
+      },
+      {
+        "id": "database:pay",
+        "kind": "database",
+        "ref": "pay table",
+        "found_in": "legacy/shop.py",
+        "status": "covered",
+        "behaviors": [
+          "BHV-002",
+          "BHV-004"
+        ]
+      },
+      {
+        "id": "database:cust",
+        "kind": "database",
+        "ref": "cust table",
+        "found_in": "legacy/shop.py",
+        "status": "covered",
+        "behaviors": [
+          "BHV-005"
+        ]
+      }
+    ]
+  }
+}

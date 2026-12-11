@@ -1,0 +1,104 @@
+{
+  "adapter": "ADP-001",
+  "effects": {
+    "order_event": {
+      "$not_observed": "The legacy shop publishes no events"
+    }
+  },
+  "initial_state_verified": true,
+  "not_observed": [
+    "effects.order_event"
+  ],
+  "scenario": "nightly-expiry",
+  "state": {
+    "customer": [
+      {
+        "blocked": false,
+        "customer": "C-1"
+      },
+      {
+        "blocked": true,
+        "customer": "C-9"
+      }
+    ],
+    "order": [
+      {
+        "customer": "C-1",
+        "item": "WIDGET",
+        "order_ref": "5000",
+        "placed_day": 1,
+        "quantity": 1,
+        "status": "expired",
+        "total": "3.69"
+      },
+      {
+        "customer": "C-1",
+        "item": "WIDGET",
+        "order_ref": "5001",
+        "placed_day": 2,
+        "quantity": 2,
+        "status": "expired",
+        "total": "7.37"
+      },
+      {
+        "customer": "C-1",
+        "item": "WIDGET",
+        "order_ref": "5002",
+        "placed_day": 3,
+        "quantity": 3,
+        "status": "awaiting_payment",
+        "total": "11.06"
+      }
+    ],
+    "payment": [],
+    "stock": [
+      {
+        "item": "WIDGET",
+        "on_hand": 7,
+        "unit_price": "3.35"
+      }
+    ]
+  },
+  "status": "completed",
+  "steps": [
+    {
+      "action": "place_order",
+      "name": "day1",
+      "outcome": "ok",
+      "response": {
+        "order_ref": "5000",
+        "status": "awaiting_payment",
+        "total": "3.69"
+      }
+    },
+    {
+      "action": "place_order",
+      "name": "day2",
+      "outcome": "ok",
+      "response": {
+        "order_ref": "5001",
+        "status": "awaiting_payment",
+        "total": "7.37"
+      }
+    },
+    {
+      "action": "place_order",
+      "name": "day3",
+      "outcome": "ok",
+      "response": {
+        "order_ref": "5002",
+        "status": "awaiting_payment",
+        "total": "11.06"
+      }
+    },
+    {
+      "action": "expire_orders",
+      "name": "expire",
+      "outcome": "ok",
+      "response": {
+        "expired": 2
+      }
+    }
+  ],
+  "system": "legacy"
+}

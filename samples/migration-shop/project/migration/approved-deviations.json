@@ -1,0 +1,26 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "define-behavioral-contracts",
+  "deviations": [
+    {
+      "id": "DEV-001",
+      "title": "The target publishes an event for each order placed, cancelled and expired",
+      "applies_to": [
+        "BCT-001",
+        "BCT-002",
+        "BCT-003",
+        "BCT-004",
+        "BCT-005",
+        "BCT-006"
+      ],
+      "legacy_behavior": "No event is published; other programs read the ord table",
+      "target_behavior": "OrderPlaced, OrderCancelled and OrderExpired are written to the outbox, once each",
+      "reason": "The services share no database, so downstream consumers need the events",
+      "status": "approved",
+      "decided_by": "Shop operations lead",
+      "decided_at": "2026-12-12T09:00:00Z",
+      "owner": "Shop operations lead"
+    }
+  ]
+}

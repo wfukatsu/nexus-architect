@@ -1,0 +1,188 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "define-behavioral-contracts",
+  "mappings": [
+    {
+      "id": "MAP-001",
+      "relation": "preserved",
+      "legacy": [
+        "BHV-001",
+        "BHV-002"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "api",
+          "ref": "POST /v2/orders"
+        }
+      ],
+      "contracts": [
+        "BCT-001"
+      ],
+      "rationale": "Same use case behind a REST resource",
+      "disposition": "preserve",
+      "legacy_seams": [
+        "shop.py order"
+      ]
+    },
+    {
+      "id": "MAP-002",
+      "relation": "preserved",
+      "legacy": [
+        "BHV-003"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "internal",
+          "ref": "place-order saga"
+        },
+        {
+          "service": "payment",
+          "kind": "internal",
+          "ref": "capture"
+        }
+      ],
+      "contracts": [
+        "BCT-002"
+      ],
+      "rationale": "The local transaction becomes a saga with compensation",
+      "disposition": "preserve",
+      "legacy_seams": [
+        "shop.py order, one transaction"
+      ]
+    },
+    {
+      "id": "MAP-003",
+      "relation": "preserved",
+      "legacy": [
+        "BHV-004"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "api",
+          "ref": "POST /v2/orders/{id}/cancellation"
+        }
+      ],
+      "contracts": [
+        "BCT-003"
+      ],
+      "rationale": "Same use case",
+      "disposition": "preserve",
+      "legacy_seams": [
+        "shop.py cancel"
+      ]
+    },
+    {
+      "id": "MAP-004",
+      "relation": "preserved",
+      "legacy": [
+        "BHV-005"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "api",
+          "ref": "POST /v2/orders"
+        }
+      ],
+      "contracts": [
+        "BCT-004"
+      ],
+      "rationale": "Same check, in the order service",
+      "disposition": "preserve",
+      "legacy_seams": [
+        "shop.py order"
+      ]
+    },
+    {
+      "id": "MAP-005",
+      "relation": "preserved",
+      "legacy": [
+        "BHV-006"
+      ],
+      "target": [
+        {
+          "service": "inventory",
+          "kind": "internal",
+          "ref": "reserve"
+        }
+      ],
+      "contracts": [
+        "BCT-005"
+      ],
+      "rationale": "The check moves to the inventory service",
+      "disposition": "preserve",
+      "legacy_seams": [
+        "shop.py order"
+      ]
+    },
+    {
+      "id": "MAP-006",
+      "relation": "preserved",
+      "legacy": [
+        "BHV-007"
+      ],
+      "target": [
+        {
+          "service": "order",
+          "kind": "job",
+          "ref": "POST /v2/jobs/expire-unpaid"
+        }
+      ],
+      "contracts": [
+        "BCT-006"
+      ],
+      "rationale": "The nightly job becomes a job endpoint",
+      "disposition": "preserve",
+      "legacy_seams": [
+        "shop.py expire"
+      ]
+    }
+  ],
+  "target_inventory": {
+    "sources": [
+      "target/services.py"
+    ],
+    "items": [
+      {
+        "service": "order",
+        "kind": "api",
+        "ref": "POST /v2/orders",
+        "found_in": "target/services.py"
+      },
+      {
+        "service": "order",
+        "kind": "api",
+        "ref": "POST /v2/orders/{id}/cancellation",
+        "found_in": "target/services.py"
+      },
+      {
+        "service": "order",
+        "kind": "job",
+        "ref": "POST /v2/jobs/expire-unpaid",
+        "found_in": "target/services.py"
+      },
+      {
+        "service": "order",
+        "kind": "internal",
+        "ref": "place-order saga",
+        "found_in": "target/services.py"
+      },
+      {
+        "service": "payment",
+        "kind": "internal",
+        "ref": "capture",
+        "found_in": "target/services.py"
+      },
+      {
+        "service": "inventory",
+        "kind": "internal",
+        "ref": "reserve",
+        "found_in": "target/services.py"
+      }
+    ]
+  }
+}

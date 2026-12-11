@@ -1,0 +1,214 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "discover-behaviors",
+  "evidence": [
+    {
+      "id": "EVD-001",
+      "kind": "static_analysis",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/evidence/code-reading.md",
+      "sha256": "f61e8e5bd4dc80e20d5bd6e6f6ef097a5d754ab537b8477360ccba9992e7ce65",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "provenance": {
+        "origin": "derived",
+        "collected_by": "discover-behaviors",
+        "source": "a reading of legacy/shop.py"
+      }
+    },
+    {
+      "id": "EVD-002",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-1/card-order.json",
+      "sha256": "4e09925c6edfa8af35c1612cf4f9bf8ce07f173b24496892aeac44f760e7994c",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/card-order.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-003",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-1/card-declined.json",
+      "sha256": "88cbf4fc747e66d70eb15ddf4b8949a69537f4d470a3e1543b1ca61a35caa75f",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/card-declined.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-004",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-1/cancel-paid-order.json",
+      "sha256": "376738c9ea786e26956b0851635e3aba903610228082bdf5cc4affa1e00f6a96",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/cancel-paid-order.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-005",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-1/blocked-customer.json",
+      "sha256": "4a8f792466128d063409b68aaa1da273596185cc3103f0f5da0ad443fae8695c",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/blocked-customer.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-006",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-1/more-than-stock.json",
+      "sha256": "bff5a5ea70a04bf012bb20dacca269d5e45ac7cce1a94d22053709af29b22de7",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/more-than-stock.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-007",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-1/nightly-expiry.json",
+      "sha256": "286ca8f30e50104b6609a2be416a3e759c87e5b6ba928c7f76ac569093e831cc",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/nightly-expiry.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-008",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-2/card-order.json",
+      "sha256": "4e09925c6edfa8af35c1612cf4f9bf8ce07f173b24496892aeac44f760e7994c",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/card-order.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-009",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-2/card-declined.json",
+      "sha256": "88cbf4fc747e66d70eb15ddf4b8949a69537f4d470a3e1543b1ca61a35caa75f",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/card-declined.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-010",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-2/cancel-paid-order.json",
+      "sha256": "376738c9ea786e26956b0851635e3aba903610228082bdf5cc4affa1e00f6a96",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/cancel-paid-order.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-011",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-2/blocked-customer.json",
+      "sha256": "4a8f792466128d063409b68aaa1da273596185cc3103f0f5da0ad443fae8695c",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/blocked-customer.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-012",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-2/more-than-stock.json",
+      "sha256": "bff5a5ea70a04bf012bb20dacca269d5e45ac7cce1a94d22053709af29b22de7",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/more-than-stock.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    },
+    {
+      "id": "EVD-013",
+      "kind": "execution_capture",
+      "system": "legacy",
+      "environment": "offline",
+      "artifact": "reports/10_migration/baseline/run-2/nightly-expiry.json",
+      "sha256": "286ca8f30e50104b6609a2be416a3e759c87e5b6ba928c7f76ac569093e831cc",
+      "captured_at": "2026-12-12T09:00:00Z",
+      "sanitized": true,
+      "command": "migration_adapter.py run . adapter=ADP-001 scenario=scenarios/nightly-expiry.json",
+      "provenance": {
+        "origin": "captured",
+        "collected_by": "capture-baseline",
+        "source": "the legacy shop started from an empty database on this machine"
+      }
+    }
+  ]
+}

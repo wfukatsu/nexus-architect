@@ -1,0 +1,962 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "generate-migration-adapters",
+  "canonical": {
+    "actions": [
+      {
+        "name": "place_order",
+        "input": [
+          "customer",
+          "item",
+          "quantity",
+          "day",
+          "card"
+        ],
+        "response": [
+          "order_ref",
+          "total",
+          "status"
+        ],
+        "contracts": [
+          "BCT-001",
+          "BCT-002",
+          "BCT-004",
+          "BCT-005",
+          "BCT-006"
+        ]
+      },
+      {
+        "name": "cancel_order",
+        "input": [
+          "order_ref"
+        ],
+        "response": [
+          "status"
+        ],
+        "contracts": [
+          "BCT-003"
+        ]
+      },
+      {
+        "name": "expire_orders",
+        "input": [
+          "day"
+        ],
+        "response": [
+          "expired"
+        ],
+        "contracts": [
+          "BCT-006"
+        ]
+      }
+    ],
+    "entities": [
+      {
+        "name": "customer",
+        "key": [
+          "customer"
+        ],
+        "fields": [
+          "customer",
+          "blocked"
+        ]
+      },
+      {
+        "name": "stock",
+        "key": [
+          "item"
+        ],
+        "fields": [
+          "item",
+          "unit_price",
+          "on_hand"
+        ]
+      },
+      {
+        "name": "order",
+        "key": [
+          "order_ref"
+        ],
+        "fields": [
+          "order_ref",
+          "customer",
+          "item",
+          "quantity",
+          "status",
+          "total",
+          "placed_day"
+        ]
+      },
+      {
+        "name": "payment",
+        "key": [
+          "order_ref"
+        ],
+        "fields": [
+          "order_ref",
+          "amount",
+          "status"
+        ]
+      }
+    ],
+    "effects": [
+      {
+        "name": "order_event",
+        "fields": [
+          "type",
+          "order_ref"
+        ]
+      }
+    ],
+    "errors": [
+      "customer_blocked",
+      "insufficient_stock",
+      "card_declined",
+      "not_cancellable"
+    ]
+  },
+  "adapters": [
+    {
+      "id": "ADP-001",
+      "title": "Legacy shop, through its command line and its database",
+      "system": "legacy",
+      "purpose": "verification",
+      "environment": "offline",
+      "location": "generated/migration-adapters/legacy",
+      "transports": [
+        {
+          "name": "shop",
+          "kind": "cli",
+          "command": [
+            "${env:SHOP_PYTHON}",
+            "${env:SHOP_LEGACY_APP}",
+            "${env:SHOP_LEGACY_DB}"
+          ],
+          "timeout_seconds": 20
+        },
+        {
+          "name": "db",
+          "kind": "db",
+          "driver": "sqlite",
+          "database": "${env:SHOP_LEGACY_DB}"
+        }
+      ],
+      "outbound": [
+        {
+          "name": "card acquirer",
+          "mode": "stub",
+          "note": "The program decides by the card number's test range and calls nothing"
+        }
+      ],
+      "reset": [
+        {
+          "transport": "db",
+          "file": "sql/legacy-reset.sql"
+        }
+      ],
+      "prepare": [
+        {
+          "entity": "customer",
+          "encode": [
+            {
+              "field": "blocked",
+              "map": [
+                {
+                  "canonical": true,
+                  "raw": "Y"
+                },
+                {
+                  "canonical": false,
+                  "raw": "N"
+                }
+              ]
+            }
+          ],
+          "call": {
+            "transport": "db",
+            "sql": "insert into cust (cust_no, blocked) values (?, ?)",
+            "params": [
+              "${row.customer}",
+              "${row.blocked}"
+            ]
+          }
+        },
+        {
+          "entity": "stock",
+          "call": {
+            "transport": "db",
+            "sql": "insert into item (item_cd, price, qty) values (?, ?, ?)",
+            "params": [
+              "${row.item}",
+              "${row.unit_price}",
+              "${row.on_hand}"
+            ]
+          }
+        }
+      ],
+      "actions": [
+        {
+          "action": "place_order",
+          "calls": [
+            {
+              "transport": "shop",
+              "args": [
+                "order",
+                "${input.customer}",
+                "${input.item}",
+                "${input.quantity}",
+                "${input.day}",
+                "${input.card}"
+              ]
+            }
+          ],
+          "response": {
+            "fields": [
+              {
+                "field": "order_ref",
+                "from": "ordNo",
+                "cast": "string"
+              },
+              {
+                "field": "total",
+                "from": "amt",
+                "cast": "decimal"
+              },
+              {
+                "field": "status",
+                "from": "stat",
+                "map": [
+                  {
+                    "raw": "N",
+                    "canonical": "awaiting_payment"
+                  },
+                  {
+                    "raw": "P",
+                    "canonical": "paid"
+                  },
+                  {
+                    "raw": "X",
+                    "canonical": "cancelled"
+                  },
+                  {
+                    "raw": "E",
+                    "canonical": "expired"
+                  }
+                ]
+              }
+            ],
+            "ignore": [
+              {
+                "path": "term",
+                "reason": "The terminal the command ran on; no business meaning"
+              }
+            ]
+          },
+          "errors": [
+            {
+              "when": {
+                "exit_code": 3
+              },
+              "error": "customer_blocked"
+            },
+            {
+              "when": {
+                "exit_code": 4
+              },
+              "error": "insufficient_stock"
+            },
+            {
+              "when": {
+                "exit_code": 6
+              },
+              "error": "card_declined"
+            }
+          ]
+        },
+        {
+          "action": "cancel_order",
+          "calls": [
+            {
+              "transport": "shop",
+              "args": [
+                "cancel",
+                "${input.order_ref}"
+              ]
+            }
+          ],
+          "response": {
+            "fields": [
+              {
+                "field": "status",
+                "from": "stat",
+                "map": [
+                  {
+                    "raw": "N",
+                    "canonical": "awaiting_payment"
+                  },
+                  {
+                    "raw": "P",
+                    "canonical": "paid"
+                  },
+                  {
+                    "raw": "X",
+                    "canonical": "cancelled"
+                  },
+                  {
+                    "raw": "E",
+                    "canonical": "expired"
+                  }
+                ]
+              }
+            ],
+            "ignore": [
+              {
+                "path": "ordNo",
+                "reason": "Echo of the input"
+              }
+            ]
+          },
+          "errors": [
+            {
+              "when": {
+                "exit_code": 5
+              },
+              "error": "not_cancellable"
+            }
+          ]
+        },
+        {
+          "action": "expire_orders",
+          "calls": [
+            {
+              "transport": "shop",
+              "args": [
+                "expire",
+                "${input.day}"
+              ]
+            }
+          ],
+          "response": {
+            "fields": [
+              {
+                "field": "expired",
+                "from": "cnt",
+                "cast": "integer"
+              }
+            ]
+          },
+          "errors": []
+        }
+      ],
+      "state": [
+        {
+          "entity": "customer",
+          "call": {
+            "transport": "db",
+            "sql": "select cust_no, blocked from cust"
+          },
+          "projection": {
+            "fields": [
+              {
+                "field": "customer",
+                "from": "cust_no"
+              },
+              {
+                "field": "blocked",
+                "from": "blocked",
+                "map": [
+                  {
+                    "raw": "Y",
+                    "canonical": true
+                  },
+                  {
+                    "raw": "N",
+                    "canonical": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "entity": "stock",
+          "call": {
+            "transport": "db",
+            "sql": "select item_cd, price, qty from item"
+          },
+          "projection": {
+            "fields": [
+              {
+                "field": "item",
+                "from": "item_cd"
+              },
+              {
+                "field": "unit_price",
+                "from": "price",
+                "cast": "decimal"
+              },
+              {
+                "field": "on_hand",
+                "from": "qty",
+                "cast": "integer"
+              }
+            ]
+          }
+        },
+        {
+          "entity": "order",
+          "call": {
+            "transport": "db",
+            "sql": "select ord_no, cust_no, item_cd, qty, stat, amt, ord_day from ord"
+          },
+          "projection": {
+            "fields": [
+              {
+                "field": "order_ref",
+                "from": "ord_no",
+                "cast": "string"
+              },
+              {
+                "field": "customer",
+                "from": "cust_no"
+              },
+              {
+                "field": "item",
+                "from": "item_cd"
+              },
+              {
+                "field": "quantity",
+                "from": "qty",
+                "cast": "integer"
+              },
+              {
+                "field": "status",
+                "from": "stat",
+                "map": [
+                  {
+                    "raw": "N",
+                    "canonical": "awaiting_payment"
+                  },
+                  {
+                    "raw": "P",
+                    "canonical": "paid"
+                  },
+                  {
+                    "raw": "X",
+                    "canonical": "cancelled"
+                  },
+                  {
+                    "raw": "E",
+                    "canonical": "expired"
+                  }
+                ]
+              },
+              {
+                "field": "total",
+                "from": "amt",
+                "cast": "decimal",
+                "scale": 2
+              },
+              {
+                "field": "placed_day",
+                "from": "ord_day",
+                "cast": "integer"
+              }
+            ]
+          }
+        },
+        {
+          "entity": "payment",
+          "call": {
+            "transport": "db",
+            "sql": "select pay_no, ord_no, amt, stat from pay"
+          },
+          "projection": {
+            "fields": [
+              {
+                "field": "order_ref",
+                "from": "ord_no",
+                "cast": "string"
+              },
+              {
+                "field": "amount",
+                "from": "amt",
+                "cast": "decimal",
+                "scale": 2
+              },
+              {
+                "field": "status",
+                "from": "stat",
+                "map": [
+                  {
+                    "raw": "C",
+                    "canonical": "captured"
+                  },
+                  {
+                    "raw": "R",
+                    "canonical": "refunded"
+                  }
+                ]
+              }
+            ],
+            "ignore": [
+              {
+                "path": "pay_no",
+                "reason": "A surrogate key with no counterpart in the canonical model"
+              }
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "order_event",
+          "unobservable": "The legacy shop publishes no events"
+        }
+      ]
+    },
+    {
+      "id": "ADP-002",
+      "title": "Target services, through their REST API and their three databases",
+      "system": "target",
+      "purpose": "verification",
+      "environment": "offline",
+      "location": "generated/migration-adapters/target",
+      "transports": [
+        {
+          "name": "api",
+          "kind": "http",
+          "base_url": "${env:SHOP_TARGET_URL}",
+          "timeout_seconds": 20
+        },
+        {
+          "name": "orders_db",
+          "kind": "db",
+          "driver": "sqlite",
+          "database": "${env:SHOP_TARGET_ORDERS_DB}"
+        },
+        {
+          "name": "inventory_db",
+          "kind": "db",
+          "driver": "sqlite",
+          "database": "${env:SHOP_TARGET_INVENTORY_DB}"
+        },
+        {
+          "name": "payments_db",
+          "kind": "db",
+          "driver": "sqlite",
+          "database": "${env:SHOP_TARGET_PAYMENTS_DB}"
+        }
+      ],
+      "outbound": [
+        {
+          "name": "card acquirer",
+          "mode": "stub",
+          "note": "The payment service decides by the card number's test range and calls nothing"
+        },
+        {
+          "name": "message broker",
+          "mode": "stub",
+          "note": "Events stay in the outbox table"
+        }
+      ],
+      "reset": [
+        {
+          "transport": "orders_db",
+          "file": "sql/target-orders-reset.sql"
+        },
+        {
+          "transport": "inventory_db",
+          "file": "sql/target-inventory-reset.sql"
+        },
+        {
+          "transport": "payments_db",
+          "file": "sql/target-payments-reset.sql"
+        }
+      ],
+      "prepare": [
+        {
+          "entity": "customer",
+          "encode": [
+            {
+              "field": "blocked",
+              "map": [
+                {
+                  "canonical": true,
+                  "raw": 1
+                },
+                {
+                  "canonical": false,
+                  "raw": 0
+                }
+              ]
+            }
+          ],
+          "call": {
+            "transport": "orders_db",
+            "sql": "insert into customer (id, blocked) values (?, ?)",
+            "params": [
+              "${row.customer}",
+              "${row.blocked}"
+            ]
+          }
+        },
+        {
+          "entity": "stock",
+          "call": {
+            "transport": "inventory_db",
+            "sql": "insert into stock_level (sku, price, available) values (?, ?, ?)",
+            "params": [
+              "${row.item}",
+              "${row.unit_price}",
+              "${row.on_hand}"
+            ]
+          }
+        }
+      ],
+      "actions": [
+        {
+          "action": "place_order",
+          "calls": [
+            {
+              "transport": "api",
+              "method": "POST",
+              "path": "/v2/orders",
+              "headers": {
+                "Authorization": "Bearer ${env:SHOP_TARGET_TOKEN}"
+              },
+              "body": {
+                "customerId": "${input.customer}",
+                "sku": "${input.item}",
+                "quantity": "${input.quantity}",
+                "businessDay": "${input.day}",
+                "cardNumber": "${input.card}"
+              }
+            }
+          ],
+          "response": {
+            "fields": [
+              {
+                "field": "order_ref",
+                "from": "id"
+              },
+              {
+                "field": "total",
+                "from": "total",
+                "cast": "decimal"
+              },
+              {
+                "field": "status",
+                "from": "state",
+                "map": [
+                  {
+                    "raw": "AWAITING_PAYMENT",
+                    "canonical": "awaiting_payment"
+                  },
+                  {
+                    "raw": "PAID",
+                    "canonical": "paid"
+                  },
+                  {
+                    "raw": "CANCELLED",
+                    "canonical": "cancelled"
+                  },
+                  {
+                    "raw": "EXPIRED",
+                    "canonical": "expired"
+                  }
+                ]
+              }
+            ],
+            "ignore": [
+              {
+                "path": "_links",
+                "reason": "Hypermedia links; navigation, not an outcome"
+              }
+            ]
+          },
+          "errors": [
+            {
+              "when": {
+                "status": 409,
+                "contains": "CUSTOMER_BLOCKED"
+              },
+              "error": "customer_blocked"
+            },
+            {
+              "when": {
+                "status": 409,
+                "contains": "INSUFFICIENT_STOCK"
+              },
+              "error": "insufficient_stock"
+            },
+            {
+              "when": {
+                "status": 402,
+                "contains": "CARD_DECLINED"
+              },
+              "error": "card_declined"
+            }
+          ]
+        },
+        {
+          "action": "cancel_order",
+          "calls": [
+            {
+              "transport": "api",
+              "method": "POST",
+              "path": "/v2/orders/${input.order_ref}/cancellation",
+              "headers": {
+                "Authorization": "Bearer ${env:SHOP_TARGET_TOKEN}"
+              }
+            }
+          ],
+          "response": {
+            "fields": [
+              {
+                "field": "status",
+                "from": "state",
+                "map": [
+                  {
+                    "raw": "AWAITING_PAYMENT",
+                    "canonical": "awaiting_payment"
+                  },
+                  {
+                    "raw": "PAID",
+                    "canonical": "paid"
+                  },
+                  {
+                    "raw": "CANCELLED",
+                    "canonical": "cancelled"
+                  },
+                  {
+                    "raw": "EXPIRED",
+                    "canonical": "expired"
+                  }
+                ]
+              }
+            ],
+            "ignore": [
+              {
+                "path": "id",
+                "reason": "Echo of the input"
+              }
+            ]
+          },
+          "errors": [
+            {
+              "when": {
+                "status": 409,
+                "contains": "NOT_CANCELLABLE"
+              },
+              "error": "not_cancellable"
+            }
+          ]
+        },
+        {
+          "action": "expire_orders",
+          "calls": [
+            {
+              "transport": "api",
+              "method": "POST",
+              "path": "/v2/jobs/expire-unpaid",
+              "headers": {
+                "Authorization": "Bearer ${env:SHOP_TARGET_TOKEN}"
+              },
+              "body": {
+                "businessDay": "${input.day}"
+              }
+            }
+          ],
+          "response": {
+            "fields": [
+              {
+                "field": "expired",
+                "from": "expired",
+                "cast": "integer"
+              }
+            ]
+          },
+          "errors": []
+        }
+      ],
+      "state": [
+        {
+          "entity": "customer",
+          "call": {
+            "transport": "orders_db",
+            "sql": "select id, blocked from customer"
+          },
+          "projection": {
+            "fields": [
+              {
+                "field": "customer",
+                "from": "id"
+              },
+              {
+                "field": "blocked",
+                "from": "blocked",
+                "map": [
+                  {
+                    "raw": 1,
+                    "canonical": true
+                  },
+                  {
+                    "raw": 0,
+                    "canonical": false
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "entity": "stock",
+          "call": {
+            "transport": "inventory_db",
+            "sql": "select sku, price, available from stock_level"
+          },
+          "projection": {
+            "fields": [
+              {
+                "field": "item",
+                "from": "sku"
+              },
+              {
+                "field": "unit_price",
+                "from": "price",
+                "cast": "decimal"
+              },
+              {
+                "field": "on_hand",
+                "from": "available",
+                "cast": "integer"
+              }
+            ]
+          }
+        },
+        {
+          "entity": "order",
+          "call": {
+            "transport": "orders_db",
+            "sql": "select id, customer_id, sku, quantity, state, total, business_day from purchase_order"
+          },
+          "projection": {
+            "fields": [
+              {
+                "field": "order_ref",
+                "from": "id"
+              },
+              {
+                "field": "customer",
+                "from": "customer_id"
+              },
+              {
+                "field": "item",
+                "from": "sku"
+              },
+              {
+                "field": "quantity",
+                "from": "quantity",
+                "cast": "integer"
+              },
+              {
+                "field": "status",
+                "from": "state",
+                "map": [
+                  {
+                    "raw": "AWAITING_PAYMENT",
+                    "canonical": "awaiting_payment"
+                  },
+                  {
+                    "raw": "PAID",
+                    "canonical": "paid"
+                  },
+                  {
+                    "raw": "CANCELLED",
+                    "canonical": "cancelled"
+                  },
+                  {
+                    "raw": "EXPIRED",
+                    "canonical": "expired"
+                  }
+                ]
+              },
+              {
+                "field": "total",
+                "from": "total",
+                "cast": "decimal"
+              },
+              {
+                "field": "placed_day",
+                "from": "business_day",
+                "cast": "integer"
+              }
+            ]
+          }
+        },
+        {
+          "entity": "payment",
+          "call": {
+            "transport": "payments_db",
+            "sql": "select order_id, amount, state from payment"
+          },
+          "projection": {
+            "fields": [
+              {
+                "field": "order_ref",
+                "from": "order_id"
+              },
+              {
+                "field": "amount",
+                "from": "amount",
+                "cast": "decimal"
+              },
+              {
+                "field": "status",
+                "from": "state",
+                "map": [
+                  {
+                    "raw": "CAPTURED",
+                    "canonical": "captured"
+                  },
+                  {
+                    "raw": "REFUNDED",
+                    "canonical": "refunded"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "effects": [
+        {
+          "effect": "order_event",
+          "call": {
+            "transport": "api",
+            "method": "GET",
+            "path": "/v2/admin/outbox",
+            "headers": {
+              "Authorization": "Bearer ${env:SHOP_TARGET_TOKEN}"
+            }
+          },
+          "rows": "events",
+          "projection": {
+            "fields": [
+              {
+                "field": "type",
+                "from": "type"
+              },
+              {
+                "field": "order_ref",
+                "from": "orderId"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

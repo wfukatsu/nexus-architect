@@ -10,13 +10,13 @@ reported, and that the usual ways of hiding a fault do not work.
 |---|---|
 | `legacy/shop.py` | Orders, stock and payments in one program over one SQLite database; one local transaction per order; a nightly expiry job. `legacy/test_shop.py` is its only test |
 | `target/services.py` | An order, an inventory and a payment service, a database each, behind REST on loopback; placing an order is a saga with compensation; events go to an outbox |
-| `project/` | The migration project: catalog, baseline (the legacy system run twice), contracts, mappings, one approved deviation, two adapters, six scenarios, six verification cases |
+| `project/` | The migration project (`migration/` is what a real project keeps under `reports/10_migration/`): catalog, baseline (the legacy system run twice), contracts, mappings, one approved deviation, two adapters, six scenarios, six verification cases |
 | `ground-truth.json` | Per seeded fault: whether it is material and which cases have to fail. Per concealment: how it has to be caught |
 | `evaluate.py` | Runs everything and compares against the ground truth |
 
 The two systems share nothing: different commands and routes, different tables and column names,
 different status codes, different order numbers (`5000…` and `ORD-1…`). The adapters in
-`project/reports/10_migration/migration-adapters.json` bind both to one canonical model.
+`project/migration/migration-adapters.json` bind both to one canonical model.
 
 ## Run it
 
@@ -25,7 +25,7 @@ python3 samples/migration-shop/evaluate.py          # the scorecard; exit 1 when
 python3 samples/migration-shop/evaluate.py json     # the same, with every detail
 ```
 
-It needs Python 3 and nothing else. Each run copies `project/` to a temporary directory, starts
+It needs Python 3 and nothing else. Each run lays `project/` out in a temporary directory, starts
 both systems there, listens on `127.0.0.1` only, calls no model and no network, and removes the
 directory afterwards. The same check runs in CI as `tools/lib/migration_sample.test.py`.
 

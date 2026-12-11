@@ -1,0 +1,26 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "migrate-system",
+  "system": {
+    "name": "migration-shop",
+    "legacy": "One Python program over one SQLite database, one test",
+    "target": "Three services with a database each, behind REST"
+  },
+  "artifacts": [
+    "behavior_catalog",
+    "behavioral_contracts",
+    "behavior_mappings",
+    "evidence_index",
+    "approved_deviations",
+    "migration_baseline",
+    "migration_adapters",
+    "migration_verification"
+  ],
+  "execution": {
+    "mode": "offline",
+    "production_mutation": {
+      "authorized": false
+    }
+  }
+}
