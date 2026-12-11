@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.78.0] - 2026-12-11
+
+Behavior discovery, the first skill of the evidence-driven system migration pipeline (#248): what a
+legacy system does, counted against everything discovery could and could not reach (Issue #250,
+PR #275).
+
+### Added
+- **`/architect:discover-behaviors`** (extension tier; 126 commands now) — catalogs a legacy system
+  before it is migrated, from its code, screens, routing, SQL, triggers, batch, configuration,
+  roles, and the logs and interviews the user hands over. It writes an inventory of every way in,
+  `BHV-` behaviors with source locations, dependencies, a risk level, conflicts between sources,
+  decision tables and scenario candidates, and the scope that was and was not read. It reads files
+  and runs nothing: a behavior found by reading is `inferred`, and so is every expected outcome not
+  taken from a run.
+- **`tools/lib/behavior_discovery.py`** — `inventory` records the denominator and gives it a new
+  version whenever the set of ways in changes, keeping the replaced one; `gaps` lists by id what is
+  uncovered, out of scope, inferred, unobserved, rare or high-risk and never run, unrated, or
+  outside the inventory, with open conflicts and unreadable sources. `denominator_is_known` stays
+  false while a source was inaccessible or not provided or any scope is unknown, and the report
+  gives no coverage percentage then.
+- **Schema version 2** of the migration artifacts (`skills/common/system-migration/schemas/v2/`):
+  the inventory, the scope, a risk per behavior and evidence provenance.
+- **`samples/legacy-order-desk/`** — a small system with no tests, with a rare branch, a
+  trigger-only behavior, a batch nothing starts and a configuration that disagrees with the code.
+- `tools/lib/behavior_discovery.test.py`: the 61st contract suite (79 checks).
+
+### Changed
+- A project written with schema version 1 (0.77.0) keeps validating and tracing as it is, and
+  `system_migration_artifacts.py upgrade` rewrites it. The upgrade invents nothing: the inventory
+  arrives empty, the scope unknown, risk `unrated` and provenance `unrecorded`, and the gap
+  measurement reports no known denominator.
+- **`system_migration_artifacts.py stamp` takes `summary=`, `output=`, `note=` and `at=`** in place
+  of `--summary=` and the others. The 0.77.0 spelling is no longer read.
+- `rules/system-migration.md` gains §9 (discovery, the denominator, the gaps) and the provenance and
+  upgrade rules; `docs/skill-reference.md` and `_ja`, `docs/pipeline-map.md`, `README.md` and
+  `docs/test-suites.md` list the skill, its count and the suite.
+
 ## [0.77.0] - 2026-12-11
 
 The foundation of the evidence-driven system migration pipeline (#248): the artifacts every later
