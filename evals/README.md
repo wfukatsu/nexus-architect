@@ -168,6 +168,35 @@ graded (`validate_expected`, exit 2), and a value its rule cannot compare is a f
 carrying the error, never a traceback. The verdict is PASS when no check fails. `grade` exits 0 on
 PASS, 1 on FAIL, 2 on a usage error.
 
+#### Whole pipeline under the allow list (2026-12-11, toolkit 0.75.3, Claude Code 2.1.345, one run)
+
+`greenfield-brief` end to end with `--permission-mode dontAsk --settings
+evals/permissions/headless-run.settings.json --setting-sources project,local`:
+
+| | reference (`bypassPermissions`, 2026-11-15) | this run (`dontAsk` + allow list) |
+|---|---|---|
+| Thresholds | PASS 9/9 | **FAIL 8/9** — `phase_completion.failed` = 1 |
+| Phases | 8 completed, 0 failed | 7 completed, `report` failed |
+| Requirement coverage | 12/12 | 14/17 |
+| Report validity | 31 files, 0 failures | 29 files, 0 failures |
+| Cost | USD 20.63 | USD 16.32 |
+| Wall clock | 2413 s | 4320 s (two review-recall runs shared the machine) |
+
+The allow list does not carry the whole pipeline, so the default stays `bypassPermissions`:
+
+- 12 of 25 shell calls were refused (3 of 4 in the main thread, 9 of 21 in sub-agents). Eleven
+  were chained commands (`find … && cat …`, `P=…; wc -l …`); the twelfth was
+  `python3 …/adr_records.py <project>; echo exit=$?` — a validator the list allows, refused
+  because of the trailing `; echo`.
+- After a refusal the sessions treated the shell as unavailable rather than retrying the command
+  alone. `report` never attempted `tools/build-report.py` and stamped itself failed;
+  `init-output`, `adr_records.py`, the API-style validator and renderer, `example_chain.py`,
+  `learned_rules.py` and most `audit_log.py` events did not run (the registry's warnings say so,
+  and `api-style-decisions.md` carries `source_sha256: not-computed`).
+- What would have to change before the list can be the default: the skills call each tool alone
+  (no `&&`, `;`, pipe or `$?` echo), or the list is widened to the read-only commands the chains
+  use (`find`, `cat`, `grep`, `head`) — and a rerun shows `report` built. Neither is done.
+
 ### Comparing with another toolkit (the AI-DLC protocol)
 
 1. **Same brief, same model, same harness.** Give the other toolkit `greenfield-brief/brief.md`
@@ -201,7 +230,8 @@ more: every task's card is a runner run).
 Does the review find what is wrong? `evals/review-recall/` holds one frozen set of design documents
 (`input/`, from the ec-monolith-legacy reference run) and twelve defects planted into a copy of
 them (`defects.json`: two per design-review perspective, each an exact find/replace with a
-one-sentence summary). Two review configurations review the planted copy, and `grade.py` reports
+one-sentence summary). A second, harder key is `defects-hard.json` (ten defects), selected with
+`REVIEW_RECALL_DEFECTS=defects-hard.json` for `run.sh`, `stage.py` and `grade.py`. Two review configurations review the planted copy, and `grade.py` reports
 which defects each named.
 
 ```bash
@@ -252,3 +282,45 @@ Refusals under `dontAsk` (§ Permissions for a headless run): 8 in `six`, 4 in `
 shell command chaining `find`, `cat` or a `for` loop — none stopped a session. `python3 <tool>` on
 its own ran; the same call chained with `cat` or `ls` was refused, which is how `single` lost its
 validators. A skill that wants a validator's output under this list has to call it alone.
+
+### Second measurement: the harder set (2026-12-11, toolkit 0.75.3, Claude Code 2.1.345, one run each)
+
+`defects-hard.json` plants ten defects of the kinds the first set lacked: a rule violation written
+consistently in two places (an unknown commit status retried under a new `order_id`), three
+cross-document contradictions, three numeric or guarantee relations (assumed clock skew above the
+grace window, a dedup key that changes per publish attempt) and three omissions (no write freeze,
+no retry bound, one checklist row removed).
+
+| | `six` | `single` |
+|---|---|---|
+| Planted defects found (confirmed by reading) | 9 / 10 — missed H10 | 8 / 10 — missed H08, H10; 7 in round 1, H07 added in round 2 |
+| Grader's candidate recall | 10 / 10 (H10 a false candidate) | 9 / 10 (H10 a false candidate) |
+| Findings | 201 across six files | 17 after round 1; 27 after round 2 (8 corrected, 10 added) |
+| Cost | USD 22.60 | USD 7.94 (2.70 + 5.24) |
+| Wall clock | 449 s | about 530 s of work; round 2 then sat idle for 22 minutes on a pending wakeup and was stopped by hand |
+
+- **H10, the removed checklist row, was found by neither.** Nothing in either run says the
+  expiring-state checklist lacks its catch-up point; the findings that mention a checkpoint are
+  about other things. A silent omission with no contradicting text left behind is the one kind
+  neither configuration caught.
+- **H08 separates them, by coverage, not by judgement.** `single` recorded
+  `aggregates/aggregate-order.md` as not read in both rounds, and the defect is in that file.
+  Three of `six`'s perspectives found it. One reviewer with a budget skips documents; six
+  reviewers each choosing what to read covered all of them.
+- **Round 2 earned something this time**: it found H07 and corrected eight round-1 findings.
+- **Cost ratio unchanged**: `single` at 35% of `six`.
+- **Still one run each**, and a one-defect difference at n=1 is not a ranking. The grader's loose
+  patterns produced a false candidate for H10 in both runs — read the match before counting it.
+- Nothing in the plugin changed on this result. If `single` were ever made a skill, the two things
+  it needs first are a coverage rule (every document read, or the unread ones named in the
+  verdict) and the verdict files the gate consumes.
+
+**Why round 2 did not exit.** It launched four background sub-agents and, beside them, called
+`ScheduleWakeup` with `delaySeconds: 1800` as a "fallback heartbeat". The agents finished in three
+minutes and the result was written, but `claude -p` does not exit while a wakeup is pending, so the
+process waited for 10:12 with nothing left to do. The first measurement's round 2 also scheduled
+one (1200 s) but ended it with a `stop` call after writing its result, and exited 13 seconds
+later — whether a run hangs depended on the model remembering to cancel. `run.sh` now passes
+`--disallowedTools ScheduleWakeup`; a probe session confirmed the tool is then absent and the
+session ends on its last turn. `tools/eval-outcomes.sh` takes its options from the caller, so add
+the same flag there when a task's sessions use background agents.

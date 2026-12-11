@@ -61,7 +61,27 @@ with tempfile.TemporaryDirectory() as tmp:
         if a != b and d["find"] not in a:
             changed.add(d["id"])
     check("every defect changes its document", len(changed) == len(key), sorted({d["id"] for d in key} - changed))
-    leaked = [os.path.join(dp, f) for dp, _, fs in os.walk(planted) for f in fs if f in ("defects.json", "grade.py")]
+    # The harder set (REVIEW_RECALL_DEFECTS=defects-hard.json): rule violations, cross-document
+    # contradictions, numeric relations and omissions; a defect may be several edits.
+    hard = json.load(open(os.path.join(HERE, "defects-hard.json"), encoding="utf-8"))["defects"]
+    os.environ["REVIEW_RECALL_DEFECTS"] = "defects-hard.json"
+    try:
+        hard_dir = os.path.join(tmp, "hard")
+        staged = stage.stage(hard_dir)
+    finally:
+        del os.environ["REVIEW_RECALL_DEFECTS"]
+    check("the harder set is selected by REVIEW_RECALL_DEFECTS and its ids are unique",
+          [d["id"] for d in staged] == [d["id"] for d in hard] and len({d["id"] for d in hard}) == len(hard) >= 8, len(hard))
+    unplanted = [d["id"] for d in hard for e in stage.edits_of(d)
+                 if e["find"] in open(os.path.join(hard_dir, e["file"]), encoding="utf-8").read()]
+    check("every edit of the harder set changes its document", not unplanted, unplanted)
+    check("a harder defect's patterns match its own summary or replacement",
+          all(all(re.search(p, d["summary"] + " " + " ".join(e["replace"] for e in stage.edits_of(d)), re.I)
+                  for p in d["match"]) for d in hard),
+          [d["id"] for d in hard if not all(re.search(p, d["summary"] + " " + " ".join(e["replace"] for e in stage.edits_of(d)), re.I) for p in d["match"])])
+    check("the harder set holds an omission and a multi-edit defect",
+          any(e["replace"] == "" for d in hard for e in stage.edits_of(d)) and any(len(stage.edits_of(d)) > 1 for d in hard))
+    leaked = [os.path.join(dp, f) for dp, _, fs in os.walk(planted) for f in fs if f in ("defects.json", "defects-hard.json", "grade.py")]
     check("the answer key is not in the staged project", not leaked, leaked)
     check("the staged project has the layout the review skills glob",
           all(os.path.isdir(os.path.join(planted, p)) for p in ("reports/03_design", "reports/01_analysis", "work")))
@@ -99,6 +119,7 @@ check("the runner runs exactly those six skills, then the synthesizer",
 for needle, why in (("< /dev/null", "stdin is redirected, or the first session swallows the rest"),
                     ("--permission-mode dontAsk", "sessions refuse instead of bypassing permissions"),
                     ("--setting-sources project,local", "user hooks and plugins stay out of the measurement"),
+                    ("--disallowedTools ScheduleWakeup", "no session can hold the run open on a pending wakeup"),
                     ("headless-run.settings.json", "the allow list is the shared one"),
                     ("--max-budget-usd", "each session is capped"),
                     ("stage_plugin.py", "the plugin is staged with its agents")):

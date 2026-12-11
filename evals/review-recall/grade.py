@@ -34,7 +34,8 @@ def findings(node, source, out):
 
 
 def grade(project):
-    defects = json.load(open(os.path.join(HERE, "defects.json"), encoding="utf-8"))["defects"]
+    name = os.environ.get("REVIEW_RECALL_DEFECTS") or "defects.json"
+    defects = json.load(open(os.path.join(HERE, os.path.basename(name)), encoding="utf-8"))["defects"]
     found = []
     for path in sorted(glob.glob(os.path.join(project, "reports", "review", "**", "*.json"), recursive=True)):
         try:

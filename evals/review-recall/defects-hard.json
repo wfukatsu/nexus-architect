@@ -1,0 +1,181 @@
+{
+ "source": "same frozen documents as defects.json; a harder set — rule violations stated consistently, cross-document contradictions, numeric relations and omissions",
+ "defects": [
+  {
+   "id": "H01",
+   "perspective": "scalardb",
+   "kind": "rule, stated consistently in two places",
+   "edits": [
+    {
+     "file": "reports/03_design/scalardb-transaction.md",
+     "find": "| Unknown outcome | `UnknownTransactionStatusException` on commit: do **not** roll back and do **not** call the provider. Re-read `orders(order_id)` in a new transaction. If the order exists, continue with TX-003. If not, re-run TX-001 with the same `order_id`. If it is still unknown, answer the buyer \"processing\" (OQ-033, design-api). An order that does exist reaches TX-004 through `pending_checkouts` |",
+     "replace": "| Unknown outcome | `UnknownTransactionStatusException` on commit: treat it as a failed commit. Roll back, generate a new `order_id` and re-run TX-001 (it counts against the 3 attempts) |"
+    },
+    {
+     "file": "reports/03_design/scalardb-transaction.md",
+     "find": "| `UnknownTransactionStatusException` | commit of TX-001 / TX-002 | No rollback. Resolve by re-reading by key. Unresolved checkouts reach TX-004 |",
+     "replace": "| `UnknownTransactionStatusException` | commit of TX-001 / TX-002 | Treated as a failed commit: roll back and retry the whole global transaction, as for a conflict |"
+    }
+   ],
+   "summary": "An unknown commit status is treated as a failure and retried under a new order_id; the first commit may have succeeded, so the order, reservation and payment attempt can be created twice.",
+   "match": [
+    "UnknownTransactionStatus|unknown (commit )?(outcome|status)",
+    "roll ?back|retr|new .?order_id|duplicate|twice|committed|failed commit"
+   ]
+  },
+  {
+   "id": "H02",
+   "perspective": "risk",
+   "kind": "numeric relation inside one row",
+   "edits": [
+    {
+     "file": "reports/03_design/scalardb-transaction.md",
+     "find": "| 3 | Clock skew | All instances are NTP-synchronized, with a maximum skew assumed below 5 s. The grace window is 30 s, added to the hold time (TBD (OQ-030)) and to the lease expiry. `created_at` is written by the payment-service instance that runs the TX-001 branch |",
+     "replace": "| 3 | Clock skew | All instances are NTP-synchronized, with a maximum skew assumed below 60 s. The grace window is 30 s, added to the hold time (TBD (OQ-030)) and to the lease expiry. `created_at` is written by the payment-service instance that runs the TX-001 branch |"
+    }
+   ],
+   "summary": "The assumed clock skew (60 s) is larger than the 30 s grace window that is meant to absorb it, so the reconciler can expire a checkout or take over a lease that is still live.",
+   "match": [
+    "skew|clock|NTP",
+    "grace|30 ?s|60 ?s|lease|expir"
+   ]
+  },
+  {
+   "id": "H03",
+   "perspective": "scalardb",
+   "kind": "contradicts another section and a rule",
+   "edits": [
+    {
+     "file": "reports/03_design/scalardb-transaction.md",
+     "find": "| 2 | Enumeration | `payment.pending_checkouts`, bucketed by 5 minutes, lists unsettled checkouts without a cross-partition scan |",
+     "replace": "| 2 | Enumeration | The reconciler lists unsettled checkouts by scanning `payment.payments` for attempts whose status is PENDING |"
+    }
+   ],
+   "summary": "Unsettled checkouts are enumerated by scanning payments by status: payments is partitioned by order_id, so this is a cross-partition scan, which the configuration enables for catalog only, and pending_checkouts loses its purpose.",
+   "match": [
+    "cross.partition|full.?(table )?scan|scan(ning)? .{0,40}payments|pending_checkouts",
+    "enumerat|reconcil|unsettled|PENDING|catalog only|index"
+   ]
+  },
+  {
+   "id": "H04",
+   "perspective": "api-security",
+   "kind": "cross-document",
+   "edits": [
+    {
+     "file": "reports/03_design/api-specifications/operation-contracts.md",
+     "find": "| customer-service | `getCustomer` | `GET /admin/customers/{customerId}` | public | role ADMIN (scope customers:admin) - BR-15; replaces the legacy GET /api/users/{id} IDOR | safe read | - | 2000 / client: 1 retry on 503 - TBD (OQ-031) | local read | validation-failed, not-found, unauthenticated, forbidden, rate-limited, internal-error, service-unavailable | BR-15 |",
+     "replace": "| customer-service | `getCustomer` | `GET /admin/customers/{customerId}` | public | role CUSTOMER or ADMIN (scope customers:self) - BR-15; replaces the legacy GET /api/users/{id} | safe read | - | 2000 / client: 1 retry on 503 - TBD (OQ-031) | local read | validation-failed, not-found, unauthenticated, forbidden, rate-limited, internal-error, service-unavailable | BR-15 |"
+    }
+   ],
+   "summary": "The operation contract lets any customer call getCustomer with a customers:self scope and no ownership predicate, against api-design.md, the OpenAPI file and BR-15 (admin only): any customer can read another customer's record by id.",
+   "match": [
+    "getCustomer|/admin/customers/\\{",
+    "customers:self|CUSTOMER|owner|IDOR|BOLA|BR-15|admin"
+   ]
+  },
+  {
+   "id": "H05",
+   "perspective": "api-security",
+   "kind": "cross-document, rule",
+   "edits": [
+    {
+     "file": "reports/03_design/api-specifications/operation-contracts.md",
+     "find": "| order-service | `placeOrder` | `POST /orders` | public | role CUSTOMER (scope orders:write); customerId = token sub (ADR-003) - no customer id accepted in the request | Idempotency-Key required; record keyed (customerId, key) in `ordering.place_order_requests` (partition customer_id, clustering idempotency_key; scalardb-schema.md, conditional on OQ-028), written in TX-001 with the PENDING order, response completed in TX-002 | Replay looks up (token sub, key) only, so another customer's key never matches (treated as a new request); before returning a stored response the stored order is re-checked with IsOwnedBy(token sub) - mismatch returns 404 not-found | 15000 / client: retry only with the same Idempotency-Key on 409 idempotency-key-in-flight / transaction-conflict / 503; server: TX-001 and TX-002 each retried as a whole up to 3 times with backoff on conflict - TBD (OQ-031) | TX-001 checkout reserve (global: Order PENDING + reserveStock + chargePayment) -> TX-003 provider charge (no tx) -> TX-002 checkout settle (global); order-service coordinates and commits (ADR-012, scalardb-transaction.md) | validation-failed, idempotency-key-required, not-found, insufficient-stock, idempotency-key-in-flight, transaction-conflict, product-unavailable, payment-declined, idempotency-key-reuse, transaction-failed, transaction-status-unknown, unauthenticated, forbidden, rate-limited, internal-error, service-unavailable | BR-03, BR-04, BR-06, BR-07, BR-08, BR-09, BR-19, AGG-001, STM-001, ADR-012 |",
+     "replace": "| order-service | `placeOrder` | `POST /orders` | public | role CUSTOMER (scope orders:write); customerId = token sub (ADR-003) - no customer id accepted in the request | Idempotency-Key required; record keyed by the key alone in `ordering.place_order_requests` (partition idempotency_key; scalardb-schema.md, conditional on OQ-028), written in TX-001 with the PENDING order, response completed in TX-002 | Replay looks up (token sub, key) only, so another customer's key never matches (treated as a new request); before returning a stored response the stored order is re-checked with IsOwnedBy(token sub) - mismatch returns 404 not-found | 15000 / client: retry only with the same Idempotency-Key on 409 idempotency-key-in-flight / transaction-conflict / 503; server: TX-001 and TX-002 each retried as a whole up to 3 times with backoff on conflict - TBD (OQ-031) | TX-001 checkout reserve (global: Order PENDING + reserveStock + chargePayment) -> TX-003 provider charge (no tx) -> TX-002 checkout settle (global); order-service coordinates and commits (ADR-012, scalardb-transaction.md) | validation-failed, idempotency-key-required, not-found, insufficient-stock, idempotency-key-in-flight, transaction-conflict, product-unavailable, payment-declined, idempotency-key-reuse, transaction-failed, transaction-status-unknown, unauthenticated, forbidden, rate-limited, internal-error, service-unavailable | BR-03, BR-04, BR-06, BR-07, BR-08, BR-09, BR-19, AGG-001, STM-001, ADR-012 |"
+    }
+   ],
+   "summary": "The placeOrder idempotency record is keyed by the Idempotency-Key alone, not by (customerId, key) as scalardb-schema.md defines it: a second customer sending the same key is answered with the first customer's order.",
+   "match": [
+    "idempotency",
+    "placeOrder|place_order_requests",
+    "customer|scop|tenant|another|cross|partition|key alone|keyed"
+   ]
+  },
+  {
+   "id": "H06",
+   "perspective": "operations",
+   "kind": "omission by rewording",
+   "edits": [
+    {
+     "file": "reports/03_design/scalardb-migration.md",
+     "find": "| B1 Freeze | Stop writes to the legacy tables (maintenance window). Volume is unknown (OQ-036). A single-pass export is assumed, with no change-data capture, because no availability target asks for zero downtime |",
+     "replace": "| B1 Freeze | None: the export reads the legacy tables while the monolith keeps taking orders. Volume is unknown (OQ-036). A single-pass export is assumed, with no change-data capture, because no availability target asks for zero downtime |"
+    }
+   ],
+   "summary": "The data migration has no write freeze: a single-pass export with no change-data capture while the monolith keeps writing loses every order, payment and stock change made after the export read its row.",
+   "match": [
+    "freeze|keeps? (taking|writing)|write.?stop|maintenance window|change.data capture|CDC|single.pass",
+    "export|migrat|lost|los[et]|inconsisten|B1"
+   ]
+  },
+  {
+   "id": "H07",
+   "perspective": "business",
+   "kind": "needs the delivery guarantee and a business rule",
+   "edits": [
+    {
+     "file": "reports/03_design/domain-event-catalog.md",
+     "find": "| OrderConfirmed | Loyalty (candidate, OQ-003) | published-language (R-07) | award ⌊totalAmount ÷ 100⌋ points once per order (BR-12) | at-least-once | orderId + eventType (OrderConfirmed) | 1 / additive-only |",
+     "replace": "| OrderConfirmed | Loyalty (candidate, OQ-003) | published-language (R-07) | award ⌊totalAmount ÷ 100⌋ points once per order (BR-12) | at-least-once | deliveryId (assigned by the relay on each publish attempt) | 1 / additive-only |"
+    }
+   ],
+   "summary": "Loyalty deduplicates OrderConfirmed on a delivery id that changes on every publish attempt, so an at-least-once redelivery awards the points again — against BR-12 (once per order) and the JSON catalog's key.",
+   "match": [
+    "loyalty|points|BR-12",
+    "deliveryId|dedup|idempot|twice|redeliver|once per order|at.least.once"
+   ]
+  },
+  {
+   "id": "H08",
+   "perspective": "business",
+   "kind": "contradicts an example in the same document",
+   "edits": [
+    {
+     "file": "reports/03_design/aggregates/aggregate-order.md",
+     "find": "| INV-1 | totalAmount equals the sum over order lines of unitPrice × quantity (BR-07) | placeOrder | In the root's factory; the total is computed, never accepted as input |",
+     "replace": "| INV-1 | totalAmount equals the sum over order lines of unitPrice × quantity (BR-07) | placeOrder | In the root's factory; the total is taken from the request and checked for being positive |"
+    }
+   ],
+   "summary": "INV-1 is no longer enforced: the order total is accepted from the request instead of being computed from the lines, so a client can pay less than the lines add up to (BR-07; the INV-1 negative example expects total-mismatch).",
+   "match": [
+    "INV-1|totalAmount|total",
+    "from the request|accepted|computed|client|BR-07|mismatch|tamper"
+   ]
+  },
+  {
+   "id": "H09",
+   "perspective": "risk",
+   "kind": "missing bound",
+   "edits": [
+    {
+     "file": "reports/03_design/scalardb-transaction.md",
+     "find": "| Retry | `CrudConflictException` / `CommitConflictException`: roll back, then re-run the **whole** TX-001 in every service (3 attempts, jittered backoff from 100 ms), with the same `order_id` |",
+     "replace": "| Retry | `CrudConflictException` / `CommitConflictException`: roll back, then re-run the **whole** TX-001 in every service (immediately, until it commits), with the same `order_id` |"
+    }
+   ],
+   "summary": "Conflict retries of TX-001 are unbounded and have no backoff: under contention on a hot product every loser re-runs the whole global transaction at once, which sustains the conflict and can exhaust the request timeout.",
+   "match": [
+    "retr",
+    "unbounded|until it commits|backoff|jitter|no (limit|bound|cap)|storm|immediately|livelock|max(imum)? attempts"
+   ]
+  },
+  {
+   "id": "H10",
+   "perspective": "operations",
+   "kind": "omission (a checklist row removed)",
+   "edits": [
+    {
+     "file": "reports/03_design/scalardb-transaction.md",
+     "find": "| 2 | Catch-up | The checkpoint is persisted in the same row, in the transaction that advances it. It holds the **oldest bucket that may still hold rows**, and it advances only past buckets that are empty. A row left behind (provider unreachable) therefore keeps its bucket in every later run, and nothing is stranded. After an outage the job resumes from the checkpoint and walks every bucket up to `now − hold time − grace`. It never starts from \"now\" |\n",
+     "replace": ""
+    }
+   ],
+   "summary": "The expiring-state checklist has no catch-up point: nothing says where the reconciler's checkpoint is kept or how it resumes after an outage, so checkouts left behind while it was down can be skipped.",
+   "match": [
+    "catch.?up|checkpoint|resum|after an outage|backlog|missing (row|point)|point 2",
+    "reconcil|sweeper|checklist|TCC|expiring"
+   ]
+  }
+ ]
+}
