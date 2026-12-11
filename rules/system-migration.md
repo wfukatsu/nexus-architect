@@ -15,7 +15,7 @@ writes beside them is a view, and where the two disagree the JSON is right.
 | File | Holds | Entry ID |
 |---|---|---|
 | `migration-manifest.json` | which of the other five the project carries, and whether anything may touch production (§7) | — |
-| `behavior-catalog.json` | what the legacy system does, one entry per behavior | `BHV-` |
+| `behavior-catalog.json` | what the legacy system does, one entry per behavior; the inventory they are counted against and the scope that was read (§9) | `BHV-` |
 | `behavioral-contracts.json` | what the target system has to do, stated so it can be run against both systems | `BCT-` |
 | `behavior-mappings.json` | where each legacy behavior lands in the target, many-to-many | `MAP-` |
 | `evidence-index.json` | every file the other artifacts cite as evidence | `EVD-` |
@@ -66,6 +66,9 @@ to do, `approved_business` what a person approved. A contract cannot be `approve
 - Every evidence record names a file inside the project (`artifact`) and its `sha256`. The file has to
   exist and still hash to that value; evidence that changed is re-captured under a new `EVD-`, not
   edited under the old one.
+- `provenance.origin` says where the file came from — `captured` by a skill's own run, `provided` by a
+  person, `derived` by reading — with `collected_by` naming who. `unrecorded` is what a version 1
+  record carries; a new record never uses it.
 - Every ID an artifact cites has to exist: evidence, behaviors, contracts, mappings, deviations, an
   `upstream` node of the shared graph, an `OQ-` of the Open Questions store. A dangling ID is a
   violation, never an empty result.
@@ -106,6 +109,10 @@ highest is current.
 - A newer artifact is refused. It is never read as if the fields this toolkit does not know were absent.
 - Changing a schema means a new `v<N>/` directory with all six files and one upgrade step per artifact
   from the previous version. A released version's files are not edited.
+- An upgrade step never invents what the older version did not record. Version 2 added the inventory,
+  the scope, a risk per behavior and evidence provenance; a version 1 project arrives with an empty
+  inventory, an unknown-scope entry saying so, `risk.level: unrated` and `provenance.origin: unrecorded`,
+  and the gap measurement reports it as having no known denominator.
 
 ## 7. Production
 
@@ -137,6 +144,40 @@ skill writes them only through the tool:
 python3 tools/lib/system_migration_artifacts.py validate <project_dir>
 python3 tools/lib/system_migration_artifacts.py next-id  <project_dir> BHV-
 python3 tools/lib/system_migration_artifacts.py trace    <project_dir>
-python3 tools/lib/system_migration_artifacts.py stamp    <project_dir> <phase> <status> [--summary=...] [--output=path]
+python3 tools/lib/system_migration_artifacts.py stamp    <project_dir> <phase> <status> [summary=...] [output=path]
 python3 tools/lib/system_migration_artifacts.py upgrade  <project_dir>
+```
+
+## 9. Discovery: the denominator and the gaps
+
+`/architect:discover-behaviors` fills the catalog. Two parts of it exist so that a reader can tell what
+the catalog does not contain; `tools/lib/behavior_discovery.py` keeps both.
+
+- **`inventory`** is every way into the legacy system that the sources name — `ui`, `api`, `batch`,
+  `database`, `message`, `schedule`, `config`, `role` — one item each, with the file that names it.
+  An item is `covered` by at least one behavior, `uncovered` with a reason, or `out_of_scope` with a
+  reason. Its ids are the denominator: `fingerprint` is their hash, and a list whose ids differ from
+  the recorded one is a new `version`, with the replaced one kept in `history`. The `inventory`
+  command does this; an item added or removed around it fails validation. A coverage figure names
+  the version it was counted against.
+- **`scope`** lists every source class consulted as `read`, `inaccessible` or `not_provided` — the
+  last two with a reason — and, in `unknown_scope`, what the sources point at without containing.
+- A behavior carries its `sources` (kind and location), `dependencies`, a `risk` level with its
+  reason (`unrated` when the sources do not say), `frequency` (`routine`, `rare`, `unknown`),
+  `conflicts` between sources — each with an Open Question until a named person resolves it — and,
+  where its outcome depends on conditions, a `decision_table` and `scenario_candidates`.
+- A decision rule or a scenario expectation has a `basis` of `observed`, `inferred` or `unknown`, held
+  to §3: `observed` needs a run of the legacy system; an outcome read from the code is `inferred`;
+  one nobody can state is `unknown` and carries no expected outcome.
+
+`gaps` measures validated artifacts and lists every count by id: uncovered and out-of-scope items,
+kinds with no item, behaviors that are inferred, unobserved, rare or high-risk and not observed,
+unrated, without a source location or a scenario candidate, or outside the inventory, open conflicts,
+and unreadable sources. `denominator_is_known` is false while a source was inaccessible or not
+provided, any scope is unknown, or the inventory is empty — and a report gives no coverage percentage
+then. A covered item is not an observed behavior: the two are counted separately.
+
+```bash
+python3 tools/lib/behavior_discovery.py inventory <project_dir> items=<json file>
+python3 tools/lib/behavior_discovery.py gaps      <project_dir> [out=<path under the project>]
 ```

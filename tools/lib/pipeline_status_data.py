@@ -482,6 +482,12 @@ EXTENSION_PHASES = {
     # Legacy-path safety net: pins current behaviour before a transformation step touches a module.
     "generate-characterization-tests": dict(category="extension", model="sonnet", depends_on=["investigate"],
                                             outputs=["reports/07_test-specs/characterization-test-coverage.md"]),
+    # System migration (@rules/system-migration.md): what the legacy system does, and what discovery missed.
+    "discover-behaviors": dict(category="extension", model="sonnet", depends_on=["investigate"],
+                               outputs=["reports/10_migration/behavior-catalog.json",
+                                        "reports/10_migration/evidence-index.json",
+                                        "reports/10_migration/discovery-gaps.json",
+                                        "reports/10_migration/behavior-discovery.md"]),
     "generate-scalardb-code": dict(category="extension", model="sonnet", depends_on=["design-implementation"],
                                    outputs=["generated/*/src/main/java/",
                                             "generated/*/build.gradle",

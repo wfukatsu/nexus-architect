@@ -1,0 +1,16 @@
+{
+  "$schema": "progress-registry-v1",
+  "project_name": "order-desk",
+  "target_path": "./legacy",
+  "created_at": "2026-11-20T00:00:00Z",
+  "updated_at": "2026-12-01T00:00:00Z",
+  "options": {"scalardb_enabled": false, "workflow_type": "legacy", "output_language": "ja", "skip_phases": []},
+  "phases": {
+    "define-vision": {"status": "completed", "plugin": "product", "started_at": "2026-11-20T00:00:00Z", "completed_at": "2026-11-20T01:00:00Z", "updated_at": "2026-11-20T01:00:00Z", "note": null, "outputs": ["reports/00_core/product-vision.md"]},
+    "map-domains": {"status": "completed", "plugin": "product", "started_at": "2026-11-21T00:00:00Z", "completed_at": "2026-11-21T01:00:00Z", "updated_at": "2026-11-21T01:00:00Z", "outputs": ["reports/03_domain/domain-map.md"]},
+    "investigate": {"status": "completed", "plugin": "architect", "started_at": "2026-12-01T00:00:00Z", "completed_at": "2026-12-01T00:30:00Z", "updated_at": "2026-12-01T00:30:00Z", "outputs": ["reports/01_analysis/system-overview.md"], "summary": "Struts monolith, no tests"}
+  },
+  "gates": {"validate-assumptions": {"verdict": "go", "open_assumptions": []}},
+  "errors": [],
+  "warnings": []
+}

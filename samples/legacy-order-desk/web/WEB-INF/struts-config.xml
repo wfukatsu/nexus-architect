@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<struts-config>
+  <action-mappings>
+    <action path="/order/create" type="order.OrderCreateAction" input="/order-entry.jsp">
+      <forward name="success" path="/order-detail.jsp"/>
+    </action>
+    <action path="/order/cancel" type="order.OrderCancelAction">
+      <forward name="success" path="/order-detail.jsp"/>
+    </action>
+    <action path="/admin/reprice" type="order.RepriceAction" roles="order-admin">
+      <forward name="success" path="/admin/reprice-done.jsp"/>
+    </action>
+  </action-mappings>
+</struts-config>

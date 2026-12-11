@@ -22,7 +22,7 @@ Usage:
   python3 tools/lib/system_migration_artifacts.py trace    <project_dir>   upsert the graph nodes
   python3 tools/lib/system_migration_artifacts.py next-id  <project_dir> <PREFIX->
   python3 tools/lib/system_migration_artifacts.py stamp    <project_dir> <phase> <status>
-                                                           [--summary=...] [--note=...] [--output=path ...]
+                                                           [summary=...] [note=...] [at=ISO8601] [output=path ...]
 """
 
 import copy
@@ -73,6 +73,49 @@ STATUS_STAMP = {"in_progress": "started_at", "completed": "completed_at", "faile
 # Registered as (artifact name, from_version) -> function(document) -> the document at from_version + 1.
 # A new `schemas/v<N>/` directory needs one step per artifact from v<N-1>; the suite fails without it.
 UPGRADES = {}
+
+UPGRADE_NOTE = "Upgraded from schema_version 1, which did not record the sources consulted or the inventory"
+
+
+def inventory_fingerprint(items):
+    """What identifies a denominator: the sorted ids of its items. Two inventories with the same
+    fingerprint count the same things, whatever their coverage."""
+    ids = sorted(item["id"] for item in items)
+    return hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()
+
+
+def _bump(version):
+    def step(document):
+        document["schema_version"] = version
+        return document
+    return step
+
+
+def _catalog_1_to_2(document):
+    """Version 2 adds the denominator, the scope and a risk per behavior. None of them can be
+    recovered from a version 1 catalog, so each arrives saying it was never recorded — an empty
+    inventory and an unknown-scope entry, not an invented one."""
+    for behavior in document.get("behaviors", []):
+        if isinstance(behavior, dict):
+            if isinstance(behavior.get("sources"), list):
+                behavior["sources"] = [{"kind": "code", "location": source} for source in behavior["sources"]]
+            behavior.setdefault("risk", {"level": "unrated"})
+    document.setdefault("inventory", {"version": 1, "fingerprint": inventory_fingerprint([]), "items": []})
+    document.setdefault("scope", {"sources_consulted": [], "unknown_scope": [{"description": UPGRADE_NOTE}]})
+    return _bump(2)(document)
+
+
+def _evidence_1_to_2(document):
+    for record in document.get("evidence", []):
+        if isinstance(record, dict):
+            record.setdefault("provenance", {"origin": "unrecorded"})
+    return _bump(2)(document)
+
+
+for _artifact in ARTIFACTS:
+    UPGRADES[(_artifact.name, 1)] = _bump(2)
+UPGRADES[("behavior_catalog", 1)] = _catalog_1_to_2
+UPGRADES[("evidence_index", 1)] = _evidence_1_to_2
 
 
 # ---------------------------------------------------------------------------------------------
@@ -395,7 +438,62 @@ def _cross_reference_errors(project_dir, documents):
             if ref not in graph and ref not in own:
                 errors.append("%s: upstream %s is not a node in %s" % (owner, ref, TRACEABILITY_PATH))
 
+    def observed_claim(owner, what, claim):
+        """A decision rule or a scenario that says `observed` is held to what a behavior is."""
+        if claim.get("basis") != "observed":
+            return
+        _refs(owner, what + " evidence", claim["evidence"], evidence, evidence_file, errors)
+        if not any(evidence[ref]["kind"] in EXECUTABLE_EVIDENCE and evidence[ref]["system"] in ("legacy", "both")
+                   for ref in claim["evidence"] if ref in evidence):
+            errors.append("%s: %s says observed, but none of its evidence is a run of the legacy system — an "
+                          "outcome read from the code is inferred" % (owner, what))
+
+    catalog = documents.get("behavior_catalog")
+    if catalog:
+        inventory, scope = catalog["inventory"], catalog["scope"]
+        label = BY_NAME["behavior_catalog"].file
+        if inventory["version"] < 1:
+            errors.append("%s: inventory.version starts at 1" % label)
+        if duplicates([item["id"] for item in inventory["items"]]):
+            errors.append("%s: an inventory item id appears twice" % label)
+        elif inventory["fingerprint"] != inventory_fingerprint(inventory["items"]):
+            errors.append("%s: inventory.fingerprint does not match its items — the denominator changed without "
+                          "a new version (record it with behavior_discovery.py inventory)" % label)
+        if any(past["version"] >= inventory["version"] for past in inventory.get("history", [])):
+            errors.append("%s: inventory.history names a version that is not older than the current one" % label)
+        for item in inventory["items"]:
+            owner = "inventory %s" % item["id"]
+            if not item["id"].startswith(item["kind"] + ":"):
+                errors.append("%s: its id does not start with its kind (%s:)" % (owner, item["kind"]))
+            _refs(owner, "behaviors", item["behaviors"], behaviors, "in " + label, errors)
+        if has_store:
+            for source in scope["sources_consulted"]:
+                _refs("scope %s" % source["ref"], "open_question", [source["open_question"]] if "open_question" in source
+                      else [], question_ids, "in the Open Questions store (work/context.md)", errors)
+            for unknown in scope["unknown_scope"]:
+                _refs("scope", "unknown_scope open_question", [unknown["open_question"]] if "open_question" in unknown
+                      else [], question_ids, "in the Open Questions store (work/context.md)", errors)
+
     for bid, behavior in behaviors.items():
+        for dependency in behavior.get("dependencies", []):
+            if dependency["kind"] == "behavior" and (dependency["ref"] not in behaviors or dependency["ref"] == bid):
+                errors.append("%s: depends on behavior %s, which is not another behavior of the catalog" % (
+                    bid, dependency["ref"]))
+        for conflict in behavior.get("conflicts", []):
+            if has_store and "open_question" in conflict:
+                _refs(bid, "conflict open_question", [conflict["open_question"]], question_ids,
+                      "in the Open Questions store (work/context.md)", errors)
+        table = behavior.get("decision_table")
+        if table:
+            for number, rule in enumerate(table["rules"], 1):
+                if len(rule["when"]) != len(table["conditions"]):
+                    errors.append("%s: decision rule %d gives %d value(s) for %d condition(s)" % (
+                        bid, number, len(rule["when"]), len(table["conditions"])))
+                observed_claim(bid, "decision rule %d" % number, rule)
+            if duplicates([rule["when"] for rule in table["rules"]]):
+                errors.append("%s: two decision rules have the same condition values" % bid)
+        for scenario in behavior.get("scenario_candidates", []):
+            observed_claim(bid, "scenario candidate %s" % json.dumps(scenario["title"]), scenario["expectation"])
         _refs(bid, "evidence", behavior["evidence"], evidence, evidence_file, errors)
         cited = [evidence[ref] for ref in behavior["evidence"] if ref in evidence]
         if behavior["observation"] == "observed" and not any(
@@ -681,8 +779,9 @@ def _fail(errors):
 
 
 def main(argv):
-    options = [arg for arg in argv if arg.startswith("--")]
-    args = [arg for arg in argv if not arg.startswith("--")]
+    # Options are key=value, as in audit_log.py: a `--word` in a SKILL.md would read as a command flag.
+    options = [arg for arg in argv[1:] if re.match(r"(summary|note|at|output)=", arg)]
+    args = [arg for arg in argv if arg not in options]
     if len(args) < 2 or args[0] not in ("validate", "upgrade", "trace", "next-id", "stamp"):
         print(__doc__.split("Usage:")[1].strip())
         return 2
@@ -723,9 +822,8 @@ def main(argv):
     if len(args) != 4:
         print("stamp needs a phase and a status")
         return 2
-    values = {key: value for key, _, value in (option[2:].partition("=") for option in options)
-              if key in ("summary", "note", "at")}
-    outputs = [option.partition("=")[2] for option in options if option.startswith("--output=")]
+    values = {key: value for key, _, value in (option.partition("=") for option in options)}
+    outputs = [option.partition("=")[2] for option in options if option.startswith("output=")]
     errors = stamp_phase(project_dir, args[2], args[3], at=values.get("at"), outputs=outputs or None,
                          summary=values.get("summary"), note=values.get("note"))
     if errors:
