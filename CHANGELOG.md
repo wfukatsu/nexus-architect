@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.76.0] - 2026-12-11
+
+A mechanical check for the one kind of defect the review measurements never found: a checklist
+point that is simply absent (PR #268).
+
+### Added
+- **`tools/lib/transaction_checklists.py`** checks `reports/03_design/scalardb-transaction.md` for
+  a missing or empty point of the saga design checklist (points 0–5) and the TCC / expiring-state
+  checklist (1–4). Presence is by number, in table rows or numbered list items, so a Japanese
+  report passes and a removal followed by renumbering still falls short. A document without the
+  sections passes with a note: whether a design needs a checklist is not decided by the tool.
+- `tools/lib/transaction_checklists.test.py`, the 59th contract suite.
+
+### Changed
+- `/architect:design-scalardb` names the headings and numbering each checklist keeps, has a point
+  that does not apply answered with its reason rather than left out, and runs the validator before
+  completing.
+- `/architect:review-scalardb` runs the validator first and reports each violation as a `major`
+  finding whatever its reviewers return — a reviewer reads what the document says, and an absent
+  point says nothing (a removed row was found in none of eight review runs).
+
 ## [0.75.4] - 2026-12-11
 
 Measurements of the review configurations and of headless permissions, with the runner and prompt
