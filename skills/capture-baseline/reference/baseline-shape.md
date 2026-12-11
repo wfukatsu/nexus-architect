@@ -1,12 +1,12 @@
 # `migration-baseline.json` — shape
 
-The schema is `skills/common/system-migration/schemas/v3/migration-baseline.schema.json`; this is a
+The schema is `skills/common/system-migration/schemas/v4/migration-baseline.schema.json`; this is a
 valid example to copy from, cut down to one case of each status. Field rules are
 `rules/system-migration.md` §10.
 
 ```json
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "generated_at": "2026-12-08T11:00:00Z",
   "generated_by": "capture-baseline",
   "legacy": {

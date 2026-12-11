@@ -1,0 +1,5 @@
+{
+  "request": {"method": "POST", "path": "/order/create.do", "fault": "payment gateway returns 402"},
+  "response": {"status": 500},
+  "database": {"orders": {"inserted": 0}, "order_lines": {"inserted": 0}, "stock": {"updated": 0}}
+}

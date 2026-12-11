@@ -1,0 +1,36 @@
+{
+  "schema_version": 3,
+  "generated_at": "2026-12-05T10:00:00Z",
+  "generated_by": "define-behavioral-contracts",
+  "deviations": [
+    {
+      "id": "DEV-001",
+      "title": "Totals round half up",
+      "applies_to": [
+        "BHV-002",
+        "BCT-002",
+        "MAP-002"
+      ],
+      "legacy_behavior": "3 x 3.335 is stored as 10.00",
+      "target_behavior": "3 x 3.335 is stored as 10.01",
+      "reason": "The legacy rounding is a defect Finance corrects by hand",
+      "status": "approved",
+      "decided_by": "Finance controller",
+      "decided_at": "2026-12-05T09:30:00Z",
+      "evidence": [
+        "EVD-006"
+      ]
+    },
+    {
+      "id": "DEV-002",
+      "title": "Fax notification is dropped",
+      "applies_to": [
+        "MAP-004"
+      ],
+      "legacy_behavior": "A fax is sent after commit",
+      "target_behavior": "No fax is sent",
+      "reason": "Unused channel",
+      "status": "proposed"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "contract": "BCT-003",
+  "cases": 12,
+  "sampling": "sampled",
+  "differences": [{"case": 7, "field": "stock.qty", "legacy": 5, "target": 2}]
+}

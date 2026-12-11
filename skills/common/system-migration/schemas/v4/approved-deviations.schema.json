@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v4/approved-deviations.schema.json",
+  "title": "Approved deviations",
+  "description": "Every place the target system is allowed to differ from the legacy one, with who decided. A `proposed` deviation is recorded here too, and allows nothing until a named person approves it. An approved deviation names its owner \u2014 the person who answers for the change \u2014 beside who decided it and why.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "deviations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 4
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "generated_by": {
+      "$ref": "#/$defs/text"
+    },
+    "deviations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/deviation"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "deviation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "applies_to",
+        "legacy_behavior",
+        "target_behavior",
+        "reason",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^DEV-[0-9]{3,}$"
+        },
+        "title": {
+          "$ref": "#/$defs/text"
+        },
+        "applies_to": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(BHV|BCT|MAP)-[0-9]{3,}$"
+          }
+        },
+        "legacy_behavior": {
+          "$ref": "#/$defs/text"
+        },
+        "target_behavior": {
+          "$ref": "#/$defs/text"
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "approved",
+            "rejected"
+          ]
+        },
+        "decided_by": {
+          "$ref": "#/$defs/text"
+        },
+        "decided_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "evidence": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^EVD-[0-9]{3,}$"
+          }
+        },
+        "adr": {
+          "type": "string",
+          "pattern": "^ADR-[0-9]{3,}$"
+        },
+        "owner": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "decided_by",
+              "decided_at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "const": "approved"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "owner"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

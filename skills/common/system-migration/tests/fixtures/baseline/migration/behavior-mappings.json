@@ -1,6 +1,6 @@
 {
-  "schema_version": 3,
-  "generated_at": "2026-12-05T10:00:00Z",
+  "schema_version": 4,
+  "generated_at": "2026-12-09T10:00:00Z",
   "generated_by": "define-behavioral-contracts",
   "mappings": [
     {
@@ -19,7 +19,15 @@
       "contracts": [
         "BCT-001"
       ],
-      "rationale": "Same use case behind a REST resource"
+      "rationale": "Same use case behind a REST resource",
+      "disposition": "preserve",
+      "legacy_seams": [
+        "POST /order/create.do (Struts action order.CreateAction)"
+      ],
+      "upstream": [
+        "FR-001",
+        "AGG-001"
+      ]
     },
     {
       "id": "MAP-002",
@@ -40,7 +48,11 @@
       "deviations": [
         "DEV-001"
       ],
-      "rationale": "Finance wants half-up rounding"
+      "rationale": "Finance wants half-up rounding",
+      "disposition": "improve",
+      "legacy_seams": [
+        "orders.total, written by OrderService.total()"
+      ]
     },
     {
       "id": "MAP-003",
@@ -63,7 +75,16 @@
       "contracts": [
         "BCT-003"
       ],
-      "rationale": "Stock belongs to the inventory service"
+      "rationale": "Stock belongs to the inventory service",
+      "disposition": "unknown",
+      "legacy_seams": [
+        "POST /order/cancel.do",
+        "trigger trg_order_audit"
+      ],
+      "open_question": "OQ-006",
+      "upstream": [
+        "STM-001"
+      ]
     },
     {
       "id": "MAP-004",
@@ -76,7 +97,8 @@
       "deviations": [
         "DEV-002"
       ],
-      "rationale": "No customer has used fax since 2019"
+      "rationale": "No customer has used fax since 2019",
+      "disposition": "retire"
     },
     {
       "id": "MAP-005",
@@ -113,7 +135,77 @@
       "contracts": [
         "BCT-004"
       ],
-      "rationale": "One transaction places the order and takes the payment"
+      "rationale": "One transaction places the order and takes the payment",
+      "disposition": "preserve",
+      "legacy_seams": [
+        "OrderService.place() — one JDBC transaction"
+      ]
     }
-  ]
+  ],
+  "target_inventory": {
+    "sources": [
+      "reports/03_design/api-design-overview.md",
+      "reports/03_design/aggregate-design.md",
+      "reports/03_design/domain-event-catalog.md"
+    ],
+    "items": [
+      {
+        "service": "order",
+        "kind": "api",
+        "ref": "POST /orders",
+        "found_in": "reports/03_design/api-design-overview.md",
+        "upstream": [
+          "FR-001"
+        ]
+      },
+      {
+        "service": "order",
+        "kind": "api",
+        "ref": "POST /orders/{id}/cancel",
+        "found_in": "reports/03_design/api-design-overview.md"
+      },
+      {
+        "service": "order",
+        "kind": "api",
+        "ref": "GET /orders/{id}",
+        "found_in": "reports/03_design/api-design-overview.md"
+      },
+      {
+        "service": "order",
+        "kind": "data",
+        "ref": "orders.total",
+        "found_in": "reports/03_design/aggregate-design.md",
+        "upstream": [
+          "AGG-001"
+        ]
+      },
+      {
+        "service": "order",
+        "kind": "internal",
+        "ref": "PlaceOrderUseCase",
+        "found_in": "reports/03_design/aggregate-design.md",
+        "upstream": [
+          "AGG-001"
+        ]
+      },
+      {
+        "service": "order",
+        "kind": "event",
+        "ref": "OrderPlaced",
+        "found_in": "reports/03_design/domain-event-catalog.md"
+      },
+      {
+        "service": "inventory",
+        "kind": "event",
+        "ref": "OrderCancelled",
+        "found_in": "reports/03_design/domain-event-catalog.md"
+      },
+      {
+        "service": "inventory",
+        "kind": "job",
+        "ref": "StockReconciliation",
+        "found_in": "reports/03_design/api-design-overview.md"
+      }
+    ]
+  }
 }

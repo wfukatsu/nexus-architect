@@ -1,0 +1,36 @@
+{
+  "case": "BSL-001",
+  "clock": "2026-12-08T09:00:00Z",
+  "id_seed": "1000",
+  "requests": [
+    "POST /order/cancel.do orderId=9001"
+  ],
+  "response": {
+    "status": 200,
+    "headers": {
+      "X-Request-Id": "req-7f3a"
+    },
+    "body": {
+      "orderId": 9001,
+      "status": "X"
+    }
+  },
+  "errors": [],
+  "database": {
+    "orders": [
+      {
+        "order_id": 9001,
+        "status": "X",
+        "total": "10.00"
+      }
+    ],
+    "items": [
+      {
+        "item_id": "A-1",
+        "stock": 5003
+      }
+    ]
+  },
+  "transaction": "committed",
+  "side_effects": []
+}

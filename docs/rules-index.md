@@ -40,7 +40,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | TDD workflow | rules/tdd-workflow.md | Writing merge-bound code or generating a domain layer |
 | SQL migration | rules/sql-migration.md | `design-` / `implement-` / `verify-sql-migration` — one route per statement, evidence, verification states |
 | Database investigation | rules/database-investigation.md | Design-document and live catalog investigation |
-| System migration artifacts | rules/system-migration.md | Reading or writing anything under `reports/10_migration/` — the seven artifacts, the `BHV-` / `BCT-` / `MAP-` / `EVD-` / `DEV-` / `BSL-` IDs, observed versus approved, evidence, the discovery denominator, the baseline, schema versions, production authorization |
+| System migration artifacts | rules/system-migration.md | Reading or writing anything under `reports/10_migration/` — the seven artifacts, the `BHV-` / `BCT-` / `MAP-` / `EVD-` / `DEV-` / `BSL-` IDs, observed versus approved, evidence, the discovery denominator, the baseline, contracts and mappings, schema versions, production authorization |
 | ScalarDB exception handling | rules/scalardb-exception-handling.md | Exception handling, retry logic |
 | ScalarDB CRUD patterns | rules/scalardb-crud-patterns.md | CRUD API operations |
 | ScalarDB JDBC patterns | rules/scalardb-jdbc-patterns.md | JDBC/SQL operations |

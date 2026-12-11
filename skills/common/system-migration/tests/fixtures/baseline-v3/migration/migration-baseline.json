@@ -1,0 +1,294 @@
+{
+  "schema_version": 3,
+  "generated_at": "2026-12-08T11:00:00Z",
+  "generated_by": "capture-baseline",
+  "legacy": {
+    "runnable": true,
+    "version": "order-desk 4.12.3",
+    "build_sha256": "865f8d1d9ce8f75ab50504cc9d57cb6d78033e6fcff526c0d21f81ef6dabf70e",
+    "start_command": "docker compose -f capture/compose.yaml up order-desk"
+  },
+  "environment": {
+    "kind": "offline",
+    "isolation": "container",
+    "reset": {
+      "method": "recreate",
+      "verified": true
+    },
+    "clock": {
+      "controlled": true,
+      "method": "libfaketime pins the application clock to 2026-12-08T09:00:00Z"
+    },
+    "ids": {
+      "controlled": true,
+      "method": "the order sequence is restarted at 1000 before every run"
+    },
+    "database": {
+      "engine": "PostgreSQL",
+      "version": "16.4",
+      "substitute": true,
+      "substitute_for": "Oracle 19c",
+      "limitations": [
+        "The two PL/SQL triggers were ported to PL/pgSQL by hand; their behavior is the port's, not Oracle's",
+        "Oracle error codes (ORA-20001) do not exist; a raised error carries a PostgreSQL SQLSTATE",
+        "NUMBER arithmetic is emulated with numeric; rounding inside the database was not compared"
+      ]
+    },
+    "fidelity": "substitute",
+    "fidelity_notes": [
+      "One application node instead of two; no load balancer in front",
+      "The payment gateway and the fax modem are stubs that record what they receive"
+    ]
+  },
+  "masks": [
+    {
+      "id": "MSK-001",
+      "path": "response.headers.X-Request-Id",
+      "kind": "session",
+      "reason": "The servlet container generates a request id per request; it is outside the id seed",
+      "status": "approved",
+      "proposed_by": "capture-baseline",
+      "decided_by": "Order desk lead",
+      "decided_at": "2026-12-08T10:40:00Z"
+    },
+    {
+      "id": "MSK-002",
+      "path": "database.order_audit[0].changed_at",
+      "kind": "timestamp",
+      "reason": "The audit trigger stamps the database server's own time, which the application clock does not control",
+      "status": "proposed",
+      "proposed_by": "capture-baseline"
+    },
+    {
+      "id": "MSK-003",
+      "path": "database.orders[0].total",
+      "kind": "other",
+      "reason": "Proposed while an earlier run differed by a cent",
+      "status": "rejected",
+      "proposed_by": "capture-baseline",
+      "decided_by": "Finance controller",
+      "decided_at": "2026-12-08T10:45:00Z"
+    }
+  ],
+  "runs": [
+    {
+      "id": "run-1",
+      "started_at": "2026-12-08T10:10:00Z",
+      "completed_at": "2026-12-08T10:15:00Z",
+      "reset_before": true,
+      "clock": "2026-12-08T09:00:00Z",
+      "id_seed": "1000"
+    },
+    {
+      "id": "run-2",
+      "started_at": "2026-12-08T10:16:00Z",
+      "completed_at": "2026-12-08T10:21:00Z",
+      "reset_before": true,
+      "clock": "2026-12-08T09:00:00Z",
+      "id_seed": "1000"
+    }
+  ],
+  "cases": [
+    {
+      "id": "BSL-001",
+      "behavior": "BHV-003",
+      "scenario": "Cancelling a placed order",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "reports/10_migration/baseline/fixtures/stocked-item-and-open-customer.sql",
+        "sha256": "bc33448b83d0bc38a5c6397b8dc5fc65e2d26e07f3aca616f9e5a53824e59e91",
+        "sanitized": true
+      },
+      "requests": [
+        "POST /order/cancel.do orderId=9001"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "captured",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-008"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-009"
+        }
+      ],
+      "differences": [
+        {
+          "path": "response.headers.X-Request-Id",
+          "mask": "MSK-001"
+        }
+      ],
+      "observed_summary": [
+        "the order's status becomes X",
+        "stock of A-1 goes up by 3",
+        "the transaction commits"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-002",
+      "behavior": "BHV-008",
+      "scenario": "An order for a customer on hold",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "reports/10_migration/baseline/fixtures/customer-on-credit-hold.sql",
+        "sha256": "50b3fdee2668129323eea287911756b89e7c3c4a4b7144f911efb68906a72428",
+        "sanitized": true
+      },
+      "requests": [
+        "POST /order/create.do customerId=C-200 itemId=A-1 qty=1"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "captured",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "captured"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-010"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-011"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "the request fails with status 500 and CreditHoldException",
+        "an order row in status N with total 0.00 is left behind",
+        "no line is stored and stock is unchanged"
+      ],
+      "expectation_check": {
+        "result": "contradicted",
+        "open_question": "OQ-005",
+        "note": "Discovery inferred that nothing is stored; the order header is inserted before the credit check and is not rolled back"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-003",
+      "behavior": "BHV-007",
+      "scenario": "Exactly 1000 units",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "reports/10_migration/baseline/fixtures/stocked-item-and-open-customer.sql",
+        "sha256": "bc33448b83d0bc38a5c6397b8dc5fc65e2d26e07f3aca616f9e5a53824e59e91",
+        "sanitized": true
+      },
+      "requests": [
+        "POST /order/create.do customerId=C-100 itemId=A-1 qty=1000"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "captured",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "captured"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-012"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-013"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "the stored total is 3168.25, 5% below 3335.00",
+        "stock of A-1 goes down by 1000",
+        "the transaction commits"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-004",
+      "behavior": "BHV-010",
+      "scenario": "Ordering more than is in stock",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "reports/10_migration/baseline/fixtures/two-units-in-stock.sql",
+        "sha256": "9cca9242e9b2f07282fd56b5f14592dc601d8b492085a86ddc2b63174a63289d",
+        "sanitized": true
+      },
+      "requests": [
+        "POST /order/create.do customerId=C-100 itemId=A-1 qty=3"
+      ],
+      "aspects": {
+        "response": "not_captured",
+        "errors": "not_captured",
+        "database_changes": "not_captured",
+        "transaction_outcome": "not_captured",
+        "side_effects": "not_captured"
+      },
+      "not_captured_reason": "The case was not run",
+      "status": "blocked",
+      "blocked_reason": "The refusal is raised by an Oracle trigger as ORA-20001; on the PostgreSQL substitute the outcome would be the hand-written port's, so nothing was recorded as legacy behavior",
+      "runs": [],
+      "differences": [],
+      "affected_by_substitute": true,
+      "substitute_note": "Needs an Oracle 19c instance; the substitute cannot raise ORA-20001"
+    },
+    {
+      "id": "BSL-005",
+      "behavior": "BHV-009",
+      "scenario": "Cancelling writes an audit row",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "reports/10_migration/baseline/fixtures/stocked-item-and-open-customer.sql",
+        "sha256": "bc33448b83d0bc38a5c6397b8dc5fc65e2d26e07f3aca616f9e5a53824e59e91",
+        "sanitized": true
+      },
+      "requests": [
+        "POST /order/cancel.do orderId=9001"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "captured",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "unstable",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-014"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-015"
+        }
+      ],
+      "differences": [
+        {
+          "path": "database.order_audit[0].changed_at",
+          "mask": "MSK-002"
+        }
+      ],
+      "affected_by_substitute": true,
+      "substitute_note": "The audit row is written by the ported trigger, not by Oracle's"
+    }
+  ]
+}

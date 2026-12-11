@@ -16,8 +16,8 @@ writes beside them is a view, and where the two disagree the JSON is right.
 |---|---|---|
 | `migration-manifest.json` | which of the others the project carries, and whether anything may touch production (§7) | — |
 | `behavior-catalog.json` | what the legacy system does, one entry per behavior; the inventory they are counted against and the scope that was read (§9) | `BHV-` |
-| `behavioral-contracts.json` | what the target system has to do, stated so it can be run against both systems | `BCT-` |
-| `behavior-mappings.json` | where each legacy behavior lands in the target, many-to-many | `MAP-` |
+| `behavioral-contracts.json` | what the target system has to do, stated so it can be run against both systems, with the revision and fingerprint of each statement (§11) | `BCT-` |
+| `behavior-mappings.json` | where each legacy behavior lands in the target, many-to-many, what is to become of it, and the target functions the mappings are counted against (§11) | `MAP-` |
 | `evidence-index.json` | every file the other artifacts cite as evidence | `EVD-` |
 | `approved-deviations.json` | every place the target is allowed to differ from the legacy system, and who decided | `DEV-` |
 | `migration-baseline.json` | what the legacy system did when it was run, case by case, and the environment it ran in (§10); from schema version 3 | `BSL-` |
@@ -116,7 +116,11 @@ highest is current.
   inventory, an unknown-scope entry saying so, `risk.level: unrated` and `provenance.origin: unrecorded`,
   and the gap measurement reports it as having no known denominator. Version 3 added the migration
   baseline as a seventh artifact and changed none of the six; an older project has no baseline, and
-  none is made up for it.
+  none is made up for it. Version 4 added contract revisions and fingerprints, mapping dispositions,
+  the target inventory and a deviation's owner. A version 3 contract arrives at revision 1 with its
+  verification taken to apply to it as written; a disposition is read off the relation and the
+  deviations the mapping already cited; the target inventory arrives empty with a note; and an
+  approved deviation's owner is whoever decided it — the only person version 3 recorded.
 
 ## 7. Production
 
@@ -227,4 +231,49 @@ added to `conflicts` with an Open Question — which of the two is wanted is a p
 ```bash
 python3 tools/lib/migration_baseline.py status  <project_dir> [out=<path under the project>]
 python3 tools/lib/migration_baseline.py promote <project_dir>
+```
+
+## 11. Contracts and mappings: what the target has to do
+
+`/architect:define-behavioral-contracts` writes the contracts, the mappings and the proposed
+deviations. `tools/lib/behavior_contracts.py` measures them and keeps verification tied to content.
+
+- **A contract is technology-neutral and carries its own identity.** `clauses`, `side_effects` and
+  `comparison` say what must hold without naming a framework, table or endpoint of either system.
+  `fingerprint` is the hash of what the contract requires — behaviors, basis, clauses, side effects,
+  comparison — and `revision` counts its changes. Title, status and approval are outside the
+  fingerprint: approving a contract does not change what it requires.
+- **A verification belongs to one content.** A verification other than `unverified` records the
+  `contract_fingerprint` it ran against. A contract whose fingerprint no longer matches its content,
+  or whose verification names another fingerprint, fails validation. `revise` raises the revision,
+  sets the fingerprint and moves the earlier result into `verification.invalidated`; the status
+  returns to `unverified` and the earlier evidence is no longer cited as proof.
+- **A mapping has a shape and a decision.** `relation` is the shape — `preserved`, `changed`,
+  `split`, `merged`, `retired`, `new`. `disposition` is the decision — `preserve`, `improve`,
+  `retire`, `unknown` — required on every mapping that moves a legacy behavior. `improve` and
+  `retire` cite a deviation; `unknown` cites an Open Question; a `new` mapping has no disposition
+  and cites, in `upstream`, what asks for the function.
+- **A known defect stays observed and is not accepted by default.** `observation` is never changed
+  by a review. A behavior reviewed as `defect` cannot be mapped `preserve`, and a contract cannot be
+  `approved` on the basis `observed_legacy` while it covers one. Keeping such a behavior is a
+  person's decision, made by reviewing it as `approved`.
+- **A change has an owner.** An `approved` deviation names its `owner`, who decided it, when, and
+  the reason. A `proposed` deviation is recorded and allows nothing yet.
+- **Both ends are counted.** `target_inventory` lists the target functions the design names, each
+  with the file that names it; a mapping's target has to be one of them, and an empty inventory
+  says why. Contracts, mappings and inventory items cite the requirement and design nodes they
+  correspond to in `upstream` (`FR-`, `RULE-`, `EX-`, `AGG-`, `STM-`), which have to exist in
+  `work/traceability.json`.
+
+`links` lists, by id: behaviors no mapping moves and behaviors no contract covers; target functions
+no mapping reaches and new ones with what asks for them; behaviors per disposition and the undecided
+ones with their questions; the behaviors landing in each service, those split across services and
+the mappings that merge several; changes approved and waiting; each known defect with its
+disposition and whether an approved deviation covers it; and contracts by status, unverified,
+invalidated, and by the kind of node they restate. `mapping_is_complete` is false while either end
+has an orphan, a disposition is unknown, or the inventory is empty.
+
+```bash
+python3 tools/lib/behavior_contracts.py links  <project_dir> [out=<path under the project>]
+python3 tools/lib/behavior_contracts.py revise <project_dir>
 ```

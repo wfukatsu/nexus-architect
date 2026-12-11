@@ -1,0 +1,29 @@
+{
+  "case": "BSL-005",
+  "clock": "2026-12-08T09:00:00Z",
+  "id_seed": "1000",
+  "requests": [
+    "POST /order/cancel.do orderId=9001"
+  ],
+  "response": {
+    "status": 200,
+    "headers": {},
+    "body": {
+      "orderId": 9001,
+      "status": "X"
+    }
+  },
+  "errors": [],
+  "database": {
+    "order_audit": [
+      {
+        "order_id": 9001,
+        "old_status": "N",
+        "new_status": "X",
+        "changed_at": "2026-12-08T10:19:52Z"
+      }
+    ]
+  },
+  "transaction": "committed",
+  "side_effects": []
+}

@@ -640,7 +640,8 @@ def check_traceability():
                                "title": "Placing an order stores it and returns its number",
                                "skill": "discover-behaviors",
                                "source_file": "reports/10_migration/behavior-catalog.json", "upstream": ["UIF-001"]})
-    check("a contract derives from its behaviors", by_id["BCT-001"]["upstream"] == ["BHV-001"])
+    check("a contract derives from its behaviors and the requirements and design it restates",
+          by_id["BCT-001"]["upstream"] == ["BHV-001", "FR-001", "AGG-001"])
     check("a mapping derives from its behaviors, contracts and declared upstream",
           by_id["MAP-006"]["upstream"] == ["BHV-001", "BHV-005", "BCT-004"]
           and by_id["MAP-005"]["upstream"] == ["FR-001"])
@@ -685,14 +686,18 @@ def check_traceability():
     check("an upstream that resolves nowhere is refused when the graph is created",
           any("upstream UIF-001 is not a node" in e for e in errors)
           and not os.path.exists(os.path.join(project, M.TRACEABILITY_PATH)), errors)
-    for name, target in (("behavior_catalog", "BHV-001"), ("behavior_mappings", "MAP-005")):
+    # Without a graph nothing upstream can resolve: drop the links, and the one mapping that is only a link.
+    for name, key in (("behavior_catalog", "behaviors"), ("behavioral_contracts", "contracts"),
+                      ("behavior_mappings", "mappings")):
         document = read(project, name)
-        entry(document, target).pop("upstream")
+        document[key] = [item for item in document[key] if item["id"] != "MAP-005"]
+        for item in document[key] + document.get("target_inventory", {}).get("items", []):
+            item.pop("upstream", None)
         write(project, name, document)
     (added, _), errors = M.upsert_traceability(project)
     created = json.loads(snapshot(os.path.join(project, M.TRACEABILITY_PATH)))
     check("with no graph yet, one is created in the shared shape", not errors and created["schema_version"] == 1
-          and len(created["nodes"]) == NODES, errors)
+          and len(created["nodes"]) == NODES - 1, errors)
 
     project = stage()
     with open(os.path.join(project, M.TRACEABILITY_PATH), "w") as handle:
