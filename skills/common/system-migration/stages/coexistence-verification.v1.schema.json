@@ -1,0 +1,467 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wfukatsu/nexus-architect/skills/common/system-migration/stages/coexistence-verification.v1.schema.json",
+  "title": "Coexistence and mixed-version verification",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "invariants",
+    "scenarios",
+    "not_applicable",
+    "runs"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "invariants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "statement",
+          "scope",
+          "check"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^INV-[0-9]{3,}$"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "enum": [
+              "always",
+              "settles",
+              "final"
+            ]
+          },
+          "settle_seconds": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "behaviors": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^BHV-[0-9]{3,}$"
+            }
+          },
+          "check": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "conserved",
+                  "bounded",
+                  "unique",
+                  "references",
+                  "no_stale_read",
+                  "effect_count"
+                ]
+              },
+              "terms": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "store",
+                    "field"
+                  ],
+                  "properties": {
+                    "store": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "field": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "group": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "where": {
+                      "type": "object"
+                    }
+                  }
+                },
+                "minItems": 1
+              },
+              "store": {
+                "type": "string",
+                "minLength": 1
+              },
+              "field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              },
+              "where": {
+                "type": "object"
+              },
+              "min": {
+                "type": [
+                  "integer",
+                  "string"
+                ]
+              },
+              "max": {
+                "type": [
+                  "integer",
+                  "string"
+                ]
+              },
+              "target_store": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target_field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "effect": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "conserved"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "terms"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "bounded"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "store",
+                    "field"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "unique"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "store",
+                    "fields"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "references"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "store",
+                    "field",
+                    "target_store",
+                    "target_field"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "effect_count"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "effect",
+                    "min",
+                    "max"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "if": {
+          "required": [
+            "scope"
+          ],
+          "properties": {
+            "scope": {
+              "const": "settles"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "settle_seconds"
+          ]
+        }
+      },
+      "minItems": 1
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "wave",
+          "category",
+          "kind",
+          "title",
+          "flow",
+          "invariants"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^CXS-[0-9]{3,}$"
+          },
+          "wave": {
+            "type": "string",
+            "pattern": "^WAV-[0-9]{3,}$"
+          },
+          "category": {
+            "enum": [
+              "old_to_new",
+              "new_to_old",
+              "in_flight_at_cutover",
+              "duplicate_event",
+              "reordered_event",
+              "stale_read",
+              "dependency_outage",
+              "retry",
+              "concurrent_update",
+              "permission",
+              "failure_recovery",
+              "job"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "positive",
+              "negative"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "flow": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "invariants": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^INV-[0-9]{3,}$"
+            }
+          },
+          "faults": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "expected_calls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to",
+                "operation",
+                "result"
+              ],
+              "properties": {
+                "from": {
+                  "enum": [
+                    "legacy",
+                    "target",
+                    "client"
+                  ]
+                },
+                "to": {
+                  "enum": [
+                    "legacy",
+                    "target"
+                  ]
+                },
+                "operation": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "result": {
+                  "enum": [
+                    "ok",
+                    "rejected",
+                    "failed"
+                  ]
+                }
+              }
+            }
+          },
+          "test": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "not_applicable": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "wave",
+          "category",
+          "because",
+          "decided_by"
+        ],
+        "properties": {
+          "wave": {
+            "type": "string",
+            "pattern": "^WAV-[0-9]{3,}$"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "because": {
+            "type": "string",
+            "minLength": 1
+          },
+          "decided_by": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "scenario",
+          "environment",
+          "at",
+          "evidence",
+          "verdict"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^CXR-[0-9]{3,}$"
+          },
+          "scenario": {
+            "type": "string",
+            "pattern": "^CXS-[0-9]{3,}$"
+          },
+          "environment": {
+            "enum": [
+              "offline",
+              "test",
+              "staging"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string",
+            "pattern": "^EVD-[0-9]{3,}$"
+          },
+          "verdict": {
+            "enum": [
+              "passed",
+              "failed",
+              "inconclusive"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

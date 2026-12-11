@@ -80,6 +80,7 @@
         "./skills/design-migration-bridge",
         "./skills/design-data-migration",
         "./skills/design-cutover",
+        "./skills/verify-coexistence",
         "./skills/generate-acceptance-tests",
         "./skills/generate-scalardb-code",
         "./skills/generate-api-code",
