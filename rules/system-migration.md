@@ -488,3 +488,38 @@ is not listed in the manifest, and is validated with the rest when its file exis
 python3 tools/lib/migration_waves.py check <project_dir>
 python3 tools/lib/migration_waves.py plan  <project_dir>
 ```
+
+## 17. Data migration and reconciliation
+
+`/architect:design-data-migration` maintains `data-migration.json` (a stage artifact, §16);
+`tools/lib/migration_reconcile.py` holds its rules, an applier and the reconciliation. Id: `DME-`.
+
+- **Approach.** Captured changes have an ordering, an idempotency key and a lag limit. An
+  inconsistent snapshot says what can differ and is not used without change capture.
+- **Entities.** Key columns are mapped fields; no field is mapped twice, or mapped and dropped; a
+  dropped field has a reason; a decimal states its scale; a translation table lists a source value
+  once. A transformation that loses information needs an approved deviation. Deletes are captured
+  (`tombstone`, `soft_delete_flag`) or the entity states `no_deletes` with the reason;
+  `not_captured` is a violation wherever changes are captured. Every entity has an aggregate.
+- **Drift** is `stop` or `quarantine`. There is no option to ignore a change.
+- **Applying.** A change is applied once however often it arrives. A change older than the row's
+  last applied position is stale and does not overwrite it. A delete leaves a tombstone. A value
+  that cannot be transformed exactly — a JSON float, a fraction for an integer, more places than
+  the scale, an unlisted code — is refused. A hole below the highest version seen for a row is an
+  open gap until the change arrives.
+- **Reconciling.** Verdicts are `matched`, `mismatch` and `inconclusive`. A source export and a
+  target store are compared only at the same watermark and within the lag limit; otherwise the
+  result is `inconclusive` and nothing is compared. Findings: `missing_in_target`,
+  `unexpected_in_target`, `different`, `duplicate_in_target`, `duplicate_in_source`,
+  `aggregate_differs`, `quarantined_change`, `missing_change`, `untransformable_source_row`.
+  Counts and sums are taken over every source row.
+- **Evidence.** A reconciliation is indexed as `test_run` evidence for both systems with outcome
+  `passed`, `failed` or `inconclusive`.
+- The applier and the reconciliation run on files, to exercise a design. They are not the
+  production pipeline, and sample files hold no production data.
+
+```bash
+python3 tools/lib/migration_reconcile.py check     <project_dir>
+python3 tools/lib/migration_reconcile.py apply     <project_dir> stream=<json> state=<json>
+python3 tools/lib/migration_reconcile.py reconcile <project_dir> source=<json> target=<json> [out=<json>] [lag=<seconds>]
+```

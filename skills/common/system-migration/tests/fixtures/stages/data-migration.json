@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-12T14:00:00Z",
+  "generated_by": "design-data-migration",
+  "approach": {
+    "snapshot": {
+      "method": "consistent_export",
+      "watermark": "The highest change-log sequence number included in the export",
+      "consistent": true
+    },
+    "changes": {
+      "method": "trigger_capture",
+      "ordering": "per_key",
+      "source_position": "change_log.seq",
+      "idempotency_key": [
+        "change_log.seq"
+      ],
+      "lag_limit_seconds": "60",
+      "restart": "Replay the log from any earlier sequence number; applied changes are recognized by their id"
+    }
+  },
+  "entities": [
+    {
+      "id": "DME-001",
+      "name": "order",
+      "state_group": "STG-001",
+      "source": {
+        "store": "ord",
+        "key": [
+          "ord_no"
+        ]
+      },
+      "target": {
+        "store": "purchase_order",
+        "key": [
+          "id"
+        ]
+      },
+      "identity": {
+        "kind": "mapped",
+        "prefix": "ORD-",
+        "note": "The order service issues its own numbers; the mapping is kept for the life of the migration"
+      },
+      "fields": [
+        {
+          "canonical": "order_ref",
+          "source": "ord_no",
+          "target": "id",
+          "transform": "copy",
+          "lossless": true
+        },
+        {
+          "canonical": "customer",
+          "source": "cust_no",
+          "target": "customer_id",
+          "transform": "copy",
+          "lossless": true
+        },
+        {
+          "canonical": "item",
+          "source": "item_cd",
+          "target": "sku",
+          "transform": "copy",
+          "lossless": true
+        },
+        {
+          "canonical": "quantity",
+          "source": "qty",
+          "target": "quantity",
+          "transform": "integer",
+          "lossless": true
+        },
+        {
+          "canonical": "total",
+          "source": "amt",
+          "target": "total",
+          "transform": "cents_to_decimal",
+          "lossless": true,
+          "scale": 2
+        },
+        {
+          "canonical": "placed_day",
+          "source": "ord_day",
+          "target": "business_day",
+          "transform": "integer",
+          "lossless": true
+        },
+        {
+          "canonical": "status",
+          "source": "stat",
+          "target": "state",
+          "transform": "map",
+          "lossless": true,
+          "map": [
+            {
+              "source": "N",
+              "target": "AWAITING_PAYMENT"
+            },
+            {
+              "source": "P",
+              "target": "PAID"
+            },
+            {
+              "source": "X",
+              "target": "CANCELLED"
+            },
+            {
+              "source": "E",
+              "target": "EXPIRED"
+            }
+          ]
+        }
+      ],
+      "dropped": [],
+      "deletes": "tombstone",
+      "aggregates": [
+        {
+          "name": "orders",
+          "kind": "count"
+        },
+        {
+          "name": "order_total",
+          "kind": "sum",
+          "field": "total"
+        }
+      ]
+    },
+    {
+      "id": "DME-002",
+      "name": "payment",
+      "state_group": "STG-003",
+      "source": {
+        "store": "pay",
+        "key": [
+          "pay_no"
+        ]
+      },
+      "target": {
+        "store": "payment",
+        "key": [
+          "seq"
+        ]
+      },
+      "identity": {
+        "kind": "preserved"
+      },
+      "fields": [
+        {
+          "canonical": "payment_no",
+          "source": "pay_no",
+          "target": "seq",
+          "transform": "integer",
+          "lossless": true
+        },
+        {
+          "canonical": "order_no",
+          "source": "ord_no",
+          "target": "legacy_order_no",
+          "transform": "integer",
+          "lossless": true
+        },
+        {
+          "canonical": "amount",
+          "source": "amt",
+          "target": "amount",
+          "transform": "cents_to_decimal",
+          "lossless": true,
+          "scale": 2
+        },
+        {
+          "canonical": "status",
+          "source": "stat",
+          "target": "state",
+          "transform": "map",
+          "lossless": true,
+          "map": [
+            {
+              "source": "C",
+              "target": "CAPTURED"
+            },
+            {
+              "source": "R",
+              "target": "REFUNDED"
+            }
+          ]
+        }
+      ],
+      "dropped": [],
+      "deletes": "no_deletes",
+      "deletes_note": "A payment is refunded, never deleted",
+      "aggregates": [
+        {
+          "name": "payments",
+          "kind": "count"
+        },
+        {
+          "name": "captured_amount",
+          "kind": "sum",
+          "field": "amount"
+        }
+      ]
+    },
+    {
+      "id": "DME-003",
+      "name": "stock",
+      "state_group": "STG-002",
+      "source": {
+        "store": "item",
+        "key": [
+          "item_cd"
+        ]
+      },
+      "target": {
+        "store": "stock_level",
+        "key": [
+          "sku"
+        ]
+      },
+      "identity": {
+        "kind": "preserved"
+      },
+      "fields": [
+        {
+          "canonical": "item",
+          "source": "item_cd",
+          "target": "sku",
+          "transform": "copy",
+          "lossless": true
+        },
+        {
+          "canonical": "unit_price",
+          "source": "price",
+          "target": "price",
+          "transform": "decimal",
+          "lossless": true,
+          "scale": 2
+        },
+        {
+          "canonical": "on_hand",
+          "source": "qty",
+          "target": "available",
+          "transform": "integer",
+          "lossless": true
+        }
+      ],
+      "dropped": [
+        {
+          "source": "last_count_by",
+          "reason": "The stock clerk's initials; the inventory service keeps its own audit"
+        }
+      ],
+      "deletes": "tombstone",
+      "aggregates": [
+        {
+          "name": "items",
+          "kind": "count"
+        },
+        {
+          "name": "units_on_hand",
+          "kind": "sum",
+          "field": "on_hand"
+        }
+      ]
+    }
+  ],
+  "schema_drift": {
+    "detection": "Every change is checked against the mapped and dropped fields before it is applied",
+    "on_unknown_field": "quarantine"
+  },
+  "reconciliation": {
+    "levels": [
+      "record",
+      "aggregate"
+    ],
+    "same_point": "The source export and the target store are compared only when the export's sequence number equals the last watermark the target applied",
+    "on_mismatch": "block"
+  },
+  "reuses": [
+    {
+      "skill": "migrate-database",
+      "for": "The schema of the three target databases"
+    },
+    {
+      "skill": "verify-sql-migration",
+      "for": "Statement-level equivalence of the finance report's queries over the new schema"
+    }
+  ]
+}
