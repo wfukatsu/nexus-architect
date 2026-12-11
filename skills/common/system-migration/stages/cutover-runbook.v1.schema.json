@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wfukatsu/nexus-architect/skills/common/system-migration/stages/cutover-runbook.v1.schema.json",
+  "title": "Cutover runbooks and their rehearsals",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "runbooks"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "runbooks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/runbook"
+      },
+      "minItems": 1
+    }
+  },
+  "$defs": {
+    "runbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "wave",
+        "status",
+        "objectives",
+        "steps",
+        "rollback",
+        "integrations",
+        "rehearsals"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^CUT-[0-9]{3,}$"
+        },
+        "wave": {
+          "type": "string",
+          "pattern": "^WAV-[0-9]{3,}$"
+        },
+        "status": {
+          "enum": [
+            "draft",
+            "approved"
+          ]
+        },
+        "approved_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "approved_at": {
+          "type": "string",
+          "minLength": 1
+        },
+        "objectives": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rpo_seconds",
+            "rto_seconds"
+          ],
+          "properties": {
+            "rpo_seconds": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "rto_seconds": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "phase",
+              "action",
+              "owner",
+              "execution",
+              "verification",
+              "abort"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^S[0-9]{2,}$"
+              },
+              "phase": {
+                "enum": [
+                  "prepare",
+                  "quiesce",
+                  "drain",
+                  "reconcile",
+                  "fence",
+                  "transfer",
+                  "route",
+                  "observe"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "minLength": 1
+              },
+              "owner": {
+                "type": "string",
+                "minLength": 1
+              },
+              "execution": {
+                "enum": [
+                  "manual",
+                  "scripted"
+                ]
+              },
+              "released_by": {
+                "type": "string",
+                "minLength": 1
+              },
+              "verification": {
+                "type": "string",
+                "minLength": 1
+              },
+              "abort": {
+                "type": "string",
+                "minLength": 1
+              },
+              "timeout_seconds": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            }
+          },
+          "minItems": 7
+        },
+        "point_of_no_return": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "after_step",
+            "because"
+          ],
+          "properties": {
+            "after_step": {
+              "type": "string",
+              "minLength": 1
+            },
+            "because": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "rollback": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "before_target_writes",
+            "after_target_writes"
+          ],
+          "properties": {
+            "before_target_writes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "after_target_writes": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "path"
+              ],
+              "properties": {
+                "path": {
+                  "enum": [
+                    "reverse_sync",
+                    "replay",
+                    "none"
+                  ]
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "validated_by": {
+                  "type": "string",
+                  "pattern": "^REH-[0-9]{3,}$"
+                },
+                "roll_forward": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "data_loss": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "if": {
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "const": "none"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "roll_forward"
+                ]
+              },
+              "else": {
+                "required": [
+                  "steps",
+                  "validated_by",
+                  "data_loss"
+                ]
+              }
+            }
+          }
+        },
+        "integrations": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "disaster_recovery",
+            "security"
+          ],
+          "properties": {
+            "disaster_recovery": {
+              "type": "string",
+              "minLength": 1
+            },
+            "security": {
+              "type": "string",
+              "minLength": 1
+            },
+            "observability": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "rehearsals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "scenario",
+              "environment",
+              "at",
+              "evidence",
+              "verdict"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^REH-[0-9]{3,}$"
+              },
+              "scenario": {
+                "type": "string",
+                "minLength": 1
+              },
+              "environment": {
+                "enum": [
+                  "offline",
+                  "test",
+                  "staging"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence": {
+                "type": "string",
+                "pattern": "^EVD-[0-9]{3,}$"
+              },
+              "verdict": {
+                "enum": [
+                  "passed",
+                  "failed"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "approved"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "approved_by",
+          "approved_at"
+        ]
+      }
+    }
+  }
+}

@@ -523,3 +523,35 @@ python3 tools/lib/migration_reconcile.py check     <project_dir>
 python3 tools/lib/migration_reconcile.py apply     <project_dir> stream=<json> state=<json>
 python3 tools/lib/migration_reconcile.py reconcile <project_dir> source=<json> target=<json> [out=<json>] [lag=<seconds>]
 ```
+
+## 18. Cutover, ownership transfer and rehearsal
+
+`/architect:design-cutover` maintains `cutover-runbook.json` (a stage artifact, §16);
+`tools/lib/migration_cutover.py` holds its rules and checks rehearsal logs. Ids: `CUT-`, `REH-`.
+
+- **A runbook per wave**, `draft` or `approved`. Its steps cover the phases quiesce, drain,
+  reconcile, fence, transfer, route and observe, in that order (`prepare` steps may precede). Every
+  step has an owner, a verification and an abort, and is `manual` or `scripted`; a scripted step
+  names the role that releases it. There is no automatic execution.
+- **Objectives**: `rpo_seconds` and `rto_seconds`.
+- **Rollback.** After the target has taken writes the path is `reverse_sync` or `replay`,
+  validated by a passed rehearsal of `rollback_after_target_writes`, or `none` with a roll-forward
+  and a `point_of_no_return`. A wave that §16 marks irreversible has a point of no return.
+- **A rehearsal** runs in `offline`, `test` or `staging`, never production. Its log is checked
+  for: a write accepted from a side that does not own the partition (between fence and transfer
+  nobody does); an acknowledged write missing from the final store; a write stored twice or
+  accepted by both sides; ownership moved before the stream drained to zero lag, before a
+  reconciliation matched, or while the other side was not fenced — for every move, a rollback
+  included; steps skipped or out of order; a failed step not followed by an abort or recovery; a
+  failure left unrecovered; quiesce-to-route over the RTO. A log also has to be the scenario it
+  claims: `happy_path` has no failure, `failure_during_transfer` has one and its recovery.
+- **The verdict follows from the log.** It is recomputed at validation against the runbook as it
+  now stands; a verdict that differs from the recorded one, or from its evidence record, is a
+  violation.
+- **Approval** names who approved and needs passed rehearsals of `happy_path` and
+  `failure_during_transfer`.
+
+```bash
+python3 tools/lib/migration_cutover.py check    <project_dir>
+python3 tools/lib/migration_cutover.py rehearse <project_dir> runbook=<CUT-id> scenario=<name> log=<json> environment=offline|test|staging
+```
