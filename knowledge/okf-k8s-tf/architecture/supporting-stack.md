@@ -4,9 +4,9 @@ title: 周辺技術スタック概要
 description: 今回の詳細調査外だが対象実装を構成する技術の役割と依存関係。
 tags: [inventory, supporting-stack, kubernetes]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:repository-inspection", at: "2026-08-19T00:00:00+09:00" }
+verified: { by: "process:repository-inspection", at: "2026-12-11T00:00:00+09:00" }
 status: stable
-stale_after: 2026-11-19
+stale_after: 2027-03-11
 sources:
   - { id: infrastructure-repo, resource: "https://gitlab.com/scalar-labs/ai-driven-devops/ai-devops-project-template/aidd-infrastructure", title: aidd-infrastructure }
 ---

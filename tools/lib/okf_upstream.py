@@ -775,12 +775,31 @@ def render_report(state, delta, errors, private, applied=(), private_only=None):
         L.append("")
     L += ["## Not fetched by design", ""]
     L += ["- %s — private; cited by %s" % (u, ", ".join("`%s`" % r for r in rels)) for u, rels in private.items()]
-    if private_only:
-        L += ["", "## Private sources only", "",
-              "Every source of these documents is private, so a passed `stale_after` does not list them",
-              "above. They are re-verified on the repository owner's instruction",
-              "(`/architect:revise-knowledge --doc=<path>`).", ""]
-        L += ["- `%s` — stale_after %s%s" % (rel, stale or "not set",
-                                             " (passed)" if stale and stale < _date(state["checked_at"]) else "")
-              for rel, stale in private_only.items()]
+    L += private_only_section(private_only, _date(state["checked_at"]))
     return "\n".join(L) + "\n"
+
+
+PRIVATE_ONLY_HEADING = "## Private sources only"
+
+
+def private_only_section(private_only, today):
+    """The report's closing section, as lines (empty when there is no such document)."""
+    if not private_only:
+        return []
+    L = ["", PRIVATE_ONLY_HEADING, "",
+         "Every source of these documents is private, so a passed `stale_after` does not list them",
+         "above. They are re-verified on the repository owner's instruction",
+         "(`/architect:revise-knowledge --doc=<path>`).", ""]
+    L += ["- `%s` — stale_after %s%s" % (rel, stale or "not set", " (passed)" if stale and stale < today else "")
+          for rel, stale in private_only.items()]
+    return L
+
+
+def replace_private_only_section(report, private_only, today):
+    """`report` with its closing "Private sources only" section brought up to date.
+
+    The offline recompute rewrites the whole report only when the pending list changes, and a
+    re-verified private-only document changes its date without ever being on that list.
+    """
+    head = report.split("\n" + PRIVATE_ONLY_HEADING + "\n")[0].rstrip("\n")
+    return head + "\n" + "\n".join(private_only_section(private_only, today)) + "\n" if private_only else head + "\n"

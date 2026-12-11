@@ -4,9 +4,9 @@ title: AIDD インフラ全体アーキテクチャ
 description: 宣言の所有者、適用経路、環境差を中心に整理した全体設計。
 tags: [architecture, gitops, terraform, kubernetes, cicd]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:repository-inspection", at: "2026-08-19T00:00:00+09:00" }
+verified: { by: "process:repository-inspection", at: "2026-12-11T00:00:00+09:00" }
 status: stable
-stale_after: 2026-11-19
+stale_after: 2027-03-11
 sources:
   - { id: infrastructure-repo, resource: "https://gitlab.com/scalar-labs/ai-driven-devops/ai-devops-project-template/aidd-infrastructure", title: aidd-infrastructure }
   - { id: ci-repo, resource: "https://gitlab.com/scalar-labs/ai-driven-devops/ai-devops-project-template/aidd-ci-templates", title: aidd-ci-templates }

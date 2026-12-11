@@ -94,3 +94,4 @@ Kong Gateway Operator/Konnect、Gateway API、cert-manager、trust-manager、Key
 
 - major 差の Provider は、各 Provider の upgrade guide で破壊的変更を確認し、Terraform 本体を含めた upgrade 順序と root module ごとの MR 単位を決める。
 - Kyverno の version はスナップショットの記述から特定できない。v1.20（2026-11-12 GA）で ClusterPolicy は実行されなくなり、CRD は v1.21 で削除予定のため、[Kyverno](/security/kyverno.md) の確認事項を先に扱う。
+- 対象実装の基準 snapshot 以降、調査対象リポジトリは更新が続いており、周辺コンポーネントに増減がある（2026-12-11 時点で確認）。[全体アーキテクチャ](/architecture/platform-architecture.md) と [周辺スタック概要](/architecture/supporting-stack.md) の記述は現行でも成立するが、他の文書の version や設定の細部は基準 snapshot のままである。対象実装を根拠に設計判断をする前に、基準 snapshot を取り直すかどうかを決める。

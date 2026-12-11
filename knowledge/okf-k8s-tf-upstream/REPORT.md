@@ -70,6 +70,6 @@ Every source of these documents is private, so a passed `stale_after` does not l
 above. They are re-verified on the repository owner's instruction
 (`/architect:revise-knowledge --doc=<path>`).
 
-- `architecture/platform-architecture.md` — stale_after 2026-11-19 (passed)
-- `architecture/supporting-stack.md` — stale_after 2026-11-19 (passed)
+- `architecture/platform-architecture.md` — stale_after 2027-03-11
+- `architecture/supporting-stack.md` — stale_after 2027-03-11
 - `architecture/technology-stack.md` — stale_after 2026-12-28
