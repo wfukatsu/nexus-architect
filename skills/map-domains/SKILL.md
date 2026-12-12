@@ -31,6 +31,14 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 Output language and frontmatter: @rules/output-conventions.md.
 
+## Open Questions
+
+A fact this design needs and the inputs do not state — a volume, a consistency requirement, who
+owns a decision — is asked, not guessed and not written as `TBD` (@rules/open-questions.md): put
+it to the user with the candidate answers the inputs suggest, at most three or four in the run.
+Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work/context.md`
+§ Open Questions and state the assumption the output was written under.
+
 ## Related Skills
 
 | Skill | Relationship |

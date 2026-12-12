@@ -1,11 +1,14 @@
 ---
 description: |
-  Build a complete ScalarDB application from a domain description: schema, configuration, Java
-  service code and a runnable scaffold.
+  Build a ScalarDB application from a domain description: that domain's schema, configuration
+  and Java service code, runnable.
+argument-hint: '[--confirm-versions|--no-confirm-versions]'
 model: sonnet
 ---
 
 # /scalardb:build-app — ScalarDB Application Builder
+
+**Usage:** `/scalardb:build-app [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.

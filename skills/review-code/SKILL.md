@@ -1,6 +1,6 @@
 ---
 description: |
-  Review Java code that uses ScalarDB against a 16-check rubric: exceptions, transaction lifecycle,
+  Review Java code that uses ScalarDB against a 17-check rubric: exceptions, transaction lifecycle,
   deprecated APIs, cross-service transactions. For design reviews, use architect:review-*.
 model: sonnet
 ---
@@ -63,17 +63,17 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
 
 ### Minor Issues
 
-8. **Configuration**:
+9. **Configuration**:
    - Are required properties present for the chosen storage type?
    - Are contact points in the correct format for cluster mode?
    - Is cross-partition scan enabled if `Scan.all()` is used?
 
-9. **Schema validity**:
+10. **Schema validity**:
    - Does the schema JSON have `"transaction": true` for transactional tables?
    - Are partition keys well-distributed?
    - Are secondary indexes used appropriately?
 
-10. **Java best practices**:
+11. **Java best practices**:
     - Is `TransactionFactory` created once and reused?
     - Is `DistributedTransactionManager` closed properly (try-with-resources or Closeable)?
     - Are transaction objects kept from being shared across threads?
@@ -81,34 +81,34 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
 
 ### JDBC/SQL-Specific Issues
 
-11. **JDBC transaction management**:
+12. **JDBC transaction management**:
     - Is `setAutoCommit(false)` called on every Connection?
     - Is `conn.commit()` called, even for read-only transactions?
     - Is `conn.rollback()` called in catch blocks (except for error code 301)?
     - Are connections kept from being shared across threads?
 
-12. **JDBC resource management**:
+13. **JDBC resource management**:
     - Is try-with-resources used for Connection, PreparedStatement, and ResultSet?
     - Are all resources properly closed?
     - Is a new Connection obtained per transaction?
 
-13. **SQL injection prevention**:
+14. **SQL injection prevention**:
     - Is `PreparedStatement` used with parameter binding (`?`)?
     - Is there any string concatenation in SQL queries? (flag as CRITICAL)
     - Is `Statement.executeQuery()` used with user-provided values? (flag as CRITICAL)
 
-14. **SQL syntax correctness**:
+15. **SQL syntax correctness**:
     - Are SQL reserved words quoted with double quotes? (`"timestamp"`, `"order"`, `"key"`)
     - Are table names qualified with namespace? (`namespace.table`)
     - Are JDBC data types mapped correctly (e.g., `setObject(LocalDate)` for DATE)?
 
-15. **JDBC exception handling**:
+16. **JDBC exception handling**:
     - Is error code 301 (`UnknownTransactionStatusException`) handled separately?
     - Is rollback not called for error code 301?
     - For non-301 errors, is rollback called before retry?
     - Is retry logic bounded with a maximum retry limit?
 
-16. **JDBC 2PC protocol** (if applicable):
+17. **JDBC 2PC protocol** (if applicable):
     - Are `PREPARE` and `VALIDATE` SQL statements executed before `conn.commit()`?
     - Is `conn.rollback()` called on failure (except error code 301)?
 

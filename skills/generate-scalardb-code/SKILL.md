@@ -2,10 +2,13 @@
 description: |
   Generate a Spring Boot service on ScalarDB from the design: domain layer, repositories, Fakes, and
   unit, property and transaction integration tests. ScalarDB projects only.
+argument-hint: '[--confirm-versions|--no-confirm-versions]'
 model: opus
 ---
 
 # ScalarDB Code Generation
+
+**Usage:** `/architect:generate-scalardb-code [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
@@ -53,9 +56,9 @@ design commits to **against the resolved artifact** (e.g. `javap` on the jar fro
 cache) or the pinned release notes in the OKF bundle — not against the pattern templates, which
 are dated examples. The application-driven 2PC surface (`TwoPhaseCommitTransactionManager`,
 `TwoPhaseCommitTransaction`, `getTwoPhaseCommitTransactionManager()`) **is deprecated as of 3.19**:
-the bundle's 3.20 `two-phase-commit-transactions.md` opens with the notice and the 3.20 release
-notes record the `join()` / `resume()` removal, while the 3.19 page predates the notice — cite the
-3.20 line for that claim (@rules/scalardb-2pc-patterns.md), and generate
+the bundle's 3.19 and 3.20 `two-phase-commit-transactions.md` both open with the deprecation
+notice, and the 3.20 release notes record the `join()` / `resume()` removal — cite the page of the
+version the project pins (@rules/scalardb-2pc-patterns.md), and generate
 cross-service code on the Microservice Transaction API
 (`skills/common/references/code-patterns/cluster-crud-microservice-tx.md`) unless the design records
 a deviation. The check against the resolved jar still decides which annotations the compiler will
@@ -173,7 +176,7 @@ Run them over a **real ScalarDB engine in-process** — `scalar.db.storage=jdbc`
 `DistributedTransactionAdmin` in a `@BeforeAll` from the same table definitions
 `scalardb-schema.md` declares — so the suite needs no container and no service, and runs in the
 gate and in CI alike. `samples/scalardb-transaction-tests/` in this repository is the reference
-shape (`ScalarDbTestBackend`, `OccConflictIT`, `TwoPhaseCommitIT`, `SagaCompensationIT`,
+shape (`ScalarDbTestBackend`, `OccConflictIT`, `MicroserviceTransactionIT`, `SagaCompensationIT`,
 `BlindWriteProbeIT`); copy its structure, not its versions. Register an `integrationTest` Gradle
 task filtering `*IT` with `failOnNoMatchingTests = true`, so a filter matching nothing is a red
 build rather than a green one. The SQLite backend proves transaction semantics, not the production

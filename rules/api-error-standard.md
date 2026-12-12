@@ -95,7 +95,7 @@ A conflict exception must **not** reach the API layer before the service has app
 policy. A 409 that a single retry would have cleared is an implementation defect, not an error
 response — `verify-implementation` reports it as one.
 
-### 3.1 `UnknownTransactionStatusException` is not a 500 and not a 503
+### 3.1 `UnknownTransactionStatusException` is never a generic 500 or a generic 503
 
 The commit **may have succeeded**. Blind retry duplicates data; reporting plain failure tells the
 caller something that may be false. The response therefore depends on whether the operation is

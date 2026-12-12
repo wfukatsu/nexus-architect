@@ -331,12 +331,12 @@ path by their router, so they are not slash commands and have no signature here.
 /architect:verify-coexistence [--wave=WAV-id] [--dry-run] [--auto] [--lang=en|ja]
 /architect:design-replay-shadow [--dry-run] [--auto] [--lang=en|ja]
 /architect:plan-decommission [--status-only] [--system=DCM-id] [--auto] [--lang=en|ja]
-/architect:generate-scalardb-code
+/architect:generate-scalardb-code [--confirm-versions|--no-confirm-versions]
 /architect:generate-api-code [--service=<name>] [--out=<path>] [--confirm-versions|--no-confirm-versions] [--dry-run] [--auto] [--lang=en|ja]
 /architect:generate-graphql-code [--service=<name>] [--out=<path>] [--confirm-versions|--no-confirm-versions] [--dry-run] [--auto] [--lang=en|ja]
 /architect:generate-contract-tests [--service=<name>] [--out=<path>] [--stack=default|schemathesis|pact|archunit] [--confirm-versions|--no-confirm-versions] [--dry-run] [--auto] [--lang=en|ja]
 /architect:generate-acceptance-tests [--service=<name>] [--feature=<id>] [--driver=api|application] [--out=<path>] [--confirm-versions|--no-confirm-versions] [--dry-run] [--auto] [--lang=en|ja]
-/architect:generate-infra-code
+/architect:generate-infra-code [--confirm-versions|--no-confirm-versions]
 /architect:generate-docs [target] [--scope=changed|service|repo] [--source-root=<path>] [--readme-only] [--issue=<id>] [--dry-run] [--auto] [--lang=en|ja]
 /architect:verify-implementation [target_path] [--service=<name>] [--scope=changed|service|repo] [--source-root=<path>] [--gate] [--item=<backlog-id>] [--auto] [--lang=en|ja]
 /architect:design-sql-migration [target_path] [--source=oracle|postgres|mysql] [--app-root=<path>] [--sql-file=<path>] [--db-run=<path>] [--live-run=<path>] [--edition=community|enterprise_standard|enterprise_premium] [--storage=jdbc|cassandra] [--namespace=<name>] [--native-jdbc=postgresql|mysql|mariadb|sqlserver|oracle] [--postgres-sql=cluster|standalone] [--auto] [--lang=en|ja]
@@ -397,16 +397,16 @@ path by their router, so they are not slash commands and have no signature here.
 
 # ScalarDB development
 /scalardb:model
-/scalardb:config
-/scalardb:scaffold
+/scalardb:config [--confirm-versions|--no-confirm-versions]
+/scalardb:scaffold [--confirm-versions|--no-confirm-versions]
 /scalardb:error-handler
 /scalardb:crud-ops
 /scalardb:jdbc-ops
-/scalardb:local-env
+/scalardb:local-env [--confirm-versions|--no-confirm-versions]
 /scalardb:docs
-/scalardb:build-app
+/scalardb:build-app [--confirm-versions|--no-confirm-versions]
 /scalardb:review-code
-/scalardb:migrate
+/scalardb:migrate [--confirm-versions|--no-confirm-versions]
 
 # Product direction
 /product:define-vision [target] [--input=<file|dir>] [--auto] [--lang=ja|en] [--no-research]

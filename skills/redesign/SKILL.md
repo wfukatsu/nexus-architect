@@ -53,6 +53,7 @@ list is its interior.
 |------|---------------------|--------|
 | reports/02_evaluation/unified-improvement-plan.md | Required | /architect:integrate-evaluations |
 | reports/01_analysis/ubiquitous-language.md | Recommended | /architect:analyze |
+| reports/01_analysis/domain-analysis.md | Recommended | /architect:map-domains — the `BC-n` ids the Canvas uses on the legacy path |
 | reports/03_domain/bounded-contexts.md | Optional | /product:map-domains — the product-side Canvas per `CTX-`; keep the `CTX-` id and say what changed when a boundary moves |
 | `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=redesign`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
@@ -66,6 +67,14 @@ list is its interior.
 | `reports/03_design/adr/index.md` | The ADR index — a view regenerated from the records' frontmatter |
 
 Output language and frontmatter: @rules/output-conventions.md.
+
+## Open Questions
+
+A fact this design needs and the inputs do not state — a volume, a consistency requirement, who
+owns a decision — is asked, not guessed and not written as `TBD` (@rules/open-questions.md): put
+it to the user with the candidate answers the inputs suggest, at most three or four in the run.
+Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work/context.md`
+§ Open Questions and state the assumption the output was written under.
 
 ## Architecture Decision Records
 

@@ -34,7 +34,7 @@ evidence when a finding depends on documented behavior.
 
 ### 2. OCC Contention Analysis (weight: 0.35)
 - Identification of write hotspots
-- Whether the design can achieve an OCC conflict rate below 5%
+- Whether the design can meet the project's OCC conflict-rate target (from the NFRs; a design that names none is a finding — the target is undecided, not met)
 - Contention mitigation strategies (partitioning, CQRS, etc.)
 
 ### 3. Schema and API Compatibility (weight: 0.25)
@@ -163,11 +163,11 @@ Read all of the following files using the Read tool:
 [Insert the full list of file paths found in Step 1, one per line]
 </FILE_LIST>
 
-ScalarDB uses Optimistic Concurrency Control (OCC). Conflict rates above 5% degrade performance significantly.
+ScalarDB uses Optimistic Concurrency Control (OCC): a conflicting transaction is aborted and retried, so contention costs throughput. The acceptable conflict rate is the project's, from its NFRs — the bundle states no universal threshold.
 
 Evaluate only the OCC Contention Analysis dimension:
 - Which tables/partitions are write hotspots (multiple concurrent writes to the same partition key)?
-- Can the design achieve an OCC conflict rate below 5% under expected load?
+- Can the design meet the conflict-rate target its NFRs state under expected load? If the documents state none, report that as a finding and assess the hotspots qualitatively.
 - Are contention mitigation strategies applied (partitioning, CQRS, event sourcing, etc.)? Read the design's "Read Model, CQRS and Event Sourcing Decisions" table: an aggregate with a hot partition and `none` / `no` there is a finding, and an aggregate absent from the table is *undecided* — a finding too, not "not needed"
 
 Score 1-5: 5=Exemplary (minimal hotspots, clear mitigation), 4=Good, 3=Acceptable, 2=Concerning, 1=Critical (high contention)

@@ -1,7 +1,7 @@
 ---
 description: |
-  Design a ScalarDB data model with the user: tables, partition keys, clustering keys and indexes
-  for the access patterns.
+  Standalone ScalarDB data modelling with the user: tables, partition keys, clustering keys and
+  indexes for the access patterns.
 model: sonnet
 ---
 
