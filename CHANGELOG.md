@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.89.0] - 2026-12-13
+
+OIDC access tokens in the ScalarDB access-control design, measured on real clusters (pull request #403).
+
+### Added
+
+- **`samples/scalardb-oidc-access-control/`**: 69 probes against ScalarDB Cluster 3.20.2 and Keycloak 26.2, on a
+  shared cluster and on separated clusters with a Transaction Coordinator. They assert which tokens authenticate,
+  how the `scalardb_abac` claim narrows the rows a request reads and writes, what the PostgreSQL frontend does with
+  a token as the password, and that the interface patterns of `samples/scalardb-interface-patterns/` hold with
+  access control on. Results: `docs/scalardb-access-control-verification/<version>-oidc-<pattern>.md`.
+- **`docs/scalardb-oidc-access-control.md`** (and `_ja`): how to narrow data per end user with OIDC: the claims
+  the identity provider issues, the node settings, application code for the CRUD API, ScalarDB SQL and the
+  PostgreSQL frontend, and what to design around.
+- **`/architect:design-scalardb-access-control`** designs the tokens: a new step for `auth.oidc` and one
+  `token_profiles` entry per kind of caller, with a verification case each profile is refused.
+- **`tools/lib/scalardb_access_control.py`** checks a token claim against its user's tag, decides verification
+  cases from the claim, and has two new commands: `claims` (what the identity provider issues per profile) and
+  `properties` (the node's OIDC settings).
+- **Rules**: OIDC behaviour and design rules 12 to 19 in `rules/scalardb-access-control.md`; measured behaviour
+  with access control on in `rules/scalardb-postgres-frontend-patterns.md` and
+  `rules/scalardb-cross-service-transactions.md`.
+
+### Changed
+
+- **The access-control checker requires a control for the `transaction_id` path in every design.** Any
+  authenticated user who holds a transaction id can work in the transaction and commit it or roll it back, and
+  the Transaction Coordinator authenticates nobody. A design file written for 0.88.0 fails `check` until its
+  `bypass_paths` names that control.
+- `OIDC` and `USERPASS` are treated as keywords by the checker: a namespace or user with either name is refused.
+
+### Notes
+
+- Not measured: wire encryption (off in the probes, required in production), more than one node per cluster,
+  signing-key rotation, `scalar.db.cluster.auth.oidc.abac.enabled=false`, an identity provider other than
+  Keycloak, ScalarDB 3.20.1, performance. The skill has not yet been run on a real project.
+- The sample needs Docker, a licence with the ABAC option and a cluster image that is not public, so it is
+  outside `tools/run-tests.sh` and CI.
+
 ## [0.88.0] - 2026-12-13
 
 One new command, `/architect:design-scalardb-access-control`, two samples that measure ScalarDB Cluster itself,
