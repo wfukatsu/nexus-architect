@@ -7,9 +7,9 @@ The artifacts keep those two apart. This rule is the contract `tools/lib/system_
 enforces; the shape of each file is the JSON Schema under
 `skills/common/system-migration/schemas/v<N>/`, which that tool reads rather than restates.
 
-## 1. The nine artifacts
+## 1. The ten artifacts
 
-All nine are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
+All ten are JSON under `reports/10_migration/`. JSON is the canonical form: a Markdown report a skill
 writes beside them is a view, and where the two disagree the JSON is right.
 
 | File | Holds | Entry ID |
@@ -23,6 +23,7 @@ writes beside them is a view, and where the two disagree the JSON is right.
 | `migration-baseline.json` | what the legacy system did when it was run, case by case, and the environment it ran in (§10); from schema version 3 | `BSL-` |
 | `migration-adapters.json` | how one scenario is run against each system: the canonical model and one adapter per system (§12); from schema version 5 | `ADP-` |
 | `migration-verification.json` | the differential verification cases, the rules of each comparison and the last result (§13); from schema version 6 | `VRF-` |
+| `migration-readiness.json` | the coverage denominator, the approved thresholds and every run of the readiness gate (§14); from schema version 7 | `RDY-` |
 
 A project carries only the artifacts it has reached: after behavior discovery it has the manifest, the
 catalog and the evidence index, and that set is valid. The manifest's `artifacts` list and the files on
@@ -30,7 +31,7 @@ disk have to agree — a declared file that is missing and a file nobody declare
 
 ## 2. IDs
 
-`BHV-`, `BCT-`, `MAP-`, `EVD-`, `DEV-`, `BSL-`, `ADP-` and `VRF-` followed by three or more digits. A mask (`MSK-`)
+`BHV-`, `BCT-`, `MAP-`, `EVD-`, `DEV-`, `BSL-`, `ADP-`, `VRF-` and `RDY-` followed by three or more digits. A mask (`MSK-`)
 is numbered inside the one baseline file that holds it and is cited nowhere else. They were allocated after
 auditing the prefixes in use — the `id_prefix` entries of both dependency manifests and the prefixes
 rules and skills mint outside them (`SQM-`, `OQ-`, `CHAR-`, `VER-`, ...); `CON-` is product's
@@ -124,7 +125,8 @@ highest is current.
   deviations the mapping already cited; the target inventory arrives empty with a note; and an
   approved deviation's owner is whoever decided it — the only person version 3 recorded. Version 5
   added the migration adapters as an eighth artifact and changed none of the seven. Version 6
-  added the verification cases as a ninth, and an optional `ordered` on a canonical effect.
+  added the verification cases as a ninth, and an optional `ordered` on a canonical effect. Version 7
+  added the readiness artifact as a tenth, and `readiness_gate` as a kind of evidence.
 
 ## 7. Production
 
@@ -362,4 +364,52 @@ contracts, a scenario file inside the project, a legacy and a target adapter, an
 python3 tools/lib/migration_diff.py run     <project_dir> [case=<VRF-id>] [build_legacy=<text>] [build_target=<text>]
 python3 tools/lib/migration_diff.py compare <project_dir> case=<VRF-id> legacy=<observation.json> target=<observation.json>
 python3 tools/lib/migration_diff.py status  <project_dir>
+```
+
+## 14. Coverage and the readiness gate
+
+`/architect:assess-migration-readiness` maintains `migration-readiness.json`;
+`tools/lib/migration_readiness.py` derives its denominator, measures coverage and runs the gate.
+
+- **The denominator is derived and versioned.** Its items come from the catalog, the contracts and
+  `declared_dimensions`; a derivation that yields other items raises `version` and moves the old
+  one to `history`. It records the inventory version it was counted against. Items edited by hand
+  no longer match the fingerprint and are a violation.
+- **Eleven dimensions.** `entry` — inventory items not out of scope. Per behavior: `data`,
+  `transaction`, `effect`, `error` by kind; `time` by kind `scheduled` or a schedule trigger;
+  `decision` by a decision table; `permission` by a role dependency; `rule` and `state` by a trace
+  to `RULE-`/`EX-` or `STM-` on the behavior or a contract over it; `concurrency` only by
+  declaration. A dimension with no item has no denominator and is reported so.
+- **A behavior's status.** `verified` — every approved contract over it has cases, and each case's
+  result passes, is not stale, reproduces, and is not older than `max_evidence_age_days`. `failed`
+  — one of them is a mismatch. `retired` — a mapping retires it and all of that mapping's
+  deviations are approved. `unverified` — everything else, including blocked, not observed, not
+  run, and a contract still in draft. An item is as good as its worst behavior; an entry with no
+  behavior is unverified.
+- **Coverage.** Per dimension, verified plus retired over total. Overall, the same over behaviors,
+  weighted by `risk_weights`. Legacy equivalence, approved requirements and invariants are counted
+  as three separate results.
+- **The gate** passes only when all nine criteria pass: `thresholds_approved`,
+  `denominator_current`, `tests_exist`, `evidence_reproduces`, `evidence_fresh`,
+  `no_unapproved_differences`, `critical_behaviors_verified`, `unknowns_accepted`,
+  `coverage_thresholds`. `evidence_reproduces` compares the stored observations of every result
+  again and requires the recorded verdict and counts. `no_unapproved_differences` fails on a
+  mismatch, a failed contract, or a deviation in use that is not approved.
+  `critical_behaviors_verified` requires each behavior at a level in `critical_levels` to be
+  verified or retired.
+- **Thresholds are approved by a named person.** `approved_fingerprint` ties the approval to the
+  six threshold values; a change after approval is a violation until they are approved again. The
+  skill proposes and never approves.
+- **Unknowns are listed in every measurement** — unknown scope, unread sources, uncovered entries,
+  behaviors not observed and not verified, dimensions with no denominator — and the gate fails on
+  any that is not in `accepted_unknowns`.
+- **A gate run is evidence.** It is indexed as `readiness_gate` with outcome `passed` or `failed`,
+  and recorded as an `RDY-` assessment. An assessment marked `ready` with a failed or missing
+  criterion is a violation.
+
+```bash
+python3 tools/lib/migration_readiness.py denominator <project_dir>
+python3 tools/lib/migration_readiness.py coverage    <project_dir> [now=<ISO time>]
+python3 tools/lib/migration_readiness.py gate        <project_dir> [now=<ISO time>]
+python3 tools/lib/migration_readiness.py fingerprint <project_dir>
 ```

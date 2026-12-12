@@ -65,6 +65,8 @@ ARTIFACTS = (
     Artifact("migration_adapters", "migration-adapters.json", "adapters", "ADP-", None, 5),
     # Differential verification cases (§13): what was compared, under which rules, and what came of it.
     Artifact("migration_verification", "migration-verification.json", "cases", "VRF-", None, 6),
+    # Coverage denominator, approved thresholds and the runs of the readiness gate (§14).
+    Artifact("migration_readiness", "migration-readiness.json", "assessments", "RDY-", None, 7),
 )
 BY_NAME = {artifact.name: artifact for artifact in ARTIFACTS}
 MANIFEST = "migration_manifest"
@@ -174,6 +176,10 @@ def _deviations_3_to_4(document):
     return document
 
 
+for _artifact in ARTIFACTS:
+    if _artifact.since <= 6:
+        # Version 7 adds the readiness artifact as a tenth, and `readiness_gate` as a kind of evidence.
+        UPGRADES[(_artifact.name, 6)] = _bump(7)
 for _artifact in ARTIFACTS:
     if _artifact.since <= 5:
         # Version 6 adds the verification cases as a ninth artifact, and an optional `ordered` on a
@@ -690,6 +696,10 @@ def _cross_reference_errors(project_dir, documents):
     if verification:
         import migration_diff  # likewise: the comparison owns what a case and its rules may say
         errors += migration_diff.spec_errors(verification, documents)
+    readiness = documents.get("migration_readiness")
+    if readiness:
+        import migration_readiness
+        errors += migration_readiness.spec_errors(readiness, documents)
 
     for did, deviation in deviations.items():
         _refs(did, "applies_to", deviation["applies_to"], own, "a behavior, contract or mapping of this migration", errors)

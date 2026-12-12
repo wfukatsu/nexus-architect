@@ -1,0 +1,382 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v7/migration-readiness.schema.json",
+  "title": "Migration readiness",
+  "description": "The versioned denominator of behavior coverage, the thresholds a named person approved, and each run of the readiness gate (@rules/system-migration.md \u00a714).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "denominator",
+    "declared_dimensions",
+    "thresholds",
+    "assessments"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 7
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "generated_by": {
+      "$ref": "#/$defs/text"
+    },
+    "denominator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "fingerprint",
+        "inventory_version",
+        "items"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "inventory_version": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "dimension",
+              "behaviors"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/text"
+              },
+              "dimension": {
+                "enum": [
+                  "entry",
+                  "rule",
+                  "decision",
+                  "state",
+                  "data",
+                  "transaction",
+                  "effect",
+                  "error",
+                  "concurrency",
+                  "time",
+                  "permission"
+                ]
+              },
+              "behaviors": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^BHV-[0-9]{3,}$"
+                }
+              }
+            }
+          }
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "version",
+              "fingerprint",
+              "items",
+              "replaced_at"
+            ],
+            "properties": {
+              "version": {
+                "type": "integer"
+              },
+              "fingerprint": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "items": {
+                "type": "integer"
+              },
+              "replaced_at": {
+                "$ref": "#/$defs/timestamp"
+              }
+            }
+          }
+        }
+      }
+    },
+    "declared_dimensions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "behavior",
+          "dimensions",
+          "reason"
+        ],
+        "properties": {
+          "behavior": {
+            "type": "string",
+            "pattern": "^BHV-[0-9]{3,}$"
+          },
+          "dimensions": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "entry",
+                "rule",
+                "decision",
+                "state",
+                "data",
+                "transaction",
+                "effect",
+                "error",
+                "concurrency",
+                "time",
+                "permission"
+              ]
+            }
+          },
+          "reason": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "minimum_weighted_coverage",
+        "minimum_by_dimension",
+        "risk_weights",
+        "critical_levels",
+        "max_evidence_age_days",
+        "accepted_unknowns"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "proposed",
+            "approved"
+          ]
+        },
+        "approved_by": {
+          "$ref": "#/$defs/text"
+        },
+        "approved_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "approved_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "minimum_weighted_coverage": {
+          "type": "string",
+          "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+        },
+        "minimum_by_dimension": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entry": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "rule": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "decision": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "state": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "data": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "transaction": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "effect": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "error": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "concurrency": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "time": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            "permission": {
+              "type": "string",
+              "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            }
+          }
+        },
+        "risk_weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "high",
+            "medium",
+            "low",
+            "unrated"
+          ],
+          "properties": {
+            "high": {
+              "type": "integer"
+            },
+            "medium": {
+              "type": "integer"
+            },
+            "low": {
+              "type": "integer"
+            },
+            "unrated": {
+              "type": "integer"
+            }
+          }
+        },
+        "critical_levels": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "high",
+              "medium",
+              "low",
+              "unrated"
+            ]
+          }
+        },
+        "max_evidence_age_days": {
+          "type": "integer"
+        },
+        "accepted_unknowns": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      },
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "approved"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "approved_by",
+          "approved_at",
+          "approved_fingerprint"
+        ]
+      }
+    },
+    "assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "assessed_at",
+          "verdict",
+          "evidence",
+          "denominator_version",
+          "thresholds_fingerprint",
+          "criteria"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^RDY-[0-9]{3,}$"
+          },
+          "assessed_at": {
+            "$ref": "#/$defs/timestamp"
+          },
+          "verdict": {
+            "enum": [
+              "ready",
+              "not_ready"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "pattern": "^EVD-[0-9]{3,}$"
+          },
+          "denominator_version": {
+            "type": "integer"
+          },
+          "thresholds_fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "passed"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "passed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    }
+  }
+}

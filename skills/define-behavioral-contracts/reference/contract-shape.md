@@ -1,13 +1,13 @@
 # Contracts, mappings and deviations — shape
 
-The schemas are under `skills/common/system-migration/schemas/v6/`; these are valid examples to copy
+The schemas are under `skills/common/system-migration/schemas/v7/`; these are valid examples to copy
 from. Field rules are `rules/system-migration.md` §3, §5 and §11.
 
 ## `behavioral-contracts.json`
 
 ```json
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "generated_at": "2026-12-09T10:00:00Z",
   "generated_by": "define-behavioral-contracts",
   "contracts": [
@@ -59,7 +59,7 @@ later edit it raises the revision and moves an earlier verification into `verifi
 
 ```json
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "generated_at": "2026-12-09T10:00:00Z",
   "generated_by": "define-behavioral-contracts",
   "mappings": [
@@ -203,7 +203,7 @@ later edit it raises the revision and moves an earlier verification into `verifi
 
 ```json
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "generated_at": "2026-12-05T10:00:00Z",
   "generated_by": "define-behavioral-contracts",
   "deviations": [

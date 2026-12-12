@@ -1,5 +1,5 @@
 {
-  "schema_version": 6,
+  "schema_version": 7,
   "generated_at": "2026-12-11T10:00:00Z",
   "generated_by": "verify-behavioral-equivalence",
   "cases": [

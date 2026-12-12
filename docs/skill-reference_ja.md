@@ -81,6 +81,7 @@
 | `/architect:define-behavioral-contracts` | opus | `reports/10_migration/behavior-catalog.json`（discover-behaviors）、`reports/03_design/target-architecture.md` | ターゲットが果たすべきことと、レガシーの各振る舞いの行き先を決める — 実例マップと受け入れシナリオを引き写した、技術に依存しない `BCT-` の契約。ターゲットのサービスへの多対多の `MAP-` マッピングと処遇（維持・改善・廃止・未決）。`FR-` / `RULE-` / `EX-` / `AGG-` / `STM-` へのリンク。行き先のない振る舞いと、由来のないターゲット機能の件数。変更には指名された責任者が必要で、内容を変えた契約は未検証に戻る（`rules/system-migration.md` §11） |
 | `/architect:generate-migration-adapters` | sonnet | `reports/10_migration/behavioral-contracts.json`、`behavior-mappings.json`（define-behavioral-contracts） | 検証用アダプタの生成 — 契約から導いた、技術に依存しない語彙（操作・状態・副作用・エラー分類）と、システムごとの宣言的な `ADP-` アダプタ（HTTP・CLI・データベース）。リセット・準備・実行・観測の 4 操作を持ち、同じシナリオをレガシーとターゲットの両方で実行できる。アダプタにできるのは名前の付け替え・型変換・コードの読み替えだけで、計算や観測の取りこぼしはできない。本番と実際の外部送信は既定で拒否。認証情報は `${env:NAME}` で渡す（`rules/system-migration.md` §12） |
 | `/architect:verify-behavioral-equivalence` | sonnet | `reports/10_migration/behavioral-contracts.json`、`approved-deviations.json`、`migration-adapters.json` | 差分検証 — `VRF-` のケースごとに、同じシナリオをアダプタ経由でレガシーとターゲットの両方で実行し、応答・状態・エラー・トランザクションの結果・副作用を比べる。値は完全一致、識別子は使われ方の一貫性で対応づけ、行は個数まで比較し、順序つきの副作用は並びで比較、不変条件はシステムごとに検査する。判定は `equivalent`・`approved_change`・`mismatch`・`not_observed`・`blocked` の 5 つ。差分を許すのは、両側の値を明記した承認済みの逸脱だけ。結果は、入力・ビルド・契約の改訂とひも付いた証跡として残る（`rules/system-migration.md` §13） |
+| `/architect:assess-migration-readiness` | sonnet | `reports/10_migration/behavior-catalog.json`、`behavioral-contracts.json`、`migration-verification.json` とその証跡 | カバレッジと準備ゲート — 成果物から導出して版管理する分母を 11 の次元（入口・ルール・判定・状態・データ・トランザクション・副作用・エラー・並行・時間・権限）で数える。リスクで重み付けしたカバレッジでは、ブロック・未観測・古い結果・未実行はすべて未検証として扱う。レガシーとの一致、承認済みの要求、不変条件は別々に報告する。ゲートは 9 つの基準を機械的に判定し、記録済みの比較を保存された観測結果から計算し直す。しきい値はスキルが提案し、指名された人が承認する。不明点は常に一覧に残る（`rules/system-migration.md` §14） |
 | `/architect:generate-scalardb-code` | opus | `reports/06_implementation/` + `scalardb-schema.md` | Spring Boot + ScalarDB コード生成 — `domain/` と `infrastructure/` に加え、不変条件ごとの具体例テストと jqwik プロパティテストを担当 |
 | `/architect:generate-api-code` | opus | `api-specifications/` + `api-layer-spec.md` | OpenAPI 契約から API レイヤーを生成 — `operationId` と 1:1 の Controller、スキーマ制約から導出した Bean Validation 付き DTO、マッパー、RFC 9457 ハンドラ、`api-contract-map.json` |
 | `/architect:generate-graphql-code` | opus | GraphQL 仕様 + `api-layer-spec.md` | Spring GraphQL API レイヤー — resolver binding、DTO/mapper、security/context、DataLoader、error、query limit、統合 contract map |
@@ -313,6 +314,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:define-behavioral-contracts [--behaviors=<ids>] [--dry-run] [--auto] [--lang=en|ja]
 /architect:generate-migration-adapters [--system=legacy|target|both] [--dry-run] [--auto] [--lang=en|ja]
 /architect:verify-behavioral-equivalence [--cases=<ids>] [--dry-run] [--auto] [--lang=en|ja]
+/architect:assess-migration-readiness [--dry-run] [--auto] [--lang=en|ja]
 /architect:generate-scalardb-code
 /architect:generate-api-code [--service=<name>] [--out=<path>] [--confirm-versions|--no-confirm-versions] [--dry-run] [--auto] [--lang=en|ja]
 /architect:generate-graphql-code [--service=<name>] [--out=<path>] [--confirm-versions|--no-confirm-versions] [--dry-run] [--auto] [--lang=en|ja]

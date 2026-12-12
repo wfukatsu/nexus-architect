@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "nexus-architect/system-migration/v7/migration-manifest.schema.json",
+  "title": "Migration manifest",
+  "description": "The index of a system migration: which artifacts the project carries, and whether anything may touch production. Planning is not authorization, so `execution.mode` stays `offline` until a named person authorizes more.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "system",
+    "artifacts",
+    "execution"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 7
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "generated_by": {
+      "$ref": "#/$defs/text"
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "legacy",
+        "target"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "legacy": {
+          "$ref": "#/$defs/text"
+        },
+        "target": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "behavior_catalog",
+          "behavioral_contracts",
+          "behavior_mappings",
+          "evidence_index",
+          "approved_deviations",
+          "migration_baseline",
+          "migration_adapters",
+          "migration_verification",
+          "migration_readiness"
+        ]
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "production_mutation"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "offline",
+            "coexistence",
+            "production"
+          ]
+        },
+        "production_mutation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "authorized"
+          ],
+          "properties": {
+            "authorized": {
+              "type": "boolean"
+            },
+            "authorized_by": {
+              "$ref": "#/$defs/text"
+            },
+            "authorized_at": {
+              "$ref": "#/$defs/timestamp"
+            },
+            "scope": {
+              "$ref": "#/$defs/text"
+            }
+          },
+          "if": {
+            "required": [
+              "authorized"
+            ],
+            "properties": {
+              "authorized": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "authorized_by",
+              "authorized_at",
+              "scope"
+            ]
+          }
+        }
+      },
+      "if": {
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "enum": [
+              "coexistence",
+              "production"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "production_mutation": {
+            "properties": {
+              "authorized": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})$"
+    }
+  }
+}
