@@ -206,8 +206,14 @@ def execute_query(sql_query, config=None):
     except Exception as error:
         if type(error).__module__.split(".")[0] != "oracledb":
             raise
+        message = str(error).splitlines()[0]
         first_line = " ".join(sql_query.split())[:80]
-        print(f"Warning: query skipped ({str(error).splitlines()[0]}): {first_line}")
+        if message.startswith("ORA-00942"):
+            # A view that is not there: an option this database does not have (Text, Spatial), or a
+            # dictionary view this user may not read. Nothing is wrong with the query.
+            print(f"Note: not available on this database or to this user, skipped ({message})")
+        else:
+            print(f"Warning: query rejected ({message}): {first_line}")
         return []
     return [dict(zip(names, values)) for values in rows]
 
@@ -1020,7 +1026,7 @@ def collect_directory_privileges(schema, config=None):
             GRANTABLE
         FROM ALL_TAB_PRIVS
         WHERE TYPE = 'DIRECTORY'
-        AND (GRANTEE = '{schema}' OR OWNER = '{schema}')
+        AND (GRANTEE = '{schema}' OR TABLE_SCHEMA = '{schema}')
         ORDER BY TABLE_NAME, GRANTEE;
     """
     return execute_query(query, config)
@@ -1636,7 +1642,7 @@ def collect_object_privileges(schema, config=None):
     query = f"""
         SELECT
             GRANTEE,
-            OWNER,
+            TABLE_SCHEMA AS OWNER,
             TABLE_NAME AS OBJECT_NAME,
             GRANTOR,
             PRIVILEGE,
@@ -1644,7 +1650,7 @@ def collect_object_privileges(schema, config=None):
             HIERARCHY,
             TYPE
         FROM ALL_TAB_PRIVS
-        WHERE OWNER = '{schema}' OR GRANTEE = '{schema}'
+        WHERE TABLE_SCHEMA = '{schema}' OR GRANTEE = '{schema}'
         ORDER BY TABLE_NAME, GRANTEE, PRIVILEGE;
     """
     return execute_query(query, config)
@@ -1655,14 +1661,14 @@ def collect_column_privileges(schema, config=None):
     query = f"""
         SELECT
             GRANTEE,
-            OWNER,
+            TABLE_SCHEMA AS OWNER,
             TABLE_NAME,
             COLUMN_NAME,
             GRANTOR,
             PRIVILEGE,
             GRANTABLE
         FROM ALL_COL_PRIVS
-        WHERE OWNER = '{schema}' OR GRANTEE = '{schema}'
+        WHERE TABLE_SCHEMA = '{schema}' OR GRANTEE = '{schema}'
         ORDER BY TABLE_NAME, COLUMN_NAME, GRANTEE;
     """
     return execute_query(query, config)
@@ -1771,7 +1777,7 @@ def collect_fga_policies(schema, config=None):
             DEL,
             AUDIT_TRAIL,
             POLICY_COLUMN_OPTIONS
-        FROM DBA_AUDIT_POLICIES
+        FROM ALL_AUDIT_POLICIES
         WHERE OBJECT_SCHEMA = '{schema}'
         ORDER BY OBJECT_NAME, POLICY_NAME;
     """
@@ -1787,8 +1793,7 @@ def collect_contexts(schema, config=None):
         SELECT
             NAMESPACE,
             SCHEMA,
-            PACKAGE,
-            TYPE
+            PACKAGE
         FROM ALL_CONTEXT
         WHERE SCHEMA = '{schema}'
         ORDER BY NAMESPACE;
@@ -2070,8 +2075,8 @@ def collect_cluster_columns(schema, config=None):
             CLU_COLUMN_NAME,
             TABLE_NAME,
             TAB_COLUMN_NAME
-        FROM ALL_CLU_COLUMNS
-        WHERE OWNER = '{schema}'
+        FROM USER_CLU_COLUMNS
+        WHERE USER = '{schema}'
         ORDER BY CLUSTER_NAME, TABLE_NAME;
     """
     return execute_query(query, config)
@@ -2417,21 +2422,23 @@ def collect_view_columns(schema, config=None):
     """Collect view column details."""
     query = f"""
         SELECT
-            TABLE_NAME AS VIEW_NAME,
-            COLUMN_NAME,
-            DATA_TYPE,
-            DATA_LENGTH,
-            DATA_PRECISION,
-            DATA_SCALE,
-            NULLABLE,
-            COLUMN_ID,
-            INSERTABLE,
-            UPDATABLE,
-            DELETABLE
-        FROM ALL_TAB_COLUMNS
-        WHERE OWNER = '{schema}'
-        AND TABLE_NAME IN (SELECT VIEW_NAME FROM ALL_VIEWS WHERE OWNER = '{schema}')
-        ORDER BY TABLE_NAME, COLUMN_ID;
+            c.TABLE_NAME AS VIEW_NAME,
+            c.COLUMN_NAME,
+            c.DATA_TYPE,
+            c.DATA_LENGTH,
+            c.DATA_PRECISION,
+            c.DATA_SCALE,
+            c.NULLABLE,
+            c.COLUMN_ID,
+            u.INSERTABLE,
+            u.UPDATABLE,
+            u.DELETABLE
+        FROM ALL_TAB_COLUMNS c
+        LEFT JOIN ALL_UPDATABLE_COLUMNS u
+            ON u.OWNER = c.OWNER AND u.TABLE_NAME = c.TABLE_NAME AND u.COLUMN_NAME = c.COLUMN_NAME
+        WHERE c.OWNER = '{schema}'
+        AND c.TABLE_NAME IN (SELECT VIEW_NAME FROM ALL_VIEWS WHERE OWNER = '{schema}')
+        ORDER BY c.TABLE_NAME, c.COLUMN_ID;
     """
     return execute_query(query, config)
 
@@ -2509,9 +2516,8 @@ def collect_mview_refresh_times(schema, config=None):
         SELECT
             NAME AS MVIEW_NAME,
             RNAME AS REFRESH_GROUP,
-            REFINT AS REFRESH_INTERVAL,
+            INTERVAL AS REFRESH_INTERVAL,
             NEXT_DATE AS NEXT_REFRESH,
-            START_WITH,
             ROLLBACK_SEG,
             PUSH_DEFERRED_RPC,
             REFRESH_AFTER_ERRORS,

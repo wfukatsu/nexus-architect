@@ -270,6 +270,48 @@ class OracleTests(Base):
             del os.environ["NX_TEST_WALLET_SECRET"]
         self.assertEqual((CALLS[0][1]["wallet_location"], CALLS[0][1]["wallet_password"]), ("/wallet", "w"))
 
+    def test_catalogue_queries_name_columns_the_dictionary_has(self):
+        # Checked against Oracle Free 23 (#309): ALL_TAB_PRIVS and ALL_COL_PRIVS name the owner
+        # TABLE_SCHEMA, ALL_CONTEXT has no TYPE, the updatable flags live in ALL_UPDATABLE_COLUMNS,
+        # ALL_REFRESH_CHILDREN has INTERVAL and neither REFINT nor START_WITH.
+        o = load("oracle")
+        seen = []
+        o.execute_query = lambda sql, config=None: seen.append(" ".join(sql.split())) or []
+        for collect in (o.collect_object_privileges, o.collect_column_privileges, o.collect_directory_privileges,
+                        o.collect_contexts, o.collect_view_columns, o.collect_mview_refresh_times,
+                        o.collect_cluster_columns):
+            collect("SHOP", {})
+        privileges, columns, directories, contexts, view_columns, refresh, clusters = seen
+        for sql in (privileges, columns, directories):
+            self.assertIn("TABLE_SCHEMA = 'SHOP'", sql)
+            self.assertNotIn("OWNER = 'SHOP'", sql)
+        self.assertNotIn("TYPE", contexts)
+        self.assertIn("LEFT JOIN ALL_UPDATABLE_COLUMNS u", view_columns)
+        self.assertIn("u.DELETABLE", view_columns)
+        self.assertIn("INTERVAL AS REFRESH_INTERVAL", refresh)
+        for gone in ("REFINT", "START_WITH"):
+            self.assertNotIn(gone, refresh)
+        self.assertIn("FROM USER_CLU_COLUMNS", clusters)
+
+    def test_a_missing_view_is_a_note_and_a_rejected_query_a_warning(self):
+        import contextlib
+        import io
+        o = load("oracle")
+        o.open_connection = lambda config: object()
+        Rejected = type("DatabaseError", (Exception,), {"__module__": "oracledb.exceptions"})
+
+        def said(message):
+            def fetch(product, port, sql):
+                raise Rejected(message)
+            o._extraction = lambda: types.SimpleNamespace(fetch=fetch)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(o.execute_query("SELECT X FROM Y", {}), [])
+            return out.getvalue()
+
+        self.assertTrue(said("ORA-00942: table or view does not exist").startswith("Note: not available"))
+        self.assertTrue(said('ORA-00904: "OWNER": invalid identifier').startswith("Warning: query rejected"))
+
 
 class SourceTests(unittest.TestCase):
     def test_no_extractor_starts_a_client_program_or_connects_on_its_own(self):
