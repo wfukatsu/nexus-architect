@@ -41,20 +41,25 @@ own statement.
   `scalar.db.cluster.auth.enabled` has no effect on it. Restrict network access to it
   (`scalardb-cluster/scalardb-cluster-configurations.md` § Transaction Coordinator configurations).
 - **Remote replication**: "You cannot use the two-phase commit interface if this feature is enabled"
-  (`scalardb-cluster/remote-replication.md`). The page does not say whether a global transaction driven by
-  the Transaction Coordinator is allowed on a replicated cluster — **unconfirmed**; ask Scalar before
-  designing separated clusters with replication.
+  (`scalardb-cluster/remote-replication.md`). That includes the separated-cluster pattern: **a cluster with
+  remote replication cannot be a transaction participant** — the node refuses to start with both, because a
+  participant's writes would not be replicated (confirmed against the 3.20.2 release, 2026-12-12; the page does not spell it out). A system
+  that needs remote replication uses the shared-cluster pattern or ScalarDB Saga for its cross-service
+  transactions.
 - **Client languages**: the Microservice Transaction API is documented for the Java client SDK
   (`scalardb-cluster/api-guide.md`). The .NET client SDK pages and the gRPC, Go and Python guides do not
-  mention it; the only non-Java microservice sample is a shared-cluster one. Treat a non-Java service on
-  separated clusters as unconfirmed.
-- **SQL**: two 3.20 pages disagree. The release notes add global transactions to ScalarDB SQL on Cluster
+  mention it; the only non-Java microservice sample is a shared-cluster one. **The .NET client SDK does not
+  offer it** (latest release 3.19.0; confirmed against the 3.20.2 release, 2026-12-12), and no other client is documented. A non-Java service
+  takes part through the shared-cluster pattern, or sits behind a Java service that runs the branch.
+- **SQL**: available in 3.20, and the documentation lags. The release notes add global transactions to ScalarDB SQL on Cluster
   (`GLOBAL_TRANSACTION` mode, `BEGIN BRANCH` / `END BRANCH`, `scalar.db.sql.enabled=true` on the
   Coordinator); the pattern guide still says the Microservice Transaction API "is supported only in the
   CRUD interface. The SQL interface and the Spring Data JDBC interface do not support [it] yet", and
-  `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` (the status codes do). Treat SQL global
-  transactions as **released but thinly documented**: design on them only after confirming against the
-  pinned release, and record the confirmation. Spring Data JDBC has no documented route.
+  `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` (the status codes do). The release notes are right
+  (confirmed against the 3.20.2 release, 2026-12-12): the `GLOBAL_TRANSACTION` mode is in ScalarDB SQL and its JDBC driver, **through
+  ScalarDB Cluster only** — direct mode refuses it — and **Spring Data JDBC has no route**. Until the
+  grammar page catches up, take the statement forms from the release notes and the `DB-SQL` status codes,
+  and prove a design on them with a test against the pinned release.
 - `BranchTransaction.end(Status)` replaced `end()` in **3.19.1**, not 3.20.0.
 
 **Toolkit policy** (this repository's judgement; no ScalarDB page says it):

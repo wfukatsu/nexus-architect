@@ -23,19 +23,26 @@ The bundle uses five values; use these names in deliverables rather than "OSS".
 | `Community` | ScalarDB Core, the Apache-2.0 library embedded in the application |
 | `Enterprise Standard` | ScalarDB Cluster, commercially licensed |
 | `Enterprise Premium` | ScalarDB Cluster plus the SQL/GraphQL/vector/encryption surface |
-| `Enterprise Option` | Add-on sold separately: ScalarDB Analytics, Scalar Manager |
+| `Enterprise Option` | Add-on sold separately: ScalarDB Analytics (which also has a Community edition since 3.20), Scalar Manager |
 | `Enterprise Premium Option` | Add-on on top of Premium: attribute-based access control (ABAC) |
 
 `Enterprise Option` and `Enterprise Premium Option` are **not** included in Premium — they are
 contracted separately. Treating Analytics or ABAC as "we already have Premium" is a licensing error.
 
-**ScalarDB Analytics on 3.20: the pages disagree, so confirm.** The concepts and `features.md` still mark
-Analytics `Enterprise Option`, and the server has a `licensing.license_key`; the 3.20.0 release notes say
-it is "available under either the Apache License 2.0 or a commercial license" and that the Spark catalog
-"no longer requires a usage metering service", while the metering pages remain. Which distribution a
-project may use, and whether usage is metered, is **unconfirmed** in the bundle — an Open Question for the
-contract owner, never an assumption in a design or a cost estimate. ScalarDB Analytics Labs
-(`products/scalardb-analytics-labs/`) is a separate Labs product and is not this option.
+**ScalarDB Analytics has two editions since 3.20.** The current official documentation
+(`scalardb-analytics/configurations`, newer than the bundle's 2026-12-02 build, whose pages still mark only
+`Enterprise Option`) separates them:
+
+| | Community | Enterprise Option |
+|---|---|---|
+| Licence | Apache-2.0 (the repository is dual-licensed) | commercial, contracted separately from Premium |
+| Licence key (`licensing.license_key`) | not required | required |
+| Usage metering (`metering.*`, port 11052, the Spark listener) | none | required |
+| Spark package / catalog class | `scalardb-analytics-spark-all` / `ScalarDbAnalyticsCatalog` | `scalardb-analytics-enterprise-spark-all` / `ScalarDbAnalyticsCatalogEnterprise` |
+
+The documentation names no functional difference beyond licence and metering; what the commercial
+licence adds in support is a question for Scalar. A design names the edition it uses. ScalarDB Analytics
+Labs (`products/scalardb-analytics-labs/`) is a separate Labs product and is neither.
 
 ## Feature Availability (3.19)
 
@@ -59,7 +66,7 @@ Source: `products/scalardb/3.19/features.md`.
 | Analytical queries over ScalarDB-managed sources | – | – | – | Yes (3.14+) |
 | Analytical queries over non-ScalarDB-managed sources | – | – | – | Yes (3.15+) |
 | Microservice Transaction API + Transaction Coordinator (separated clusters) | – | Yes (3.19+) | Yes (3.19+) | – |
-| **PostgreSQL wire protocol on Cluster nodes** (`scalar.db.postgres.enabled`) | – | Enterprise, 3.20+ — **tier not stated** in the release notes; confirm against the contract | Enterprise, 3.20+ — same caveat | – |
+| **PostgreSQL wire protocol on Cluster nodes** (`scalar.db.postgres.enabled`) | – | – | ✅ 3.20+ — Premium per Scalar (recorded 2026-12-12); the release notes say only Enterprise | – |
 
 **Private Preview** features (ABAC, vector search, remote replication) require contacting Scalar to
 enable. Flag the preview status whenever one enters a design — it is not a general-availability
@@ -108,7 +115,7 @@ PostgreSQL wire protocol and its keys appear **only there** in the bundle — `f
 
 | Capability | Edition | Why it changes a design |
 |------------|---------|-------------------------|
-| **PostgreSQL wire protocol** on ScalarDB Cluster nodes — `scalar.db.postgres.enabled`, port `scalar.db.postgres.port` (5432), `scalar.db.postgres.auth` = `userpass` \| `oidc_jwt`, TLS required by default with authentication | Enterprise (tier not stated) | psql, PostgreSQL drivers, ORMs and BI tools reach ScalarDB-managed data without the Java SDK or the Premium SQL surface. Not PostgreSQL semantics — @rules/scalardb-postgres-frontend-patterns.md |
+| **PostgreSQL wire protocol** on ScalarDB Cluster nodes — `scalar.db.postgres.enabled`, port `scalar.db.postgres.port` (5432), `scalar.db.postgres.auth` = `userpass` \| `oidc_jwt`, TLS required by default with authentication | Enterprise Premium | psql, PostgreSQL drivers, ORMs and BI tools reach ScalarDB-managed data without the Java SDK. Not PostgreSQL semantics — @rules/scalardb-postgres-frontend-patterns.md |
 | **Global transactions for ScalarDB SQL** — `GLOBAL_TRANSACTION` session mode, `BEGIN BRANCH` / `END BRANCH`; the Transaction Coordinator drives 2PC when `scalar.db.sql.enabled=true` | Enterprise Premium (SQL) | The one-phase microservice interface reaches SQL; the deprecated SQL 2PC statements have a successor |
 | `join()` / `resume()` removed from `DistributedTransactionManager` and the Cluster client managers; **`TwoPhaseCommitTransactionManager` / `TwoPhaseCommitTransaction` absent from the Core 3.20.0 library** (verified by compilation in `samples/scalardb-transaction-tests`); the Cluster client 2PC classes and the `TwoPhaseCommitTransaction` / `SqlTwoPhaseCommitTransaction` gRPC services removed; ScalarDB SQL's two-phase commit API removed (`TWO_PHASE_COMMIT_TRANSACTION` mode, `PREPARE`, `VALIDATE`, the Spring Data entry points); SQL `JOIN` / `SUSPEND` / `RESUME` statements and their Spring Data methods removed; GraphQL `@twoPhaseCommit` removed; `SINGLETON` cluster client mode removed | all | Code on the application-driven 2PC interface or on resume-by-ID does not compile on 3.20 and must move to the Microservice Transaction API first. `active_transaction_management.enabled` was renamed to the two-phase-commit-scoped key; default expiration 60000 ms |
 | `BranchTransaction.end(Status)` (SUCCESS \| FAILURE) required; `BranchTransaction.getGlobalTransactionId()` | Enterprise Standard / Premium | Every branch declares its outcome; `getId()` is now the branch's own ID |
@@ -172,11 +179,11 @@ therefore inherits a deprecated interface, which is a finding to raise.
 | SQL / JDBC / Spring Data JDBC / GraphQL / LINQ interface | **Enterprise Premium** |
 | Encryption at rest or wire encryption | Enterprise Premium |
 | Attribute-based access control | Enterprise Premium **Option** (Private Preview) |
-| Analytical (HTAP) queries | ScalarDB Analytics — **Enterprise Option**, contracted separately |
+| Analytical queries | ScalarDB Analytics — Community (Apache-2.0, 3.20+) or the **Enterprise Option**, contracted separately |
 | Transactions spanning microservices, minimal application complexity | Enterprise Standard+ with the shared-cluster pattern (Microservice Transaction API, 3.19+) |
 | Transactions spanning microservices, strict per-service isolation | Enterprise Standard+ with separated cluster + Transaction Coordinator (Microservice Transaction API, 3.19+) |
 | Cross-service consistency where a single ACID transaction is not possible | ScalarDB Saga (Apache-2.0, any edition) — see @rules/scalardb-saga-patterns.md |
-| SQL tools, psql, BI or non-Java services must query ScalarDB-managed data | PostgreSQL wire protocol on Cluster 3.20+ (Enterprise, tier to confirm), or the standalone Apache-2.0 frontend on a trusted network — @rules/scalardb-postgres-frontend-patterns.md |
+| SQL tools, psql, BI or non-Java services must query ScalarDB-managed data | PostgreSQL wire protocol on Cluster 3.20+ (Enterprise Premium), or the standalone Apache-2.0 frontend on a trusted network — @rules/scalardb-postgres-frontend-patterns.md |
 | An existing SQL application must keep its native SQL on one database shared with ScalarDB applications | ScalarDB Native JDBC (Apache-2.0; any edition) — @rules/scalardb-native-jdbc-patterns.md |
 
 SLA and support-hour commitments come from the customer's commercial contract

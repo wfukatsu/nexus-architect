@@ -39,7 +39,7 @@ The database name a client connects with is the **ScalarDB namespace**.
 
 | Form | Where it runs | Edition / licence | Security | Use |
 |------|---------------|-------------------|----------|-----|
-| **Inside ScalarDB Cluster nodes** (recommended) | Each node listens when `scalar.db.postgres.enabled=true`; port `scalar.db.postgres.port` (default `5432`) | ScalarDB Cluster 3.20+, **Enterprise** (the release notes do not say Standard or Premium — confirm against the contract before promising it) | Cluster users, privileges, encryption and ABAC apply. With authentication on, login is by password or OIDC token in the password field; `scalar.db.postgres.auth` restricts to `userpass` or `oidc_jwt`; **TLS is required by default when authentication is enabled** | Production access for SQL tools and non-Java clients |
+| **Inside ScalarDB Cluster nodes** (recommended) | Each node listens when `scalar.db.postgres.enabled=true`; port `scalar.db.postgres.port` (default `5432`) | ScalarDB Cluster 3.20+, **Enterprise Premium** (the release notes say only Enterprise; Premium is Scalar's answer, recorded 2026-12-12 — a project on Standard does not have it) | Cluster users, privileges, encryption and ABAC apply. With authentication on, login is by password or OIDC token in the password field; `scalar.db.postgres.auth` restricts to `userpass` or `oidc_jwt`; **TLS is required by default when authentication is enabled** | Production access for SQL tools and non-Java clients |
 | **Standalone `scalardb-postgres-frontend`** | `java -jar scalardb-postgres-frontend.jar scalardb.properties 15432` (Java 17+; engine artifact `com.scalar-labs:scalardb-postgres-frontend-engine`; container built from `server/src/docker`) | Apache-2.0. In front of ScalarDB Cluster it works but is **not recommended for production** (one extra network hop per ScalarDB call); on ScalarDB Core there is **no authentication and no TLS** | None on Core: whoever reaches the port has the configured ScalarDB user's full access. Bind `scalar.db.postgres.listen_address=127.0.0.1` or keep it on a trusted network | Development, evaluation, Community-edition projects on a trusted network |
 
 Config keys named upstream: `scalar.db.postgres.enabled`, `scalar.db.postgres.port`,
@@ -54,7 +54,7 @@ Settings below); the `scalardb` product's 3.20 Cluster configuration reference d
 | Need | Answer |
 |------|--------|
 | psql / BI / reporting / a non-Java service must read or write ScalarDB-managed data with SQL | PostgreSQL wire protocol (Cluster form in production) |
-| A Java application wants ScalarDB transactions through JDBC | ScalarDB SQL JDBC driver (Premium) — @rules/scalardb-jdbc-patterns.md; the PostgreSQL JDBC driver through this frontend is the alternative when the Premium SQL surface is not contracted but Cluster 3.20 with the wire protocol is |
+| A Java application wants ScalarDB transactions through JDBC | ScalarDB SQL JDBC driver (Premium) — @rules/scalardb-jdbc-patterns.md; the PostgreSQL JDBC driver through this frontend is the alternative when the application should keep a PostgreSQL driver — both need Premium on Cluster |
 | A legacy SQL application must keep native SQL on one database shared with ScalarDB | Native JDBC — @rules/scalardb-native-jdbc-patterns.md |
 | An application's SQL is being **migrated** to ScalarDB and is (or may become) PostgreSQL SQL | The `postgres_sql` route of @rules/sql-migration.md: joins, aggregates, window functions, subqueries and CTEs run in the frontend, so those statements need no conversion to ScalarDB SQL or the Core API. Decided per statement, against the refused list and the limits below |
 | The application relies on PostgreSQL semantics the frontend does not enforce (constraints, locks, transactional DDL, `COPY`) | Not this interface, or redesign those parts first (next section) |
@@ -145,10 +145,11 @@ fully honour emits a `NOTICE`; a short list of results differ silently.
 
 The frontend's pages describe a statement or a `BEGIN ... COMMIT` block as one ScalarDB transaction and
 name no way for a PostgreSQL session to join a global transaction (`BEGIN BRANCH`, a Transaction
-Coordinator); `pg_prepared_xacts` is empty because there are "no two-phase transactions". Whether a wire
-session can take part in a transaction that spans services is **unconfirmed** — do not design a
-cross-service transaction through this interface; use the mechanisms of @rules/scalardb-2pc-patterns.md
-through a ScalarDB client, and record the question for Scalar if the design needs it.
+Coordinator); `pg_prepared_xacts` is empty because there are "no two-phase transactions". **A wire session
+cannot take part in a transaction that spans services** in 3.20 (confirmed against the 3.20.2 release, 2026-12-12): it runs
+ordinary one-cluster transactions only. A cross-service transaction goes through a ScalarDB client — the
+CRUD API, or ScalarDB SQL's `GLOBAL_TRANSACTION` mode with the ScalarDB JDBC driver
+(@rules/scalardb-2pc-patterns.md) — never through a PostgreSQL driver.
 
 ## Authentication Settings
 
@@ -189,9 +190,8 @@ maximum lifetime below `scalar.db.cluster.auth.auth_token_expiration_time_minute
 4. Is `40001` retried and `40003` treated as unknown status?
 5. Is the backing database's collation aligned with ScalarDB's byte order, and are Cluster nodes
    and the frontend on the same metadata cache expiry?
-6. Is the edition confirmed for the Cluster form (Enterprise; tier to be verified) rather than
-   assumed?
+6. Is the project on Enterprise Premium for the Cluster form?
 7. Does any statement write a timestamp finer than a millisecond, or use `MERGE` on a frontend older than
    3.20.2?
-8. Does any cross-service transaction pass through a wire session? That is unconfirmed — move it to a
-   ScalarDB client.
+8. Does any cross-service transaction pass through a wire session? It cannot — move it to a ScalarDB
+   client.

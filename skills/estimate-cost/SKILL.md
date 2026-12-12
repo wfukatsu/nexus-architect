@@ -18,9 +18,10 @@ Produce a multi-dimensional cost estimate for the project:
 - ScalarDB sizing (pod count, cluster configuration, DB capacity)
 - When `reports/03_design/scalardb-analytics-design.md` exists, ScalarDB Analytics as its own lines: the
   catalog server (one instance), its metadata database, and the Apache Spark cluster sized from the tables
-  each query scans in full. Its licence and metering are taken from that report's confirmed position; while
-  it is an Open Question the line is shown as unpriced with the question, never as zero and never as an
-  invented figure (@rules/scalardb-edition-profiles.md, @rules/open-questions.md)
+  each query scans in full. Its licence follows the edition that report names: Community has no licence
+  cost, the Enterprise Option is a separately contracted line with metering storage. When the report names
+  no edition, ask; the Enterprise Option's price comes from the contract or the user, never from an invented
+  figure (@rules/scalardb-edition-profiles.md, @rules/open-questions.md)
 
 ## Progress Registry
 
