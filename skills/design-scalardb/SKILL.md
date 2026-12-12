@@ -156,6 +156,12 @@ table-count drift and namespace-name variants at the source:
 python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-cross-references.py" .
 ```
 
+This skill is where the namespace names become final, so a `ns-variant` finding in an earlier
+document (`payments` where the schema defines `payment`) first appears here: list each one as a
+row of `## Differences from the Target Architecture` (§ Agreement With the Target Architecture),
+naming the file, the line and the name the schema defines, so the orchestrator passes it on and
+the owning skill's next run corrects it (#372).
+
 The lint is project-wide; fix every finding **in a file this run wrote**, and report the ones in
 other skills' files under Open Items with the owning skill named — they are not this phase's
 failure and not yours to edit (@rules/architecture-decision-records.md §4 applies to documents

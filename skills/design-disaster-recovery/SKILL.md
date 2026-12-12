@@ -14,7 +14,10 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 - RTO/RPO definitions by service tier
 - Backup strategy (frequency, retention period, test plan)
 - Failover design (cross-region, cross-AZ)
-- Data recovery procedures (including ScalarDB Coordinator table)
+- Data recovery procedures (including ScalarDB Coordinator table) — ScalarDB's backup and restore
+  procedure for the chosen backend is taken from the pinned bundle per
+  `rules/okf-knowledge-bundle.md` at the plugin root, and marked unverified when the bundle could
+  not be read
 - Runbooks (recovery procedures per failure scenario)
 - Recovery test plan (including chaos engineering)
 

@@ -35,6 +35,12 @@ Manually, resolve in this order and use the first hit:
 If neither is obtainable (offline, no git), fall back to Context7 MCP / WebFetch as before, and
 say explicitly that the answer is **not version-pinned**.
 
+Look inside the bundle with Read, Glob and Grep, not with `ls`, `find` or `grep` in the shell: the
+bundle is outside the project being worked on, and under a permission allow list a shell command
+on such a path is refused whether or not the file exists (#373). A refused shell call is therefore
+not evidence that the bundle is absent — check with Glob on the two locations above before saying
+so, and say which of the two you looked in.
+
 All paths below are relative to the resolved `okf/` root. Read
 `guides/how-ai-agents-use-this-bundle.md` once per session before first use — it is the bundle's
 own operating manual and its rules are binding.

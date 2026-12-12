@@ -54,7 +54,7 @@ session() {  # session <name> <model> <prompt> [claude options...]
   # command the allow list would refuse, and their plugins would sit in the measured context. The
   # two variables are what a parent Claude Code session exports to a child it starts.
   (cd "$PROJECT" && env -u CLAUDE_CODE_SUBAGENT_MODEL -u CLAUDE_EFFORT \
-      claude -p "$prompt" --plugin-dir "$STAGE" --model "$model" --setting-sources project,local \
+      claude -p "$prompt" --plugin-dir "$STAGE" --add-dir "$STAGE" --model "$model" --setting-sources project,local \
       --settings "$ROOT/evals/permissions/headless-run.settings.json" --permission-mode dontAsk --disallowedTools ScheduleWakeup \
       --allowedTools "Edit(/$OUT/project/**)" \
       --output-format json --max-budget-usd "$CAP" "$@" < /dev/null \

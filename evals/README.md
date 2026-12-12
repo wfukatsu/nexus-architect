@@ -109,6 +109,11 @@ tools/eval-outcomes.sh run greenfield-brief --permission-mode dontAsk \
   plugin is outside the project), writing under the project only, sub-agents and skills,
   `python3`, a few read-only shell commands; `curl`, `wget`, `git push` and `.env` files are denied.
   `Bash(python3 *)` is as wide as Python is — this narrows a run, it is not a sandbox.
+  The list does not decide everything: a shell command naming a path outside the session's working
+  directories is refused even when its pattern is listed. `ls <staged plugin>/rules/x.md` was
+  refused under `Bash(ls *)` and allowed once the staged plugin was passed with `--add-dir`
+  (measured in isolation, #373), so both runners pass `--add-dir "$STAGE"`. A phase that met the
+  refusal reported the knowledge bundle as unreachable and designed without it.
 - **`--setting-sources project,local`** leaves the user's own settings out. It matters twice:
   a user-level PreToolUse hook that rewrites or pre-approves shell commands makes the allow list
   meaningless (measured on v2.1.345: with user settings loaded, `curl` ran under `dontAsk` with a
