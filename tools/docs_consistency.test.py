@@ -1010,5 +1010,12 @@ for phase, spec in _psd.EXTENSION_PHASES.items():
 check("every extension phase's dashboard model is the one its SKILL.md declares", not tiers, tiers)
 
 print()
+native_rule = read("rules/scalardb-native-jdbc-patterns.md")
+check("the Native JDBC rule gives Oracle's connection levels by layout and names no `add` command",
+      "Oracle: never `REPEATABLE_READ`" in native_rule and "ORA-17030" in native_rule
+      and "Decoupled tables:\n  `SERIALIZABLE`" in native_rule and "`add` registers" not in native_rule
+      and "Adding a table while applications run" in native_rule and "25P02" in native_rule
+      and "has not been re-read" not in native_rule)
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

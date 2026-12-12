@@ -8,11 +8,11 @@ globs:
 # ScalarDB Native JDBC Rules
 
 Reference snapshot for **ScalarDB Native JDBC 3.20** (first release 3.20.0, 2026-10-30, Apache-2.0),
-written from the upstream repository `scalar-labs/scalardb-native-jdbc` at 3.20.0. The driver is a bundle
-product since bundle commit `975847d`: **`products/scalardb-native-jdbc/3.20/`** (release 3.20.1 —
-`overview.md`, `reference/configuration.md`, `reference/transactions.md`, `reference/sql-support.md`,
-`reference/errors.md`, `guides/setting-up-tables.md`). Read the pinned page before quoting a key or a limit:
-this digest predates 3.20.1 and has not been re-read against it line by line.
+read against the bundle product **`products/scalardb-native-jdbc/3.20/`** at bundle commit `975847d`
+(`overview.md`, `reference/configuration.md`, `reference/transactions.md`, `reference/sql-support.md`,
+`reference/errors.md`, `guides/setting-up-tables.md`, `releases/release-notes.md`). The bundle's index names
+release 3.20.1; its pages and release notes already describe **3.20.2**, and this digest follows the pages.
+It is a digest: read the pinned page before quoting a key, a version range or a limit.
 
 ## What It Is — and Is Not
 
@@ -56,10 +56,15 @@ implementation("com.scalar-labs:scalardb-native-jdbc:<VERSION>")   // Maven Cent
 implementation("org.postgresql:postgresql:<VERSION>")             // the vendor driver — supplied by the application
 ```
 
-- Driver line `3.20.x` tracks the ScalarDB `3.20.x` line; 3.20.0 was tested against ScalarDB
-  3.19.1 and ScalarDB 3.20 writes the same metadata columns and states. Java 11 or later.
-- The POM pulls **JSQLParser 5.4**; an application that also uses JSQLParser must pin 5.4 or risk
-  `NoSuchMethodError` at run time.
+- Driver line `3.20.x` tracks the ScalarDB `3.20.x` line; it is tested against ScalarDB 3.19.1, and
+  ScalarDB 3.20 writes the same metadata columns and states. Java 11 or later.
+- Use the line's newest patch. 3.20.1 added Oracle Database 19c and Hibernate `IDENTITY` keys on Oracle and
+  maps MariaDB's error 1020 to `40001`; 3.20.2 fixed a PostgreSQL transaction that could commit its other
+  writes after a duplicate-key `INSERT` (`releases/release-notes.md`).
+- Tested servers and vendor-driver ranges are in `overview.md` (PostgreSQL 16, MySQL 8.4, MariaDB 11.4,
+  SQL Server 2022, Oracle 23 and 19c): take the vendor driver's version from that table.
+- The POM pulls **JSQLParser 5.4** and slf4j-api; an application that also uses JSQLParser pins 5.4, the
+  version the driver is tested with, or the driver can fail at run time.
 - The URL is the vendor URL with `scalardb-native:` inserted after `jdbc:`:
 
 | Engine | URL |
@@ -99,14 +104,31 @@ side's level protects. The default is SNAPSHOT.
 
 | Driver `setTransactionIsolation` | `scalar.db.consensus_commit.isolation_level` | `scalar.db.jdbc.isolation_level` |
 |----------------------------------|----------------------------------------------|----------------------------------|
-| `TRANSACTION_READ_COMMITTED` | `READ_COMMITTED` | `REPEATABLE_READ` |
-| `TRANSACTION_REPEATABLE_READ` (= SNAPSHOT, driver default) | `SNAPSHOT` (ScalarDB default) | `REPEATABLE_READ` |
-| `TRANSACTION_SERIALIZABLE` | `SERIALIZABLE` | `SERIALIZABLE` on PostgreSQL; `REPEATABLE_READ` on MySQL / MariaDB / SQL Server; **refused on Oracle** (`0AN01`) |
+| `TRANSACTION_READ_COMMITTED` | `READ_COMMITTED` | `REPEATABLE_READ`; on Oracle by layout (below) |
+| `TRANSACTION_REPEATABLE_READ` (= SNAPSHOT, driver default) | `SNAPSHOT` (ScalarDB default) | `REPEATABLE_READ`; on Oracle by layout (below) |
+| `TRANSACTION_SERIALIZABLE` | `SERIALIZABLE` | `SERIALIZABLE` on PostgreSQL; `REPEATABLE_READ` with a short lock wait on MySQL / MariaDB / SQL Server; **refused on Oracle** (`0AN01`) |
 
-`TRANSACTION_READ_UNCOMMITTED` is refused. SERIALIZABLE is implemented per engine (SSI on
-PostgreSQL, shared locks held to commit on MySQL / MariaDB / SQL Server); design the retry budget
-accordingly. Put the agreed level in `work/version-decisions.json` next to the ScalarDB pin so a
-later `scalardb:config` run does not silently diverge.
+`scalar.db.jdbc.isolation_level` is the level of ScalarDB's own connections. A decoupled table the driver
+serves needs at least `REPEATABLE_READ` there; an inline table has no such requirement.
+
+- **Oracle: never `REPEATABLE_READ`.** The Oracle JDBC driver refuses it (`ORA-17030`) and ScalarDB's
+  connection pool fails to start. Inline tables: `READ_COMMITTED`, or unset. Decoupled tables:
+  `SERIALIZABLE`, ScalarDB's minimum there — and concurrent ScalarDB writes then fail now and then with
+  `ORA-08177`, a retryable conflict, so prefer the inline layout on Oracle under write load.
+- **SERIALIZABLE** is implemented per engine: SSI on PostgreSQL, where every ScalarDB application sets
+  `scalar.db.jdbc.isolation_level=SERIALIZABLE` and also retries a read that fails with SQLState `40001`;
+  shared locks held to commit on MySQL / MariaDB / SQL Server, where ScalarDB's connections get a short lock
+  wait in `scalar.db.contact_points` (`sessionVariables=innodb_lock_wait_timeout=1`, `lockTimeout=1000`)
+  so that a blocked ScalarDB write fails fast. Design the retry budget accordingly; on SQL Server a
+  read-write transaction that scans a table ScalarDB keeps writing hardly progresses — read and write by key.
+- **One exception to "the same level"**: a transaction that only reads may run at READ COMMITTED, declared
+  `setReadOnly(true)`, while everything else runs at SNAPSHOT. Its reads never fail on in-flight rows.
+  Choose READ COMMITTED for that behaviour, not for speed: it costs more per statement in the driver.
+- `TRANSACTION_READ_UNCOMMITTED` is refused. Set the level with `setTransactionIsolation` only, between
+  transactions (`25001` once the transaction has run a statement); `SET`-style statements are refused.
+
+Put the agreed level in `work/version-decisions.json` next to the ScalarDB pin so a later
+`scalardb:config` run does not silently diverge.
 
 ## Conflicts: `40001` Means Roll Back and Retry
 
@@ -123,10 +145,17 @@ back. The driver fails rather than reads around it:
   @rules/scalardb-exception-handling.md. Engine errors that end the transaction (MySQL lock wait
   timeouts with `innodb_rollback_on_timeout`, SQL Server batch-aborting errors) leave it
   rollback-only too.
-- Reads through subqueries, `GROUP BY`, `DISTINCT`, derived tables, CTEs or `UNION` are **not
-  checked** for later changes: read the rows you will write with a direct `SELECT` (or
-  `SELECT ... FOR UPDATE`) first.
-- `setReadOnly(true)` transactions refuse writes to ScalarDB tables with `25006`.
+- Reads through subqueries, `GROUP BY`, `DISTINCT`, a RIGHT or FULL JOIN, derived tables, CTEs or
+  `UNION` are **not checked** for later changes: read the rows you will write with a direct `SELECT`
+  (or `SELECT ... FOR UPDATE`) first.
+- `setReadOnly(true)` transactions refuse writes to ScalarDB tables with `25006`; on MySQL a locking
+  read of a ScalarDB table is refused in one too.
+- `57014`: a write was cancelled or its query timeout passed; the transaction is rollback-only.
+- PostgreSQL, from 3.20.2: after a duplicate key on an `INSERT` the transaction is aborted as PostgreSQL's
+  own is — later statements and `commit()` fail with `25P02` until a rollback (or a rollback to a
+  savepoint; pgjdbc's `autosave` continues).
+- MySQL / MariaDB: a lock wait timeout undoes the statement only, unless `innodb_rollback_on_timeout`
+  is on. MariaDB's "Record has changed since last read" (error 1020) comes as `40001`.
 
 ## Statements Refused on ScalarDB Tables (`0AN01`)
 
@@ -137,17 +166,27 @@ functions), multi-row `INSERT ... VALUES`, single-table `UPDATE` / `DELETE` by k
 Refused, so the application must be rewritten before the driver is adopted:
 
 - `INSERT ... SELECT` into or out of a ScalarDB table; `SELECT INTO`; `CREATE TABLE AS SELECT`
-- Upserts: `ON CONFLICT`, `MERGE`, `ON DUPLICATE KEY UPDATE`, `INSERT IGNORE`
+- Upserts: `ON CONFLICT`, `MERGE`, `ON DUPLICATE KEY UPDATE`, `INSERT IGNORE` — read the row, then
+  insert or update it in one transaction; the loser of a race gets `40001`, or at READ COMMITTED the
+  database's duplicate-key error, and retries either way
 - `UPDATE` / `DELETE` that reads another table (`FROM`, `USING`, joins, subqueries), statements
   that write several tables, writable CTEs — **read the keys first, then write by key in the same
   transaction**
 - `UPDATE` of a key column; `RETURNING` on `UPDATE` / `DELETE`
 - DDL and `TRUNCATE` on a ScalarDB table (including views and indexes); `CALL` / `EXEC`;
   functions that run SQL given as text (`dblink`, `OPENQUERY`, ...)
-- Writes naming `tx_*` / `before_*` columns; statements the driver cannot parse
+- Writes naming `tx_*` / `before_*` columns; statements on a ScalarDB table the driver cannot parse
+- Per engine (`reference/sql-support.md`): T-SQL's own transaction statements and table hints other than
+  the locking ones on SQL Server; `FOR SHARE`, `RETURNING ... INTO`, `FOR UPDATE WAIT n` and
+  `ALTER SESSION SET ISOLATION_LEVEL` on Oracle; a `BEFORE INSERT` trigger on the table on MySQL and Oracle
 
-Reading a `tx_*` / `before_*` column fails as a missing column; naming ScalarDB's own metadata
-tables returns `42000`. `SELECT *` on an inline-layout table returns only the data columns.
+Reading a `tx_*` / `before_*` column fails as a missing column; naming a decoupled table's
+`<table>_tx_metadata` / `<table>_scalardb`, or a synonym of a ScalarDB table, returns `42000`. `SELECT *`
+on an inline-layout table returns only the data columns.
+
+**Key columns: `INTEGER` or `BIGINT`, not `SMALLINT` / `TINYINT` / `MEDIUMINT`.** ScalarDB keeps narrower
+integers as `INT` in its metadata; a narrow key makes a read by key look at every in-flight row of the
+table (PostgreSQL, SQL Server) or read back as `INT` (MySQL, MariaDB).
 
 **Passthrough** (`setClientInfo("scalar.db.native_jdbc.passthrough", "true")` in autocommit mode)
 sends statements unchanged — for tables ScalarDB does not manage only. Anything naming a ScalarDB
@@ -155,21 +194,34 @@ table, ScalarDB's schema or the coordinator namespace is still refused, even ins
 
 ## Setup, Grants and Database Settings
 
-- Run `scalardb-native-tools setup` once per database before the first connection (it creates the
-  read views the driver needs); `check` verifies, `teardown` undoes, `add` registers a table while
-  applications run. `--backfill` writes metadata for tables **imported** into ScalarDB (off by
-  default); `backfill` repairs rows whose metadata is NULL. Treat the tools run as a migration
-  step with an owner, not as a developer convenience.
+- Run `scalardb-native-tools setup` before the driver serves a ScalarDB table (it creates the in-flight
+  index and the read view per table); `check` verifies and exits 1 on anything to fix, `teardown` undoes
+  (required before ScalarDB's `dropTable` / `dropNamespace` on PostgreSQL). `backfill`, or
+  `setup --backfill` (off by default), writes metadata for **imported decoupled** tables and repairs rows
+  whose metadata is NULL (ScalarDB's `DB-CORE-20013`); an inline table never needs it. Treat the tools run
+  as a migration step with an owner, not as a developer convenience. A statement on a table the setup has
+  not been run for fails with `55000`.
+- **Adding a table while applications run** is the setup again, in this order: import or create the table in
+  ScalarDB, run `setup` (it waits out the applications' catalog TTL; give `--catalog-ttl` the longest
+  `catalog_ttl_millis` in use), and only then let ScalarDB transactions write the table. Until the TTL
+  passes a running driver treats the new table as an ordinary one.
+- **After upgrading the driver on Oracle, run the setup again**: 3.20.1 rebuilds the in-flight index in a
+  function-based form, and `check` reports a table set up by 3.20.0 as not set up until then.
+- Once a table is ScalarDB's, read and write it through the driver or ScalarDB only — the vendor driver
+  alone reads uncommitted ScalarDB data and writes rows without metadata. DDL on a ScalarDB table goes
+  through ScalarDB's admin, then the setup again.
 - The application user needs `SELECT` on `scalardb.metadata` (and `scalardb.virtual_tables` for
   decoupled tables), its normal privileges on each ScalarDB table (and `<table>_tx_metadata` when
   decoupled), and `SELECT` on each read view — `scalardb-native-tools setup --grant <user>`.
   Missing catalog access refuses the connection with `42501`; a missing view grant fails
-  statements with `55000`.
+  statements with `55000`. Give the same `--grant` users on every run: a run may recreate a view and
+  drop its grants.
 - On PostgreSQL before 15, SQL Server and Oracle the read view runs with its **owner's** rights, so
   column privileges on the base table do not apply through it — grant the view only to users who
   may read every column. Row-level security still applies.
-- Never create views, triggers, procedures, functions or cascading foreign keys over ScalarDB
-  tables: they reach the rows without ScalarDB's protocol. `check` reports the ones it finds.
+- Never create views, triggers, procedures, functions or foreign keys with a cascading action
+  (`CASCADE`, `SET NULL`, `SET DEFAULT`) over ScalarDB tables: they reach the rows without ScalarDB's
+  protocol. `check` reports the ones it finds; SQL built at run time is not seen.
 
 | Engine | Required setting | If wrong |
 |--------|------------------|----------|
@@ -178,18 +230,20 @@ table, ScalarDB's schema or the coordinator namespace is still refused, even ins
 | SQL Server | `READ_COMMITTED_SNAPSHOT ON`, `ALLOW_SNAPSHOT_ISOLATION ON`, `XACT_ABORT` off | Connection refused (`08004`) |
 | SQL Server | `QUOTED_IDENTIFIER`, `ANSI_NULLS`, `ANSI_PADDING`, `ANSI_WARNINGS` on | Writes fail |
 
-Known driver issues at 3.20.0: pgjdbc before 42.7 fails `Connection.abort()` on Java 24+; MariaDB
-Connector/J 3.4 is outside the supported range.
+Known vendor-driver issues (`overview.md`): pgjdbc before 42.7 fails `Connection.abort()` on Java 24+;
+MariaDB Connector/J 3.4 is outside the supported range.
 
 ## Review Checklist
 
 A design or code review that meets this driver asks:
 
 1. Is every ScalarDB application on the same tables pinned to the **same isolation level** (table
-   above), and is that recorded?
+   above), with `scalar.db.jdbc.isolation_level` set for the engine and — on Oracle — the layout, and is
+   that recorded?
 2. Does the application retry on `40001` with a new transaction, and never swallow it?
 3. Are the refused statement shapes absent, or rewritten as read-keys-then-write-by-key?
-4. Is `scalardb-native-tools setup` (and the grants) part of the deployment runbook, with the
-   catalog TTL lowered during ScalarDB DDL?
+4. Is `scalardb-native-tools setup` (and the grants) part of the deployment runbook — run again after a
+   table is added and after a driver upgrade on Oracle — with ScalarDB writes to a new table held until
+   the catalog TTL has passed?
 5. Is there exactly one database per connection — no cross-database transaction expectation?
 6. Does nothing (view, trigger, FK cascade, passthrough) reach a ScalarDB table around the driver?
