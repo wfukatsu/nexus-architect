@@ -140,6 +140,28 @@ with tempfile.TemporaryDirectory() as tmp:
                  "```mermaid\n---\ntitle: Order flow\n---\n%% overview of the flow\nsequenceDiagram\n  A->>B: hi\n```\n")
     r = cli_mode("validate-mermaid.sh", diagrams)
     check("an init directive, a config block and a comment before the diagram type are valid", r.returncode == 0, r.stderr)
+    # Valid Mermaid the validator used to reject (issue #338), and what it must still reject.
+    for body, want, what in (
+            ("C4Container\n  title Shop\n  Container(api, \"API\", \"Java\")\n", 0, "C4Container"),
+            ("C4Component\n  Component(c, \"Orders\")\n", 0, "C4Component"),
+            ("C4Deployment\n  Deployment_Node(n, \"Node\") {\n  }\n", 0, "C4Deployment"),
+            ("C4Dynamic\n  Rel(a, b, \"calls\")\n", 0, "C4Dynamic"),
+            ("flowchart LR\n  A>Asymmetric] --> B\n  B --> C>flag]\n  C -->|yes| D>done]\n", 0,
+             "the asymmetric node shape id>text]"),
+            ("flowchart LR\n  A[a>b] --> B[<b>bold</b>]\n", 0, "a > inside a bracketed label"),
+            ("sequenceDiagram\n  A->>B: done :)\n  Note right of B: (see 3\n  A-)B: async\n  A--)B: async\n", 0,
+             "sequence message and note text after the colon, and the async arrows"),
+            ("flowchart LR\n  %% a comment with an open ( parenthesis [\n  A --> B\n", 0,
+             "a %% comment with an open parenthesis"),
+            ("flowchart LR\n  A[open --> B\n", 1, "an unclosed bracket is still rejected"),
+            ("flowchart LR\n  %% fine (\n  A(open --> B\n", 1, "a comment does not hide an unclosed parenthesis elsewhere"),
+            ("sequenceDiagram\n  rect rgb(0, 0, 0\n  A->>B: hi\n  end\n", 1,
+             "an unclosed parenthesis before a sequence message is still rejected"),
+            ("C4Banana\n  A --> B\n", 1, "an unknown C4-like type is still rejected")):
+        with open(diagrams, "w", encoding="utf-8") as fh:
+            fh.write("```mermaid\n" + body + "```\n")
+        r = cli_mode("validate-mermaid.sh", diagrams)
+        check("Mermaid %s: exit %d" % (what, want), r.returncode == want, r.stderr)
     with open(diagrams, "w", encoding="utf-8") as fh:
         fh.write("```mermaid\nfoo 50% coverage\\c tail\n```\n")
     r = cli_mode("validate-mermaid.sh", diagrams)
@@ -527,6 +549,34 @@ with tempfile.TemporaryDirectory() as tmp:
     check("recording resumes from the kept checkpoint",
           got == [("PHASE_COMPLETED", "analyze"), ("PHASE_STARTED", "report")], got)
 
+    # After `cd services` the session's cwd is below the project: the recorder walks up to it,
+    # as the shell validators do, and charges and audits the project there (issue #338).
+    up = os.path.join(tmp, "up")
+    up_sub = os.path.join(up, "services", "order")
+    os.makedirs(up_sub)
+    os.makedirs(os.path.join(up, "work"))
+    up_transcript = os.path.join(tmp, "up.jsonl")
+    with open(os.path.join(up, "work", "pipeline-progress.json"), "w") as fh:
+        json.dump({"phases": {}}, fh)
+    with open(up_transcript, "w") as fh:
+        fh.write(turn("u1", "claude-sonnet-5-5", 40))
+    uctx = {"cwd": up_sub, "transcript_path": up_transcript, "session_id": "u"}
+    fire("record_token_usage.py", "toolu_UP1", ("python3",), uctx)
+    with open(os.path.join(up, "work", "pipeline-progress.json"), "w") as fh:
+        json.dump({"phases": {"investigate": {"status": "in_progress", "plugin": "architect"}}}, fh)
+    with open(up_transcript, "a") as fh:
+        fh.write(turn("u2", "claude-sonnet-5-5", 2))
+    fire("record_token_usage.py", "toolu_UP2", ("python3",), uctx)
+    up_ledger = os.path.join(up, "work", "token-usage.json")
+    up_events = os.path.join(up, "work", "audit", "events.jsonl")
+    check("from a directory below the project the recorder charges the project's ledger",
+          os.path.isfile(up_ledger) and json.load(open(up_ledger))["totals"]["output_tokens"] == 42
+          and not os.path.exists(os.path.join(up_sub, "work")),
+          os.listdir(os.path.join(up, "work")))
+    check("... and writes its PHASE_* events to the project's audit log",
+          os.path.isfile(up_events)
+          and [json.loads(l)["event"] for l in open(up_events) if l.strip()] == ["PHASE_STARTED"])
+
 print("The gate verdict stops a hand-off")
 
 gate = handlers("block-on-gate-fail.sh", "PreToolUse")
@@ -575,6 +625,64 @@ with tempfile.TemporaryDirectory() as tmp:
     for command in ("git stash push -m wip", "git push --dry-run origin x", "git status", "gh pr view 12",
                     "gh pr list", "echo pushing the pr forward", "git log --oneline"):
         check("FAIL leaves alone: %s" % command, bash(command).returncode == 0)
+    # Every simple command is judged, in every spelling a shell accepts (issue #337).
+    for command in ("git push --dry-run && git push", "git push -n origin x; git push origin x",
+                    "git status\ngit push", "/usr/bin/git push", "\\git push", "bash -c 'git push origin x'",
+                    'sh -c "cd services && git push"', 'eval "git push"', 'git -c core.sshCommand="ssh -i k" push',
+                    'GIT_SSH_COMMAND="ssh -i k" git push', "if git push; then echo ok; fi", "env FOO=1 git push",
+                    "git push 2>&1 | tail -3", "echo $(git push)", "echo `git push`",
+                    "timeout 60 git push", "xargs git push", "nice -n 5 git push", "ssh host git push",
+                    "find . -maxdepth 0 -exec git push \\;", "timeout 60 gh pr merge 3",
+                    "gh api repos/o/r/pulls -X POST -f title=t", "gh api -X PUT repos/o/r/pulls/3/merge",
+                    "gh api repos/o/r/pulls -f title=t -f head=x -f base=main",
+                    "gh api --method=PUT /repos/{owner}/{repo}/pulls/3/merge",
+                    "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+                    "glab api projects/1/merge_requests -X POST", "glab api -X PUT projects/1/merge_requests/3/merge"):
+        result = bash(command)
+        check("FAIL blocks: %r" % command, result.returncode == 2, (result.returncode, result.stderr[:120]))
+    spaced = os.path.join(project, "dir x")
+    os.makedirs(spaced)
+    for command, cwd in (("cd %s && git push" % project, plain), ("cd %s; git push" % project, plain),
+                         ("git -C %s push" % project, plain), ('git -C "%s" push' % spaced, plain),
+                         ("cd project/services && git push -u origin x", tmp), ("git -C project push", tmp),
+                         ("git -C project -C services push", tmp), ("cd plain && cd ../project && git push", tmp),
+                         ("gh pr create --fill", inner)):
+        result = bash(command, cwd=cwd)
+        check("FAIL blocks a hand-off aimed at the project from %s: %r" % (os.path.basename(cwd), command.replace(tmp, "<tmp>")),
+              result.returncode == 2 and verdict_file in result.stderr, (result.returncode, result.stderr[:120]))
+    for command, cwd in (("gh api repos/o/r/pulls", inner), ("gh api repos/o/r/pulls/3/merge", inner),
+                         ("glab api projects/1/merge_requests", inner), ('git commit -m "git push later"', inner),
+                         ('echo "git push"', inner), ("git push --dry-run && git status", inner),
+                         ("cd %s && git status" % project, plain), ("git -C %s push" % plain, plain),
+                         ("cd %s && git push --dry-run" % project, plain)):
+        check("FAIL leaves alone from %s: %r" % (os.path.basename(cwd), command.replace(tmp, "<tmp>")), bash(command, cwd=cwd).returncode == 0)
+    check("a command shlex cannot split falls back to matching its text",
+          bash("git push origin x; echo \"unclosed").returncode == 2)
+
+    # Without python3 the verdict cannot be read: a hand-off is let through with a warning, once
+    # per tool call, and anything else passes silently.
+    nopy = os.path.join(tmp, "nopy-bin")
+    os.makedirs(nopy)
+    for d in ("/bin", "/usr/bin"):
+        for name in os.listdir(d):
+            link = os.path.join(nopy, name)
+            if not name.startswith("python") and not os.path.lexists(link):
+                os.symlink(os.path.join(d, name), link)
+
+    def bash_nopy(command, tid):
+        event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": inner,
+                 "tool_use_id": tid, "tool_input": {"command": command}}
+        return subprocess.run(["/bin/bash", os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
+                              input=json.dumps(event), capture_output=True, text=True)
+
+    probe = subprocess.run(["/bin/bash", "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
+    check("(the python-less PATH really has no python3)", probe.returncode != 0)
+    results = [bash_nopy("git push", "toolu_NOPY1") for _ in range(2)]
+    check("without python3 a push passes with a warning that the verdict was not checked, once per call",
+          [r.returncode for r in results] == [0, 0] and "not checked" in results[0].stderr
+          and results[1].stderr == "", [(r.returncode, r.stderr) for r in results])
+    r = bash_nopy("echo push", "toolu_NOPY2")
+    check("... and a command that is not a hand-off gets no warning", r.returncode == 0 and r.stderr == "", r.stderr)
     check("another tool is not the hook's business", bash("git push", tool="Write").returncode == 0)
     codes = [bash("git push", tid="toolu_SAME").returncode for _ in range(4)]
     check("four copies of one call refuse once, which is enough to block it", codes == [2, 0, 0, 0], codes)

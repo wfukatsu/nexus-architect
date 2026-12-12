@@ -37,7 +37,7 @@ Design rules:
   - NEVER fail the session: any error -> exit 0 (set NEXUS_TOKEN_DEBUG=1 to
     append tracebacks to work/token-usage.err).
   - Inert outside initialized pipeline projects (work/pipeline-progress.json
-    must exist).
+    must exist at or above the session's cwd; the nearest one is the project).
   - Pricing (incl. time-limited introductory prices) comes from
     skills/common/references/model-pricing.json — the single source of truth
     shared with /architect:estimate-token-cost.
@@ -435,6 +435,18 @@ def claim_once(tool_use_id):
     return True
 
 
+def project_root(start):
+    """The nearest directory at or above `start` that holds work/pipeline-progress.json, or None."""
+    path = os.path.abspath(start)
+    while True:
+        if os.path.isfile(os.path.join(path, "work", "pipeline-progress.json")):
+            return path
+        parent = os.path.dirname(path)
+        if parent == path:
+            return None
+        path = parent
+
+
 def main():
     raw = sys.stdin.read()
     try:
@@ -450,10 +462,13 @@ def main():
     if not transcript or not os.path.isfile(transcript):
         return
 
+    # The project is the nearest directory at or above cwd holding work/pipeline-progress.json, as
+    # the shell validators find it: a session that ran `cd services` still charges its project.
+    cwd = project_root(cwd)
+    if cwd is None:
+        return  # not an initialized pipeline project -> stay inert
     work = os.path.join(cwd, "work")
     progress_path = os.path.join(work, "pipeline-progress.json")
-    if not os.path.isfile(progress_path):
-        return  # not an initialized pipeline project -> stay inert
 
     pricing = find_pricing()
     if not pricing:

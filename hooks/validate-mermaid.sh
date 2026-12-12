@@ -35,7 +35,7 @@ validate_file() {
       {print}')
     FIRST_LINE=$(printf '%s\n' "$BODY" | grep -m1 '[a-zA-Z]')
     if [ -n "$FIRST_LINE" ]; then
-      if ! echo "$FIRST_LINE" | grep -qiE '^\s*(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4Context|mindmap|timeline|sankey|xychart|block-beta|packet-beta|kanban|architecture-beta)\b'; then
+      if ! echo "$FIRST_LINE" | grep -qiE '^\s*(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|mindmap|timeline|sankey|xychart|block-beta|packet-beta|kanban|architecture-beta)\b'; then
         ERRORS="${ERRORS}Block $BLOCK_NUM: Unknown diagram type: $(echo "$FIRST_LINE" | head -c 60)"$'\n'
       fi
     else
@@ -43,9 +43,19 @@ validate_file() {
     fi
 
     # Check for unbalanced brackets.
-    # Strip double-quoted label content first: brackets/parens inside quoted
-    # labels (e.g. A["決済 (カード)"]) are legal and must not be counted.
-    STRIPPED=$(echo "$block" | sed 's/"[^"]*"//g')
+    # `%%` comment and directive lines are not diagram text: an open parenthesis in a comment is
+    # legal. Then strip double-quoted label content: brackets/parens inside quoted labels
+    # (e.g. A["決済 (カード)"]) are legal and must not be counted.
+    STRIPPED=$(printf '%s\n' "$block" | grep -v '^[[:space:]]*%%' | sed 's/"[^"]*"//g')
+    # In a sequence diagram the text after the first `:` of a line is free message or note text
+    # (`A->>B: done :)`), and `-)` / `--)` are the async arrows, not parentheses.
+    if echo "$FIRST_LINE" | grep -qE '^[[:space:]]*sequenceDiagram'; then
+      STRIPPED=$(printf '%s\n' "$STRIPPED" | sed -E 's/:.*$//; s/-+\)//g')
+    fi
+    # The asymmetric node shape `id>text]` opens with `>` and closes with `]`: drop it whole. The
+    # id must start a statement or follow an edge (`-->`, `---`, `|label|`, `&`), so a `>` inside a
+    # bracketed label (`A[a>b]`, `A[<b>bold</b>]`) is not taken for one.
+    STRIPPED=$(printf '%s\n' "$STRIPPED" | sed -E 's/(^[[:space:]]*|[-=.>|&][[:space:]]*)[A-Za-z0-9_]+>[^]]*\]/\1/g')
     # Strip erDiagram relationship cardinality markers (e.g. ||--o{, }o--o{, }|..|{)
     # whose braces are relationship syntax, not block delimiters. Attribute-block
     # braces (CUSTOMER { ... }) are preceded by a name/space and stay counted.

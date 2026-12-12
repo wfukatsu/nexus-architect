@@ -4,9 +4,12 @@
 # guard, it runs them before Claude may end its turn; a failure exits 2, which sends the failing
 # suites back to Claude as the reason it is not done.
 #
-# One tree state is judged once. The state (diff against HEAD plus untracked files) is recorded
-# before the run, so a second stop on the same state passes: after a failure Claude either changes
-# something, which is a new state and a new run, or stops and tells the user what is still failing.
+# One tree state is judged once. The state (diff against HEAD plus untracked files) is computed
+# before the run and recorded once the run has finished, pass or fail, so a second stop on the same
+# state passes: after a failure Claude either changes something, which is a new state and a new
+# run, or stops and tells the user what is still failing. A run that never finishes — killed by the
+# hook timeout — records nothing, so the next stop on that state runs the suites again instead of
+# passing without a verdict.
 # That also keeps a question asked in the middle of unfinished work from being answered with a
 # repair attempt on every turn. Commits are not judged here — CI runs the same suites on push.
 #
@@ -36,10 +39,12 @@ state="$( { printf '%s\n' "$changed"; git diff HEAD -- $present 2>/dev/null
           } | shasum | cut -d' ' -f1)"
 MARK="$GIT_DIR_PATH/nexus-stop-check.state"
 [ -f "$MARK" ] && [ "$(cat "$MARK" 2>/dev/null)" = "$state" ] && exit 0
-printf '%s\n' "$state" > "$MARK"
 
 CMD="${NEXUS_STOP_CHECK_CMD:-bash tools/run-tests.sh}"
-out="$(eval "$CMD" 2>&1)" && exit 0
+out="$(eval "$CMD" 2>&1)"
+status=$?
+printf '%s\n' "$state" > "$MARK"
+[ "$status" -eq 0 ] && exit 0
 
 {
   echo "Contract suites fail on the current working tree ($CMD)."

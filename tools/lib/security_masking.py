@@ -16,6 +16,13 @@ PLACEHOLDER_WORDS = {
     "none", "null", "true", "false", "undefined", "xxx", "xxxx", "xxxxx"
 }
 
+# Words that mark a value as a placeholder when they are one of its delimited tokens
+# (`example-api-key`, `db.example.com`, `your_token`), not when they are merely inside it: a real
+# secret can contain `example` (`Xexample9Kq2Lm`).
+PLACEHOLDER_MARKS = {"example", "dummy", "placeholder", "redacted", "your"}
+_TOKEN_DELIMITERS = re.compile(r"[-_.:/@\s]+")
+
+
 def is_placeholder(val: str) -> bool:
     """Return True if val looks like an intentional placeholder or template variable."""
     s = val.strip()
@@ -24,8 +31,9 @@ def is_placeholder(val: str) -> bool:
     s_lower = s.lower()
     if s_lower in PLACEHOLDER_WORDS:
         return True
-    # Variables: <...>, [...], {...}, ${...}, $(...), %...%
+    # Variables: <...>, ＜...＞, [...], {...}, ${...}, $(...), %...%
     if (s.startswith("<") and s.endswith(">")) or \
+       (s.startswith("＜") and s.endswith("＞")) or \
        (s.startswith("[") and s.endswith("]")) or \
        (s.startswith("${") and s.endswith("}")) or \
        (s.startswith("$(") and s.endswith(")")) or \
@@ -35,19 +43,26 @@ def is_placeholder(val: str) -> bool:
     # Masked characters like *** or xxx
     if all(c in "*xX.-_" for c in s):
         return True
-    # Contains obvious placeholder markers
-    for mark in ("example", "dummy", "placeholder", "redacted", "your-", "your_"):
-        if mark in s_lower:
+    # A placeholder word, or a run of x / * (`sk_live_xxxxxxxx`), as one delimited token.
+    for token in _TOKEN_DELIMITERS.split(s_lower):
+        if token in PLACEHOLDER_MARKS or (len(token) >= 3 and set(token) <= set("x*")):
             return True
     return False
 
 _SECRET_KEY = (r"(?:api[_-]?key|client[_-]?secret|secret[_-]?key|account[_-]?key|password|passwd|pwd"
-               r"|access[_-]?token|auth[_-]?token)")
+               r"|access[_-]?token|auth[_-]?token"
+               r"|パスワード|秘密鍵|アクセスキー|トークン|シークレット)")
+# An `output_language: ja` report writes the separator full-width (`パスワード：…`, `password＝…`).
+_SEP = r"[:=：＝]"
 
 
 def _mixed(val: str) -> bool:
-    """True when val holds both a letter and a digit — the shape of a generated secret."""
-    return any(c.isalpha() for c in val) and any(c.isdigit() for c in val)
+    """True when val holds both an ASCII letter and a digit — the shape of a generated secret.
+
+    ASCII only: str.isalpha() is true for kana and kanji, and Japanese prose after a key
+    (`トークン：有効期限は30日間`) is not a secret.
+    """
+    return any(c.isascii() and c.isalpha() for c in val) and any(c.isascii() and c.isdigit() for c in val)
 
 
 PATTERNS = [
@@ -58,7 +73,7 @@ PATTERNS = [
     },
     {
         "name": "AWS Secret Access Key",
-        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])aws[_-]?secret[_-]?access[_-]?key[\"']?\s*[:=]\s*[\"']?([A-Za-z0-9/+=]{40})(?![A-Za-z0-9/+=])"),
+        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])aws[_-]?secret[_-]?access[_-]?key[\"']?\s*" + _SEP + r"\s*[\"']?([A-Za-z0-9/+=]{40})(?![A-Za-z0-9/+=])"),
         "extract": lambda m: m.group(1),
     },
     {
@@ -87,6 +102,16 @@ PATTERNS = [
         "extract": lambda m: m.group(1),
     },
     {
+        "name": "GitLab Personal Access Token",
+        "regex": re.compile(r"\b(glpat-[A-Za-z0-9_-]{20,})(?![A-Za-z0-9_-])"),
+        "extract": lambda m: m.group(1),
+    },
+    {
+        "name": "Stripe Live Key",
+        "regex": re.compile(r"\b((?:sk|rk)_live_[A-Za-z0-9]{16,})\b"),
+        "extract": lambda m: m.group(1),
+    },
+    {
         "name": "Google API Key",
         "regex": re.compile(r"\b(AIza[0-9A-Za-z-_]{35})\b"),
         "extract": lambda m: m.group(1),
@@ -97,21 +122,28 @@ PATTERNS = [
         "extract": lambda m: m.group(1),
     },
     {
+        # Oracle thin-driver URL with inline credentials: jdbc:oracle:thin:user/password@host…
+        "name": "Database URI Credential",
+        "regex": re.compile(r"(?i)\bjdbc:oracle:thin:[^/\s@:\"']+/([^@\s\"']+)@"),
+        "extract": lambda m: m.group(1),
+    },
+    {
         "name": "JSON Web Token",
         "regex": re.compile(r"(?<![A-Za-z0-9_-])(eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})"),
         "extract": lambda m: m.group(1),
     },
     {
         "name": "Bearer Token",
-        "regex": re.compile(r"(?i)\bauthorization[\"']?\s*[:=]\s*[\"']?bearer\s+([A-Za-z0-9._~+/=-]{20,})"),
+        "regex": re.compile(r"(?i)\bauthorization[\"']?\s*" + _SEP + r"\s*[\"']?bearer\s+([A-Za-z0-9._~+/=-]{20,})"),
         "extract": lambda m: m.group(1),
     },
     {
         # A quoted value: `password: "…"`, `DB_PASSWORD='…'`, `"client_secret": "…"`. The keyword is
         # anchored on a non-alphanumeric rather than \b, which does not hold after `_`
-        # (MYSQL_PASSWORD), and the key may carry its own closing quote (JSON).
+        # (MYSQL_PASSWORD), and the key may carry its own closing quote (JSON). The value is ASCII:
+        # a quoted Japanese phrase after a Japanese key (`トークン: "有効期限は三十日"`) is prose.
         "name": "Hardcoded Secret / Password Assignment",
-        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])" + _SECRET_KEY + r"[\"']?\s*[:=]\s*[\"']([^\"'\s]{8,})[\"']"),
+        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])" + _SECRET_KEY + r"[\"']?\s*" + _SEP + r"\s*[\"']((?:(?![\"'])[\x21-\x7e]){8,})[\"']"),
         "extract": lambda m: m.group(1),
     },
     {
@@ -119,7 +151,7 @@ PATTERNS = [
         # string. Prose follows these keywords far more often than a secret does ("password: must
         # be rotated"), so the value has to mix letters and digits to count.
         "name": "Hardcoded Secret / Password Assignment",
-        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])" + _SECRET_KEY + r"\s*[:=]\s*([^\"'\s;&,<>\[\]{}()$%`|]{8,})"),
+        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])" + _SECRET_KEY + r"\s*" + _SEP + r"\s*((?:(?![\"'\s;&,<>\[\]{}()$%`|])[\x21-\x7e]){8,})"),
         "extract": lambda m: m.group(1) if _mixed(m.group(1)) else "",
     },
 ]
