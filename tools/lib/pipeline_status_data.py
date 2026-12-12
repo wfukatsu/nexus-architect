@@ -1187,9 +1187,7 @@ def canonical_api_style_options(project_dir, options):
     except (OSError, ValueError) as exc:
         return _invalid_api_style(effective, ["invalid canonical API-style decision: %s" % exc])
 
-    repository_root = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
-    okf_root = os.path.join(repository_root, "knowledge", "okf-scalardb-scalardl", "okf")
-    errors = validate_document(document, project_dir=project_dir, okf_root=okf_root)
+    errors = validate_document(document)
     if errors:
         return _invalid_api_style(effective, ["invalid canonical API-style decision: %s" % error
                                               for error in errors])

@@ -34,12 +34,38 @@ than defaulting to "Saga/2PC" (@rules/scalardb-2pc-patterns.md):
 | Application-driven 2PC (ScalarDB ≤ 3.19 only; removed in 3.20) | Pre-3.19, Core-only, or Spring Data JDBC, as an ADR-recorded deviation with a migration path. Keep to 2-3 services (toolkit policy) |
 | ScalarDB Saga (3.20 GA) | Eventual consistency with compensations or TCC — see @rules/scalardb-saga-patterns.md |
 
+On the legacy path the mechanism is not a free choice. A flow the existing system runs as one
+local transaction, answering in the same request, is designed with a one-phase mechanism (the
+first two rows) and the same synchronous answer. A saga for it, asynchronous acceptance, or any
+other change to what the caller observes is a design-forking question (@rules/open-questions.md
+§5): where it can be asked, ask it; where it cannot, record it `unasked` with `design-forking:`,
+design the row that keeps the existing behaviour, and name the alternative as not taken. The first
+unattended run on the `ec-monolith` sample chose a saga and `202` acceptance for a flow that was
+one transaction, and failed its reviews on that choice (#365).
+
 The choice drives the deployment view (one Cluster instance vs several, plus the Coordinator table
 owner, plus a saga server if used), so make it here and carry it into `/architect:design-scalardb`.
 On a re-run where `design-scalardb` has already run and decided it, confirm or override that
 decision here with a recorded reason — the ADR is still this skill's (@rules/architecture-decision-records.md
 §1, "the skill that decides first writes the record"; when the record does not exist yet, write
 it and say in its Context where the decision was actually taken).
+
+### Staying inside the context map
+
+`context-map.md` is `redesign`'s: the relationships between contexts are decided there. Every
+service edge in the target architecture — a call, an event, a shared read — is the realisation of
+a relationship the map holds. An edge the map does not hold is a context relationship decided here
+without saying so (#361: a notification-to-member lookup drawn in the architecture and absent from
+the map). Do one of two things with it:
+
+- leave it out, when the map's relationships are enough; or
+- record it: an ADR for the new relationship with its relationship type, and a row under a
+  `## Differences from the Context Map` heading in `target-architecture.md` naming the edge, the
+  ADR and what `redesign` has to add. The map itself is not edited from here
+  (@rules/architecture-decision-records.md §4). Name every such row in the reply, so the
+  orchestrator can pass it to the phases that read the map.
+
+With no difference, write the heading with "None." under it: a reviewer then knows it was checked.
 
 ### Domain Event Catalog — the consumer side
 
@@ -83,8 +109,9 @@ product's icon, in the style of the cloud the diagram depicts: @rules/scalar-pro
 
 ## Completion Criteria
 
-1. `target-architecture.md` and `transformation-plan.md` written, every cross-service transaction
-   naming its mechanism, and every transformation step naming the modules it touches and its
+1. `target-architecture.md` and `transformation-plan.md` written, every service edge either a
+   relationship of `context-map.md` or a row under `## Differences from the Context Map`, every
+   cross-service transaction naming its mechanism, and every transformation step naming the modules it touches and its
    characterization gate (the suite that pins their current behaviour before and after — a step
    with no gate says why, e.g. a new module with no legacy behaviour to pin)
 2. This skill's ADRs written and `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/adr_records.py" <project_dir>` exits 0

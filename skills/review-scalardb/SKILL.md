@@ -41,8 +41,8 @@ evidence when a finding depends on documented behavior.
 - Validity of partition/clustering key design
 - Necessity of secondary indexes and their performance impact
 - Compliance with the constraints of the release the project pinned
-- Whether edition-gated features are within the project's contracted edition (SQL/JDBC and GraphQL
-  are Enterprise **Premium**; Analytics is an Enterprise **Option**; ABAC is an Enterprise Premium
+- Whether edition-gated features are within the project's contracted edition (SQL/JDBC are
+  Enterprise **Premium**; Analytics is an Enterprise **Option**; ABAC is an Enterprise Premium
   Option and in Public Preview) — see @rules/scalardb-edition-profiles.md
 - Whether the pinned version line is still under maintenance support
 
@@ -220,8 +220,9 @@ release the design pins (state the version you assumed if the design does not na
 - Exception handling (specific conflict exceptions caught before parent classes). The 3.19 recovery
   APIs — finishTransaction(), recoverRecord() — are low-level operational APIs; flag any design
   that calls them from application error handling
-- Edition fit: SQL / JDBC / Spring Data JDBC / GraphQL require Enterprise **Premium** (not
-  Standard); ScalarDB Analytics is a separately contracted Enterprise **Option**; ABAC is an
+- Edition fit: SQL / JDBC / Spring Data JDBC require Enterprise **Premium** (not
+  Standard). A design that uses ScalarDB's native GraphQL interface is a finding in its own right,
+  not an edition-fit check: this toolkit does not use that interface. ScalarDB Analytics is a separately contracted Enterprise **Option**; ABAC is an
   Enterprise Premium **Option** and in Public Preview. Flag any feature used outside the
   project's stated edition
 - Version support: flag a design pinned to ScalarDB 3.15 or 3.14, which are past maintenance support

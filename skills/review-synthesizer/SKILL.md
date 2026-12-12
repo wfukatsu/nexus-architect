@@ -24,6 +24,15 @@ Multiple reviewers may flag the same root cause from different angles.
 - When merging, adopt the highest severity
 - Consolidate recommendations into a single actionable item
 
+**Not designed is not a defect.** A design that a skill outside this run writes — observability,
+disaster recovery, security, infrastructure (`reports/08_infrastructure/`) — and that does not
+exist has not been done yet; it has not been done badly (#366). Collect every `missing_inputs`
+entry of the individual reviews, and every finding of any perspective whose whole content is that
+such a document, or what only it would hold, is absent, into `not_designed`: one entry per missing
+design with `artifact`, `skill`, `command` and the `source_ids` of the findings folded into it.
+Those findings get no `SYN-` id, no priority, and are not counted as critical or major. A finding
+that names a defect in a document that exists stays a finding, whichever design would also cover it.
+
 ## Step 2: Priority Classification
 
 | Priority | Criteria |
@@ -42,6 +51,11 @@ Determined based on thresholds in `${CLAUDE_PLUGIN_ROOT}/skills/review-registry.
   (`min_perspective_floor`) — one perspective below the floor is a FAIL whatever the aggregate
 - **FAIL**: Below the above thresholds, or fewer than two perspectives scored (§ Variable Input
   Handling)
+- **`not_designed` is not empty**: the verdict is `CONDITIONAL_PASS` at most. `PASS` is not met,
+  with the violation `not designed in this run: <skills>` in `gate_evaluation.PASS` — a design
+  with its operations undesigned is not accepted without conditions, and it is not failed for them
+  either. A perspective whose `weighted_score` is `null` is not scored: it is left out of the
+  aggregate and of the perspective floors, and named in the report
 
 The registry file is the source: when a number here and `quality_gates` there differ, the
 registry wins and the difference is a defect of this skill to report. A critical finding under
@@ -90,6 +104,7 @@ puts them to the user to accept or reject; the automated one leaves them `propos
     "by_severity": {"critical": 0, "major": 0, "minor": 0, "info": 0}
   },
   "findings": [{"id": "SYN-001", "priority": "P1", "source_ids": [], "perspectives": []}],
+  "not_designed": [{"artifact": "reports/08_infrastructure/…", "skill": "design-…", "command": "/architect:design-…", "source_ids": []}],
   "conditional_items": []
 }
 ```
@@ -110,10 +125,23 @@ file with a script that reads them by name: a key that is absent or shaped diffe
 
 Further keys are welcome; these are the ones not to rename.
 
+Before completing, check the file — the key shapes, the counts, and that every finding an
+individual review raised is in the `source_ids` of a `SYN-` finding or of a `not_designed` entry,
+and none is cited that no review raised:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_synthesis.py" <project_dir>
+```
+
+It reads only, so nothing has to be written to run it; do not write a script of your own for this
+(#364). Fix what it reports and run it again. A synthesis it still rejects is not complete: say so
+in the reply with its output, rather than reporting the mapping as verified by hand.
+
 ### Markdown Output (`reports/review/review-synthesis.md`)
 
 Headings: ELI5 (the plain-language section of `rules/eli5-summary.md` at the plugin root, as
-`options.eli5` directs; default `technical`) -> Verdict -> Score Summary -> P0 Blockers -> P1 Must Fix
+`options.eli5` directs; default `technical`) -> Verdict -> Score Summary -> Not Designed in This Run
+(each missing design with the command that writes it; omitted when there is none) -> P0 Blockers -> P1 Must Fix
 -> P2 Should Fix -> P3 Consider
 
 ## Step 5: Revision Propagation Check

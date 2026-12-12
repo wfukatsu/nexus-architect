@@ -23,7 +23,7 @@ We will design on **ScalarDB Cluster 3.20 (Enterprise Standard)**, deployed as *
 
 | Alternative | Why rejected |
 |-------------|--------------|
-| Enterprise Premium (SQL / JDBC / GraphQL interfaces) | No consumer needs SQL. Product search runs on a filtered cross-partition scan in the CRUD API. Choose Premium only if a BI tool or a SQL client must read ScalarDB-managed tables (OQ-036) |
+| Enterprise Premium (SQL / JDBC interfaces) | No consumer needs SQL. Product search runs on a filtered cross-partition scan in the CRUD API. Choose Premium only if a BI tool or a SQL client must read ScalarDB-managed tables (OQ-036) |
 | Community (Core library) 3.20 | It hands out no `GlobalTransactionManager`, so ADR-012 cannot run. Checkout would fall back to ScalarDB Saga with compensations. This remains ADR-012's documented fallback if OQ-026 answers "Community" |
 | ScalarDB Cluster 3.19 | Same CRUD design. It is one minor older, and its guide pages predate the Microservice Transaction API documentation. Acceptable if 3.20 cannot be licensed |
 | Separated clusters with a Transaction Coordinator | Rejected by ADR-012, because there is no resource-isolation or per-team requirement. Moving to it later is a configuration-only change |

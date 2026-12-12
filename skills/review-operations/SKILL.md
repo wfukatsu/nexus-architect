@@ -31,6 +31,35 @@ Glob for all available design documents:
 
 Record the full list of found file paths — these will be passed to sub-agents.
 
+### Step 1b: Separate What Was Not Designed From What Was Designed Badly
+
+Each dimension reviews a design that a skill outside the automated pipeline writes
+(`/architect:pipeline` is core-only):
+
+| Dimension | Its design document | Written by |
+|-----------|--------------------|------------|
+| Monitoring and Observability | `reports/08_infrastructure/observability-design.md` | `/architect:design-observability` |
+| Disaster Recovery | `reports/08_infrastructure/disaster-recovery-design.md` | `/architect:design-disaster-recovery` |
+| Security Posture | `reports/08_infrastructure/security-design.md` | `/architect:design-security` |
+| Deployment Safety | `reports/08_infrastructure/infrastructure-architecture.md`, `deployment-guide.md` | `/architect:design-infrastructure` |
+
+Add the documents that exist to the file list. For a dimension whose document does not exist,
+the skill that writes it has not run: that is a design not yet done, and scoring it as a design
+done badly fails the quality gate on work the run was never asked to do (#366). For such a
+dimension:
+
+- its Task still runs over the documents that do exist, and says so in its prompt: an operational
+  defect in what was designed — a timeout with no basis, a recovery path that cannot work, a secret
+  in a diagram — is a finding; the absence of the document, and of the content only it would hold
+  (the SLO table, the backup procedure, the rotation policy, the rollout steps), is not;
+- its result carries `"not_designed": true` and its score is left out of the weighted score, the
+  weights of the designed dimensions scaled to sum to 1; with none designed, `weighted_score` is
+  `null`;
+- `missing_inputs` gets one entry: `{"dimension": …, "artifact": …, "skill": …, "command": …}`.
+
+`review-synthesizer` turns `missing_inputs` into the "not designed in this run" list and holds the
+verdict at `CONDITIONAL_PASS` at most while it is not empty.
+
 ### Step 2: Spawn Four Parallel Dimension Reviewers
 
 In a **single message**, issue all four Agent() calls simultaneously so they run in parallel:
@@ -215,6 +244,9 @@ After all four Tasks complete, compute the weighted score and write output:
 weighted_score = round(0.30 × scoreA + 0.30 × scoreB + 0.20 × scoreC + 0.20 × scoreD, 2)
 ```
 
+Over the designed dimensions only (Step 1b): drop each `not_designed` term and divide by the sum of
+the weights that remain.
+
 Write `reports/review/individual/review-operations.json`:
 ```json
 {
@@ -222,7 +254,8 @@ Write `reports/review/individual/review-operations.json`:
   "reviewer": "review-operations",
   "timestamp": "<ISO-8601 now>",
   "dimensions": [<Task A result>, <Task B result>, <Task C result>, <Task D result>],
-  "weighted_score": <computed>,
+  "weighted_score": <computed, or null when no dimension was designed>,
+  "missing_inputs": [<one entry per dimension not designed, Step 1b; [] when all were>],
   "summary": "<2-3 sentences synthesizing operational readiness gaps and overall verdict>"
 }
 ```

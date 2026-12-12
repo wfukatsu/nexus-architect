@@ -41,13 +41,13 @@ back either REST or GraphQL through application services. Record separately:
 Treat these as different products and threat surfaces:
 
 1. **Spring for GraphQL application API** — Spring Security and business authorization, application
-   services, audit, query governance and ScalarDB repositories.
-2. **ScalarDB native GraphQL interface** — an edition- and release-gated ScalarDB feature.
+   services, audit, query governance and ScalarDB repositories. This is the only GraphQL provider
+   the toolkit uses.
+2. **ScalarDB native GraphQL interface** — a ScalarDB feature this toolkit does not use. No skill
+   selects, designs or exposes it, and a `graphql_provider` of `scalardb-native` is rejected by the
+   validator. This is the toolkit's policy; the reason is not recorded here.
 
-Default external and business APIs to the Spring application boundary. Do not expose the native
-interface directly unless the user approves a documented exception after the pinned OKF bundle
-confirms availability, edition, authentication/authorization, audit, query limits and network
-isolation. Database convenience is not sufficient justification.
+Default every external and business API to the Spring application boundary.
 
 Every ScalarDB-backed surface records the following machine-readable fields in
 `reports/03_design/api-style-decisions.json`:
@@ -55,24 +55,15 @@ Every ScalarDB-backed surface records the following machine-readable fields in
 | Field | Allowed value or requirement |
 |-------|------------------------------|
 | `scalardb_backed` | Required JSON boolean on every surface; never inferred from missing data |
-| `graphql_provider` | `spring-for-graphql`, `scalardb-native`, or `not-applicable` |
-| `native_exposure` | `none`, `internal`, or `external` |
-| `approval` | `not-required`, `approved:<decision-id>`, or `rejected` |
+| `graphql_provider` | `spring-for-graphql` or `not-applicable`; `scalardb-native` is rejected |
 | `pinned_product` | Exact product name from the OKF decision |
 | `pinned_release` | Exact verified release; never inferred from an example |
-| `contracted_edition` | Edition whose entitlement and controls were verified |
-| `control_evidence` | References for authentication, authorization, audit, query limits, and network isolation |
+| `contracted_edition` | Edition whose entitlement was verified against `reports/03_design/scalardb-edition-selection.md` |
 | `rationale` | Evidence for the selected boundary and rejected alternative |
 
-`scalardb-native` with `internal` or `external` exposure requires `approved:<decision-id>`, all
-five control-evidence references, and a matching pinned product/release/edition. The decision ID
-must resolve exactly once in `reports/03_design/api-style-approvals.json`; that entry must contain
-non-empty `approved_by` and `approved_at` values. The release must match the verified ScalarDB entry
-in `work/version-decisions.json`, the release line must exist in the pinned OKF bundle, and the
-edition must occur in `reports/03_design/scalardb-edition-selection.md`. Missing evidence
-is an open question and blocks design completion. External native exposure is a critical security
-review finding unless the documented exception demonstrates every control; prose approval without
-these structured fields is not approval.
+`design-api` takes the pins from the verified version decision (`work/version-decisions.json`) and
+the edition selection (`reports/03_design/scalardb-edition-selection.md`). Unknown version,
+edition or transaction fields are open questions, never permissive defaults.
 
 ## Spring execution model
 
@@ -87,9 +78,8 @@ For every surface record a stable `surface_id`, the required boolean `scalardb_b
 variability, cache needs, security model, transport, execution model, data access, transaction
 model, operational readiness, rejected alternatives, rationale, and traced requirement IDs in the
 canonical JSON. The surface array must not be empty. ScalarDB-backed surfaces also include every
-structured field in the
-ScalarDB boundary table above. Unknown security, transaction, version, edition, exposure, approval,
-or control fields become open questions, never permissive defaults.
+structured field in the ScalarDB boundary table above. Unknown security, transaction, version or
+edition fields become open questions, never permissive defaults.
 
 The canonical JSON uses these shapes:
 
@@ -98,9 +88,6 @@ The canonical JSON uses these shapes:
 - `consumers`, `operations`, `rejected_alternatives`, `requirement_ids`: non-empty arrays of
   non-empty strings;
 - all other required base decision fields: non-empty strings;
-- `control_evidence`: JSON object; for exposed native GraphQL, each required control is an object
-  shaped as `{ "path": "project-relative/file", "anchor": "optional-stable-id" }`. The path must
-  resolve to a file inside the project and a supplied anchor must occur in that file.
 
 The validator rejects documents larger than 1 MB, more than 100 surfaces, collections larger than
 500 entries, nesting deeper than 12 levels, and rendered reports larger than 2 MB. Rendering is an
