@@ -161,7 +161,7 @@ that spans services uses a ScalarDB client in every participating service. Both 
 tables, and each loses a conflict to the other at commit; a `NUMERIC(p,s)` column they share reads as a
 scaled `BIGINT` through the ScalarDB client. `samples/scalardb-interface-patterns/` asserts all of this
 against running Cluster nodes, on a shared cluster and on separated clusters with a Transaction
-Coordinator (probes C1–C7; `results/<version>-<pattern>.md` per ScalarDB version) — re-run it after a
+Coordinator (probes C1–C7; `docs/scalardb-interface-verification/<version>-<pattern>.md` per ScalarDB version) — re-run it after a
 version bump, and change this section when a probe's claim changes. On separated clusters a wire session
 reaches only its own service's tables (probe F2): another service's table is `42P01`, not a join.
 

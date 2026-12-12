@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # For each deployment pattern: start ScalarDB Cluster in Docker, run every probe against it,
-# write results/<version>-<pattern>.md, and remove the containers.
+# write docs/scalardb-interface-verification/<version>-<pattern>.md, and remove the containers.
 #
 #   op run --env-file license.env -- ./run.sh              # both patterns, the version in gradle.properties
 #   op run --env-file license.env -- ./run.sh separated    # one pattern: shared | separated
