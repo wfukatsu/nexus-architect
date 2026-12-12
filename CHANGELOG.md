@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.85.5] - 2026-12-12
+
+A follow-up to the 0.85.2 whole-toolkit review: of the three items it left unconfirmed, one was a defect
+(Issue #355, PR #356). No command or flag is added or removed.
+
+### Fixed
+- **The gate hook holds a push or a PR/MR creation to the verdict of its own backlog item.** Issues delivered
+  in their own worktrees (`/architect:deliver-backlog --parallel=N`, `--worktree-root`) share `reports/` in the
+  main checkout, so the one `reports/09_verification/quality-gate.json` held only the last gate run: an item
+  that failed its gate was pushed once another item's gate had passed, and an item that passed was refused for
+  another item's FAIL. The gate now also writes `quality-gate-<item>.json` when it is run with `--item`
+  (`rules/ai-code-quality-gate.md` § Gate result artifact), and `hooks/block-on-gate-fail.sh` finds the item
+  through `reports/backlog/claims.json` — the active claim whose worktree or branch is the checkout the command
+  acts on. A FAIL in the shared file still blocks unless it names a different item and this item has a verdict
+  of its own; with no claim or no per-item verdict the shared file decides, as before.
+
+### Verified
+- **`if: Write(**/reports/**)` in `hooks/hooks.json` matches a report outside the working directory.** A
+  session wrote three reports — in the project, in a subdirectory and in a directory added with `--add-dir` —
+  and the filtered hook fired for all three.
+- **`/architect:report` and `/product:report` write the namespaced registry key of 0.85.4.** Each was run in a
+  project whose `report` entry belonged to the other pipeline; each left that entry as it was and wrote
+  `architect:report` / `product:report`.
+
+### Not verified
+- No Backlog Delivery run: no agent has yet written the per-item verdict file from these instructions.
+- `gh pr merge <n>` / `glab mr merge <n>` from the main checkout name no checkout, so the item is not resolved
+  there and the shared file decides.
+- The namespaced registry key through the orchestrators (`/architect:pipeline`, `/architect:start`,
+  `/product:start`), and the Backlog Delivery fixes of 0.85.3, have not been run.
+
 ## [0.85.4] - 2026-12-12
 
 The last finding of the 0.85.2 whole-toolkit review: a phase name both pipelines define held only one
