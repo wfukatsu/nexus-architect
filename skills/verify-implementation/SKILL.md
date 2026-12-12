@@ -224,6 +224,8 @@ also runs the coverage verification and the mutation run scoped to the touched `
 otherwise), records coverage per changed file and surviving mutants by file:line, and — under
 `--item` — reads the working branch's log for the item to record the test-first sequence per unit
 (@rules/tdd-workflow.md §6): `test:` before `feat:`, the failing tests named in the Red commit body,
+`red_verified` from running those tests at the `test:` commit in a temporary worktree
+(@rules/tdd-workflow.md §2 — a unit whose tests pass there is `test-after`),
 and which acceptance-level test carried the outer loop. The record is reported, never a verdict; without `--item` and a working branch it is
 `not-applicable`, written as `{"status": "not-applicable", "reason": …}` and never left out, with
 the mutation score named as the substitute evidence (@rules/tdd-workflow.md §5). A surviving mutant on an invariant line is a stage-2 failure unless it is recorded
