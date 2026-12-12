@@ -19,6 +19,7 @@ repository root.
 
 ```bash
 bash tools/omnigent/load-skill.sh <plugin>:<name>   # architect:investigate, scalardb:model, product:define-vision
+bash tools/omnigent/load-skill.sh /<plugin>:<name>  # the slash-command form; one leading `/` is dropped
 bash tools/omnigent/load-skill.sh <name>            # bare name → architect (flat) namespace
 bash tools/omnigent/load-skill.sh --list            # enumerate every skill across all four plugins
 bash tools/omnigent/load-skill.sh --help            # usage
@@ -31,14 +32,17 @@ bash tools/omnigent/load-skill.sh --help            # usage
 | `architect:<name>`   | `skills/<name>/SKILL.md`          |
 | `scalardb:<name>`    | `skills/<name>/SKILL.md`          |
 | `product:<name>`     | `skills/product/<name>/SKILL.md`  |
+| `infra:<name>`       | `skills/infra/<name>/SKILL.md`    |
 | `<name>` (no prefix) | `skills/<name>/SKILL.md`          |
 
 `architect` and `scalardb` share the flat `skills/` directory, so both prefixes resolve
 flat skills identically. Nested migration sub-skills are reachable via a `parent/child`
 name, e.g. `architect:migrate-oracle/migrate-oracle-to-scalardb`.
 
-The repository root is determined robustly via `git rev-parse --show-toplevel`, falling
-back to the script's own location, so the loader works from **any** current directory. It
+The repository root is the script's own location (`<root>/tools/omnigent/`) when that root
+holds `skills/` — so a copy vendored inside another repository resolves its own skills — and
+`git rev-parse --show-toplevel` only when it does not, so the loader works from **any** current
+directory. It
 resolves purely by filesystem and never reads `.claude-plugin/marketplace.json`.
 
 ### Exit status
@@ -57,7 +61,10 @@ bash tools/omnigent/load-skill.test.sh
 ```
 
 It verifies: resolution of an architect, scalardb, and (nested) product skill; the bare-name
-default; `${CLAUDE_PLUGIN_ROOT}` substitution (and that no literal token remains);
+default; the `/plugin:name` slash form; the preamble's `--auto` rule (a question takes its
+documented default and is recorded `unasked`; a gate on a push, pull/merge request, merge or
+remote Issue is skipped only by its own typed flag); the root taken from the script's own
+location for a vendored copy, with git as the fallback; `${CLAUDE_PLUGIN_ROOT}` substitution (and that no literal token remains);
 missing-skill handling (non-zero exit + stderr message); unknown-plugin rejection; that
 `--list` returns more than zero entries, exits 0, and enumerates every `SKILL.md` on disk;
 and that resolution still works from a non-repo-root CWD.

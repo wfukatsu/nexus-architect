@@ -99,7 +99,7 @@ def build(root):
         "blocking": ["VER-004"]}))
     write(os.path.join(root, "generated", "svc", "build", "test-results", "test", "a.xml"), JUNIT % (10, 1, 1, 0))
     write(os.path.join(root, "generated", "svc", "build", "test-results", "contractTest", "b.xml"), JUNIT % (4, 0, 0, 0))
-    write(os.path.join(root, "generated", "svc", "build", "test-results", "contractTest", "junk.xml"), "<not xml")
+    write(os.path.join(root, "generated", "svc", "build", "test-results", "crashedTest", "junk.xml"), "<not xml")
     write(os.path.join(root, "work", "pipeline-progress.json"), json.dumps({
         "options": {"profile": "poc"},
         "phases": {"investigate": {"status": "completed", "started_at": "2026-01-01T00:00:00Z",
@@ -203,9 +203,11 @@ def main():
               and qg["skipped"] == 1 and qg["unit_tests_run"] == 10 and qg["mutation_score"] == 81
               and qg["blocking"] == ["VER-004"], qg)
         tr = m["test_results"]
-        check("test results: per suite from JUnit XML, the unparseable file skipped",
+        check("test results: per suite from JUnit XML, the unparseable file one error in its suite and listed",
               tr["suites"]["test"]["pass_rate"] == round(8 / 9, 4) and tr["suites"]["contractTest"]["pass_rate"] == 1.0
-              and tr["tests"] == 14 and tr["pass_rate"] == round(12 / 13, 4), tr)
+              and tr["suites"]["crashedTest"] == {"tests": 1, "failures": 0, "errors": 1, "skipped": 0, "pass_rate": 0.0}
+              and tr["unparsed"] == [os.path.join("generated", "svc", "build", "test-results", "crashedTest", "junk.xml")]
+              and tr["tests"] == 15 and tr["pass_rate"] == round(12 / 14, 4), tr)
         pc = m["phase_completion"]
         check("phase completion: counts by status, a bare-string entry counted, the profile and warnings read",
               pc["completed"] == 2 and pc["failed"] == 1 and pc["skipped"] == 1 and pc["profile"] == "poc"

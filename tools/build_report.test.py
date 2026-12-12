@@ -805,6 +805,31 @@ try:
           icon_node % "../assets/scalar-icons/aws/ScalarDB_Cluster_AWS.svg" in icon_md
           and "data:image" not in icon_md, icon_md[-400:])
 
+    # ------------------------------------------------------------------ CDN fallback
+    print("Without a local Mermaid, the CDN fallback is an exact version with its integrity hash")
+    import importlib.util
+    import types
+    spec = importlib.util.spec_from_file_location("build_report_module", TOOL)
+    br = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(br)
+    no_local = types.SimpleNamespace(mermaid_candidates=lambda: [os.path.join(tmp, "absent.js")],
+                                     t=lambda key: key)
+    tag, note, used = br.ReportBuilder.mermaid_block(no_local)
+    check("the CDN URL names an exact x.y.z version, never a floating major",
+          re.search(r"/npm/mermaid@\d+\.\d+\.\d+/dist/mermaid\.min\.js", br.CDN_URL) is not None
+          and br.MERMAID_VERSION in br.CDN_URL, br.CDN_URL)
+    check("the script tag carries the sha384 integrity hash and crossorigin=anonymous",
+          tag == '<script src="%s" integrity="%s" crossorigin="anonymous"></script>' % (br.CDN_URL, br.CDN_INTEGRITY)
+          and re.fullmatch(r"sha384-[A-Za-z0-9+/]{64}", br.CDN_INTEGRITY) is not None, tag)
+    check("the fallback says so in the report and names no local file",
+          "mermaid_cdn_note" in note and used is None, (note, used))
+    local_js = os.path.join(tmp, "local-mermaid.min.js")
+    write(local_js, "/* local mermaid */")
+    with_local = types.SimpleNamespace(mermaid_candidates=lambda: [local_js], t=lambda key: key)
+    tag, note, used = br.ReportBuilder.mermaid_block(with_local)
+    check("a local mermaid.min.js is inlined and the CDN is not referenced",
+          tag == "<script>/* local mermaid */</script>" and note == "" and used == local_js, tag)
+
     # ------------------------------------------------------------------ failure mode
     print("A directory that is not a project is refused, not half-rendered")
 

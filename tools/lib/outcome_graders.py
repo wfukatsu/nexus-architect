@@ -202,15 +202,19 @@ def test_results(project):
                              recursive=True))
     if not files:
         return {"measured": False, "reason": "no generated/**/test-results/<suite>/*.xml"}
-    suites = {}
+    suites, unparsed = {}, []
     for f in files:
         suite = os.path.basename(os.path.dirname(f))
+        acc = suites.setdefault(suite, {"tests": 0, "failures": 0, "errors": 0, "skipped": 0})
         try:
             root = ET.parse(f).getroot()
-        except ET.ParseError:
+        except (ET.ParseError, OSError):
+            # A truncated report from a crashed suite is one test in error, never a silent drop.
+            acc["tests"] += 1
+            acc["errors"] += 1
+            unparsed.append(os.path.relpath(f, project))
             continue
         cases = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
-        acc = suites.setdefault(suite, {"tests": 0, "failures": 0, "errors": 0, "skipped": 0})
         for ts in cases:
             for key in acc:
                 try:
@@ -225,7 +229,7 @@ def test_results(project):
     skipped = sum(a["skipped"] for a in suites.values())
     ran = total - skipped
     return {"measured": bool(suites), "suites": suites, "tests": total,
-            "pass_rate": round((ran - bad) / ran, 4) if ran else None}
+            "pass_rate": round((ran - bad) / ran, 4) if ran else None, "unparsed": unparsed}
 
 
 def phase_completion(project):

@@ -124,7 +124,18 @@ FENCE_PATTERN = re.compile(
     re.M | re.S,
 )
 
-CDN_URL = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"
+# The CDN fallback, used only when no local mermaid.min.js is found: an exact version with its
+# Subresource Integrity hash, so the page never runs a script other than the one checked here.
+# Looked up 2026-12-12 with `npm view mermaid@11 version` and `npm view mermaid time`: the newest
+# 11.x is 11.17.2, published 2026-08-25 (dist-tag `latest` is 12.4.1). The major stays at 11
+# because the URL floated on `mermaid@11` before and tools/docs-site/package-lock.json, whose copy
+# is the one inlined when present, pins 11.17.2 — so both paths render with one version; 12.x was
+# not evaluated. The hash is sha384 of the file fetched from CDN_URL that day, compared with
+# `cmp` and found byte-identical to dist/mermaid.min.js in the npm tarball of mermaid@11.17.2.
+# A version bump recomputes it: curl -sSfL <url> | openssl dgst -sha384 -binary | openssl base64 -A
+MERMAID_VERSION = "11.17.2"
+CDN_URL = "https://cdn.jsdelivr.net/npm/mermaid@%s/dist/mermaid.min.js" % MERMAID_VERSION
+CDN_INTEGRITY = "sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/Qi5Bg9o3zKwW2"
 
 # --------------------------------------------------------------------------- i18n
 # One table for every user-visible string. Index 0 is English (the default), index 1 is
@@ -1148,7 +1159,8 @@ class ReportBuilder:
                 js = read(candidate).replace("</script", "<\\/script")
                 return "<script>%s</script>" % js, "", candidate
         note = '<p class="note">%s</p>' % self.t("mermaid_cdn_note")
-        return '<script src="%s"></script>' % CDN_URL, note, None
+        return ('<script src="%s" integrity="%s" crossorigin="anonymous"></script>'
+                % (CDN_URL, CDN_INTEGRITY)), note, None
 
     # ------------------------------------------------------------------------ toc
     def build_toc(self, sections_toc):

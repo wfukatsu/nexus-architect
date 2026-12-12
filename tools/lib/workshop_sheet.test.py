@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -165,6 +166,48 @@ def main():
               and store["OQ-001"].get("role", "") == "" and lines[4].endswith("| Asked at | Role |")
               and lines[5].count("|") == 10 and all(l.count("|") == 10 for l in lines[6:8])
               and lines[-1] == "## Decisions", lines[4:8])
+
+        print("escaped pipes in other cells, CRLF, atomic write, lock")
+        crlf = os.path.join(root, "crlf")
+        os.makedirs(os.path.join(crlf, "work"))
+        store_path = os.path.join(crlf, "work", "context.md")
+        crlf_store = ("# Context\r\n\r\n## Open Questions\r\n\r\n"
+                      "| ID | Question | Status | Answer | Options offered | Owner | Impact | Asked at | Role |\r\n"
+                      "|----|----------|--------|--------|-----------------|-------|--------|----------|------|\r\n"
+                      "| OQ-001 | Split a \\| b? | unasked | | yes \\| no / later | PO | FR-001 | | |\r\n"
+                      "\r\n## Decisions\r\n")
+        with open(store_path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(crlf_store)
+        before = {r["id"]: r for r in Q.read_store(crlf)[0]}
+        inode = os.stat(store_path).st_ino
+        written = W.write_answers(crlf, {"OQ-001": {"answer": "yes", "role": "product owner"}})
+        after = {r["id"]: r for r in Q.read_store(crlf)[0]}
+        check("a row with escaped pipes in Question and Options offered round-trips; no column shifts",
+              written == ["OQ-001"] and after["OQ-001"]["question"] == before["OQ-001"]["question"] == "Split a | b?"
+              and after["OQ-001"]["options offered"] == "yes | no / later" and after["OQ-001"]["owner"] == "PO"
+              and after["OQ-001"]["impact"] == "FR-001" and after["OQ-001"]["role"] == "product owner"
+              and after["OQ-001"]["answer"] == "yes", after["OQ-001"])
+        raw = open(store_path, encoding="utf-8", newline="").read()
+        check("CRLF stays CRLF on every line", raw.count("\r\n") == crlf_store.count("\r\n")
+              and "\n" not in raw.replace("\r\n", ""), raw)
+        check("the store is replaced through a temporary file, none left behind",
+              os.stat(store_path).st_ino != inode
+              and not [f for f in os.listdir(os.path.join(crlf, "work")) if f.endswith(".tmp")],
+              os.listdir(os.path.join(crlf, "work")))
+        sheet_crlf, _ = W.render(crlf, "x", ids=["OQ-001"])
+        sheet_text = open(sheet_crlf, encoding="utf-8").read().replace("Answer:\n", "Answer: later\n", 1)
+        with open(sheet_crlf, "w", encoding="utf-8") as fh:
+            fh.write(sheet_text)
+        with W.store_locked(crlf):
+            proc = subprocess.Popen([sys.executable, os.path.join(HERE, "workshop_sheet.py"), crlf,
+                                     "collect", "x", "overwrite=true"], stdout=subprocess.PIPE, text=True)
+            time.sleep(0.5)
+            waiting = proc.poll() is None
+            untouched = Q.read_store(crlf)[0][0]["answer"] == "yes"
+        out, _ = proc.communicate(timeout=30)
+        check("collect waits for the store lock, then writes",
+              waiting and untouched and proc.returncode == 0
+              and Q.read_store(crlf)[0][0]["answer"] == "later", out)
 
         print("command line")
         r = cli(proj, "render", "evaluate-ux", "ids=OQ-004")

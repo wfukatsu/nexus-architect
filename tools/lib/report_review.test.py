@@ -171,6 +171,69 @@ def main():
         check("the synthesis says FAIL, the page says PASS: critical, score 1, verdict FAIL",
               r["dimensions"]["score_accuracy"]["score"] == 1 and r["by_severity"]["critical"] == 1 and r["verdict"] == "FAIL", r["dimensions"]["score_accuracy"])
 
+        print("the verdict is a whole token beside its label")
+        write(proj, "reports/00_summary/full-report.html", good_html().replace(
+            "The review verdict is FAIL", "Quality gate verdict: PASS. The review").replace(
+            "<td>a</td>", "<td>FAIL</td>", 1))
+        r = R.Review(proj).run()
+        check("the synthesis says FAIL, the label says PASS and a FAIL cell sits elsewhere: not found, critical",
+              r["dimensions"]["score_accuracy"]["verdict"]["found"] is False and r["by_severity"]["critical"] >= 1
+              and r["dimensions"]["completeness"]["metrics_present"]["review_verdict"] is False,
+              r["dimensions"]["score_accuracy"]["verdict"])
+        write(proj, "reports/review/review-synthesis.json", json.dumps(dict(SYNTHESIS, verdict="PASS")))
+        write(proj, "reports/00_summary/full-report.html", good_html().replace("verdict is FAIL", "verdict is PASS_WITH_WARNINGS"))
+        r = R.Review(proj).run()
+        check("PASS is not found inside PASS_WITH_WARNINGS",
+              r["dimensions"]["score_accuracy"]["verdict"]["found"] is False
+              and r["dimensions"]["score_accuracy"]["verdict"]["shown"] == ["PASS_WITH_WARNINGS"], r["dimensions"]["score_accuracy"]["verdict"])
+        write(proj, "reports/review/review-synthesis.json", json.dumps(SYNTHESIS))
+        for lang, label in (("en", "Quality gate verdict"), ("ja", "品質ゲート判定")):
+            banner = ('<div class="verdict-banner fail"><div class="verdict-label">%s</div>'
+                      '<div class="verdict-value">%%s</div><div class="verdict-score">x</div></div>' % label)
+            base = good_html().replace("The review verdict is FAIL", "The review result")
+            write(proj, "reports/00_summary/full-report.html",
+                  base.replace("<h2>Executive Summary</h2>", "<h2>Executive Summary</h2>" + banner % "FAIL"))
+            r = R.Review(proj).run()
+            check("%s: the build-report banner carrying the synthesis verdict is found" % lang,
+                  r["dimensions"]["score_accuracy"]["verdict"]["found"] is True, r["dimensions"]["score_accuracy"]["verdict"])
+            write(proj, "reports/00_summary/full-report.html",
+                  base.replace("<h2>Executive Summary</h2>", "<h2>Executive Summary</h2>" + banner % "PASS")
+                  .replace("Nine critical findings.", "Nine critical findings; the verdict is FAIL."))
+            r = R.Review(proj).run()
+            check("%s: a banner saying PASS is wrong even when prose elsewhere says FAIL" % lang,
+                  r["dimensions"]["score_accuracy"]["verdict"]["found"] is False and r["verdict"] == "FAIL",
+                  r["dimensions"]["score_accuracy"]["verdict"])
+
+        print("a completed review-synthesizer without its synthesis is critical")
+        write(proj, "reports/00_summary/full-report.html", good_html())
+        syn_path = os.path.join(proj, "reports/review/review-synthesis.json")
+        for label, content in (("missing", None), ("unreadable", "{not json"), ("without a verdict", json.dumps({"aggregate_score": 2.81}))):
+            if content is None:
+                os.remove(syn_path)
+            else:
+                write(proj, "reports/review/review-synthesis.json", content)
+            r = R.Review(proj).run()
+            s = r["dimensions"]["score_accuracy"]
+            check("synthesis %s: score accuracy 1, a critical finding, verdict not PASS" % label,
+                  s["score"] == 1 and s["verdict"]["synthesis_missing"] is True and r["by_severity"]["critical"] == 1
+                  and r["verdict"] != "PASS", s)
+        prog = json.loads(json.dumps(PROGRESS)); del prog["phases"]["review-synthesizer"]
+        write(proj, "work/pipeline-progress.json", json.dumps(prog))
+        os.remove(syn_path)
+        r = R.Review(proj).run()
+        check("no synthesizer phase and no synthesis: nothing to check, score accuracy 5",
+              r["dimensions"]["score_accuracy"]["score"] == 5 and r["by_severity"]["critical"] == 0, r["dimensions"]["score_accuracy"])
+        write(proj, "reports/review/review-synthesis.json", json.dumps(SYNTHESIS))
+
+        print("a bare-string phase entry")
+        prog = json.loads(json.dumps(PROGRESS)); prog["phases"]["investigate"] = "completed"; prog["phases"]["odd"] = 3
+        write(proj, "work/pipeline-progress.json", json.dumps(prog))
+        r = R.Review(proj).run()
+        check("a bare-string entry is read as its status and a non-object entry is ignored, without raising",
+              r["measured"] and "investigate" in r["dimensions"]["completeness"]["phases_without_markdown_output"]
+              and "odd" not in r["dimensions"]["completeness"]["phases_completed"], r["dimensions"]["completeness"])
+        write(proj, "work/pipeline-progress.json", json.dumps(PROGRESS))
+
         print("Japanese output language")
         prog = dict(PROGRESS); prog["options"] = {"output_language": "ja"}
         write(proj, "work/pipeline-progress.json", json.dumps(prog))

@@ -195,6 +195,62 @@ else
   nok "resolves from a non-repo-root CWD (/tmp) — no flat fixture discovered"
 fi
 
+# --- The slash-command form -------------------------------------------------
+# AGENTS.md and the loader's header name commands as /architect:investigate; one
+# leading '/' is dropped, so it resolves exactly as architect:<name> does.
+if [ -n "${FLAT_SKILL_FILE:-}" ]; then
+  assert_contains "/architect:<flat> resolves to its SKILL.md" "Source file: $FLAT_SKILL_FILE" \
+    bash "$LOADER" "/architect:$FLAT_NAME"
+  assert_contains "/architect:<flat> names the plugin without the slash" "skill: architect:$FLAT_NAME" \
+    bash "$LOADER" "/architect:$FLAT_NAME"
+fi
+if [ -n "${PROD_SKILL_FILE:-}" ]; then
+  assert_contains "/product:<name> resolves to its nested SKILL.md" "Source file: $PROD_SKILL_FILE" \
+    bash "$LOADER" "/product:$PROD_NAME"
+fi
+check_exit "two leading slashes are not a plugin name" 2 bash "$LOADER" "//architect:investigate"
+
+# --- The --auto rule matches AGENTS.md ---------------------------------------
+if [ -n "${FLAT_SKILL_FILE:-}" ]; then
+  PRE="$(bash "$LOADER" "architect:$FLAT_NAME" 2>/dev/null | sed -n '/OMNIGENT TRANSLATION PREAMBLE/,/END PREAMBLE/p' | tr '\n' ' ' | tr -s ' ')"
+  case "$PRE" in
+    *"documented default and recorded \`unasked\`"*) ok "--auto: a question takes its documented default and is recorded unasked" ;;
+    *) nok "--auto: a question takes its documented default and is recorded unasked" ;;
+  esac
+  case "$PRE" in
+    *"--auto never skips a gate on an outward-facing action (push, pull/merge request, merge, remote Issue): such a gate is skipped only by its own typed flag"*)
+      ok "--auto: an outward-facing gate is skipped only by its own typed flag" ;;
+    *) nok "--auto: an outward-facing gate is skipped only by its own typed flag" ;;
+  esac
+  case "$PRE" in
+    *"interactivity is bypassed"*) nok "--auto: no blanket 'interactivity is bypassed'" ;;
+    *) ok "--auto: no blanket 'interactivity is bypassed'" ;;
+  esac
+fi
+
+# --- Root from the script's own location, git only as the fallback ----------
+SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/nx-omnigent.XXXXXX")"
+# A copy vendored inside another repository: the outer repository's top level has
+# no skills/, the copy's own root does.
+mkdir -p "$SCRATCH/outer/vendor/nexus/tools/omnigent" "$SCRATCH/outer/vendor/nexus/skills/vendored-skill"
+git init -q "$SCRATCH/outer"
+cp "$LOADER" "$SCRATCH/outer/vendor/nexus/tools/omnigent/load-skill.sh"
+printf -- '---\ndescription: x\n---\nvendored body\n' > "$SCRATCH/outer/vendor/nexus/skills/vendored-skill/SKILL.md"
+VENDORED_ROOT="$(cd "$SCRATCH/outer/vendor/nexus" && pwd)"
+assert_contains "a vendored copy resolves its own skills, not the outer repository's" \
+  "Source file: $VENDORED_ROOT/skills/vendored-skill/SKILL.md" \
+  bash "$SCRATCH/outer/vendor/nexus/tools/omnigent/load-skill.sh" "architect:vendored-skill"
+# A copy whose own location has no skills/ falls back to the git top level.
+mkdir -p "$SCRATCH/repo/elsewhere/deep/tools/omnigent" "$SCRATCH/repo/skills/git-skill"
+git init -q "$SCRATCH/repo"
+cp "$LOADER" "$SCRATCH/repo/elsewhere/deep/tools/omnigent/load-skill.sh"
+printf -- '---\ndescription: x\n---\ngit body\n' > "$SCRATCH/repo/skills/git-skill/SKILL.md"
+GIT_TOP="$(git -C "$SCRATCH/repo" rev-parse --show-toplevel)"
+assert_contains "without skills/ beside the script, the git top level is the fallback" \
+  "Source file: $GIT_TOP/skills/git-skill/SKILL.md" \
+  bash "$SCRATCH/repo/elsewhere/deep/tools/omnigent/load-skill.sh" "git-skill"
+rm -rf "$SCRATCH"
+
 # --- Summary --------------------------------------------------------------
 echo
 echo "== $PASS passed, $FAIL failed =="

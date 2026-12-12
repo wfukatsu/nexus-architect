@@ -130,8 +130,10 @@ status() {
   for idx in "$dir"/okf/products/*/index.md; do
     local prod latest
     prod="$(basename "$(dirname "$idx")")"
-    latest="$(grep -m1 '^latest_version:' "$idx" | sed "s/latest_version: *//; s/'//g")"
-    echo "  $prod (latest: $latest)"
+    # `|| true`: under `set -e -o pipefail` a product without latest_version: would otherwise end
+    # `status` silently at this assignment.
+    latest="$(grep -m1 '^latest_version:' "$idx" | sed "s/latest_version: *//; s/'//g" || true)"
+    echo "  $prod (latest: ${latest:-no latest_version: in its index.md})"
   done
 }
 
@@ -178,10 +180,12 @@ k8s_status() {
   if ! dir="$(k8s_resolve)"; then k8s_ensure; return 1; fi
   echo "bundle:        k8s-tf (vendored; upstream = the public docs it cites)"
   echo "resolved:      $dir"
-  echo "okf_version:   $(grep -m1 '^okf_version:' "$dir/index.md" | sed 's/okf_version: *//; s/"//g')"
+  local okf_version
+  okf_version="$(grep -m1 '^okf_version:' "$dir/index.md" | sed 's/okf_version: *//; s/"//g' || true)"
+  echo "okf_version:   ${okf_version:-none (no okf_version: in index.md)}"
   echo "documents:     $(find "$dir" -name '*.md' -not -path '*/.git/*' | wc -l | tr -d ' ')"
   local earliest
-  earliest="$(grep -rh '^stale_after:' "$dir" | sed 's/stale_after: *//; s/"//g' | sort | head -1)"
+  earliest="$(grep -rh '^stale_after:' "$dir" | sed 's/stale_after: *//; s/"//g' | sort | head -1 || true)"
   echo "stale_after:   earliest ${earliest:-none} (a document past its date is re-verified, not quoted as current)"
   if [ -f "$K8S_UPSTREAM/state.json" ]; then
     echo "upstream:      checked $(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("checked_at","?"))' "$K8S_UPSTREAM/state.json") (knowledge/okf-k8s-tf-upstream/REPORT.md)"
