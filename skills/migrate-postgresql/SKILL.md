@@ -372,6 +372,19 @@ Read `${PLUGIN_ROOT}/skills/migrate-postgresql/reference/final-summary.md` and d
 
 ---
 
+### STEP 12: Point to the Application's SQL
+
+This workflow moves the schema, the stored procedures and the triggers; it does not touch the SQL the
+application itself sends. After the summary, tell the user in two sentences:
+
+- The application's statements are decided one by one by `/architect:design-sql-migration --source=postgres`.
+- Since ScalarDB 3.20 a PostgreSQL application can keep its SQL and its PostgreSQL driver and reach ScalarDB
+  over the PostgreSQL wire protocol — the `postgres_sql` route, offered first for a PostgreSQL source. It is
+  an access path, not PostgreSQL: no locks, no constraints beyond the primary key, byte-order text, and a
+  list of refused statements (`rules/scalardb-postgres-frontend-patterns.md` at the repository root).
+
+Do not start that skill from here; the user decides whether to run it.
+
 ## Error Handling
 
 - If AskUserQuestion fails or user cancels → stop execution and inform the user

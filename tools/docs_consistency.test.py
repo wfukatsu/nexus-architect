@@ -946,6 +946,25 @@ check("the cross-service rule quotes the pattern guide and names its policy, the
           "does not authenticate clients", "remote-replication.md", "Java client SDK",
           "released but thinly documented", "replaced `end()` in **3.19.1**")))
 
+print("The PostgreSQL interface rule follows the pinned 3.20.2 frontend")
+pg_rule = read("rules/scalardb-postgres-frontend-patterns.md")
+refused = pg_rule[pg_rule.index("**Refused (error):**"):pg_rule.index("**Different without an error:**")]
+check("MERGE is supported since 3.20.2 and is not in the refused list",
+      "**`MERGE` is supported since 3.20.2**" in pg_rule and "sequences, `MERGE`" not in refused
+      and "`COPY`, `MERGE`" not in read("rules/sql-migration.md"))
+check("a timestamp finer than a millisecond is a refused write, not a silent loss",
+      "finer than a millisecond** (`0A000`)" in refused and "lose precision" not in pg_rule)
+check("the rule gives the auth defaults of both forms and marks global transactions unconfirmed",
+      "`auto` is not available" in pg_rule and "| Standalone server | `none`" in pg_rule
+      and "**unconfirmed**" in pg_rule and "BEGIN BRANCH" in pg_rule)
+check("the frontend rule names the pinned bundle commit and patch",
+      "`975847d`" in pg_rule and "`patch_version` 3.20.2" in pg_rule)
+check("migrate-postgresql points to the SQL migration and the wire protocol",
+      "design-sql-migration --source=postgres" in read("skills/migrate-postgresql/SKILL.md")
+      and "postgres_sql" in read("skills/migrate-postgresql/SKILL.md"))
+check("postgres_sql is the interactive default only for a PostgreSQL source",
+      "On an Oracle or MySQL source the default is the other way round" in read("skills/design-sql-migration/SKILL.md"))
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

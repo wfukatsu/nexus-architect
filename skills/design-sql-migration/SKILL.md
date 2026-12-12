@@ -195,10 +195,12 @@ interfaces can be chosen in one project; a statement takes one route.
 **Stage 5 — Decide**
 Walk the draft with the user, grouped so each question decides many statements:
 
-- **PostgreSQL wire protocol** (when `target.postgres` is set) — every non-DDL statement whose masked text is
-  not a shape the frontend refuses (@rules/sql-migration.md §2) defaults to `postgres_sql`, the draft's route
-  being the alternative; list the refused ones with their shape and keep the draft's route for them. On a
-  non-PostgreSQL source each such entry carries `postgres_sql.rewrite: transpiled`. Then walk what the route
+- **PostgreSQL wire protocol** (when `target.postgres` is set) — on a **PostgreSQL source**, every non-DDL
+  statement whose masked text is not a shape the frontend refuses (@rules/sql-migration.md §2) defaults to
+  `postgres_sql`, the draft's route being the alternative; list the refused ones with their shape and keep the
+  draft's route for them. On an Oracle or MySQL source the default is the other way round: the draft's route
+  stands and `postgres_sql` with `postgres_sql.rewrite: transpiled` is the alternative offered per group,
+  because each rewrite is a translation nobody has reviewed. Then walk what the route
   does **not** give, as one question per group rather than per statement: statements using `FOR UPDATE` (no
   lock — is a commit-time conflict and a retry acceptable?), writes relying on a constraint, default or
   sequence the schema no longer enforces, statements comparing or ordering text (byte order), and aggregations
