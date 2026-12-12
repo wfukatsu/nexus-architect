@@ -3,7 +3,18 @@ import math
 import os
 import re
 
-from core.target_guard import require_non_production
+try:
+    from core.target_guard import require_non_production
+except ImportError:
+    # Loaded by file path, without the scripts directory on sys.path — the SQL migration verifier
+    # does (skills/common/sql-migration/scripts/verify/common.py). The guard sits beside this file.
+    import importlib.util
+    from pathlib import Path
+    _spec = importlib.util.spec_from_file_location(
+        "database_investigation_target_guard", Path(__file__).with_name("target_guard.py"))
+    _guard = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_guard)
+    require_non_production = _guard.require_non_production
 
 
 def connection_config(profile):

@@ -79,6 +79,17 @@ class ProfileTests(unittest.TestCase):
         with self.assertRaises(G.ProductionTarget):
             self.config("db.prod.example.com", allow_production="true")
 
+    def test_the_connection_module_loads_by_file_path_without_the_scripts_directory(self):
+        # The SQL migration verifier loads connection.py this way; its suites need sqlglot, so this
+        # is the check that runs everywhere.
+        code = ("import importlib.util, sys; "
+                "spec = importlib.util.spec_from_file_location('c', sys.argv[1]); "
+                "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); "
+                "print(m.require_non_production('db.test.example.com', False))")
+        r = subprocess.run([sys.executable, "-I", "-c", code, str(SCRIPTS / "core" / "connection.py")],
+                           capture_output=True, text=True, cwd=tempfile.gettempdir())
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "None"), r.stderr)
+
     def test_the_cli_names_the_refusal_and_not_the_host(self):
         with tempfile.TemporaryDirectory() as d:
             profile = Path(d) / "profile.json"
