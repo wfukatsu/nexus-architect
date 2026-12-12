@@ -180,7 +180,8 @@ phases:
     id_prefix: [STM-]
     # design-aggregate is optional; an optional dependency that never ran does not block
     # (tools/lib/pipeline_status_data.py, skills/pipeline/SKILL.md step 7) — it only orders.
-    depends_on: [redesign, design-aggregate]
+    # create-domain-story likewise: its rejected paths are lifecycle evidence when it ran.
+    depends_on: [redesign, design-aggregate, create-domain-story]
     optional: true
     evidence_gated: true
     outputs:
@@ -232,7 +233,12 @@ phases:
 
   design-api:
     category: design
-    depends_on: [design-microservices, create-domain-story, design-aggregate, design-state-machine]
+    # design-scalardb / design-data-layer write the transaction placement the contract carries.
+    # Both are conditional, so the one whose condition fails is satisfied; under a profile that
+    # runs neither (`poc`) both are outside it and design-api writes the contract without
+    # transaction placement (skills/design-api/SKILL.md § Prerequisites).
+    depends_on: [design-microservices, create-domain-story, design-aggregate, design-state-machine,
+                 design-scalardb, design-data-layer]
     outputs:
       - reports/03_design/api-style-decisions.md
       - reports/03_design/api-style-decisions.json

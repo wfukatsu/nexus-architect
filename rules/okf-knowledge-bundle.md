@@ -93,7 +93,7 @@ Cross-service transaction work reads two extra entry points:
 
 | Question | Concepts |
 |----------|----------|
-| Which ScalarDB Cluster deployment pattern for microservices? | `products/scalardb/3.20/scalardb-cluster/deployment-patterns-for-microservices.md` (shared / separated on the Microservice Transaction API) and `scalardb-cluster/api-guide.md` § Microservice Transaction API; `scalardb-samples/microservice-transaction-sample-with-cluster/` for the configurations; `two-phase-commit-transactions.md` only for the deprecated interface (its 3.20 page carries the deprecation notice; the 3.19 page predates it). Digest: @rules/scalardb-2pc-patterns.md |
+| Which ScalarDB Cluster deployment pattern for microservices? | `products/scalardb/3.20/scalardb-cluster/deployment-patterns-for-microservices.md` (shared / separated on the Microservice Transaction API) and `scalardb-cluster/api-guide.md` § Microservice Transaction API; `scalardb-samples/microservice-transaction-sample-with-cluster/` for the configurations; `two-phase-commit-transactions.md` only for the deprecated interface, removed in 3.20 (its 3.20 page carries the deprecation notice; the 3.19 page predates it). Digest: @rules/scalardb-2pc-patterns.md |
 | Saga / TCC across services | `products/scalardb-saga/3.20/`: `overview.md` + `guides/model-your-workflow.md` (design), `getting-started.md` + `guides/run-saga-transactions.md` + `guides/rest-api.md` + `reference/saga-definitions.md` (implement), `guides/configurations.md` + `reference/server-configuration.md` + `server-deployment.md` + `guides/scalardb-saga-status-codes.md` + `reference/grpc-admin-api.md` + `releases/release-notes.md` (operate). The 3.19 line is the alpha with the old `reference/`-only layout — do not mix its key names into a 3.20 answer |
 | A legacy SQL application sharing tables with ScalarDB on one database | `products/scalardb-native-jdbc/3.20/`: `overview.md`, `reference/configuration.md`, `reference/transactions.md`, `reference/sql-support.md`, `guides/setting-up-tables.md`; digest in @rules/scalardb-native-jdbc-patterns.md |
 | psql / PostgreSQL drivers / BI over ScalarDB-managed data | `products/scalardb-postgres-frontend/3.20/` (`limitations.md`, `user/sql-reference.md`, `user/configuration.md`, `user/clients.md`) and, for the Cluster feature, `products/scalardb/3.20/releases/release-notes.md`; digest in @rules/scalardb-postgres-frontend-patterns.md |
@@ -114,8 +114,9 @@ contradiction.
 - **Exception handling is grounded in the pinned `api-guide.md`** — retryability differs per
   exception (`UnknownTransactionStatusException` must not be blindly rolled back/retried).
 - **Cross-service transactions use the one-phase Microservice Transaction API**; the 2PC interface
-  is deprecated as of 3.19 — the 3.20 `two-phase-commit-transactions.md` opens with the notice,
-  the 3.19 page predates it. Never use 2PC within a single service, and record any remaining 2PC
+  is deprecated as of 3.19 and removed in 3.20 (`products/scalardb/3.20/releases/release-notes.md`,
+  Core, Cluster and SQL) — the 3.20 `two-phase-commit-transactions.md` still opens with the
+  "will be removed in a future release" notice, the 3.19 page predates it. Never use 2PC within a single service, and record any remaining 2PC
   use as an ADR deviation.
 - **Skip `status: deprecated` concepts and `feature_status: [Deprecated]` features** for new
   design; flag Preview features before proposing them for production.

@@ -25,10 +25,10 @@ Use AskUserQuestion to confirm the following step by step:
    (Apache-2.0, 3.20+) or the **Enterprise Option**, which is contracted separately and not included in
    Premium (@rules/scalardb-edition-profiles.md)
 4. Whether encryption at rest / wire encryption, or attribute-based access control, is required
-   (Premium; ABAC is an **Enterprise Premium Option** and in Private Preview)
+   (Premium; ABAC is an **Enterprise Premium Option** and in Public Preview)
 5. Whether transactions must span microservices, and if so which mechanism — shared cluster
    (one-phase), the Microservice Transaction API with a Transaction Coordinator (3.19+; the
-   application-driven 2PC interface is deprecated as of 3.19), or ScalarDB Saga (3.20 GA,
+   application-driven 2PC interface is deprecated as of 3.19 and removed in 3.20), or ScalarDB Saga (3.20 GA,
    Apache-2.0, no edition gate) for eventual consistency. See @rules/scalardb-2pc-patterns.md
 6. **Who else must reach the data with SQL** — psql / PostgreSQL drivers / BI tools point to the
    PostgreSQL wire protocol (Cluster 3.20+, Enterprise, tier to confirm; or the Apache-2.0
@@ -47,7 +47,7 @@ Edition comparison, feature matrix, version support windows: @rules/scalardb-edi
 Cross-service mechanism selection: @rules/scalardb-2pc-patterns.md, @rules/scalardb-saga-patterns.md
 Version-pinned feature/edition facts: @rules/okf-knowledge-bundle.md — verify each edition-gated
 feature against the pinned release's concepts (frontmatter `editions` / `feature_status`) before
-recommending it, and flag Private Preview features explicitly.
+recommending it, and flag Public and Private Preview features explicitly.
 
 ## Progress Registry
 

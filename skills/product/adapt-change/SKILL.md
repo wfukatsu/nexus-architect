@@ -99,7 +99,9 @@ Apply a change to an existing product design with **minimal, reversible** re-run
    and after. When the user declines that re-run, or under `--auto` when it is not in the
    confirmed set, say in `impact-analysis.md` and the summary that the stored verdict predates
    the change and that `/product:start` must not proceed past the gate until it is re-run. A
-   `no-go` after the change stops the remaining re-runs that depend on the gate.
+   `no-go` after the change stops the remaining re-runs of every phase the `full` profile lists after
+   `validate-assumptions` — the gate holds those by profile order, not by `depends_on`
+   (`/product:start` § Execution Flow step 4).
 8. **Report the handoff-forward work** — write a `## Architect-Side Impact` section in
    `impact-analysis.md`: one row per architect-owned ID (ID, artifact, why the change reaches it,
    the owning skill from its `skill` field) and the command to act on it, typically

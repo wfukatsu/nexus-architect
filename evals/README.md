@@ -153,7 +153,7 @@ The graders are `tools/lib/outcome_graders.py`, one per question a reader of the
 | `adrs` | `reports/03_design/adr/` | records, validator errors, accepted records naming an approver |
 | `report_validity` | `reports/**/*.md` | failures of the two output validators (frontmatter and ELI5, Mermaid) |
 | `quality_gate` | `reports/09_verification/quality-gate.json` | verdict, stages by status, unit tests, mutation score, blocking ids |
-| `test_results` | `generated/**/test-results/<suite>/*.xml` | pass rate per JUnit suite (`test`, `contractTest`, `acceptanceTest`, …) |
+| `test_results` | `generated/**/test-results/<suite>/*.xml` | pass rate per JUnit suite (`test`, `contractTest`, `acceptanceTest`, …); a file that does not parse counts as one error in its suite and is listed under `unparsed` |
 | `phase_completion` | `work/pipeline-progress.json` | phases by status, the profile, warnings |
 | `cost` | `work/token-usage.json` | USD total and per phase (the hook records them) |
 | `duration` | the registry's stamps | wall clock from the first `started_at` to the last `completed_at`, phase time summed |
@@ -172,7 +172,8 @@ pipeline-only task marks `quality_gate.verdict` so, since no codegen runs there)
 file with a misspelled key, a non-numeric bound or no comparison is refused before anything is
 graded (`validate_expected`, exit 2), and a value its rule cannot compare is a failed check
 carrying the error, never a traceback. The verdict is PASS when no check fails. `grade` exits 0 on
-PASS, 1 on FAIL, 2 on a usage error.
+PASS, 1 on FAIL, 2 on a usage error. `run` records each session's exit code in the scorecard
+(`sessions`, `sessions_failed`), grades even when a session exited non-zero, and then exits 1.
 
 #### Whole pipeline under the allow list (2026-12-11, toolkit 0.75.3, Claude Code 2.1.345, one run)
 

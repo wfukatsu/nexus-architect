@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -166,6 +167,26 @@ def main():
               json.loads(cli(proj, "ai").stdout)["estimate"] == "EST-002")
         listing = cli(proj, "list")
         check("list shows the history", listing.stdout.count("\n") == 3, listing.stdout)
+        est_dir = os.path.join(proj, "work", "estimation")
+        check("the store is written through a per-process temp file under its lock, none left behind",
+              not [f for f in os.listdir(est_dir) if f.endswith(".tmp")]
+              and os.path.exists(os.path.join(est_dir, "estimates.json.lock")), os.listdir(est_dir))
+        with M.store_locked(proj):
+            waiter = subprocess.Popen([sys.executable, os.path.join(HERE, "effort_model.py"), proj,
+                                       "estimate", "input=" + counts, "record"], stdout=subprocess.PIPE, text=True)
+            time.sleep(0.5)
+            waiting = waiter.poll() is None
+        waited = json.loads(waiter.communicate(timeout=60)[0])
+        check("a recorder waits for the store lock", waiting and waited["id"] == "EST-004")
+        procs = [subprocess.Popen([sys.executable, os.path.join(HERE, "effort_model.py"), proj,
+                                   "estimate", "input=" + counts, "record"], stdout=subprocess.PIPE, text=True)
+                 for _ in range(6)]
+        ids = sorted(json.loads(p.communicate(timeout=60)[0])["id"] for p in procs)
+        with open(os.path.join(est_dir, "estimates.json")) as fh:
+            kept = [e["id"] for e in json.load(fh)["estimates"]]
+        check("concurrent recorders take distinct ids and none is dropped",
+              ids == ["EST-%03d" % n for n in range(5, 11)] and kept == ["EST-%03d" % n for n in range(1, 11)],
+              (ids, kept))
         badfile = os.path.join(root, "bad.json")
         with open(badfile, "w") as fh:
             json.dump({"stage": "design", "scope": "s", "items": []}, fh)

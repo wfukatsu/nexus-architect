@@ -89,15 +89,41 @@ cd "$SITE"
 case "$cmd" in
   sync) ;;
   dev)
+    # bash 3.2 (macOS) treats "${dev_args[@]}" of an empty array as unbound under `set -u`;
+    # ${arr[@]+"${arr[@]}"} expands to nothing instead.
+    #
+    # The watcher and the dev server both run in the background and the script waits on the
+    # server, so the stop below runs at once on Ctrl-C (SIGINT) or SIGTERM — bash would defer a
+    # trap until a foreground child returned — and when the server exits on its own. A background
+    # job of a non-interactive shell ignores SIGINT, so each process tree is stopped explicitly
+    # (npx starts node as a child, hence the tree). No exec: it would drop the trap.
+    kill_tree() {
+      local child
+      for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+      kill -TERM "$1" 2>/dev/null || true
+    }
+    watcher="" server=""
+    stop_all() {
+      if [[ -n "$server" ]]; then kill_tree "$server"; fi
+      if [[ -n "$watcher" ]]; then kill_tree "$watcher"; wait "$watcher" 2>/dev/null || true; fi
+    }
+    trap 'stop_all' EXIT
+    trap 'stop_all; trap - INT EXIT; kill -INT $$' INT
+    trap 'stop_all; trap - TERM EXIT; kill -TERM $$' TERM
     if (( watch )); then
       python3 "$SITE/sync_reports.py" "$project" --watch >/dev/null 2>&1 &
       watcher=$!
-      trap 'kill "$watcher" 2>/dev/null || true' EXIT
     fi
     echo "docs-site: serving $project/reports — Ctrl-C to stop"
-    exec npx blume dev "${dev_args[@]}"
+    exec 3<&0   # a background job's stdin would be /dev/null; the server keeps the terminal's
+    npx blume dev ${dev_args[@]+"${dev_args[@]}"} 0<&3 &
+    server=$!
+    status=0
+    wait "$server" || status=$?
+    server=""
+    exit "$status"
     ;;
   build) npx blume build ;;
-  preview) exec npx blume preview "${dev_args[@]}" ;;
+  preview) exec npx blume preview ${dev_args[@]+"${dev_args[@]}"} ;;
   validate) npx blume validate ;;
 esac

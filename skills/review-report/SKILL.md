@@ -108,7 +108,7 @@ report to review: record the phase `failed` with that reason and stop.
 | Dimension | What is measured | Score 1–5 |
 |-----------|------------------|-----------|
 | Completeness | every `completed` phase with a Markdown output under `reports/` has a document (`<article class="doc" id="<stem>">`); MMI, DDD, aggregate score and verdict stand next to their labels; each domain story, aggregate and state machine file is a document with its diagram and (tactical models) its table | 5 all present; 4 one or two minor omissions (a metric, a diagram, a table); 3 one phase without a section; 2 two; 1 three or more |
-| Score Accuracy | each `perspective_scores` value within 120 characters of its name, the aggregate, the verdict string, every P0/P1 finding id | 5 all exact; 4 rounding only; 3 three or more rounded; 2 one score or id missing; 1 the verdict differs (critical) or several missing |
+| Score Accuracy | each `perspective_scores` value within 120 characters of its name, the aggregate, the verdict as a whole token beside its label, every P0/P1 finding id; a completed `review-synthesizer` with no readable `review-synthesis.json` or no verdict in it is critical | 5 all exact; 4 rounding only; 3 three or more rounded; 2 one score or id missing; 1 the verdict differs (critical) or several missing |
 | Mermaid Syntax | every `<pre class="mermaid">` block: `<code>` inside (major), empty (major), unknown type (major), single-dash arrows, non-ASCII node ids, unbalanced brackets and quotes (minor; brackets in flowcharts only) | 5 none; 4 one minor; 3 two or more minor; 2 one major; 1 two or more major |
 | Language Consistency | headings and paragraphs (code, `<pre>` and diagrams excluded) against `options.output_language`: a CJK share over 30 % is wrong under `en`, under 10 % wrong under `ja` | 5 none; 4 one or two paragraphs; 3 a heading or three paragraphs; 2 several headings or over ten paragraphs; 1 the majority |
 | Structural Integrity | every sidebar `href="#…"` has its `id`; every section and document is in the sidebar; every table has a header row; no `[TBD]` / `TODO` / `PLACEHOLDER` / `〇〇` / `＊＊＊`; a `TBD` without its `OQ-` id; a non-empty `<title>`; one `<h1>` | 5 none; 4 one minor; 3 two or more minor; 2 a broken link or no title; 1 two or more |
@@ -195,10 +195,10 @@ findings dropped or added in Step 2 and why]
 [Numbered list of specific edits required to bring the report to PASS]
 ```
 
-Also update `work/pipeline-progress.json`:
-- Set `review-report.status` to `"completed"`
-- Set `review-report.outputs` to `["reports/review/quality-review.md"]`
-- Write a one-sentence summary into `review-report.summary`
+When invoked on its own — not as a pipeline phase, whose orchestrator writes the entry — stamp the
+phase in `work/pipeline-progress.json` per @skills/common/progress-registry.md: `in_progress` with
+`"plugin": "architect"` and `started_at` before the review, then `completed` with `completed_at`,
+`outputs` (`["reports/review/quality-review.md"]`) and a one-line `summary` afterwards.
 
 ---
 

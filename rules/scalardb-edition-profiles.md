@@ -58,19 +58,21 @@ Source: `products/scalardb/3.19/features.md`.
 | Non-transactional storage operations | – | Yes (3.14+) | Yes (3.14+) | – |
 | Authentication / authorization | – | Yes | Yes | – |
 | Encryption at rest / wire encryption | – | – | Yes (3.14+) | – |
-| Attribute-based access control (ABAC) | – | – | Yes (3.15+), **Enterprise Premium Option**, Private Preview | – |
+| Attribute-based access control (ABAC) | – | – | Yes (3.15+), **Enterprise Premium Option**, Public Preview | – |
 | SQL interface (SQL API, JDBC, Spring Data JDBC, LINQ) | – | – | Yes | – |
 | GraphQL interface | – | – | Yes | – |
-| Vector search interface | – | – | Yes (3.15+), Private Preview | – |
-| Remote replication | – | – | Yes (3.16+), Private Preview | – |
+| Vector search interface | – | – | Yes (3.15+), Public Preview | – |
+| Remote replication | – | – | Yes (3.16+), Public Preview | – |
 | Analytical queries over ScalarDB-managed sources | – | – | – | Yes (3.14+) |
 | Analytical queries over non-ScalarDB-managed sources | – | – | – | Yes (3.15+) |
 | Microservice Transaction API + Transaction Coordinator (separated clusters) | – | Yes (3.19+) | Yes (3.19+) | – |
 | **PostgreSQL wire protocol on Cluster nodes** (`scalar.db.postgres.enabled`) | – | – | ✅ 3.20+ — Premium per Scalar (recorded 2026-12-12); the release notes say only Enterprise | – |
 
-**Private Preview** features (ABAC, vector search, remote replication) require contacting Scalar to
-enable. Flag the preview status whenever one enters a design — it is not a general-availability
-commitment.
+**Public Preview** features (ABAC, vector search, remote replication — 3.20 `features.md`) are not a
+general-availability commitment: flag the preview status whenever one enters a design. ABAC also
+needs the Enterprise Premium Option, which is not part of Premium and requires contacting Scalar
+(`features.md` footnote). Object storage as a backend (`s3`, `blob-storage`, `cloud-storage`) is
+**Private Preview** (3.20 `requirements.md`) and requires contacting Scalar.
 
 The most common mistake this table corrects: **the SQL/JDBC interface is Enterprise Premium, not
 Enterprise Standard.** A design that assumes SQL on a Standard contract does not deploy.
@@ -163,11 +165,12 @@ Source: `scalardb-cluster/deployment-patterns-for-microservices.md` plus the 3.1
 |----------|----------------------|------|
 | **Shared cluster** — every microservice talks to one Cluster instance | One-phase commit (Microservice Transaction API with the Coordinator disabled) | The documented default. Simplest transaction and error handling, fewest resources; weaker resource isolation and one team owns the shared instance |
 | **Separated cluster + Transaction Coordinator** (3.19+) | One-phase commit via the Microservice Transaction API (`GlobalTransactionManager`); identical code to the row above | Per-service Cluster instances with the Coordinator driving 2PC underneath — isolation without hand-written 2PC; more components, and the Coordinator table's database reachable from every cluster |
-| **Separated cluster, application-driven 2PC** | Two-phase commit interface — **deprecated as of 3.19** | Pre-3.19 only, or an ADR-recorded deviation where the Coordinator node cannot be deployed. Requires the application to sequence `prepare`/`validate`/`commit` and handle partial failure |
+| **Separated cluster, application-driven 2PC** | Two-phase commit interface — **deprecated as of 3.19, removed in 3.20** | ScalarDB ≤ 3.19 only: pre-3.19, or an ADR-recorded deviation where the Coordinator node cannot be deployed. Requires the application to sequence `prepare`/`validate`/`commit` and handle partial failure |
 
 Spring Data JDBC does not support the shared-cluster pattern; it supports the two-phase commit
 interface and the separated-cluster pattern only — a Spring Data JDBC design that spans services
-therefore inherits a deprecated interface, which is a finding to raise.
+therefore inherits an interface deprecated in 3.19 and removed in 3.20 — runnable only on ≤ 3.19 —
+which is a finding to raise.
 
 ## Selection Criteria
 
@@ -178,7 +181,7 @@ therefore inherits a deprecated interface, which is a finding to raise.
 | Centralized connection management, auth, horizontal scaling | Enterprise Standard |
 | SQL / JDBC / Spring Data JDBC / GraphQL / LINQ interface | **Enterprise Premium** |
 | Encryption at rest or wire encryption | Enterprise Premium |
-| Attribute-based access control | Enterprise Premium **Option** (Private Preview) |
+| Attribute-based access control | Enterprise Premium **Option** (Public Preview) |
 | Analytical queries | ScalarDB Analytics — Community (Apache-2.0, 3.20+) or the **Enterprise Option**, contracted separately |
 | Transactions spanning microservices, minimal application complexity | Enterprise Standard+ with the shared-cluster pattern (Microservice Transaction API, 3.19+) |
 | Transactions spanning microservices, strict per-service isolation | Enterprise Standard+ with separated cluster + Transaction Coordinator (Microservice Transaction API, 3.19+) |

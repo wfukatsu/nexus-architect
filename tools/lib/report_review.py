@@ -35,6 +35,12 @@ DIAGRAM_TYPES = ("graph", "flowchart", "sequenceDiagram", "classDiagram", "state
                  "C4Component", "C4Dynamic", "C4Deployment", "packet", "kanban", "architecture")
 PLACEHOLDERS = ("[TBD]", "TODO", "PLACEHOLDER", "〇〇", "＊＊＊")
 CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿]")
+# The verdict as tools/build-report.py renders it: the banner's value under its label (the English
+# or Japanese verdict_label), and in prose a whole verdict token right after a verdict label
+# ("verdict is FAIL", "verdict: PASS", and the Japanese label followed by its topic particle).
+VERDICT_BANNER = re.compile(r'<div class="verdict-value">(.*?)</div>', re.S)
+VERDICT_NEAR_LABEL = re.compile(
+    r"(?i:verdict|判定)\s*(?:[:：=]|(?i:is)\b|は|—|-)?\s*([A-Z][A-Z0-9_]*)(?![A-Za-z0-9_])")
 LATIN = re.compile(r"[A-Za-z]")
 
 
@@ -82,9 +88,16 @@ class Review:
         self.html = read_text(self.report)
         self.text = visible_text(self.html)
         progress = read_json(os.path.join(project, "work", "pipeline-progress.json"), {}) or {}
-        self.phases = progress.get("phases") or {}
+        if not isinstance(progress, dict):
+            progress = {}
+        phases = progress.get("phases") or {}
+        # A phase entry is normally an object; a bare string is read as its status.
+        self.phases = {k: v if isinstance(v, dict) else {"status": v} if isinstance(v, str) else {}
+                       for k, v in (phases.items() if isinstance(phases, dict) else [])}
         self.options = progress.get("options") or {}
-        self.synthesis = read_json(os.path.join(project, "reports", "review", "review-synthesis.json"), {}) or {}
+        synthesis = read_json(os.path.join(project, "reports", "review", "review-synthesis.json"))
+        self.synthesis_readable = isinstance(synthesis, dict)
+        self.synthesis = synthesis if self.synthesis_readable else {}
         self.articles = re.findall(r'<article class="doc" id="([^"]+)"', self.html)
         self.findings = {d: [] for d in WEIGHTS}
 
@@ -94,6 +107,17 @@ class Review:
     def article(self, doc_id):
         m = re.search(r'<article class="doc" id="%s">(.*?)</article>' % re.escape(doc_id), self.html, re.S)
         return m.group(1) if m else ""
+
+    def verdicts_shown(self):
+        """The verdict tokens the page states beside a verdict label: the banner's value when the
+        page has the banner, otherwise each whole token right after a verdict label in the text."""
+        banner = [visible_text(v).strip() for v in VERDICT_BANNER.findall(self.html)]
+        if banner:
+            return banner
+        return VERDICT_NEAR_LABEL.findall(self.text)
+
+    def verdict_found(self, verdict):
+        return bool(verdict) and verdict in self.verdicts_shown()
 
     def near(self, label, value, window=120):
         """Whether `value` (a number) is printed within `window` characters of `label`."""
@@ -134,7 +158,7 @@ class Review:
             metrics["ddd_score"] = ddd is not None and ddd in self.near("DDD", ddd)
         if "review-synthesizer" in completed:
             verdict = str(self.synthesis.get("verdict") or "")
-            metrics["review_verdict"] = bool(verdict) and verdict in self.text
+            metrics["review_verdict"] = self.verdict_found(verdict)
             agg = self.synthesis.get("aggregate_score")
             metrics["aggregate_score"] = agg is not None and ("%.2f" % float(agg) in self.text
                                                               or "%.1f" % float(agg) in self.text)
@@ -226,8 +250,17 @@ class Review:
             if status == "missing":
                 discrepancies.append("aggregate_score")
         verdict = str(self.synthesis.get("verdict") or "")
-        verdict_match = bool(verdict) and verdict in self.text
-        p1 = [f.get("id") for f in self.synthesis.get("findings") or [] if f.get("priority") in ("P0", "P1")]
+        verdict_match = self.verdict_found(verdict)
+        synthesis_lost = self.phases.get("review-synthesizer", {}).get("status") == "completed" and not verdict
+        if synthesis_lost:
+            self.add("score_accuracy", "critical", "reports/review/review-synthesis.json",
+                     "Review synthesis missing while review-synthesizer is completed",
+                     "work/pipeline-progress.json marks review-synthesizer completed; review-synthesis.json %s, "
+                     "so the verdict the report states cannot be checked." % (
+                         "has no verdict" if self.synthesis_readable else "is missing or unreadable"),
+                     "Rerun /architect:review-synthesizer (or restore the file), then rebuild the report.")
+        p1 = [f.get("id") for f in self.synthesis.get("findings") or []
+              if isinstance(f, dict) and f.get("priority") in ("P0", "P1")]
         p1_missing = [i for i in p1 if i and i not in self.text]
         for name in discrepancies:
             self.add("score_accuracy", "major", "summary", "Score not found: %s" % name,
@@ -256,10 +289,13 @@ class Review:
             score = 4
         else:
             score = 5
-        if not scores and agg is None and not verdict:
+        if synthesis_lost:
+            score = 1
+        elif not scores and agg is None and not verdict:
             score = 5  # nothing to check: no synthesis in this run
         return {"weight": WEIGHTS["score_accuracy"], "score": score, "checked": checked,
-                "verdict": {"expected": verdict or None, "found": verdict_match},
+                "verdict": {"expected": verdict or None, "found": verdict_match,
+                            "shown": self.verdicts_shown(), "synthesis_missing": synthesis_lost},
                 "p0_p1_ids": len(p1), "p0_p1_missing": p1_missing}
 
     # ---------------------------------------------------------------- 3. mermaid syntax

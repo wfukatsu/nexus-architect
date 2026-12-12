@@ -33,6 +33,10 @@ Read @rules/effort-estimation.md first (§2 `backlog`, §5, §6).
   instead of trusting the number.
 - **The tracker is written only on `--write-tracker`, after an approval gate** — it is
   outward-facing. `--dry-run` writes nothing anywhere.
+- **`--auto` answers questions with their documented defaults** instead of asking, recording each
+  one `unasked` (@rules/open-questions.md §5). It never skips the
+  `--write-tracker` approval gate, and never answers it: under `--auto` that gate is still asked,
+  or, where nobody can answer, the tracker is not written and the report says so.
 - **No throughput, no date.** Without recorded weekly throughput the report says the date cannot
   be forecast and names `/architect:collect-delivery-metrics`.
 
@@ -65,7 +69,9 @@ skill; the hooks are inert there.
    History-based Issues go into the same file as `hours` items, so one `EST-` ID covers the backlog.
 3. **Write the estimate onto the manifest node** — additive, nothing else on the node touched:
    `"estimate": {"id": "<EST-id>", "hours": <typical>, "low": <low>, "high": <high>, "basis": "history|model"}`.
-   `/architect:collect-delivery-metrics` reads this field back as the Issue's estimate.
+   `/architect:collect-delivery-metrics` reads this field back as the Issue's estimate. The manifest
+   is shared with the delivery runs, so write it through `shared-hash` / `shared-update`
+   (@skills/common/backlog-claims.md § Shared files), never a plain file write; not on `--dry-run`.
 4. **Forecast.**
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/estimate_variance.py" <project_dir> forecast remaining=<open Issues> format=json`.
 5. **Tracker (only with `--write-tracker`).** Show how many Issues would be updated and with what,

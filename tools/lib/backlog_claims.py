@@ -30,9 +30,11 @@ when another login holds the Issue on the tracker — the file never overrules t
 
 `worktree add` takes the claim inside the same lock as the worktree creation: an unheld item is
 claimed for `by` (exit 3 when someone else holds it, unless `steal=true`), so a worktree never exists
-for an Issue nobody holds. It creates `<root>/<item>` (`root` defaults to `../<project>-worktrees`; a
+for an Issue nobody holds. It creates `<root>/<item>` (`root` defaults to `../<repository>-worktrees`
+beside the repository's top level, and a relative `root` is taken from there; a
 `#42` item becomes `issue-42`) on `branch` (default `feat/<item>`), from `base` (default the current
-branch) — a new branch, or the existing one — and records the path and branch on the claim.
+branch) — a new branch, or the existing one — and records the path and branch on the claim in the
+claims file of `<project_dir>` (a project in a subdirectory of its repository keeps its own).
 `worktree remove` refuses a checkout with modified or untracked files (they are listed; `force=true`
 discards them) and keeps the branch. Git-ignored files are work too — a `.env.local`, a local
 database — and `git worktree remove` deletes them without a word, so a checkout holding only
@@ -364,26 +366,28 @@ def worktree_add(project_dir, item, root=None, branch=None, base=None, by=None, 
     top = _git(project_dir, "rev-parse", "--show-toplevel")
     if top.returncode != 0:
         raise OSError("not a git repository: %s" % project_dir)
-    project_dir = top.stdout.strip()
+    # The claims file and the audit log stay under the caller's project directory, as claim,
+    # release and list read them; the repository's top level only places the worktree root.
+    repo = top.stdout.strip()
     if not ITEM_RE.match(item or ""):
         raise ValueError("item must be a backlog id such as I1.2.3 or #42")
     who = actor(project_dir, by)
-    root = root or os.path.join(os.path.dirname(project_dir), os.path.basename(project_dir) + "-worktrees")
-    root = root if os.path.isabs(root) else os.path.normpath(os.path.join(project_dir, root))
+    root = root or os.path.join(os.path.dirname(repo), os.path.basename(repo) + "-worktrees")
+    root = root if os.path.isabs(root) else os.path.normpath(os.path.join(repo, root))
     safe = item.replace("#", "issue-")
     path = os.path.join(root, safe)
     branch = branch or "feat/%s" % safe
     if base is None:
-        head = _git(project_dir, "rev-parse", "--abbrev-ref", "HEAD")
+        head = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
         base = head.stdout.strip() if head.returncode == 0 else "HEAD"
     with locked(project_dir):
         data = load(project_dir)
         record, created, stolen_from = _take(data, item, who, None, None, None, steal)
         os.makedirs(root, exist_ok=True)
-        if _branch_exists(project_dir, branch):
-            result = _git(project_dir, "worktree", "add", path, branch)
+        if _branch_exists(repo, branch):
+            result = _git(repo, "worktree", "add", path, branch)
         else:
-            result = _git(project_dir, "worktree", "add", "-b", branch, path, base)
+            result = _git(repo, "worktree", "add", "-b", branch, path, base)
         if result.returncode != 0:
             raise OSError((result.stderr or result.stdout).strip())
         record["worktree"], record["branch"], record["updated_at"] = path, branch, now_iso()

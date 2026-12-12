@@ -404,6 +404,18 @@ for doc_name, doc in (("docs/pipeline-map.md", MAP), ("README.md", README)):
           ("%d slash commands" % len(CMDS)) in doc or ("%d skills" % len(CMDS)) in doc)
     check("%s points at the catalogue" % doc_name, "docs/skill-reference.md" in doc)
 
+# Counts written in prose, outside the group tables: each one is derived from the registry here,
+# so adding a skill cannot leave a stale number behind a green run.
+for plugin, skills in sorted(REG.items()):
+    check("README.md opening list counts the %s plugin's skills" % plugin,
+          "**%s** (%d skills)" % (plugin, len(skills)) in README, len(skills))
+check("docs/getting-started.md states the registered-command total",
+      "With %d registered commands" % len(CMDS) in read("docs/getting-started.md"), len(CMDS))
+check("docs/getting-started_ja.md states the registered-command total",
+      "（%dコマンド）" % len(CMDS) in read("docs/getting-started_ja.md"), len(CMDS))
+check("docs/test-suites.md states the registered-command total",
+      "all %d registered commands" % len(CMDS) in read("docs/test-suites.md"), len(CMDS))
+
 # AGENTS.md is loaded into every session, so the group table and the tier prose live in
 # docs/pipeline-map.md and the entry doc only says where they are.
 for target in ("docs/pipeline-map.md", "docs/skill-reference.md", "docs/rules-index.md"):
@@ -1016,6 +1028,54 @@ check("the Native JDBC rule gives Oracle's connection levels by layout and names
       and "Decoupled tables:\n  `SERIALIZABLE`" in native_rule and "`add` registers" not in native_rule
       and "Adding a table while applications run" in native_rule and "25P02" in native_rule
       and "has not been re-read" not in native_rule)
+
+# ScalarDB statements the 3.20 bundle settles (#341, #342). The two-phase commit interface was
+# deprecated in 3.19 and removed in 3.20, so the deprecation is never stated without the removal;
+# BIGINT is a full 64-bit range outside Cosmos DB and object storage; and the
+# `serializable_strategy` key is in no supported release's configuration page.
+def _units(text):
+    for para in re.split(r"\n\s*\n", text):
+        rows = [l for l in para.split("\n") if l.lstrip().startswith("|")]
+        if rows and len(rows) == len(para.strip().split("\n")):
+            yield from rows
+        else:
+            yield para
+
+
+_prose = []
+for top in ("skills", "rules", "workflow", "docs"):
+    for dirpath, dirnames, files in os.walk(os.path.join(ROOT, top)):
+        dirnames[:] = [d for d in dirnames if d != "plans"]
+        _prose += [os.path.join(dirpath, f) for f in files if f.endswith(".md")]
+half_said = []
+for path in sorted(_prose):
+    for unit in _units(open(path, encoding="utf-8").read()):
+        if (re.search(r"deprecated (as of|in) (ScalarDB )?3\.19", unit, re.I)
+                and not re.search(r"removed in (ScalarDB )?3\.20", unit, re.I)):
+            half_said.append("%s: %s" % (os.path.relpath(path, ROOT), unit.strip()[:60]))
+check("no document says 2PC is deprecated in 3.19 without saying it is removed in 3.20",
+      not half_said, half_said)
+
+narrow, stale_key = [], []
+for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
+    rel = os.path.relpath(dirpath, ROOT)
+    if not rel.startswith("skills/migrate-"):
+        continue
+    for name in files:
+        if not name.endswith(".md"):
+            continue
+        text = open(os.path.join(dirpath, name), encoding="utf-8").read()
+        for line in text.split("\n"):
+            if "2^53" in line and "cosmos" not in line.lower():
+                narrow.append("%s/%s: %s" % (rel, name, line.strip()[:60]))
+        if "serializable_strategy" in text:
+            stale_key.append("%s/%s" % (rel, name))
+check("the migration tree restricts BIGINT to 2^53 only for Cosmos DB and object storage",
+      not narrow, narrow)
+if "serializable_strategy" in read("skills/common/references/configuration-reference.md"):
+    stale_key.append("skills/common/references/configuration-reference.md")
+check("no migration file or configuration reference writes `serializable_strategy`",
+      not stale_key, stale_key)
 
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

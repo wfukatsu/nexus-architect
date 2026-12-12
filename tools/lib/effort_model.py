@@ -37,7 +37,9 @@ replaces the assumed one for implementation and test. The result says which basi
 Exit 0 on success, 1 when a file is missing or malformed, 2 on a usage error or an invalid
 counts file (every problem is listed).
 """
+import contextlib
 import datetime
+import fcntl
 import json
 import math
 import os
@@ -295,21 +297,38 @@ def read_store(project):
     return store
 
 
-def record(project, entry, kind):
-    store = read_store(project)
-    last = max([int(e["id"].split("-")[1]) for e in store["estimates"]
-                if str(e.get("id", "")).startswith("EST-")] or [0])
-    entry = dict(entry)
-    entry["id"] = "EST-%03d" % (last + 1)
-    entry["kind"] = kind
-    entry["recorded_at"] = datetime.datetime.now(datetime.timezone.utc).strftime(
-        "%Y-%m-%dT%H:%M:%SZ")
-    store["estimates"].append(entry)
-    path = os.path.join(project, ESTIMATES)
+@contextlib.contextmanager
+def store_locked(project):
+    """Hold `estimates.json.lock` for a read-modify-write of the store (the pattern of
+    backlog_claims.py); the lock file is left in place."""
+    path = os.path.join(project, ESTIMATES) + ".lock"
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w", encoding="utf-8") as fh:
-        json.dump(store, fh, ensure_ascii=False, indent=2)
-    os.replace(path + ".tmp", path)
+    with open(path, "a") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def record(project, entry, kind):
+    """Append `entry` under the next EST- id. The read, the numbering and the write hold the store
+    lock, so two recorders never take one id or drop each other's entry."""
+    with store_locked(project):
+        store = read_store(project)
+        last = max([int(e["id"].split("-")[1]) for e in store["estimates"]
+                    if str(e.get("id", "")).startswith("EST-")] or [0])
+        entry = dict(entry)
+        entry["id"] = "EST-%03d" % (last + 1)
+        entry["kind"] = kind
+        entry["recorded_at"] = datetime.datetime.now(datetime.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ")
+        store["estimates"].append(entry)
+        path = os.path.join(project, ESTIMATES)
+        tmp = "%s.%d.tmp" % (path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(store, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
     return entry
 
 

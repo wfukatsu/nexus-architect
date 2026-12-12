@@ -52,7 +52,7 @@ Generates correct configuration files for any deployment/API/transaction mode co
 **What it does:**
 1. Asks deployment mode: Core or Cluster
 2. Asks API style: CRUD or JDBC/SQL
-3. Asks transaction mode: 1PC or 2PC
+3. Asks transaction mode: 1PC, or 2PC only for a project pinned to ScalarDB 3.19 or earlier (deprecated in 3.19, removed in 3.20)
 4. Asks database backend: MySQL, PostgreSQL, Cassandra, DynamoDB, Cosmos DB, Oracle, SQL Server
 5. Generates `database.properties` or `scalardb-sql.properties` + `build.gradle` dependencies
 
@@ -292,7 +292,7 @@ These rules are automatically loaded and provide guidance whenever you work with
 | `scalardb-exception-handling` | Catch order, retry logic, UnknownTransactionStatusException |
 | `scalardb-crud-patterns` | Builder pattern, deprecated Put, key construction, result handling |
 | `scalardb-jdbc-patterns` | setAutoCommit, PreparedStatement, error code 301, JOIN/aggregate syntax |
-| `scalardb-2pc-patterns` | Choosing the cross-service mechanism (shared cluster / Microservice Transaction API / deprecated 2PC / Saga), the branch protocol and its configuration, the legacy coordinator/participant protocol, request routing, group commit |
+| `scalardb-2pc-patterns` | Choosing the cross-service mechanism (shared cluster / Microservice Transaction API / 2PC, removed in 3.20 / Saga), the branch protocol and its configuration, the legacy coordinator/participant protocol, request routing, group commit |
 | `scalardb-saga-patterns` | ScalarDB Saga 3.20 GA: SAGA vs TCC, idempotency, saga definitions, store requirements (Consensus Commit), server configuration, escalation handling |
 | `scalardb-native-jdbc-patterns` | ScalarDB Native JDBC: a legacy SQL application sharing tables with ScalarDB on one database — URL, properties, isolation agreement, `40001`, refused statements, setup and grants |
 | `scalardb-postgres-frontend-patterns` | PostgreSQL wire protocol (Cluster 3.20+) and the standalone frontend: deployment forms, what is not PostgreSQL (unenforced constraints, no locks, non-transactional DDL), transaction semantics |

@@ -93,7 +93,7 @@ Map each MySQL data type to ScalarDB equivalent:
 
 | MySQL Type | ScalarDB Type | Notes |
 |------------|---------------|-------|
-| bigint | BIGINT | Range: -2^53 to 2^53 |
+| bigint | BIGINT | Range: -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) |
 | binary | BLOB | |
 | bit | BOOLEAN | |
 | blob, *blob | BLOB | Max ~2GB |

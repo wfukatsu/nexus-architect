@@ -22,6 +22,8 @@ signed role arrives, so no role is dropped. Exit 0; 1 when the store or the shee
 missing; 2 on a usage error. A question with no tick and no answer text stays pending — the
 phase stays `awaiting_approval`.
 """
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -135,15 +137,38 @@ def parse_sheet(text):
     return out
 
 
+@contextlib.contextmanager
+def store_locked(project_dir):
+    """Hold `work/context.md.lock` for a read-modify-write of the store (the pattern of
+    backlog_claims.py); the lock file is left in place."""
+    path = os.path.join(project_dir, Q.STORE) + ".lock"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
 def write_answers(project_dir, answers):
-    """Set Status / Answer (/ Role) on each store row in place; returns the ids written.
+    """Set Status / Answer (/ Role) on each store row; returns the ids written.
 
     A store from before the Role column (eight columns) gains the column when a signed role
     arrives — `| Role |` on the header, a separator cell, an empty cell on every other row of the
-    table — as rules/open-questions.md §6 asks of the first writer that needs it."""
+    table — as rules/open-questions.md §6 asks of the first writer that needs it. The rewrite
+    holds the store lock, re-escapes every cell of a rebuilt row, keeps the file's newline style
+    and replaces the file through a temporary one."""
+    with store_locked(project_dir):
+        return _write_answers(project_dir, answers)
+
+
+def _write_answers(project_dir, answers):
     path = os.path.join(project_dir, Q.STORE)
-    with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines()
+    with open(path, encoding="utf-8", newline="") as fh:
+        raw = fh.read()
+    newline = "\r\n" if "\r\n" in raw else "\n"
+    lines = raw.splitlines()
     need_role = any(a.get("role") for a in answers.values())
     header, written, out, in_table, add_role = None, [], [], False, False
     for line in lines:
@@ -163,16 +188,19 @@ def write_answers(project_dir, answers):
             a = answers[cells[0]]
             cells = cells + [""] * (len(header) - len(cells))
             cells[header.index("status")] = "answered"
-            cells[header.index("answer")] = Q.escape_cell(a["answer"])
+            cells[header.index("answer")] = a["answer"]
             if a.get("role") and "role" in header:
-                cells[header.index("role")] = Q.escape_cell(a["role"])
-            line = "| " + " | ".join(cells) + " |"
+                cells[header.index("role")] = a["role"]
+            # split_cells unescaped every cell, so every cell is escaped again.
+            line = "| " + " | ".join(Q.escape_cell(c) for c in cells) + " |"
             written.append(cells[0])
         elif in_table and add_role and cells:
             line = line.rstrip() + "  |"                     # an empty Role cell on every other row
         out.append(line)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(out) + ("\n" if lines else ""))
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    with open(tmp, "w", encoding="utf-8", newline="") as fh:
+        fh.write(newline.join(out) + (newline if lines else ""))
+    os.replace(tmp, path)
     return written
 
 
@@ -180,18 +208,22 @@ def collect(project_dir, phase, plugin=None, overwrite=False):
     path = sheet_path(project_dir, phase)
     if not os.path.isfile(path):
         raise FileNotFoundError("no sheet %s" % path)
-    rows, exists = Q.read_store(project_dir)
-    if not exists:
+    if not os.path.isfile(os.path.join(project_dir, Q.STORE)):
         raise FileNotFoundError("no work/context.md under %s" % project_dir)
     with open(path, encoding="utf-8") as fh:
         parsed = parse_sheet(fh.read())
     # The store wins over the sheet: a row answered meanwhile (in-session, or by an earlier
-    # collect of this very sheet) is not rewritten and not logged again.
-    settled = {r["id"] for r in rows if r["status_word"] == "answered"} if not overwrite else set()
-    answered = {qid: f for qid, f in parsed.items() if f["answer"] and qid not in settled}
-    superseded = [qid for qid, f in parsed.items() if f["answer"] and qid in settled]
-    pending = [qid for qid, f in parsed.items() if not f["answer"]]
-    written = write_answers(project_dir, answered) if answered else []
+    # collect of this very sheet) is not rewritten and not logged again. The lock spans the
+    # read and the write, so two collects cannot both find a row open and both write it.
+    with store_locked(project_dir):
+        rows, exists = Q.read_store(project_dir)
+        if not exists:
+            raise FileNotFoundError("no work/context.md under %s" % project_dir)
+        settled = {r["id"] for r in rows if r["status_word"] == "answered"} if not overwrite else set()
+        answered = {qid: f for qid, f in parsed.items() if f["answer"] and qid not in settled}
+        superseded = [qid for qid, f in parsed.items() if f["answer"] and qid in settled]
+        pending = [qid for qid, f in parsed.items() if not f["answer"]]
+        written = _write_answers(project_dir, answered) if answered else []
     if AUDIT is not None and written:
         try:
             AUDIT.append_events(project_dir, [

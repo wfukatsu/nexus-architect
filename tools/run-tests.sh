@@ -44,9 +44,13 @@ while IFS= read -r suite; do
   found=$((found + 1))
 done < <(find . \( -name '*.test.py' -o -name '*.test.sh' \) \
   -not -path '*/__pycache__/*' -not -path './.git/*' -not -path './evals/results/*' \
+  -not -path './.claude/worktrees/*' -not -path '*/.venv/*' -not -path '*/node_modules/*' \
   | sed 's|^\./||' | sort)
 # evals/results/ is skipped: an outcome run stages a copy of its input there (git-ignored), and the
 # copy of samples/ec-monolith/reference-set.test.py inside it is not a suite of this repository.
+# .claude/worktrees/ holds other checkouts of this repository (not git-ignored): their suites belong
+# to those checkouts and would otherwise run, and fail, with this one's. .venv/ and node_modules/
+# are installed dependencies, never suites of this repository.
 
 if [ "$found" -eq 0 ]; then
   echo "run-tests: no suites found — discovery is broken, not the repository" >&2

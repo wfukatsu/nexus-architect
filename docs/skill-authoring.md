@@ -182,9 +182,14 @@ the turn-end firing is the one that flushes the pending bucket.
 
 `block-on-gate-fail.sh` is the one `PreToolUse` hook. It runs before every Bash call and stands down
 before parsing anything unless the event mentions a push or a PR/MR; then it refuses `git push` (not
-`--dry-run`), `gh pr create|merge` and `glab mr create|merge` with exit 2 while the pipeline project at
-or above the working directory — or above the main checkout, from a git worktree — has a
-`reports/09_verification/quality-gate.json` whose verdict is FAIL. No pipeline project, no verdict
+`--dry-run`), `gh pr create|merge`, `glab mr create|merge` and the `gh api` / `glab api` calls that
+open or merge one, with exit 2 while a pipeline project has a
+`reports/09_verification/quality-gate.json` whose verdict is FAIL. Every simple command of the line
+is judged — after `;`, `&&`, a pipe, inside `bash -c '…'` or `eval`, behind a path or a wrapper such
+as `env` or `timeout` — and the project is looked up for each hand-off's own directory (`cd X &&`,
+`git -C X`) as well as for the working directory, at or above it, or above the main checkout from a
+git worktree. Without `python3` a command that looks like a hand-off passes with a warning that the
+verdict was not checked. No pipeline project, no verdict
 file, an unreadable one, PASS or CONDITIONAL: silent. One blocking copy is enough to refuse the call,
 so the `claim.sh` guard holds here too. It reads the command text, so a push made by a script the
 command runs is not seen, and the verdict file is per project, not per item: a FAIL left by another

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -89,6 +90,24 @@ def main():
     check("the agent effect is the ratio of medians inside a stratum",
           effect["measured"] and effect["factor"] == 0.5 and effect["n_ai"] == 5
           and effect["strata"][0]["stratum"] == "refactor/M", effect)
+    check("each stratum used names its time basis",
+          [s["basis"] for s in effect["strata"]] == ["elapsed"], effect["strata"])
+    mixed = []
+    for i in range(5):
+        # with an agent: recorded 2h of work; without: only elapsed cycle time of 40h
+        mixed.append(rec(500 + i, "fay", "refactor", 30, ai="ai", spent_hours=2))
+        mixed.append(rec(600 + i, "fay", "refactor", 40, ai="human"))
+    mixed_effect = V.ai_effect(V.usable(mixed)[0], 5)
+    check("recorded time on one side and elapsed time on the other is not compared",
+          mixed_effect["measured"] is False and "same time basis" in mixed_effect["reason"]
+          and mixed_effect["n_ai"] == 5 and mixed_effect["n_human"] == 5, mixed_effect)
+    for i in range(5):
+        mixed.append(rec(700 + i, "fay", "refactor", 99, ai="human", spent_hours=4))
+    mixed_effect = V.ai_effect(V.usable(mixed)[0], 5)
+    check("…recorded is compared with recorded once both sides have it",
+          mixed_effect["measured"] and mixed_effect["factor"] == 0.5
+          and [(s["basis"], s["n_ai"], s["n_human"]) for s in mixed_effect["strata"]] == [("spent", 5, 5)],
+          mixed_effect)
     check("work types without both classes are not measured",
           result["ai_effect_by_work_type"]["feature"]["measured"] is False
           and result["ai_effect_by_work_type"]["refactor"]["factor"] == 0.5)
@@ -135,6 +154,17 @@ def main():
         with open(os.path.join(proj, "work", "estimation", "calibration.json")) as fh:
             stored = json.load(fh)
         check("write stores the calibration", stored["estimate_accuracy"]["absolute"]["n"] == 5)
+        est_dir = os.path.join(proj, "work", "estimation")
+        check("the calibration goes through a per-process temp file under its lock, none left behind",
+              not [f for f in os.listdir(est_dir) if f.endswith(".tmp")]
+              and os.path.exists(os.path.join(est_dir, "calibration.json.lock")), os.listdir(est_dir))
+        with V.locked(os.path.join(est_dir, "calibration.json")):
+            proc = subprocess.Popen([sys.executable, os.path.join(HERE, "estimate_variance.py"), proj,
+                                     "analyze", "write"], stdout=subprocess.PIPE, text=True)
+            time.sleep(0.5)
+            waiting = proc.poll() is None
+        proc.communicate(timeout=60)
+        check("a second writer waits for the calibration lock", waiting and proc.returncode == 0)
         fc = cli(proj, "forecast", "remaining=20", "format=json")
         check("forecast runs from the stored actuals", fc.returncode == 0
               and json.loads(fc.stdout)["measured"] is True, fc.stderr)

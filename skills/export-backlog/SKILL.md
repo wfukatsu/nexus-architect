@@ -163,11 +163,13 @@ least one source report path.
 **Status taxonomy (shared with `/architect:implement-backlog`).** Use scoped labels on GitLab and
 plain labels on GitHub, seeded here at `todo` and advanced by the implement skill:
 `status::todo` · `status::doing` · `status::review` · `status::done` · `status::blocked`
-(GitHub: `status:todo` …). Create the labels once if they do not exist.
+(GitHub: `status:todo` …). The labels are created on the remote in Step 5, after the approval gate —
+never here, and never on `--dry-run`.
 
 ### Step 3 — Write the review-first plan (immediate output)
-Write two files under `reports/backlog/` **before creating anything remotely** (on `--dry-run`, neither
-is written — the plan is shown in the conversation; the manifest is written through `shared-update`):
+Write two files under `reports/backlog/` **before creating anything remotely** — on a real run only,
+the manifest through `shared-update`. On `--dry-run` neither is written: the plan is shown in the
+conversation.
 - `reports/backlog/backlog-plan.md` — human-readable, in the output language, with the full tree,
   each node's What/Why/KR/How and acceptance criteria, and a Mermaid diagram of the hierarchy.
   Include the required YAML frontmatter (`title`, `schema_version: 1`, `phase`, `skill:
@@ -182,22 +184,30 @@ is written — the plan is shown in the conversation; the manifest is written th
   moves on the tracker and, for the pipeline's own bookkeeping, in the node's `impl.status` written
   by `/architect:implement-backlog` and `/architect:merge-issue`. So a node whose Issue is long
   since `status::done` still shows `status::todo` here, by design. Anything deciding what to work on
-  next must read the tracker label or `impl.status` — never this array. (`--update` syncs labels to
-  the remote, which is the one case it is rewritten.)
+  next must read the tracker label or `impl.status` — never this array. `--update` never pushes it
+  back over the remote either: it only adds the seed labels the remote item lacks, leaving every
+  `status::*` and `claim::*` label there as it is (Step 5).
 
 ### Step 4 — Confirmation gate (required — do not skip)
 Creating remote work items is outward-facing and hard to reverse. Present a concise summary
 (counts per level, target project, whether native Epics or the label fallback will be used) and
 **ask for explicit approval** via AskUserQuestion before any create **or update** call — `--update`
-included: the summary states how many existing Issues and Epics would have their title, body or labels
-rewritten, and which of them. No flag skips this gate. On `--dry-run`, write nothing (not the plan, not
+included: the summary states how many existing Issues and Epics would have their title or body
+rewritten or a missing seed label added, and which of them, and the labels to be created. No flag skips this gate. On `--dry-run`, write nothing (not the plan, not
 the manifest): show the plan and the summary in the conversation and report what *would* be created or
 updated. Never create or update items the user has not approved.
 
 ### Step 5 — Create the hierarchy (idempotent)
+First create the labels the plan attaches (the `status::*` taxonomy above, GitHub `status:*`, and the
+`type:`, `domain:` and `tier:` labels) that do not exist yet, once — this is the
+first remote write, after the Step 4 approval, and never on `--dry-run`.
 Process the manifest top-down (Epics → Sub-Epics → Issues). For each node, if
 `remote.url` is already set (or an item with the same title + `type:` label already exists on the
-target), **skip creation** and, with `--update`, sync title/body/labels instead — but a body sync
+target), **skip creation** and, with `--update`, sync the title and body and **add** the seed labels
+the remote item lacks (add-only: `gh issue edit --add-label`, `glab issue update --label`, the Epic
+API's `add_labels`) — never `status::*` or `claim::*`, which are live state another skill moves (on
+GitLab a scoped `status::todo` added would replace `status::done`), and never a remove or a replace
+of the label set. A body sync
 **carries over the remote item's `## Delivery Status` section and every ticked checkbox** rather
 than overwriting them with the manifest's creation-time body (per the Checklist Contract). Nodes
 with an `F`-suffixed `local_id` or an `origin` field belong to `/architect:capture-followup`:

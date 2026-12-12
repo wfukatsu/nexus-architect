@@ -325,8 +325,8 @@ Use the schema report to determine correct key types:
 
 | Oracle Type | Key Builder |
 |-------------|------------|
-| NUMBER(p,0) p<=9 | `Key.ofInt("col", value)` |
-| NUMBER(p,0) p<=18 | `Key.ofBigInt("col", value)` |
+| NUMBER(p,0) p<=18, imported (3.20 import maps it to BIGINT) | `Key.ofBigInt("col", value)` |
+| A column ScalarDB created as INT | `Key.ofInt("col", value)` |
 | NUMBER(p,s) s>0 | `Key.ofDouble("col", value)` |
 | VARCHAR2, CHAR | `Key.ofText("col", value)` |
 | DATE | `Key.ofDate("col", value)` — use `java.time.LocalDate` |

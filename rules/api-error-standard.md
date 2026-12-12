@@ -113,7 +113,7 @@ Read the ID with **`TransactionException#getTransactionId()`** — the accessor 
 (`scalardb-sql/sql-api-guide.md`). The pinned 3.19 bundle does not document
 `getUnknownTransactionId()` at all, so this file makes no claim about its status; an earlier
 revision asserted it was `@Deprecated` as part of a 3.19 deprecation of the application-driven 2PC
-surface; the 2PC interface **is** deprecated as of 3.19 per the docs site, but that says nothing
+surface; the 2PC interface **is** deprecated as of 3.19 and removed in 3.20 per the release notes, but that says nothing
 about this accessor (@rules/scalardb-2pc-patterns.md). If you need `getUnknownTransactionId()` on any release, verify it
 against that release's javadoc before generating the handler (@rules/okf-knowledge-bundle.md) — both
 accessors compile and pass tests, so only the version check catches the wrong choice.

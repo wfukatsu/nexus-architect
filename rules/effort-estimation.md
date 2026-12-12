@@ -117,7 +117,9 @@ Rules of the analysis:
   recorded time. Everything else is relative to the team's own median and is labelled so.
 - **Small cells are not numbers.** A cell under `min-n` (5 by default) is reported as not measured.
 - **The agent effect is an observation.** Agents are not assigned to work at random — they tend to
-  get the well-specified items. The report states the factor, the strata it came from and this
+  get the well-specified items. The factor compares like with like: a
+  stratum is a work type and size together with a time basis, so recorded time is never set against
+  elapsed time. The report states the factor, the strata it came from and this
   caveat in the same paragraph, and never the word "because".
 - **Members are named.** The report shows the account name, or the display name from a member map
   (`members=<file.json>`, `{"login": "Name"}`). Its purpose is calibrating estimates — who to ask

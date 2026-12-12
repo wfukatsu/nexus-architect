@@ -126,8 +126,15 @@ defects that surface much later and much more expensively.
 | File | Required/Recommended | Source |
 |------|---------------------|--------|
 | reports/03_design/target-architecture.md | Required | /architect:design-microservices |
-| reports/03_design/scalardb-transaction.md | Required when scalardb_enabled | /architect:design-scalardb — which operations sit in one transaction, which are saga steps, which are 2PC participants |
-| reports/03_design/data-layer-design.md | Required when scalardb_disabled | /architect:design-data-layer |
+| reports/03_design/scalardb-transaction.md | Required when scalardb_enabled and `design-scalardb` is in the run's profile | /architect:design-scalardb — which operations sit in one transaction, which are saga steps, which are branches of a cross-service transaction |
+| reports/03_design/data-layer-design.md | Required when scalardb_disabled and `design-data-layer` is in the run's profile | /architect:design-data-layer |
+
+When the run's profile (`options.profile`, @skills/common/skill-dependencies.yaml `profiles`)
+leaves out the data-layer phase — `poc` runs neither — and its file is absent, do not block: write
+the contract without transaction placement, record the gap as one Open Question
+(@rules/open-questions.md) for the data-layer design to settle, cite it as `TBD (OQ-###)` in the
+transaction-placement column of `operation-contracts.md`, and say in that report that no
+data-layer design ran under the profile.
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — commands become operations on the root's resource, interior entities are sub-resources never top-level, invariant violations become registered problem types |
 | reports/03_design/state-machines/state-machine-manifest.json | Optional | /architect:design-state-machine — transitions become operations, `reject` matrix cells become registered problem types (409/422), `ignore` cells become the idempotency contract (@rules/state-modeling.md §8) |
 | reports/04_quality/sla.md | Optional | /product:design-sla — per-operation timeout and retry budgets derive from the SLOs (`SLO-`) |
@@ -140,7 +147,7 @@ defects that surface much later and much more expensively.
 |------|---------|
 | `reports/03_design/api-style-decisions.json` | Canonical decisions keyed by stable `surface_id`, including required boolean `scalardb_backed` and the ScalarDB native-exposure approval/control fields |
 | `reports/03_design/api-style-approvals.json` | The approval registry the decisions cite: who approved which surface's style, and when |
-| `reports/03_design/api-style-decisions.md` | Generated human-readable projection of every canonical field, including rationale, rejected alternatives, security/control evidence and requirement traces; never authored separately. Its frontmatter carries `eli5: false` (a table view; the plain-language account is `api-design.md`'s ELI5 section) |
+| `reports/03_design/api-style-decisions.md` | Generated human-readable projection of every canonical field, including rationale, rejected alternatives, security/control evidence and requirement traces; never authored separately. Its frontmatter carries `eli5: false` (a table view; the plain-language account is the ELI5 section of `operation-contracts.md`) |
 | `reports/03_design/api-specifications/openapi/` | REST API specifications — one per service |
 | `reports/03_design/api-specifications/graphql/` | GraphQL operation inventory here; detailed SDL and resolver/security/loading contracts from `/architect:design-graphql` |
 | `reports/03_design/api-specifications/grpc/` | Protobuf definitions — only when `api-style-decisions.json` adopts gRPC for a surface |

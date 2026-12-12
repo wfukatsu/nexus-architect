@@ -19,7 +19,7 @@ disable-model-invocation: true
 - Edit `AGENTS.md`, never the `CLAUDE.md` stub. `AGENTS.md` must stay under 32,768 bytes: when a
   fix would push it over, trim prose elsewhere in the file.
 - Skills, rules and embedded prompts are English only. A change to `docs/<name>.md` is repeated
-  in `docs/<name>_ja.md`.
+  in `docs/<name>_ja.md` where that counterpart exists; do not create one.
 - Do not edit `knowledge/` (vendored bundles and a submodule), `evals/results/` or `samples/`.
 - Do not bump the plugin versions in `.claude-plugin/marketplace.json` or add a release heading
   to `CHANGELOG.md` / `CHANGELOG_ja.md`: releases are cut by hand on a `release/x.y.z` branch.

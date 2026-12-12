@@ -221,10 +221,10 @@ ABORT                    -- Alias for ROLLBACK
 
 -- Two-phase commit statements (ScalarDB <= 3.19 only; removed in 3.20)
 PREPARE                  -- Prepare the transaction for 2PC
-VALIDATE                 -- Validate (only for SERIALIZABLE + EXTRA_READ)
+VALIDATE                 -- Validate (required under SERIALIZABLE on 3.19; call it unconditionally)
 
-SUSPEND                  -- Suspend the current session
-RESUME                   -- Resume a suspended session
+SUSPEND                  -- Suspend the current session (ScalarDB <= 3.19 only; removed in 3.20)
+RESUME                   -- Resume a suspended session (ScalarDB <= 3.19 only; removed in 3.20)
 
 SET MODE <mode>          -- Set transaction mode
 ```

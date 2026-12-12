@@ -7,7 +7,9 @@ Catches the mechanical inconsistency classes that shipped as review findings onc
   3. problem-type slugs used in OpenAPI but absent from the registry (and
      example status codes that disagree with the registry row)
   4. bare section references (e.g. "§3.1") that resolve to no heading in the
-     same file (phantom self-references)
+     same file (phantom self-references); a § inside a fenced code block, or one
+     that belongs to an external standard ("RFC 9457 §3.1", "NIST SP 800-63B §5.1")
+     or to another file, is not a self-reference
   5. singular/plural near-misses of namespace names across design docs
 
 Usage:  validate-cross-references.py [project_root]
@@ -118,6 +120,32 @@ def check_problem_types(root):
 
 # --- 4. phantom section self-references ----------------------------------------
 
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+# A § right after an external standard's identifier cites that standard, not this file:
+# RFC 9457 §3.1, ISO/IEC 27001 §5, NIST SP 800-63B §5.1.1, OWASP ASVS 4.0 §2, PCI DSS 4.0 §8.3,
+# and in a Japanese report the same with the possessive particle between the two.
+STANDARD_BEFORE = re.compile(
+    r"\b(?:RFC|BCP|STD|ISO|IEC|IEEE|ANSI|ETSI|ITU(?:-T)?|W3C|ECMA|OWASP|ASVS|NIST|FIPS|SP|PCI|DSS|"
+    r"CWE|CVE|CIS|SOC|GDPR|HIPAA|JIS)"
+    r"(?:[\s\-/]?[A-Za-z]*[\s\-/]?[\d.:/\-]+[A-Za-z]?)*[\s,]*(?:の\s*)?$")
+
+
+def unfenced_lines(text):
+    """(line number, line) outside fenced code blocks. A fence opens with ``` or ~~~ and closes
+    on the same character repeated at least as many times."""
+    fence = None
+    for i, line in enumerate(text.splitlines(), 1):
+        m = FENCE.match(line)
+        if fence is None:
+            if m:
+                fence = m.group(1)
+                continue
+            yield i, line
+        elif m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) \
+                and not line.strip()[len(m.group(1)):].strip():
+            fence = None
+
+
 def check_section_refs(root):
     for path in glob.glob(os.path.join(root, "reports", "**", "*.md"), recursive=True):
         text = read(path)
@@ -126,13 +154,16 @@ def check_section_refs(root):
         if not headings:
             headings = set()
         rel = os.path.relpath(path, root)
-        for i, line in enumerate(text.splitlines(), 1):
+        for i, line in unfenced_lines(text):
             for m in re.finditer(r"§\s*(\d+(?:\.\d+)*)", line):
                 # a §-ref qualified by a file name refers to that file, not this one
                 before = line[: m.start()]
                 if any(tok in before for tok in
                        (".md", ".html", ".yaml", ".yml", ".json", ".graphqls",
                         "@rules", "@docs")):
+                    continue
+                # nor does one that cites an external standard
+                if STANDARD_BEFORE.search(before[-60:]):
                     continue
                 ref = m.group(1)
                 if ref not in headings and ref.split(".")[0] not in headings:

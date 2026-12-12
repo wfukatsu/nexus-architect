@@ -167,6 +167,28 @@ def main():
         check("force=true discards uncommitted work on request",
               C.worktree_remove(repo, "#42", force=True)["removed"] and not os.path.exists(wt3["worktree"]))
         C.release(repo, "#42", by="Alice Dev", reason="done")
+        sub = os.path.join(repo, "services", "orders")
+        os.makedirs(sub)
+        ws = C.worktree_add(sub, "I7.7", by="Carol Dev")
+        check("a project in a subdirectory of its repository keeps the claim and audit event in its own directory",
+              [c["item"] for c in C.listing(sub)] == ["I7.7"] and C.listing(sub)[0]["worktree"] == ws["worktree"]
+              and "I7.7" not in [c["item"] for c in C.listing(repo, only_active=False)]
+              and [e["phase"] for e in A.read_events(sub, event="ITEM_CLAIMED")] == ["I7.7"]
+              and "I7.7" not in [e["phase"] for e in A.read_events(repo, event="ITEM_CLAIMED")],
+              (C.listing(sub), C.listing(repo, only_active=False)))
+        check("…the worktree itself is a checkout of the whole repository beside its top level",
+              os.path.realpath(ws["worktree"]) == os.path.realpath(os.path.join(root, "proj-worktrees", "I7.7"))
+              and os.path.isfile(os.path.join(ws["worktree"], "README.md")), ws)
+        try:
+            C.worktree_add(sub, "I7.7", by="Dave Dev")
+            check("…so a second person is refused the Issue claim, list and release read", False)
+        except C.Contested as exc:
+            check("…so a second person is refused the Issue claim, list and release read",
+                  exc.holder["claimed_by"] == "Carol Dev")
+        check("…and the subdirectory's worktree remove finds and clears it",
+              C.worktree_remove(sub, "I7.7")["removed"] and not os.path.exists(ws["worktree"])
+              and C.listing(sub)[0]["worktree"] is None)
+        C.release(sub, "I7.7", by="Carol Dev", reason="done")
         try:
             C.worktree_add(os.path.join(root, "notrepo"), "I1")
             check("a non-repository is an error", False)

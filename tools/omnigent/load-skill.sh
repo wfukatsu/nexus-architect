@@ -10,6 +10,7 @@
 #
 # Usage:
 #   load-skill.sh <plugin>:<name>   # e.g. architect:investigate, scalardb:model, product:define-vision
+#   load-skill.sh /<plugin>:<name>  # the slash-command form; one leading '/' is dropped
 #   load-skill.sh <name>            # plugin defaults to the architect (flat) namespace
 #   load-skill.sh --list            # enumerate every skill across all three plugins
 #   load-skill.sh --help            # show this usage
@@ -30,17 +31,21 @@ set -u
 PROG="$(basename "$0")"
 
 # --- Repository root resolution -------------------------------------------
-# Robust against any CWD: prefer git, fall back to the script's own location
-# (this file lives at <root>/tools/omnigent/load-skill.sh).
+# Robust against any CWD: prefer the script's own location (this file lives at
+# <root>/tools/omnigent/load-skill.sh) when it holds skills/, so a copy vendored
+# inside another repository resolves its own skills; git is only the fallback.
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
-if [ -z "${ROOT:-}" ]; then
-  ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+if [ ! -d "$ROOT/skills" ]; then
+  GIT_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null || true)"
+  if [ -n "${GIT_ROOT:-}" ]; then
+    ROOT="$GIT_ROOT"
+  fi
 fi
 SKILLS_DIR="$ROOT/skills"
 
 usage() {
-  sed -n '3,33p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 err() {
@@ -159,8 +164,10 @@ Agent(...) blocks (Task(...) in older skills):
 
 AskUserQuestion / interactive choices:
   Hand off to the orchestrator<->human gate: present the numbered choices,
-  pause, and resume when the human replies. Under --auto / profile runs,
-  interactivity is bypassed (pick the documented default and continue).
+  pause, and resume when the human replies. Under --auto, a question is answered
+  with its documented default and recorded \`unasked\` (rules/open-questions.md).
+  --auto never skips a gate on an outward-facing action (push, pull/merge request,
+  merge, remote Issue): such a gate is skipped only by its own typed flag.
 
 Hooks (NOT auto-fired under Omnigent):
   After writing any report .md, run ALL THREE validation hooks as an explicit gate:
@@ -204,8 +211,9 @@ case "$1" in
     ;;
 esac
 
-# Parse <plugin>:<name> or bare <name> (defaults to architect namespace).
-arg="$1"
+# Parse <plugin>:<name> or bare <name> (defaults to architect namespace). The
+# slash-command form (/architect:investigate) loses its one leading '/'.
+arg="${1#/}"
 case "$arg" in
   *:*)
     plugin="${arg%%:*}"

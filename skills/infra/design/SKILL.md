@@ -44,7 +44,7 @@ A configuration a team can build from, in which:
 |------|---------------------|--------|
 | `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/okf-k8s-tf-bundle.md) |
 | reports/03_design/target-architecture.md | Recommended | /architect:design-microservices |
-| reports/08_infrastructure/infrastructure-design.md | Recommended | /architect:design-infrastructure — the logical design this makes concrete |
+| reports/08_infrastructure/infrastructure-architecture.md | Recommended | /architect:design-infrastructure — the logical design this makes concrete |
 | reports/08_infrastructure/{security,observability,disaster-recovery}-design.md | Recommended | The corresponding `/architect:design-*` skills — policy this design implements |
 | The target repository | Recommended | Read it when it exists; the code is the fact and the bundle is the standard |
 

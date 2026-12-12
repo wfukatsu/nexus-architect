@@ -75,8 +75,8 @@ ScalarDB is a **universal hybrid transaction/analytical processing (HTAP) engine
 |---------|----------|
 | Community | Transaction processing across databases using primitive interfaces |
 | Enterprise Standard | Clustering, non-transactional storage operations, authentication/authorization |
-| Enterprise Premium | SQL interface (SQL API / JDBC / Spring Data JDBC / LINQ), GraphQL, encryption at rest and in transit, vector search (Private Preview), remote replication (Private Preview) |
-| Enterprise Premium Option | Attribute-based access control (ABAC) — a separately contracted add-on on top of Premium, in Private Preview |
+| Enterprise Premium | SQL interface (SQL API / JDBC / Spring Data JDBC / LINQ), GraphQL, encryption at rest and in transit, vector search (Public Preview), remote replication (Public Preview) |
+| Enterprise Premium Option | Attribute-based access control (ABAC) — a separately contracted add-on on top of Premium, in Public Preview |
 | ScalarDB Analytics (Enterprise Option) | Analytical query processing across ScalarDB-managed and non-managed data sources — contracted separately, **not** included in Enterprise Premium |
 
 Source: `products/scalardb/3.19/features.md` in the OKF knowledge bundle. Verify against the release
@@ -205,7 +205,7 @@ When used as primary key or secondary index key, data types are converted differ
 
 ### Critical Warnings (Official Documentation)
 
-> ⚠️ **Warning 1 - BIGINT Range**: The value range of BIGINT in ScalarDB is from **-2^53 to 2^53**, regardless of the size of bigint in the underlying database. Thus, if data outside this range exists in the imported table, ScalarDB cannot read it.
+> ⚠️ **Warning 1 - BIGINT Range**: The value range of BIGINT in ScalarDB is **-2^63 to 2^63 - 1**; only the Cosmos DB for NoSQL and object storage adapters restrict it to **-2^53 to 2^53** (3.20 `database-adapters.md` § Value ranges and precision). A JDBC target accepts every 64-bit value — check the range only when the data moves to Cosmos DB for NoSQL or object storage. On a pinned release before 3.18, the restriction applied to every backend (3.18.0 release notes; the 3.16 and 3.17 `database-adapters.md` pages already show the relaxed range).
 
 > ⚠️ **Warning 2 - Size Mapping**: For certain data types noted above (character, character varying, smallint), ScalarDB may map a data type larger than that of the underlying database. In that case, you will see errors when putting a value with a size larger than the size specified in the underlying database.
 
@@ -250,7 +250,7 @@ The underlying storage type can be mapped to several ScalarDB data types. To ove
 
 | ScalarDB Type | Range/Limit | PostgreSQL Comparison | Migration Impact |
 |---------------|-------------|----------------------|------------------|
-| BIGINT | -2^53 to 2^53 | BIGINT: -2^63 to 2^63-1 | Data validation required |
+| BIGINT | -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) | BIGINT: -2^63 to 2^63-1 | None on JDBC; validation required for Cosmos DB / object storage |
 | BLOB | ~2GB (2^31-1 bytes) | BYTEA: 1GB | Usually compatible |
 | DATE | 1000-01-01 to 9999-12-31 | 4713 BC to 5874897 AD | Historical dates may fail |
 | TIME | 00:00:00.000000 to 23:59:59.999999 | 00:00:00 to 24:00:00 | Microsecond precision |
@@ -514,7 +514,6 @@ scalar.db.password=scalardb_password
 
 # Transaction settings
 scalar.db.consensus_commit.isolation_level=SERIALIZABLE
-scalar.db.consensus_commit.serializable_strategy=EXTRA_READ
 ```
 
 ### ScalarDB Cluster Configuration (for SQL Access)

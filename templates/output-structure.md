@@ -72,7 +72,7 @@ reports/
 │   └── domain-story-{domain}.md  # One file per domain
 ├── 08_infrastructure/             # design-infrastructure, design-security,
 │   │                              # design-observability, design-disaster-recovery, /infra:*
-│   ├── infrastructure-design.md
+│   ├── infrastructure-architecture.md
 │   ├── security-design.md
 │   ├── observability-design.md
 │   ├── disaster-recovery-design.md

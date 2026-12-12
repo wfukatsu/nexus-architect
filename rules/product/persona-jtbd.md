@@ -25,7 +25,9 @@ For each persona, record:
 - **Jobs (JTBD)** — the `JOB-` ids this persona pursues
 - **Pains** — obstacles, frictions, risks in getting the job done
 - **Gains** — desired outcomes and benefits
-- **Verbatim quote** — in the user's own words (from research, or marked **[proto / unvalidated]**)
+- **Verbatim quote** — in the user's own words, from research only. With no research input the
+  field stays unfilled: `TBD (OQ-###)` with an `OQ-` entry asking for a real quote
+  (@rules/open-questions.md) — never an invented quote, and never one marked `[proto]`
 
 Each persona gets a `PER-xxx` ID.
 
@@ -33,7 +35,8 @@ Each persona gets a `PER-xxx` ID.
 
 - **Proto-persona** — assembled from assumptions/desk research. Mark every unvalidated claim
   **[proto]**. AI is good at the scaffold but weak on *emotional validity* — do not present
-  invented feelings or quotes as fact.
+  invented feelings as fact, and write no quote research did not supply: `[proto]` marks a claim,
+  never a quote.
 - **Research-based** — backed by interviews/data (`--input`). Promote proto → research-based by
   replacing assumptions with cited evidence.
 

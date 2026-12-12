@@ -76,7 +76,9 @@ summary rather than resume it, and treat a `resume_point` naming it as cleared.
 Before selecting a path, check whether the **product** plugin already ran in this project:
 glob the same set `/architect:define-requirements` ingests — `reports/00_core/`,
 `reports/01_ux/`, `reports/02_spec/`, `reports/03_domain/`, `reports/04_quality/` and
-`work/traceability.json` (non-empty `nodes`). Keep the two sets identical: a run that stopped
+`work/traceability.json` (a **product node** in `nodes` — one whose `source_file` lies under those
+five directories, the ownership test of @docs/design.md §7.5; the nodes `analyze-ui`, `redesign` or
+`define-requirements` write on a legacy project are architect's and do not count). Keep the two sets identical: a run that stopped
 early (`--profile=mvp` writes only `reports/00_core/`) is still a handoff, and detecting less
 than the consuming skill reads means announcing "no product artifacts" over reports it is
 about to use. **Match files, not directories** — `/product:init-output` creates
@@ -89,6 +91,11 @@ what they already answer:
 > "Detected product-direction artifacts (vision, scope, features, bounded contexts, NFRs).
 > I'll use them as the requirements baseline via `/architect:define-requirements`."
 
+Then read `gates.validate-assumptions.verdict` in `work/pipeline-progress.json`. When it is not
+`go` (`no-go`, `pending`, or absent), say so — the product run's own gate has not cleared these
+artifacts — and ask with `AskUserQuestion` whether to carry them forward anyway, run
+`/product:validate-assumptions` first, or stop; record the answer (@rules/open-questions.md).
+
 `define-requirements` auto-detects these reports, but pass them explicitly anyway so the handoff is
 visible and survives a non-co-located layout. The §1.4 designed gaps (per-process transaction
 consistency, physical DB inventory, actor/role/permission) are what `define-requirements` still
@@ -100,6 +107,11 @@ elicits — everything else is confirm-or-correct.
 - User presents an existing codebase -> **Legacy refactoring path**
 - User describes requirements only -> **Greenfield design path**: run `/architect:define-requirements` first to fix the requirements baseline (pass any user-provided documents via `--input`), then proceed with the design phases
 - Unclear -> Ask one clarifying question, then proceed with execution
+
+Record the path as `options.workflow_type` (`greenfield` for the first and third, `legacy` for the
+second) before the first phase starts. On the greenfield path the investigation and evaluation
+phases are recorded `skipped` with summary `greenfield path` and are satisfied for their dependents
+(`/architect:pipeline` § Profile and Depth); `redesign` works from the requirements definition.
 
 ## ScalarDB Usage Decision
 
@@ -275,7 +287,13 @@ Agent(
 ```
 
 `{phase_model}` is the phase's `model` in @skills/common/skill-dependencies.yaml, read at the moment
-of the call. Phases the manifest marks `parallel_with` each other start in one message.
+of the call. Phases the manifest marks `parallel_with` each other start in one message. When one
+member of such a group is dialogue-driven (`evaluate-ux` beside `evaluate-mmi` and `evaluate-ddd`),
+issue its sub-agent siblings first, then run the inline phase while they work; the group is settled,
+and its dependents may start, only when the inline phase is stamped and every sibling has returned.
+For `review-synthesizer`, the prompt lists the review perspectives this run ran, each with its
+`started_at`, so it reads only their files (@skills/review-synthesizer/SKILL.md § Variable Input
+Handling).
 
 Keep these sub-agents in the foreground where the Agent tool lets you — `run_in_background: false`
 on every call, the calls of a parallel group included: the next step needs the result, a

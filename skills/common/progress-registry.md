@@ -41,7 +41,7 @@
 | Option | Values | Meaning |
 |--------|--------|---------|
 | `scalardb_enabled` | `true` \| `false` | Whether the ScalarDB-specific phases run. Written by the orchestrator before the first conditional phase starts (`/architect:pipeline` § ScalarDB Option, `/architect:start` § ScalarDB Usage Decision), and outside an orchestrator by `/architect:define-requirements` with its applicability decision and by `/architect:design-scalardb` / `/architect:design-data-layer` run on their own. An absent value is undecided, not `true`: the dashboard takes the applicability report's `scalardb_enabled` frontmatter, then the outputs of whichever single branch has written any, and otherwise shows both branches waiting |
-| `workflow_type` | `legacy` \| `greenfield` | Which entry path the project took |
+| `workflow_type` | `legacy` \| `greenfield` | Which entry path the project took — written by `/architect:pipeline` and `/architect:start` before the first phase |
 | `output_language` | `en` \| `ja` | Language of generated report content |
 | `confirm_versions` | `true` \| `false` | Project default for confirming resolved dependency versions with the user before pinning them (see @rules/dependency-versions.md). Absent → interactive runs ask, `--auto` runs adopt. Overridden per run by `--confirm-versions` / `--no-confirm-versions`. |
 | `eli5` | `technical` \| `all` \| `off` | Which Markdown reports open with the plain-language `## ELI5` section of @rules/eli5-summary.md: those written for engineers (the skill list in `tools/lib/report_audience.py`; the default, also when absent), every report, or none. The frontmatter hook enforces it |
@@ -87,7 +87,7 @@ below: no writer drops the key, and no skill of the other pipeline changes a ver
 | revising | A phase that had reached `awaiting_approval` or `completed` being reworked in place after a rejection or an answer that changes its output. Attributed tokens like `in_progress`; ends in `completed` (or `failed`). Distinct from `--rerun-from`, which resets to `pending` |
 | completed | Finished successfully |
 | failed | Execution failed |
-| skipped | Skipped (condition not met, outside the profile or depth, or user-specified) |
+| skipped | Skipped (condition not met, outside the profile or depth, dropped by the greenfield path — summary `greenfield path` — or user-specified — summary `user-specified`) |
 
 Every transition out of `pending` is also an event in the audit log (§ Audit Log), appended by
 the token-usage hook when it sees the registry change — the orchestrator writes the status, the

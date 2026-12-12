@@ -55,6 +55,26 @@ leak_samples = [
     ("Bearer token", "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345", "Bearer Token"),
 ]
 
+# Token forms, full-width separators and Japanese key names (issue #338). The prefixes are
+# concatenated so that this file does not itself carry a literal token shape that push protection
+# matches; the values are dummies like the ones above.
+leak_samples += [
+    ("GitLab token", "token " + "glp" + "at-" + "abcdefghij1234567890", "GitLab Personal Access Token"),
+    ("Stripe live secret key", "STRIPE_KEY=" + "sk_" + "live_" + "abcdefghij1234567890", "Stripe Live Key"),
+    ("Stripe live restricted key", "key " + "rk_" + "live_" + "abcdefghij1234567890", "Stripe Live Key"),
+    ("Oracle JDBC URL", "url: jdbc:oracle:thin:app/s3cr3tPassw0rd@db.prod.internal:1521/ORCL", "Database URI Credential"),
+    ("full-width colon", "password：Abc12345xyz", "Hardcoded Secret / Password Assignment"),
+    ("full-width equals", "DB_PASSWORD＝Abc12345xyz", "Hardcoded Secret / Password Assignment"),
+    ("Japanese key, full-width colon", "パスワード：Abc12345xyz", "Hardcoded Secret / Password Assignment"),
+    ("Japanese key, quoted", '秘密鍵: "Abc12345xyz"', "Hardcoded Secret / Password Assignment"),
+    ("Japanese access key", "アクセスキー＝Abc12345xyz", "Hardcoded Secret / Password Assignment"),
+    ("Japanese token key", "トークン：Abc12345xyz、毎月更新", "Hardcoded Secret / Password Assignment"),
+    ("Japanese secret key", "シークレット=Abc12345xyz", "Hardcoded Secret / Password Assignment"),
+    # `example` inside a value is not a delimited placeholder word.
+    ("a value containing 'example'", 'password: "Xexample9Kq2Lm"', "Hardcoded Secret / Password Assignment"),
+    ("a value containing 'dummy'", "client_secret: dummyAb12cd34", "Hardcoded Secret / Password Assignment"),
+]
+
 for name, text, expected_rule in leak_samples:
     v = security_masking.scan_text(text)
     check(f"detects unmasked {name}", len(v) > 0 and v[0]["rule_name"] == expected_rule, v)
@@ -75,6 +95,22 @@ clean_samples = [
     ("a type after a keyword", "password: VARCHAR, hashed with bcrypt"),
     ("unquoted template variable", "DB_PASSWORD=${DB_PASSWORD}"),
     ("bearer placeholder", "Authorization: Bearer <access-token>"),
+    # Placeholders stay placeholders when the word is a delimited token of the value.
+    ("example.com host in a DB URI", "postgresql://app:example@db.example.com:5432/app"),
+    ("your-token placeholder", "access_token: '<your-token>'"),
+    ("changeme", "password: changeme"),
+    ("xxxx mask", "password: 'xxxx'"),
+    ("placeholder word as a token", "api_key: 'my-example-key-123'"),
+    ("your_ prefix", "auth_token: your_token_here1"),
+    ("masked Stripe key", "sk_" + "live_" + "x" * 24),
+    ("masked GitLab token", "glp" + "at-" + "x" * 20),
+    ("Oracle JDBC URL with a placeholder", "jdbc:oracle:thin:app/<password>@db.example.com:1521/ORCL"),
+    ("Oracle JDBC URL without credentials", "jdbc:oracle:thin:@db.prod.internal:1521/ORCL"),
+    ("full-width angle bracket placeholder", "パスワード：＜パスワード＞"),
+    # Japanese prose after a Japanese key is not a secret, even with digits in it.
+    ("Japanese prose after a key", "パスワード：12文字以上の英数字を含む"),
+    ("Japanese prose after a token key", "トークン：有効期限は30日間とする"),
+    ("quoted Japanese prose after a key", 'トークン: "有効期限は三十日間とする"'),
 ]
 
 for name, text in clean_samples:

@@ -80,10 +80,19 @@ it found, and nothing is written.
 - **Read the tracker first, and again before writing.** `/architect:deliver-backlog` Step 1 lists
   the Epic's Issues with their `claim::*` labels (one `glab issue list --label` / `gh issue list
   --label` call per Epic) and merges them with `list format=json`: an Issue carrying another
-  login's label is **held**, whatever this checkout's file says; a local active claim whose label is
-  gone was released elsewhere — release it locally with `reason=tracker`; a local claim with no label
-  (the mirror write failed) is re-mirrored at step 3 of the protocol. The file never overrules the
-  tracker. The re-read in the protocol above is what makes the decision current.
+  login's label is **held**, whatever this checkout's file says. A local active claim with **no**
+  label on the tracker is one of two things the claim file cannot tell apart, so read the tracker's
+  own label history (GitHub `gh api repos/<owner>/<name>/issues/<n>/events`, `labeled` /
+  `unlabeled`; GitLab `glab api "projects/<enc>/issues/<iid>/resource_label_events"`, `add` /
+  `remove`), read against the claim's recorded `claimed_at` and `claimed_by`: `claim::<login>` for
+  that login was **added after `claimed_at` and later removed** — released elsewhere, so release it
+  locally with `reason=tracker`; it was **never added since `claimed_at`** — the mirror write failed, so re-mirror it
+  through steps 2–4 of the protocol (re-read, `verify`, write, read-back) before the Issue's next
+  stage runs, after the working-set confirmation names it. When the history cannot be read or does
+  not settle it, ask the user which it is; under `--auto` do neither — keep the local claim, leave
+  the Issue out of this run's working set, name it in the summary, and record the question
+  `unasked` with both options (@rules/open-questions.md §5). The file never overrules the tracker.
+  The re-read in the protocol above is what makes the decision current.
 - **Skip what someone else holds.** A run never starts an Issue another person holds; it says who
   holds it and moves on. `--steal` (deliver-backlog) or `steal=true` (the tool) takes it: the
   holder's claim is released as `stolen`, the new claim records `stolen_from`, and the tracker label
@@ -111,7 +120,7 @@ it found, and nothing is written.
 the claim and the checkout in one locked step: an item held by another login exits 3 (unless
 `steal=true`), an unheld item is claimed for `by` before its worktree is created, so a worktree never
 exists for an Issue nobody holds. It creates `<root>/<item>` (`root` defaults to
-`../<project>-worktrees`, `--worktree-root` on the skills) on `branch` — the implement skill passes
+`../<repository>-worktrees`, beside the repository's top level, `--worktree-root` on the skills; the claim and its audit event stay in the project directory given) on `branch` — the implement skill passes
 `branch=feature/<issue-id>-<slug>`, the branch review and merge resolve; the default `feat/<item>` is
 for hand use — from the project's current branch (or `base=`), a new branch or the existing one, and
 records both on the claim. A `#42` item becomes `issue-42` in the directory (`feat/issue-42` by
@@ -144,10 +153,13 @@ and `reports/backlog/followup-queue.md`. Two runs — two `--parallel` sub-agent
 ## Integration branch
 
 With `--integration-branch=<name>` on `/architect:deliver-backlog`, every Issue's PR/MR of the Epic
-targets that branch (`review-issue --base`, `merge-issue --integration-branch`), the per-Issue
+targets that branch (`review-issue --base`, `merge-issue --integration-branch`) and every Issue
+branch is cut from it (`worktree add … base=origin/<name>`); deliver-backlog creates and pushes the
+branch from the default branch, after a confirmation, when the remote has none. The per-Issue
 approval gate stays as it is, and the Epic ends with **one more gate**: the integration branch's
-PR/MR into the default branch, approved by a person (`GATE_APPROVED`), after which the claims of the
-Epic are released. Without the flag, PR/MRs target the default branch as before.
+PR/MR into the default branch, opened behind the push-and-PR gate (`--yes-pr`), approved by a
+person (`GATE_APPROVED`) and merged through merge-issue's preflight and confirmation, after which
+the claims of the Epic are released. Without the flag, PR/MRs target the default branch as before.
 
 ## Parallel delivery
 

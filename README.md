@@ -2,8 +2,8 @@
 
 System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as four plugins with 138 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
-- **product** (28 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
-- **architect** (75 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
+- **product** (29 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
+- **architect** (94 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
 - **scalardb** (11 skills) — ScalarDB application development toolkit
 - **infra** (4 skills) — Multi-cloud (AWS / Azure / GCP) × four-environment infrastructure: design, implementation and review of Terraform / Kubernetes / GitOps
 

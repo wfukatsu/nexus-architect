@@ -55,7 +55,7 @@ Produce one deliverable:
 | `reports/01_ux/journey-maps.md` | Required | `/product:map-journey` | block with a message — the matrix needs touchpoints |
 | `reports/00_core/market-landscape.md` | Optional | `/product:research-landscape` | derive PoD/PoP inline or mark `TBD` |
 | `reports/00_core/success-metrics.md` | Recommended | `/product:define-success-metrics` | Hook tactics lack `NSM-` anchors; mark `TBD` |
-| `reports/00_core/vision-mission-value.md` | Required | `/product:define-vision` | block with a message |
+| `reports/00_core/vision-mission-value.md` | Required | `/product:define-vision` | block with a message. When `define-vision` is outside the selected profile (`options.product_profile`, e.g. `ux-to-spec`) and the file is absent, do not block: ask the user for the target group, the category and the value the product claims instead (`/product:start` § Workflow step 7) |
 
 ## Process
 

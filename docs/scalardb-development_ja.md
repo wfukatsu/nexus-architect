@@ -52,7 +52,7 @@ ScalarDB スキーマの設計をステップバイステップで案内する�
 **機能:**
 1. デプロイメントモードを確認する: Core または Cluster
 2. API スタイルを確認する: CRUD または JDBC/SQL
-3. トランザクションモードを確認する: 1PC または 2PC
+3. トランザクションモードを確認する: 1PC、または ScalarDB 3.19 以前に固定したプロジェクトに限り 2PC（3.19 で非推奨、3.20 で削除）
 4. データベースバックエンドを確認する: MySQL, PostgreSQL, Cassandra, DynamoDB, Cosmos DB, Oracle, SQL Server
 5. `database.properties` または `scalardb-sql.properties` と `build.gradle` の依存関係を生成する
 
@@ -111,6 +111,8 @@ Cluster ノードの PostgreSQL ワイヤプロトコル（および Apache-2.0 
 - すべての操作でビルダーパターンを使用する
 - すべての操作で明示的にネームスペースとテーブルを指定する
 - 正しい例外キャッチ順序
+- `Clock` と ID 生成は注入する（サービス内で `now()` / `randomUUID()` を呼ばない）
+- `/scalardb:build-app` は各操作のテストをサービスコードより先に書き、`/scalardb:review-code` は実エンジンで検証されたことを確認する
 - 指数バックオフによるリトライロジック
 - 読み取り専用トランザクションでもコミットする
 
@@ -286,7 +288,7 @@ ScalarDB ドキュメントを検索し、コード例付きの回答を提供�
 | `scalardb-exception-handling` | キャッチ順序、リトライロジック、UnknownTransactionStatusException |
 | `scalardb-crud-patterns` | ビルダーパターン、非推奨の Put、キー構築、Result の処理 |
 | `scalardb-jdbc-patterns` | setAutoCommit、PreparedStatement、エラーコード 301、JOIN/集約構文 |
-| `scalardb-2pc-patterns` | サービス跨ぎ方式の選択（共有クラスタ / Microservice Transaction API / 非推奨の 2PC / Saga）、ブランチプロトコルとその設定、従来のコーディネーター/パーティシパントプロトコル、リクエストルーティング、グループコミット |
+| `scalardb-2pc-patterns` | サービス跨ぎ方式の選択（共有クラスタ / Microservice Transaction API / 3.20 で削除された 2PC / Saga）、ブランチプロトコルとその設定、従来のコーディネーター/パーティシパントプロトコル、リクエストルーティング、グループコミット |
 | `scalardb-saga-patterns` | ScalarDB Saga 3.20 GA: SAGA と TCC、冪等性、Saga 定義、ストア要件（Consensus Commit）、サーバー設定、エスカレーション対応 |
 | `scalardb-native-jdbc-patterns` | ScalarDB Native JDBC: ScalarDB と同じデータベースでテーブルを共有する既存 SQL アプリケーション — URL、プロパティ、分離レベルの一致、`40001`、拒否される文、セットアップと権限 |
 | `scalardb-postgres-frontend-patterns` | PostgreSQL ワイヤプロトコル（Cluster 3.20+）とスタンドアロンのフロントエンド: 配置形態、PostgreSQL と異なる点（制約は非強制、ロック無し、DDL は非トランザクショナル）、トランザクションの意味論 |

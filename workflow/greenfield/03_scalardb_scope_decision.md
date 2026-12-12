@@ -45,7 +45,7 @@ flowchart TD
 
     TPC --> T1["Spans multiple services"]
     TPC --> T2["Immediate consistency is required"]
-    TPC --> T3["Shared cluster, or separated clusters + Transaction Coordinator<br/>(the 2PC interface is deprecated as of 3.19)"]
+    TPC --> T3["Shared cluster, or separated clusters + Transaction Coordinator<br/>(the 2PC interface is deprecated as of 3.19, removed in 3.20)"]
 
     SAGA --> S1["Spans multiple services"]
     SAGA --> S2["Eventual consistency is acceptable"]
@@ -113,7 +113,8 @@ based on the limitation guidelines from `07_transaction_model.md` (Section 9.4).
 written for the application-driven 2PC interface; they apply unchanged to a transaction on the
 Microservice Transaction API, whose Transaction Coordinator runs 2PC across separated clusters
 underneath (`rules/scalardb-2pc-patterns.md`). The 2PC interface itself is deprecated as of
-ScalarDB 3.19 — a design that still names it records the deviation in an ADR.
+ScalarDB 3.19 and removed in 3.20 — a design that still names it pins 3.19 or earlier and records the
+deviation in an ADR.
 
 #### Limitation Guidelines
 

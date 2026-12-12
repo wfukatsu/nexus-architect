@@ -206,7 +206,7 @@ If your schema uses any of the following, plan for ScalarDB Analytics deployment
 
 | MySQL Type | ScalarDB Type | Notes |
 |------------|---------------|-------|
-| bigint | BIGINT | ⚠️ Range: -2^53 to 2^53 only |
+| bigint | BIGINT | Range: -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) |
 | int, integer | INT | Direct mapping |
 | mediumint | INT | Maps to larger type |
 | smallint | INT | Maps to larger type |
@@ -243,7 +243,7 @@ If your schema uses any of the following, plan for ScalarDB Analytics deployment
 
 ### Critical Warnings
 
-> ⚠️ **BIGINT Range**: ScalarDB BIGINT range is -2^53 to 2^53. Data outside this range cannot be read.
+> ⚠️ **BIGINT Range**: The value range of BIGINT in ScalarDB is **-2^63 to 2^63 - 1**; only the Cosmos DB for NoSQL and object storage adapters restrict it to **-2^53 to 2^53** (3.20 `database-adapters.md` § Value ranges and precision). A JDBC target accepts every 64-bit value — check the range only when the data moves to Cosmos DB for NoSQL or object storage. On a pinned release before 3.18, the restriction applied to every backend (3.18.0 release notes; the 3.16 and 3.17 `database-adapters.md` pages already show the relaxed range).
 
 > ⚠️ **DECIMAL Precision**: DECIMAL/NUMERIC types lose precision when converted to DOUBLE. Use TEXT for exact precision.
 
@@ -505,7 +505,6 @@ scalar.db.password={{SCALARDB_PASSWORD}}
 
 # Transaction settings
 scalar.db.consensus_commit.isolation_level=SERIALIZABLE
-scalar.db.consensus_commit.serializable_strategy=EXTRA_READ
 
 # Optional: Connection pool settings
 scalar.db.jdbc.connection_pool.min_idle=5

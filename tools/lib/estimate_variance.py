@@ -22,8 +22,9 @@ How the figures are made:
   - Estimate accuracy is actual / estimate. With recorded time (`spent_hours`) and an estimate
     in hours it is absolute (1.3 = 30% over). Otherwise it is relative: hours per estimated unit
     divided by the team's median, so 1 is the team's norm and nothing is said about overrun.
-  - With-agent against without-agent is a ratio of medians inside each stratum, combined as a
-    weighted geometric mean. It is an observation of this team's history, not a causal effect:
+  - With-agent against without-agent is a ratio of medians inside each stratum and time basis
+    (recorded against recorded, elapsed against elapsed — never one against the other), combined
+    as a weighted geometric mean. It is an observation of this team's history, not a causal effect:
     agents are not assigned to work at random.
   - Elapsed time says nothing about work committed once at the end: an item with no recorded
     time whose cycle is under `min-hours` is set aside and counted under `excluded.burst`.
@@ -34,7 +35,9 @@ How the figures are made:
 
 Exit 0 on success, 1 when there are no actuals, 2 on a usage error.
 """
+import contextlib
 import datetime
+import fcntl
 import json
 import math
 import os
@@ -52,6 +55,30 @@ TSHIRT_POINTS = {"XS": 1, "S": 2, "M": 5, "L": 13, "XL": 21}
 
 class Usage(Exception):
     pass
+
+
+@contextlib.contextmanager
+def locked(path):
+    """Hold `<path>.lock` for a write of `path` (the pattern of backlog_claims.py); the lock file
+    is left in place."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".lock", "a") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def write_calibration(project, result):
+    """Store the analysis as the calibration, under its lock, through a per-process temp file."""
+    path = os.path.join(project, CALIBRATION)
+    with locked(path):
+        tmp = "%s.%d.tmp" % (path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(result, fh, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+    return path
 
 
 def quantile(values, q):
@@ -210,27 +237,32 @@ def grouped(items, key, fn, min_n):
 
 
 def ai_effect(items, min_n):
-    """Median time with an agent over median time without, inside each stratum."""
+    """Median time with an agent over median time without, inside each stratum and basis.
+
+    Recorded time is compared only with recorded time and elapsed time only with elapsed time:
+    a ratio of one to the other is not an agent effect, and effort_model.ai_split applies the
+    factor to people's hours."""
     strata = {}
     for item in items:
         if item.get("ai") in ("ai", "human"):
-            strata.setdefault(item["_stratum"], {"ai": [], "human": []})[item["ai"]].append(
-                item["_hours"])
+            strata.setdefault((item["_stratum"], item["_basis"]), {"ai": [], "human": []})[
+                item["ai"]].append(item["_hours"])
     used, log_sum, weight_sum = [], 0.0, 0.0
-    for name, cell in sorted(strata.items()):
+    for (name, basis), cell in sorted(strata.items()):
         if len(cell["ai"]) < min_n or len(cell["human"]) < min_n:
             continue
         ratio = median(cell["ai"]) / median(cell["human"])
         weight = min(len(cell["ai"]), len(cell["human"]))
         log_sum += math.log(ratio) * weight
         weight_sum += weight
-        used.append({"stratum": name, "factor": r(ratio), "n_ai": len(cell["ai"]),
+        used.append({"stratum": name, "basis": basis, "factor": r(ratio), "n_ai": len(cell["ai"]),
                      "n_human": len(cell["human"])})
     n_ai = sum(1 for i in items if i.get("ai") == "ai")
     n_human = sum(1 for i in items if i.get("ai") == "human")
     if not used:
         return {"measured": False, "n_ai": n_ai, "n_human": n_human,
-                "reason": "no stratum has %d items both with and without an agent" % min_n}
+                "reason": "no stratum has %d items both with and without an agent on the same "
+                          "time basis" % min_n}
     return {"measured": True, "factor": r(math.exp(log_sum / weight_sum)), "strata": used,
             "n_ai": n_ai, "n_human": n_human}
 
@@ -445,11 +477,7 @@ def main(argv):
                 raise Usage("min-hours must be a number")
             result = analyze(records, whole(opts, "min-n", 5), display, min_hours)
             if "write" in flags:
-                path = os.path.join(project, CALIBRATION)
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path + ".tmp", "w", encoding="utf-8") as fh:
-                    json.dump(result, fh, ensure_ascii=False, indent=2)
-                os.replace(path + ".tmp", path)
+                write_calibration(project, result)
             print(json.dumps(result, ensure_ascii=False, indent=2)
                   if opts.get("format", "text") == "json" else render(result))
             return 0

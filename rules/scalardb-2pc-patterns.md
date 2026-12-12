@@ -302,7 +302,11 @@ application calls `validate()`):
 - **ScalarDB 3.19+**: the `serializable_strategy` key no longer exists. The consensus-commit
   documentation requires the validate-records phase **whenever `isolation_level=SERIALIZABLE`** —
   so in application-driven 2PC, `validate()` must be called on every participant. There is no
-  skippable combination.
+  skippable combination. The bundle's 3.19 line disagrees with itself here:
+  `two-phase-commit-transactions.md` still asks for `validate()` only with `EXTRA_READ` +
+  `SERIALIZABLE`, a key the 3.19 `configurations.md` no longer lists (its `parallel_validation`
+  entry still says "in `EXTRA_READ`"), while `consensus-commit.md` requires the validate-records
+  phase whenever the level is `SERIALIZABLE` — calling `validate()` satisfies both.
 - **Older lines (≤3.13 Community, and where `serializable_strategy` is documented)**: `validate()`
   was required only for `SERIALIZABLE` + `EXTRA_READ`.
 
@@ -363,7 +367,7 @@ runs `BEGIN BRANCH` ... `END BRANCH` with the ID, and the Transaction Coordinato
 BEGIN;                -- or START TRANSACTION;
 -- SQL operations (SELECT, INSERT, UPDATE, DELETE)
 PREPARE;              -- Prepare the transaction
-VALIDATE;             -- Only if SERIALIZABLE + EXTRA_READ
+VALIDATE;             -- Required under SERIALIZABLE on 3.19; call it unconditionally
 COMMIT;               -- Final commit
 -- On failure:
 ROLLBACK;             -- or ABORT;
@@ -385,7 +389,7 @@ try (Connection conn = getConnection()) {
             stmt.execute("PREPARE");
         }
         try (Statement stmt = conn.createStatement()) {
-            stmt.execute("VALIDATE"); // Only if SERIALIZABLE + EXTRA_READ
+            stmt.execute("VALIDATE"); // Required under SERIALIZABLE on 3.19; call it unconditionally
         }
 
         conn.commit(); // Final commit

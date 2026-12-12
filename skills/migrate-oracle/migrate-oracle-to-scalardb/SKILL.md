@@ -75,14 +75,14 @@ The `raw_schema_data.json` is extracted directly from Oracle's data dictionary a
 Get get = Get.newBuilder()
     .namespace("hr")                                     // namespace from config
     .table("EMPLOYEES")                                  // use exact name from JSON
-    .partitionKey(Key.ofInt("EMPLOYEE_ID", employeeId))  // use exact name from JSON
+    .partitionKey(Key.ofBigInt("EMPLOYEE_ID", employeeId))  // use exact name from JSON
     .build();
 
 // If raw_schema_data.json has "table_name": "employees" → use employees
 Get get = Get.newBuilder()
     .namespace("hr")                                     // namespace from config
     .table("employees")                                  // use exact name from JSON
-    .partitionKey(Key.ofInt("employee_id", employeeId))
+    .partitionKey(Key.ofBigInt("employee_id", employeeId))  // imported NUMBER(p,0) is BIGINT
     .build();
 ```
 
@@ -101,15 +101,18 @@ Read `oracle_schema_report.md` and extract:
 
 ### 2. Perform Type Mapping
 
-Map each Oracle data type to ScalarDB equivalent:
+Map each Oracle data type to ScalarDB equivalent (import mapping of the 3.20
+`schema-loader-import.md`; full table, warnings and the bundle's gaps in `reference/scalardb_reference.md` §4):
 
 | Oracle Type | ScalarDB Type | Notes |
 |-------------|---------------|-------|
-| NUMBER(1) | BOOLEAN | |
-| NUMBER(p,0) p≤9 | INT | |
-| NUMBER(p,0) p≤18 | BIGINT | |
-| NUMBER(p,s) s>0 | DOUBLE | |
+| NUMBER(1,0) | BIGINT (default); BOOLEAN via `override-columns-type` | |
+| NUMBER(p,0), 1 < p ≤ 18 | BIGINT | |
+| NUMBER(p,s) s>0, p ≤ 18 | DOUBLE | Rounding possible |
+| NUMBER(p,s), p > 18 | NOT SUPPORTED | |
+| NUMBER without precision | Not covered by the bundle | Verify against the pinned release |
 | VARCHAR2, CHAR | TEXT | |
+| NCHAR, NVARCHAR2 | Rejected on import in 3.20 (release notes); TEXT on ≤ 3.19 | Convert before import on 3.20 |
 | CLOB, NCLOB | TEXT | |
 | DATE | DATE | |
 | TIMESTAMP | TIMESTAMP | |

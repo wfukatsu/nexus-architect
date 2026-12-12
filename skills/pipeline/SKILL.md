@@ -38,7 +38,7 @@ part of the automated run.
    as `options.profile` and `options.depth`; with `--no-scalardb`, record
    `options.scalardb_enabled: false` here as well (§ ScalarDB Option)
 2. Initialize output directories with `/architect:init-output`
-3. **Product handoff detection** — glob the same set `define-requirements` ingests: `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`, `reports/03_domain/`, `reports/04_quality/` and `work/traceability.json`. Keep the two sets identical — a run that stopped early (`--profile=mvp` writes only `reports/00_core/`) is still a handoff. Match **files**, not directories: `/product:init-output` creates `reports/01_ux/domain-stories/` and `reports/02_spec/ui-mocks/` empty, so a directory test passes on any initialized product project. If product artifacts exist, run `define-requirements` first with them as inputs (the product→architect handoff, @docs/design.md §1); it auto-detects and carries product IDs forward. Otherwise run the standard greenfield/legacy entry.
+3. **Product handoff detection** — glob the same set `define-requirements` ingests: `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`, `reports/03_domain/`, `reports/04_quality/` and `work/traceability.json`. Keep the two sets identical — a run that stopped early (`--profile=mvp` writes only `reports/00_core/`) is still a handoff. Match **files**, not directories: `/product:init-output` creates `reports/01_ux/domain-stories/` and `reports/02_spec/ui-mocks/` empty, so a directory test passes on any initialized product project. The graph counts only when it holds a **product node** — one whose `source_file` lies under those five directories, the ownership test of @docs/design.md §7.5: the nodes `analyze-ui`, `redesign` or `define-requirements` write on a legacy project are architect's and never make it a handoff. If product artifacts exist, read `gates.validate-assumptions.verdict` first: when it is not `go`, record an `unasked` Open Question asking whether to carry the product artifacts forward under that verdict, add a `warnings` entry naming it, state the verdict in the final message, and continue (@rules/open-questions.md §5). Then run `define-requirements` first with them as inputs (the product→architect handoff, @docs/design.md §1); it auto-detects and carries product IDs forward. Otherwise run the standard greenfield/legacy entry. The run is **greenfield** on a handoff, or when there is no codebase to investigate (no `target_path`, or one with no source code) — the test `/architect:start` § Workflow Selection Criteria applies — and **legacy** otherwise; record it as `options.workflow_type` (`greenfield` / `legacy`) before the first phase starts.
 4. Execute each phase **as a sub-agent**, never inline, and verify its output before proceeding to
    the next — see Phase Execution below for the call and for why
 5. Start the phases of a `parallel_with` group in one message, one sub-agent each, **in the
@@ -116,8 +116,9 @@ depth's `optional_phases` admits **whose dependencies the profile runs** (`desig
 them at any depth; they are recorded `skipped` with summary `outside profile analysis`), plus —
 when `review-synthesizer` is in the profile — the depth's `review_perspectives`. `define-requirements` is listed by the profile and follows the path as
 before (the greenfield entry; on the legacy path only when documents were supplied), and the
-greenfield path drops the investigation and evaluation phases from whatever profile runs, as it
-always has. Every other core phase of the manifest is recorded `skipped` with summary
+greenfield path (step 3) drops the investigation and evaluation phases from whatever profile runs, as it
+always has: each is recorded `skipped` with summary `greenfield path`, and is satisfied for its
+dependents (`redesign` then works from the requirements definition — its Prerequisites). Every other core phase of the manifest is recorded `skipped` with summary
 `outside profile <name>` (or `depth <name>` for a perspective or an optional phase the depth
 dropped), at the moment it would otherwise have started, so the registry shows the run's shape
 and `/architect:report-status` files it as excluded rather than pending. Those skips belong to the
@@ -142,7 +143,10 @@ The depth's other two keys change how a phase runs, not whether:
   `warnings`, which stay the record of what the run did below the depth it was asked for.
 
 `--skip-{phase}` still removes a phase from whatever the profile selected, and `--rerun-from` /
-`--resume-from` work within it.
+`--resume-from` work within it. A user skip is recorded `skipped` with summary `user-specified` (and
+the phase in `options.skip_phases`); it is satisfied for ordering, like an exclusion, and each
+dependent's summary names the input it ran without (`without <name> (user-specified)`). A skipped
+review perspective is not expected: it lowers M in the gate line (§ Run End State).
 
 ## Phase Execution
 
@@ -181,7 +185,10 @@ Agent(
 `{phase_model}` is the phase's `model` in @skills/common/skill-dependencies.yaml, read at the moment
 of the call — never a value remembered from this file. `{arguments}` are the target path and the
 options this run was given that the phase's own signature accepts, plus `--auto` for every phase
-whose signature offers it (step 7).
+whose signature offers it (step 7). For `review-synthesizer`, the prompt also lists the review
+perspectives this run ran, each with its `started_at` — the ones `completed` in this run, not those
+skipped by depth, condition or `--skip-{phase}` — so it reads only their files
+(@skills/review-synthesizer/SKILL.md § Variable Input Handling).
 
 Why a sub-agent and not the Skill tool directly: a skill's `model` takes effect only when the user
 types its command. Invoked from here it would run on this orchestrator's `sonnet`, whatever tier it
@@ -372,7 +379,8 @@ Once `review-synthesizer` has returned, read its verdict: the `verdict` field of
 `reports/review/review-synthesis.json`, and the perspectives it scored, the keys of its
 `perspective_scores`. The final message names both as
 `Quality gate: <verdict> — <N> review perspectives scored, of <M> this run expects`. M counts the
-depth's `review_perspectives` whose `conditions` hold for this run: `standard` lists seven, but one
+depth's `review_perspectives` whose `conditions` hold for this run and that no `--skip-{phase}`
+removed: `standard` lists seven, but one
 of the two data-layer reviews is always condition-skipped, so a full run expects six. A reduced
 review is then visible where the run is judged: the `poc` profile's depth expects two.
 
