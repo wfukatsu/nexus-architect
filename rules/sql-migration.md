@@ -131,7 +131,7 @@ cannot narrow becomes a cross-partition scan.
 
 | Status | Requires |
 |---|---|
-| `verified` / `failed` | `method` (`golden`, `difftest`, `plan_validate`, `unit`) and `evidence` (a report path) |
+| `verified` / `failed` | `method` (`golden`, `difftest`, `unit`) and `evidence` (a report path); with `unit`, also `test_results` |
 | `skipped` | `reason` (no authorized source database, no license for ScalarDB SQL, ...) |
 
 A `verified` or `failed` state must be provable, and the validator (`tools/lib/sql_migration_manifest.py`)
@@ -141,8 +141,14 @@ checks it:
 |---|---|
 | `golden` | `app_side` (the generated application-side query class) |
 | `difftest` | `plan`, `scalardb_sql`, `postgres_sql` (the harness runs the shipped PostgreSQL text through the frontend when given `--postgres-profile`), and `native_jdbc` through the user's own differential run |
-| `plan_validate` | `plan` |
 | `unit` | every migrated route, including `native_jdbc` and `postgres_sql` (the application's own test) |
+
+A method no tool or skill step produces is not accepted; a `plan` statement is proven by `difftest` or `unit`.
+
+A `unit` proof is the application's own test run, so it names the run: `test_results` lists the JUnit XML
+file(s) inside the project. They must have run at least one test, with no failure or error for `verified` and at
+least one for `failed`. The `evidence` note says which test covers the statement; the validator cannot check
+that the test exercises it, which stays a person's statement.
 
 A statement on route `retire` or `redesign` is not migrated and cannot be `verified`.
 

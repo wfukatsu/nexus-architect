@@ -237,6 +237,7 @@ class GenerateMigrationTests(unittest.TestCase):
         def prove(m):
             e = next(e for e in m["statements"] if e["id"] == self.ids["get"])
             e["verification"] = {"status": "verified", "method": "unit", "evidence": evidence,
+                                 "test_results": ["build/test-results/test/TEST-Orders.xml"],
                                  "module_sha256": first["module_sha256"]}
         self.rewrite(BASE / "sql-migration-manifest.json", prove)
         same = self.generate()

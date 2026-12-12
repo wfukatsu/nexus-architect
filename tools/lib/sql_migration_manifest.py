@@ -100,15 +100,15 @@ POSTGRES_SQL_REFUSED = (
 APP_PATTERNS = ("read", "rmw", "conditional_write", "id_generation", "app_clock")
 KEY_SOURCES = ("design-scalardb", "investigation", "source_ddl", "user")
 VERIFICATION_STATUSES = ("pending", "verified", "failed", "skipped")
-VERIFICATION_METHODS = ("golden", "difftest", "plan_validate", "unit")
+VERIFICATION_METHODS = ("golden", "difftest", "unit")
 # Which route each method can prove (@rules/sql-migration.md §7). `golden` runs the generated application-side
 # query class; `difftest` compares a plan or ScalarDB SQL against the source, and a user's own differential run
-# covers native_jdbc; `plan_validate` is the plan route's check; `unit` is the application's own test and the only
-# method for a native_jdbc statement besides difftest. Statements that are not migrated cannot be verified at all.
+# covers native_jdbc; `unit` is the application's own test and the only method for a native_jdbc statement besides
+# difftest — it names the JUnit XML that shows the test ran (`test_results`). A method no tool or skill step
+# produces is not listed: `plan_validate` was one, and a `plan` statement is proven by difftest or unit. Statements that are not migrated cannot be verified at all.
 METHOD_ROUTES = {
     "golden": {"app_side"},
     "difftest": {"plan", "scalardb_sql", "native_jdbc", "postgres_sql"},
-    "plan_validate": {"plan"},
     "unit": {"schema", "scalardb_sql", "core_api", "plan", "app_side", "native_jdbc", "postgres_sql"},
 }
 NOT_MIGRATED = {"retire", "redesign"}
@@ -290,6 +290,11 @@ def _validate_verification(sid, entry, errors, proofs=True):
         if not (isinstance(verification.get("module_sha256"), str) and FINGERPRINT.fullmatch(verification["module_sha256"])):
             errors.append("%s: verification.module_sha256 is required when status is %s — the fingerprint of the "
                           "generated module the proof ran against" % (sid, status))
+        if method == "unit":
+            results = verification.get("test_results")
+            if not (isinstance(results, list) and results and all(_text(r) for r in results)):
+                errors.append("%s: verification.test_results is required when method is unit — the JUnit XML "
+                              "file(s) of the application's test run, as paths inside the project" % sid)
     if status == "skipped" and not _text(verification.get("reason")):
         errors.append("%s: verification.reason is required when status is skipped" % sid)
 
@@ -306,6 +311,51 @@ def _module_fingerprints(project_dir):
         if isinstance(value, str) and FINGERPRINT.fullmatch(value):
             found.add(value)
     return found or None
+
+
+def _junit_counts(path):
+    """(tests, failed) over the <testsuite> elements of a JUnit XML file; None when it is not one."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.parse(path).getroot()
+    except (ET.ParseError, OSError):
+        return None
+    suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
+    if not suites:
+        return None
+    tests = failed = 0
+    for suite in suites:
+        try:
+            tests += int(suite.get("tests", 0))
+            failed += int(suite.get("failures", 0)) + int(suite.get("errors", 0))
+        except ValueError:
+            return None
+    return tests, failed
+
+
+def _validate_unit_results(project_dir, sid, verification, errors):
+    """A unit proof is the application's own test run: its JUnit XML must be in the project, must have run at
+    least one test, and must agree with the state — no failure for `verified`, at least one for `failed`."""
+    results = verification.get("test_results")
+    if not (isinstance(results, list) and results and all(_text(r) for r in results)):
+        return  # reported by _validate_verification
+    tests = failed = 0
+    for rel in results:
+        if os.path.isabs(rel) or ".." in rel.replace("\\", "/").split("/"):
+            errors.append("%s: verification.test_results %s must be a path inside the project" % (sid, rel))
+            return
+        counts = _junit_counts(os.path.join(project_dir, rel))
+        if counts is None:
+            errors.append("%s: verification.test_results %s is not a JUnit XML file in the project" % (sid, rel))
+            return
+        tests, failed = tests + counts[0], failed + counts[1]
+    if tests == 0:
+        errors.append("%s: verification.test_results ran no test — a unit proof needs at least one" % sid)
+    elif verification["status"] == "verified" and failed:
+        errors.append("%s: verification.test_results records %d failed test(s); the state cannot be verified"
+                      % (sid, failed))
+    elif verification["status"] == "failed" and not failed:
+        errors.append("%s: verification.test_results records no failed test; the state cannot be failed" % sid)
 
 
 def _validate_verified_evidence(project_dir, statements, modules, errors):
@@ -336,6 +386,8 @@ def _validate_verified_evidence(project_dir, statements, modules, errors):
             errors.append("%s: verification.evidence %s does not name %s" % (sid, evidence, sid))
         if not isinstance(fingerprint, str) or fingerprint not in text:
             errors.append("%s: verification.evidence %s does not carry the module fingerprint" % (sid, evidence))
+        if verification.get("method") == "unit":
+            _validate_unit_results(project_dir, sid, verification, errors)
         try:
             document = json.loads(text)
         except ValueError:

@@ -272,10 +272,10 @@ rejects("a native_jdbc statement proven by golden, which never runs it",
         mutated(lambda m: entry(m, "SQM-007")["verification"].update(
             status="verified", method="golden", evidence=GOLDEN_EVIDENCE, module_sha256=MODULE_SHA)),
         expect="SQM-007: method golden cannot verify route native_jdbc")
-rejects("a native_jdbc statement proven by plan_validate, which only the plan route has",
+rejects("plan_validate, a method nothing produces, is not a verification method",
         mutated(lambda m: entry(m, "SQM-007")["verification"].update(
             status="verified", method="plan_validate", evidence=GOLDEN_EVIDENCE, module_sha256=MODULE_SHA)),
-        expect="SQM-007: method plan_validate cannot verify route native_jdbc")
+        expect="SQM-007: verification.method must be one of golden/difftest/unit")
 accepts("a native_jdbc statement proven by difftest, the run the user makes against the driver",
         mutated(lambda m: entry(m, "SQM-007")["verification"].update(
             status="verified", method="difftest", evidence=DIFFTEST_EVIDENCE, module_sha256=MODULE_SHA)))
@@ -438,6 +438,40 @@ try:
           any("SQM-002: verification.evidence reports/09_verification/sql-migration/note.txt does not name SQM-002" in e
               for e in errors), errors)
     write(MANIFEST_PATH, WELL_FORMED)
+
+    # A unit proof is the application's own test run (#312): the note alone is not one.
+    UNIT_NOTE, JUNIT = "reports/09_verification/sql-migration/unit-SQM-002.txt", "build/test-results/test/TEST-Orders.xml"
+    write(UNIT_NOTE, "SQM-002 OrdersRepositoryTest against module %s\n" % MODULE_SHA)
+
+    def unit_errors(junit, status="verified", results=(JUNIT,)):
+        if junit is not None:
+            write(JUNIT, junit)
+        manifest_now = json.loads(json.dumps(WELL_FORMED))
+        entry(manifest_now, "SQM-002")["verification"] = {"status": status, "method": "unit", "evidence": UNIT_NOTE,
+                                                           "module_sha256": MODULE_SHA, **({"test_results": list(results)} if results else {})}
+        write(MANIFEST_PATH, manifest_now)
+        found = load_and_validate(project)[1]
+        write(MANIFEST_PATH, WELL_FORMED)
+        return found
+
+    suite = '<testsuite name="Orders" tests="%d" failures="%d" errors="%d"></testsuite>'
+    check("a unit proof with a passing JUnit run is accepted", unit_errors(suite % (3, 0, 0)) == [])
+    check("a unit proof inside a <testsuites> wrapper is accepted",
+          unit_errors("<testsuites>%s%s</testsuites>" % (suite % (1, 0, 0), suite % (2, 0, 0))) == [])
+    check("a unit proof without test results is reported",
+          any("SQM-002: verification.test_results is required when method is unit" in e
+              for e in unit_errors(None, results=())))
+    check("a unit proof whose run has a failed test is reported",
+          any("SQM-002: verification.test_results records 1 failed test(s)" in e for e in unit_errors(suite % (3, 0, 1))))
+    check("a unit proof whose run ran no test is reported",
+          any("SQM-002: verification.test_results ran no test" in e for e in unit_errors(suite % (0, 0, 0))))
+    check("test results that are not JUnit XML are reported",
+          any("SQM-002: verification.test_results %s is not a JUnit XML file" % JUNIT in e for e in unit_errors("tests pass")))
+    check("test results outside the project are reported",
+          any("must be a path inside the project" in e for e in unit_errors(None, results=("../elsewhere.xml",))))
+    check("a failed unit state needs a failed test",
+          any("SQM-002: verification.test_results records no failed test" in e for e in unit_errors(suite % (3, 0, 0), status="failed"))
+          and unit_errors(suite % (3, 1, 0), status="failed") == [])
 
     write("src/OrderMapper.xml", "line 1\nline 2\nline 3\n")
     _, errors = load_and_validate(project)

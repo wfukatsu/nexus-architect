@@ -35,7 +35,8 @@ route been shown to return what the source database returns?**
   against the driver — the application's own test (`method: unit`) or a differential run they made
   (`method: difftest`) — and the report lists it as unproven otherwise (@rules/sql-migration.md §7). A hand-recorded
   state carries the same fields as a harness-recorded one, including `module_sha256` from the module's
-  `migration-summary.json`.
+  `migration-summary.json`. A `unit` state also carries `test_results`: the JUnit XML of the test run, inside
+  the project, with at least one test and none failed.
 - **Report** — `reports/09_verification/sql-migration/verification-report.md` plus one JSON evidence file per run.
 
 This skill opens database connections, so it runs only when explicitly invoked.
