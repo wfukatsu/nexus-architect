@@ -1,0 +1,502 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wfukatsu/nexus-architect/skills/common/system-migration/stages/data-migration.v1.schema.json",
+  "title": "Data migration and reconciliation design",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "approach",
+    "entities",
+    "schema_drift",
+    "reconciliation",
+    "reuses"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approach": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "snapshot",
+        "changes"
+      ],
+      "properties": {
+        "snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "watermark",
+            "consistent"
+          ],
+          "properties": {
+            "method": {
+              "enum": [
+                "consistent_export",
+                "backup_restore",
+                "logical_dump"
+              ]
+            },
+            "watermark": {
+              "type": "string",
+              "minLength": 1
+            },
+            "consistent": {
+              "type": "boolean"
+            },
+            "consistency_note": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "changes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "ordering"
+          ],
+          "properties": {
+            "method": {
+              "enum": [
+                "cdc_log",
+                "trigger_capture",
+                "outbox",
+                "batch_delta",
+                "none"
+              ]
+            },
+            "ordering": {
+              "enum": [
+                "per_key",
+                "global",
+                "none"
+              ]
+            },
+            "source_position": {
+              "type": "string",
+              "minLength": 1
+            },
+            "idempotency_key": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "lag_limit_seconds": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "restart": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "source",
+          "target",
+          "identity",
+          "fields",
+          "dropped",
+          "deletes",
+          "aggregates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^DME-[0-9]{3,}$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "state_group": {
+            "type": "string",
+            "pattern": "^STG-[0-9]{3,}$"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "store",
+              "key"
+            ],
+            "properties": {
+              "store": {
+                "type": "string",
+                "minLength": 1
+              },
+              "key": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              }
+            }
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "store",
+              "key"
+            ],
+            "properties": {
+              "store": {
+                "type": "string",
+                "minLength": 1
+              },
+              "key": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              }
+            }
+          },
+          "identity": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "preserved",
+                  "prefixed",
+                  "mapped"
+                ]
+              },
+              "prefix": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "if": {
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "prefixed"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "prefix"
+              ]
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "canonical",
+                "source",
+                "target",
+                "transform",
+                "lossless"
+              ],
+              "properties": {
+                "canonical": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "target": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "transform": {
+                  "enum": [
+                    "copy",
+                    "integer",
+                    "decimal",
+                    "cents_to_decimal",
+                    "map"
+                  ]
+                },
+                "scale": {
+                  "type": "integer"
+                },
+                "map": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "source",
+                      "target"
+                    ],
+                    "properties": {
+                      "source": {},
+                      "target": {}
+                    }
+                  },
+                  "minItems": 1
+                },
+                "lossless": {
+                  "type": "boolean"
+                },
+                "deviation": {
+                  "type": "string",
+                  "pattern": "^DEV-[0-9]{3,}$"
+                },
+                "loss": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "transform"
+                    ],
+                    "properties": {
+                      "transform": {
+                        "const": "map"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "map"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "lossless"
+                    ],
+                    "properties": {
+                      "lossless": {
+                        "const": false
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "deviation",
+                      "loss"
+                    ]
+                  }
+                }
+              ]
+            },
+            "minItems": 1
+          },
+          "dropped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "reason"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "deletes": {
+            "enum": [
+              "tombstone",
+              "soft_delete_flag",
+              "no_deletes",
+              "not_captured"
+            ]
+          },
+          "deletes_note": {
+            "type": "string",
+            "minLength": 1
+          },
+          "aggregates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "kind"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "enum": [
+                    "count",
+                    "sum"
+                  ]
+                },
+                "field": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "if": {
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "sum"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "field"
+                ]
+              }
+            },
+            "minItems": 1
+          }
+        },
+        "if": {
+          "required": [
+            "deletes"
+          ],
+          "properties": {
+            "deletes": {
+              "enum": [
+                "no_deletes",
+                "not_captured"
+              ]
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "deletes_note"
+          ]
+        }
+      },
+      "minItems": 1
+    },
+    "schema_drift": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detection",
+        "on_unknown_field"
+      ],
+      "properties": {
+        "detection": {
+          "type": "string",
+          "minLength": 1
+        },
+        "on_unknown_field": {
+          "enum": [
+            "stop",
+            "quarantine"
+          ]
+        }
+      }
+    },
+    "reconciliation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "levels",
+        "same_point",
+        "on_mismatch"
+      ],
+      "properties": {
+        "levels": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "record",
+              "aggregate"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "same_point": {
+          "type": "string",
+          "minLength": 1
+        },
+        "on_mismatch": {
+          "enum": [
+            "block",
+            "block_and_repair"
+          ]
+        }
+      }
+    },
+    "reuses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "skill",
+          "for"
+        ],
+        "properties": {
+          "skill": {
+            "type": "string",
+            "minLength": 1
+          },
+          "for": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
