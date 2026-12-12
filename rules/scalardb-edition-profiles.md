@@ -4,9 +4,9 @@ Reference snapshot for **ScalarDB 3.20** from the OKF knowledge bundle (bundle v
 `products/scalardb/3.20/features.md`, `releases/release-notes.md`,
 `releases/release-support-policy.md`, and each concept's frontmatter `editions`), plus the three
 Apache-2.0 products released beside it — ScalarDB Saga 3.20 GA (`products/scalardb-saga/3.20/`),
-ScalarDB Native JDBC 3.20 (outside the bundle; @rules/okf-knowledge-bundle.md §2) and
-scalardb-postgres-frontend 3.20 (`products/scalardb-postgres-frontend/3.20/` since bundle commit
-`5c3f64a`). The feature table below is the 3.19 `features.md` layout; the
+ScalarDB Native JDBC 3.20 (`products/scalardb-native-jdbc/3.20/`) and
+scalardb-postgres-frontend 3.20 (`products/scalardb-postgres-frontend/3.20/`), as of bundle commit
+`975847d`. The feature table below is the 3.19 `features.md` layout; the
 3.20 `features.md` adds no row for the PostgreSQL wire protocol, which is why that row cites the
 release notes.
 
