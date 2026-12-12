@@ -116,6 +116,10 @@ def main():
         plan = copy.deepcopy(PLAN)
         plan["round"] = 0
         check("a round below 1", "round: not a whole number from 1" in run(plan).stdout)
+        run(PLAN)
+        rel = subprocess.run([sys.executable, tool, "."], capture_output=True, text=True, cwd=project)
+        check("the project named as `.` from inside it is checked the same", rel.returncode == 0,
+              rel.stdout[-300:])
         check("an unknown argument is a usage error", run(PLAN, "now").returncode == 2)
         os.remove(os.path.join(project, "work/revision-plan.json"))
         check("a project without a plan is a usage error",

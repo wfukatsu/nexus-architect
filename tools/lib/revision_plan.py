@@ -77,8 +77,9 @@ def problems(project_dir, plan, synthesis, questions):
                 isinstance(value, list) and all(isinstance(v, str) and v for v in value))):
             out.append("%s: class %s needs %s" % (fid, cls, need))
         for doc in item.get("documents") or []:
-            path = os.path.normpath(os.path.join(project_dir, str(doc)))
-            if os.path.isabs(str(doc)) or not path.startswith(os.path.normpath(project_dir) + os.sep):
+            root = os.path.abspath(project_dir)        # "." is the usual project_dir
+            path = os.path.normpath(os.path.join(root, str(doc)))
+            if os.path.isabs(str(doc)) or not path.startswith(root + os.sep):
                 out.append("%s: document %s is outside the project" % (fid, doc))
             elif not os.path.exists(path):
                 out.append("%s: document %s does not exist — an edit revises a document that exists; "
