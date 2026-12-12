@@ -180,6 +180,20 @@ of `rules/eli5-summary.md`: required when `options.eli5` of the project's progre
 (`async`) and, waiting, at Stop/SubagentStop — `claude -p` kills a background hook at teardown, and
 the turn-end firing is the one that flushes the pending bucket.
 
+**What the validators do not see.** They match Write and Edit. A report written by a script or a
+shell redirection (`tools/build-report.py`, `> reports/x.md`) reaches no `PostToolUse` matcher and
+is not checked. A skill that writes Markdown under `reports/` through Bash runs the three
+validators on the file itself afterwards, in CLI mode (`hooks/validate-frontmatter.sh <file>`,
+`validate-mermaid.sh`, `validate-security-masking.sh`; non-zero means fix) — the same thing a
+runtime without hooks does (`AGENTS.md` § Runtimes). The consolidated report is checked by
+`/architect:review-report` instead.
+
+**The ledger is never discarded.** The recorder reads each transcript up to its last complete
+line, so a line still being written is counted at the next firing. A `token-usage.json` that
+does not parse is moved to `token-usage.json.bad-<stamp>`, and the new ledger carries a warning
+naming it and starts at the end of each transcript rather than re-reading the session into the
+phase that happens to be running.
+
 ## Checks that own these rules
 
 `tools/docs_consistency.test.py` (frontmatter keys, description length and listing budget, the
