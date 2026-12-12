@@ -928,6 +928,24 @@ check("the cross-service rule says the 2PC interface is removed in 3.20, SQL sta
       "removed in 3.20.0 from every surface" in rule_2pc and "**removed in 3.20**" in rule_2pc
       and "`PREPARE` / `VALIDATE`" in rule_2pc)
 
+print("Cross-service guidance separates documentation from toolkit policy")
+claimed = []
+for base in ("skills", "rules"):
+    for folder, _, names in os.walk(os.path.join(ROOT, base)):
+        for name in names:
+            if name.endswith(".md"):
+                text = open(os.path.join(folder, name), encoding="utf-8").read()
+                if re.search(r"documented recommendation|ScalarDB recommends such transactions", text):
+                    claimed.append(os.path.relpath(os.path.join(folder, name), ROOT))
+check("no skill or rule presents the shared-cluster preference or the 2-3 service limit as ScalarDB's own",
+      not claimed, claimed)
+check("the cross-service rule quotes the pattern guide and names its policy, the Coordinator's lack of "
+      "authentication, replication, client languages and the SQL disagreement",
+      all(t in rule_2pc for t in (
+          "neither pattern is the right default for every system", "**Toolkit policy**",
+          "does not authenticate clients", "remote-replication.md", "Java client SDK",
+          "released but thinly documented", "replaced `end()` in **3.19.1**")))
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

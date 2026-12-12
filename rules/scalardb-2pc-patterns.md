@@ -17,13 +17,53 @@ this order:
 
 | # | Mechanism | Use when | Application interface |
 |---|-----------|----------|-----------------------|
-| 1 | **Shared-cluster, one-phase commit** | Every service can talk to one ScalarDB Cluster instance. The documented recommendation "whenever possible": simplest deployment, no Coordinator, fewest resources | Ordinary one-phase code; one service calls `commit()`. On 3.19+ this is the **Microservice Transaction API** with `scalar.db.cluster.client.transaction_coordinator.enabled=false` — the same code as option 2 |
+| 1 | **Shared-cluster, one-phase commit** | Every service can talk to one ScalarDB Cluster instance. The toolkit's default when nothing calls for separate clusters: simplest deployment, no Coordinator, fewest resources. This ordering is **toolkit policy**, not something the ScalarDB documentation recommends — see § What Is Documented and What Is Policy | Ordinary one-phase code; one service calls `commit()`. On 3.19+ this is the **Microservice Transaction API** with `scalar.db.cluster.client.transaction_coordinator.enabled=false` — the same code as option 2 |
 | 2 | **Microservice Transaction API on separated clusters** (3.19+, Cluster; the "Global Transaction API" of the 3.19 release notes) | Services need their own Cluster instances (resource isolation, per-team administration) | `GlobalTransactionManager` / `GlobalTransaction` / `BranchTransaction` — **one-phase application code**; the **Transaction Coordinator** node drives 2PC across the clusters underneath. "The code that begins a transaction, reads and writes records, and commits is the same in both patterns" — only configuration differs. CRUD interface on 3.19+; ScalarDB SQL gains the `GLOBAL_TRANSACTION` session mode (`BEGIN BRANCH` / `END BRANCH`) in 3.20 |
 | 3 | **Application-driven 2PC interface** (`TwoPhaseCommitTransactionManager`) | Only where options 1–2 cannot apply: a release before 3.19, Core (Community) without Cluster, or Spring Data JDBC (which does not support the shared-cluster pattern) | **Deprecated in ScalarDB 3.19.0 and removed in 3.20.0 from every surface** (3.20 release notes: Core's `TwoPhaseCommitTransactionManager`, the Cluster client classes and the `TwoPhaseCommitTransaction` / `SqlTwoPhaseCommitTransaction` gRPC services, ScalarDB SQL's `TWO_PHASE_COMMIT_TRANSACTION` mode with `PREPARE` / `VALIDATE`, the Spring Data entry points, GraphQL's `@twoPhaseCommit`) — the docs site states "The two-phase commit (2PC) interface is deprecated as of ScalarDB 3.19 and will be removed in a future release", and `com.scalar-labs:scalardb:3.20.0` no longer contains `TwoPhaseCommitTransactionManager` / `TwoPhaseCommitTransaction` (compiling `samples/scalardb-transaction-tests` against it fails; `MicroserviceTransactionCoreProbeIT` asserts the absence). 3.20 also removed `join()` / `resume()` from `DistributedTransactionManager`, the SQL `JOIN` / `SUSPEND` / `RESUME` statements and GraphQL's `@twoPhaseCommit`. The 3.20 `two-phase-commit-transactions.md` page still reads "will be removed in a future release" — the release notes are the later statement. Available only on ≤ 3.19; choosing it there is an **ADR-recorded deviation** (@rules/architecture-decision-records.md) with a migration path to option 1 or 2 |
 | 4 | **ScalarDB Saga** (3.20 GA) | A single ACID transaction across the services is not possible or not wanted — long-running steps, external systems, eventual consistency acceptable | Saga/TCC definitions with compensations. See @rules/scalardb-saga-patterns.md |
 
 Options 1–3 give strong consistency; option 4 trades it for compensation-based rollback and
 eventual convergence. Record which option was chosen and why in the transaction design document.
+
+### What Is Documented and What Is Policy
+
+A design document that cites this rule separates the two, and never presents the second as ScalarDB's
+own statement.
+
+**Documented** (3.20 line of the bundle):
+
+- The pattern guide does not rank the two deployment patterns: "Choose a pattern by weighing the pros and
+  cons above against your requirements, since neither pattern is the right default for every system"
+  (`scalardb-cluster/deployment-patterns-for-microservices.md`). It lists, for separated clusters, more
+  components to operate and a Coordinator-table database reachable from the Coordinator and every cluster.
+- **The Transaction Coordinator does not authenticate clients.** It "has no authentication and
+  authorization configurations of its own" and forwards the client's token to the target clusters;
+  `scalar.db.cluster.auth.enabled` has no effect on it. Restrict network access to it
+  (`scalardb-cluster/scalardb-cluster-configurations.md` § Transaction Coordinator configurations).
+- **Remote replication**: "You cannot use the two-phase commit interface if this feature is enabled"
+  (`scalardb-cluster/remote-replication.md`). The page does not say whether a global transaction driven by
+  the Transaction Coordinator is allowed on a replicated cluster — **unconfirmed**; ask Scalar before
+  designing separated clusters with replication.
+- **Client languages**: the Microservice Transaction API is documented for the Java client SDK
+  (`scalardb-cluster/api-guide.md`). The .NET client SDK pages and the gRPC, Go and Python guides do not
+  mention it; the only non-Java microservice sample is a shared-cluster one. Treat a non-Java service on
+  separated clusters as unconfirmed.
+- **SQL**: two 3.20 pages disagree. The release notes add global transactions to ScalarDB SQL on Cluster
+  (`GLOBAL_TRANSACTION` mode, `BEGIN BRANCH` / `END BRANCH`, `scalar.db.sql.enabled=true` on the
+  Coordinator); the pattern guide still says the Microservice Transaction API "is supported only in the
+  CRUD interface. The SQL interface and the Spring Data JDBC interface do not support [it] yet", and
+  `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` (the status codes do). Treat SQL global
+  transactions as **released but thinly documented**: design on them only after confirming against the
+  pinned release, and record the confirmation. Spring Data JDBC has no documented route.
+- `BranchTransaction.end(Status)` replaced `end()` in **3.19.1**, not 3.20.0.
+
+**Toolkit policy** (this repository's judgement; no ScalarDB page says it):
+
+- Prefer the shared cluster (option 1) unless a requirement — resource isolation, per-team administration,
+  a regulatory boundary — calls for separate clusters. The reason is operating cost, as listed above.
+- Keep an application-driven 2PC transaction (option 3, ≤ 3.19) to two or three services. The reason is
+  that every participant must be reachable through prepare, validate and commit, so the failure surface
+  grows with each one.
 
 **Two different things are called "one-phase commit".** Options 1–2 are one-phase at the
 *application interface* — the Coordinator still runs 2PC across separated clusters. Consensus
@@ -37,8 +77,8 @@ Grounding (bundle v1.3.0, `products/scalardb/3.20/`):
 Transaction API; "currently supported only in the CRUD interface"), `scalardb-cluster/api-guide.md`
 § Microservice Transaction API, `scalardb-samples/microservice-transaction-sample-with-cluster/`
 (shared and separated configurations, identical code), `releases/release-notes.md` (v3.19.0 for the
-Transaction Coordinator; v3.20.0 for SQL `GLOBAL_TRANSACTION`, `join`/`resume` removal,
-`BranchTransaction.end(Status)`), and `two-phase-commit-transactions.md`, whose 3.20 page opens
+Transaction Coordinator; v3.19.1 for `BranchTransaction.end(Status)`; v3.20.0 for SQL `GLOBAL_TRANSACTION`
+and the `join`/`resume` removal), and `two-phase-commit-transactions.md`, whose 3.20 page opens
 with the deprecation notice. A project pinned to **3.19** reads the 3.19 line, where the pattern
 guide still shows the pre-3.19 choice and the 2PC page predates the notice — the lag described in
 @rules/okf-knowledge-bundle.md §3. Confirm against the project's pinned release before designing on

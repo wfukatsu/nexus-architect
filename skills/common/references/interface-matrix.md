@@ -43,9 +43,9 @@ release"); the application interface for a transaction that spans services is on
 
 | Topology | Combination to use |
 |----------|--------------------|
-| **Shared cluster** — all services use one ScalarDB Cluster instance | The **1PC** combination (#3 or #5): the Microservice Transaction API with `scalar.db.cluster.client.transaction_coordinator.enabled=false`. The documented recommendation whenever possible |
+| **Shared cluster** — all services use one ScalarDB Cluster instance | The **1PC** combination (#3 or #5): the Microservice Transaction API with `scalar.db.cluster.client.transaction_coordinator.enabled=false`. The toolkit's default; the ScalarDB guide ranks neither pattern |
 | **Separated clusters + Transaction Coordinator** (ScalarDB 3.19+) | The **1PC** combination (#3; #5 on 3.20+ via `GLOBAL_TRANSACTION`) — the **same code** as the row above; the Coordinator node drives 2PC underneath. See `code-patterns/cluster-crud-microservice-tx.md` |
-| **Separated clusters, application-driven 2PC** | The **2PC** combination (#4 or #6) — deprecated interface; pre-3.19, or an ADR-recorded deviation |
+| **Separated clusters, application-driven 2PC** | The **2PC** combination (#4 or #6) — ScalarDB ≤ 3.19 only, removed in 3.20; an ADR-recorded deviation |
 | **Eventual consistency across services** | Not a combination here — ScalarDB Saga (3.20 GA); see `rules/scalardb-saga-patterns.md` |
 
 Spring Data JDBC does not support the shared-cluster pattern; with it, multi-service still means the
