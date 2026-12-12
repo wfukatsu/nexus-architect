@@ -29,9 +29,9 @@ than defaulting to "Saga/2PC" (@rules/scalardb-2pc-patterns.md):
 
 | Mechanism | Topology |
 |-----------|----------|
-| One-phase commit | Shared-cluster pattern — every service uses one ScalarDB Cluster instance. The documented recommendation whenever possible |
+| One-phase commit | Shared-cluster pattern — every service uses one ScalarDB Cluster instance. The toolkit's default unless a requirement calls for separate clusters; the ScalarDB guide ranks neither pattern |
 | Microservice Transaction API (ScalarDB 3.19+; SQL on 3.20+) | Separated clusters with a Transaction Coordinator node driving 2PC underneath; application code stays one-phase and is the same as the row above — only configuration differs |
-| Application-driven 2PC (deprecated as of 3.19) | Pre-3.19, Core-only, or Spring Data JDBC, as an ADR-recorded deviation with a migration path. Keep to 2-3 services |
+| Application-driven 2PC (ScalarDB ≤ 3.19 only; removed in 3.20) | Pre-3.19, Core-only, or Spring Data JDBC, as an ADR-recorded deviation with a migration path. Keep to 2-3 services (toolkit policy) |
 | ScalarDB Saga (3.20 GA) | Eventual consistency with compensations or TCC — see @rules/scalardb-saga-patterns.md |
 
 The choice drives the deployment view (one Cluster instance vs several, plus the Coordinator table

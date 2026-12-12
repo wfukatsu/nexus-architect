@@ -21,11 +21,11 @@ Design a data architecture leveraging ScalarDB:
 
 - Ground the design in the version-pinned OKF knowledge bundle (@rules/okf-knowledge-bundle.md): pin the project's ScalarDB version and edition first, then read the `design`-phase concepts (`design.md`, `data-modeling.md`, `consensus-commit.md`) of that release only. Context7 MCP is the fallback when the bundle is unavailable
 - **Choose the cross-service mechanism before designing any transaction that spans services**, in this order (@rules/scalardb-2pc-patterns.md):
-  1. Shared-cluster pattern with the one-phase interface — the documented recommendation whenever possible
+  1. Shared-cluster pattern with the one-phase interface — the toolkit's default unless a requirement calls for separate clusters (policy, not a ScalarDB recommendation: the pattern guide ranks neither)
   2. Microservice Transaction API + Transaction Coordinator (ScalarDB 3.19+ CRUD, 3.20+ SQL `GLOBAL_TRANSACTION`; Cluster) — separated clusters with the **same one-phase code** as option 1; the Coordinator drives 2PC underneath
-  3. Application-driven 2PC interface — **deprecated as of 3.19**; only pre-3.19, Core-only, or Spring Data JDBC, as an ADR-recorded deviation. Limit to a maximum of 2-3 services
+  3. Application-driven 2PC interface — **ScalarDB ≤ 3.19 only, removed in 3.20**; only pre-3.19, Core-only, or Spring Data JDBC, as an ADR-recorded deviation. Limit to 2-3 services (toolkit policy)
   4. ScalarDB Saga (@rules/scalardb-saga-patterns.md; 3.20 GA, Apache-2.0) — when a single ACID transaction is not possible or not wanted and compensation is business-acceptable
-  Record which option was chosen and why in `scalardb-transaction.md`
+  Record which option was chosen and why in `scalardb-transaction.md`, and for separated clusters the three points the rule lists as documented limits: the Transaction Coordinator does not authenticate clients, remote replication, and the client language of each service
 - **Decide the SQL access paths** when anything other than the Java SDK must reach the data: the
   PostgreSQL wire protocol (Cluster 3.20+, @rules/scalardb-postgres-frontend-patterns.md) for psql /
   PostgreSQL drivers / BI, and ScalarDB Native JDBC (@rules/scalardb-native-jdbc-patterns.md) for a
