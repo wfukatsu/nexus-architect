@@ -94,8 +94,8 @@ and are reported as open work, never silently dropped.
   the frontend inside ScalarDB Cluster nodes, `scalar.db.postgres.enabled=true`; or `standalone` — the
   Apache-2.0 `scalardb-postgres-frontend` server) and `database` (the ScalarDB namespace clients connect to,
   which they see as schema `public`). `cluster` needs an Enterprise edition — ScalarDB Cluster — and brings
-  Cluster's users, privileges, TLS, encryption and ABAC; the bundle does not say which Enterprise tier, so
-  confirm it against the contract before promising it. `standalone` runs under any edition, and on ScalarDB
+  Cluster's users, privileges, TLS, encryption and ABAC; the tier is **Enterprise Premium**
+  (@rules/scalardb-edition-profiles.md), so a project on Standard does not have it. `standalone` runs under any edition, and on ScalarDB
   core has **no authentication and no TLS**: a trusted network or `127.0.0.1` only. Any `target.storage` —
   the frontend plans into ScalarDB operations, so it is not confined to one relational database the way
   `native_jdbc` is; a query that does not fix a partition key needs cross-partition scan enabled. The

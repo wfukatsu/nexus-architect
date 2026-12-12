@@ -18,7 +18,7 @@ Production multi-service transactions using ScalarDB Cluster with the CRUD API.
 > from this template only for a release before 3.19 or as an ADR-recorded deviation, with
 > `@SuppressWarnings("deprecation")` scoped to the smallest element, an in-code rationale and a
 > migration note; verify the exact annotations against the resolved jar (`javap`). See
-> `rules/scalardb-2pc-patterns.md`.
+> `rules/scalardb-cross-service-transactions.md`.
 
 ## build.gradle
 

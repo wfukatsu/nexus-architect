@@ -40,18 +40,19 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | TDD workflow | rules/tdd-workflow.md | Writing merge-bound code or generating a domain layer |
 | SQL migration | rules/sql-migration.md | `design-` / `implement-` / `verify-sql-migration` — one route per statement, evidence, verification states |
 | Database investigation | rules/database-investigation.md | Design-document and live catalog investigation |
-| System migration artifacts | rules/system-migration.md | Reading or writing anything under `reports/10_migration/` — the ten artifacts, the `BHV-` / `BCT-` / `MAP-` / `EVD-` / `DEV-` / `BSL-` / `ADP-` / `VRF-` / `RDY-` IDs, observed versus approved, evidence, the discovery denominator, the baseline, contracts and mappings, verification adapters, differential verification, coverage and the readiness gate, the orchestrated run and its human gates, schema versions, production authorization |
+| System migration artifacts | rules/system-migration.md | Reading or writing anything under `reports/10_migration/`, or running a migration skill — the artifacts, their IDs and statuses, evidence, the baseline, contracts and mappings, verification, readiness and the stage artifacts |
 | ScalarDB exception handling | rules/scalardb-exception-handling.md | Exception handling, retry logic |
 | ScalarDB CRUD patterns | rules/scalardb-crud-patterns.md | CRUD API operations |
 | ScalarDB JDBC patterns | rules/scalardb-jdbc-patterns.md | JDBC/SQL operations |
-| ScalarDB cross-service transactions | rules/scalardb-2pc-patterns.md | Shared cluster / Microservice Transaction API / 2PC (deprecated in 3.19, removed in 3.20) / Saga choice |
+| ScalarDB cross-service transactions | rules/scalardb-cross-service-transactions.md | Choosing shared cluster / Microservice Transaction API / Saga for a transaction that spans services; the Microservice Transaction API pattern |
+| ScalarDB two-phase commit interface (≤ 3.19) | rules/scalardb-2pc-legacy.md | Reading or maintaining code on the application-driven 2PC interface, removed in 3.20 |
 | ScalarDB Saga patterns | rules/scalardb-saga-patterns.md | Cross-service eventually consistent transactions |
 | ScalarDB Native JDBC | rules/scalardb-native-jdbc-patterns.md | A SQL app keeping native SQL on tables ScalarDB manages |
 | ScalarDB PostgreSQL wire protocol | rules/scalardb-postgres-frontend-patterns.md | psql / PostgreSQL drivers / BI over ScalarDB data |
 | ScalarDB config validation | rules/scalardb-config-validation.md | Configuration correctness |
 | ScalarDB schema design | rules/scalardb-schema-design.md | Schema and key design |
-| ScalarDB Java best practices | rules/scalardb-java-best-practices.md | Java coding standards |
-| ScalarDB coding patterns | rules/scalardb-coding-patterns.md | ScalarDB design and code generation |
+| ScalarDB Java best practices | rules/scalardb-java-best-practices.md | Java coding standards for ScalarDB code: manager lifecycle, threading, JDBC connections |
+| ScalarDB coding patterns | rules/scalardb-coding-patterns.md | Index of the ScalarDB rule files with the transaction-lifecycle quick reference |
 | ScalarDB edition profiles | rules/scalardb-edition-profiles.md | Edition selection |
 | Evaluation frameworks | rules/evaluation-frameworks.md | MMI/DDD scoring |
 | Aggregate design | rules/aggregate-design.md | Modeling, reviewing or generating the tactical model inside a bounded context |
@@ -61,7 +62,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | State transition modeling | rules/state-modeling.md | An object with a lifecycle — states, events, the state × event matrix |
 | Mermaid best practices | rules/mermaid-best-practices.md | Creating diagrams |
 | Scalar product icons | rules/scalar-product-icons.md | A system diagram with a Scalar product |
-| Spring Boot integration | rules/spring-boot-integration.md | Java code generation |
+| Spring Boot integration | rules/spring-boot-integration.md | Wiring ScalarDB into a Spring Boot service |
 | Output structure contract | templates/output-structure.md | File dependencies |
 | Dependency manifests | skills/common/skill-dependencies.yaml, skills/product/common/skill-dependencies.yaml | Phase order, declared outputs, `model`, `id_prefix`, `conditions` — the source, not prose |
 | System migration schemas | skills/common/system-migration/schemas/v<N>/ | The JSON Schema of each migration artifact, one directory per `schema_version`; changing one is a new directory plus an upgrade step (`rules/system-migration.md` §6) |

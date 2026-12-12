@@ -60,7 +60,7 @@ per-context consistency hint seeds architect's per-process transaction-consisten
 
 ## ID convention
 
-`ENT-` for entities (data model); `DOM-`/`BC-` for domains/bounded contexts (Phase 4). Append to
+`ENT-` for entities (data model); `CTX-` for bounded contexts. Append to
 `work/traceability.json` with Upstream `FEAT-`/`JOB-` references.
 
 ## Sources

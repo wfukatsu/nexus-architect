@@ -20,7 +20,7 @@ Design a data architecture leveraging ScalarDB:
 ## Decision Criteria
 
 - Ground the design in the version-pinned OKF knowledge bundle (@rules/okf-knowledge-bundle.md): pin the project's ScalarDB version and edition first, then read the `design`-phase concepts (`design.md`, `data-modeling.md`, `consensus-commit.md`) of that release only. Context7 MCP is the fallback when the bundle is unavailable
-- **Choose the cross-service mechanism before designing any transaction that spans services**, in this order (@rules/scalardb-2pc-patterns.md):
+- **Choose the cross-service mechanism before designing any transaction that spans services**, in this order (@rules/scalardb-cross-service-transactions.md):
   1. Shared-cluster pattern with the one-phase interface — the toolkit's default unless a requirement calls for separate clusters (policy, not a ScalarDB recommendation: the pattern guide ranks neither)
   2. Microservice Transaction API + Transaction Coordinator (ScalarDB 3.19+ CRUD, 3.20+ SQL `GLOBAL_TRANSACTION`; Cluster) — separated clusters with the **same one-phase code** as option 1; the Coordinator drives 2PC underneath
   3. Application-driven 2PC interface — **ScalarDB ≤ 3.19 only, removed in 3.20**; only pre-3.19, Core-only, or Spring Data JDBC, as an ADR-recorded deviation. Limit to 2-3 services (toolkit policy)
@@ -117,7 +117,7 @@ one row per point — a point that does not apply is answered with the reason, n
 point is missing; run it before completing, and fix what it reports.
 
 Detailed patterns: @rules/scalardb-coding-patterns.md
-Cross-service transactions: @rules/scalardb-2pc-patterns.md
+Cross-service transactions: @rules/scalardb-cross-service-transactions.md
 Saga / TCC: @rules/scalardb-saga-patterns.md
 Edition comparison and version support: @rules/scalardb-edition-profiles.md
 

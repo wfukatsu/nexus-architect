@@ -46,7 +46,7 @@ background clerk asks the card company what happened and finishes the second sit
 
 The cross-service mechanism was decided by design-microservices in **ADR-012** (`proposed`).
 This document builds on it and does not re-record it. The options were evaluated in the order of
-@rules/scalardb-2pc-patterns.md:
+@rules/scalardb-cross-service-transactions.md:
 
 | # | Option | Verdict | Why |
 |---|--------|---------|-----|
@@ -292,7 +292,7 @@ scalar.db.cluster.client.transaction_coordinator.enabled=false
 scalar.db.consensus_commit.isolation_level=SNAPSHOT
 ```
 
-Keys come from @rules/scalardb-2pc-patterns.md (verified against the 3.20 Cluster configuration
+Keys come from @rules/scalardb-cross-service-transactions.md (verified against the 3.20 Cluster configuration
 reference) and `consensus-commit.md`. Cross-partition scan is enabled per operation for catalog
 only (scalardb-schema.md, catalog tables).
 

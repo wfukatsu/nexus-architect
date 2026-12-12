@@ -58,7 +58,7 @@ are dated examples. The application-driven 2PC surface (`TwoPhaseCommitTransacti
 `TwoPhaseCommitTransaction`, `getTwoPhaseCommitTransactionManager()`, and the SQL `PREPARE` / `VALIDATE`
 statements) **was deprecated in 3.19 and is removed in 3.20**: the 3.20 release notes record the removal
 from Core, the Cluster client, ScalarDB SQL, Spring Data and GraphQL, so on 3.20 it is not a deviation that
-can be recorded — the code does not compile. Cite the release notes of the version the project pins (@rules/scalardb-2pc-patterns.md), and generate
+can be recorded — the code does not compile. Cite the release notes of the version the project pins (@rules/scalardb-cross-service-transactions.md), and generate
 cross-service code on the Microservice Transaction API
 (`skills/common/references/code-patterns/cluster-crud-microservice-tx.md`) unless the design records
 a deviation. The check against the resolved jar still decides which annotations the compiler will
@@ -165,7 +165,7 @@ stand in for, and it is only as real as the suite behind it — so this skill em
 | **Happy path** per `TX-` | The operation commits, and every table the design says it writes is written in that one transaction |
 | **OCC conflict** | Two concurrent writers on one record: exactly one commits, the loser fails with the contracted outcome (not a silent success), and the service's own retry absorbs a conflict that clears |
 | **Blind write** | A `Put` (or `Insert`) on a record the transaction never read fails at `commit()` with a conflict — the defect no contract test and no static review caught on this pipeline's own reference implementation (@rules/scalardb-crud-patterns.md). `Update` is *not* the same case on 3.19: it performs an implicit read and commits; the test pins both behaviours so a later release changing either is noticed |
-| **Cross-service transaction failure** (when the design uses one) | On the Microservice Transaction API: a participant branch ending `FAILURE` plus the orchestrator's rollback leaves no half-applied state, and a stale write fails at `commit()` as a conflict; on the ≤ 3.19 2PC interface: one manager per participant, a participant whose `prepare()` conflicts rolls every participant back (@rules/scalardb-2pc-patterns.md) |
+| **Cross-service transaction failure** (when the design uses one) | On the Microservice Transaction API: a participant branch ending `FAILURE` plus the orchestrator's rollback leaves no half-applied state, and a stale write fails at `commit()` as a conflict; on the ≤ 3.19 2PC interface: one manager per participant, a participant whose `prepare()` conflicts rolls every participant back (@rules/scalardb-cross-service-transactions.md) |
 | **Saga compensation** (when the design uses it) | A later step's failure compensates the earlier ones in reverse, and a compensation redelivered twice is idempotent (@rules/scalardb-saga-patterns.md). This covers the participant side only: the saga definition file, the service files and the saga server's deployment are not generated — list them as not generated in the run summary |
 | **Indeterminate commit** | `UnknownTransactionStatusException` is neither rolled back nor retried; the recorded outcome matches the §3.1 contract (@rules/api-error-standard.md) |
 
@@ -181,7 +181,7 @@ shape (`ScalarDbTestBackend`, `OccConflictIT`, `MicroserviceTransactionIT`, `Sag
 task filtering `*IT` with `failOnNoMatchingTests = true`, so a filter matching nothing is a red
 build rather than a green one. The SQLite backend proves transaction semantics, not the production
 backend's performance or its storage-specific limits — say so in the run summary, and keep the
-production backend's own suite (when the project has one) as the CI integration job. The Microservice Transaction API's semantics can be proven in-process on both of its backings the way `samples/scalardb-transaction-tests` `MicroserviceTransactionIT` does (one single-phase manager for the shared-cluster shape; one coordinator with two participants for the separated-cluster shape, wired by hand because Core's `TransactionFactory` does not hand the manager out); what no in-process suite proves is the ScalarDB **Cluster** transport — the Transaction Coordinator node and its gRPC path (@rules/scalardb-2pc-patterns.md) — and the summary names that as unproven rather than covered.
+production backend's own suite (when the project has one) as the CI integration job. The Microservice Transaction API's semantics can be proven in-process on both of its backings the way `samples/scalardb-transaction-tests` `MicroserviceTransactionIT` does (one single-phase manager for the shared-cluster shape; one coordinator with two participants for the separated-cluster shape, wired by hand because Core's `TransactionFactory` does not hand the manager out); what no in-process suite proves is the ScalarDB **Cluster** transport — the Transaction Coordinator node and its gRPC path (@rules/scalardb-cross-service-transactions.md) — and the summary names that as unproven rather than covered.
 
 ## Output
 

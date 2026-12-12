@@ -94,7 +94,7 @@ Source: `products/scalardb/3.19/releases/release-notes.md` (v3.19.0, released 20
 
 | Capability | Edition | Why it changes a design |
 |------------|---------|-------------------------|
-| **Microservice Transaction API** (`GlobalTransactionManager` / `GlobalTransaction` / `BranchTransaction`; the release notes call it the Global Transaction API) on the Cluster client SDK | Enterprise Standard / Premium | A single transaction spanning multiple processes — microservice transactions — written against the **one-phase** interface. The Transaction Coordinator drives 2PC underneath. The same application code also runs for single-Cluster transactions; only configuration selects which. See @rules/scalardb-2pc-patterns.md |
+| **Microservice Transaction API** (`GlobalTransactionManager` / `GlobalTransaction` / `BranchTransaction`; the release notes call it the Global Transaction API) on the Cluster client SDK | Enterprise Standard / Premium | A single transaction spanning multiple processes — microservice transactions — written against the **one-phase** interface. The Transaction Coordinator drives 2PC underneath. The same application code also runs for single-Cluster transactions; only configuration selects which. See @rules/scalardb-cross-service-transactions.md |
 | **Transaction Coordinator node** for the separated-cluster deployment pattern | Enterprise Standard / Premium | Removes the need for applications to orchestrate `prepare`/`validate`/`commit` themselves in a separated-cluster topology |
 | **Two-phase commit interface deprecated** (removed in 3.20, row below) | all | The docs site states the 2PC interface is deprecated as of 3.19 and will be removed; the SQL `TWO_PHASE_COMMIT_TRANSACTION` mode likewise. New designs use the row above |
 | Consensus Commit recovery: `write_set_logging`, `finishTransaction()`, `recoverRecord()` | Community and above | Operational recovery surface; **not** an application API. See @rules/scalardb-exception-handling.md |
@@ -126,25 +126,17 @@ PostgreSQL wire protocol and its keys appear **only there** in the bundle — `f
 | TEXT comparisons in Unicode code-point order; SQL Server string parameters sent as VARCHAR; table import rejects collation-mismatched text types | all | Ordering-sensitive designs on SQL Server / Oracle / Db2 backends must re-check collation |
 | SQL Server 2025 supported, 2017 dropped; SQL Server JDBC 13.6.0 (pre-1582 TIMESTAMPTZ values may need migration); Cosmos DB new containers use partition key definition V2; Schema Loader / Data Loader images on Java 21; emSign root CAs removed (CVE-2026-91403 / -114820), grpc_health_probe CVE fixes | all / Enterprise | Platform compatibility and the security argument for upgrading |
 
-## Version Support (as of 2026-10-31)
+## Version Support
 
-Source: `products/scalardb/index.md` and `releases/release-support-policy.md` (bundle v1.3.0).
+Which lines are `supported`, `unmaintained` or `archived`, and when maintenance ends, is read from the
+bundle at the time of the decision — `products/scalardb/index.md` and
+`releases/release-support-policy.md` — never from a rule, because the dates pass and the bundle is
+refreshed (@rules/okf-knowledge-bundle.md §2).
 
-| Line | Newest patch | Maintenance | Maintenance support ends |
-|------|--------------|-------------|--------------------------|
-| 3.20 (latest) | 3.20.0 (2026-10-30) | supported | TBD |
-| 3.19 | 3.19.1 | supported | TBD |
-| 3.18 | 3.18.1 | supported | 2027-08-02 |
-| 3.17 | 3.17.4 | supported | 2027-05-01 |
-| 3.16 | 3.16.6 | supported — **ends 2026-11-26** | 2026-11-26 |
-| 3.15 | 3.15.9 | **unmaintained** | ended 2026-06-23 |
-| 3.14 | 3.14.6 | **unmaintained** | ended 2026-02-20 |
-
-Greenfield projects target **3.20**; a project pinned to 3.19 is current and need not move. A
-project on 3.16 has weeks of support left — raise it; a project on 3.15 or 3.14 is past maintenance
-support — report that as a finding and propose the nearest supported line, per
-@rules/dependency-versions.md. Re-read `products/scalardb/index.md` rather than trusting this table
-after a bundle update.
+Greenfield projects target the latest supported line. A project on an older supported line is current
+and need not move; when its maintenance end is within a few months, raise it. A project on an
+`unmaintained` or `archived` line is past maintenance support — report that as a finding and propose
+the nearest supported line, per @rules/dependency-versions.md.
 
 ## Deployment Modes
 

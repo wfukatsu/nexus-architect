@@ -155,7 +155,7 @@ graph TB
 - 在庫引き当て成功 → 決済失敗 → 在庫が戻らない
 - 決済成功 → Order 保存失敗 → 請求だけが発生する
 
-ScalarDB Cluster の Microservice Transaction API がこれらを 1 つのトランザクションとして原子的に解決します（分離クラスタでは Transaction Coordinator が内部で 2PC を実行します）。アプリケーション主導の 2PC インターフェースは 3.19 で非推奨、3.20 の Core からは削除されているため、設計の期待値はこちらです（`rules/scalardb-2pc-patterns.md`）。
+ScalarDB Cluster の Microservice Transaction API がこれらを 1 つのトランザクションとして原子的に解決します（分離クラスタでは Transaction Coordinator が内部で 2PC を実行します）。アプリケーション主導の 2PC インターフェースは 3.19 で非推奨、3.20 の Core からは削除されているため、設計の期待値はこちらです（`rules/scalardb-cross-service-transactions.md`）。
 
 ---
 

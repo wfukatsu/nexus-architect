@@ -24,7 +24,7 @@ ScalarDB requires explicit transaction management:
 
 ```java
 Connection conn = DriverManager.getConnection("jdbc:scalardb:config.properties");
-conn.setAutoCommit(false); // CRITICAL
+conn.setAutoCommit(false); // required: without it every statement commits on its own
 ```
 
 ## Always Commit Even for Read-Only
@@ -215,7 +215,7 @@ The SQL two-phase commit mode (`TWO_PHASE_COMMIT_TRANSACTION`) was deprecated in
 **removed in 3.20**, with the `PREPARE`, `VALIDATE`, `JOIN`, `SUSPEND` and `RESUME` statements (3.20 release
 notes). A SQL transaction that spans
 processes on 3.20+ uses the `GLOBAL_TRANSACTION` session mode (`BEGIN BRANCH` / `END BRANCH`) with
-the Transaction Coordinator — see @rules/scalardb-2pc-patterns.md. For existing code on ≤ 3.19, the removed
+the Transaction Coordinator — see @rules/scalardb-cross-service-transactions.md. For existing code on ≤ 3.19, the removed
 mode used SQL transaction control statements:
 
 ```java

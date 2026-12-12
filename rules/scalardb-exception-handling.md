@@ -24,7 +24,7 @@ catch (CrudException e) { ... }           // parent second
 
 // WRONG — CrudConflictException is unreachable:
 catch (CrudException e) { ... }
-catch (CrudConflictException e) { ... }   // NEVER REACHED
+catch (CrudConflictException e) { ... }   // never reached
 ```
 
 This applies to every pair: `CrudConflictException` / `CrudException`, `CommitConflictException` /

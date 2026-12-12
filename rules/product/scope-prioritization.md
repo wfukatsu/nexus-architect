@@ -28,8 +28,8 @@ RICE = (Reach × Impact × Confidence) ÷ Effort
 
 ## Kano (when classifying emotional value)
 
-Must-be (table stakes) / Performance (linear) / Attractive (delighters) / Indifferent / Reverse.
-Prioritize Attractive > Performance > Must-be threshold. Delighters decay into Must-bes over time.
+The five categories and how they are read are in @rules/product/positioning-kano-hook.md. For scope:
+meet the Must-be threshold first, then prioritize Attractive over Performance.
 
 ## Constraints intake
 

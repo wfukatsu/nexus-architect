@@ -26,7 +26,7 @@ input_files:
 
 | 決定 | 内容 |
 |------|------|
-| クラスタ構成 | Ordering / Inventory / Payment / Catalog / Identity は **1 つの ScalarDB Cluster を共有**（shared-cluster pattern、@rules/scalardb-2pc-patterns.md 選択肢 1）。名前空間はコンテキストごとに分ける |
+| クラスタ構成 | Ordering / Inventory / Payment / Catalog / Identity は **1 つの ScalarDB Cluster を共有**（shared-cluster pattern、@rules/scalardb-cross-service-transactions.md 選択肢 1）。名前空間はコンテキストごとに分ける |
 | 集約内トランザクション | **one-phase commit**。すべての `consistency: local` コマンド |
 | 注文確定フロー | **Saga**（ADR-003）。`OrderPlaced` → (`StockReserved`, `PaymentCaptured` / `PaymentDeclined`) → `OrderConfirmed` / `OrderCancelled`。各ステップは 1 集約への 1 ローカルトランザクション |
 | Saga の実行方式 | アプリケーション実装のコレオグラフィ（outbox + 冪等 consumer + reaper）。ScalarDB Saga サーバは 3.19.0-alpha.1 のため不採用 — GA 後に載せ替え可能な同型設計にしておく（ADR-003） |

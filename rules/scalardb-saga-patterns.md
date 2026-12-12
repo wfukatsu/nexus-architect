@@ -31,7 +31,7 @@ existing Community / Enterprise edition (Scalar's answer, recorded 2026-12-12; t
 Apache-2.0 licence). A design that needs supported operation records the Saga licence as a line of its
 own, and its price comes from the contract or the user — never write "no licence is involved".
 
-Choose against the strongly consistent options in @rules/scalardb-2pc-patterns.md:
+Choose against the strongly consistent options in @rules/scalardb-cross-service-transactions.md:
 
 | Requirement | Answer |
 |-------------|--------|
@@ -179,7 +179,7 @@ of `design-api` — which is where the rest of this document already binds.
   option** (the getting-started server sets it). It lets a transaction whose writes the storage can
   apply in one atomic operation — an event appended to its own saga's partition, for example — skip
   the separate coordinator write. It is ScalarDB's storage-level optimisation, **not** the one-phase
-  application interface of the Microservice Transaction API (@rules/scalardb-2pc-patterns.md); do
+  application interface of the Microservice Transaction API (@rules/scalardb-cross-service-transactions.md); do
   not conflate them in a design document.
 - On Cassandra the `saga` namespace defaults to `SimpleStrategy` with replication factor 1; set
   `scalar.db.saga.store.scalardb.creation_options.replication-factor` before the first start.

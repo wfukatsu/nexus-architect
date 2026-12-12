@@ -13,7 +13,7 @@ Multi-service transactions using ScalarDB Cluster with the SQL/JDBC interface.
 > mode (`BEGIN BRANCH` / `END BRANCH`, the Transaction Coordinator driving 2PC when
 > `scalar.db.sql.enabled=true`); ground its grammar on the bundle's 3.20 line (release notes and
 > `scalardb-sql/grammar.md`), which the 3.19 grammar predates. Generate from this template only for a release before 3.19 or as an
-> ADR-recorded deviation — see `rules/scalardb-2pc-patterns.md`.
+> ADR-recorded deviation — see `rules/scalardb-cross-service-transactions.md`.
 
 ## build.gradle
 
@@ -158,7 +158,7 @@ COMMIT;
 2. **Same connection routing**: All statements in a 2PC transaction must go to the same ScalarDB Cluster node
 3. **Session affinity**: Required when using L7 load balancers
 4. **Participant coordination**: Still requires RPC between services to coordinate the 2PC protocol
-5. **VALIDATE** is required under `SERIALIZABLE` on 3.19 (the `EXTRA_READ` strategy key no longer exists); call it unconditionally — `rules/scalardb-2pc-patterns.md` § Validate Is Version-Dependent
+5. **VALIDATE** is required under `SERIALIZABLE` on 3.19 (the `EXTRA_READ` strategy key no longer exists); call it unconditionally — `rules/scalardb-2pc-legacy.md` § Validate Is Version-Dependent
 6. **Error code 301 on commit** must NOT trigger rollback (see below)
 
 ## Handling SQLException error code 301 in 2PC
@@ -173,7 +173,7 @@ exception surfaces. Per `rules/scalardb-exception-handling.md`:
 The catch block above re-throws on 301 without rolling back. **Caller-side responsibilities:**
 
 - JDBC hides the underlying `txId`, so `getState(txId)` cannot be called from client
-  code to determine commit status (see `rules/scalardb-2pc-patterns.md`).
+  code to determine commit status (see `rules/scalardb-2pc-legacy.md`).
 - Implement **idempotency at the business layer** (unique order IDs, upsert semantics,
   reconciliation jobs) so that retries are safe.
 - Note: try-with-resources will call `conn.close()` after the throw. JDBC close-with-

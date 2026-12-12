@@ -331,7 +331,7 @@ The catch blocks above re-throw on 301 without rolling back. **Caller-side respo
 
 - The JDBC interface does not expose the underlying `txId`, so
   `DistributedTransactionManager.getState(txId)` cannot be used to verify status from
-  client code (a known JDBC limitation; see `rules/scalardb-2pc-patterns.md`).
+  client code (a known JDBC limitation; see `rules/scalardb-cross-service-transactions.md`).
 - The caller must implement **idempotency** (e.g., a unique business key on inserts,
   upsert semantics on updates) so that a retry after a possibly-committed transaction
   does not double-apply the effect.

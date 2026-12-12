@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 /**
  * What the ScalarDB <em>Core</em> library (Community edition) does and does not ship for cross-service
  * transactions at the pinned version. These are the facts behind the edition and version statements in
- * {@code rules/scalardb-2pc-patterns.md} and {@code rules/scalardb-edition-profiles.md}; when a bump
+ * {@code rules/scalardb-cross-service-transactions.md} and {@code rules/scalardb-edition-profiles.md}; when a bump
  * changes one of them, a test here fails and the rule is corrected instead of going stale.
  */
 class MicroserviceTransactionCoreProbeIT {

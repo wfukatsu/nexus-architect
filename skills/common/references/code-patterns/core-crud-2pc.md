@@ -18,7 +18,7 @@ For applications that need ACID transactions across multiple databases or micros
 > scoped to the smallest element, an in-code rationale and a migration note. Verify the exact
 > deprecation annotations against the resolved jar (`javap`) for the release you target. Option 1
 > (shared cluster) and option 2 (Microservice Transaction API, `cluster-crud-microservice-tx.md`)
-> come first — see `rules/scalardb-2pc-patterns.md`.
+> come first — see `rules/scalardb-cross-service-transactions.md`.
 
 ## build.gradle
 
@@ -340,6 +340,6 @@ networks:
 2. **All** participants must be prepared before committing
 3. If **any** prepare fails, **all** must rollback
 4. If **any** commit succeeds, the transaction is considered committed
-5. `validate()` requirements are version-dependent: on 3.19+ it is REQUIRED whenever isolation is `SERIALIZABLE` (the `serializable_strategy` key no longer exists); on older lines it was needed only for `SERIALIZABLE` + `EXTRA_READ`. When in doubt call it unconditionally — see rules/scalardb-2pc-patterns.md "Validate Is Version-Dependent"
+5. `validate()` requirements are version-dependent: on 3.19+ it is REQUIRED whenever isolation is `SERIALIZABLE` (the `serializable_strategy` key no longer exists); on older lines it was needed only for `SERIALIZABLE` + `EXTRA_READ`. When in doubt call it unconditionally — see rules/scalardb-2pc-legacy.md "Validate Is Version-Dependent"
 6. Use different transaction IDs on retry (never reuse)
 7. Group commit cannot be used with 2PC

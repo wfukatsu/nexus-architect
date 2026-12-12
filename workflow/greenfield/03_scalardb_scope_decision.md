@@ -112,7 +112,7 @@ Evaluate whether the scope of each inter-service ScalarDB transaction is within 
 based on the limitation guidelines from `07_transaction_model.md` (Section 9.4). The guidelines were
 written for the application-driven 2PC interface; they apply unchanged to a transaction on the
 Microservice Transaction API, whose Transaction Coordinator runs 2PC across separated clusters
-underneath (`rules/scalardb-2pc-patterns.md`). The 2PC interface itself is deprecated as of
+underneath (`rules/scalardb-cross-service-transactions.md`). The 2PC interface itself is deprecated as of
 ScalarDB 3.19 and removed in 3.20 — a design that still names it pins 3.19 or earlier and records the
 deviation in an ADR.
 

@@ -22,7 +22,8 @@ visually consistent (the same token CSS is injected into each HTML file — no s
 
 - **Build (greenfield)** — derive tokens from `positioning` (brand personality / Kano delighters),
   `personas` (accessibility needs: contrast, target size, motion sensitivity), and `vision` (tone).
-  Choose a base hue + scale, a type scale, a spacing scale (e.g. 4/8 px base), radius/elevation
+  Take the accent hue from a `POS-` decision — with no brand evidence it is asked, and unanswered
+  stays `TBD` (@rules/product/ui-restraint.md §3) — then build its scale, a type scale, a spacing scale (e.g. 4/8 px base), radius/elevation
   steps; generate semantic aliases (`color.bg`, `color.fg`, `color.primary`, `color.danger`, …).
 - **Incorporate (brownfield)** — `--import=<path>` reads an existing system and **normalizes it to
   the same token schema**: Tailwind config, W3C DTCG JSON, Figma Tokens export, or a CSS/SCSS
@@ -100,5 +101,5 @@ reference the `CMP-` they use.
 
 - W3C Design Tokens Community Group format (DTCG)
 - Style Dictionary — token transformation/export
-- Existing harness skills usable as generation engines: `example-skills:theme-factory`,
-  `example-skills:brand-guidelines`, `example-skills:frontend-design`, `design-html`
+- Harness skills usable as generation engines where the session has them: `anthropic-skills:theme-factory`,
+  `anthropic-skills:brand-guidelines`

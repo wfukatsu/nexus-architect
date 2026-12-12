@@ -32,7 +32,7 @@ Ask: "Which interface combination?" (or determine from context)
 
 Combinations 2, 4 and 6 exist only for a project pinned to ScalarDB 3.19 or earlier: the 3.20
 release notes remove the two-phase commit API from Core, Cluster and SQL. For a new project use 1
-(multi-storage, `multi-storage-transactions.md`), 3 or 5 (`rules/scalardb-2pc-patterns.md`).
+(multi-storage, `multi-storage-transactions.md`), 3 or 5 (`rules/scalardb-cross-service-transactions.md`).
 
 ### Step 2: Database Backend
 Ask: "Which database?" (for Core mode)
@@ -80,7 +80,7 @@ Read the appropriate code pattern file from `${CLAUDE_PLUGIN_ROOT}/skills/common
 - `core-crud-2pc.md` (ScalarDB ≤ 3.19 only)
 - `cluster-crud-1pc.md` (multi-service on combination 3: `cluster-crud-microservice-tx.md`)
 - `cluster-crud-2pc.md` (ScalarDB ≤ 3.19 only)
-- `cluster-jdbc-1pc.md` (multi-service on combination 5 has no pattern file: follow `rules/scalardb-2pc-patterns.md` § JDBC/SQL Two-Phase Commit for the `GLOBAL_TRANSACTION` mode — the 3.20 `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` yet, so take the statements from the 3.20 release notes)
+- `cluster-jdbc-1pc.md` (multi-service on combination 5 has no pattern file: follow `rules/scalardb-cross-service-transactions.md` § JDBC/SQL Two-Phase Commit for the `GLOBAL_TRANSACTION` mode — the 3.20 `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` yet, so take the statements from the 3.20 release notes)
 - `cluster-jdbc-2pc.md` (ScalarDB ≤ 3.19 only)
 
 These contain complete working examples to use as templates.

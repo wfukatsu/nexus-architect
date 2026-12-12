@@ -62,7 +62,7 @@ into one gate result (§4).
 | Verdict | Condition |
 |---------|-----------|
 | **PASS** | Every stage is `PASS` or `not-applicable`, and no stage is a gap (§ Verdict roll-up) |
-| **CONDITIONAL** | No FAIL, and at least one gap: a stage `not-configured` or `skipped-by-user`, or a `major` finding. Each gap carries a recorded owner and decision. A gap **without** a recorded decision yet is reported as CONDITIONAL *pending* with the decision named as the condition — it is not PASS and it is not silently accepted |
+| **CONDITIONAL** | No FAIL, and at least one gap: a stage `not-configured` or `skipped-by-user`, or a `major` finding without a recorded decision. Each gap carries a recorded owner and decision. A gap **without** a recorded decision yet is reported as CONDITIONAL *pending* with the decision named as the condition — it is not PASS and it is not silently accepted |
 | **FAIL** | Any of stages 1–4 failed, or any `critical` finding in stages 5–8, or a stage with no status or with a `skipped-by-user` that names no waiver |
 
 ### Verdict roll-up

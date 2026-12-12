@@ -55,12 +55,13 @@ The standing checklist (assess all five every run):
 ### ScalarDB (universal transaction manager)
 - **What**: a universal transaction manager giving **ACID transactions across multiple/heterogeneous
   databases and across microservices** (incl. two-phase commit), abstracting polyglot backends under
-  one transactional API. Editions: Community (Core library) / Enterprise Standard / Enterprise
-  Premium (Cluster) — the SQL/JDBC interface is Premium, not Standard. Since 3.19 the cross-service
+  one transactional API. Editions: Community (Core library) / Enterprise Standard
+  (Cluster) / Enterprise Premium (Cluster plus SQL and the other Premium surfaces) — the SQL/JDBC
+  interface is Premium, not Standard. Since 3.19 the cross-service
   interface is one-phase (Microservice Transaction API; the Transaction Coordinator runs 2PC
   underneath on separated clusters) and the application-driven 2PC interface is deprecated (3.19)
   and removed in 3.20. Since
-  3.20, Cluster also speaks the **PostgreSQL wire protocol** (psql / PostgreSQL drivers / BI, Enterprise),
+  3.20, Cluster also speaks the **PostgreSQL wire protocol** (psql / PostgreSQL drivers / BI, Enterprise Premium),
   and the Apache-2.0 **Native JDBC** driver lets a legacy SQL application keep its native SQL on
   tables ScalarDB manages.
 - **Adopt-when signals**: a **microservice constraint** (`CON-` microservices) with invariants that

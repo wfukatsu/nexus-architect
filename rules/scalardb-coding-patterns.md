@@ -10,7 +10,13 @@ This file is a consolidated index for ScalarDB coding patterns. Each topic is co
 | CRUD API operations (Get, Scan, Insert, Upsert, Update, Delete) | @rules/scalardb-crud-patterns.md | Writing CRUD operations |
 | JDBC/SQL operations (SELECT, INSERT, JOIN, aggregates) | @rules/scalardb-jdbc-patterns.md | Writing SQL-based operations |
 | Exception handling and retry logic | @rules/scalardb-exception-handling.md | Catching and handling exceptions |
-| Two-phase commit protocol | @rules/scalardb-2pc-patterns.md | Implementing 2PC across services |
+| A transaction that spans services (shared cluster, Microservice Transaction API, Saga) | @rules/scalardb-cross-service-transactions.md | Choosing or writing a cross-service transaction |
+| Application-driven two-phase commit (ScalarDB ≤ 3.19 only, removed in 3.20) | @rules/scalardb-2pc-legacy.md | Reading or maintaining such code on a release up to 3.19 |
+| ScalarDB Saga (sagas and TCC with compensations) | @rules/scalardb-saga-patterns.md | A cross-service flow that cannot be one ACID transaction |
+| Native SQL beside ScalarDB on the same tables | @rules/scalardb-native-jdbc-patterns.md | A SQL application keeping its native SQL |
+| PostgreSQL wire protocol (psql, PostgreSQL drivers, Spring Data / MyBatis inside one service) | @rules/scalardb-postgres-frontend-patterns.md | Service-local SQL or BI over ScalarDB data |
+| Edition, deployment mode and version line | @rules/scalardb-edition-profiles.md | Selecting or checking the edition |
+| Spring Boot wiring | @rules/spring-boot-integration.md | Wiring ScalarDB into a Spring Boot service |
 | Java best practices (transaction lifecycle, threading, logging) | @rules/scalardb-java-best-practices.md | Writing Java application code |
 | Schema design (partition keys, clustering keys, indexes) | @rules/scalardb-schema-design.md | Designing table schemas |
 | Configuration validation (storage, cluster, contact points) | @rules/scalardb-config-validation.md | Writing configuration files |
@@ -28,7 +34,7 @@ try {
     tx.rollback();
     // retry
 } catch (UnknownTransactionStatusException e) {
-    // DO NOT rollback — status unknown
+    // do not roll back — the status is unknown
 } catch (TransactionException e) {
     tx.rollback();
 }
@@ -43,7 +49,7 @@ try {
     connection.commit();
 } catch (SQLException e) {
     if (e.getErrorCode() == 301) {
-        // UnknownTransactionStatusException — DO NOT rollback
+        // UnknownTransactionStatusException — do not roll back
     } else {
         connection.rollback();
     }

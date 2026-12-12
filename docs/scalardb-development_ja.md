@@ -77,7 +77,7 @@ ScalarDB スキーマの設計をステップバイステップで案内する�
 Microservice Transaction API と Transaction Coordinator ノードによる分離クラスタ（ScalarDB 3.19+、
 SQL は 3.20+）を使えば、サービス跨ぎのトランザクションも 1PC の組み合わせ（#3 / #5）で、同一のコードで
 記述できます。結果整合で足りる場合は、ScalarDB Saga（3.20 GA）がトランザクション自体を置き換えます。
-詳細は `rules/scalardb-2pc-patterns.md` および `rules/scalardb-saga-patterns.md` を参照。
+詳細は `rules/scalardb-cross-service-transactions.md` および `rules/scalardb-saga-patterns.md` を参照。
 
 6 つの組み合わせの外に、ScalarDB 管理データへ SQL で到達する **3 つのアクセスパス**があります（3.20）。
 Cluster ノードの PostgreSQL ワイヤプロトコル（および Apache-2.0 のスタンドアロン版
@@ -288,7 +288,7 @@ ScalarDB ドキュメントを検索し、コード例付きの回答を提供�
 | `scalardb-exception-handling` | キャッチ順序、リトライロジック、UnknownTransactionStatusException |
 | `scalardb-crud-patterns` | ビルダーパターン、非推奨の Put、キー構築、Result の処理 |
 | `scalardb-jdbc-patterns` | setAutoCommit、PreparedStatement、エラーコード 301、JOIN/集約構文 |
-| `scalardb-2pc-patterns` | サービス跨ぎ方式の選択（共有クラスタ / Microservice Transaction API / 3.20 で削除された 2PC / Saga）、ブランチプロトコルとその設定、従来のコーディネーター/パーティシパントプロトコル、リクエストルーティング、グループコミット |
+| `scalardb-cross-service-transactions` | サービス跨ぎ方式の選択（共有クラスタ / Microservice Transaction API / 3.20 で削除された 2PC / Saga）、ブランチプロトコルとその設定、従来のコーディネーター/パーティシパントプロトコル、リクエストルーティング、グループコミット |
 | `scalardb-saga-patterns` | ScalarDB Saga 3.20 GA: SAGA と TCC、冪等性、Saga 定義、ストア要件（Consensus Commit）、サーバー設定、エスカレーション対応 |
 | `scalardb-native-jdbc-patterns` | ScalarDB Native JDBC: ScalarDB と同じデータベースでテーブルを共有する既存 SQL アプリケーション — URL、プロパティ、分離レベルの一致、`40001`、拒否される文、セットアップと権限 |
 | `scalardb-postgres-frontend-patterns` | PostgreSQL ワイヤプロトコル（Cluster 3.20+）とスタンドアロンのフロントエンド: 配置形態、PostgreSQL と異なる点（制約は非強制、ロック無し、DDL は非トランザクショナル）、トランザクションの意味論 |

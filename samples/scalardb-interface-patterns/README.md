@@ -121,7 +121,7 @@ SCALARDB_VERSION=3.21.0 op run --env-file license.env -- ./run.sh   # try a vers
 3. A `FAILED` row means the behaviour changed, not that the sample broke. Read the failure, decide
    what the new behaviour is, then change the claim (the test and its `@DisplayName`) **and** the
    rule that cites it, in the same commit: `rules/scalardb-postgres-frontend-patterns.md` and
-   `rules/scalardb-2pc-patterns.md`.
+   `rules/scalardb-cross-service-transactions.md`.
 4. Once the claims are right for the new version, set `scalardbVersion` and commit the result files.
 
 A probe that starts to fail for a good reason is the point of the exercise. C2 is the one to watch:
@@ -166,7 +166,7 @@ runs Spring Boot 4.2.0, which brings Hibernate 7, and A1, A2, A5 and D5 pass on 
 - **Authentication and TLS.** Cluster authentication is off, so the frontend accepts any user.
 - **ScalarDB's Spring Data JDBC integration** (`scalardb-sql-spring-data`). The probes cover Spring
   Data on the PostgreSQL driver; the ScalarDB integration has no route into a global transaction
-  (`rules/scalardb-2pc-patterns.md`).
+  (`rules/scalardb-cross-service-transactions.md`).
 - **Performance.** Nothing here measures the cost of the frontend against the CRUD API.
 
 It is outside `tools/run-tests.sh` because it needs Docker, a license and network.
