@@ -283,12 +283,12 @@ mkdir -p <OUTPUT_DIR>
 
 ---
 
-### STEP 7: Subagent 0 — Connection Test via API (Bash)
+### STEP 7: Subagent 0 — Connection Test (Bash)
 
-Spawn a **Bash** subagent using the `Agent` tool to test the PostgreSQL database connection via the external API.
+Spawn a **Bash** subagent using the `Agent` tool to test the PostgreSQL database connection. The test is the extractor's own connection test, so it goes through the same guarded connection as the extraction (no production host without `POSTGRES_ALLOW_PRODUCTION=true`, verified TLS off loopback, a read-only session).
 
 1. Read the prompt template at: `${PLUGIN_ROOT}/skills/common/subagents/postgresql/0-test-connection.md`
-2. Substitute the runtime variables: replace `<POSTGRES_HOST>`, `<POSTGRES_PORT>`, `<POSTGRES_DATABASE>`, `<POSTGRES_USER>`, `<POSTGRES_PASSWORD_ENV>` with the variable NAME from Step 4 (never the value; the subagent reads the password from the environment at run time), and `<OUTPUT_DIR>` with the actual values from Steps 4-5
+2. Substitute the runtime variable `<PLUGIN_ROOT>`. The connection values are not substituted: the extractor reads them from `.claude/configuration/databases.env` (Step 5), and the password from the environment variable that file names
 3. Call the Agent tool with `subagent_type: "Bash"`, `model: "sonnet"`, `description: "Test PostgreSQL connection"`, and the substituted prompt
 
 **After the subagent completes:**
@@ -296,7 +296,7 @@ Spawn a **Bash** subagent using the `Agent` tool to test the PostgreSQL database
 - Extract `total_tokens` from the `<usage>` block in the Agent result (if present) → store as `S0_TOKENS`
 
 **Check the subagent result:**
-- If STATUS is **FAILURE** → Display the error to the user with resolution hints (check host/port/database name, verify credentials, check `pg_hba.conf` allows connections, ensure PostgreSQL server is running). **Stop here — do not proceed to Step 8, 9, or 10.**
+- If STATUS is **FAILURE** → Display the error to the user with resolution hints (`Refusing to connect` is a refusal made before any connection — a production host, or a remote host without `POSTGRES_SSL_ROOT_CERT` — and is not worked around with another client; otherwise check host/port/database name, verify credentials, check `pg_hba.conf` allows connections, ensure PostgreSQL server is running). **Stop here — do not proceed to Step 8, 9, or 10.**
 - If STATUS is **SUCCESS** → Note the database product and version, then proceed to Step 8.
 
 ---

@@ -245,7 +245,8 @@ The script produces `raw_schema_data.json` with this structure:
 
 - Python 3.12
 - `python-dotenv` package (`pip install -r requirements.txt`)
-- SQL*Plus client (Oracle Instant Client)
+- `oracledb` package (python-oracledb in thin mode; no Oracle client or SQL*Plus is needed)
+- A TCPS listener when the host is not local: a plaintext connection is made to loopback only
 - Network access to Oracle database
 
 ---

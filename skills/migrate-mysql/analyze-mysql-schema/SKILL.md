@@ -295,7 +295,8 @@ The generated `mysql_schema_report.md` includes:
 
 - Python 3.8+
 - `python-dotenv` package
-- `mysql-connector-python` package
+- `pymysql` package
+- The CA certificate of the server (`MYSQL_SSL_CA`) when the host is not local
 - Network access to MySQL database
 - User with SELECT privilege on information_schema
 

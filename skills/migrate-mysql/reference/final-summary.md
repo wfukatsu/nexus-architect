@@ -18,7 +18,7 @@ Display to the user:
 MySQL to ScalarDB Migration — Complete
 
 Phase 0: Connection Test
-  - Connection method: Python mysql-connector-python (direct database connection)
+  - Connection method: PyMySQL through the shared read-only adapter
   - <Subagent 0 SUMMARY line (database product and version)>
 
 Phase 1: Schema Extraction

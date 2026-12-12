@@ -254,7 +254,7 @@ POSTGRES_PASSWORD_ENV=POSTGRES_PASSWORD
 POSTGRES_SCHEMA=public
 ```
 
-The extractors connect read-only, and check the host before connecting:
+The extractors connect through the same adapter layer as `/architect:investigate-db-live` (`skills/common/database-investigation/scripts/core/extraction.py`): a Python driver, never a client program, so no password is on a command line or in a script file. They connect read-only, and check the host before connecting:
 
 | Setting | Effect |
 |---|---|
@@ -262,19 +262,19 @@ The extractors connect read-only, and check the host before connecting:
 | `NEXUS_PRODUCTION_HOSTS` | Environment variable, comma-separated host patterns (`db-main-*.example.internal,10.20.*`) the team treats as production |
 | `ORACLE_ALLOW_PRODUCTION`, `MYSQL_ALLOW_PRODUCTION`, `POSTGRES_ALLOW_PRODUCTION` | `true` lets an extractor connect to a host recognised as production — one listed above, or with a `prod` / `production` / `prd` name segment. Without it the extractor refuses |
 
-Oracle goes through SQL*Plus: the session is read-only, but `host:port/service` is not encrypted — use a TCPS alias through `TNS_ADMIN` for a remote host.
+Oracle uses python-oracledb in thin mode, in a read-only transaction. A host other than loopback is reached over TCPS with the server's name verified; set `ORACLE_WALLET_LOCATION` (and `ORACLE_WALLET_PASSWORD_ENV`, the name of the variable holding the wallet password) when the server's certificate is not in the system trust store. A listener that offers only plain TCP, or only Oracle native network encryption, cannot be reached from another machine: there is no setting that turns the encryption off.
 
 ## Prerequisites
 
 | Database | Required Tools |
 |----------|---------------|
-| Oracle | Python 3.9+, SQL*Plus, `python-dotenv` |
-| MySQL | Python 3.9+, `mysql-connector-python`, `python-dotenv` |
-| PostgreSQL | Python 3.9+, `psycopg2`, `python-dotenv` |
+| Oracle | Python 3.9+, `oracledb`, `python-dotenv` (no SQL*Plus or Oracle client) |
+| MySQL | Python 3.9+, `pymysql`, `cryptography`, `python-dotenv` |
+| PostgreSQL | Python 3.9+, `psycopg`, `python-dotenv` (no `psql`) |
 
 Install Python dependencies:
 ```bash
-pip install python-dotenv mysql-connector-python psycopg2-binary
+pip install python-dotenv pymysql cryptography 'psycopg[binary]' oracledb
 ```
 
 ## Internal Architecture

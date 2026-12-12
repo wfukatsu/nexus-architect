@@ -433,7 +433,7 @@ tools/docs-site.sh            # 同期 + dev サーバー起動。reports/ の�
 /architect:migrate-postgresql
 ```
 
-前提条件：Python 3.9以上、データベースクライアントツール、`pip install python-dotenv mysql-connector-python psycopg2-binary`
+前提条件：Python 3.9以上と `pip install python-dotenv pymysql cryptography 'psycopg[binary]' oracledb`（データベースのクライアントプログラムは不要です）
 
 詳細は [データベース移行ガイド](database-migration.md) を参照してください。
 

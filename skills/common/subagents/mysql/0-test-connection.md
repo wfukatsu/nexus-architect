@@ -1,55 +1,28 @@
 # Subagent Prompt: MySQL Connection Test
 
 **Type:** Bash
-**Description:** Tests MySQL database connectivity directly using Python and mysql-connector-python, returning the database product name and version.
+**Description:** Tests MySQL connectivity by running the schema extractor's own connection test, so the test goes through the same guarded connection as the extraction: no production host without an explicit allowance, verified TLS off loopback, a read-only session. Returns the database product and version.
 
 ## Prompt
 
-Test the MySQL database connection by running a Python connectivity check. Execute this exact command:
+Test the MySQL database connection. Execute this exact command:
 
 ```bash
 START_SECS=$(date +%s)
 
-python3 - <<'PYEOF'
-import os
-import sys
-# The password is read from the environment variable named in the config, at run time.
-# The name is "" when the configuration says there is no password.
-PW_VAR = "<MYSQL_PASSWORD_ENV>"
-if PW_VAR and PW_VAR not in os.environ:
-    print(f"FAILURE|environment variable {PW_VAR} (named by MYSQL_PASSWORD_ENV) is not set")
-    sys.exit(1)
-try:
-    import mysql.connector
-    conn = mysql.connector.connect(
-        host="<MYSQL_HOST>",
-        port=<MYSQL_PORT>,
-        database="<MYSQL_DATABASE>",
-        user="<MYSQL_USER>",
-        password=os.environ[PW_VAR] if PW_VAR else "",
-        connection_timeout=10
-    )
-    cursor = conn.cursor()
-    cursor.execute("SELECT VERSION()")
-    version = cursor.fetchone()[0]
-    cursor.execute("SELECT DATABASE()")
-    db = cursor.fetchone()[0]
-    conn.close()
-    print(f"SUCCESS|MySQL|{version}")
-except ImportError:
-    print("FAILURE|mysql-connector-python not installed. Run: pip3 install mysql-connector-python")
-    sys.exit(1)
-except mysql.connector.Error as e:
-    print(f"FAILURE|{e}")
-    sys.exit(1)
-PYEOF
+python "<PLUGIN_ROOT>/skills/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py" --test --config .claude/configuration/databases.env
 
 END_SECS=$(date +%s)
 DURATION_SECONDS=$((END_SECS - START_SECS))
 echo "DURATION_SECONDS: $DURATION_SECONDS"
 ```
 
-Parse the output line starting with `SUCCESS|` or `FAILURE|`.
+The password is not part of the command: the extractor reads it from the environment variable that `MYSQL_PASSWORD_ENV` names in the configuration file.
+
+Parse the output line starting with `SUCCESS|` or `FAILURE|`:
+
+- `SUCCESS|MySQL|<version>` — the connection works.
+- `FAILURE|<message>` — the message says why. `Refusing to connect: …` is a refusal made before any connection: the host is recognised as production, or it is remote and `MYSQL_SSL_CA` is not set. Report it as it is; do not retry with another client or another command.
 
 Report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
@@ -62,8 +35,4 @@ Report back in exactly this format:
 
 | Variable | Source | Description |
 |----------|--------|-------------|
-| `<MYSQL_HOST>` | `MYSQL_HOST` from config | Database host |
-| `<MYSQL_PORT>` | `MYSQL_PORT` from config | Database port |
-| `<MYSQL_DATABASE>` | `MYSQL_DATABASE` from config | Database name |
-| `<MYSQL_USER>` | `MYSQL_USER` from config | Database username |
-| `<MYSQL_PASSWORD_ENV>` | `MYSQL_PASSWORD_ENV` from config | Name of the environment variable that holds the password (never the password itself; empty = no password) |
+| `<PLUGIN_ROOT>` | Plugin installation directory | Absolute path to the plugin root |

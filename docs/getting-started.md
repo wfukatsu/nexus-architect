@@ -441,7 +441,7 @@ See [ScalarDB Development Guide](scalardb-development.md) for details.
 /architect:migrate-postgresql
 ```
 
-Prerequisites: Python 3.9+, database client tools, `pip install python-dotenv mysql-connector-python psycopg2-binary`
+Prerequisites: Python 3.9+ and `pip install python-dotenv pymysql cryptography 'psycopg[binary]' oracledb` (no database client program is needed)
 
 See [Database Migration Guide](database-migration.md) for details.
 

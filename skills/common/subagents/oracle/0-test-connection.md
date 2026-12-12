@@ -1,104 +1,41 @@
-# Subagent Prompt: Oracle Connection Test via SQL*Plus
+# Subagent Prompt: Oracle Connection Test
 
 **Type:** Bash
-**Description:** Tests Oracle database connectivity directly using SQL*Plus. Returns the database version on success, or a clear error message on failure.
+**Description:** Tests Oracle connectivity by running the schema extractor's own connection test, so the test goes through the same guarded connection as the extraction: no production host without an explicit allowance, TCPS off loopback, a read-only session. Returns the database product and version.
 
 ## Prompt
 
-Test the Oracle database connection using SQL*Plus. Execute these steps in order:
+Test the Oracle database connection. Execute this exact command:
 
 ```bash
 START_SECS=$(date +%s)
 
-# Step 1: Determine SQL*Plus binary
-SQLPLUS_BIN="<ORACLE_SQLPLUS_PATH>"
-if [ -z "$SQLPLUS_BIN" ]; then
-  SQLPLUS_BIN=$(which sqlplus 2>/dev/null)
-fi
-
-# Step 2: Verify SQL*Plus is available
-if [ -z "$SQLPLUS_BIN" ] || [ ! -f "$SQLPLUS_BIN" ]; then
-  echo '{"success": false, "message": "SQL*Plus not found. Please install SQL*Plus or set ORACLE_SQLPLUS_PATH in .claude/configuration/databases.env"}' > "<OUTPUT_DIR>/connection_test_response.json"
-  END_SECS=$(date +%s)
-  echo "DURATION_SECONDS: $((END_SECS - START_SECS))"
-  echo "SQLPLUS_NOT_FOUND"
-  exit 0
-fi
-
-# Step 3: Read the password from the environment variable named in the config (never written here)
-PW_VAR="<ORACLE_PASSWORD_ENV>"
-if [ -n "$PW_VAR" ] && ! printenv "$PW_VAR" >/dev/null 2>&1; then
-  echo "PASSWORD_ENV_NOT_SET"
-  END_SECS=$(date +%s)
-  echo "DURATION_SECONDS: $((END_SECS - START_SECS))"
-  exit 0
-fi
-ORA_PW=""
-if [ -n "$PW_VAR" ]; then
-  ORA_PW=$(printenv "$PW_VAR")
-fi
-
-# Step 4: Run connection test — connect and fetch Oracle version banner
-SQLPLUS_OUTPUT=$("$SQLPLUS_BIN" -S /nolog 2>&1 <<EOF
-CONNECT <ORACLE_USER>/$ORA_PW@<ORACLE_HOST>:<ORACLE_PORT>/<ORACLE_SERVICE>
-SET PAGESIZE 0 FEEDBACK OFF VERIFY OFF HEADING OFF ECHO OFF TRIMOUT ON
-SELECT banner FROM v\$version WHERE ROWNUM = 1;
-EXIT;
-EOF
-)
+python "<PLUGIN_ROOT>/skills/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py" --test --config .claude/configuration/databases.env
 
 END_SECS=$(date +%s)
-echo "DURATION_SECONDS: $((END_SECS - START_SECS))"
-echo "$SQLPLUS_OUTPUT"
+DURATION_SECONDS=$((END_SECS - START_SECS))
+echo "DURATION_SECONDS: $DURATION_SECONDS"
 ```
 
-After the commands complete, inspect the output and determine the result:
+The password is not part of the command: the extractor reads it from the environment variable that `ORACLE_PASSWORD_ENV` names in the configuration file.
 
-**SUCCESS** — output contains an Oracle version banner (e.g. `Oracle Database 19c ...`):
-- Write result to `<OUTPUT_DIR>/connection_test_response.json`:
-  ```json
-  {"success": true, "databaseVersion": "<the full banner line>"}
-  ```
+Parse the output line starting with `SUCCESS|` or `FAILURE|`:
 
-**FAILURE: SQL*Plus not found** — output contains `SQLPLUS_NOT_FOUND`:
-- Write result to `<OUTPUT_DIR>/connection_test_response.json`:
-  ```json
-  {"success": false, "message": "SQL*Plus not found. Please install SQL*Plus or set ORACLE_SQLPLUS_PATH in .claude/configuration/databases.env"}
-  ```
+- `SUCCESS|Oracle|<version>` — the connection works.
+- `FAILURE|<message>` — the message says why. `Refusing to connect: …` is a refusal made before any connection: the host is recognised as production, or it is remote and the server does not accept TCPS. Report it as it is; do not retry with another client or another command.
 
-**FAILURE: password variable not set** — output contains `PASSWORD_ENV_NOT_SET`:
-- Write result to `<OUTPUT_DIR>/connection_test_response.json`:
-  ```json
-  {"success": false, "message": "environment variable <ORACLE_PASSWORD_ENV> (named by ORACLE_PASSWORD_ENV) is not set; export it in the shell that starts Claude Code, then restart"}
-  ```
-
-**FAILURE: ORA- error** — output contains an `ORA-` error code:
-- Write result to `<OUTPUT_DIR>/connection_test_response.json`:
-  ```json
-  {"success": false, "message": "<the full ORA- error line>"}
-  ```
-
-**FAILURE: other** — any other unexpected output:
-- Write result to `<OUTPUT_DIR>/connection_test_response.json`:
-  ```json
-  {"success": false, "message": "<the raw output>"}
-  ```
+Then write the result to `<OUTPUT_DIR>/connection_test_response.json`: `{"success": true, "databaseVersion": "<version>"}` on success, `{"success": false, "message": "<message>"}` on failure.
 
 Report back in exactly this format:
 - STATUS: SUCCESS or FAILURE
-- If SUCCESS: include the Oracle version banner line
-- If FAILURE: include the exact error message (ORA- code, or SQL*Plus not found message)
-- DURATION_SECONDS: <elapsed seconds>
-- SUMMARY: 1-line summary (e.g. "Connection verified: Oracle Database 19c Enterprise Edition" or "Connection failed: ORA-12541: no listener")
+- If SUCCESS: include `databaseProduct` (Oracle) and `databaseVersion` from the response
+- If FAILURE: include the error message
+- DURATION_SECONDS: <elapsed seconds from START_SECS to END_SECS>
+- SUMMARY: 1-line summary (e.g. "Connection verified: Oracle Database 19c Enterprise Edition")
 
 ## Runtime Variables
 
 | Variable | Source | Description |
 |----------|--------|-------------|
-| `<ORACLE_HOST>` | `ORACLE_HOST` from config | Database host |
-| `<ORACLE_PORT>` | `ORACLE_PORT` from config | Listener port |
-| `<ORACLE_SERVICE>` | `ORACLE_SERVICE` from config | Service name or SID |
-| `<ORACLE_USER>` | `ORACLE_USER` from config | Database username |
-| `<ORACLE_PASSWORD_ENV>` | `ORACLE_PASSWORD_ENV` from config | Name of the environment variable that holds the password (never the password itself; empty = no password) |
-| `<ORACLE_SQLPLUS_PATH>` | `ORACLE_SQLPLUS_PATH` from config | Absolute path to sqlplus binary (empty = use PATH) |
+| `<PLUGIN_ROOT>` | Plugin installation directory | Absolute path to the plugin root |
 | `<OUTPUT_DIR>` | `OUTPUT_DIR` from config | Absolute path to output directory |

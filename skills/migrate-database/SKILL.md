@@ -83,7 +83,7 @@ The delegated command handles the entire workflow autonomously:
 
 | Step | Subagent | Type | What It Does |
 |------|----------|------|--------------|
-| 7 | Connection Tester | Bash | Verifies DB is reachable via SQL*Plus |
+| 7 | Connection Tester | Bash | Verifies DB is reachable through the extractor's guarded connection |
 | 8 | Schema Extractor | Bash | Runs `oracle_db_extractor.py` |
 | 9 | Report Generator | general-purpose | Reads JSON + template, writes schema report |
 | 10 | Migration Analyst + AQ Migrator + SP/Trigger Migrator | general-purpose ×3 | Parallel: migration docs + AQ Java code + SP/trigger Java code |
@@ -93,7 +93,7 @@ The delegated command handles the entire workflow autonomously:
 
 | Step | Subagent | Type | What It Does |
 |------|----------|------|--------------|
-| 7 | Connection Tester | Bash | Verifies DB is reachable via Python connector |
+| 7 | Connection Tester | Bash | Verifies DB is reachable through the extractor's guarded connection |
 | 8 | Schema Extractor | Bash | Runs `*_db_extractor.py` |
 | 9 | Report Generator | general-purpose | Reads JSON + template, writes schema report |
 | 10 | Migration Analyst + SP Migrator | general-purpose x2 | Parallel: migration docs + Java code |
