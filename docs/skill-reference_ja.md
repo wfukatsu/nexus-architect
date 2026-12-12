@@ -61,7 +61,7 @@
 | `/architect:design-microservices` | opus | - | ターゲットアーキテクチャ |
 | `/architect:select-scalardb-edition` | sonnet | ScalarDB | エディション選択 |
 | `/architect:design-scalardb` | opus | ScalarDB | スキーマとトランザクション設計（Saga 参加者の適性評価を含む） |
-| `/architect:design-scalardb-analytics` | sonnet | Analytics Option | HTAP分析プラットフォーム設計 |
+| `/architect:design-scalardb-analytics` | sonnet | Analytics Option | ScalarDB Analytics（Apache Spark）による分析基盤の設計: 構成要素、データカタログ、分析側から読める範囲の制約 |
 | `/architect:design-data-layer` | opus | ScalarDB以外 | 汎用DB設計 |
 | `/architect:design-api` | opus | - | surface ごとに REST/GraphQL/hybrid/gRPC/AsyncAPI を選択し、共通の検証可能な契約を生成 |
 | `/architect:design-graphql` | opus | GraphQL/hybrid | Spring GraphQL SDL、field coordinate resolver 契約、認可、batch、query governance、transport 設計 |

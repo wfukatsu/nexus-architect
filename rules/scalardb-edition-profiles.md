@@ -29,6 +29,14 @@ The bundle uses five values; use these names in deliverables rather than "OSS".
 `Enterprise Option` and `Enterprise Premium Option` are **not** included in Premium — they are
 contracted separately. Treating Analytics or ABAC as "we already have Premium" is a licensing error.
 
+**ScalarDB Analytics on 3.20: the pages disagree, so confirm.** The concepts and `features.md` still mark
+Analytics `Enterprise Option`, and the server has a `licensing.license_key`; the 3.20.0 release notes say
+it is "available under either the Apache License 2.0 or a commercial license" and that the Spark catalog
+"no longer requires a usage metering service", while the metering pages remain. Which distribution a
+project may use, and whether usage is metered, is **unconfirmed** in the bundle — an Open Question for the
+contract owner, never an assumption in a design or a cost estimate. ScalarDB Analytics Labs
+(`products/scalardb-analytics-labs/`) is a separate Labs product and is not this option.
+
 ## Feature Availability (3.19)
 
 Source: `products/scalardb/3.19/features.md`.

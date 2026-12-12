@@ -61,7 +61,7 @@ For the inputs you should prepare before running each pipeline, see the
 | `/architect:design-microservices` | opus | - | Target architecture |
 | `/architect:select-scalardb-edition` | sonnet | ScalarDB | Edition selection |
 | `/architect:design-scalardb` | opus | ScalarDB | Schema and transaction design, incl. the saga participant readiness assessment |
-| `/architect:design-scalardb-analytics` | sonnet | Analytics Option | HTAP analytics platform design |
+| `/architect:design-scalardb-analytics` | sonnet | Analytics Option | Analytics platform design on ScalarDB Analytics with Apache Spark: components, data catalog, limits of what analytics can read |
 | `/architect:design-data-layer` | opus | Non-ScalarDB | Generic DB design |
 | `/architect:design-api` | opus | - | Select REST/GraphQL/hybrid/gRPC/AsyncAPI per surface and generate shared verifiable contracts |
 | `/architect:design-graphql` | opus | GraphQL/hybrid | Spring GraphQL SDL, field-coordinate resolver contracts, authorization, batching, query governance and transport design |
