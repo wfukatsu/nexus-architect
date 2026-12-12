@@ -109,6 +109,19 @@ branch that does not exist. Record `GATE_APPROVED` / `GATE_REJECTED` with `phase
 detail="integration branch"`. Then `git fetch origin <name>` so the Issue branches can be cut from
 `origin/<name>`. On `--dry-run`, report the branch that would be created and write nothing.
 
+**`REVIEW.md`.** On a GitHub project, before the first Issue, check that the review instructions
+match the design (the setting `options.claude_ship` does not matter — the hosted review reads
+the file whatever the toolkit does):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> review-md root=<repository_root> format=json
+```
+
+Act on the state as @skills/setup-ship/SKILL.md § Keeping `REVIEW.md` With the Design says,
+following that skill's Steps 1, 2 and 5 for the one file: `absent` is written, `stale` is
+offered as a diff (reported only, under `--auto`), `unrecorded` is left alone and said once.
+Never commit the file into an Issue branch; `--dry-run` reports the state and writes nothing.
+
 ### Step 1 — Scope
 Resolve the target Epic (`--epic`, else present the Epics and ask via AskUserQuestion). Enumerate its
 Issues in dependency order and form the working set — by default the not-done Issues

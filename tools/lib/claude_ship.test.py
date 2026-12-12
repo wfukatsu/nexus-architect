@@ -348,6 +348,56 @@ def main():
     check("no approvals policy is committed here (it would start billing)",
           own[-1]["status"] == "absent", own[-1])
 
+    print("\nREVIEW.md against the design it was derived from (#379)")
+    tmp = tempfile.mkdtemp(prefix="nx-reviewmd-")
+    try:
+        project = os.path.join(tmp, "repo", "service")       # a monorepo: project under the root
+        root = os.path.join(tmp, "repo")
+        api = os.path.join(project, "reports", "03_design", "api-specifications")
+        os.makedirs(os.path.join(api, "openapi"))
+        os.makedirs(os.path.join(root, ".github", "workflows"))
+
+        def put(path, text):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+
+        def state():
+            r = cli(project, "review-md", "root=" + root, "format=json")
+            return json.loads(r.stdout) if r.returncode == 0 else {"state": "error", "detail": r.stderr}
+
+        put(os.path.join(api, "problem-types.md"), "v1")
+        put(os.path.join(api, "openapi", "order.yaml"), "v1")
+        put(os.path.join(root, ".github", "workflows", "ci.yml"), "v1")
+        check("no REVIEW.md is absent", state()["state"] == "absent", state())
+        check("record without a REVIEW.md is refused",
+              cli(project, "review-md", "record", "root=" + root).returncode == 2)
+        put(os.path.join(root, "REVIEW.md"), "# Review instructions\n")
+        check("a REVIEW.md nobody recorded is unrecorded, not stale", state()["state"] == "unrecorded", state())
+        r = cli(project, "review-md", "record", "root=" + root, "format=json")
+        check("record stores the sources under the project's work/ and reports current",
+              r.returncode == 0 and json.loads(r.stdout)["state"] == "current"
+              and os.path.isfile(os.path.join(project, "work", "review-md-sources.json")), r.stdout + r.stderr)
+        check("unchanged sources stay current", state() == dict(state(), state="current", changed=[],
+                                                               hand_edited=False))
+        put(os.path.join(api, "openapi", "order.yaml"), "v2")
+        put(os.path.join(api, "openapi", "payment.yaml"), "v1")
+        os.remove(os.path.join(root, ".github", "workflows", "ci.yml"))
+        s = state()
+        check("a changed, a new and a removed source make it stale, each named",
+              s["state"] == "stale" and s["changed"] == [
+                  "project:reports/03_design/api-specifications/openapi/order.yaml",
+                  "project:reports/03_design/api-specifications/openapi/payment.yaml",
+                  "root:.github/workflows/ci.yml"], s)
+        check("the file itself untouched is not hand-edited", s["hand_edited"] is False, s)
+        put(os.path.join(root, "REVIEW.md"), "# Review instructions\n\nA line a person added.\n")
+        check("an edit to REVIEW.md after the record is reported", state()["hand_edited"] is True, state())
+        check("recording again makes it current", json.loads(
+            cli(project, "review-md", "record", "root=" + root, "format=json").stdout)["state"] == "current")
+        check("a root that is not a directory is a usage error",
+              cli(project, "review-md", "root=" + os.path.join(tmp, "nope")).returncode == 2)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
     print("\n%d failure(s)" % FAILURES)
     return 1 if FAILURES else 0
 

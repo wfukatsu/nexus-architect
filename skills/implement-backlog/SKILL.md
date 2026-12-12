@@ -158,6 +158,19 @@ project (`owner/name` or GitLab path), the group (for GitLab epics), and each no
 Verify auth non-destructively (`glab auth status` / `gh auth status`); if unauthenticated, stop and
 ask the user to run `! glab auth login` / `! gh auth login`.
 
+**`REVIEW.md`.** On a GitHub project, before the first item, check that the review instructions
+match the design (the setting `options.claude_ship` does not matter — the hosted review reads
+the file whatever the toolkit does):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> review-md root=<repository_root> format=json
+```
+
+Act on the state as @skills/setup-ship/SKILL.md § Keeping `REVIEW.md` With the Design says,
+following that skill's Steps 1, 2 and 5 for the one file: `absent` is written, `stale` is
+offered as a diff (reported only, under `--auto`), `unrecorded` is left alone and said once.
+Never commit the file into an item's branch; `--dry-run` reports the state and writes nothing.
+
 ### Step 1 — Ensure the shared engineering-context pack (bundled)
 The referenceable location is `reports/backlog/shared-context/`. (Re)build it when it is absent,
 when `--build-context` is passed, or when a source report is newer than the pack. **Delegate each

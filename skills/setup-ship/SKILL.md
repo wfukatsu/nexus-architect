@@ -3,7 +3,7 @@ description: |
   Prepare a GitHub repository for Claude Ship: write REVIEW.md and the PR Steward house rules from
   the project's design, optionally an observe-mode approvals policy, and turn the toolkit's use of
   Ship on or off for the project.
-argument-hint: '[--approvals] [--status] [--on] [--off] [--dry-run]'
+argument-hint: '[--approvals] [--review-only] [--status] [--on] [--off] [--dry-run]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -13,7 +13,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:setup-ship [--approvals] [--status] [--on] [--off] [--dry-run]`
+**Usage:** `/architect:setup-ship [--approvals] [--review-only] [--status] [--on] [--off] [--dry-run]`
 
 Read @rules/claude-ship.md first: it holds what Claude Ship is, which half each runtime can use,
 and the rules this skill applies.
@@ -94,6 +94,9 @@ The `files` checks in Step 5 run on the repository root too.
 - `--status`: print both results in plain words — the setting and where it came from, whether
   the hosted services are read, whether the `/steward` hand-off is offered and why not, and each
   of the three files as present, absent or failing — and stop. Nothing is written.
+- `--review-only`: write `REVIEW.md` and nothing else — Steps 1, 2 and 5 for that one file, no
+  steward file, no policy, no change to the setting. This is what the delivery skills follow
+  when they find the file absent or stale (§ Keeping `REVIEW.md` With the Design).
 - `--off` / `--on`: set `options.claude_ship` to `false` / `true` in
   `work/pipeline-progress.json`, changing no other key (@skills/common/progress-registry.md
   § One Registry, Two Pipelines), print the new status and stop. With no registry, say that Ship
@@ -153,6 +156,32 @@ per file (keep / merge / replace for an existing one; write / skip for a new one
 `--dry-run`, stop here having written nothing. After the answers, write the confirmed files and
 run `claude_ship.py <project_dir> files` again: a `FAIL` is fixed before the skill ends.
 
+Whenever `REVIEW.md` was written, merged or kept after being compared with a fresh draft, record
+what it was derived from, so a later design change can be noticed:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> review-md record root=<repository_root>
+```
+
+### Keeping `REVIEW.md` With the Design
+
+`claude_ship.py <project_dir> review-md root=<repository_root>` compares the file with that
+record (`work/review-md-sources.json`: the API specifications, the aggregate designs, the
+security design, the workflow files). `/architect:deliver-backlog` and
+`/architect:implement-backlog` run it before their first item and act on the state; this skill
+does the same when run by hand.
+
+| State | Meaning | What happens |
+|-------|---------|--------------|
+| `absent` | No `REVIEW.md` | Draft it (Steps 1–2) and write it — a new file replaces nothing. Interactive: the write / skip question. Under the caller's `--auto`: written without asking |
+| `current` | Sources unchanged since the record | Nothing |
+| `stale` | Sources changed, appeared or disappeared | Draft again, show the diff against the file and the changed sources, and ask keep / merge / replace. Under `--auto` nothing is replaced: the changed sources are reported and the run goes on |
+| `unrecorded` | A file with no record — written by hand or by an earlier version | Left alone and said once; a person runs `--review-only` to compare it |
+| `hand_edited: true` | The file differs from what was recorded | The diff question offers merge first, and says a person's lines are in it |
+
+A delivery skill's `--dry-run` writes nothing here either. The file is left uncommitted and is
+read by Code Review only from the default branch: say so each time it is written.
+
 ### Step 6 — Hand over
 
 Print, in the output language:
@@ -181,6 +210,9 @@ Print, in the output language:
 - No existing file was replaced without the user choosing it on a shown diff.
 - A policy file exists only when `--approvals` was typed and the cost question answered yes; it
   is in observe mode, with `claude: comments` and no bot in a seat.
+- After `REVIEW.md` was written, `claude_ship.py <project_dir> review-md` reports `current`; a
+  `stale`, `unrecorded` or hand-edited file was never replaced without a person choosing it.
+- `--review-only` wrote at most `REVIEW.md` and its record.
 - `--status` and `--dry-run` wrote nothing; `--on` / `--off` changed one key.
 - Nothing was committed, pushed or changed on GitHub.
 
@@ -189,7 +221,8 @@ Print, in the output language:
 | Skill | Relationship |
 |-------|-------------|
 | /architect:review-issue | Opens the pull request; with Ship on, hands off to `/steward` |
-| /architect:deliver-backlog | Shows the Ship state at the human approval gate; passes `--no-ship` through |
+| /architect:deliver-backlog | Checks `REVIEW.md` against the design before the first Issue; shows the Ship state at the human approval gate; passes `--no-ship` through |
+| /architect:implement-backlog | Checks `REVIEW.md` against the design before the first item |
 | /architect:merge-issue | Treats open Important findings and a failing Approvals check as failed preflight |
 | /architect:generate-infra-code | Emits the CI workflow whose checks the two files name |
 | /architect:doctor | Reports the tool versions and the setting this skill reads |
