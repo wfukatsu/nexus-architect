@@ -7,6 +7,96 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.85.3] - 2026-12-12
+
+Fixes from a whole-toolkit review of 0.85.2: eight areas read side by side, the leading findings of each
+re-checked against the code, the skills and the vendored bundles (Issues #337–#347, tracking #348, PR #351).
+No command, flag or `argument-hint` is added or removed. Every human gate is the same or stricter.
+
+### Fixed
+- **The gate hook no longer lets a push through for ordinary command forms** (`hooks/block-on-gate-fail.sh`, #337).
+  With a FAIL verdict these used to pass: `cd <project> && git push` and `git -C <project> push` from outside
+  the project, a real push after a `--dry-run` one, `/usr/bin/git`, `bash -c '…'` / `eval`, an option value with a
+  space, and `gh api` / `glab api` calls that open or merge. Every hand-off of a command line is now judged, for
+  the directory it acts on as well as the working directory. Without `python3` a hand-off passes with a warning
+  rather than silently.
+- **`merge-issue --dry-run` writes nothing on an already-merged PR/MR, and the merge is pinned to the reviewed
+  commit** (`skills/merge-issue/SKILL.md`, #339): `gh pr merge --match-head-commit <reviewed_head>`,
+  `glab mr merge --sha <reviewed_head> --auto-merge=false`. A branch rebased or updated during preflight goes
+  back to `/architect:review-issue` instead of being merged.
+- **The integration branch goes through the gates** (`skills/deliver-backlog/SKILL.md`, #339): its PR/MR into the
+  default branch is opened behind the push-and-PR confirmation and merged through merge-issue's preflight (CI,
+  conflicts, required approvals). Issue branches are cut from it.
+- **`export-backlog --update` no longer rewinds the tracker** (#340): it syncs title and body and adds missing
+  seed labels, and never touches `status::*` or `claim::*`. Labels are created after the approval gate, not
+  before it and not on `--dry-run`.
+- **`/architect:review-issue` works in the Issue's worktree** and releases a contested claim; the two
+  instructions for a local claim with no tracker label now agree; `estimate-backlog` defines `--auto` (it never
+  answers the `--write-tracker` approval) and writes the manifest through `shared-update`; the
+  `capture-followup` feeders pass `--parent` (#340).
+- **The two-phase commit interface removed in ScalarDB 3.20 is no longer offered for new work** (#341).
+  `/scalardb:scaffold`, `/scalardb:config` and `skills/common/references/interface-matrix.md` keep combinations
+  2, 4 and 6 for a project pinned to 3.19 or earlier and lead elsewhere to multi-storage one-phase transactions,
+  the Microservice Transaction API and the SQL `GLOBAL_TRANSACTION` mode. Every "deprecated as of 3.19" also
+  says removed in 3.20.
+- **Migration statements follow the 3.20 bundle** (#342). `BIGINT` is -2^63 to 2^63 - 1, with the -2^53 to 2^53
+  restriction and its checks only for Cosmos DB for NoSQL and object storage (`database-adapters.md`); the
+  Oracle import map gives `NUMBER` as `BIGINT` / `DOUBLE`, `BOOLEAN` only by override, and `NCHAR` / `NVARCHAR2`
+  rejected on 3.20 (`schema-loader-import.md`, release notes); `scalar.db.consensus_commit.serializable_strategy`
+  is gone from the migration templates and `configuration-reference.md`; ABAC, vector search and remote
+  replication are Public Preview; `s3`, `blob-storage` and `cloud-storage` are valid storage values.
+- **`--profile=poc` no longer reaches `/architect:design-api` with a required input missing** (#343): the
+  transaction input is required only when the data-layer phase is in the run's profile, and the manifest orders
+  design-api after it. `/architect:redesign` names its greenfield inputs; phases the greenfield path drops are
+  stamped `skipped` (`greenfield path`); a `--skip-{phase}` has a stated rule.
+- **The review synthesis counts only this run's perspectives** (`skills/review-synthesizer/SKILL.md`, #343): a
+  file left by an earlier run is ignored, and fewer than two perspectives is `FAIL`.
+- **Product phases wait for the validation gate** (`skills/product/start/SKILL.md`, #347): every phase a profile
+  lists after `validate-assumptions` waits for `go`; a stored `no-go` halts every profile, and the architect
+  handoff reports a verdict that is not `go` before carrying product artifacts forward.
+- **`/infra:design` and `/infra:start` read `infrastructure-architecture.md`**, the file
+  `/architect:design-infrastructure` writes (#347). Also: Adopt / Conditional / Reject at the handoff, no
+  invented persona quote, `--profile` alone stays interactive, the rule numbering of `docs/design.md` §1.5.
+- **`/architect:review-report` cannot pass on a wrong or missing verdict** (`tools/lib/report_review.py`, #344):
+  the verdict is compared as a whole token beside its label, and a completed synthesis with no readable
+  `review-synthesis.json` is critical.
+- **Collected workshop answers no longer corrupt `work/context.md`** (`tools/lib/workshop_sheet.py`, #344):
+  every cell is escaped again, the newline style is kept, and the file is replaced atomically under a lock.
+- **`worktree add` keeps the claim in the project directory it was given** (`tools/lib/backlog_claims.py`, #344),
+  so a project in a subdirectory of its repository cannot have one Issue held twice.
+- The agent effect compares recorded time with recorded time only; an unparseable JUnit file is an error, not a
+  skip; `estimates.json` and `calibration.json` are written under a lock (#344).
+- The token recorder finds its project after a `cd` into a subdirectory; the Mermaid validator accepts every C4
+  type, `%%` comments, sequence-message text and the asymmetric node shape; the secret scan catches `glpat-`,
+  Stripe live keys, Oracle thin URLs with credentials, full-width `：` / `＝` and Japanese key names; the
+  repository's Stop hook judges a tree again after a run that was killed (#338).
+- `tools/docs-site.sh` runs on macOS bash 3.2 and stops its watcher; `tools/run-tests.sh` skips
+  `.claude/worktrees/`; `tools/omnigent/load-skill.sh` accepts a leading `/`, resolves from its own location and
+  says that `--auto` never skips a gate on a push, PR/MR, merge or remote Issue;
+  `tools/validate-cross-references.py` ignores fenced blocks and external standards;
+  `tools/eval-outcomes.sh` grades after a failed session and then exits 1 (#345).
+- Documentation: the skill counts in `README.md` and `docs/getting-started.md` (138 commands), the clone
+  command with `--recurse-submodules`, the `/infra:<name>` mapping, two bullets missing from
+  `docs/scalardb-development_ja.md` (#346).
+
+### Changed
+- **Creating the integration branch asks first, and no flag skips that confirmation** — an unattended
+  `--yes-pr --yes-merge` run stops there once.
+- `tools/build-report.py` loads Mermaid 11.17.2 with an integrity hash when no local copy is present (version
+  read with `npm view` on 2026-12-12).
+- `tools/docs_consistency.test.py` derives the prose counts from the marketplace and pins three ScalarDB
+  statements; `tools/validate-cross-references.test.py` is new (77 suites).
+- Where the 3.20 bundle contradicts itself, the rules record both statements instead of choosing: `VALIDATE`
+  under 3.19, `NCHAR` / `NVARCHAR2` on import, the Core default of
+  `active_transaction_management.expiration_time_millis`, and the Core successor of the two-phase commit API.
+
+### Not verified
+- No paid eval and no pipeline run: the skill wording was read and checked by the suites, not exercised in a
+  session.
+- Whether the `if: Write(**/reports/**)` hook filters reach a report outside the working directory, and the
+  one verdict file shared by Issues under `deliver-backlog --parallel`.
+- Open: a phase name both pipelines define holds only one pipeline's registry entry (#349).
+
 ## [0.85.2] - 2026-12-12
 
 The ScalarDB Native JDBC rule re-read against the bundle's 3.20 pages (Issue #334, PR #335). No command is
