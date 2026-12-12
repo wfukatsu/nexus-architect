@@ -151,6 +151,20 @@ ordinary one-cluster transactions only. A cross-service transaction goes through
 CRUD API, or ScalarDB SQL's `GLOBAL_TRANSACTION` mode with the ScalarDB JDBC driver
 (@rules/scalardb-2pc-patterns.md) — never through a PostgreSQL driver.
 
+**The frontend does not refuse the attempt.** `BEGIN BRANCH '<id>'` sent over the wire protocol is read
+as a plain `BEGIN`, and `END BRANCH WITH SUCCESS` as `COMMIT`: the write commits on its own and survives
+the global transaction's rollback, with no error. A review cannot rely on a failure to find this.
+
+So the split between the interfaces is **per use case, not per layer**: a use case that stays inside one
+service may run on the PostgreSQL ecosystem (Spring Data JPA, Spring Data JDBC, MyBatis), and a use case
+that spans services uses a ScalarDB client in every participating service. Both may work on the same
+tables, and each loses a conflict to the other at commit; a `NUMERIC(p,s)` column they share reads as a
+scaled `BIGINT` through the ScalarDB client. `samples/scalardb-interface-patterns/` asserts all of this
+against running Cluster nodes, on a shared cluster and on separated clusters with a Transaction
+Coordinator (probes C1–C7; `results/<version>-<pattern>.md` per ScalarDB version) — re-run it after a
+version bump, and change this section when a probe's claim changes. On separated clusters a wire session
+reaches only its own service's tables (probe F2): another service's table is `42P01`, not a join.
+
 ## Authentication Settings
 
 `scalar.db.postgres.auth` decides what a client sends as its password, and its default differs by form

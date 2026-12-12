@@ -1,0 +1,193 @@
+package com.example.probe;
+
+import com.scalar.db.api.DistributedTransaction;
+import com.scalar.db.api.DistributedTransactionManager;
+import com.scalar.db.api.Get;
+import com.scalar.db.api.GlobalTransactionManager;
+import com.scalar.db.api.Result;
+import com.scalar.db.io.Key;
+import com.scalar.db.service.TransactionFactory;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Optional;
+import java.util.Properties;
+
+/**
+ * Where each service's ScalarDB Cluster is, the clients that reach it, and the tables the probes
+ * share. The probes never name a topology: on the shared-cluster pattern both services resolve to
+ * the same node, and on the separated-cluster pattern each resolves to its own cluster and the
+ * clients route transaction control to the Transaction Coordinator. ./run.sh sets the environment.
+ */
+final class Cluster {
+
+  static final String ORDER_NS = "order_svc";
+  static final String INVENTORY_NS = "inventory_svc";
+
+  private static final String HOST = env("SCALARDB_HOST", "localhost");
+  static final boolean SEPARATED = "separated".equals(env("PROBE_TOPOLOGY", "shared"));
+  private static final String COORDINATOR_PORT = env("COORDINATOR_PORT", "60065");
+
+  static final Service ORDER =
+      new Service(
+          "order-cluster", ORDER_NS, env("ORDER_GRPC_PORT", "60053"), env("ORDER_PG_PORT", "15432"));
+  static final Service INVENTORY =
+      new Service(
+          "inventory-cluster",
+          INVENTORY_NS,
+          env("INVENTORY_GRPC_PORT", "60053"),
+          env("INVENTORY_PG_PORT", "15432"));
+
+  private static boolean schemaReady;
+
+  private Cluster() {}
+
+  /** One microservice: the namespace it owns and the ScalarDB Cluster it connects to. */
+  static final class Service {
+    private final String clusterId;
+    private final String namespace;
+    private final String grpcPort;
+    private final String pgPort;
+    private TransactionFactory factory;
+
+    private Service(String clusterId, String namespace, String grpcPort, String pgPort) {
+      this.clusterId = clusterId;
+      this.namespace = namespace;
+      this.grpcPort = grpcPort;
+      this.pgPort = pgPort;
+    }
+
+    /** A PostgreSQL-driver connection to this service's frontend; the database is its namespace. */
+    Connection postgres() throws SQLException {
+      return DriverManager.getConnection(
+          "jdbc:postgresql://" + HOST + ":" + pgPort + "/" + namespace + "?sslmode=disable",
+          "probe",
+          "unused");
+    }
+
+    /** A connection of ScalarDB's own SQL JDBC driver, in the given transaction mode. */
+    Connection scalarDbSql(String transactionMode) throws SQLException {
+      StringBuilder url =
+          new StringBuilder("jdbc:scalardb:?scalar.db.sql.connection_mode=cluster")
+              .append("&scalar.db.sql.cluster_mode.contact_points=indirect:").append(HOST)
+              .append("&scalar.db.sql.cluster_mode.contact_port=").append(grpcPort)
+              .append("&scalar.db.sql.default_transaction_mode=").append(transactionMode);
+      if (SEPARATED) {
+        url.append("&scalar.db.cluster.id=").append(clusterId)
+            .append("&scalar.db.sql.cluster_mode.transaction_coordinator.enabled=true")
+            .append("&scalar.db.sql.cluster_mode.transaction_coordinator.contact_points=indirect:")
+            .append(HOST)
+            .append("&scalar.db.sql.cluster_mode.transaction_coordinator.contact_port=")
+            .append(COORDINATOR_PORT);
+      }
+      return DriverManager.getConnection(url.toString());
+    }
+
+    private Properties clientProperties(boolean throughCoordinator) {
+      Properties p = new Properties();
+      p.setProperty("scalar.db.transaction_manager", "cluster");
+      p.setProperty("scalar.db.contact_points", "indirect:" + HOST);
+      p.setProperty("scalar.db.contact_port", grpcPort);
+      if (throughCoordinator) {
+        // The only difference between the patterns, and it is configuration.
+        p.setProperty("scalar.db.cluster.id", clusterId);
+        p.setProperty("scalar.db.cluster.client.transaction_coordinator.enabled", "true");
+        p.setProperty(
+            "scalar.db.cluster.client.transaction_coordinator.contact_points", "indirect:" + HOST);
+        p.setProperty(
+            "scalar.db.cluster.client.transaction_coordinator.contact_port", COORDINATOR_PORT);
+      }
+      return p;
+    }
+
+    private synchronized TransactionFactory factory() {
+      if (factory == null) {
+        factory = TransactionFactory.create(clientProperties(SEPARATED));
+      }
+      return factory;
+    }
+
+    /** A manager that talks to this service's cluster only, as on the shared-cluster pattern. */
+    GlobalTransactionManager newGlobalTransactionManagerWithoutCoordinator() {
+      return TransactionFactory.create(clientProperties(false)).getGlobalTransactionManager();
+    }
+
+    /** One per service that takes part in a Microservice Transaction, as the API guide asks. */
+    GlobalTransactionManager newGlobalTransactionManager() {
+      return factory().getGlobalTransactionManager();
+    }
+
+    /** Ordinary transactions inside this service's own cluster. */
+    DistributedTransactionManager newTransactionManager() {
+      return factory().getTransactionManager();
+    }
+
+    /** Reads one row in its own CRUD transaction: what a ScalarDB client sees as committed. */
+    Optional<Result> committed(String table, String keyColumn, String key) throws Exception {
+      DistributedTransactionManager manager = newTransactionManager();
+      try {
+        DistributedTransaction tx = manager.beginReadOnly();
+        try {
+          Optional<Result> row =
+              tx.get(
+                  Get.newBuilder()
+                      .namespace(namespace)
+                      .table(table)
+                      .partitionKey(Key.ofText(keyColumn, key))
+                      .build());
+          tx.commit();
+          return row;
+        } catch (Exception e) {
+          tx.rollback();
+          throw e;
+        }
+      } finally {
+        manager.close();
+      }
+    }
+
+    private void execute(String... statements) {
+      try (Connection c = postgres();
+          Statement s = c.createStatement()) {
+        for (String sql : statements) {
+          s.execute(sql);
+        }
+      } catch (SQLException e) {
+        throw new IllegalStateException(
+            "Could not create the probe schema on " + clusterId + ". Is ./run.sh's cluster up?", e);
+      }
+    }
+  }
+
+  /** Creates the namespaces and tables through each frontend's own DDL, once per JVM. */
+  static synchronized void ensureSchema() {
+    if (schemaReady) {
+      return;
+    }
+    ORDER.execute(
+        "CREATE COORDINATOR TABLES IF NOT EXISTS",
+        "CREATE FRONTEND METADATA TABLES",
+        "CREATE SCHEMA IF NOT EXISTS " + ORDER_NS,
+        "CREATE TABLE IF NOT EXISTS order_svc.orders ("
+            + "order_id TEXT PRIMARY KEY, item_id TEXT, quantity INT, status TEXT,"
+            + " amount NUMERIC(10,2))");
+    INVENTORY.execute(
+        "CREATE COORDINATOR TABLES IF NOT EXISTS",
+        "CREATE FRONTEND METADATA TABLES",
+        "CREATE SCHEMA IF NOT EXISTS " + INVENTORY_NS,
+        "CREATE TABLE IF NOT EXISTS inventory_svc.stock (item_id TEXT PRIMARY KEY, quantity INT)",
+        "CREATE TABLE IF NOT EXISTS inventory_svc.reservations ("
+            + "reservation_id TEXT PRIMARY KEY, item_id TEXT, quantity INT)",
+        "CREATE TABLE IF NOT EXISTS inventory_svc.labels ("
+            + "label_id TEXT PRIMARY KEY, code TEXT UNIQUE, note TEXT NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS inventory_svc.tickets ("
+            + "ticket_id SERIAL PRIMARY KEY, note TEXT)");
+    schemaReady = true;
+  }
+
+  private static String env(String name, String fallback) {
+    String value = System.getenv(name);
+    return value == null || value.isEmpty() ? fallback : value;
+  }
+}
