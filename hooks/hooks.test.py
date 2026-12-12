@@ -527,6 +527,95 @@ with tempfile.TemporaryDirectory() as tmp:
     check("recording resumes from the kept checkpoint",
           got == [("PHASE_COMPLETED", "analyze"), ("PHASE_STARTED", "report")], got)
 
+print("The gate verdict stops a hand-off")
+
+gate = handlers("block-on-gate-fail.sh", "PreToolUse")
+check("the gate hook runs before every Bash call, waiting, unfiltered",
+      [m for m, _ in gate] == ["Bash"] and not gate[0][1].get("async") and "if" not in gate[0][1], gate)
+check("nothing else runs before a tool call", len(HOOKS["PreToolUse"]) == 1 and len(HOOKS["PreToolUse"][0]["hooks"]) == 1)
+
+with tempfile.TemporaryDirectory() as tmp:
+    env = dict(os.environ, TMPDIR=os.path.join(tmp, "t"))
+    os.makedirs(env["TMPDIR"])
+    project = os.path.join(tmp, "project")
+    inner = os.path.join(project, "services", "order")
+    plain = os.path.join(tmp, "plain")       # not a pipeline project
+    for d in (inner, plain, os.path.join(project, "work"), os.path.join(project, "reports", "09_verification")):
+        os.makedirs(d)
+    with open(os.path.join(project, "work", "pipeline-progress.json"), "w") as fh:
+        json.dump({"phases": {}}, fh)
+    verdict_file = os.path.join(project, "reports", "09_verification", "quality-gate.json")
+    serial = [0]
+
+    def verdict(value):
+        if value is None:
+            if os.path.exists(verdict_file):
+                os.remove(verdict_file)
+            return
+        with open(verdict_file, "w") as fh:
+            fh.write(value if value.startswith("{") or value == "torn" else json.dumps(
+                {"schema_version": 1, "verdict": value, "item": "I1.2", "blocking": ["VER-004", "ASEC-011"]}))
+
+    def bash(command, cwd=inner, tool="Bash", tid=None):
+        serial[0] += 1
+        event = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": cwd,
+                 "tool_use_id": tid or "toolu_G%d" % serial[0], "tool_input": {"command": command}}
+        return subprocess.run(["bash", os.path.join(HERE, "block-on-gate-fail.sh")], env=env,
+                              input=json.dumps(event), capture_output=True, text=True)
+
+    verdict("FAIL")
+    for command in ("git push origin feature/x", "git -C . push", "cd services && git push -u origin x",
+                    "gh pr create --fill", "gh pr merge 12 --merge", "glab mr create --fill", "glab mr merge 3"):
+        result = bash(command)
+        check("FAIL blocks: %s" % command, result.returncode == 2, (result.returncode, result.stderr[:120]))
+    result = bash("git push")
+    check("the refusal names the verdict file, the item, the blocking findings and what clears it",
+          verdict_file in result.stderr and "I1.2" in result.stderr and "VER-004, ASEC-011" in result.stderr
+          and "run the gate again" in result.stderr, result.stderr)
+    for command in ("git stash push -m wip", "git push --dry-run origin x", "git status", "gh pr view 12",
+                    "gh pr list", "echo pushing the pr forward", "git log --oneline"):
+        check("FAIL leaves alone: %s" % command, bash(command).returncode == 0)
+    check("another tool is not the hook's business", bash("git push", tool="Write").returncode == 0)
+    codes = [bash("git push", tid="toolu_SAME").returncode for _ in range(4)]
+    check("four copies of one call refuse once, which is enough to block it", codes == [2, 0, 0, 0], codes)
+    for value in ("PASS", "CONDITIONAL"):
+        verdict(value)
+        check("%s lets a push through" % value, bash("git push").returncode == 0)
+    verdict(None)
+    check("no verdict file blocks nothing", bash("git push").returncode == 0)
+    verdict("torn")
+    check("an unreadable verdict file blocks nothing: the gate has not said FAIL", bash("git push").returncode == 0)
+    verdict("FAIL")
+    check("outside a pipeline project the hook is silent", bash("git push", cwd=plain).returncode == 0)
+    os.remove(os.path.join(project, "work", "pipeline-progress.json"))
+    check("a reports/ directory without a progress file is not a pipeline project", bash("git push").returncode == 0)
+    with open(os.path.join(project, "work", "pipeline-progress.json"), "w") as fh:
+        json.dump({"phases": {}}, fh)
+
+    def cli(path):
+        return subprocess.run(["bash", os.path.join(HERE, "block-on-gate-fail.sh"), path], env=env,
+                              capture_output=True, text=True)
+
+    check("CLI mode exits 1 on FAIL with the same message", cli(project).returncode == 1 and "VER-004" in cli(project).stderr)
+    verdict("PASS")
+    check("CLI mode exits 0 otherwise", cli(project).returncode == 0 and cli(plain).returncode == 0)
+
+    if shutil.which("git"):
+        repo, tree = os.path.join(tmp, "repo"), os.path.join(tmp, "tree")
+        quiet = dict(capture_output=True, text=True)
+        subprocess.run(["git", "init", "-q", repo], **quiet)
+        subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q",
+                        "--allow-empty", "-m", "init"], **quiet)
+        subprocess.run(["git", "-C", repo, "worktree", "add", "-q", tree, "-b", "item"], **quiet)
+        os.makedirs(os.path.join(repo, "work"))
+        os.makedirs(os.path.join(repo, "reports", "09_verification"))
+        with open(os.path.join(repo, "work", "pipeline-progress.json"), "w") as fh:
+            json.dump({"phases": {}}, fh)
+        with open(os.path.join(repo, "reports", "09_verification", "quality-gate.json"), "w") as fh:
+            json.dump({"verdict": "FAIL"}, fh)
+        check("a push from a git worktree of the project is held to the project's verdict",
+              os.path.isdir(tree) and bash("git push", cwd=tree).returncode == 2)
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

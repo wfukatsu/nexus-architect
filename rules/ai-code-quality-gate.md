@@ -288,6 +288,11 @@ Twice, deliberately:
 2. **In CI**, from the workflow `generate-infra-code` emits — so the gate holds for hand-written
    changes, for later changes, and when nobody thought to run it.
 
+Between the two, under Claude Code, `hooks/block-on-gate-fail.sh` refuses a `git push`, a PR/MR creation
+and a PR/MR merge while this file's verdict is FAIL, so the hand-off rule does not rest on a skill's wording.
+Other runtimes run `hooks/block-on-gate-fail.sh <project>` before each of those; non-zero means stop. The
+verdict is cleared by running the gate again, never by editing the file.
+
 The in-session run is the fast feedback loop; the CI run is the one that is actually enforced. A gate
 that exists only as a checklist a model is asked to follow is the weakness this file exists to
 remove, so the CI half is not optional once the project has CI.

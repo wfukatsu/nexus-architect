@@ -109,7 +109,8 @@ def main():
         install_dir = os.path.join(home, ".claude", "plugins", "cache", "nexus-architect", "architect", "0.59.0")
         os.makedirs(os.path.join(install_dir, "hooks"))
         shutil.copy(os.path.join(ROOT, "hooks", "hooks.json"), os.path.join(install_dir, "hooks", "hooks.json"))
-        for s in ("validate-mermaid.sh", "validate-frontmatter.sh", "validate-security-masking.sh"):
+        for s in ("validate-mermaid.sh", "validate-frontmatter.sh", "validate-security-masking.sh",
+                  "block-on-gate-fail.sh"):
             write(os.path.join(install_dir, "hooks", s), "#!/bin/bash\n")
         write(os.path.join(home, ".claude", "settings.json"), json.dumps({"enabledPlugins": {
             "architect@nexus-architect": True, "product@nexus-architect": False}}))
