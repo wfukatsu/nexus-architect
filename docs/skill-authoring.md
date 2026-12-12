@@ -189,7 +189,12 @@ is judged — after `;`, `&&`, a pipe, inside `bash -c '…'` or `eval`, behind 
 as `env` or `timeout` — and the project is looked up for each hand-off's own directory (`cd X &&`,
 `git -C X`) as well as for the working directory, at or above it, or above the main checkout from a
 git worktree. Without `python3` a command that looks like a hand-off passes with a warning that the
-verdict was not checked. No pipeline project, no verdict
+verdict was not checked. Issues delivered in their own worktrees share `reports/`, so the
+hook reads the item a hand-off belongs to from `reports/backlog/claims.json` (the active claim whose
+worktree or branch is that checkout) and holds it to `quality-gate-<item>.json`; the shared file
+decides when there is no claim or no per-item verdict, and its FAIL is set aside only when it names a
+different item (measured in #355: with one file, a failing item was pushed once another item's gate
+had passed). No pipeline project, no verdict
 file, an unreadable one, PASS or CONDITIONAL: silent. One blocking copy is enough to refuse the call,
 so the `claim.sh` guard holds here too. It reads the command text, so a push made by a script the
 command runs is not seen, and the verdict file is per project, not per item: a FAIL left by another

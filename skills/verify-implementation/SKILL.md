@@ -255,6 +255,7 @@ Output language and frontmatter: @rules/output-conventions.md.
 | `reports/09_verification/design-code-conformance.json` | The same findings, machine-readable, for the gate and the fix loop |
 | `reports/06_implementation/api-contract-map.json` | Rewritten with what the code actually binds (Step 2) |
 | `reports/09_verification/quality-gate.json`, `reports/09_verification/quality-gate.md` | `--gate` only — the eight-stage gate result (@rules/ai-code-quality-gate.md §Gate result artifact) |
+| `reports/09_verification/quality-gate-<item>.json` | `--gate --item=<id>` only — the same JSON under the item's id (characters outside `A-Z a-z 0-9 . _ -` become `-`), written in the same step as the shared file. Issues delivered in parallel share `reports/`, and this copy is the verdict the gate hook holds that item's push and PR/MR to |
 
 ## Acceptance Criteria
 
