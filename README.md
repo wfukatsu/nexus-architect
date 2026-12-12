@@ -263,7 +263,8 @@ moves and how the two sides are reconciled at one logical point. `/architect:des
 cutover runbook and checks its rehearsal logs for lost, duplicated and two-writer writes. `/architect:verify-coexistence`
 checks the invariants that have to hold while both systems run, in the states in between. `/architect:design-replay-shadow`
 designs record/replay and shadow testing on sanitized sequences, with the shadow sealed off from production. `/architect:plan-decommission`
-shows where the migration stands, with the evidence behind each figure, and plans the legacy system's decommission behind a gate.
+shows where the migration stands, with the evidence behind each figure, and plans the legacy system's decommission behind a gate. The
+[System Migration Guide](docs/system-migration.md) walks through all twelve.
 
 ### Greenfield Design
 
@@ -673,6 +674,7 @@ work/             # Pipeline state and intermediate files
 | [Effort Estimation](docs/effort-estimation.md) | How effort is calculated per stage, with a worked example; delivery actuals, estimate variance and the with-agent forecast |
 | [Report Documentation Site](docs/docs-site.md) | Browsing a project's `reports/` as a local site |
 | [Database Migration](docs/database-migration.md) | Migration guide (Oracle/MySQL/PostgreSQL) |
+| [System Migration](docs/system-migration.md) | Evidence-driven migration of a legacy system to its replacement: the offline stage, waves, data, cutover, coexistence, replay, status and decommission |
 | [Codex Usage](docs/codex-usage.md) | Using the same skills from Codex |
 | [Skill Authoring](docs/skill-authoring.md) | Writing and changing skills: frontmatter, size, hooks, where `model` takes effect — the measurements behind `AGENTS.md` |
 | [Pipeline Map](docs/pipeline-map.md) | What each command group does, phase order, the extension tier, the product → architect handoff and the infra boundary |
@@ -690,6 +692,7 @@ Japanese translations:
 [DDD Technique Coverage (日本語)](docs/ddd-coverage_ja.md) |
 [Report Documentation Site (日本語)](docs/docs-site_ja.md) |
 [Database Migration (日本語)](docs/database-migration_ja.md) |
+[System Migration (日本語)](docs/system-migration_ja.md) |
 [Codex Usage (日本語)](docs/codex-usage_ja.md) |
 [Changelog (日本語)](CHANGELOG_ja.md)
 

@@ -436,6 +436,32 @@ tools/docs-site.sh            # 同期 + dev サーバー起動。reports/ の�
 
 詳細は [データベース移行ガイド](database-migration.md) を参照してください。
 
+## 10. 証拠にもとづくシステム移行
+
+データベースの移行ではなく、テストがほとんどないレガシーシステムを作り直す場合：
+
+```bash
+# オフライン段階：振る舞いの発見、ベースライン取得、契約の定義、アダプター生成、
+# 同等性の検証、レディネス評価。人のゲートごとに止まる
+/architect:migrate-system --legacy=./legacy --target=./target --scope="order handling"
+
+# ウェーブ段階：スキルを 1 つずつ
+/architect:design-migration-bridge
+/architect:design-data-migration
+/architect:design-cutover
+/architect:verify-coexistence
+/architect:design-replay-shadow
+
+# 移行の現在地と、レガシーシステムを止めてよいか
+/architect:plan-decommission --status-only
+/architect:plan-decommission
+```
+
+判定はすべて、記録された証拠からツールが計算します。本番に対しては何も行いません。
+モデルもネットワークも使わずに動きを確かめるには `python3 samples/migration-shop/evaluate.py` を実行します。
+
+詳細は [システム移行ガイド](system-migration_ja.md) を参照してください。
+
 ## MCPサーバー（推奨）
 
 - **Serena**：AST レベルのコード分析とシンボル検索に最適
