@@ -15,7 +15,8 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | report documentation site | docs/docs-site.md | Serving `reports/` as a local site (`tools/docs-site.sh`) |
 | multi-cloud infrastructure guide | docs/infrastructure.md | `/infra:*` — setup, the four premises, the boundary with architect |
 | skill authoring | docs/skill-authoring.md | Writing or changing a SKILL.md, its frontmatter, hooks or model tier — the measurements behind the rules |
-| ScalarDB access-control verification | docs/scalardb-access-control-verification.md, docs/scalardb-access-control-verification/ | What users, privileges, roles and ABAC do, as measured per ScalarDB version; after a ScalarDB bump |
+| ScalarDB access-control verification | docs/scalardb-access-control-verification.md, docs/scalardb-access-control-verification/ | What users, privileges, roles, ABAC and OIDC tokens do, as measured per ScalarDB version; after a ScalarDB bump |
+| ScalarDB OIDC access control | docs/scalardb-oidc-access-control.md | Implementing per-end-user row narrowing with OIDC tokens: identity-provider claims, node settings, application code per interface |
 | ScalarDB interface verification | docs/scalardb-interface-verification.md, docs/scalardb-interface-verification/ | Which interface serves a service-local or a cross-service transaction, as measured per ScalarDB version on shared and separated clusters; after a ScalarDB bump |
 | contract suites | docs/test-suites.md | Changing anything a suite guards, or adding a suite |
 | product ↔ architect integration | docs/design.md | Touching the handoff (§1) or `adapt-change` (§7) |

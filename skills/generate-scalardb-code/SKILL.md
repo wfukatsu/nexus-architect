@@ -116,6 +116,7 @@ skill; the hooks are inert there.
 | reports/07_test-specs/ | Recommended | /architect:generate-test-specs |
 | reports/07_test-specs/property-test-specs.md | Recommended when an aggregate manifest exists | /architect:generate-test-specs — the property per invariant this skill turns into a jqwik test |
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — invariants enforced in the root, and the examples the unit tests replay |
+| reports/08_infrastructure/scalardb-access-control.md | Optional | /architect:design-scalardb-access-control — its "consequences for application code"; with OIDC users, how the caller's token reaches ScalarDB (@docs/scalardb-oidc-access-control.md §4). The token is forwarded per request, never built or cached by the service |
 
 ## Domain Tests
 
@@ -204,6 +205,7 @@ Output language and frontmatter: @rules/output-conventions.md.
 |-------|-------------|
 | /architect:design-implementation | Input source |
 | /architect:design-scalardb | Input source |
+| /architect:design-scalardb-access-control | Input source when it ran — client authentication settings and the application consequences of ABAC and OIDC |
 | /architect:generate-api-code | Sibling — owns the `api/` package; run both for a complete service |
 | /architect:review-scalardb | Review target (--mode=code) |
 | /architect:verify-implementation | Downstream — verifies the emitted code against the design |

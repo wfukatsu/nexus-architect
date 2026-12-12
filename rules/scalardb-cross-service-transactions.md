@@ -40,6 +40,16 @@ own statement.
   authorization configurations of its own" and forwards the client's token to the target clusters;
   `scalar.db.cluster.auth.enabled` has no effect on it. Restrict network access to it
   (`scalardb-cluster/scalardb-cluster-configurations.md` § Transaction Coordinator configurations).
+  Measured with authentication on in both clusters (`samples/scalardb-oidc-access-control/`, group H):
+  `begin`, `commit` and `rollback` sent through the Coordinator are accepted with a string that is not a
+  token, and such a caller commits another user's transaction by its id (H5). Each cluster holds its own
+  users, so a branch is authenticated and authorized by the cluster it runs on, with that cluster's user
+  (H1 … H4).
+- **A transaction id is a bearer handle, on both patterns.** With access control on, any authenticated
+  user who holds the id joins a branch with its own privileges, and commits or rolls back the whole
+  transaction; branches of different users, with tokens or passwords, commit together (the same sample,
+  group F: F1, F4, F5, F8). Pass the id only between the services that take part, and do not accept one
+  from a caller outside them (`rules/scalardb-access-control.md` §4 rule 17).
 - **Remote replication**: "You cannot use the two-phase commit interface if this feature is enabled"
   (`scalardb-cluster/remote-replication.md`). That includes the separated-cluster pattern: **a cluster with
   remote replication cannot be a transaction participant** — the node refuses to start with both, because a

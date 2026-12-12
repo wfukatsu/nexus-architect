@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "scalardb_version": "3.20.2",
+  "edition": "enterprise-premium",
+  "abac_option": true,
+  "auth": {
+    "enabled": true,
+    "method": "OIDC",
+    "wire_encryption": true,
+    "cache_expiration_time_millis": 60000,
+    "initial_admin_handling": "password rotated at bootstrap and held in the secret store as the break-glass credential; it keeps password authentication because a superuser cannot use OIDC",
+    "revocation_delay": "a privilege or tag change: up to 60 s per node (the cache). A token: until it expires, 300 s",
+    "oidc": {
+      "issuer": "https://idp.example.com/realms/helpdesk",
+      "audience": "scalardb",
+      "username_claim": "scalardb_username",
+      "abac_claims": true,
+      "token_lifetime_seconds": 300,
+      "token_passing": "holder",
+      "claim_source": "the identity provider computes scalardb_abac from the agent's desk and duty in the directory; the helpdesk API forwards the token it received and never builds one"
+    }
+  },
+  "tables": [
+    {"name": "helpdesk.tickets", "classification": "confidential", "owner_service": "helpdesk", "row_level": true},
+    {"name": "helpdesk.categories", "classification": "internal", "owner_service": "helpdesk", "row_level": false}
+  ],
+  "roles": [
+    {"name": "ticket_reader", "member_of": [], "grants": [{"on": "namespace:helpdesk", "privileges": ["SELECT"]}]},
+    {"name": "ticket_writer", "member_of": ["ticket_reader"], "grants": [{"on": "helpdesk.tickets", "privileges": ["SELECT", "INSERT", "UPDATE"]}]}
+  ],
+  "users": [
+    {"name": "admin", "kind": "break_glass", "superuser": true, "auth_method": "USERPASS", "purpose": "the initial superuser, kept for emergencies"},
+    {
+      "name": "helpdesk_api",
+      "kind": "service",
+      "service": "helpdesk",
+      "superuser": false,
+      "purpose": "the helpdesk API's transactions, each under the calling agent's token",
+      "roles": [{"name": "ticket_writer"}]
+    },
+    {
+      "name": "helpdesk_reports",
+      "kind": "analytics",
+      "superuser": false,
+      "auth_method": "USERPASS",
+      "purpose": "the nightly report job, which has no end user and logs in with a password",
+      "roles": [{"name": "ticket_reader"}]
+    }
+  ],
+  "abac": {
+    "decision": "adopt",
+    "preview_acknowledged": true,
+    "reason": "agents of one desk must not read another desk's tickets or payment details, and the rule must hold for every query the API sends",
+    "policies": [
+      {
+        "name": "ticket_policy",
+        "data_tag_column": "ticket_tag",
+        "levels": [{"short": "STD", "long": "STANDARD", "number": 10}, {"short": "SENS", "long": "SENSITIVE", "number": 20}],
+        "compartments": [{"short": "PAY", "long": "PAYMENT"}],
+        "groups": [{"short": "EMEA", "long": "EMEA_DESK"}, {"short": "DE", "long": "GERMANY_DESK", "parent": "EMEA"}, {"short": "AMER", "long": "AMERICAS_DESK"}],
+        "applies_to": [{"table": "helpdesk.tickets"}],
+        "user_tags": [
+          {
+            "user": "helpdesk_api",
+            "level": "SENS",
+            "row_level": "STD",
+            "compartments": [{"name": "PAY", "access": "READ_WRITE"}],
+            "groups": [{"name": "EMEA", "access": "READ_WRITE"}, {"name": "AMER", "access": "READ_WRITE"}]
+          },
+          {"user": "helpdesk_reports", "level": "STD", "groups": [{"name": "EMEA", "access": "READ_ONLY"}, {"name": "AMER", "access": "READ_ONLY"}]}
+        ],
+        "tagging": {
+          "who_sets": "the helpdesk API sets the data tag on every insert from the ticket's desk and content; the claim bounds what it can set",
+          "initial_load": "the migration loads rows through ScalarDB as the superuser with an explicit tag per row, and counts rows whose tag is null afterwards",
+          "declassification": "no token profile lowers a tag: the API exposes no such operation, and a tag change is a reviewed job run by the break-glass account"
+        }
+      }
+    ]
+  },
+  "token_profiles": [
+    {
+      "name": "agent_emea",
+      "user": "helpdesk_api",
+      "issued_to": "support agents of the EMEA desk",
+      "claims": {"ticket_policy": {"level": {"max": "STD"}, "compartments": {"read": [], "write": []}, "groups": {"read": ["EMEA"], "write": ["EMEA"]}}}
+    },
+    {
+      "name": "agent_amer",
+      "user": "helpdesk_api",
+      "issued_to": "support agents of the Americas desk",
+      "claims": {"ticket_policy": {"level": {"max": "STD"}, "compartments": {"read": [], "write": []}, "groups": {"read": ["AMER"], "write": ["AMER"]}}}
+    },
+    {
+      "name": "payments_emea",
+      "user": "helpdesk_api",
+      "issued_to": "the EMEA payment-dispute team",
+      "claims": {"ticket_policy": {"level": {"max": "SENS"}, "compartments": {"read": ["PAY"], "write": ["PAY"]}, "groups": {"read": ["EMEA"], "write": ["EMEA"]}}}
+    },
+    {
+      "name": "auditor",
+      "user": "helpdesk_api",
+      "issued_to": "internal audit, read only",
+      "claims": {"ticket_policy": {"level": {"max": "SENS"}, "compartments": {"read": ["PAY"], "write": []}, "groups": {"read": ["EMEA", "AMER"], "write": []}}}
+    }
+  ],
+  "bypass_paths": [
+    {
+      "id": "backend_database",
+      "control": "the backend database accepts connections from the ScalarDB Cluster nodes only; its credentials are in the secret store and no person holds them"
+    },
+    {"id": "superuser", "control": "one break-glass superuser with a password; its use raises an alert and is reviewed"},
+    {
+      "id": "transaction_id",
+      "control": "a transaction id never leaves the helpdesk API: it is not returned to the browser, not logged at info level, and not accepted from a caller"
+    },
+    {
+      "id": "token_issuer",
+      "control": "only the identity provider's signing key issues tokens the node accepts; the mapper that writes scalardb_abac is changed through the provider's reviewed configuration, and no application holds a signing key"
+    },
+    {"id": "transaction_coordinator", "control": "not deployed: one shared cluster"}
+  ],
+  "verification": [
+    {"id": "AC-001", "user": "helpdesk_api", "action": "SELECT", "on": "helpdesk.tickets", "expect": "allow", "token": "agent_emea", "row_tag": "STD::DE"},
+    {"id": "AC-002", "user": "helpdesk_api", "action": "SELECT", "on": "helpdesk.tickets", "expect": "deny", "token": "agent_emea", "row_tag": "STD::AMER"},
+    {"id": "AC-003", "user": "helpdesk_api", "action": "SELECT", "on": "helpdesk.tickets", "expect": "deny", "token": "agent_emea", "row_tag": "SENS::EMEA"},
+    {"id": "AC-004", "user": "helpdesk_api", "action": "SELECT", "on": "helpdesk.tickets", "expect": "deny", "token": "agent_emea", "row_tag": "STD:PAY:EMEA"},
+    {"id": "AC-005", "user": "helpdesk_api", "action": "UPDATE", "on": "helpdesk.tickets", "expect": "allow", "token": "agent_amer", "row_tag": "STD::AMER"},
+    {"id": "AC-006", "user": "helpdesk_api", "action": "UPDATE", "on": "helpdesk.tickets", "expect": "deny", "token": "agent_amer", "row_tag": "STD::EMEA"},
+    {"id": "AC-007", "user": "helpdesk_api", "action": "SELECT", "on": "helpdesk.tickets", "expect": "allow", "token": "payments_emea", "row_tag": "SENS:PAY:DE"},
+    {"id": "AC-008", "user": "helpdesk_api", "action": "INSERT", "on": "helpdesk.tickets", "expect": "deny", "token": "payments_emea", "row_tag": "SENS:PAY:AMER"},
+    {"id": "AC-009", "user": "helpdesk_api", "action": "INSERT", "on": "helpdesk.tickets", "expect": "allow", "token": "payments_emea", "row_tag": "SENS:PAY:EMEA"},
+    {"id": "AC-010", "user": "helpdesk_api", "action": "SELECT", "on": "helpdesk.tickets", "expect": "allow", "token": "auditor", "row_tag": "SENS:PAY:AMER"},
+    {"id": "AC-011", "user": "helpdesk_api", "action": "UPDATE", "on": "helpdesk.tickets", "expect": "deny", "token": "auditor", "row_tag": "STD::EMEA"},
+    {"id": "AC-012", "user": "helpdesk_api", "action": "INSERT", "on": "helpdesk.categories", "expect": "deny", "token": "agent_emea"},
+    {"id": "AC-013", "user": "helpdesk_api", "action": "SELECT", "on": "helpdesk.categories", "expect": "allow", "token": "agent_emea"},
+    {"id": "AC-014", "user": "helpdesk_reports", "action": "SELECT", "on": "helpdesk.tickets", "expect": "allow", "row_tag": "STD::EMEA"},
+    {"id": "AC-015", "user": "helpdesk_reports", "action": "SELECT", "on": "helpdesk.tickets", "expect": "deny", "row_tag": "SENS::EMEA"},
+    {"id": "AC-016", "user": "helpdesk_reports", "action": "UPDATE", "on": "helpdesk.tickets", "expect": "deny", "row_tag": "STD::EMEA"}
+  ]
+}

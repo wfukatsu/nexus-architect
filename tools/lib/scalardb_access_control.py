@@ -4,6 +4,8 @@
     scalardb_access_control.py <project> check [file=<design.json>]
     scalardb_access_control.py <project> sql   [file=<design.json>]
     scalardb_access_control.py <project> matrix [file=<design.json>]
+    scalardb_access_control.py <project> claims [file=<design.json>]
+    scalardb_access_control.py <project> properties [file=<design.json>]
 
 The design is `work/scalardb-access-control.json` of the project, written by
 /architect:design-scalardb-access-control (shape: skills/design-scalardb-access-control/
@@ -15,6 +17,10 @@ check   every rule of the design that can be decided from the file; exit 1 on an
 sql     the statements in the order they apply, for a superuser session of ScalarDB SQL. Passwords
         are placeholders ('${NAME_PASSWORD}') to be filled from the secret store when applied.
 matrix  who holds which privilege on which table, roles resolved.
+claims  for a design that authenticates with OIDC: per token profile, the claims the identity
+        provider puts into the access token (the username claim and scalardb_abac), as JSON.
+properties
+        for the same designs: the ScalarDB Cluster node settings the design implies.
 
 Exit 2: usage, or a file that cannot be read.
 """
@@ -31,7 +37,12 @@ KINDS = {"service", "operator", "administrator", "break_glass", "migration", "an
 EDITIONS_WITH_AUTH = {"enterprise-standard", "enterprise-premium"}
 ABAC_DECISIONS = {"adopt", "not_needed", "rejected"}
 ACCESS = {"READ_WRITE", "READ_ONLY"}
-REQUIRED_PATHS = ("backend_database", "superuser")
+REQUIRED_PATHS = ("backend_database", "superuser", "transaction_id")
+OIDC_PATHS = ("token_issuer",)
+AUTH_METHODS = {"USERPASS", "OIDC"}
+# How the application hands the token over; the last two fix it for the connection's life.
+TOKEN_PASSING = {"holder", "operation_attributes", "connection_property", "postgres_password"}
+CONNECTION_BOUND = {"connection_property", "postgres_password"}
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 TABLE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*$")
 SHORT_NAME_MAX = 30
@@ -40,6 +51,8 @@ SHORT_NAME_MAX = 30
 # ones a design is likely to pick and is not the grammar's whole list: applying the generated
 # statements to a non-production cluster is the complete check.
 RESERVED = frozenset("""
+OIDC USERPASS
+
     ADD ALL ALTER AND AS ASC BEGIN BETWEEN BIGINT BLOB BOOLEAN BY CLUSTERING COLUMN COMMIT CREATE
     DATE DEFAULT DELETE DESC DOUBLE DROP EXISTS FALSE FLOAT FOR FROM GRANT GROUP IF IN INDEX INSERT
     INT INTO IS KEY LIKE LIMIT NAMESPACE NOT NULL ON OPTION OR ORDER PASSWORD POLICY PRIMARY REVOKE
@@ -349,6 +362,187 @@ def check_abac(design, tables, users, roles, findings):
     return covered
 
 
+# --- OIDC ---------------------------------------------------------------------------------------
+
+
+def auth_methods(user, auth):
+    """The methods a user may authenticate with: its own auth_method, or the design's."""
+    value = user.get("auth_method", auth.get("method"))
+    return {str(v) for v in value} if isinstance(value, list) else {str(value)}
+
+
+def uses_oidc(design):
+    auth = design.get("auth") if isinstance(design.get("auth"), dict) else {}
+    return any("OIDC" in auth_methods(u, auth) for u in as_list(design.get("users")))
+
+
+def narrowed_tag(claim):
+    """The user tag a request holds under one policy entry of its scalardb_abac claim (C1-C3)."""
+    tag = {"level": (claim.get("level") or {}).get("max"), "compartments": [], "groups": []}
+    for kind in ("compartments", "groups"):
+        spec = claim.get(kind) if isinstance(claim.get(kind), dict) else {}
+        write = set(as_list(spec.get("write")))
+        for name in as_list(spec.get("read")):
+            tag[kind].append({"name": name, "access": "READ_WRITE" if name in write else "READ_ONLY"})
+    return tag
+
+
+def check_claim(where, claim, policy, user_tag, findings):
+    """One policy entry of a claim against the policy and the user's own tag (C4, C5)."""
+    levels = {l.get("short"): l.get("number") for l in as_list(policy.get("levels"))}
+    groups = by_name(policy.get("groups"), "short")
+    level = claim.get("level") if isinstance(claim.get("level"), dict) else {}
+    top = level.get("max")
+    if top not in levels:
+        findings.error("%s: level.max %r is not a level of the policy" % (where, top))
+        return
+    if user_tag.get("level") not in levels or levels[top] > levels[user_tag["level"]]:
+        findings.error("%s: level.max %s is above the user's level %s; a claim narrows and never "
+                       "widens (DB-ABAC-10048)" % (where, top, user_tag.get("level")))
+    for field in ("default", "row"):
+        value = level.get(field)
+        if value is not None and (value not in levels or levels[value] > levels[top]):
+            findings.error("%s: level.%s %r must be a level at or below level.max %s" % (where, field, value, top))
+    held = {"compartments": (held_compartments(user_tag, False), held_compartments(user_tag, True)),
+            "groups": (reachable_groups(user_tag, groups, False), reachable_groups(user_tag, groups, True))}
+    for kind, (readable, writable) in held.items():
+        spec = claim.get(kind) if isinstance(claim.get(kind), dict) else {}
+        read, write = set(as_list(spec.get("read"))), set(as_list(spec.get("write")))
+        if read - readable:
+            findings.error("%s: %s.read %s is outside what the user holds (DB-ABAC-10050)"
+                           % (where, kind, sorted(read - readable)))
+        if write - writable:
+            findings.error("%s: %s.write %s is outside what the user may write" % (where, kind, sorted(write - writable)))
+        if write - read:
+            findings.error("%s: %s.write %s is not in %s.read (DB-ABAC-10052)" % (where, kind, sorted(write - read), kind))
+        for field, within, name in (("default_read", read, "read"), ("default_write", write, "write"),
+                                    ("row", write, "write")):
+            extra = set(as_list(spec.get(field))) - within
+            if extra:
+                findings.error("%s: %s.%s %s is not in %s.%s" % (where, kind, field, sorted(extra), kind, name))
+
+
+def check_oidc(design, auth, tables, users, roles, covered, findings):
+    """The OIDC settings and the token profiles; returns the profiles by name."""
+    oidc = auth.get("oidc") if isinstance(auth.get("oidc"), dict) else {}
+    oidc_users = {n for n, u in users.items() if "OIDC" in auth_methods(u, auth)}
+    for name, user in users.items():
+        unknown = auth_methods(user, auth) - AUTH_METHODS
+        if unknown:
+            findings.error("user %s: auth_method %s is not USERPASS or OIDC" % (name, sorted(unknown)))
+        if user.get("superuser") and "OIDC" in auth_methods(user, auth):
+            findings.error("user %s: a superuser cannot authenticate with OIDC; give it "
+                           "auth_method USERPASS (probe A6)" % name)
+    profiles = by_name(design.get("token_profiles"))
+    if not oidc_users:
+        if oidc or profiles:
+            findings.warn("auth.oidc or token_profiles is given and no user authenticates with OIDC")
+        return {}
+
+    issuer = str(oidc.get("issuer", ""))
+    if not issuer.startswith("https://"):
+        findings.error("auth.oidc.issuer must be the identity provider's https:// issuer URL: the node "
+                       "fetches its signing keys from it")
+    for field in ("audience", "username_claim", "claim_source"):
+        if not str(oidc.get(field, "")).strip():
+            findings.error("auth.oidc.%s is empty" % field)
+    lifetime = oidc.get("token_lifetime_seconds")
+    if not isinstance(lifetime, int) or isinstance(lifetime, bool) or lifetime <= 0:
+        findings.error("auth.oidc.token_lifetime_seconds must be a positive integer: an issued token "
+                       "cannot be withdrawn, so its lifetime is how long a revocation takes (probe A10)")
+    passing = oidc.get("token_passing")
+    if passing not in TOKEN_PASSING:
+        findings.error("auth.oidc.token_passing must be one of %s" % sorted(TOKEN_PASSING))
+    elif passing in CONNECTION_BOUND:
+        findings.warn("auth.oidc.token_passing is %s: the token is fixed for the connection, so a pool "
+                      "serves one identity and stops serving when the token expires (probes E6, G7)" % passing)
+    claims_on = oidc.get("abac_claims")
+    adopt = (design.get("abac") or {}).get("decision") == "adopt"
+    if not isinstance(claims_on, bool):
+        findings.error("auth.oidc.abac_claims must be true or false "
+                       "(scalar.db.cluster.auth.oidc.abac.enabled)")
+    elif claims_on and not adopt:
+        findings.error("auth.oidc.abac_claims is true and ABAC is not adopted")
+    paths = by_name(design.get("bypass_paths"), "id")
+    for required in OIDC_PATHS:
+        if not str(paths.get(required, {}).get("control", "")).strip():
+            findings.error("bypass_paths: %s is missing or has no control; whoever can issue a token "
+                           "or set its claims holds the access the claims describe" % required)
+
+    policies = by_name((design.get("abac") or {}).get("policies")) if adopt else {}
+    if len(profiles) != len(as_list(design.get("token_profiles"))):
+        findings.error("token_profiles: every profile needs a name, used once")
+    profiled = set()
+    for name, profile in profiles.items():
+        where = "token profile %s" % name
+        user = profile.get("user")
+        if user not in oidc_users:
+            findings.error("%s: user %r is not a user that authenticates with OIDC" % (where, user))
+            continue
+        profiled.add(user)
+        if not str(profile.get("issued_to", "")).strip():
+            findings.error("%s: issued_to is empty; say which callers receive this token" % where)
+        claims = profile.get("claims") if isinstance(profile.get("claims"), dict) else {}
+        if claims and claims_on is False:
+            findings.error("%s: claims are given and auth.oidc.abac_claims is false" % where)
+        for policy_name, claim in claims.items():
+            entry = "%s, policy %s" % (where, policy_name)
+            if policy_name not in policies or not isinstance(claim, dict):
+                findings.error("%s: not a policy of the design" % entry)
+                continue
+            tag = by_name(policies[policy_name].get("user_tags"), "user").get(user)
+            if tag is None:
+                findings.error("%s: user %s has no tag in the policy, so nothing can be narrowed" % (entry, user))
+                continue
+            check_claim(entry, claim, policies[policy_name], tag, findings)
+        if claims_on:
+            held = effective(users[user], roles, tables)
+            for table, policy_name in sorted(covered.items()):
+                if held.get(table) and policy_name not in claims:
+                    findings.error("%s: user %s holds privileges on %s and the claims have no entry "
+                                   "for policy %s" % (where, user, table, policy_name))
+    if claims_on:
+        for user in sorted(oidc_users - profiled):
+            findings.error("user %s authenticates with OIDC and has no token profile: with "
+                           "abac_claims on, a token without the scalardb_abac claim is refused "
+                           "(probe A11)" % user)
+    return profiles
+
+
+def claims_json(design):
+    """Per token profile, what the identity provider puts into the access token."""
+    auth = design.get("auth", {})
+    oidc = auth.get("oidc", {})
+    out = {}
+    for profile in as_list(design.get("token_profiles")):
+        token = {"aud": oidc.get("audience"), oidc.get("username_claim"): profile["user"]}
+        if oidc.get("abac_claims"):
+            token["scalardb_abac"] = {"policies": profile.get("claims") or {}}
+        out[profile["name"]] = token
+    return json.dumps(out, indent=2, sort_keys=True) + "\n"
+
+
+def properties(design):
+    auth = design.get("auth", {})
+    oidc = auth.get("oidc", {})
+    lines = ["# ScalarDB Cluster node settings implied by work/scalardb-access-control.json.",
+             "scalar.db.cluster.auth.enabled=true"]
+    if "cache_expiration_time_millis" in auth:
+        lines.append("scalar.db.cluster.auth.cache_expiration_time_millis=%s" % auth["cache_expiration_time_millis"])
+    adopt = (design.get("abac") or {}).get("decision") == "adopt"
+    if adopt:
+        lines.append("scalar.db.cluster.abac.enabled=true")
+    if uses_oidc(design):
+        lines += ["scalar.db.cluster.auth.oidc.trusted_issuers=%s" % oidc.get("issuer"),
+                  "scalar.db.cluster.auth.oidc.audience.name=%s" % oidc.get("audience"),
+                  "scalar.db.cluster.auth.oidc.username.claim_name=%s" % oidc.get("username_claim"),
+                  "scalar.db.cluster.auth.oidc.abac.enabled=%s" % str(bool(oidc.get("abac_claims"))).lower()]
+    lines += ["# Wire encryption is part of the design (auth.wire_encryption); its certificate settings",
+              "# are deployment-specific and are not generated here.",
+              "scalar.db.cluster.tls.enabled=true"]
+    return "\n".join(lines) + "\n"
+
+
 # --- the whole design -------------------------------------------------------------------------
 
 
@@ -470,6 +664,7 @@ def check(design):
             findings.warn("table %s: no account other than a superuser can read it" % name)
 
     covered = check_abac(design, tables, users, roles, findings)
+    check_oidc(design, auth, tables, users, roles, covered, findings)
 
     paths = by_name(design.get("bypass_paths"), "id")
     for required in REQUIRED_PATHS:
@@ -499,11 +694,23 @@ def decide(design, case, tables, users, roles, covered):
         return None
     policy = by_name(design["abac"]["policies"])[covered[table]]
     tag = by_name(policy.get("user_tags"), "user").get(case["user"])
+    if case.get("token") is not None:
+        profile = by_name(design.get("token_profiles")).get(case["token"])
+        if profile is None or profile.get("user") != case["user"]:
+            return None
+        claim = (profile.get("claims") or {}).get(covered[table])
+        if not isinstance(claim, dict) or tag is None:
+            return "deny"
+        # The claim was checked to lie inside the user's tag; what the request holds is the claim.
+        tag = narrowed_tag(claim)
     return abac_decision(policy, tag, action, case["row_tag"])
 
 
 def check_cases(design, tables, users, roles, covered, findings):
     cases = as_list(design.get("verification"))
+    auth = design.get("auth") if isinstance(design.get("auth"), dict) else {}
+    profiles = by_name(design.get("token_profiles"))
+    claims_on = (auth.get("oidc") or {}).get("abac_claims") is True if isinstance(auth.get("oidc"), dict) else False
     ids = [c.get("id") for c in cases]
     if len(set(ids)) != len(ids) or not all(ids):
         findings.error("verification: every case needs an id, used once")
@@ -514,6 +721,16 @@ def check_cases(design, tables, users, roles, covered, findings):
             findings.error("%s: expect must be allow or deny" % label)
             continue
         outcome = decide(design, case, tables, users, roles, covered)
+        if case.get("token") is not None and (
+                profiles.get(case["token"], {}).get("user") != case.get("user")):
+            findings.error("%s: token %r is not a token profile of user %s" % (label, case["token"], case.get("user")))
+            continue
+        if (claims_on and case.get("token") is None and case.get("on") in covered
+                and "USERPASS" not in auth_methods(users.get(case.get("user"), {}), auth)
+                and not users.get(case.get("user"), {}).get("superuser") and case.get("user") in users):
+            findings.error("%s: user %s arrives only with a token, so a case on %s names the token profile"
+                           % (label, case.get("user"), case.get("on")))
+            continue
         if outcome is None:
             if case.get("on") in covered and "row_tag" not in case and case.get("user") in users:
                 findings.error("%s: %s is under an ABAC policy, so the case names a row_tag" % (label, case.get("on")))
@@ -528,6 +745,10 @@ def check_cases(design, tables, users, roles, covered, findings):
         if user.get("kind") == "service" and name not in denied:
             findings.error("verification: no deny case for service account %s; a design that is "
                            "only shown to allow is not shown to be least privilege" % name)
+    for name, profile in profiles.items():
+        if profile.get("claims") and not any(c.get("token") == name and c.get("expect") == "deny" for c in cases):
+            findings.error("verification: no deny case for token profile %s; a claim that is only "
+                           "shown to allow is not shown to narrow" % name)
     for table in covered:
         outcomes = {c.get("expect") for c in cases if c.get("on") == table and "row_tag" in c}
         if outcomes != {"allow", "deny"}:
@@ -570,9 +791,12 @@ def sql(design):
         if user["name"] == "admin":
             out.append("-- admin exists already: %s" % auth.get("initial_admin_handling", ""))
             continue
-        method = user.get("auth_method", auth.get("method"))
-        if method == "OIDC":
+        methods = auth_methods(user, auth)
+        if methods == {"OIDC"}:
             statement = "CREATE USER %s AUTH_METHOD OIDC" % user["name"]
+        elif "OIDC" in methods:
+            statement = ("CREATE USER %s WITH PASSWORD '${%s_PASSWORD}' AUTH_METHOD USERPASS, OIDC"
+                         % (user["name"], user["name"].upper()))
         else:
             statement = "CREATE USER %s WITH PASSWORD '${%s_PASSWORD}'" % (user["name"], user["name"].upper())
         out.append(statement + (" SUPERUSER;" if user.get("superuser") else ";"))
@@ -660,7 +884,7 @@ def matrix(design):
 
 
 def main(argv):
-    if len(argv) < 3 or argv[2] not in ("check", "sql", "matrix"):
+    if len(argv) < 3 or argv[2] not in ("check", "sql", "matrix", "claims", "properties"):
         sys.stderr.write(__doc__)
         return 2
     project, command = argv[1], argv[2]
@@ -691,7 +915,11 @@ def main(argv):
     if findings.errors:
         sys.stderr.write("the design has %d errors; run check first\n" % len(findings.errors))
         return 1
-    sys.stdout.write(sql(design) if command == "sql" else matrix(design))
+    if command in ("claims", "properties") and not uses_oidc(design):
+        sys.stderr.write("no user of the design authenticates with OIDC\n")
+        return 1
+    sys.stdout.write({"sql": sql, "matrix": matrix, "claims": claims_json,
+                      "properties": properties}[command](design))
     return 0
 
 

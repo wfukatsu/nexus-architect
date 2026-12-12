@@ -141,7 +141,7 @@
 |---------|-------|------|
 | `/architect:design-infrastructure` | opus | K8s、IaC、マルチ環境 |
 | `/architect:design-security` | sonnet | 認証、オブジェクトレベル認可、テナント分離、シークレット管理、OWASP API Security Top 10 マッピング |
-| `/architect:design-scalardb-access-control` | opus | ScalarDB のアカウント・ロール・権限（RBAC）、必要な場合の行単位 ABAC、適用 SQL の生成と検証ケース |
+| `/architect:design-scalardb-access-control` | opus | ScalarDB のアカウント・ロール・権限（RBAC）、必要な場合の行単位 ABAC、エンドユーザーごとに行を絞る OIDC トークンのクレーム、適用 SQL の生成と検証ケース |
 | `/architect:design-observability` | sonnet | モニタリング、トレーシング、アラート |
 | `/architect:design-disaster-recovery` | sonnet | RTO/RPO、バックアップ、DR |
 
