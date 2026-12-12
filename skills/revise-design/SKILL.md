@@ -125,15 +125,36 @@ contract, state machine, aggregate or ADR its own tool (`validate-openapi-contra
 
 Last, the Revision Propagation Check of `/architect:review-synthesizer` Step 5, for every claim a
 revision retracted: search all of `reports/**` — OpenAPI and SDL files included — for the
-retracted wording and remove it where it survives. Mark each item `closed` only after this.
+retracted wording and remove it where it survives. Write that wording, as the old documents had
+it, under the item's `retracted` list: `revision_plan.py` refuses to let the item close while any
+of it is still in a design document.
 
 ## Step 4: Runs
 
-For each `run` item, invoke the named skill with the Skill tool, unattended (it asks nothing; what
-it would ask becomes an `unasked` question). A skill that is not registered, or that fails, leaves
-the item `unresolved` with the reason in `note`. Several items naming one skill are one invocation.
+After every edit of Step 3 is written, never beside them: a skill run earlier reads the documents
+as they were and cites what the round is superseding. For each `run` item, invoke the named skill
+with the Skill tool, unattended (it asks nothing; what it would ask becomes an `unasked`
+question). A skill that is not registered, or that fails, leaves the item `unresolved` with the
+reason in `note`. Several items naming one skill are one invocation. A skill invoked for an item
+of another class — an estimate a `decision` item called for — is named under that item's
+`skills_run`, so the plan shows everything the round ran.
 
-## Step 5: Review Again
+## Step 5: Closure
+
+Before the full review, check the round's own work: a fresh review renumbers and re-reads
+everything, and cannot say which of these items it considers settled. For the items Steps 2–4
+acted on, start read-only readers (`architect:design-reviewer`, `model: "sonnet"`, about ten items
+each, the readers one after another), each given the findings — title, description, recommendation
+and `source_ids` detail — and the paths of the item's `documents`, and nothing about what was
+changed. For every finding it returns `resolved` or `not resolved` and the document and section
+that shows it.
+
+Write each answer as the item's `closure` (`{"verdict": "…", "where": "…"}`). `resolved` makes the
+item `closed`. `not resolved` goes back to Step 3 once, with the reader's place as the thing to
+fix, and is read again; still `not resolved`, the item is `unresolved` with the reader's reason in
+`note`. Then `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/revision_plan.py" <project_dir> summary`.
+
+## Step 6: Review Again
 
 The reviews number their findings afresh, so the plan would no longer match. First keep the
 synthesis this round answered: copy `reports/review/review-synthesis.json` to
@@ -142,13 +163,18 @@ synthesis this round answered: copy `reports/review/review-synthesis.json` to
 
 Re-run the review perspectives whose inputs changed — each perspective reads
 `reports/03_design/**` and `reports/08_infrastructure/**`, so after any edit that is normally all
-of the perspectives the synthesis scored — then `/architect:review-synthesizer`. Stamp each as the
+of the perspectives the synthesis scored — two at a time, waiting for both before the next two,
+so their dimension readers fit under the sub-agent limit
+(@skills/common/sub-agent-patterns.md § When a sub-agent cannot be started) — then
+`/architect:review-synthesizer`, which marks each finding of the new synthesis `carried_from` an
+id of the kept one or new. Stamp each as the
 registry rules say (@skills/common/progress-registry.md): `in_progress` before, `completed` with
 `outputs` and `summary` after, and move the earlier review files aside first with
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/supersede_outputs.py" <project_dir> <phase> stamp=<UTC stamp>`.
 
 Read the new verdict. Stop when it is `PASS` or `CONDITIONAL_PASS`, when `--rounds` is reached, or
-when the round closed no item (the same findings came back: more rounds will not help — say so).
+when the round did not converge: no item closed, or the new synthesis carries over as many
+findings as the round closed (more rounds will not help — say so, with both counts).
 Otherwise move the plan to `work/revision-rounds/round-<n>-plan.json` and write the next one from
 the new synthesis (no `synthesis` key: it answers the live file) with `round` raised by one, carrying
 `waiting` and `unresolved` items over when the new synthesis still holds the finding they answer
@@ -161,8 +187,9 @@ to, and go to Step 2.
 2. Every revised document passes its owning skill's validators, and no document was regenerated
 3. `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_synthesis.py" <project_dir>` and
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/registry_check.py" <project_dir>` exit 0
-4. The reply gives, per round, the verdict with its scores and counts, and four lists: closed in
-   this run; waiting for a decision (each question id, its owner, and whether `--delegate` could
+4. The reply gives, per round, the verdict with its scores and counts, how many findings of the
+   new synthesis are carried over and how many are new, any dimension a review scored itself, and
+   four lists: closed in this run (each with its closure); waiting for a decision (each question id, its owner, and whether `--delegate` could
    have answered it); external (each with its reason); unresolved (each with what failed). When
    the last verdict is `FAIL`, it says which thresholds are still missed and whether the `external`
    and `waiting` items alone account for it

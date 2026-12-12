@@ -1,9 +1,9 @@
 {
   "$schema": "model-pricing-v1",
-  "version": "2026-06-24",
+  "version": "2026-11-03",
   "currency": "USD",
   "unit": "per_1M_tokens",
-  "note": "Single source of truth for token pricing used by the token-usage recorder (hooks/record_token_usage.py) and the /architect:estimate-token-cost skill. Update `version` and the family prices when Anthropic pricing changes. Prices are per 1,000,000 tokens.",
+  "note": "Single source of truth for token pricing used by the token-usage recorder (hooks/record_token_usage.py) and the /architect:estimate-token-cost skill. Update `version` and the family prices when Anthropic pricing changes. Prices are per 1,000,000 tokens. A family lists `match` substrings and the first family that matches wins, so a specific model (opus-5-5) stands before its generic family (opus). `cache_read`, where a family has it, is that model's own cache-read price per 1,000,000 tokens and replaces input x cache_multipliers.read; cache writes are always input x the write multiplier. Claude Haiku 5.5 is priced for prompts up to 100K tokens; its higher tier beyond that is not modelled.",
   "cache_multipliers": {
     "read": 0.1,
     "write_5m": 1.25,
@@ -13,12 +13,16 @@
     "web_search_per_1k": 10.0
   },
   "families": [
+    { "name": "fable-5-2", "match": ["fable-5-2", "mythos-5-2"], "input": 8.0, "output": 40.0, "cache_read": 0.20 },
+    { "name": "opus-5-5",  "match": ["opus-5-5"], "input": 4.0, "output": 20.0, "cache_read": 0.20 },
+    { "name": "sonnet-5-5", "match": ["sonnet-5-5"], "input": 2.0, "output": 10.0, "cache_read": 0.10 },
+    { "name": "haiku-5-5", "match": ["haiku-5-5"], "input": 0.10, "output": 0.50 },
     { "name": "fable-5",   "match": ["fable-5", "mythos-5", "mythos-preview"], "input": 10.0, "output": 50.0 },
     { "name": "opus-4-8",  "match": ["opus-4-8"], "input": 5.0, "output": 25.0 },
     { "name": "opus-4-7",  "match": ["opus-4-7"], "input": 5.0, "output": 25.0 },
     { "name": "opus-4-6",  "match": ["opus-4-6"], "input": 5.0, "output": 25.0 },
     { "name": "opus",      "match": ["opus"], "input": 5.0, "output": 25.0 },
-    { "name": "sonnet-5",  "match": ["sonnet-5"], "input": 3.0, "output": 15.0, "intro_input": 2.0, "intro_output": 10.0, "intro_until": "2026-08-31" },
+    { "name": "sonnet-5",  "match": ["sonnet-5"], "input": 2.0, "output": 10.0 },
     { "name": "sonnet",    "match": ["sonnet"], "input": 3.0, "output": 15.0 },
     { "name": "haiku",     "match": ["haiku"], "input": 1.0, "output": 5.0 }
   ],

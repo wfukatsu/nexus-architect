@@ -104,7 +104,8 @@ def main():
         rejects("a decision closed while its question is open", "closed while OQ-001 is not answered",
                 **{"2__status": "closed"})
         plan = copy.deepcopy(PLAN)
-        plan["items"][2].update(questions=["OQ-003"], status="closed")
+        plan["items"][2].update(questions=["OQ-003"], status="closed",
+                                closure={"verdict": "resolved", "where": "api-design.md § Paging"})
         check("a decision whose question is answered can be closed", run(plan).returncode == 0, run(plan).stdout)
         rejects("a design-forking question answered by delegation", "OQ-002 is design-forking",
                 **{"2__questions": ["OQ-002"], "2__delegated": ["OQ-002"]})
@@ -113,6 +114,34 @@ def main():
         check("an ordinary question may be delegated", run(plan).returncode == 0, run(plan).stdout)
         rejects("a delegated question that is not the item's", "delegated OQ-003 is not one of its questions",
                 **{"2__delegated": ["OQ-003"]})
+        # The closure pass (#384): closed means a reader found the finding resolved, and the
+        # wording the revision withdrew is gone from the design documents.
+        resolved = {"verdict": "resolved", "where": "api-design.md § Stock"}
+        rejects("an item closed with no closure", "closed without a closure", **{"0__status": "closed"})
+        rejects("an item closed against its reader", "its closure says not resolved",
+                **{"0__status": "closed", "0__closure": {"verdict": "not resolved", "where": "api-design.md § Stock"}})
+        rejects("a closure without its place", "closure needs verdict", **{"0__closure": {"verdict": "resolved"}})
+        plan = copy.deepcopy(PLAN)
+        plan["items"][0].update(status="closed", closure=resolved, retracted=["last write wins"],
+                                skills_run=["design-api"])
+        check("closed with a resolved closure and its wording gone passes", run(plan).returncode == 0, run(plan).stdout)
+        with open(os.path.join(project, "reports/03_design/openapi.yaml"), "w") as f:
+            f.write("description: setStock is last write wins\n")
+        r = run(plan)
+        check("retracted wording that survives in another file keeps the item open",
+              r.returncode == 1 and "still in reports/03_design/openapi.yaml" in r.stdout, r.stdout)
+        os.remove(os.path.join(project, "reports/03_design/openapi.yaml"))
+        os.makedirs(os.path.join(project, "reports/03_design/adr"))
+        for quoting in ("reports/03_design/adr/ADR-001.md", "reports/review/review-synthesis.md"):
+            with open(os.path.join(project, quoting), "w") as f:
+                f.write("Superseded: last write wins\n")
+        check("an ADR record and the review files may quote the old wording",
+              run(plan).returncode == 0, run(plan).stdout)
+        rejects("skills_run that is not a list of names", "skills_run is not a list", **{"2__skills_run": "estimate-cost"})
+        plan = copy.deepcopy(PLAN)
+        plan["items"][2]["skills_run"] = ["estimate-cost"]
+        check("an item of any class may name the skills run for it", run(plan).returncode == 0, run(plan).stdout)
+
         plan = copy.deepcopy(PLAN)
         plan["round"] = 0
         check("a round below 1", "round: not a whole number from 1" in run(plan).stdout)

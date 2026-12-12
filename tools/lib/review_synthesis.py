@@ -25,7 +25,13 @@ Checked:
   - the mapping: every `source_ids` entry is a finding of an individual review
     (`reports/review/individual/*.json`), every individual finding is cited by at least one
     `SYN-` finding or `not_designed` entry, and `findings_summary.total` is the number of individual findings. Skipped,
-    and said so, when no individual review file carries finding ids.
+    and said so, when no individual review file carries finding ids;
+  - independence (#385): `self_scored` — perspective to the dimensions its review scored itself
+    because it could start no reader for them — equals what the individual reviews record under
+    `self_scored_dimensions`. A synthesis that omits the key says none was;
+  - a re-review (#384): once `work/revision-rounds/round-<n>-synthesis.json` exists, every
+    finding carries `carried_from` — the id it had in the latest such file, or null when it is
+    new — and names no id that file lacks.
 
 Exit 0 when nothing is wrong, 1 with one line per problem, 2 on a usage error or a missing file.
 """
@@ -42,6 +48,7 @@ PRIORITIES = ("P0", "P1", "P2", "P3")
 SEVERITIES = ("critical", "major", "minor", "info")
 COUNTS = ("total", "after_dedup", "reported", "active", "resolved_by_revision")
 SYN = re.compile(r"^SYN-[0-9]{3,}$")
+ROUNDS = os.path.join("work", "revision-rounds", "round-*-synthesis.json")
 
 
 def _number(value):
@@ -193,6 +200,71 @@ def problems(data, sources):
     return out
 
 
+def self_scored(project_dir):
+    """{perspective: sorted dimension names} for each individual review that scored a
+    dimension itself; a review without the key scored none."""
+    found = {}
+    for path in sorted(glob.glob(os.path.join(project_dir, INDIVIDUAL))):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                review = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(review, dict):
+            continue
+        names = review.get("self_scored_dimensions")
+        if isinstance(names, list) and names:
+            key = review.get("perspective") or os.path.basename(path)
+            found[str(key)] = sorted(str(n) for n in names)
+    return found
+
+
+def independence_problems(data, recorded):
+    declared = data.get("self_scored", {}) if isinstance(data, dict) else {}
+    if not isinstance(declared, dict) or not all(isinstance(v, list) for v in declared.values()):
+        return ["self_scored: not a map of perspective to a list of dimension names"]
+    declared = {k: sorted(str(n) for n in v) for k, v in declared.items() if v}
+    out = []
+    for key in sorted(set(declared) | set(recorded)):
+        if declared.get(key, []) != recorded.get(key, []):
+            out.append("self_scored.%s: the synthesis says %s, the individual review records %s"
+                       % (key, declared.get(key, []), recorded.get(key, [])))
+    return out
+
+
+def earlier_ids(project_dir):
+    """Finding ids of the latest kept round synthesis, or None when no round was kept."""
+    def number(path):
+        m = re.search(r"round-(\d+)-synthesis\.json$", path)
+        return int(m.group(1)) if m else -1
+
+    paths = sorted(glob.glob(os.path.join(project_dir, ROUNDS)), key=number)
+    if not paths:
+        return None
+    try:
+        with open(paths[-1], "r", encoding="utf-8") as f:
+            kept = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return {f.get("id") for f in kept.get("findings", []) if isinstance(f, dict)} if isinstance(kept, dict) else None
+
+
+def carried_problems(data, earlier):
+    out = []
+    findings = data.get("findings") if isinstance(data, dict) else None
+    for finding in findings if isinstance(findings, list) else []:
+        if not isinstance(finding, dict):
+            continue
+        fid = finding.get("id")
+        if "carried_from" not in finding:
+            out.append("%s: no carried_from — after a revision round each finding says which "
+                       "earlier id it continues, or null when it is new" % fid)
+        elif finding["carried_from"] is not None and finding["carried_from"] not in earlier:
+            out.append("%s: carried_from %r is not a finding of the round it continues"
+                       % (fid, finding["carried_from"]))
+    return out
+
+
 def main(argv):
     if not argv or len(argv) > 2:
         sys.stderr.write(__doc__)
@@ -215,6 +287,10 @@ def main(argv):
         return 1
     sources = individual_ids(project_dir)
     found = problems(data, sources or None)
+    found += independence_problems(data, self_scored(project_dir))
+    earlier = earlier_ids(project_dir)
+    if earlier is not None:
+        found += carried_problems(data, earlier)
     if fmt == "json":
         sys.stdout.write(json.dumps({"problems": found, "individual_findings": len(sources),
                                      "mapping_checked": bool(sources)}, ensure_ascii=False) + "\n")

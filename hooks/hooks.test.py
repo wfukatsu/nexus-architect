@@ -392,6 +392,47 @@ with tempfile.TemporaryDirectory() as tmp:
         return json.dumps({"type": "assistant", "message": {"id": mid, "model": model, "usage": {
             "input_tokens": 1, "output_tokens": out, "cache_read_input_tokens": read}}}) + "\n"
 
+    # The price table against a bill: the token counts of one measured session
+    # (2026-12-13, three models) and what each model was charged for them. A model the
+    # table lacks is priced as its generic family, which put the ledger at 1.8x the bill.
+    import importlib.util
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(here)
+
+    def load(name, path):
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    recorder = load("record_token_usage", os.path.join(here, "record_token_usage.py"))
+    cost_data = load("token_cost_data", os.path.join(root, "tools", "lib", "token_cost_data.py"))
+    pricing_path = os.path.join(root, "skills", "common", "references", "model-pricing.json")
+    with open(pricing_path, encoding="utf-8") as fh:
+        table = json.load(fh)
+    billed = [
+        ("claude-opus-5-5", 51.97, {"input_tokens": 1190, "output_tokens": 865620,
+                                    "cache_read_input_tokens": 98390805,
+                                    "cache_creation_5m": 2659328, "cache_creation_1h": 209325}),
+        ("claude-fable-5-2", 8.84, {"output_tokens": 40526, "cache_read_input_tokens": 10407272,
+                                    "cache_creation_1h": 321150}),
+        ("claude-sonnet-5-5", 11.08, {"output_tokens": 289635,
+                                      "cache_read_input_tokens": 16951358,
+                                      "cache_creation_5m": 2594866}),
+    ]
+    for model, charged, usage in billed:
+        hook_cost = recorder.usage_cost(usage, recorder.resolve_family(model, table)[1], table)
+        check("the recorder prices %s as it was billed" % model,
+              abs(hook_cost - charged) < 0.02, "%.2f against %.2f" % (hook_cost, charged))
+        report_cost = cost_data.Pricing(pricing_path).cost(usage, model)
+        check("the cost report prices %s the same as the recorder" % model,
+              abs(report_cost - hook_cost) < 1e-9, "%.4f against %.4f" % (report_cost, hook_cost))
+    names = [f["name"] for f in table["families"]]
+    for specific, generic in (("fable-5-2", "fable-5"), ("opus-5-5", "opus"),
+                              ("sonnet-5-5", "sonnet-5"), ("haiku-5-5", "haiku")):
+        check("%s stands before %s, which would match it too" % (specific, generic),
+              names.index(specific) < names.index(generic), names)
+
     with open(transcript, "a") as fh:
         fh.write(turn("m1", "claude-sonnet-5-5", 100) + turn("m1", "claude-sonnet-5-5", 100))
     sub = os.path.join(tmp, "transcript", "subagents")

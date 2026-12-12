@@ -13,10 +13,17 @@ recorder hook and the estimation skill read this one file, so there is nothing e
 keep in sync.
 
 - Cache economics (relative to a model's input price): cache **read** ≈ 0.1×, 5-minute
-  cache **write** ≈ 1.25×, 1-hour cache **write** ≈ 2.0×.
+  cache **write** ≈ 1.25×, 1-hour cache **write** ≈ 2.0×. A family that carries its own
+  `cache_read` price (Fable 5.2, Opus 5.5, Sonnet 5.5) is charged that per 1M tokens
+  instead of the read multiplier.
+- **The first family whose `match` fits the model id wins**, so a model priced apart from
+  its line stands before the generic family (`opus-5-5` before `opus`). A new model that
+  is missing from the table is priced as its generic family, which is how a ledger drifts
+  from the bill: when a session's `total_cost_usd` and the ledger disagree, check the
+  table first.
 - **Introductory pricing** is honored automatically: a family with
   `intro_input`/`intro_output`/`intro_until` is priced at the intro rate while
-  today ≤ `intro_until` (e.g. Sonnet 5 at $2/$10 through 2026-08-31).
+  today ≤ `intro_until`. No family carries one at present.
 - Web search requests are priced per 1k requests (`server_tools.web_search_per_1k`).
 
 ## Automatic per-phase recording
@@ -80,7 +87,7 @@ exact causal decomposition.
 {
   "$schema": "token-usage-v2",
   "project_name": "demo",
-  "pricing_version": "2026-06-24",
+  "pricing_version": "2026-11-03",
   "phases": {
     "investigate": {
       "by_model": { "sonnet": { "input_tokens": 0, "output_tokens": 0,
