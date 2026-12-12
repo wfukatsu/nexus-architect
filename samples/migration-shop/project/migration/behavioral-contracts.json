@@ -1,0 +1,222 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "define-behavioral-contracts",
+  "contracts": [
+    {
+      "id": "BCT-001",
+      "title": "Place and price an order",
+      "behaviors": [
+        "BHV-001",
+        "BHV-002"
+      ],
+      "basis": "observed_legacy",
+      "status": "approved",
+      "clauses": {
+        "given": [
+          "an unblocked customer and a stocked item"
+        ],
+        "when": "the order is placed by card",
+        "then": [
+          "the total is price x quantity x 1.1 rounded half up",
+          "the order is stored as paid"
+        ]
+      },
+      "side_effects": [
+        "stock is reduced",
+        "one payment is captured for the total"
+      ],
+      "comparison": {
+        "mode": "normalized",
+        "normalizations": [
+          "generated order numbers are compared by identity, not by value"
+        ]
+      },
+      "verification": {
+        "status": "unverified",
+        "evidence": []
+      },
+      "approved_by": "Shop operations lead",
+      "approved_at": "2026-12-12T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "d025cec6c65e00bd07198af047c62f698f5856f2f69c962e095e924d2a6d41e5"
+    },
+    {
+      "id": "BCT-002",
+      "title": "A refused card leaves nothing behind",
+      "behaviors": [
+        "BHV-003"
+      ],
+      "basis": "observed_legacy",
+      "status": "approved",
+      "clauses": {
+        "given": [
+          "a card the acquirer refuses"
+        ],
+        "when": "the order is placed",
+        "then": [
+          "the request fails as card declined"
+        ]
+      },
+      "side_effects": [
+        "no order, no payment, stock unchanged"
+      ],
+      "comparison": {
+        "mode": "normalized",
+        "normalizations": [
+          "generated order numbers are compared by identity, not by value"
+        ]
+      },
+      "verification": {
+        "status": "unverified",
+        "evidence": []
+      },
+      "approved_by": "Shop operations lead",
+      "approved_at": "2026-12-12T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "6759ba0ff90e1073ba9b644314418f183a222c47dfd62dc96388327f80e4639b"
+    },
+    {
+      "id": "BCT-003",
+      "title": "Cancel and refund",
+      "behaviors": [
+        "BHV-004"
+      ],
+      "basis": "observed_legacy",
+      "status": "approved",
+      "clauses": {
+        "given": [
+          "a paid order"
+        ],
+        "when": "it is cancelled",
+        "then": [
+          "the order is cancelled"
+        ]
+      },
+      "side_effects": [
+        "stock is returned",
+        "the payment is refunded"
+      ],
+      "comparison": {
+        "mode": "normalized",
+        "normalizations": [
+          "generated order numbers are compared by identity, not by value"
+        ]
+      },
+      "verification": {
+        "status": "unverified",
+        "evidence": []
+      },
+      "approved_by": "Shop operations lead",
+      "approved_at": "2026-12-12T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "ebf93205518c4adbdc5a812e7c7e948b01c55020a38daea88658947e644a1bb8"
+    },
+    {
+      "id": "BCT-004",
+      "title": "A blocked customer is refused",
+      "behaviors": [
+        "BHV-005"
+      ],
+      "basis": "observed_legacy",
+      "status": "approved",
+      "clauses": {
+        "given": [
+          "a blocked customer"
+        ],
+        "when": "an order is placed",
+        "then": [
+          "the request fails as customer blocked"
+        ]
+      },
+      "side_effects": [
+        "nothing is stored"
+      ],
+      "comparison": {
+        "mode": "normalized",
+        "normalizations": [
+          "generated order numbers are compared by identity, not by value"
+        ]
+      },
+      "verification": {
+        "status": "unverified",
+        "evidence": []
+      },
+      "approved_by": "Shop operations lead",
+      "approved_at": "2026-12-12T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "4ae2ee82220dbf53647085e32775904daf90dd38b73f2313c835ae272c75d5b4"
+    },
+    {
+      "id": "BCT-005",
+      "title": "Stock is never oversold",
+      "behaviors": [
+        "BHV-006"
+      ],
+      "basis": "observed_legacy",
+      "status": "approved",
+      "clauses": {
+        "given": [
+          "less stock than ordered"
+        ],
+        "when": "the order is placed",
+        "then": [
+          "the request fails as insufficient stock"
+        ]
+      },
+      "side_effects": [
+        "stock is unchanged and never negative"
+      ],
+      "comparison": {
+        "mode": "normalized",
+        "normalizations": [
+          "generated order numbers are compared by identity, not by value"
+        ]
+      },
+      "verification": {
+        "status": "unverified",
+        "evidence": []
+      },
+      "approved_by": "Shop operations lead",
+      "approved_at": "2026-12-12T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "8a53cce46fa9e71fc94058538ae3ce657d0e7bac7718a33c31d05f582b9e94bb"
+    },
+    {
+      "id": "BCT-006",
+      "title": "Unpaid orders expire after three days",
+      "behaviors": [
+        "BHV-007"
+      ],
+      "basis": "observed_legacy",
+      "status": "approved",
+      "clauses": {
+        "given": [
+          "unpaid orders of different ages"
+        ],
+        "when": "the nightly job runs",
+        "then": [
+          "orders held three days or more are expired",
+          "younger orders are kept"
+        ]
+      },
+      "side_effects": [
+        "the stock of expired orders is returned"
+      ],
+      "comparison": {
+        "mode": "normalized",
+        "normalizations": [
+          "generated order numbers are compared by identity, not by value"
+        ]
+      },
+      "verification": {
+        "status": "unverified",
+        "evidence": []
+      },
+      "approved_by": "Shop operations lead",
+      "approved_at": "2026-12-12T09:00:00Z",
+      "revision": 1,
+      "fingerprint": "fc999021304199953fd10b20a683ac3a765fbc437c36553706cf19ab3e9b55db"
+    }
+  ]
+}

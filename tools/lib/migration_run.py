@@ -6,8 +6,8 @@ The orchestrator runs six phases, each an existing skill, in dependency order:
   discover-behaviors → capture-baseline → define-behavioral-contracts →
   generate-migration-adapters → verify-behavioral-equivalence → assess-migration-readiness
 
-Three of them end at a human gate: the catalog is reviewed, the contracts and deviations are
-approved, the readiness assessment is decided on. Nothing after a gate starts until a named person
+Four of them end at a human gate: the catalog is reviewed, the contracts and deviations are
+approved, the adapters are read against both systems, the readiness assessment is decided on. Nothing after a gate starts until a named person
 has decided it.
 
 The run is kept in `work/migration-run.json` as an append-only log of events — a phase started, a
@@ -60,7 +60,7 @@ PHASES = (
          inputs=["behavior_catalog", "migration_baseline"],
          outputs=["behavioral_contracts", "behavior_mappings", "approved_deviations"], gate="contract_approval"),
     dict(name="generate-migration-adapters", model="sonnet", depends_on=["define-behavioral-contracts"],
-         inputs=["behavioral_contracts", "behavior_mappings"], outputs=["migration_adapters"], gate=None),
+         inputs=["behavioral_contracts", "behavior_mappings"], outputs=["migration_adapters"], gate="adapter_review"),
     dict(name="verify-behavioral-equivalence", model="sonnet", depends_on=["generate-migration-adapters"],
          inputs=["behavioral_contracts", "approved_deviations", "migration_adapters"],
          outputs=["migration_verification"], gate=None),
@@ -73,6 +73,7 @@ BY_NAME = {phase["name"]: phase for phase in PHASES}
 GATES = {
     "catalog_review": "The behavior catalog, its scope and its risk ratings were reviewed by someone who knows the system",
     "contract_approval": "The behavioral contracts and every deviation the target relies on were approved by their owners",
+    "adapter_review": "The adapters were read against both systems: what each projects, translates, ignores and declares unobservable",
     "readiness_decision": "The readiness assessment was read and a go or no-go was decided for the offline stage",
 }
 GATE_PHASE = {phase["gate"]: phase["name"] for phase in PHASES if phase["gate"]}

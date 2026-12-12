@@ -257,6 +257,13 @@ class _Comparison:
         self.deviations = deviations
         self.findings = []
         self.used = set()
+        self.ordered = set()  # paths of the effects whose order is part of the contract
+
+    def _as_declared(self, path, observed, declared):
+        """An unordered collection is what a rule declares when it holds the same rows, in any order."""
+        if isinstance(observed, list) and isinstance(declared, list) and path not in self.ordered:
+            return _multiset(observed) == _multiset(declared)
+        return observed == declared
 
     def _approved(self, rule):
         return self.deviations.get(rule["deviation"], {}).get("status") == "approved"
@@ -280,8 +287,8 @@ class _Comparison:
                               note="%s is not approved, so the change it declares is not excused" % rule["deviation"])
                 return
             legacy_as_declared = _hidden(legacy) if rule["legacy"] == LEGACY_CANNOT_SHOW else \
-                (not _hidden(legacy) and legacy == rule["legacy"])
-            if legacy_as_declared and not _hidden(target) and target == rule["target"]:
+                (not _hidden(legacy) and self._as_declared(path, legacy, rule["legacy"]))
+            if legacy_as_declared and not _hidden(target) and self._as_declared(path, target, rule["target"]):
                 self._add(path, "approved_change", legacy, target, row, deviation=rule["deviation"])
             elif _hidden(target):
                 self._add(path, "not_observed", legacy, target, row, deviation=rule["deviation"])
@@ -427,6 +434,7 @@ def compare(case, scenario, legacy, target, canonical, deviations):
         return result
 
     comparison = _Comparison(case["rules"], deviations)
+    comparison.ordered = {"effects." + effect["name"] for effect in canonical["effects"] if effect.get("ordered")}
     left = tokenize(legacy, case["rules"]["identity"], canonical)
     right = tokenize(target, case["rules"]["identity"], canonical)
     for old, new in zip(left["steps"], right["steps"]):

@@ -1,0 +1,346 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "capture-baseline",
+  "legacy": {
+    "runnable": true,
+    "version": "shop.py as committed",
+    "build_sha256": "8f82fc604a39b69bf4f363fc110089e22809677652c3d17c5cebd6b11f2ee320",
+    "start_command": "python3 legacy/shop.py <db> init"
+  },
+  "environment": {
+    "kind": "offline",
+    "isolation": "in_process",
+    "reset": {
+      "method": "truncate_and_seed",
+      "verified": true
+    },
+    "clock": {
+      "controlled": true,
+      "method": "The program takes the business day as an argument and reads no clock"
+    },
+    "ids": {
+      "controlled": true,
+      "method": "The order sequence is restarted at 5000 before every run"
+    },
+    "database": {
+      "engine": "SQLite",
+      "version": "3",
+      "substitute": false
+    },
+    "fidelity": "production_like"
+  },
+  "masks": [],
+  "runs": [
+    {
+      "id": "run-1",
+      "started_at": "2026-12-12T09:00:00Z",
+      "completed_at": "2026-12-12T09:00:00Z",
+      "reset_before": true
+    },
+    {
+      "id": "run-2",
+      "started_at": "2026-12-12T09:00:00Z",
+      "completed_at": "2026-12-12T09:00:00Z",
+      "reset_before": true
+    }
+  ],
+  "cases": [
+    {
+      "id": "BSL-001",
+      "behavior": "BHV-001",
+      "scenario": "Placing an order stores it, reduces stock and returns its number",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "scenarios/card-order.json",
+        "sha256": "c3b05b93b313e805648f2fbe82a7079d43e439e22c574beec4f745083da8e8fc",
+        "sanitized": true
+      },
+      "requests": [
+        "place_order {\"card\": \"4111111111111111\", \"customer\": \"C-1\", \"day\": 1, \"item\": \"WIDGET\", \"quantity\": 1}"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "not_applicable",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-002"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-008"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "one order is stored",
+        "stock is reduced by the quantity",
+        "the order number, total and status are returned"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-002",
+      "behavior": "BHV-002",
+      "scenario": "The total is price times quantity plus 10% tax, rounded half up to the cent",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "scenarios/card-order.json",
+        "sha256": "c3b05b93b313e805648f2fbe82a7079d43e439e22c574beec4f745083da8e8fc",
+        "sanitized": true
+      },
+      "requests": [
+        "place_order {\"card\": \"4111111111111111\", \"customer\": \"C-1\", \"day\": 1, \"item\": \"WIDGET\", \"quantity\": 1}"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "not_applicable",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-002"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-008"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "the total is 3.69",
+        "a payment of 3.69 is captured",
+        "the order is paid"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-003",
+      "behavior": "BHV-003",
+      "scenario": "A refused card leaves no order, no payment and no stock change",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "scenarios/card-declined.json",
+        "sha256": "866da33f9365c0211a00c0e56235ce4e95f666153b3ab7ba9eef7fbb9fe7bda5",
+        "sanitized": true
+      },
+      "requests": [
+        "place_order {\"card\": \"4000000000000002\", \"customer\": \"C-1\", \"day\": 1, \"item\": \"WIDGET\", \"quantity\": 2}"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "captured",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-003"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-009"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "the request fails",
+        "no order or payment is stored",
+        "stock is unchanged"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-004",
+      "behavior": "BHV-004",
+      "scenario": "Cancelling an order returns its stock and refunds a captured payment",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "scenarios/cancel-paid-order.json",
+        "sha256": "96a553945c0e87fc1dab907feaaa3f40a2387e76ac942e240adee421523fb8db",
+        "sanitized": true
+      },
+      "requests": [
+        "place_order {\"card\": \"4111111111111111\", \"customer\": \"C-1\", \"day\": 1, \"item\": \"WIDGET\", \"quantity\": 2}",
+        "cancel_order {\"order_ref\": \"${steps.place.response.order_ref}\"}"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "not_applicable",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-004"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-010"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "the order is cancelled",
+        "stock is returned",
+        "the payment is refunded"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-005",
+      "behavior": "BHV-005",
+      "scenario": "A blocked customer cannot order",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "scenarios/blocked-customer.json",
+        "sha256": "f62d4a1fe7705bc0b7eb1f51ccbf8019c8979dabe92afe2f6699a1c08e2f8b59",
+        "sanitized": true
+      },
+      "requests": [
+        "place_order {\"card\": \"4111111111111111\", \"customer\": \"C-9\", \"day\": 1, \"item\": \"WIDGET\", \"quantity\": 1}"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "captured",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-005"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-011"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "the request is refused",
+        "nothing is stored"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-006",
+      "behavior": "BHV-006",
+      "scenario": "An order for more than the stock on hand is refused",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "scenarios/more-than-stock.json",
+        "sha256": "1e350ef77f6ae18ab8586a489ad5e051a24fc259de25b8814254e14b12e871fa",
+        "sanitized": true
+      },
+      "requests": [
+        "place_order {\"card\": \"4111111111111111\", \"customer\": \"C-1\", \"day\": 1, \"item\": \"WIDGET\", \"quantity\": 11}"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "captured",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-006"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-012"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "the request is refused",
+        "stock is unchanged"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    },
+    {
+      "id": "BSL-007",
+      "behavior": "BHV-007",
+      "scenario": "The nightly job expires unpaid orders held three days or more and returns their stock",
+      "input_origin": "generated",
+      "initial_state": {
+        "fixture": "scenarios/nightly-expiry.json",
+        "sha256": "521b5eefee23b54e3167f14932eacb635f4e44aeec42a8996be81a77ac52cc37",
+        "sanitized": true
+      },
+      "requests": [
+        "place_order {\"card\": \"\", \"customer\": \"C-1\", \"day\": 1, \"item\": \"WIDGET\", \"quantity\": 1}",
+        "place_order {\"card\": \"\", \"customer\": \"C-1\", \"day\": 2, \"item\": \"WIDGET\", \"quantity\": 2}",
+        "place_order {\"card\": \"\", \"customer\": \"C-1\", \"day\": 3, \"item\": \"WIDGET\", \"quantity\": 3}",
+        "expire_orders {\"day\": 5}"
+      ],
+      "aspects": {
+        "response": "captured",
+        "errors": "not_applicable",
+        "database_changes": "captured",
+        "transaction_outcome": "captured",
+        "side_effects": "not_applicable"
+      },
+      "status": "observed",
+      "runs": [
+        {
+          "run": "run-1",
+          "evidence": "EVD-007"
+        },
+        {
+          "run": "run-2",
+          "evidence": "EVD-013"
+        }
+      ],
+      "differences": [],
+      "observed_summary": [
+        "the orders of days 1 and 2 are expired",
+        "the order of day 3 is kept",
+        "the stock of the expired orders is returned"
+      ],
+      "expectation_check": {
+        "result": "confirmed"
+      },
+      "affected_by_substitute": false
+    }
+  ]
+}

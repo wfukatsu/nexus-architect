@@ -1,0 +1,44 @@
+{
+  "adapter": "ADP-001",
+  "effects": {
+    "order_event": {
+      "$not_observed": "The legacy shop publishes no events"
+    }
+  },
+  "initial_state_verified": true,
+  "not_observed": [
+    "effects.order_event"
+  ],
+  "scenario": "blocked-customer",
+  "state": {
+    "customer": [
+      {
+        "blocked": false,
+        "customer": "C-1"
+      },
+      {
+        "blocked": true,
+        "customer": "C-9"
+      }
+    ],
+    "order": [],
+    "payment": [],
+    "stock": [
+      {
+        "item": "WIDGET",
+        "on_hand": 10,
+        "unit_price": "3.35"
+      }
+    ]
+  },
+  "status": "completed",
+  "steps": [
+    {
+      "action": "place_order",
+      "error": "customer_blocked",
+      "name": "place",
+      "outcome": "error"
+    }
+  ],
+  "system": "legacy"
+}

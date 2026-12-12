@@ -27,7 +27,7 @@ where a person has to decide (@rules/system-migration.md §15).
 | 1 | `discover-behaviors` | the behavior catalog and its inventory | `catalog_review` |
 | 2 | `capture-baseline` | the executed baseline of the legacy system | — |
 | 3 | `define-behavioral-contracts` | contracts, mappings, deviations | `contract_approval` |
-| 4 | `generate-migration-adapters` | the canonical model and one adapter per system | — |
+| 4 | `generate-migration-adapters` | the canonical model and one adapter per system | `adapter_review` |
 | 5 | `verify-behavioral-equivalence` | verification cases and their results | — |
 | 6 | `assess-migration-readiness` | coverage, thresholds, the gate assessment | `readiness_decision` |
 

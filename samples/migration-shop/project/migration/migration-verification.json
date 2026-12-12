@@ -1,0 +1,414 @@
+{
+  "schema_version": 7,
+  "generated_at": "2026-12-12T09:00:00Z",
+  "generated_by": "verify-behavioral-equivalence",
+  "cases": [
+    {
+      "id": "VRF-001",
+      "title": "A card order whose total falls on half a cent",
+      "contracts": [
+        "BCT-001"
+      ],
+      "scenario": "scenarios/card-order.json",
+      "adapters": {
+        "legacy": "ADP-001",
+        "target": "ADP-002"
+      },
+      "rules": {
+        "identity": [
+          "order_ref"
+        ],
+        "approved_changes": [
+          {
+            "path": "effects.order_event",
+            "deviation": "DEV-001",
+            "legacy": "$not_observed",
+            "target": [
+              {
+                "type": "OrderPlaced",
+                "order_ref": "<order_ref#1>"
+              }
+            ]
+          }
+        ],
+        "tolerances": [],
+        "invariants": [
+          {
+            "name": "one_event_per_order_and_type",
+            "kind": "unique",
+            "collection": "effects.order_event",
+            "fields": [
+              "type",
+              "order_ref"
+            ]
+          },
+          {
+            "name": "events_name_stored_orders",
+            "kind": "references",
+            "from": "effects.order_event.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "one_payment_per_order",
+            "kind": "unique",
+            "collection": "state.payment",
+            "fields": [
+              "order_ref"
+            ]
+          },
+          {
+            "name": "payments_name_stored_orders",
+            "kind": "references",
+            "from": "state.payment.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "stock_never_negative",
+            "kind": "non_negative",
+            "field": "state.stock.on_hand"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VRF-002",
+      "title": "A refused card, across three services",
+      "contracts": [
+        "BCT-002"
+      ],
+      "scenario": "scenarios/card-declined.json",
+      "adapters": {
+        "legacy": "ADP-001",
+        "target": "ADP-002"
+      },
+      "rules": {
+        "identity": [
+          "order_ref"
+        ],
+        "approved_changes": [
+          {
+            "path": "effects.order_event",
+            "deviation": "DEV-001",
+            "legacy": "$not_observed",
+            "target": []
+          }
+        ],
+        "tolerances": [],
+        "invariants": [
+          {
+            "name": "one_event_per_order_and_type",
+            "kind": "unique",
+            "collection": "effects.order_event",
+            "fields": [
+              "type",
+              "order_ref"
+            ]
+          },
+          {
+            "name": "events_name_stored_orders",
+            "kind": "references",
+            "from": "effects.order_event.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "one_payment_per_order",
+            "kind": "unique",
+            "collection": "state.payment",
+            "fields": [
+              "order_ref"
+            ]
+          },
+          {
+            "name": "payments_name_stored_orders",
+            "kind": "references",
+            "from": "state.payment.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "stock_never_negative",
+            "kind": "non_negative",
+            "field": "state.stock.on_hand"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VRF-003",
+      "title": "Cancelling a paid order",
+      "contracts": [
+        "BCT-003"
+      ],
+      "scenario": "scenarios/cancel-paid-order.json",
+      "adapters": {
+        "legacy": "ADP-001",
+        "target": "ADP-002"
+      },
+      "rules": {
+        "identity": [
+          "order_ref"
+        ],
+        "approved_changes": [
+          {
+            "path": "effects.order_event",
+            "deviation": "DEV-001",
+            "legacy": "$not_observed",
+            "target": [
+              {
+                "type": "OrderPlaced",
+                "order_ref": "<order_ref#1>"
+              },
+              {
+                "type": "OrderCancelled",
+                "order_ref": "<order_ref#1>"
+              }
+            ]
+          }
+        ],
+        "tolerances": [],
+        "invariants": [
+          {
+            "name": "one_event_per_order_and_type",
+            "kind": "unique",
+            "collection": "effects.order_event",
+            "fields": [
+              "type",
+              "order_ref"
+            ]
+          },
+          {
+            "name": "events_name_stored_orders",
+            "kind": "references",
+            "from": "effects.order_event.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "one_payment_per_order",
+            "kind": "unique",
+            "collection": "state.payment",
+            "fields": [
+              "order_ref"
+            ]
+          },
+          {
+            "name": "payments_name_stored_orders",
+            "kind": "references",
+            "from": "state.payment.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "stock_never_negative",
+            "kind": "non_negative",
+            "field": "state.stock.on_hand"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VRF-004",
+      "title": "A blocked customer orders",
+      "contracts": [
+        "BCT-004"
+      ],
+      "scenario": "scenarios/blocked-customer.json",
+      "adapters": {
+        "legacy": "ADP-001",
+        "target": "ADP-002"
+      },
+      "rules": {
+        "identity": [
+          "order_ref"
+        ],
+        "approved_changes": [
+          {
+            "path": "effects.order_event",
+            "deviation": "DEV-001",
+            "legacy": "$not_observed",
+            "target": []
+          }
+        ],
+        "tolerances": [],
+        "invariants": [
+          {
+            "name": "one_event_per_order_and_type",
+            "kind": "unique",
+            "collection": "effects.order_event",
+            "fields": [
+              "type",
+              "order_ref"
+            ]
+          },
+          {
+            "name": "events_name_stored_orders",
+            "kind": "references",
+            "from": "effects.order_event.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "one_payment_per_order",
+            "kind": "unique",
+            "collection": "state.payment",
+            "fields": [
+              "order_ref"
+            ]
+          },
+          {
+            "name": "payments_name_stored_orders",
+            "kind": "references",
+            "from": "state.payment.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "stock_never_negative",
+            "kind": "non_negative",
+            "field": "state.stock.on_hand"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VRF-005",
+      "title": "An order for more than the stock on hand",
+      "contracts": [
+        "BCT-005"
+      ],
+      "scenario": "scenarios/more-than-stock.json",
+      "adapters": {
+        "legacy": "ADP-001",
+        "target": "ADP-002"
+      },
+      "rules": {
+        "identity": [
+          "order_ref"
+        ],
+        "approved_changes": [
+          {
+            "path": "effects.order_event",
+            "deviation": "DEV-001",
+            "legacy": "$not_observed",
+            "target": []
+          }
+        ],
+        "tolerances": [],
+        "invariants": [
+          {
+            "name": "one_event_per_order_and_type",
+            "kind": "unique",
+            "collection": "effects.order_event",
+            "fields": [
+              "type",
+              "order_ref"
+            ]
+          },
+          {
+            "name": "events_name_stored_orders",
+            "kind": "references",
+            "from": "effects.order_event.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "one_payment_per_order",
+            "kind": "unique",
+            "collection": "state.payment",
+            "fields": [
+              "order_ref"
+            ]
+          },
+          {
+            "name": "payments_name_stored_orders",
+            "kind": "references",
+            "from": "state.payment.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "stock_never_negative",
+            "kind": "non_negative",
+            "field": "state.stock.on_hand"
+          }
+        ]
+      }
+    },
+    {
+      "id": "VRF-006",
+      "title": "The nightly job on the three-day boundary",
+      "contracts": [
+        "BCT-006"
+      ],
+      "scenario": "scenarios/nightly-expiry.json",
+      "adapters": {
+        "legacy": "ADP-001",
+        "target": "ADP-002"
+      },
+      "rules": {
+        "identity": [
+          "order_ref"
+        ],
+        "approved_changes": [
+          {
+            "path": "effects.order_event",
+            "deviation": "DEV-001",
+            "legacy": "$not_observed",
+            "target": [
+              {
+                "type": "OrderPlaced",
+                "order_ref": "<order_ref#1>"
+              },
+              {
+                "type": "OrderPlaced",
+                "order_ref": "<order_ref#2>"
+              },
+              {
+                "type": "OrderPlaced",
+                "order_ref": "<order_ref#3>"
+              },
+              {
+                "type": "OrderExpired",
+                "order_ref": "<order_ref#1>"
+              },
+              {
+                "type": "OrderExpired",
+                "order_ref": "<order_ref#2>"
+              }
+            ]
+          }
+        ],
+        "tolerances": [],
+        "invariants": [
+          {
+            "name": "one_event_per_order_and_type",
+            "kind": "unique",
+            "collection": "effects.order_event",
+            "fields": [
+              "type",
+              "order_ref"
+            ]
+          },
+          {
+            "name": "events_name_stored_orders",
+            "kind": "references",
+            "from": "effects.order_event.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "one_payment_per_order",
+            "kind": "unique",
+            "collection": "state.payment",
+            "fields": [
+              "order_ref"
+            ]
+          },
+          {
+            "name": "payments_name_stored_orders",
+            "kind": "references",
+            "from": "state.payment.order_ref",
+            "to": "state.order.order_ref"
+          },
+          {
+            "name": "stock_never_negative",
+            "kind": "non_negative",
+            "field": "state.stock.on_hand"
+          }
+        ]
+      }
+    }
+  ]
+}

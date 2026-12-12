@@ -1,0 +1,38 @@
+{
+  "id": "more-than-stock",
+  "contracts": [
+    "BCT-005"
+  ],
+  "initial_state": {
+    "customer": [
+      {
+        "customer": "C-1",
+        "blocked": false
+      },
+      {
+        "customer": "C-9",
+        "blocked": true
+      }
+    ],
+    "stock": [
+      {
+        "item": "WIDGET",
+        "unit_price": "3.35",
+        "on_hand": 10
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "place",
+      "action": "place_order",
+      "input": {
+        "customer": "C-1",
+        "item": "WIDGET",
+        "quantity": 11,
+        "day": 1,
+        "card": "4111111111111111"
+      }
+    }
+  ]
+}

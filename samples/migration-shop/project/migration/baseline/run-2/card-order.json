@@ -1,0 +1,64 @@
+{
+  "adapter": "ADP-001",
+  "effects": {
+    "order_event": {
+      "$not_observed": "The legacy shop publishes no events"
+    }
+  },
+  "initial_state_verified": true,
+  "not_observed": [
+    "effects.order_event"
+  ],
+  "scenario": "card-order",
+  "state": {
+    "customer": [
+      {
+        "blocked": false,
+        "customer": "C-1"
+      },
+      {
+        "blocked": true,
+        "customer": "C-9"
+      }
+    ],
+    "order": [
+      {
+        "customer": "C-1",
+        "item": "WIDGET",
+        "order_ref": "5000",
+        "placed_day": 1,
+        "quantity": 1,
+        "status": "paid",
+        "total": "3.69"
+      }
+    ],
+    "payment": [
+      {
+        "amount": "3.69",
+        "order_ref": "5000",
+        "status": "captured"
+      }
+    ],
+    "stock": [
+      {
+        "item": "WIDGET",
+        "on_hand": 9,
+        "unit_price": "3.35"
+      }
+    ]
+  },
+  "status": "completed",
+  "steps": [
+    {
+      "action": "place_order",
+      "name": "place",
+      "outcome": "ok",
+      "response": {
+        "order_ref": "5000",
+        "status": "paid",
+        "total": "3.69"
+      }
+    }
+  ],
+  "system": "legacy"
+}
