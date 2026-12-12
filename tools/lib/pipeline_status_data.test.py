@@ -1231,6 +1231,22 @@ def check_human_gate(root):
           ph["analyze-ui"]["status"] == "skipped" and not ph["analyze-ui"]["stale_skip"], ph["analyze-ui"]["status"])
     check("the re-derived phase is runnable when its dependencies are met",
           ph["design-data-layer"]["runnable"] or ph["design-data-layer"]["blocked_by"], ph["design-data-layer"]["blocked_by"])
+    write(os.path.join(d, "work", "pipeline-progress.json"), json.dumps({
+        "options": {"profile": "full", "scalardb_enabled": False},
+        "phases": {
+            "redesign": {"status": "failed", "plugin": "architect"},
+            "design-microservices": {"status": "skipped", "plugin": "architect",
+                                     "summary": "dependency redesign failed"},
+        },
+    }))
+    cascade = P.derive_all(d)["phases"]["design-microservices"]
+    check("a phase skipped because its dependency failed is pending again, blocked by that phase",
+          cascade["status"] == "pending" and cascade["stale_skip"]
+          and "redesign" in cascade["blocked_by"] and not cascade["runnable"],
+          (cascade["status"], cascade["blocked_by"]))
+    check("its default action is to run the phase that blocks it",
+          P.default_action(P.derive_all(d), cascade) == ("run blocking phase", "/architect:redesign"),
+          P.default_action(P.derive_all(d), cascade))
     check("a resume point naming no phase is dropped with a warning",
           st["resume_point"] is None and any("resume_point names no-such-phase" in w for w in st["warnings"]),
           st["warnings"])

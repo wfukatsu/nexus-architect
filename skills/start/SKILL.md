@@ -194,10 +194,13 @@ rather than leaving the omission silent.
 3b. **Decide the learned rules left `proposed`** (unless `options.learnings` is `false`):
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list status=proposed format=json`
    lists what an earlier `/architect:pipeline` run, or another project on a shared store, proposed
-   and nobody decided. Put each to the user — one `AskUserQuestion` per rule, accept / reject /
-   "Other" with a rewording, the rule's `occurrences` and `rationale` in the description — and
-   record each with `learned_rules.py decide` (@rules/learned-rules.md §3) before the first design
-   phase, so what is accepted is in force for this run. Nothing proposed: say so in one line
+   and nobody decided. Put them to the user in one `AskUserQuestion` call — one question per rule,
+   accept / reject / "Other" with a rewording, the rule's `occurrences` and `rationale` in the
+   description — and record each with `learned_rules.py decide` (@rules/learned-rules.md §3) before
+   the first design phase, so what is accepted is in force for this run. At most four rules are
+   asked in a run (@rules/open-questions.md §2): with more, take the four with the most
+   `occurrences`, leave the rest `proposed`, and say how many remain for the next run. Nothing
+   proposed: say so in one line
 4. Execute skills in dependency order per `skill-dependencies.yaml` — a dialogue-driven phase
    inline, every other phase as a sub-agent on its manifest model (see Phase Execution) —
    recording each phase
@@ -338,6 +341,13 @@ On phase failure, present choices to the user via AskUserQuestion:
 
 A retry re-stamps the phase `in_progress` with a new `started_at`; the failed attempt's outputs count
 only if their mtime is at or after it (`/architect:pipeline` § Phase Execution).
+
+"Skip and continue" leaves the phase `failed` and applies the cascade of `/architect:pipeline`
+§ Error Handling: when the phase is not `optional: true`, every phase that depends on it, directly
+or through another, is recorded `skipped` with summary `dependency <name> failed` and is not run —
+name them to the user before continuing. When it is optional, its declared outputs are moved to
+`work/superseded/<UTC stamp>/<phase>/` and its dependents run, each summary saying
+`without <name> (failed)`. Phases that do not depend on it continue either way.
 
 ## Context Management
 
