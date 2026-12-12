@@ -10,7 +10,7 @@ globs:
 # ScalarDB Saga Rules
 
 Reference snapshot for **ScalarDB Saga 3.20.0 — the first GA release** (2026-10-29, Apache-2.0),
-from the OKF knowledge bundle `products/scalardb-saga/3.20/` (bundle v1.3.0: `overview.md`,
+from the OKF knowledge bundle `products/scalardb-saga/3.20/` (bundle v1.4.0, commit `975847d`: `overview.md`,
 `getting-started.md`, `guides/configurations.md`, `guides/run-saga-transactions.md`,
 `guides/model-your-workflow.md`, `guides/rest-api.md`, `guides/scalardb-saga-status-codes.md`,
 `server-deployment.md`, `reference/`, `releases/release-notes.md`). The bundle's **3.19** line is
@@ -24,8 +24,10 @@ ScalarDB Saga is a saga orchestration engine for microservices. It coordinates e
 distributed transactions across **services** — where a single ACID transaction is not possible —
 using the Saga pattern (steps with compensations) or TCC (try / confirm / cancel). It keeps saga
 state durable **through ScalarDB**, so it runs on any database ScalarDB supports and needs no
-message broker. No edition or licence is involved: the engine is Apache-2.0 and stores its state
-through ScalarDB Core's Consensus Commit.
+message broker. The engine is Apache-2.0 (`overview.md` § License) and stores its state through
+ScalarDB Core's Consensus Commit, so it needs no ScalarDB Enterprise edition. Whether a ScalarDB
+support contract covers the Saga engine is not stated in the bundle — **unconfirmed**; record it as
+a question for the contract owner instead of writing "no licence is involved".
 
 Choose against the strongly consistent options in @rules/scalardb-2pc-patterns.md:
 
@@ -34,7 +36,18 @@ Choose against the strongly consistent options in @rules/scalardb-2pc-patterns.m
 | Correctness requires immediate consistency across the services | ScalarDB transaction (shared cluster or the Microservice Transaction API on separated clusters; the 2PC interface only as a recorded deviation) |
 | A step calls an external system, runs long, or cannot hold a transaction open | ScalarDB Saga |
 | Compensation is defined and business-acceptable ("refund", "release", "cancel") | ScalarDB Saga |
-| No meaningful compensation exists for a step | Not a saga — keep it inside one ScalarDB transaction |
+| No meaningful compensation exists for a step | Keep it inside one ScalarDB transaction, or make it the pivot or a step after it in a `MIXED` / `FORWARD` saga (§ Recovery Strategy) — where it must then be able to succeed eventually |
+
+The product states the same rule in one sentence: "Use ScalarDB transactions where correctness requires
+immediate consistency, and ScalarDB Saga where eventual consistency with compensation is sufficient"
+(`overview.md`). `define-requirements`, `design-scalardb` and `product:design-architecture` all decide on
+that sentence; none of them chooses a saga because the system has many services.
+
+**A saga has no isolation.** Between a step and its compensation other transactions and other sagas see
+and change the intermediate state; the product documents no isolation feature. The design names, per
+saga, what another reader may see mid-flight and the countermeasure — a pending status on the row, a
+reservation (TCC), re-reading before a later step writes, or ordering steps so the risky write comes last
+(toolkit guidance; the engine enforces none of it).
 
 ## SAGA vs TCC
 
@@ -60,17 +73,54 @@ Pick `TCC` when a partial confirm is unacceptable and every participant can hold
   earlier attempt exists. A generated ID plus a retry after a failure that reached the server
   starts a second saga. Retention deletes finished sagas, so a later start with the same ID runs
   the saga again — deduplicate in the application if retries can arrive after the retention window.
-- **Compensations must be defined for every step that has one.** A step with no compensation makes
-  the saga un-rollbackable past that point.
+- **Every step in `SAGA` mode has both `execution` and `compensation`** — the definition is rejected
+  otherwise, "even for a step that, by its position after the pivot, will never be compensated"
+  (`guides/model-your-workflow.md`). A step that cannot be undone is placed by the recovery strategy,
+  not by leaving its compensation out.
 - **Compensations must eventually succeed.** A saga whose recovery keeps failing past
   `recovery.escalation_grace_period_seconds` (default 14400 s = 4 h) is escalated to `ESCALATED`
   and waits for an operator. Design compensations so they cannot fail permanently.
-- **Retries are classified, not blanket.** Per-step retry policies with exponential backoff apply to
+- **Retries are classified, not blanket.** A step's `retryPolicy` (or the definition's
+  `defaultRetryPolicy`; 3 attempts, 1 s doubling up to 30 s when neither is set) applies to the **forward
+  call only** — `execution` in `SAGA`, `reservation` in `TCC`. `compensation` and `cancellation` run on a
+  fixed policy of 3 attempts, `confirmation` of 10; when attempts run out, background recovery tries again
+  within the grace period. Retry applies to
   transient failures (5xx, 408, 429, transport errors) and not to permanent ones (other 4xx — a
   `422` is final). A participant that returns 4xx for a retryable condition will not be retried.
 - **The state store is production data.** Saga state and its event history live in the ScalarDB
   store configured by `scalar.db.*` (namespace `saga`) — it must be a real, backed-up database,
   never ephemeral container storage.
+
+## Recovery Strategy
+
+`recoveryStrategy` tells the engine how the steps divide (`guides/model-your-workflow.md`); every saga in
+the design names one, with the reason:
+
+| `recoveryStrategy` | When a step fails | Use when |
+|--------------------|-------------------|----------|
+| `BACKWARD` (default) | Every completed step is compensated; the saga ends `COMPENSATED` | Every step can be undone |
+| `FORWARD` | Nothing is compensated; the saga stays `RUNNING` and recovery retries the failed step until it succeeds or the grace period passes | No step can be undone, but every step will succeed eventually |
+| `MIXED` | A failure at or before the pivot compensates the steps up to it; a failure after the pivot is retried forward | There is a point of no return in the middle |
+
+With `MIXED`, exactly one step carries `"pivot": true`; it cannot be the first step or the last, and
+`BACKWARD` / `FORWARD` definitions mark none. Order the steps compensatable first, then the pivot, then
+retriable. A forward-only step that keeps failing past the grace period escalates the saga, so it should
+fail only for reasons that pass.
+
+## What the Engine Provides, and What the Toolkit Generates
+
+ScalarDB Saga already provides what a hand-written saga has to build: the durable saga state and event
+log, the claim that lets another replica take over a stalled saga (`owner_id`, staleness threshold),
+listing by status, retries, compensation in reverse, escalation and retention. A design on ScalarDB Saga
+does **not** specify a saga state table, an index table of running sagas or a recovery worker of its own —
+those are the engine's. Hand-written orchestration is a deviation recorded in an ADR
+(@rules/architecture-decision-records.md), for a project that cannot run the engine.
+
+The toolkit stops at design for the engine itself: `design-scalardb` writes the saga's steps, mode,
+recovery strategy and participant readiness, and `generate-scalardb-code` generates and tests the
+**participant** side (idempotent step and compensation endpoints, `SagaCompensationIT`). No skill
+generates the saga definition file, the service files or the saga server's deployment — write them from
+this rule and the pinned `guides/`, and say so in the run summary.
 
 ## External Participants
 
@@ -188,8 +238,8 @@ response fields (JSONPath) back into it.
 }
 ```
 
-Optional fields seen in the shipped definitions: top-level `version`, `recoveryStrategy`
-(`BACKWARD`), `timeoutMillis`; per-step `timeoutMillis`, `retryPolicy`, and `async` for a step
+Optional fields: top-level `version`, `recoveryStrategy` (`BACKWARD` default, `FORWARD`, `MIXED` —
+§ Recovery Strategy), `defaultRetryPolicy`, `timeoutMillis`; per-step `pivot`, per-step `timeoutMillis`, `retryPolicy`, and `async` for a step
 that parks the saga until a callback (requires `callback.base_url` + `callback.secret`).
 
 ## Deployment Modes

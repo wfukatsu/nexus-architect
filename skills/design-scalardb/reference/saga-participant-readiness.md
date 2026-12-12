@@ -1,7 +1,7 @@
 # Saga Participant Readiness — section template
 
 The section `/architect:design-scalardb` writes into `reports/03_design/scalardb-transaction.md` for every
-saga, **before** the five-point saga checklist. The rule behind it is
+saga, **before** the rest of the saga design checklist. The rule behind it is
 `rules/scalardb-saga-patterns.md` § External Participants; this file fixes the shape so a reviewer can
 read any project's table the same way.
 

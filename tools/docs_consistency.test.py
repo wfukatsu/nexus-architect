@@ -965,6 +965,22 @@ check("migrate-postgresql points to the SQL migration and the wire protocol",
 check("postgres_sql is the interactive default only for a PostgreSQL source",
       "On an Oracle or MySQL source the default is the other way round" in read("skills/design-sql-migration/SKILL.md"))
 
+print("Saga guidance follows ScalarDB Saga, not a hand-written orchestrator")
+saga_rule = read("rules/scalardb-saga-patterns.md")
+check("the saga rule gives the three recovery strategies, the forward-only retry policy and the compensation rule",
+      all(t in saga_rule for t in ("| `FORWARD` |", "| `MIXED` |", "exactly one step carries `\"pivot\": true`",
+                                   "**forward\n  call only**", "has both `execution` and `compensation`")))
+check("the saga rule states the lack of isolation, what the engine provides and where generation stops",
+      all(t in saga_rule for t in ("**A saga has no isolation.**", "does **not** specify a saga state table",
+                                   "No skill\ngenerates the saga definition file"))
+      and "No edition or licence is involved" not in saga_rule)
+design_scalardb = read("skills/design-scalardb/SKILL.md")
+check("design-scalardb designs the engine's settings and keeps hand-written orchestration as a deviation",
+      "ADR-recorded deviation and must design them itself" in design_scalardb
+      and "**Recovery strategy and pivot**" in design_scalardb and "**Isolation**" in design_scalardb)
+check("generate-scalardb-code says the saga definition and server deployment are not generated",
+      "are not generated" in read("skills/generate-scalardb-code/SKILL.md"))
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)
