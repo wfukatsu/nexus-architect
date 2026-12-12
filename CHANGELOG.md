@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.82.0] - 2026-12-12
+
+The rest of the evidence-driven system migration pipeline (#248): differential verification, the
+readiness gate, the orchestrator and its sample, then the wave stage — coexistence, data migration,
+cutover, coexistence verification, replay and shadow — and the status dashboard with the
+decommission gate (Issues #254–#263, PRs #283–#292), plus a guide to all twelve skills (PR #293).
+
+### Added
+- **Nine commands** (extension tier; 138 commands):
+  - `/architect:verify-behavioral-equivalence` (sonnet) runs one scenario through both adapters and
+    compares the observations: `equivalent`, `approved_change`, or a mismatch
+    (`tools/lib/migration_diff.py`).
+  - `/architect:assess-migration-readiness` (sonnet) measures coverage over eleven dimensions of a
+    versioned denominator against approved thresholds and runs the readiness gate
+    (`tools/lib/migration_readiness.py`).
+  - `/architect:migrate-system` (opus) is the entry point: it runs the six offline phases in order,
+    resumes an interrupted run, reruns what an upstream change made stale, and stops at four human
+    gates — `catalog_review`, `contract_approval`, `adapter_review`, `readiness_decision`
+    (`tools/lib/migration_run.py`, state in `work/migration-run.json`).
+  - `/architect:design-migration-bridge` (opus) splits the migration into waves in which every
+    piece of shared state has exactly one writer (`tools/lib/migration_waves.py`).
+  - `/architect:design-data-migration` (opus) designs snapshot, change capture and reconciliation;
+    `tools/lib/migration_reconcile.py` applies sample change streams idempotently and reconciles
+    only at one watermark.
+  - `/architect:design-cutover` (opus) writes each wave's runbook; `tools/lib/migration_cutover.py`
+    judges rehearsal logs, and approval needs passed `happy_path` and `failure_during_transfer`
+    rehearsals.
+  - `/architect:verify-coexistence` (sonnet) checks named invariants in the states in between, over
+    seven required scenario categories per wave (`tools/lib/migration_coexistence.py`).
+  - `/architect:design-replay-shadow` (opus) designs capture, sanitization, replay and shadow
+    isolation; `tools/lib/migration_replay.py` refuses unsanitized files and fails any run that
+    reached production.
+  - `/architect:plan-decommission` (opus; `--status-only` for the dashboard alone) computes the
+    migration status from every artifact and runs the decommission gate with a fingerprinted
+    sign-off (`tools/lib/migration_status.py`).
+- **Schema v6 and v7** of the core migration artifacts: `migration-verification.json` (ninth
+  artifact, with an optional `ordered` on a canonical effect) and `migration-readiness.json`
+  (tenth, with `readiness_gate` evidence). Older projects upgrade with nothing invented.
+- **Six stage artifacts**, each with its own `schema_version` under
+  `skills/common/system-migration/stages/`: `migration-waves.json`, `data-migration.json`,
+  `cutover-runbook.json`, `coexistence-verification.json`, `replay-shadow.json`,
+  `decommission-plan.json`. They are optional and validated when present
+  (`tools/lib/migration_stage.py`).
+- **`samples/migration-shop/`**: a legacy program, its three-service replacement, ten seeded faults
+  and nine concealments with a ground truth; `python3 samples/migration-shop/evaluate.py` needs no
+  model and no network.
+- `rules/system-migration.md` §13–§21, and one suite per tool (`tools/lib/migration_*.test.py`).
+- **`docs/system-migration.md`** and `docs/system-migration_ja.md`, linked from the README, the
+  skill reference and getting started.
+
+### Changed
+- Differential verification matches the rows of an effect an approved deviation declares unordered
+  as a multiset.
+
+### Not included
+- No skill was run against a model. Rehearsal logs, coexistence traces and replay sequences in the
+  suites are synthetic.
+- The tools judge what a harness recorded: a write or a delivery that was not logged is not seen.
+- Nothing here acts on production; capture, mirroring, cutover and decommission steps are the
+  team's to carry out.
+
 ## [0.81.0] - 2026-12-11
 
 Verification adapters, the fourth skill of the evidence-driven system migration pipeline (#248):

@@ -7,6 +7,65 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.82.0] - 2026-12-12
+
+証跡にもとづくシステム移行パイプライン（#248）の残りをすべて追加しました。差分検証、レディネスゲート、
+オーケストレーターとそのサンプル、ウェーブ段階（共存、データ移行、カットオーバー、共存検証、
+リプレイとシャドー）、ステータスダッシュボードと廃止ゲートです（Issue #254〜#263、PR #283〜#292）。
+12 のスキルをまとめたガイドも加えました（PR #293）。
+
+### 追加
+- **9 つのコマンド**（拡張ティア。コマンドは 138 個になりました）:
+  - `/architect:verify-behavioral-equivalence`（sonnet）: 1 つのシナリオを両方のアダプタで実行し、
+    観測結果を比較します。結果は `equivalent`、`approved_change`、不一致のいずれかです
+    （`tools/lib/migration_diff.py`）。
+  - `/architect:assess-migration-readiness`（sonnet）: バージョン管理された分母の 11 の次元で
+    カバレッジを測り、承認済みのしきい値と比べて、レディネスゲートを実行します
+    （`tools/lib/migration_readiness.py`）。
+  - `/architect:migrate-system`（opus）: 入口です。オフラインの 6 フェーズを順に実行し、中断した
+    実行を再開し、上流の変更で古くなったフェーズをやり直し、4 つの人のゲート（`catalog_review`、
+    `contract_approval`、`adapter_review`、`readiness_decision`）で止まります
+    （`tools/lib/migration_run.py`、状態は `work/migration-run.json`）。
+  - `/architect:design-migration-bridge`（opus）: 移行をウェーブに分けます。共有される状態の
+    書き手は、どのウェーブでも 1 つだけです（`tools/lib/migration_waves.py`）。
+  - `/architect:design-data-migration`（opus）: スナップショット、変更の取り込み、照合を設計します。
+    `tools/lib/migration_reconcile.py` はサンプルの変更ストリームを冪等に適用し、同じ
+    ウォーターマークでだけ照合します。
+  - `/architect:design-cutover`（opus）: ウェーブごとの手順書を書きます。
+    `tools/lib/migration_cutover.py` がリハーサルのログを判定し、承認には `happy_path` と
+    `failure_during_transfer` の合格が必要です。
+  - `/architect:verify-coexistence`（sonnet）: 名前を付けた不変条件を途中の状態でも検査します。
+    ウェーブごとに 7 つの分類のシナリオが必要です（`tools/lib/migration_coexistence.py`）。
+  - `/architect:design-replay-shadow`（opus）: 取得、サニタイズ、リプレイ、シャドーの隔離を
+    設計します。`tools/lib/migration_replay.py` はサニタイズされていないファイルを拒否し、本番に
+    届いた実行を不合格にします。
+  - `/architect:plan-decommission`（opus。`--status-only` でダッシュボードだけ）: すべての成果物から
+    移行の現在地を計算し、廃止ゲートを実行します。サインオフには根拠のフィンガープリントが付きます
+    （`tools/lib/migration_status.py`）。
+- コア移行成果物の **スキーマ v6 と v7**: `migration-verification.json`（9 つ目。共通モデルの効果に
+  任意の `ordered` を追加）と `migration-readiness.json`（10 個目。証拠の種類に `readiness_gate` を
+  追加）。古いプロジェクトを昇格しても、何も作り足されません。
+- **6 つのステージ成果物**。それぞれ独自の `schema_version` を持ち、スキーマは
+  `skills/common/system-migration/stages/` にあります: `migration-waves.json`、
+  `data-migration.json`、`cutover-runbook.json`、`coexistence-verification.json`、
+  `replay-shadow.json`、`decommission-plan.json`。任意で、存在すれば検証されます
+  （`tools/lib/migration_stage.py`）。
+- **`samples/migration-shop/`**: レガシープログラム、3 サービスの新システム、仕込んだ 10 の欠陥と
+  9 つの隠し方、その正解データです。`python3 samples/migration-shop/evaluate.py` はモデルも
+  ネットワークも使いません。
+- `rules/system-migration.md` §13〜§21 と、ツールごとのスイート（`tools/lib/migration_*.test.py`）。
+- **`docs/system-migration.md`** と `docs/system-migration_ja.md`。README、スキルリファレンス、
+  getting started からリンクしています。
+
+### 変更
+- 差分検証は、承認済みの差異が「順序を持たない」と宣言した効果の行を、順不同で照合します。
+
+### 含まれないもの
+- どのスキルもモデルでは実行していません。スイートで使うリハーサルのログ、共存トレース、リプレイの
+  シーケンスは合成データです。
+- ツールが判定するのは、ハーネスが記録したものです。記録されなかった書き込みや配信は見えません。
+- 本番に対しては何も行いません。取得、複製、カットオーバー、廃止の各手順を実行するのはチームです。
+
 ## [0.81.0] - 2026-12-11
 
 証跡にもとづくシステム移行パイプライン（#248）の 4 つ目のスキルとして、検証用アダプタを追加しました。
