@@ -120,6 +120,17 @@ def main():
         rel = subprocess.run([sys.executable, tool, "."], capture_output=True, text=True, cwd=project)
         check("the project named as `.` from inside it is checked the same", rel.returncode == 0,
               rel.stdout[-300:])
+        os.makedirs(os.path.join(project, "work/revision-rounds"))
+        kept = "work/revision-rounds/round-1-synthesis.json"
+        shutil.copy(os.path.join(project, "reports/review/review-synthesis.json"), os.path.join(project, kept))
+        with open(os.path.join(project, "reports/review/review-synthesis.json"), "w") as f:
+            json.dump({"findings": [{"id": "SYN-001"}, {"id": "SYN-900"}]}, f)   # the reviews ran again
+        check("after a re-review the plan no longer matches the live synthesis",
+              "SYN-900: in the synthesis, not in the plan" in run(PLAN).stdout)
+        check("but matches the synthesis it names as its own", run(dict(PLAN, synthesis=kept)).returncode == 0)
+        check("a synthesis path outside the project is a usage error",
+              run(dict(PLAN, synthesis="../x.json")).returncode == 2)
+        shutil.copy(os.path.join(project, kept), os.path.join(project, "reports/review/review-synthesis.json"))
         check("an unknown argument is a usage error", run(PLAN, "now").returncode == 2)
         os.remove(os.path.join(project, "work/revision-plan.json"))
         check("a project without a plan is a usage error",

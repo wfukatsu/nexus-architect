@@ -71,7 +71,7 @@ Write `work/revision-plan.json` — one item per finding of the synthesis, no fi
 {
   "schema_version": 1,
   "round": 1,
-  "synthesis": "<review_id of the synthesis this plan was made from>",
+  "review_id": "<review_id of the synthesis this plan was made from>",
   "items": [
     {"finding": "SYN-010", "class": "edit", "status": "planned",
      "documents": ["reports/03_design/api-specifications/operation-contracts.md"],
@@ -135,6 +135,11 @@ the item `unresolved` with the reason in `note`. Several items naming one skill 
 
 ## Step 5: Review Again
 
+The reviews number their findings afresh, so the plan would no longer match. First keep the
+synthesis this round answered: copy `reports/review/review-synthesis.json` to
+`work/revision-rounds/round-<n>-synthesis.json` and write that path as the plan's `synthesis` —
+`revision_plan.py` then checks the plan against it.
+
 Re-run the review perspectives whose inputs changed — each perspective reads
 `reports/03_design/**` and `reports/08_infrastructure/**`, so after any edit that is normally all
 of the perspectives the synthesis scored — then `/architect:review-synthesizer`. Stamp each as the
@@ -144,7 +149,8 @@ registry rules say (@skills/common/progress-registry.md): `in_progress` before, 
 
 Read the new verdict. Stop when it is `PASS` or `CONDITIONAL_PASS`, when `--rounds` is reached, or
 when the round closed no item (the same findings came back: more rounds will not help — say so).
-Otherwise write the next plan from the new synthesis with `round` raised by one, carrying
+Otherwise move the plan to `work/revision-rounds/round-<n>-plan.json` and write the next one from
+the new synthesis (no `synthesis` key: it answers the live file) with `round` raised by one, carrying
 `waiting` and `unresolved` items over when the new synthesis still holds the finding they answer
 to, and go to Step 2.
 

@@ -118,15 +118,27 @@ def main(argv):
         sys.stderr.write(__doc__)
         return 2
     project_dir = argv[0]
-    loaded = []
-    for rel in (PLAN, SYNTHESIS):
-        try:
-            with open(os.path.join(project_dir, rel), "r", encoding="utf-8") as f:
-                loaded.append(json.load(f))
-        except (OSError, ValueError) as e:
-            sys.stderr.write("revision_plan: cannot read %s: %s\n" % (rel, e))
+
+    def load(rel):
+        with open(os.path.join(project_dir, rel), "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    rel = PLAN
+    try:
+        plan = load(PLAN)
+        # A plan answers the synthesis it was made from. Once the reviews have run again the live
+        # synthesis is a different set of findings under the same ids, so the plan names the copy
+        # the skill kept (`synthesis`); without one it is the live file.
+        rel = plan.get("synthesis") if isinstance(plan, dict) and plan.get("synthesis") else SYNTHESIS
+        root = os.path.abspath(project_dir)
+        if not isinstance(rel, str) or os.path.isabs(rel) or not os.path.normpath(
+                os.path.join(root, rel)).startswith(root + os.sep):
+            sys.stderr.write("revision_plan: synthesis is not a path inside the project: %r\n" % (rel,))
             return 2
-    plan, synthesis = loaded
+        synthesis = load(rel)
+    except (OSError, ValueError) as e:
+        sys.stderr.write("revision_plan: cannot read %s: %s\n" % (rel, e))
+        return 2
     found = problems(project_dir, plan, synthesis if isinstance(synthesis, dict) else {}, questions_of(project_dir))
     for line in found:
         sys.stdout.write(line + "\n")
