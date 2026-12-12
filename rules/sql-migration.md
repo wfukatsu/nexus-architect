@@ -43,11 +43,12 @@ and are reported as open work, never silently dropped.
 - `postgres_sql` is what changes for a **PostgreSQL source**: the application keeps its SQL and its PostgreSQL
   driver, and a statement the converter marks `PLANNED` or `ERROR` for a join, an aggregate, a window function
   or a recursive CTE runs as written. It is refused for the shapes the frontend rejects with an error, matched
-  on the inventory's masked text: `COPY`, `MERGE`, cursors (`DECLARE` / `FETCH` / `WHERE CURRENT OF`),
+  on the inventory's masked text: `COPY`, cursors (`DECLARE` / `FETCH` / `WHERE CURRENT OF`),
   `SELECT ... INTO`, `TABLESAMPLE`, `CALL` / `EXECUTE` / `DO`, `LISTEN` / `NOTIFY`, sequences (`nextval` and its
   siblings), ordered-set aggregates (`WITHIN GROUP`), the regular-expression functions that return what matched
   (`regexp_replace`, `regexp_matches`, …), `to_number`, `LOCK TABLE`. Such a statement takes `app_side` or
-  `redesign`. What the text cannot show — a function outside the ones the frontend implements, a `RANGE` /
+  `redesign`. `MERGE` is not refused: the frontend runs it since **3.20.2** (3.20.0 and 3.20.1 refuse it), so the
+  route needs that patch level and the generated checklist says so on each `MERGE`. What the text cannot show — a function outside the ones the frontend implements, a `RANGE` /
   `GROUPS` frame with an offset, a key column in `ON CONFLICT DO UPDATE` — fails at run time and is
   verification's to find (@rules/scalardb-postgres-frontend-patterns.md).
 - **It is an access path, not PostgreSQL.** `FOR UPDATE` takes no lock (conflicts surface at commit as `40001`);

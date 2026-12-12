@@ -87,6 +87,9 @@ POSTGRES_SOURCE_DIALECTS = ("postgres", "postgresql")
 # scalardb-postgres-frontend 3.20 limitations page). Matched on the PostgreSQL text the module ships.
 _C = r"(?is)"
 POSTGRES_CAUTIONS = (
+    (re.compile(_C + r"^\s*MERGE\b"),
+     "`MERGE` needs frontend 3.20.2 or later (3.20.0 and 3.20.1 refuse it); a concurrent writer is found at commit "
+     "(`40001`) where PostgreSQL would wait, and a non-table source needs an alias"),
     (re.compile(_C + r"\bFOR\s+(?:NO\s+KEY\s+)?(?:UPDATE|SHARE)\b"),
      "`FOR UPDATE` / `FOR SHARE` takes no lock: a concurrent writer is found at commit (`40001`) — retry the transaction"),
     (re.compile(_C + r"\bSELECT\s+(?:DISTINCT\s+)?(?:\w+\.)?\*"),
@@ -438,7 +441,7 @@ honour is announced with a `NOTICE`; the checklist below is what each statement'
 
 ## What the manifest validator could not check
 
-It matched the shapes the frontend refuses that a statement's text shows (`COPY`, `MERGE`, cursors,
+It matched the shapes the frontend refuses that a statement's text shows (`COPY`, cursors,
 `SELECT ... INTO`, `TABLESAMPLE`, procedure calls, sequences, ordered-set aggregates, the regular-expression
 functions that return what matched, `to_number`, `LOCK TABLE`). It cannot see a function outside the ones the
 frontend implements (`0A000` at run time — psql's `\\df` lists them), a key column in `ON CONFLICT DO UPDATE`,

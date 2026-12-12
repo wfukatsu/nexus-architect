@@ -355,6 +355,8 @@ class GenerateMigrationTests(unittest.TestCase):
     def test_what_the_frontend_does_differently_is_listed_per_statement(self):
         cautions = generate_migration._postgres_cautions
         self.assertTrue(any("takes no lock" in c for c in cautions("SELECT total FROM orders WHERE order_no = 1 FOR UPDATE")))
+        self.assertTrue(any("3.20.2" in c for c in cautions(
+            "MERGE INTO orders o USING staging s ON o.order_no = s.order_no WHEN MATCHED THEN UPDATE SET total = s.total")))
         self.assertTrue(any("key columns first" in c for c in cautions("SELECT * FROM orders WHERE customer_id = 1")))
         self.assertTrue(any("without a column list" in c for c in cautions("INSERT INTO orders VALUES (1, 2, 'x', 0)")))
         self.assertFalse(any("without a column list" in c for c in cautions("INSERT INTO orders (customer_id) VALUES (1)")))

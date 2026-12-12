@@ -81,9 +81,10 @@ POSTGRES_SOURCE_DIALECTS = ("postgres", "postgresql")
 # limitations pages of the bundle's scalardb-postgres-frontend product), matched on the inventory's masked
 # text. Conservative: what a regex cannot see — a function outside the ~165 the frontend implements, a
 # RANGE / GROUPS frame with an offset, ON CONFLICT DO UPDATE on a key column — is left to verification.
+# MERGE is not here: the frontend runs it since 3.20.2 (its limitations page); 3.20.0 and 3.20.1 refuse it,
+# which the generated checklist says and verification finds.
 POSTGRES_SQL_REFUSED = (
     ("COPY", re.compile(_W + r"^\s*COPY\b")),
-    ("MERGE", re.compile(_W + r"^\s*MERGE\b")),
     ("a cursor (DECLARE / FETCH / WHERE CURRENT OF)",
      re.compile(_W + r"^\s*(?:DECLARE\b.*?\bCURSOR\b|FETCH\b|MOVE\b|CLOSE\b)|\bWHERE\s+CURRENT\s+OF\b")),
     ("SELECT ... INTO", re.compile(_W + r"^\s*SELECT\b(?:(?!\bFROM\b).)*?\bINTO\b")),

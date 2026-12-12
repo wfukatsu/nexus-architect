@@ -340,7 +340,6 @@ rejects("proven by golden, which never runs it",
         expect="SQM-007: method golden cannot verify route postgres_sql")
 for label, sql in (
         ("COPY", "COPY orders (customer_id, order_no) FROM STDIN"),
-        ("MERGE", "MERGE INTO orders o USING staging s ON o.order_no = s.order_no WHEN MATCHED THEN UPDATE SET total = s.total"),
         ("a cursor (DECLARE / FETCH / WHERE CURRENT OF)", "DECLARE c CURSOR FOR SELECT order_no FROM orders"),
         ("a cursor (DECLARE / FETCH / WHERE CURRENT OF)", "UPDATE orders SET total = ? WHERE CURRENT OF c"),
         ("SELECT ... INTO", "SELECT order_no INTO archived FROM orders WHERE status = ?"),
@@ -353,6 +352,10 @@ for label, sql in (
         ("LOCK TABLE", "LOCK TABLE orders IN EXCLUSIVE MODE")):
     rejects("a shape the frontend refuses: %s" % label, mutated(pg), edit_inventory=native_sql(sql),
             expect="SQM-007: statement shape the PostgreSQL frontend refuses: %s" % label)
+
+accepts("MERGE through the frontend, which runs it since 3.20.2", mutated(pg),
+        edit_inventory=native_sql("MERGE INTO orders o USING staging s ON o.order_no = s.order_no "
+                                  "WHEN MATCHED THEN UPDATE SET total = s.total"))
 
 rejects("a redesigned statement called verified: it is not migrated",
         mutated(lambda m: entry(m, "SQM-006")["verification"].update(

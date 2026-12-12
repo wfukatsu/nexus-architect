@@ -9,8 +9,8 @@ globs:
 
 Reference snapshot for **ScalarDB Cluster 3.20** (PostgreSQL wire protocol support, Enterprise,
 3.20.0 released 2026-10-30) and **scalardb-postgres-frontend 3.20** (Apache-2.0; 3.20.0 released
-2026-10-29, bundle `patch_version` 3.20.1). Grounded on the bundle product
-**`products/scalardb-postgres-frontend/3.20/`** (bundle commit `5c3f64a`, 2026-11-22 — `overview.md`,
+2026-10-29, bundle `patch_version` 3.20.2). Grounded on the bundle product
+**`products/scalardb-postgres-frontend/3.20/`** (bundle commit `975847d`, built 2026-12-02 — `overview.md`,
 `limitations.md`, `user/sql-reference.md`, `user/configuration.md`, `user/transactions.md`,
 `user/security.md`, `user/clients.md`, `reference/type-encoding.md`), which is the frontend's own
 repository documentation at a pinned commit, and on `products/scalardb/3.20/releases/release-notes.md`
@@ -46,8 +46,8 @@ Config keys named upstream: `scalar.db.postgres.enabled`, `scalar.db.postgres.po
 `scalar.db.postgres.auth`, `scalar.db.postgres.listen_address`,
 `scalar.db.postgres.backend_collation_check` (`false` bypasses the startup collation check on
 PostgreSQL / MySQL backends). Verify each against the project's pinned release before writing it
-into a properties file; the bundle's 3.20 configuration reference does not list these keys yet —
-the release-notes concept is the citation.
+into a properties file: the frontend product's `user/configuration.md` lists them (§ Authentication
+Settings below); the `scalardb` product's 3.20 Cluster configuration reference does not yet.
 
 ## When To Offer It — and When Not
 
@@ -72,13 +72,23 @@ fully honour emits a `NOTICE`; a short list of results differ silently.
 - `UNIQUE`, `CHECK`, `REFERENCES`, `DEFAULT` (other than `DEFAULT NULL`) and non-key `NOT NULL` in
   `CREATE TABLE` — violating rows are stored; `serial` generates nothing.
 - `CREATE UNIQUE INDEX` and partial indexes become plain indexes.
-- Timestamps finer than milliseconds lose precision; `lock_timeout` has no effect.
+- `lock_timeout` has no effect. A `TIMESTAMP` / `TIMESTAMPTZ` column declared without a precision gets a
+  `NOTICE` at `CREATE TABLE`, and then **refuses** a finer value on write (next list).
 
 **Refused (error):**
-- `COPY`, cursors (`DECLARE`, `FETCH`, `WHERE CURRENT OF`), views, sequences, `MERGE`, functions
+- **Writing a `TIMESTAMP` / `TIMESTAMPTZ` value finer than a millisecond** (`0A000`) — ScalarDB keeps
+  milliseconds. Declare the column `TIMESTAMP(3)` or coarser to round on write as PostgreSQL does; `now()`
+  reads to the millisecond. An application that writes microsecond timestamps from its own clock fails here.
+- `COPY`, cursors (`DECLARE`, `FETCH`, `WHERE CURRENT OF`), views, sequences, functions
   and procedures, triggers, `COMMENT ON`, `LISTEN` / `NOTIFY`, `CREATE TEMP TABLE`,
   `SELECT ... INTO`, `TABLESAMPLE`, expression indexes, ordered-set aggregates (`WITHIN GROUP`),
   array column types in DDL, `ALTER TABLE` forms other than `ADD COLUMN` and `RENAME COLUMN`.
+- **`MERGE` is supported since 3.20.2** in PostgreSQL 17's forms (`WHEN MATCHED`, `WHEN NOT MATCHED [BY
+  TARGET]`, `WHEN NOT MATCHED BY SOURCE`, `RETURNING` with `merge_action()`); 3.20.0 and 3.20.1 refuse it, and
+  `user/sql-reference.md` still lists it as unsupported — `limitations.md` and the release notes are the later
+  statement. It differs from PostgreSQL: a source other than a table or a subquery needs an alias, a subquery
+  in `RETURNING` that reads the target is refused, a key moved onto one a later row frees fails with `23505`,
+  and a concurrent writer is found at commit (`40001`) instead of being waited for.
 - `INSERT` / `UPDATE` / `DELETE` inside `WITH` is **supported** at the top level; it is refused
   when nested, under `WITH RECURSIVE`, or when the statement reads or writes the same table
   elsewhere.
@@ -131,6 +141,29 @@ fully honour emits a `NOTICE`; a short list of results differ silently.
   (outcome unknown) — handle it as `UnknownTransactionStatusException`, never as a plain failure.
 - `statement_timeout` and cancel requests stop a statement with `57014`.
 
+### One Session Is One ScalarDB Transaction, Not a Branch of a Global One
+
+The frontend's pages describe a statement or a `BEGIN ... COMMIT` block as one ScalarDB transaction and
+name no way for a PostgreSQL session to join a global transaction (`BEGIN BRANCH`, a Transaction
+Coordinator); `pg_prepared_xacts` is empty because there are "no two-phase transactions". Whether a wire
+session can take part in a transaction that spans services is **unconfirmed** — do not design a
+cross-service transaction through this interface; use the mechanisms of @rules/scalardb-2pc-patterns.md
+through a ScalarDB client, and record the question for Scalar if the design needs it.
+
+## Authentication Settings
+
+`scalar.db.postgres.auth` decides what a client sends as its password, and its default differs by form
+(`user/configuration.md`):
+
+| Form | Default | Values |
+|------|---------|--------|
+| Inside a ScalarDB Cluster node, with `scalar.db.cluster.auth.enabled=true` | `auto` — a well-formed JWT is checked as an OIDC access token, anything else as the Cluster user's password | `auto`, `userpass`, `oidc_jwt`; a client can state which with the startup parameter `scalardb.auth` |
+| Standalone server | `none` — any client connects without a password, with the full access of the configured ScalarDB user | `none`, `userpass`, `oidc_jwt` (`auto` is not available); the last two need `scalar.db.transaction_manager=cluster`, TLS, no `scalar.db.username` / `scalar.db.password`, and the service user of `scalar.db.postgres.metadata_user` |
+
+`scalar.db.postgres.ssl.require` defaults to `true` with authentication and `false` without. A session's
+login token expires (one day by default) and the session ends with `28000`; keep the connection pool's
+maximum lifetime below `scalar.db.cluster.auth.auth_token_expiration_time_minutes`.
+
 ## DDL Through the Frontend
 
 - DDL on an existing table is visible only when ScalarDB's metadata cache expires
@@ -158,3 +191,7 @@ fully honour emits a `NOTICE`; a short list of results differ silently.
    and the frontend on the same metadata cache expiry?
 6. Is the edition confirmed for the Cluster form (Enterprise; tier to be verified) rather than
    assumed?
+7. Does any statement write a timestamp finer than a millisecond, or use `MERGE` on a frontend older than
+   3.20.2?
+8. Does any cross-service transaction pass through a wire session? That is unconfirmed — move it to a
+   ScalarDB client.
