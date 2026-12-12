@@ -48,8 +48,26 @@ def main():
         tools = by_check(Dr.check_tools())
         check("bash, git and python3 are required checks", all(tools[t]["status"] == "ok" for t in ("bash", "git", "python3")))
         check("the optional tools never FAIL", all(tools[t]["status"] in ("ok", "warn") for t in ("gh", "glab", "claude", "rtk")))
-        if "claude runtime compatibility" in tools:
-            check("claude runtime compatibility is evaluated", tools["claude runtime compatibility"]["status"] in ("ok", "warn"))
+        # A stand-in `claude` on PATH, so the compatibility check is exercised on every machine
+        # rather than only where Claude Code is installed (#221): one version per verdict.
+        bindir = os.path.join(root, "bin")
+        os.makedirs(bindir)
+        fake_claude = os.path.join(bindir, "claude")
+        saved_path = os.environ["PATH"]
+        os.environ["PATH"] = bindir + os.pathsep + saved_path
+        try:
+            for version, status, phrase in (("2.1.345", "ok", "tested and supported"),
+                                            ("2.0.14", "warn", "earlier than measured"),
+                                            ("1.0.9", "warn", "older than v2.0")):
+                with open(fake_claude, "w") as fh:
+                    fh.write("#!/bin/sh\necho '%s (Claude Code)'\n" % version)
+                os.chmod(fake_claude, 0o755)
+                compat = by_check(Dr.check_tools()).get("claude runtime compatibility")
+                check("claude %s is reported %s" % (version, status),
+                      compat and compat["status"] == status and phrase in compat["detail"], compat)
+            os.remove(fake_claude)
+        finally:
+            os.environ["PATH"] = saved_path
 
         print("a broken repository")
         fake = os.path.join(root, "repo")

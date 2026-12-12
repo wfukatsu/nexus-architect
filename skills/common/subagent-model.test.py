@@ -81,7 +81,11 @@ check("the corpus spells out sub-agent calls (found %d)" % calls, calls > 0)
 check("every call names a model", not missing, missing)
 check("the model is the calling skill's own tier", not wrong, wrong)
 
-print("Orchestrators")
+# Text presence, not behaviour (#221): the checks below assert that each orchestrator's skill still
+# carries the sentence that tells it what to do. A run that ignores the sentence passes them; what a
+# run did is measured by the outcome evals (tools/eval-outcomes.sh: phase_completion and its
+# warnings), which cost a model run and are not part of this suite.
+print("Orchestrators (text presence: the instruction is in the skill, not that a run obeys it)")
 
 for rel in sorted(ORCHESTRATORS):
     with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:

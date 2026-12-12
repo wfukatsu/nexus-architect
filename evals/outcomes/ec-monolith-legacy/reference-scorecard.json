@@ -231,6 +231,9 @@
       "report_validity.failures = 1: reports/02_evaluation/mmi-by-module.md has no ELI5 section, the template gap of Issue #194, fixed in the release that registered this card; the file is otherwise valid.",
       "The core pipeline only (29 manifest phases): quality_gate and test_results are unmeasured because the extension tier is not part of this task's command; the by-hand card measured them from a hand-driven codegen chain.",
       "cost.total_usd 71.55 is the first legacy-path figure that includes every sub-agent session (the ledger missed them before 0.65.2); the by-hand card's 39.24 is not comparable."
-    ]
+    ],
+    "historical": true,
+    "regradable": false,
+    "regradable_reason": "The project directory this card names is under evals/results/, which is git-ignored: a fresh clone has nothing to grade. The card is the record of that run, and report templates have changed since toolkit 0.67.0; a new reference needs a new paid run of tools/eval-outcomes.sh."
   }
 }

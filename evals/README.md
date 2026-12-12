@@ -266,6 +266,10 @@ Results of `run` land under `evals/results/outcomes-<task>-<timestamp>/` with th
 the transcript, `scorecard.json` and `scorecard.txt`; the directory is git-ignored. A run worth
 keeping as the task's reference is copied to `outcomes/<task>/reference-scorecard.json` with its
 `project` path made relative and a `reference_run` note on how it was produced — `method`, `toolkit_version`, `caveats`;
+`historical: true` when the toolkit has moved on from that version (the card is then the record
+of that run, not a statement about the current templates), `regradable: false` with
+`regradable_reason` when the project directory is not in the repository, which is every card from
+`evals/results/`;
 `not_from_runner: true` marks a card graded from a run `run` did not drive (none ships that way any
 more: every task's card is a runner run).
 
