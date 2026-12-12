@@ -74,6 +74,12 @@ Check, and stop with a clear reason if any fails:
   then Step 4 — each of them idempotent.
 - The latest review verdict for the Issue is **Mergeable** with **no open `[B]` blockers**
   (read `reports/backlog/reviews/review-<issue>-round*.md` — highest round).
+- **The reviewed commit is the one being merged.** The PR/MR's head SHA
+  (`gh pr view <n> --json headRefOid -q .headRefOid` / `glab mr view <n> -F json`, field `sha`)
+  equals that review file's `reviewed_head`. A different SHA means commits arrived after the
+  review, and a review file with no `reviewed_head` says nothing about what it read: either way
+  stop, name both SHAs, and send the Issue back to `/architect:review-issue` — the verdict does
+  not carry to code it did not see.
 - **Required approvals** are present (GitLab approvals / GitHub required reviews).
 - **CI / pipeline is green** if the project runs one (`glab ci status` / `gh pr checks`).
 - **No merge conflicts** and the branch is **up to date** with base (offer to rebase/update, but do

@@ -254,6 +254,16 @@ POSTGRES_PASSWORD_ENV=POSTGRES_PASSWORD
 POSTGRES_SCHEMA=public
 ```
 
+The extractors connect read-only, and check the host before connecting:
+
+| Setting | Effect |
+|---|---|
+| `MYSQL_SSL_CA`, `POSTGRES_SSL_ROOT_CERT` | Path of the CA certificate. Required for any host other than `localhost` / `127.0.0.1` / `::1`: the connection is TLS with the server's certificate and name verified, and the extractor refuses to connect without it |
+| `NEXUS_PRODUCTION_HOSTS` | Environment variable, comma-separated host patterns (`db-main-*.example.internal,10.20.*`) the team treats as production |
+| `ORACLE_ALLOW_PRODUCTION`, `MYSQL_ALLOW_PRODUCTION`, `POSTGRES_ALLOW_PRODUCTION` | `true` lets an extractor connect to a host recognised as production — one listed above, or with a `prod` / `production` / `prd` name segment. Without it the extractor refuses |
+
+Oracle goes through SQL*Plus: the session is read-only, but `host:port/service` is not encrypted — use a TCPS alias through `TNS_ADMIN` for a remote host.
+
 ## Prerequisites
 
 | Database | Required Tools |

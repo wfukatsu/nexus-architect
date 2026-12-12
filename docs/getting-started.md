@@ -7,7 +7,8 @@
 git clone https://github.com/wfukatsu/nexus-architect.git
 cd nexus-architect
 
-# Python dependencies (optional)
+# Python dependencies: needed by the test suites, the report builder and the SQL migration tools;
+# the skills themselves run without them
 pip install -r requirements.txt
 
 # Mermaid CLI (optional, for diagram rendering)

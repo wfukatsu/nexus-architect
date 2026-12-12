@@ -138,7 +138,7 @@ that can do the job. Two rules keep token cost minimal:
 | 1 | Derive each shared-context file from its source reports | one **sonnet** agent per file, in parallel | file written + 1-line summary |
 | 3 | Read parent Epic, siblings, and referenced design reports | Explore (**haiku**) | consistency digest: contracts, naming, prior decisions, guardrails |
 | 4 | Draft the mini-plan against the digest + `review-knowledge.md` | **opus** | mini-plan (files, interface/contract, tests) |
-| 5 | Implement code + tests per the approved mini-plan | **sonnet**, one per coherent unit | changed-file list + self-review notes |
+| 5 | Implement code + tests per the approved mini-plan | **sonnet**, one per coherent unit | changed-file list, self-review notes, status trailer |
 | 5b | Update README/`docs/` for the implemented code (`/architect:generate-docs`) | **sonnet** (its own orchestrator; delegates internally) | doc files written + drift findings |
 | 6-2 | Epic-consistency verdict on the resulting diff | **opus** | pass / findings list |
 | 6-4 | Whole-Epic roll-up review (`--review-epic`) | **opus** | `epic-review-<epic>.md` |
@@ -267,7 +267,20 @@ receives the approved mini-plan slice, the Step 3 digest, the **source root reso
 and the relevant `coding-standards.md` excerpts, and writes code under that root on the working
 branch, following `coding-standards.md`, reusing/aligning sibling contracts, and satisfying the
 item's acceptance criteria — returning the changed-file list and self-review notes, not file
-contents. Sub-agents write only inside the resolved root; a unit that needs to write elsewhere
+contents, and ending its reply with a fixed trailer:
+
+```
+STATUS: green|red|blocked
+COMMITS: <sha> <sha> …
+```
+
+`green` is every test of the unit passing after the last commit, `red` is stopped with a failing
+test, `blocked` is stopped for another reason, named in the notes. The orchestrator checks the
+trailer against git, not against the notes: each SHA is on the working branch
+(`git merge-base --is-ancestor <sha> HEAD`) and its subject carries the prefix the series needs
+(`git log --format='%h %s' <first>^..HEAD`). A reply with no trailer, a SHA that is not on the
+branch, or a status other than `green` is an unfinished unit: it is not self-reviewed, verified or
+reported as done, and the item does not move to `status::review` on it. Sub-agents write only inside the resolved root; a unit that needs to write elsewhere
 stops and reports it instead of widening the scope on its own. When such a stop is genuinely
 deferrable work (not a blocker for this Issue), the orchestrator queues it via
 `/architect:capture-followup <title> --queue-only` so it becomes a tracked follow-up Issue
@@ -284,6 +297,8 @@ tree rather than duplicating it.
    criteria, `reports/07_test-specs/` where it exists, the aggregate manifest's examples, the
    state × event matrix), commits them as `test: … (#<iid>)` with only what they need to compile,
    and **runs them to see them fail**. The failing test names and the command go in the commit body.
+   The sub-agent's word is not the evidence: `/architect:verify-implementation --gate` runs the
+   tests at this commit and records whether they failed (@rules/tdd-workflow.md §2).
    A test that passes before any behaviour exists is asserting nothing — rewrite it, do not proceed.
 2. **Green** — the smallest change that makes them pass, committed as `feat: … (#<iid>)`.
 3. **Refactor** — structure only (duplication, ubiquitous-language names, layer placement),

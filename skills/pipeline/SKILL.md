@@ -2,7 +2,7 @@
 description: |
   Run every architect pipeline phase in dependency order, unattended, each as a sub-agent; questions
   are recorded instead of asked.
-argument-hint: '[target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=phase-N] [--rerun-from=phase-N] [--analyze-only] [--no-scalardb] [--lang=en|ja]'
+argument-hint: '[target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=phase-N] [--rerun-from=phase-N] [--analyze-only] [--no-scalardb] [--lang=en|ja]`
+**Usage:** `/architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]`
 
 ## Expected Outcome
 
@@ -68,12 +68,16 @@ part of the automated run.
    manifest (the dashboard applies the same rule).
 8. Record progress in `work/pipeline-progress.json` **twice per phase**: set
    `status: "in_progress"` with `plugin: "architect"` and `started_at` *before* invoking
-   the skill (all of them at once for a parallel group), then `completed` / `failed` /
+   the skill (for a parallel group, the phases of the batch being issued — three at a time,
+   § Phase Execution — not the whole group: a phase waiting for its batch is still `pending`,
+   and cost is attributed to what is `in_progress`), then `completed` / `failed` /
    `skipped` with `completed_at`, `outputs` and `summary` once it returns — never
    `awaiting_approval` or `revising`, which are the interactive orchestrator's: this run has
    nobody to ask, and a phase found `awaiting_approval` from an earlier interactive run is left
    as it is, not run and not skipped, and named in the final message for `/architect:start` to
-   settle. Under Claude Code each stamp becomes a `PHASE_*` event in `work/audit/events.jsonl`
+   settle. Write each stamp with the Write or Edit tool, not through a shell command: the hook
+   fires on Write / Edit / Agent / Stop, so a stamp written through Bash yields its event only
+   at the next of those. Under Claude Code each stamp becomes a `PHASE_*` event in `work/audit/events.jsonl`
    through the token-usage hook (@skills/common/progress-registry.md § Audit Log) — do not
    append phase events yourself there. On a runtime without hooks (Codex, Omnigent) nothing
    observes the registry, so append the event yourself right after each stamp:
@@ -263,8 +267,8 @@ the questions are in `work/context.md` § Open Questions as `unasked` when it en
 - `--depth=minimal|standard|comprehensive`: How much optional and review work runs — the manifest's `depths` table; default the profile's
 - `--no-learnings`: Record `options.learnings: false`, so `review-synthesizer` proposes no learned rules (@rules/learned-rules.md §2). Otherwise its proposals stay `proposed` — this run has nobody to accept them — and the final message lists them for `/architect:start`
 - `--skip-{phase}`: Skip the specified phase
-- `--resume-from=phase-N`: Resume from the specified phase (completed phases are skipped; an `awaiting_approval` phase is left for `/architect:start`)
-- `--rerun-from=phase-N`: Reset all phases from the specified phase onward to "pending" and re-execute. When each reset phase is stamped `in_progress`, its declared `outputs` (not `shared_outputs`) are moved to `work/superseded/<UTC stamp>/<phase>/`, so the outputs present afterwards are this run's; the final message names that directory
+- `--resume-from=<phase-name>`: Resume from the specified phase (completed phases are skipped; an `awaiting_approval` phase is left for `/architect:start`)
+- `--rerun-from=<phase-name>`: Reset all phases from the specified phase onward to "pending" and re-execute. When each reset phase is stamped `in_progress`, its declared `outputs` (not `shared_outputs`) are moved to `work/superseded/<UTC stamp>/<phase>/`, so the outputs present afterwards are this run's; the final message names that directory
 - `--analyze-only`: Execute analysis phases only — the same as `--profile=analysis`
 - `--no-scalardb`: Skip all ScalarDB-related skills, and record `options.scalardb_enabled: false` (§ ScalarDB Option)
 - `--lang=en|ja`: Set the output language (default: en). Stored in pipeline-progress.json options.output_language
@@ -288,7 +292,10 @@ as runnable. The first matching rule decides:
 - **Missing required prerequisite files**: Log the error and automatically skip downstream phases
 - **Skill execution failure**: Record status: "failed" in pipeline-progress.json
 - **Required dependency failure** (status: "failed", the phase not `optional: true`): Automatically
-  skip downstream phases, each with summary `dependency <name> failed`
+  skip downstream phases, each with summary `dependency <name> failed`. Such a skip is not a
+  decision to leave the phase out: a later `--resume-from` or `--rerun-from` treats it as
+  `pending` and runs it once the failed phase has completed, and the dashboard shows it pending
+  and blocked by that phase (`tools/lib/pipeline_status_data.py`)
 - **Optional dependency failure** (status: "failed", the phase `optional: true`): does **not**
   cascade. The manifest lists an optional phase for ordering; its consumers read its output when
   present. Move the failed phase's declared outputs to `work/superseded/<UTC stamp>/<phase>/` so no

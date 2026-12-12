@@ -3,9 +3,22 @@ import math
 import os
 import re
 
+try:
+    from core.target_guard import require_non_production
+except ImportError:
+    # Loaded by file path, without the scripts directory on sys.path — the SQL migration verifier
+    # does (skills/common/sql-migration/scripts/verify/common.py). The guard sits beside this file.
+    import importlib.util
+    from pathlib import Path
+    _spec = importlib.util.spec_from_file_location(
+        "database_investigation_target_guard", Path(__file__).with_name("target_guard.py"))
+    _guard = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_guard)
+    require_non_production = _guard.require_non_production
+
 
 def connection_config(profile):
-    allowed = {"product", "expected_version", "schema", "target_id", "allow_local_plaintext"}
+    allowed = {"product", "expected_version", "schema", "target_id", "allow_local_plaintext", "allow_production"}
     fields = {"host", "port", "database", "user", "password", "service", "tls_ca", "wallet_location", "wallet_password"}
     if set(profile) - allowed - {f + "_env" for f in fields}:
         raise ValueError("profile accepts environment references, not literal connection secrets or driver options")
@@ -26,6 +39,9 @@ def connection_config(profile):
     if plaintext and config["host"] not in {"127.0.0.1", "::1", "localhost"}:
         raise ValueError("plaintext is limited to explicit local test connections")
     config["plaintext"] = plaintext
+    # Production is recognised from the host, never from a label on the profile; going ahead
+    # takes an explicit boolean in the profile, and the run records that it did.
+    config["production"] = require_non_production(config["host"], profile.get("allow_production", False))
     return config
 
 
