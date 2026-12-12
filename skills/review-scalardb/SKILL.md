@@ -115,8 +115,9 @@ Evaluate only the Cross-Service Transaction Mechanism dimension:
 - Does any new design adopt the deprecated 2PC interface without an ADR and a migration path?
 - Are hand-written 2PC transactions contained within 2-3 services (toolkit policy — report it as such)?
 - On separated clusters: is network access to the Transaction Coordinator restricted (it does not
-  authenticate clients), and does the design rely on remote replication, SQL global transactions or a
-  non-Java client there without a recorded confirmation?
+  authenticate clients)? Does any participating cluster use remote replication (not possible), does a
+  non-Java or Spring Data JDBC service run a branch (no route), or does a PostgreSQL wire session take part
+  (it cannot)? A design on SQL global transactions needs a test against the pinned release.
 - Are there transactions spanning 4+ services that should use Saga instead?
 - Where Saga is used, is a compensation defined for every step, and are the steps idempotent?
 - Where a saga step calls an external API, does the Participant Readiness table state the provider's

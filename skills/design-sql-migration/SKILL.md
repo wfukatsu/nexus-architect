@@ -187,8 +187,8 @@ lists the questions a tool may not answer in `open`.
 Ask whether the application will reach ScalarDB over the PostgreSQL wire protocol (answered by `--postgres-sql`
 when given; asked first, and recommended subject to the limits above, when the source is PostgreSQL and the
 pinned ScalarDB is 3.20 or later — on an earlier pin the route does not exist: say so and do not offer it). If
-so, settle `target.postgres`: the deployment — `cluster` (Enterprise; the tier is not stated in the bundle, so
-record it as an Open Question for the contract owner) or `standalone` (state plainly: no authentication and no
+so, settle `target.postgres`: the deployment — `cluster` (Enterprise Premium,
+@rules/scalardb-postgres-frontend-patterns.md; on another edition say so and do not offer it) or `standalone` (state plainly: no authentication and no
 TLS on ScalarDB core) — and the namespace clients connect to, which defaults to `target.namespace`. Both
 interfaces can be chosen in one project; a statement takes one route.
 

@@ -21,9 +21,9 @@ Use AskUserQuestion to confirm the following step by step:
 1. Need for multi-DB distributed transactions
 2. Whether an SQL / JDBC / Spring Data JDBC / GraphQL interface is required (**Enterprise Premium**,
    not Standard — this is the most common mis-scoping)
-3. Whether analytical queries are required (ScalarDB Analytics is marked an **Enterprise Option**,
-   not included in Premium; the 3.20 release notes also name an Apache-2.0 distribution, so the licence
-   is confirmed with the contract owner — @rules/scalardb-edition-profiles.md)
+3. Whether analytical queries are required, and on which ScalarDB Analytics edition: Community
+   (Apache-2.0, 3.20+) or the **Enterprise Option**, which is contracted separately and not included in
+   Premium (@rules/scalardb-edition-profiles.md)
 4. Whether encryption at rest / wire encryption, or attribute-based access control, is required
    (Premium; ABAC is an **Enterprise Premium Option** and in Private Preview)
 5. Whether transactions must span microservices, and if so which mechanism — shared cluster

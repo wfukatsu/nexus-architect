@@ -21,7 +21,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
   (a ScalarDB data source is read by a full scan)
 - What the analytics side can and cannot see of the transactional data, stated plainly: isolation,
   encryption, freshness
-- The licence and metering position, as confirmed or as an open question
+- The edition (Community or Enterprise Option), and with the option its licence key and metering setup
 
 ## Decision Criteria
 
@@ -52,15 +52,14 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
   Server, Databricks, Snowflake and DynamoDB (`reference-data-source.md`); a column whose type is not
   supported is left out at registration with a warning. Check every source and column type against the
   pinned page.
-- **Confirm the licence and metering instead of assuming either.** The 3.20 pages disagree: the
-  concepts carry `editions: [Enterprise Option]` and `features.md` lists Analytics under the option
-  only, and the server configuration has a `licensing.license_key`; the 3.20.0 release notes say
-  Analytics is "available under either the Apache License 2.0 or a commercial license", rename the
-  `without-licensing` server image, and say the Spark catalog "no longer requires a usage metering
-  service" while `set-up-metering.md` and the `metering.*` keys remain. Record which distribution the
-  project uses and who confirmed it; while unconfirmed it is an Open Question for the contract owner
-  (@rules/open-questions.md, @rules/scalardb-edition-profiles.md), and a project on Enterprise Premium
-  does not have the option automatically.
+- **Name the edition.** Since 3.20 there are two (@rules/scalardb-edition-profiles.md): **Community**
+  (Apache-2.0; no licence key, no usage metering; `ScalarDbAnalyticsCatalog`) and **Enterprise Option**
+  (commercial, contracted separately — Enterprise Premium does not include it; licence key and metering
+  required; `ScalarDbAnalyticsCatalogEnterprise`). The bundle's 3.20 pages predate the split and show the
+  Enterprise Option settings only, so take the edition's settings from the current official
+  `scalardb-analytics/configurations` page. Ask which edition the project uses when it is not recorded;
+  the documentation names no functional difference, and what support the commercial licence adds is a
+  question for Scalar (@rules/open-questions.md).
 - **ScalarDB Analytics Labs is a different product** (a DuckDB-based CLI, a Labs release in the bundle
   under `products/scalardb-analytics-labs/`). It is out of scope here and never a substitute for the
   Spark-based product in a design.
@@ -75,7 +74,8 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 4. Place the three components and the metadata database; state the single-instance consequence.
 5. For each analytical query, name the tables scanned and the expected size; move a query that cannot
    afford a full scan to a read model in `scalardb-schema.md` instead.
-6. Record the licence and metering position, confirmed or as an Open Question.
+6. Record the edition; with the Enterprise Option, design the licence key's delivery and the metering
+   storage.
 7. Write the report; hand the components to `/architect:design-infrastructure` and
    `/architect:estimate-cost`, which read it when it exists.
 
@@ -100,7 +100,7 @@ skill; the hooks are inert there.
 
 | File | Content |
 |------|---------|
-| `reports/03_design/scalardb-analytics-design.md` | Components and placement, the data catalog, the queries with the tables each scans, the limits (isolation, encryption, single instance), the licence and metering position |
+| `reports/03_design/scalardb-analytics-design.md` | Components and placement, the data catalog, the queries with the tables each scans, the limits (isolation, encryption, single instance), the edition |
 
 Output language and frontmatter: @rules/output-conventions.md.
 

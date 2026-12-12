@@ -944,7 +944,7 @@ check("the cross-service rule quotes the pattern guide and names its policy, the
       all(t in rule_2pc for t in (
           "neither pattern is the right default for every system", "**Toolkit policy**",
           "does not authenticate clients", "remote-replication.md", "Java client SDK",
-          "released but thinly documented", "replaced `end()` in **3.19.1**")))
+          "through\n  ScalarDB Cluster only", "cannot be a transaction participant", "does not\n  offer it", "replaced `end()` in **3.19.1**")))
 
 print("The PostgreSQL interface rule follows the pinned 3.20.2 frontend")
 pg_rule = read("rules/scalardb-postgres-frontend-patterns.md")
@@ -954,9 +954,10 @@ check("MERGE is supported since 3.20.2 and is not in the refused list",
       and "`COPY`, `MERGE`" not in read("rules/sql-migration.md"))
 check("a timestamp finer than a millisecond is a refused write, not a silent loss",
       "finer than a millisecond** (`0A000`)" in refused and "lose precision" not in pg_rule)
-check("the rule gives the auth defaults of both forms and marks global transactions unconfirmed",
+check("the rule gives the auth defaults of both forms, the edition, and that a session joins no global transaction",
       "`auto` is not available" in pg_rule and "| Standalone server | `none`" in pg_rule
-      and "**unconfirmed**" in pg_rule and "BEGIN BRANCH" in pg_rule)
+      and "cannot take part in a transaction that spans services**" in pg_rule and "**Enterprise Premium**" in pg_rule
+      and "unconfirmed" not in pg_rule)
 check("the frontend rule names the pinned bundle commit and patch",
       "`975847d`" in pg_rule and "`patch_version` 3.20.2" in pg_rule)
 check("migrate-postgresql points to the SQL migration and the wire protocol",
@@ -973,7 +974,8 @@ check("the saga rule gives the three recovery strategies, the forward-only retry
 check("the saga rule states the lack of isolation, what the engine provides and where generation stops",
       all(t in saga_rule for t in ("**A saga has no isolation.**", "does **not** specify a saga state table",
                                    "No skill\ngenerates the saga definition file"))
-      and "No edition or licence is involved" not in saga_rule)
+      and "No edition or licence is involved" not in saga_rule
+      and "under a licence of\nits own" in saga_rule and "unconfirmed" not in saga_rule)
 design_scalardb = read("skills/design-scalardb/SKILL.md")
 check("design-scalardb designs the engine's settings and keeps hand-written orchestration as a deviation",
       "ADR-recorded deviation and must design them itself" in design_scalardb
@@ -987,9 +989,11 @@ check("the analytics skill states the engine, the single instance, the Core read
       all(t in analytics for t in ("currently supports Apache Spark as its query engine",
                                    "does not have\n  a clustering feature", "not through ScalarDB Cluster",
                                    "`READ_COMMITTED`", "by full scan")))
-check("the analytics skill designs no timeline consistency and treats licence and metering as to be confirmed",
+check("the analytics skill designs no timeline consistency and names the two editions",
       "Timeline-consistent" not in analytics and "do not design one" in analytics
-      and "Confirm the licence and metering" in analytics and "ScalarDB Analytics Labs is a different product" in analytics)
+      and "**Community**" in analytics and "**Enterprise Option**" in analytics
+      and "ScalarDB Analytics Labs is a different product" in analytics
+      and "| Usage metering" in read("rules/scalardb-edition-profiles.md"))
 check("requirements, infrastructure and cost read the analytics decision",
       "analytics candidate" in read("skills/define-requirements/SKILL.md")
       and "scalardb-analytics-design.md" in read("skills/design-infrastructure/SKILL.md")
