@@ -142,6 +142,7 @@ PS_LABELS = {
         "optional": "optional", "rerunnable": "rerunnable", "standalone": "standalone",
         "gate_phase": "validation gate", "skipped_option": "excluded by skip_phases",
         "skipped_condition": "excluded by project options",
+        "undecided_condition": "waits for the ScalarDB decision (options.scalardb_enabled is not recorded)",
         "skipped_profile": "outside profile %s", "skipped_depth": "not run at depth %s",
         "profile": "profile", "depth": "depth",
         "backlog": "backlog", "issues_done": "%d/%d issues done",
@@ -213,6 +214,7 @@ PS_LABELS = {
         "optional": "任意", "rerunnable": "再実行可", "standalone": "独立実行",
         "gate_phase": "検証ゲート", "skipped_option": "skip_phases で除外",
         "skipped_condition": "プロジェクト設定で除外",
+        "undecided_condition": "ScalarDB を使うかどうかの決定待ち（options.scalardb_enabled が未記録）",
         "skipped_profile": "プロファイル %s の対象外", "skipped_depth": "深度 %s では実行しない",
         "profile": "プロファイル", "depth": "深度",
         "backlog": "バックログ", "issues_done": "Issue %d/%d 完了",
@@ -1077,6 +1079,54 @@ def _conditions_ok(conditions, options):
 
 
 STYLE_CONDITIONS = ("api_style_graphql", "api_style_rest")
+SCALARDB_CONDITIONS = ("scalardb_enabled", "scalardb_disabled")
+APPLICABILITY_REPORT = "reports/00_requirements/scalardb-applicability.md"
+
+
+def scalardb_decision(project_dir, options, manifest, project_name=None):
+    """(True | False | None, source, warnings): whether the project uses ScalarDB.
+
+    Nobody having recorded `options.scalardb_enabled` is not a decision, and it is not read as
+    one (#303): a project worked on without an orchestrator would otherwise show the ScalarDB
+    design as runnable and the relational one as excluded. In order:
+
+    1. the recorded option, when it is a boolean;
+    2. the applicability report's frontmatter (`scalardb_enabled: true|false`), which
+       `/architect:define-requirements` writes with its decision;
+    3. the outputs on disk, when exactly one of the two branches has written any;
+    4. otherwise None — undecided, and both branches wait.
+    """
+    value = options.get("scalardb_enabled")
+    if isinstance(value, bool):
+        return value, "option", []
+    try:
+        with open(os.path.join(project_dir, APPLICABILITY_REPORT), encoding="utf-8") as handle:
+            head = handle.read(4096)
+    except OSError:
+        head = ""
+    if head.startswith("---"):
+        found = re.search(r"^scalardb_enabled:\s*(true|false)\s*$", head.split("---", 2)[1], re.M)
+        if found:
+            return found.group(1) == "true", "report", [
+                "options.scalardb_enabled is not recorded; taken from %s (%s)"
+                % (APPLICABILITY_REPORT, found.group(1))]
+    wrote = {}
+    for name, spec in manifest.items():
+        conditions = spec.get("conditions") or []
+        if len(conditions) == 1 and conditions[0] in SCALARDB_CONDITIONS \
+                and (spec.get("tier") or "core") == "core":
+            if any(resolve_output(project_dir, pattern, project_name)[0]
+                   for pattern in spec.get("outputs") or []):
+                wrote.setdefault(conditions[0], []).append(name)
+    if len(wrote) == 1:
+        condition, names = next(iter(wrote.items()))
+        value = condition == "scalardb_enabled"
+        return value, "outputs", [
+            "options.scalardb_enabled is not recorded; read as %s because %s wrote its outputs"
+            % (str(value).lower(), ", ".join(sorted(names)))]
+    return None, "undecided", [
+        "the ScalarDB decision is not recorded (options.scalardb_enabled): the phases that depend "
+        "on it wait — run /architect:define-requirements, or record the option"]
 
 
 def canonical_api_style_options(project_dir, options):
@@ -1158,7 +1208,8 @@ def derive_phase(name, spec, entry, project_dir, options, project_name,
     declared_patterns = list(spec.get("outputs") or [])
     for declaration in spec.get("conditional_outputs") or []:
         condition, _, pattern = str(declaration).partition(":")
-        if pattern and _conditions_ok([condition], options):
+        if (pattern and condition not in _as_list(options.get("_undecided_conditions"))
+                and _conditions_ok([condition], options)):
             declared_patterns.append(pattern)
     for pattern in declared_patterns:
         exists, mtime, resolved = resolve_output(project_dir, pattern, project_name)
@@ -1179,6 +1230,10 @@ def derive_phase(name, spec, entry, project_dir, options, project_name,
     condition_error = any(
         condition in _as_list(options.get("_invalid_conditions"))
         for condition in spec.get("conditions") or [])
+    # A condition nobody has decided neither excludes the phase nor lets it run (#303).
+    undecided = any(
+        condition in _as_list(options.get("_undecided_conditions"))
+        for condition in spec.get("conditions") or [])
     excluded = None
     if condition_error:
         excluded = "condition-error"
@@ -1186,7 +1241,7 @@ def derive_phase(name, spec, entry, project_dir, options, project_name,
         excluded = "option"
     elif name in (options.get("_profile_excluded") or {}):
         excluded = options["_profile_excluded"][name]      # "profile" or "depth"
-    elif not _conditions_ok(spec.get("conditions") or [], options):
+    elif not undecided and not _conditions_ok(spec.get("conditions") or [], options):
         excluded = "condition"
 
     # `pending` is the registry's initial value, not a claim: every phase starts there and
@@ -1278,6 +1333,7 @@ def derive_phase(name, spec, entry, project_dir, options, project_name,
         "depends_on": list(spec.get("depends_on") or []),
         "conditions": list(spec.get("conditions") or []),
         "status": status, "source": source, "excluded": excluded, "drift": drift,
+        "undecided": undecided,
         # The live status an exclusion overrode, and whether a recorded skip was re-derived.
         "excluded_live": excluded_live, "stale_skip": stale_skip,
         # `stale` and the display status are filled in by mark_stale, once every phase's
@@ -1401,6 +1457,15 @@ def derive_all(project_dir, plugin=None, progress=None, section="pipeline"):
     canonical_warnings = list(canonical_warnings) + profile_warnings
     project_name = (progress or {}).get("project_name") or os.path.basename(
         os.path.abspath(project_dir))
+    scalardb_source = None
+    if plugin == "architect":
+        decided, scalardb_source, decision_warnings = scalardb_decision(
+            project_dir, options, manifest, project_name)
+        if decided is None:
+            effective["_undecided_conditions"] = list(SCALARDB_CONDITIONS)
+        else:
+            effective["scalardb_enabled"] = decided
+        canonical_warnings += decision_warnings
     entries = ((progress or {}).get("phases") or {})
     costs, total_cost, unassigned_cost = load_cost(project_dir, plugin)
     activity, latest_activity = load_activity(project_dir, plugin=plugin)
@@ -1466,7 +1531,8 @@ def derive_all(project_dir, plugin=None, progress=None, section="pipeline"):
         # A stale phase is work to redo, so it is runnable again — but it is not
         # *blocking* its dependents, which already hold outputs and are stale themselves.
         state["runnable"] = ((state["status"] in ("pending", "failed") or state["stale"])
-                             and not state["blocked_by"] and not state["excluded"])
+                             and not state["blocked_by"] and not state["excluded"]
+                             and not state["undecided"])
 
     visible = {n: s for n, s in phases.items() if s["section"] == section}
 
@@ -1744,6 +1810,8 @@ def actions_for(state, phase):
         out += [("resume pipeline", orchestrator)]
         if phase["name"] != "adapt-change":
             out += [("adapt to a change", "%sadapt-change --change=\"...\"" % prefix)]
+    if phase.get("undecided"):
+        out += [("decide ScalarDB usage", "%sdefine-requirements" % prefix)]
     if phase["status"] == "failed" or phase["blocked_by"]:
         dep = phase["blocked_by"][0] if phase["blocked_by"] else name
         out += [("run blocking phase", "%s%s" % (prefix, dep))]
@@ -1758,7 +1826,9 @@ def default_action(state, phase):
     acts = actions_for(state, phase)
     if not acts:
         return None
-    if phase["blocked_by"]:
+    if phase.get("undecided") and phase["status"] in ("pending", "failed"):
+        prefer = "decide ScalarDB usage"
+    elif phase["blocked_by"]:
         prefer = "run blocking phase"
     elif phase["stale"]:
         prefer = "rerun phase"

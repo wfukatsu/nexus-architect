@@ -805,6 +805,18 @@ check("start records options.scalardb_enabled where it decides the ScalarDB usag
 check("the registry names the orchestrators that write options.scalardb_enabled",
       "/architect:pipeline` § ScalarDB Option" in registry_doc
       and "/architect:start` § ScalarDB Usage Decision" in registry_doc)
+# Outside an orchestrator the decision is recorded by the skill that makes it (#303); nothing
+# reads an absent value as true any more.
+requirements_doc = read("skills/define-requirements/SKILL.md")
+check("define-requirements records the applicability result in the report's frontmatter and the option",
+      "scalardb_enabled: true|false" in requirements_doc and "options.scalardb_enabled" in requirements_doc)
+for skill, value in (("design-scalardb", "true"), ("design-data-layer", "false")):
+    standalone = section(read("skills/%s/SKILL.md" % skill), "Standalone Run")
+    check("%s run on its own records %s and does not overwrite the opposite decision" % (skill, value),
+          "record `%s`" % value in standalone and "Do not overwrite" in standalone, skill)
+check("no skill says an absent options.scalardb_enabled is read as true",
+      not any("absent value as `true`" in doc or "absent value is read as `true`" in " ".join(doc.split())
+              for doc in (pipeline_doc, start_doc, registry_doc)))
 check("pipeline reads the review verdict from review-synthesis.json and names the perspective count",
       "`verdict`" in end_state and "review-synthesis.json" in end_state
       and "perspectives scored" in end_state)

@@ -260,7 +260,7 @@ def render_json(state):
                 p["stale_at"], timezone.utc).isoformat(timespec="seconds")
             if p["stale_at"] else None,
             "source": p["source"], "drift": p["drift"],
-            "excluded": p["excluded"], "optional": p["optional"], "gate": p["gate"],
+            "excluded": p["excluded"], "undecided": p.get("undecided", False), "optional": p["optional"], "gate": p["gate"],
             "outputs_written": p["written"], "outputs_declared": p["declared"],
             "outputs": p["outputs"], "depends_on": p["depends_on"],
             "blocked_by": p["blocked_by"], "runnable": p["runnable"],

@@ -40,6 +40,19 @@ Generic data layer design for projects not using ScalarDB:
 
 Output language and frontmatter: @rules/output-conventions.md.
 
+## Standalone Run
+
+Run by an orchestrator, `options.scalardb_enabled` is already recorded. Run on its own, check it
+in `work/pipeline-progress.json` before starting:
+
+- **Not recorded** — record `false` (additively: no other option or entry is touched). Running
+  this skill is the decision, and the dashboard shows both data-layer branches as undecided until
+  one is on record.
+- **Recorded `false`** — go on.
+- **Recorded `true`** — the project was decided the other way. Do not overwrite it: tell the
+  user what is recorded and that `/architect:design-scalardb` is the skill for that decision, and ask which holds
+  (@rules/open-questions.md). Change the option only on their answer.
+
 ## Open Questions
 
 A fact this design needs and the inputs do not state — a volume, a consistency requirement, who
