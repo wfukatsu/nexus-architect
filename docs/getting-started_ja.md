@@ -4,7 +4,7 @@
 
 ```bash
 # リポジトリをクローン
-git clone https://github.com/wfukatsu/nexus-architect.git
+git clone --recurse-submodules https://github.com/wfukatsu/nexus-architect.git
 cd nexus-architect
 
 # Python依存パッケージ：テストスイート、レポート生成、SQL 移行ツールに必要です。
@@ -22,7 +22,7 @@ tools/doctor.sh
 
 ### 目的別クイックナビゲーション（オンボーディング）
 
-Nexus Architect には多数のスキル（119コマンド）が用意されています。まずは以下のフローチャートまたは一覧表から、目的に合ったエントリポイントを選択してください。
+Nexus Architect には多数のスキル（138コマンド）が用意されています。まずは以下のフローチャートまたは一覧表から、目的に合ったエントリポイントを選択してください。
 
 ```mermaid
 flowchart TD
@@ -53,7 +53,7 @@ flowchart TD
 
 Claude Code では plugin をインストールし、slash command を直接使います。
 
-Codex ではリポジトリ root でセッションを開き、同じコマンド文字列をチャットで依頼してください。`AGENTS.md` が `/product:<name>`、`/architect:<name>`、`/scalardb:<name>` を対応する `SKILL.md` にマッピングします（`/product:<name>` は `skills/product/<name>/SKILL.md` に解決されます）。詳細は [Codex で Nexus Architect を使う](codex-usage_ja.md) を参照してください。
+Codex ではリポジトリ root でセッションを開き、同じコマンド文字列をチャットで依頼してください。`AGENTS.md` が `/product:<name>`、`/architect:<name>`、`/scalardb:<name>`、`/infra:<name>` を対応する `SKILL.md` にマッピングします（`/product:<name>` は `skills/product/<name>/SKILL.md`、`/infra:<name>` は `skills/infra/<name>/SKILL.md` に解決されます。infra のコマンドはプレフィックスが必須です）。詳細は [Codex で Nexus Architect を使う](codex-usage_ja.md) を参照してください。
 
 ### 1. プロダクトの方向性を決める（グリーンフィールド）
 

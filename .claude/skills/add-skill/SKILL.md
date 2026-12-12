@@ -18,7 +18,8 @@ skill is removed or renamed.
 | `skills/common/skill-dependencies.yaml` or `skills/product/common/skill-dependencies.yaml` | Only when the skill is a pipeline phase: its entry with `model`, `outputs`, dependencies |
 | `tools/lib/pipeline_status_data.py` `EXTENSION_PHASES`, and `DOC_EXTENSION_TIER` in its test | Only for an architect skill of the manual extension tier. The skill then also carries a `## Progress Registry` section |
 | `docs/pipeline-map.md` | The group's count in the Command Reference table and the total; the extension-tier list, or the out-of-tier groups paragraph, whichever the skill belongs to; the codegen chain for a `CODEGEN_PHASES` entry |
-| `README.md` | The same group table and total, and the skill's mention in the section for its area |
+| `README.md` | The same group table and total, the per-plugin skill count in the opening list, and the skill's mention in the section for its area |
+| `docs/getting-started.md` and `_ja` | The registered-command total in the sentence that introduces the entry-point flowchart |
 | `docs/skill-reference.md` and `docs/skill-reference_ja.md` | The table row (same position in both) and the signature block, flags spelled as the SKILL.md spells them |
 | `docs/ddd-coverage.md` and `_ja` | Only when the skill implements a DDD or TDD technique |
 | `tools/lib/report_audience.py` | Only when the skill writes a report for engineers that opens with `## ELI5` |

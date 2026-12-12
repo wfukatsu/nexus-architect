@@ -253,7 +253,7 @@ NFR はサブカテゴリ（Performance / Availability / Consistency …）を�
 - 同種 RDBMS のみ → XA 比較表（Step 1.5）を埋め、XA で足りるなら **XA**、足りなければ **ScalarDB**
 
 重要な規約が2つ: 「**ScalarDB 推奨は機構の決定ではない**」（共有クラスタ /
-Global Transaction API / 2PC の選択は設計フェーズに委ねる）、
+Microservice Transaction API の選択は設計フェーズに委ねる。アプリケーション駆動の 2PC は 3.20 で削除済み）、
 「**判定はプロセス単位**」（1システムに ScalarDB と Saga が併存してよい）。
 
 **Step 5: 書き戻し** — 4つの出力ファイルに加えて `work/traceability.json` に

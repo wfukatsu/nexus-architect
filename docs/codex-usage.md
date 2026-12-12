@@ -80,7 +80,7 @@ When a migration skill refers to subagent prompt templates under `${CLAUDE_PLUGI
 
 ## Validation
 
-Claude Code can run the hooks automatically as `PostToolUse` hooks. Codex should run them manually when relevant
+Claude Code runs the hooks automatically: the validators as `PostToolUse` hooks, the gate hook as a `PreToolUse` hook on Bash. Codex should run them manually when relevant
 (and `hooks/block-on-gate-fail.sh <project>` before a push, a PR/MR creation or a merge in Backlog Delivery —
 non-zero means the quality gate verdict is FAIL and the hand-off stops):
 

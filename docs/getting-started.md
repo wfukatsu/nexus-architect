@@ -4,7 +4,7 @@
 
 ```bash
 # Clone the repository
-git clone https://github.com/wfukatsu/nexus-architect.git
+git clone --recurse-submodules https://github.com/wfukatsu/nexus-architect.git
 cd nexus-architect
 
 # Python dependencies: needed by the test suites, the report builder and the SQL migration tools;
@@ -22,7 +22,7 @@ tools/doctor.sh
 
 ### Quick Onboarding Guide by Objective
 
-With 119 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
+With 138 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
 
 ```mermaid
 flowchart TD
@@ -53,7 +53,7 @@ flowchart TD
 
 In Claude Code, install the plugins and use the slash commands directly.
 
-In Codex, open a session at the repository root and use the same command text in chat. `AGENTS.md` maps `/product:<name>`, `/architect:<name>`, and `/scalardb:<name>` to the matching `SKILL.md` file (`/product:<name>` resolves to `skills/product/<name>/SKILL.md`). See [Using Nexus Architect with Codex](codex-usage.md) for details.
+In Codex, open a session at the repository root and use the same command text in chat. `AGENTS.md` maps `/product:<name>`, `/architect:<name>`, `/scalardb:<name>` and `/infra:<name>` to the matching `SKILL.md` file (`/product:<name>` resolves to `skills/product/<name>/SKILL.md`, `/infra:<name>` to `skills/infra/<name>/SKILL.md`; the infra commands need their prefix). See [Using Nexus Architect with Codex](codex-usage.md) for details.
 
 ### 1. Deciding Product Direction (greenfield)
 
