@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.84.0] - 2026-12-12
+
+A hook that holds a failing item back, and the last carry-overs of the v0.69.0 review (Issues #309 and
+#311–#313, PRs #310 and #314–#316). No command is added or removed.
+
+### Added
+- **A FAIL quality gate verdict stops a push, PR or merge** (#313). `hooks/block-on-gate-fail.sh` is a
+  `PreToolUse` hook on Bash: it refuses `git push` (not `--dry-run`), `gh pr create|merge` and
+  `glab mr create|merge` while the pipeline project at or above the working directory — or above the main
+  checkout, from a git worktree — has a `reports/09_verification/quality-gate.json` whose verdict is FAIL. It is
+  silent with no pipeline project, no verdict file, an unreadable one, PASS or CONDITIONAL. Runtimes without
+  hooks run `hooks/block-on-gate-fail.sh <project>` before each of those; non-zero means stop.
+
+### Changed
+- **A `unit` proof of a migrated SQL statement names its test run** (#312). `verification.test_results` lists
+  JUnit XML inside the project: at least one test, no failure or error for `verified`, at least one for
+  `failed`. The evidence note alone no longer passes the manifest validator.
+- **`plan_validate` is no longer a verification method** (#312): no tool or skill step produced it. A `plan`
+  statement is proven by `difftest` or `unit`. A manifest that records it fails validation.
+- **`/infra:design --auto` stops without an environment or a cloud** (#311). A Step 0 settles both before any
+  design step; under `--auto` a missing `--env` or `--cloud` stops the skill and is recorded `unasked`.
+
+### Fixed
+- **Oracle catalogue queries the server rejected** (#309): object, column and directory privileges, view
+  columns and materialized-view refresh schedules were always empty, because the queries named columns the data
+  dictionary does not have. A view that does not exist (`ORA-00942`) is now printed as a note; any other
+  rejection stays a warning.
+
+### Not included
+- The hook reads the command text, so a push made by a script the command runs is not seen; and the verdict
+  file is per project, so a FAIL left by another item holds this one until the gate runs again. It was driven
+  with hand-built events, not fired by a Claude Code session.
+- The manifest validator cannot tell that the named test exercises the statement.
+- The Oracle queries were checked against Oracle Free 23 only.
+- No skill was run against a model for this release.
+
 ## [0.83.0] - 2026-12-12
 
 The database schema extractors connect through the shared adapter layer, and the outcome evals
