@@ -361,7 +361,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:review-issue [item] [--epic=<id>] [--max-fix-rounds=N] [--base=<branch>] [--no-fix] [--dry-run] [--auto] [--yes-pr] [--no-ship] [--lang=en|ja]
 /architect:merge-issue [item|mr|pr] [--strategy=merge|squash|rebase] [--delete-branch] [--integration-branch=<name>] [--yes-merge] [--no-ship] [--dry-run] [--auto] [--lang=en|ja]
 /architect:capture-followup [title] [--parent=<local_id|#iid>] [--from=<file|issue-ref>] [--queue-only] [--flush] [--dry-run] [--auto] [--yes-issues] [--lang=en|ja]
-/architect:setup-ship [--approvals] [--status] [--on] [--off] [--dry-run]
+/architect:setup-ship [--approvals] [--review-only] [--status] [--on] [--off] [--dry-run]
 /architect:report-backlog-status [--once] [--no-sync] [--exec] [--epic=<id>] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 
 # Reporting, cost & status

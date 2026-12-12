@@ -12,6 +12,7 @@ Command line (positional, key=value — no `--flags`, so a skill can quote the i
     python3 tools/lib/claude_ship.py <project_dir> status [no_ship=true] [platform=github|gitlab] [format=json]
     python3 tools/lib/claude_ship.py <project_dir> pr <number> [repo=OWNER/REPO] [app=<slug>] [format=json]
     python3 tools/lib/claude_ship.py <project_dir> files [format=json]
+    python3 tools/lib/claude_ship.py <project_dir> review-md [record] [root=<repository_root>] [format=json]
 
 `status` resolves the setting and the two halves:
 
@@ -38,6 +39,22 @@ writes them): `REVIEW.md` inside the documented size, import and link limits,
 command, nothing in the project shadowing the built-in `ship` / `steward`, and
 `.claude/approvals.yml` — when there is one — at `version: 1`, with its mode named and any
 `claude: approves` pointed out. An absent file is reported, not failed; exit 1 on a FAIL.
+
+`review-md` says whether the repository's `REVIEW.md` still matches the design it was derived
+from, so the delivery skills can write it when it is missing and offer an update when the design
+has moved (#379). `root=` is the repository root when it differs from the project directory.
+`review-md record` — run by `/architect:setup-ship` after it writes the file — stores the digest
+of `REVIEW.md` and of every source in `work/review-md-sources.json`; `review-md` compares:
+
+  absent      no `REVIEW.md` at the repository root
+  unrecorded  a `REVIEW.md` with no record: written by hand or by an earlier version — never
+              replaced without a person choosing it
+  current     no source has changed since the record
+  stale       sources changed, appeared or disappeared — listed under `changed`
+  hand_edited (beside the state) `REVIEW.md` itself differs from what was recorded
+
+The sources are the documents `setup-ship` derives the file from: the API specifications, the
+aggregate designs, the security design, and the repository's workflow files.
 
 Exit 0 on success, 2 on a usage error, 3 when `gh` could not read the pull request (absent, not
 signed in, no such PR, an answer in no known shape) — the caller says "Ship state unreadable":
@@ -464,6 +481,76 @@ def check_files(project):
 
 
 # ---------------------------------------------------------------------------------- rendering
+REVIEW_RECORD = os.path.join("work", "review-md-sources.json")
+# What /architect:setup-ship reads for REVIEW.md (its Step 1): project-relative, then root-relative.
+REVIEW_SOURCES = (os.path.join("reports", "03_design", "api-specifications"),
+                  os.path.join("reports", "03_design", "aggregates"),
+                  os.path.join("reports", "08_infrastructure", "security-design.md"))
+REVIEW_ROOT_SOURCES = (os.path.join(".github", "workflows"),)
+
+
+def _digest(path):
+    import hashlib
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def review_sources(project, root):
+    """{label: sha256} of every file REVIEW.md is derived from; labels are `project:<rel>` or
+    `root:<rel>`, so a monorepo's two directories cannot collide."""
+    found = {}
+    for base, prefix, entries in ((project, "project:", REVIEW_SOURCES), (root, "root:", REVIEW_ROOT_SOURCES)):
+        for entry in entries:
+            top = os.path.join(base, entry)
+            if os.path.isfile(top):
+                found[prefix + entry] = _digest(top)
+            for folder, _dirs, files in os.walk(top):
+                for name in sorted(files):
+                    if name.endswith((".md", ".yaml", ".yml", ".json", ".graphqls")):
+                        path = os.path.join(folder, name)
+                        found[prefix + os.path.relpath(path, base)] = _digest(path)
+    return found
+
+
+def review_md_state(project, root=None):
+    root = root or project
+    review = os.path.join(root, "REVIEW.md")
+    sources = review_sources(project, root)
+    if not os.path.isfile(review):
+        return {"state": "absent", "sources": len(sources), "changed": [], "hand_edited": False}
+    try:
+        with open(os.path.join(project, REVIEW_RECORD), encoding="utf-8") as fh:
+            record = json.load(fh)
+        recorded = record["sources"]
+        if not isinstance(recorded, dict):
+            raise ValueError
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"state": "unrecorded", "sources": len(sources), "changed": [], "hand_edited": False}
+    changed = sorted(label for label in set(sources) | set(recorded) if sources.get(label) != recorded.get(label))
+    return {"state": "stale" if changed else "current", "sources": len(sources), "changed": changed,
+            "hand_edited": record.get("review_md") != _digest(review), "recorded_at": record.get("recorded_at")}
+
+
+def review_md_record(project, root=None):
+    """Store what REVIEW.md was derived from. Returns the state after recording, or None when
+    there is no REVIEW.md to record."""
+    import datetime
+    root = root or project
+    review = os.path.join(root, "REVIEW.md")
+    if not os.path.isfile(review):
+        return None
+    os.makedirs(os.path.join(project, "work"), exist_ok=True)
+    record = {"schema_version": 1,
+              "recorded_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "review_md": _digest(review), "sources": review_sources(project, root)}
+    target = os.path.join(project, REVIEW_RECORD)
+    with open(target + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump(record, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+    os.replace(target + ".tmp", target)
+    return review_md_state(project, root)
+
+
 def render_status(s):
     lines = ["Claude Ship: %s" % s["reason"],
              "  hosted services (Code Review, PR Steward, Claude Approvals): %s" % ("read on pull requests" if s["hosted"] else "not read"),
@@ -492,7 +579,7 @@ def main(argv):
     project, command, rest = argv[0], argv[1], argv[2:]
     positional = [a for a in rest if "=" not in a]
     kv = dict(a.split("=", 1) for a in rest if "=" in a)
-    unknown = set(kv) - {"no_ship", "platform", "repo", "format", "app"}
+    unknown = set(kv) - {"no_ship", "platform", "repo", "format", "app", "root"}
     if unknown:
         sys.stderr.write("unknown argument: %s\n" % ", ".join(sorted(unknown)))
         return 2
@@ -514,7 +601,20 @@ def main(argv):
         print(json.dumps(findings, indent=2) if as_json else
               "\n".join("  [%s] %s — %s" % (f["status"], f["file"], f["detail"]) for f in findings))
         return 1 if any(f["status"] == "FAIL" for f in findings) else 0
-    sys.stderr.write("usage: claude_ship.py <project_dir> status | pr <number> | files [key=value …]\n")
+    if command == "review-md" and positional in ([], ["record"]):
+        root = kv.get("root")
+        if root and not os.path.isdir(root):
+            sys.stderr.write("root is not a directory: %s\n" % root)
+            return 2
+        result = review_md_record(project, root) if positional else review_md_state(project, root)
+        if result is None:
+            sys.stderr.write("no REVIEW.md to record under %s\n" % (root or project))
+            return 2
+        print(json.dumps(result, indent=2) if as_json else "REVIEW.md: %s%s%s" % (
+            result["state"], " (edited by hand since it was written)" if result["hand_edited"] else "",
+            "".join("\n  changed: " + c for c in result["changed"])))
+        return 0
+    sys.stderr.write("usage: claude_ship.py <project_dir> status | pr <number> | files | review-md [record] [key=value …]\n")
     return 2
 
 

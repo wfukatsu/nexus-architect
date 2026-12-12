@@ -90,6 +90,7 @@ approval gate and the merge gate of `/architect:deliver-backlog` stand exactly a
 
 | Moment | Skill | With `hosted` | With `local` |
 |--------|-------|---------------|--------------|
+| Before the first item | `deliver-backlog` Step 0, `implement-backlog` Step 0 | On GitHub, whatever the setting: `claude_ship.py review-md` — an absent `REVIEW.md` is written from the design, a stale one offered as a diff, a hand-written one left alone (`/architect:setup-ship` § Keeping `REVIEW.md` With the Design) | — |
 | PR opened | `review-issue` Step 5 | — | Print the hand-off: the checkout that has the branch (the Issue's worktree when it has one) and the line `/steward <number>`. Skip it when the PR already carries `claude-pr-steward-watching` — the documentation says a watch does not start beside PR Steward |
 | Human approval | `deliver-backlog` Step 2 (c) | Show the `pr` read — Code Review counts, the Approvals title, Steward's state — beside the approval question | — |
 | Merge preflight | `merge-issue` Step 1 | Every entry of `blocking` is a failed preflight check; `advisory` is listed at the confirmation | — |
