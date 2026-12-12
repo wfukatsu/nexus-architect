@@ -7,6 +7,61 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.82.1] - 2026-12-12
+
+v0.69.0 の全体レビューで残っていた指摘（Issue #216〜#223、PR #295〜#302）と、ScalarDB の利用判定に関する
+#210 の続き（Issue #303、PR #304）を修正しました。コマンドの追加・削除はありません。
+
+### 変更
+- **ライブ DB への接続が、既定でより多くを拒否します**（#218）。ホスト名に `prod`・`production`・`prd` を
+  含むか、`NEXUS_PRODUCTION_HOSTS` に一致するホストは、明示的に許可しないかぎり接続前に拒否します
+  （接続設定の `allow_production`、抽出スクリプトでは `MYSQL_ALLOW_PRODUCTION` /
+  `POSTGRES_ALLOW_PRODUCTION` / `ORACLE_ALLOW_PRODUCTION`）。MySQL と PostgreSQL の抽出スクリプトは、
+  CA 証明書（`MYSQL_SSL_CA`、`POSTGRES_SSL_ROOT_CERT`）のないリモート接続を拒否し、読み取り専用の
+  セッションで接続します。Oracle は読み取り専用トランザクションで実行します
+  （`skills/common/database-investigation/scripts/core/target_guard.py`）。
+- **`options.scalardb_enabled` が未記録のとき、`true` ではなく「未決定」として扱います**（#303）。
+  ダッシュボードは、オプション、`scalardb-applicability.md` の frontmatter（`scalardb_enabled`）、
+  片方の経路だけが書いた成果物の順に判定します。どれもなければ `design-scalardb` と
+  `design-data-layer` の両方を保留にし、警告を出します。`/architect:define-requirements` が結果を
+  記録し、2 つの設計スキルも単独実行時に記録します（逆の決定は上書きしません）。
+- **インフラの決定記録を別系列にしました**（#223）。`/infra:design` は `IADR-<NNN>` を
+  `iadr-<NNN>-<slug>.md` に書き、architect の ADR と番号が重ならなくなりました。
+  `reports/08_infrastructure/adr/` にある既存の `adr-…` ファイルは改名しません。
+- `/architect:pipeline` のフラグは `--resume-from=<phase-name>` と `--rerun-from=<phase-name>` です（#216）。
+- `argument-hint` は引数を取るスキルにだけ必須としました。ScalarDB とコード生成の 7 スキルに
+  `[--confirm-versions|--no-confirm-versions]` を追加しています（#222）。
+- マーケットプレイスの `metadata.version` をプラグインのバージョンにそろえました（#220）。
+
+### 修正
+- **pipeline と start**（#216）: 並列グループのスタンプを 3 フェーズずつにしました。依存先の失敗で
+  スキップされたフェーズは保留として表示し、再開時に実行します。`/architect:start` が学習ルールに
+  ついて尋ねる質問は 1 回 4 件までです。
+- **Backlog Delivery**（#217）: `/architect:review-issue` がレビューした先頭コミットを記録し、
+  `/architect:merge-issue` はその後に先頭が動いた PR をマージしません。品質ゲートは `test:` コミットで
+  テストを実行して Red を確認します。sub-agent の戻り値は `STATUS:` / `COMMITS:` の行で終わり、
+  git と照合します。
+- **トークン記録フック**（#219）: 書きかけのトランスクリプト行を読み飛ばさず、次回に数えます。
+  壊れた `work/token-usage.json` は置き換えずに `.bad-<日時>` へ退避します。
+- **スキル本文**（#222）: OCC 競合率の目標を、根拠のない 5% から NFR 由来に変えました。
+  `generate-scalardb-code` の誤った引用と削除済みのテスト名を直し、`review-code` の検査を 17 項目に
+  そろえ、`design-api` の出力に `api-style-approvals.json` を加えました。
+- **product と要件定義**（#223）: `/product:map-domains`・`/product:design-api`・
+  `/product:create-domain-story` が `plugin: "product"` 付きでレジストリにスタンプします。
+  `/architect:define-requirements` は `plugin: "architect"` を付け、`work/traceability.json` は
+  ノードがあるときだけ「あり」と判定します。
+- **ドキュメント**（#220）: `AGENTS.md` のランタイム語彙表に 3 行を追加し、`workflow/` と `research/` を
+  説明に加え、Python 依存を「任意」と書いていた箇所を直しました。
+- **テスト**（#221）: 3 つの参照スコアカードに、過去の記録であり再採点できないことを明記しました。
+  doctor のスイートは、`claude` がなくても代役を置いて実際に検査します。
+
+### 含まれないもの
+- #218 は開いたままです。抽出スクリプトはまだアダプター層を通っておらず、SQL*Plus の接続は
+  暗号化されません。
+- #221 は開いたままです。参照スコアカードは再採点していません（タスクごとに有料の実行が必要です）。
+- このリリースでは、どのスキルもモデルで実行していません。抽出スクリプトの変更は、実際の
+  MySQL・PostgreSQL・Oracle では試していません。
+
 ## [0.82.0] - 2026-12-12
 
 証跡にもとづくシステム移行パイプライン（#248）の残りをすべて追加しました。差分検証、レディネスゲート、

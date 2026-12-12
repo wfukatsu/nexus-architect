@@ -7,6 +7,62 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.82.1] - 2026-12-12
+
+Fixes from the whole-toolkit review of v0.69.0 (Issues #216–#223, PRs #295–#302) and the follow-up
+to #210 on the ScalarDB decision (Issue #303, PR #304). No command is added or removed.
+
+### Changed
+- **Live database access refuses more by default** (#218). A host whose name has a `prod`,
+  `production` or `prd` segment, or matches `NEXUS_PRODUCTION_HOSTS`, is refused before connecting
+  unless production access is allowed explicitly (`allow_production` in the connection, or
+  `MYSQL_ALLOW_PRODUCTION` / `POSTGRES_ALLOW_PRODUCTION` / `ORACLE_ALLOW_PRODUCTION` for the
+  extractors). The MySQL and PostgreSQL extractors refuse a remote host without a CA certificate
+  (`MYSQL_SSL_CA`, `POSTGRES_SSL_ROOT_CERT`) and open a read-only session; the Oracle extractor
+  opens a read-only transaction (`skills/common/database-investigation/scripts/core/target_guard.py`).
+- **An unrecorded `options.scalardb_enabled` is undecided, not `true`** (#303). The dashboard takes
+  the decision from the option, then the `scalardb_enabled` frontmatter of
+  `scalardb-applicability.md`, then the outputs of whichever single branch has written any;
+  otherwise `design-scalardb` and `design-data-layer` both wait, with a warning.
+  `/architect:define-requirements` records the result, and the two design skills record it when
+  run on their own without overwriting the opposite decision.
+- **Infrastructure decision records are their own series** (#223): `/infra:design` writes
+  `IADR-<NNN>` in `iadr-<NNN>-<slug>.md`, no longer numbers that collide with the architect ADRs.
+  Existing `adr-…` files under `reports/08_infrastructure/adr/` are not renamed.
+- `/architect:pipeline` takes `--resume-from=<phase-name>` and `--rerun-from=<phase-name>` (#216).
+- `argument-hint` is required only on a skill that takes arguments; seven ScalarDB and codegen
+  skills gained `[--confirm-versions|--no-confirm-versions]` (#222).
+- `metadata.version` of the marketplace follows the plugin version (#220).
+
+### Fixed
+- **Pipeline and start** (#216): a parallel group is stamped three phases at a time; a phase
+  skipped because its dependency failed is shown as waiting and picked up on resume;
+  `/architect:start` asks at most four learned-rule questions per call.
+- **Backlog Delivery** (#217): `/architect:review-issue` records the reviewed head commit and
+  `/architect:merge-issue` refuses a pull request whose head has moved since; the quality gate
+  confirms Red by running the tests at the `test:` commit; a sub-agent's return ends with a
+  `STATUS:` / `COMMITS:` trailer checked against git.
+- **Token hook** (#219): a transcript line still being written is counted on the next run instead
+  of being skipped; a corrupt `work/token-usage.json` is moved to `.bad-<stamp>` rather than replaced.
+- **Skill corpus** (#222): the OCC contention target comes from the NFRs instead of an unsourced
+  5%; a wrong citation and a removed test name in `generate-scalardb-code`; `review-code` lists its
+  17 checks; `design-api` declares `api-style-approvals.json`.
+- **Product and requirements** (#223): `/product:map-domains`, `/product:design-api` and
+  `/product:create-domain-story` stamp the registry with `plugin: "product"`;
+  `/architect:define-requirements` stamps `plugin: "architect"` and counts
+  `work/traceability.json` as present only when it has nodes.
+- **Docs** (#220): three rows added to the runtime vocabulary table of `AGENTS.md`; `workflow/` and
+  `research/` documented; the Python dependencies no longer called optional.
+- **Tests** (#221): the three reference scorecards say they are historical and cannot be regraded;
+  the doctor suite checks with a stand-in `claude` instead of passing without one.
+
+### Not included
+- #218 stays open: the extractors are not yet routed through the adapter layer, and SQL*Plus
+  connections are not encrypted.
+- #221 stays open: the reference scorecards were not regraded (a paid run per task).
+- No skill was run against a model for this release, and the extractor changes were not run
+  against a real MySQL, PostgreSQL or Oracle.
+
 ## [0.82.0] - 2026-12-12
 
 The rest of the evidence-driven system migration pipeline (#248): differential verification, the
