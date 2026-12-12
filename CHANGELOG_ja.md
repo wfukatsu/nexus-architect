@@ -7,6 +7,99 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.85.3] - 2026-12-12
+
+0.85.2 のツールキット全体レビューで見つかった不具合を直しました。8 つの領域を並行して読み、各領域の上位の
+指摘をコード・スキル・同梱バンドルと突き合わせて確認しています（Issue #337〜#347、追跡 #348、PR #351）。
+コマンド、フラグ、`argument-hint` の追加・削除はありません。人が判断するゲートは、従来と同じか、より厳しくなっています。
+
+### 修正
+- **ゲートのフックが、よくある書き方の push を通していました**（`hooks/block-on-gate-fail.sh`、#337）。
+  判定が FAIL でも、プロジェクトの外からの `cd <project> && git push` や `git -C <project> push`、
+  `--dry-run` の後に続く本物の push、`/usr/bin/git`、`bash -c '…'` / `eval`、空白を含むオプション値、
+  PR/MR を作成・マージする `gh api` / `glab api` が通っていました。1 行のコマンドに含まれる引き渡しを
+  すべて判定し、作業ディレクトリに加えて、それぞれが対象とするディレクトリでも判定を調べます。
+  `python3` が無い環境では、黙って通さず警告を出します。
+- **`merge-issue --dry-run` はマージ済みの PR/MR でも何も書き込まず、マージはレビュー済みのコミットに固定されます**
+  （`skills/merge-issue/SKILL.md`、#339）。`gh pr merge --match-head-commit <reviewed_head>`、
+  `glab mr merge --sha <reviewed_head> --auto-merge=false` を使います。事前確認の途中でリベースや更新を
+  したブランチはマージせず、`/architect:review-issue` に戻します。
+- **統合ブランチもゲートを通ります**（`skills/deliver-backlog/SKILL.md`、#339）。既定ブランチへの PR/MR は
+  push と PR の確認の後に作成し、マージは merge-issue の事前確認（CI、コンフリクト、必須の承認）を通します。
+  Issue のブランチは統合ブランチから切ります。
+- **`export-backlog --update` がトラッカーの状態を巻き戻さなくなりました**（#340）。タイトルと本文を同期し、
+  足りない初期ラベルを足すだけで、`status::*` と `claim::*` には触れません。ラベルの作成は承認ゲートの後に
+  行い、`--dry-run` では行いません。
+- **`/architect:review-issue` は Issue のワークツリーで作業し**、競合したクレームを解放します。トラッカーに
+  ラベルが無いローカルのクレームについて食い違っていた 2 つの指示をそろえました。`estimate-backlog` は
+  `--auto` を定義し（`--write-tracker` の承認には答えません）、マニフェストを `shared-update` 経由で書きます。
+  `capture-followup` を呼ぶ側は `--parent` を渡します（#340）。
+- **ScalarDB 3.20 で削除された 2 フェーズコミットのインターフェイスを、新規の作業に勧めなくなりました**（#341）。
+  `/scalardb:scaffold`、`/scalardb:config`、`skills/common/references/interface-matrix.md` は、組み合わせ
+  2・4・6 を 3.19 以前に固定したプロジェクト専用とし、それ以外はマルチストレージの 1 フェーズトランザクション、
+  Microservice Transaction API、SQL の `GLOBAL_TRANSACTION` モードへ案内します。「3.19 で非推奨」と書く箇所には、
+  必ず 3.20 での削除も書きました。
+- **移行まわりの記述を 3.20 のバンドルに合わせました**（#342）。`BIGINT` は -2^63 〜 2^63 - 1 で、-2^53 〜 2^53 の
+  制限とその検査は Cosmos DB for NoSQL とオブジェクトストレージだけです（`database-adapters.md`）。Oracle の
+  インポートでは `NUMBER` は `BIGINT` / `DOUBLE` になり、`BOOLEAN` は上書き指定のときだけ、`NCHAR` /
+  `NVARCHAR2` は 3.20 で拒否されます（`schema-loader-import.md`、リリースノート）。
+  `scalar.db.consensus_commit.serializable_strategy` を移行テンプレートと `configuration-reference.md` から
+  外しました。ABAC・ベクトル検索・リモートレプリケーションは Public Preview です。ストレージの値に `s3`、
+  `blob-storage`、`cloud-storage` を加えました。
+- **`--profile=poc` で `/architect:design-api` が必須入力なしに始まることがなくなりました**（#343）。
+  トランザクションの入力は、データ層のフェーズが実行プロファイルに含まれるときだけ必須です。マニフェストは
+  design-api をその後に並べます。`/architect:redesign` はグリーンフィールドでの入力を明記し、グリーンフィールドで
+  外れるフェーズは `skipped`（`greenfield path`）と記録します。`--skip-{phase}` の扱いも明文化しました。
+- **レビューの統合は、今回の実行で走った観点だけを数えます**（`skills/review-synthesizer/SKILL.md`、#343）。
+  以前の実行が残したファイルは無視し、観点が 2 つに満たなければ `FAIL` です。
+- **プロダクトのフェーズは検証ゲートを待ちます**（`skills/product/start/SKILL.md`、#347）。プロファイルで
+  `validate-assumptions` より後に並ぶフェーズは、判定が `go` になるまで始まりません。保存済みの `no-go` は
+  どのプロファイルも止め、architect への引き継ぎでは、`go` でない判定を成果物を引き継ぐ前に報告します。
+- **`/infra:design` と `/infra:start` は `infrastructure-architecture.md` を読みます**（#347）。
+  `/architect:design-infrastructure` が実際に書くファイルです。ほかに、引き継ぎ時の判定を
+  Adopt / Conditional / Reject にそろえ、ペルソナの発言を創作しないようにし、`--profile` だけでは対話を
+  省かないようにし、`docs/design.md` §1.5 の規則番号を直しました。
+- **`/architect:review-report` は、判定が違う、または無いレポートを通さなくなりました**
+  （`tools/lib/report_review.py`、#344）。判定はラベルの隣にある語として比べ、統合が完了しているのに
+  `review-synthesis.json` を読めない場合は重大な指摘にします。
+- **ワークショップの回答を取り込んでも `work/context.md` が壊れなくなりました**
+  （`tools/lib/workshop_sheet.py`、#344）。すべてのセルをエスケープし直し、改行コードを保ち、ロックを取った
+  うえでファイルを置き換えます。
+- **`worktree add` は、渡されたプロジェクトディレクトリにクレームを置きます**
+  （`tools/lib/backlog_claims.py`、#344）。リポジトリのサブディレクトリにあるプロジェクトで、1 つの Issue を
+  2 人が持てる状態を防ぎます。
+- エージェントの効果は、記録された作業時間どうしでだけ比べます。読み取れない JUnit ファイルは、
+  読み飛ばさずエラーに数えます。`estimates.json` と `calibration.json` はロックを取って書きます（#344）。
+- トークンの記録は、サブディレクトリへ `cd` した後もプロジェクトを見つけます。Mermaid の検証は、C4 の全種類、
+  `%%` コメント、シーケンス図のメッセージ文、非対称のノード形を受け付けます。秘密情報の検査は、`glpat-`、
+  Stripe の本番キー、認証情報入りの Oracle thin URL、全角の `：` / `＝`、日本語のキー名を検出します。
+  リポジトリの Stop フックは、途中で打ち切られた実行の後に、同じツリーをもう一度判定します（#338）。
+- `tools/docs-site.sh` は macOS の bash 3.2 で動き、監視プロセスを止めます。`tools/run-tests.sh` は
+  `.claude/worktrees/` を探索しません。`tools/omnigent/load-skill.sh` は先頭の `/` を受け付け、自身の場所から
+  ルートを決め、push・PR/MR・マージ・リモート Issue のゲートは `--auto` では省かれないと述べます。
+  `tools/validate-cross-references.py` はコードブロックと外部規格の参照を無視します。
+  `tools/eval-outcomes.sh` は、セッションが失敗しても採点まで進み、その後に終了コード 1 で終わります（#345）。
+- 文書: `README.md` と `docs/getting-started.md` のスキル数（138 コマンド）、`--recurse-submodules` 付きの
+  クローン手順、`/infra:<name>` の対応、`docs/scalardb-development_ja.md` に欠けていた 2 項目（#346）。
+
+### 変更
+- **統合ブランチを作るときは必ず確認し、どのフラグでもこの確認は省けません。** `--yes-pr --yes-merge` を付けた
+  無人の実行も、ここで一度止まります。
+- `tools/build-report.py` は、ローカルに Mermaid が無いとき、11.17.2 を整合性ハッシュ付きで読み込みます
+  （バージョンは 2026-12-12 に `npm view` で確認）。
+- `tools/docs_consistency.test.py` は、文中の件数をマーケットプレイスの定義から導き、ScalarDB の記述 3 点を
+  固定します。`tools/validate-cross-references.test.py` を追加しました（77 スイート）。
+- 3.20 のバンドル自体が食い違っている箇所は、どちらかを選ばず両方を記録しました。3.19 での `VALIDATE`、
+  インポート時の `NCHAR` / `NVARCHAR2`、Core での `active_transaction_management.expiration_time_millis` の
+  既定値、Core で 2 フェーズコミット API の代わりになるもの、の 4 点です。
+
+### 未検証
+- 有償の eval とパイプラインの実行は行っていません。スキルの文面は読み合わせとスイートで確認したもので、
+  セッションで動かしてはいません。
+- `if: Write(**/reports/**)` のフック条件が作業ディレクトリの外のレポートに効くかどうか、
+  `deliver-backlog --parallel` で Issue どうしが 1 つの判定ファイルを共有する点。
+- 未対応: 両方のパイプラインが定義するフェーズ名は、レジストリに片方の記録しか持てません（#349）。
+
 ## [0.85.2] - 2026-12-12
 
 ScalarDB Native JDBC の規則を、バンドルの 3.20 系ページと突き合わせて直しました（Issue #334、PR #335）。
