@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.85.1] - 2026-12-12
+
+The seven points 0.85.0 left "unconfirmed" are settled (Issue #331, PR #332): five against the 3.20.2 release
+and the current official documentation, two by Scalar's answers. No command is added or removed.
+
+### Changed
+- **SQL global transactions are available in 3.20, through ScalarDB Cluster only**: the `GLOBAL_TRANSACTION`
+  mode with `BEGIN BRANCH` / `END BRANCH`, in ScalarDB SQL and its JDBC driver. Direct mode refuses it and
+  Spring Data JDBC has no route. The pattern guide's "CRUD only" sentence lags the release.
+- **A PostgreSQL wire session cannot take part in a transaction that spans services.** A cross-service
+  transaction goes through a ScalarDB client, never through a PostgreSQL driver.
+- **The PostgreSQL wire protocol on Cluster is Enterprise Premium** (Scalar's answer; the release notes say
+  only Enterprise). The rules no longer offer it as a way around the Premium SQL surface.
+- **A cluster with remote replication cannot be a transaction participant**, so separated-cluster global
+  transactions and remote replication exclude each other. Use the shared-cluster pattern or ScalarDB Saga.
+- **The .NET client SDK does not offer the Microservice Transaction API**, and no other non-Java client is
+  documented.
+- **ScalarDB Analytics has two editions since 3.20**: Community (Apache-2.0, no licence key, no usage
+  metering) and Enterprise Option (licence key and metering). `design-scalardb-analytics` names the edition,
+  and `estimate-cost` prices by it instead of leaving the line unpriced.
+- **ScalarDB Saga is supported under a licence of its own** (Scalar's answer): the engine stays Apache-2.0 and
+  needs no Enterprise edition to run, and `estimate-cost` shows the support licence as a separate line.
+- `review-scalardb` asks about each of these on separated clusters.
+
+### Not verified
+- Nothing was run against a ScalarDB deployment; the statements come from reading the release and the
+  documentation. No skill was run against a model.
+
 ## [0.85.0] - 2026-12-12
 
 The ScalarDB guidance re-read against the 2026-12-02 knowledge bundle: the PostgreSQL interface, cross-service
