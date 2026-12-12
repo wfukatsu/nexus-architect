@@ -139,6 +139,24 @@ for task in tasks:
               f"{rel}/reference-scorecard.json: reference_run.regradable must say whether the project "
               "directory is in the repository, with regradable_reason when it is not")
 
+        # A regrade is the old run by the current yardstick: it names the version that graded it and
+        # carries the orchestration metric, which the run's own card predates.
+        regrade = card.get("regrade")
+        if regrade is not None:
+            check(isinstance(regrade.get("toolkit_version"), str) and regrade.get("verdict") in ("PASS", "FAIL")
+                  and isinstance(regrade.get("checks"), list)
+                  and (regrade.get("orchestration") or {}).get("measured") is True,
+                  f"{rel}/reference-scorecard.json: regrade needs toolkit_version, verdict, checks and a measured orchestration metric")
+            graded = {c["metric"] for c in regrade.get("checks") or []}
+            check(graded == set(expected),
+                  f"{rel}/reference-scorecard.json: regrade.checks and expected.json differ: {sorted(graded ^ set(expected))}")
+
+# The runner writes what produced a card next to its scores.
+runner_text = (ROOT / "tools" / "eval-outcomes.sh").read_text(encoding="utf-8")
+check('card["run_manifest"]' in runner_text and "rev-parse HEAD" in runner_text
+      and "toolkit_tree_dirty" in runner_text and "claude --version" in runner_text,
+      "tools/eval-outcomes.sh must record run_manifest (toolkit commit, dirty tree, version, CLI, commands)")
+
 # The runner issues each command in its own `claude -p`. A non-TTY stdin is read into the prompt, so
 # the call must not inherit the loop's stdin, or the first session swallows the rest of the list.
 runner = (ROOT / "tools" / "eval-outcomes.sh").read_text(encoding="utf-8")

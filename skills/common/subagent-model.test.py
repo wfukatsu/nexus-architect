@@ -94,9 +94,13 @@ check("every call names a model", not missing, missing)
 check("the model is the calling skill's own tier", not wrong, wrong)
 
 # Text presence, not behaviour (#221): the checks below assert that each orchestrator's skill still
-# carries the sentence that tells it what to do. A run that ignores the sentence passes them; what a
-# run did is measured by the outcome evals (tools/eval-outcomes.sh: phase_completion and its
-# warnings), which cost a model run and are not part of this suite.
+# carries the sentence that tells it what to do. A run that ignores the sentence passes them. What a
+# run did is measured by the outcome evals' `orchestration` metric (tools/lib/outcome_graders.py):
+# the most phases in progress at once, completed phases with no tokens on their manifest model, and
+# phases started before a required dependency completed — read from the run's own ledger and audit
+# log, tested over fixtures in outcome_graders.test.py, and thresholded in each task's expected.json.
+# A budget-cap shortfall shows as `phase_completion.warnings`. A run costs money, so none of this
+# is part of this suite.
 print("Orchestrators (text presence: the instruction is in the skill, not that a run obeys it)")
 
 for rel in sorted(ORCHESTRATORS):

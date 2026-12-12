@@ -158,6 +158,12 @@ The graders are `tools/lib/outcome_graders.py`, one per question a reader of the
 | `cost` | `work/token-usage.json` | USD total and per phase (the hook records them) |
 | `duration` | the registry's stamps | wall clock from the first `started_at` to the last `completed_at`, phase time summed |
 | `human_effort` | `work/audit/events.jsonl` | questions asked / answered / deferred, gates rejected, phases revised — the review rounds |
+| `orchestration` | `work/token-usage.jsonl`, `work/audit/events.jsonl` | how the run was driven: the most phases in progress at once (`max_concurrent_phases`), completed phases with no tokens on their manifest model (`model_mismatches`), phases started before a required dependency completed (`dependency_violations`) |
+
+`orchestration` is where the orchestrators' rules are measured rather than read: the skill-text
+suite (`skills/common/subagent-model.test.py`) can only say the instruction is still written.
+Its limits are in the grader's docstring — the ledger ticks when a tool call returns, and tokens
+are attributed to every phase in progress at a tick — so a clean figure is evidence, not proof.
 
 An input that does not exist is **not measured**, never a zero that reads as a result. A
 threshold over an unmeasured metric **fails** — the run was expected to produce that artifact —
@@ -263,7 +269,10 @@ for `greenfield-brief` the command above is a measured alternative.
    then 2/3). Three runs per side before a claim.
 
 Results of `run` land under `evals/results/outcomes-<task>-<timestamp>/` with the scratch project,
-the transcript, `scorecard.json` and `scorecard.txt`; the directory is git-ignored. A run worth
+the transcript, `scorecard.json` and `scorecard.txt`; the directory is git-ignored. The card carries a
+`run_manifest` — the toolkit's commit, whether its tree had uncommitted changes, its version, the
+`claude` CLI version, the task's commands and input — beside `input_sha256` and `claude_options`,
+so a card says what produced it. A run worth
 keeping as the task's reference is copied to `outcomes/<task>/reference-scorecard.json` with its
 `project` path made relative and a `reference_run` note on how it was produced — `method`, `toolkit_version`, `caveats`;
 `historical: true` when the toolkit has moved on from that version (the card is then the record
@@ -271,7 +280,11 @@ of that run, not a statement about the current templates), `regradable: false` w
 `regradable_reason` when the project directory is not in the repository, which is every card from
 `evals/results/`;
 `not_from_runner: true` marks a card graded from a run `run` did not drive (none ships that way any
-more: every task's card is a runner run).
+more: every task's card is a runner run). A card may also carry a `regrade`: the same project
+directory graded again, on the machine that still holds it, with a later version's graders and
+thresholds — its `toolkit_version`, verdict, checks, what changed since the run, and the
+`orchestration` metric the original card predates. A regrade measures the old run by the current
+yardstick; a reference for the current templates still takes a new run.
 
 ## Review-recall eval
 
