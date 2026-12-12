@@ -306,6 +306,16 @@ def transcript_files(transcript, agent_transcript=None):
     return [f for f in files if os.path.isfile(f)]
 
 
+def complete_length(path):
+    """Bytes of `path` up to and including its last newline — the part that is whole lines."""
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
+        return 0
+    return data.rfind(b"\n") + 1
+
+
 def parse_new_usage(text, recent_ids):
     """Sum usage per model from newly appended assistant lines.
 
@@ -458,6 +468,15 @@ def main():
 
     with Lock(os.path.join(work, ".token-usage.lock")):
         ledger = load_json(ledger_path)
+        # A ledger that exists and does not parse is kept, not overwritten: it is moved aside as
+        # `.bad-<stamp>` for a person to look at, and the new ledger starts from the end of each
+        # transcript. Re-reading them from 0 would put the whole session's spend on whatever
+        # phase is running now (#219).
+        quarantined = None
+        if not isinstance(ledger, dict) and os.path.exists(ledger_path):
+            quarantined = "%s.bad-%s" % (ledger_path, now_iso().replace(":", "").replace("-", ""))
+            os.replace(ledger_path, quarantined)
+            ledger = None
         first_run = ledger is None
         if first_run:
             ledger = {
@@ -470,6 +489,12 @@ def main():
                 "_progress": {"completed_seen": []},
                 "_transcripts": {},
             }
+            if quarantined:
+                ledger["warnings"] = [
+                    "the previous ledger did not parse and was moved to %s; usage before %s is "
+                    "only in that file" % (os.path.basename(quarantined), ledger["created_at"])]
+                for path in transcript_files(transcript, ev.get("agent_transcript_path")):
+                    ledger["_transcripts"][path] = {"offset": complete_length(path), "recent_ids": []}
 
         # --- read the new transcript bytes (offset and recent ids keyed by transcript path) ---
         # The session transcript and the sub-agent transcripts beside it (transcript_files).
@@ -482,10 +507,14 @@ def main():
             if size < tstate.get("offset", 0):  # rotated/truncated -> restart
                 tstate["offset"] = 0
                 tstate["recent_ids"] = []
-            with open(path, "r", encoding="utf-8", errors="replace") as f:
+            # Bytes, and only up to the last newline: a final line still being written is left
+            # for the next firing instead of being skipped for good as unparseable (#219).
+            with open(path, "rb") as f:
                 f.seek(tstate.get("offset", 0))
-                new_text = f.read()
-                tstate["offset"] = f.tell()
+                chunk = f.read()
+            chunk = chunk[:chunk.rfind(b"\n") + 1]
+            tstate["offset"] = tstate.get("offset", 0) + len(chunk)
+            new_text = chunk.decode("utf-8", errors="replace")
             found, new_ids = parse_new_usage(new_text, tstate.get("recent_ids", []))
             for model, usage in found.items():
                 add_usage(per_model.setdefault(model, zero_usage()), usage)

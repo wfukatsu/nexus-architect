@@ -77,11 +77,27 @@ for path in sorted(skills) + [os.path.join(ROOT, "skills", "common", "sub-agent-
             if re.search(r"\bTask\(|`Task` tool|\bTask tool\b", line):
                 old_name.append("%s:%d" % (os.path.relpath(path, ROOT), number))
 check("no skill spells the sub-agent tool `Task`", not old_name, old_name)
+# A spawn written as prose ("spawn a fix subagent (Agent tool, …)") has no `subagent_type` literal
+# for the loop above to find (#217). The paragraph that tells the skill to spawn through the Agent
+# tool names the tier too.
+prose_spawn = []
+for path in sorted(skills):
+    with open(path, encoding="utf-8") as fh:
+        for para in re.split(r"\n\s*\n", fh.read()):
+            if (re.search(r"\b(spawn|delegate|launch)\w*\b", para, re.I)
+                    and re.search(r"\(Agent tool", para)
+                    and not re.search(r"\b(opus|sonnet|haiku)\b", para)):
+                prose_spawn.append("%s: %s" % (os.path.relpath(path, ROOT), " ".join(para.split())[:60]))
+check("a spawn described in prose names its model", not prose_spawn, prose_spawn)
 check("the corpus spells out sub-agent calls (found %d)" % calls, calls > 0)
 check("every call names a model", not missing, missing)
 check("the model is the calling skill's own tier", not wrong, wrong)
 
-print("Orchestrators")
+# Text presence, not behaviour (#221): the checks below assert that each orchestrator's skill still
+# carries the sentence that tells it what to do. A run that ignores the sentence passes them; what a
+# run did is measured by the outcome evals (tools/eval-outcomes.sh: phase_completion and its
+# warnings), which cost a model run and are not part of this suite.
+print("Orchestrators (text presence: the instruction is in the skill, not that a run obeys it)")
 
 for rel in sorted(ORCHESTRATORS):
     with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:

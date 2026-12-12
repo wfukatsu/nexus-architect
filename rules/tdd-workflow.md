@@ -31,8 +31,13 @@ this order, each referencing the Issue:
 
 Two consequences:
 
-- **Test-first is verifiable from history, not from prose.** For each unit, the `test:` commit
-  precedes the `feat:` commit. `verify-implementation --gate` reads the branch's log for the item and
+- **The order is verifiable from history; the failure has to be run.** For each unit, the `test:`
+  commit precedes the `feat:` commit — history shows that much and no more. That the tests failed
+  at the `test:` commit is shown by running them there: the gate checks the commit out into a
+  temporary worktree (`git worktree add --detach <tmp> <sha>`), runs the unit's test task, and
+  records `red_verified` per unit — `true` when the named tests fail, `false` when they pass or
+  do not exist (the unit is reported as `test-after` whatever its commit order), `not-run` with
+  the reason when the commit cannot be built. The worktree is removed afterwards. `verify-implementation --gate` reads the branch's log for the item and
   records the sequence as stage-2 evidence (@rules/ai-code-quality-gate.md §Unit tests): a unit whose
   first commit touching production code has no earlier failing-test commit is `test-after`, reported
   per unit. `test-after` is not a failure of the gate — some units legitimately have none (§5) — but

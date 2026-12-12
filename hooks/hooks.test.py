@@ -392,6 +392,47 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a sub-agent transcript is read from where the last firing stopped",
           ledger["totals"]["output_tokens"] == 1110, ledger["totals"])
 
+    # A transcript line still being written is left for the next firing, not skipped (#219).
+    line = turn("m4", "claude-opus-5-5", 1000)
+    with open(agent, "a") as fh:
+        fh.write(line[:40])
+    fire("record_token_usage.py", "toolu_U3", ("python3",), ctx)
+    with open(os.path.join(proj, "work", "token-usage.json"), encoding="utf-8") as fh:
+        ledger = json.load(fh)
+    check("a half-written transcript line is not counted yet",
+          ledger["totals"]["output_tokens"] == 1110, ledger["totals"])
+    with open(agent, "a") as fh:
+        fh.write(line[40:])
+    fire("record_token_usage.py", "toolu_U4", ("python3",), ctx)
+    with open(os.path.join(proj, "work", "token-usage.json"), encoding="utf-8") as fh:
+        ledger = json.load(fh)
+    check("... and is counted once it is complete",
+          ledger["totals"]["output_tokens"] == 2110, ledger["totals"])
+
+    # A ledger that does not parse is moved aside, and the new one does not re-read the
+    # transcripts from the start into the current phase (#219).
+    ledger_file = os.path.join(proj, "work", "token-usage.json")
+    with open(ledger_file, "w") as fh:
+        fh.write('{"phases": {"investi')
+    with open(agent, "a") as fh:
+        fh.write(turn("m5", "claude-opus-5-5", 7))
+    fire("record_token_usage.py", "toolu_U5", ("python3",), ctx)
+    bad = [n for n in os.listdir(os.path.join(proj, "work")) if n.startswith("token-usage.json.bad-")]
+    with open(ledger_file, encoding="utf-8") as fh:
+        ledger = json.load(fh)
+    check("a corrupt ledger is quarantined beside the new one, with a warning",
+          len(bad) == 1 and open(os.path.join(proj, "work", bad[0])).read() == '{"phases": {"investi'
+          and any(bad[0] in w for w in ledger.get("warnings", [])), (bad, ledger.get("warnings")))
+    check("the new ledger starts at the end of each transcript",
+          ledger.get("totals", {}).get("output_tokens", 0) == 0
+          and ledger["_transcripts"][agent]["offset"] == os.path.getsize(agent), ledger.get("totals"))
+    with open(agent, "a") as fh:
+        fh.write(turn("m6", "claude-opus-5-5", 3))
+    fire("record_token_usage.py", "toolu_U6", ("python3",), ctx)
+    with open(ledger_file, encoding="utf-8") as fh:
+        ledger = json.load(fh)
+    check("... and counts what comes after", ledger["totals"]["output_tokens"] == 3, ledger["totals"])
+
     # A registry caught mid-save at Stop is not "nothing attributable": the spend stays pending
     # and goes to the running phase on the next firing that can read the registry.
     torn = os.path.join(tmp, "torn")

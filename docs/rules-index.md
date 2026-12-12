@@ -70,6 +70,15 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | Backlog checklist contract | skills/common/backlog-checklists.md | Ticking Epic/Sub-Epic/Issue checkboxes during backlog delivery |
 | ScalarDB references | skills/common/references/ | `api-reference.md`, `interface-matrix.md`, `exception-hierarchy.md`, `sql-reference.md`, `schema-format.md`, `configuration-reference.md`, `code-patterns/` |
 
+## Tracked Material Outside `rules/` and `skills/`
+
+Two top-level directories are read by skills and are not rules:
+
+| Directory | What it is | Read when |
+|-----------|------------|-----------|
+| `workflow/` | Numbered workflow documents from before the skills system; superseded by the manifests (`workflow/README.md`) | `/architect:define-requirements` only — `workflow/greenfield/01_requirements_analysis.md` is its elicitation decision tree |
+| `research/` | Pre-research on ScalarDB use cases, data modelling and XA, EN and JA | `/architect:define-requirements` (applicability rationale) and `/architect:design-scalardb` (background); background only — a decision is grounded in the bundle, not here |
+
 ## House Rules in Brief
 
 What a skill's output has to satisfy, one line per rule file.
@@ -84,6 +93,6 @@ and frontmatter: `rules/output-conventions.md`. In brief:
 - **Open Questions**: an unknown a skill cannot resolve from its inputs is **asked** — `AskUserQuestion` with derived candidate options, "Other" carrying what they cannot express — and only what the user defers, cannot answer in-session or was never asked (`--auto`) becomes a `TBD`, recorded with its `OQ-` ID, status and owner (`rules/open-questions.md`).
 - **Dependency versions**: any generated file that pins a version uses one **looked up** from its registry — never from memory or a skill example — stable, non-EOL, mutually compatible; confirmation per `--confirm-versions` / `--no-confirm-versions` / `options.confirm_versions` (unset → interactive asks, `--auto` adopts); decisions in `work/version-decisions.json` (`rules/dependency-versions.md`).
 - **ScalarDB grounding**: every ScalarDB / ScalarDL / ScalarDB Saga decision is grounded in the version-pinned bundle `knowledge/okf-scalardb-scalardl/okf/` (submodule; `tools/update-okf-bundle.sh` fetches / `update` / `status`): pin product, version and edition first, answer from that release's docs (`rules/okf-knowledge-bundle.md`). Without ScalarDB, its skills are skipped and `review-data-integrity` replaces `review-scalardb`.
-- **Infrastructure grounding**: every infrastructure decision is grounded in `knowledge/okf-k8s-tf/` (vendored, no remote): fix environment and cloud first, keep fact / guidance / open question apart, cite the document, say "outside the bundle's scope" for `local` and anything production-specific (`rules/okf-k8s-tf-bundle.md`, `rules/infra/*.md`).
+- **Infrastructure grounding**: every infrastructure decision is grounded in `knowledge/okf-k8s-tf/` (vendored in this repository, no submodule; the weekly `refresh-okf-k8s-tf.yml` workflow collects its public upstream and opens a pull request, and `/architect:revise-knowledge` revises the documents): fix environment and cloud first, keep fact / guidance / open question apart, cite the document, say "outside the bundle's scope" for `local` and anything production-specific (`rules/okf-k8s-tf-bundle.md`, `rules/infra/*.md`).
 - **API contract**: the specification under `reports/03_design/api-specifications/` is the contract; code adds nothing it does not declare, each `operationId` binds to one handler in the contract map, drift is reported, never reconciled silently (`rules/api-contract-fidelity.md`). Every non-2xx response is RFC 9457 Problem Details from the project's type registry (`rules/api-error-standard.md`).
 - **Quality gate**: generated or AI-written code passes the eight-stage gate before human review — every stage with evidence, a skipped stage recorded with its reason, a FAIL blocking the handoff (`rules/ai-code-quality-gate.md`). Merge-bound code is written test-first, `test:` → `feat:` → `refactor:` per unit (`rules/tdd-workflow.md`).

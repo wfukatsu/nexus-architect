@@ -61,6 +61,9 @@ translated in `docs/codex-usage.md` § Runtime Paths.
 | `model:` frontmatter, `disable-model-invocation`, `allowed-tools` | honoured as measured | ignored — choose an equivalent session model (opus: architecture, strategy, risk; sonnet: analysis, generation, reviews; haiku: templating) | ignore, or map the tier per dispatch |
 | report hooks | fire on Write/Edit under `reports/` | run by hand after write: `hooks/validate-frontmatter.sh`, `validate-mermaid.sh`, `validate-security-masking.sh <file>`; non-zero means fix | the same |
 | `PHASE_*` audit events | the token-usage hook | after each registry stamp: `tools/lib/audit_log.py <project> PHASE_STARTED|PHASE_COMPLETED phase=<name>` | the same |
+| `work/token-usage.json` | written by the token-usage hook | never written: `report-token-cost`, `estimate-token-cost` and `report-status` find no actuals and say so — do not invent figures | the same |
+| Serena MCP (`get_symbols_overview`, `find_symbol`) | the MCP tools, when the server is configured | `rg` and targeted reads; nothing depends on Serena being there | the same |
+| named agent types (`subagent_type: "Explore"`, `"general-purpose"`, `architect:design-reviewer`) | the built-in or plugin agent | the same prompt in the main thread, read-only where the type is | orchestrator dispatch, or the same |
 | `/ship`, `/steward` | user-typed; a skill only prints the hand-off | absent; hosted Ship still acts on the PR | the same |
 | `TodoWrite`, `ExitPlanMode` | the tools | a local todo file if needed; ignore | ignore |
 

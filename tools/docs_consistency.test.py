@@ -74,6 +74,8 @@ def codegen_phases():
 REG = registered()
 CMDS = commands(REG)
 EN = read("docs/skill-reference.md")
+_MARKET = json.loads(read(".claude-plugin/marketplace.json"))
+_VERSIONS = {p["name"]: p.get("version") for p in _MARKET["plugins"]}
 JA = read("docs/skill-reference_ja.md")
 ENTRY = read("AGENTS.md")
 STUB = read("CLAUDE.md")
@@ -453,6 +455,13 @@ check("AGENTS.md stays within %d lines" % ENTRY_LINE_BUDGET,
 check("AGENTS.md points at the per-suite reference", "docs/test-suites.md" in ENTRY)
 
 # --------------------------------------------------------- tier enumeration
+
+# One release number: the four plugins and the marketplace's own metadata.version (#220 — it sat
+# at 1.0.0 while the plugins moved on, so nothing said which was meant).
+check("the four plugins and metadata.version carry one version",
+      len(set(_VERSIONS.values())) == 1
+      and _MARKET.get("metadata", {}).get("version") in set(_VERSIONS.values()),
+      (_MARKET.get("metadata", {}).get("version"), _VERSIONS))
 
 print("docs/pipeline-map.md tier prose matches the code that renders it")
 
