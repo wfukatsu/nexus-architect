@@ -140,7 +140,7 @@ the target repository's `docs/infra/` otherwise:
 reports/08_infrastructure/
 ├── infra-design-<system>.md        # /infra:design
 ├── env-matrix-<system>.md          # /infra:design
-├── adr/adr-<NNN>-<slug>.md         # /infra:design
+├── adr/iadr-<NNN>-<slug>.md        # /infra:design
 └── reviews/review-<target>-r<n>.md # /infra:review — round 2+ opens with a reconciliation
 ```
 

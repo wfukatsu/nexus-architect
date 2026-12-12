@@ -1,11 +1,14 @@
 # Infrastructure ADR — Template
 
-Used by `/infra:design`. One file per decision, at `<out>/adr/adr-<NNN>-<slug>.md`.
+Used by `/infra:design`. One file per decision, at `<out>/adr/iadr-<NNN>-<slug>.md`.
+Infrastructure decisions are their own series, `IADR-`: the architect design log
+(`reports/03_design/adr/`, `ADR-`) is allocated and indexed separately, and two records must
+not share an id.
 Write the content in the project's `options.output_language`.
 
 ```yaml
 ---
-title: "ADR-<NNN>: <decision title>"
+title: "IADR-<NNN>: <decision title>"
 schema_version: 1
 phase: "Infrastructure"
 skill: infra-design
@@ -17,9 +20,9 @@ eli5: false
 
 ---
 
-# ADR-<NNN>: <decision title>
+# IADR-<NNN>: <decision title>
 
-- Status: proposed / accepted / rejected / superseded (by ADR-xx)
+- Status: proposed / accepted / rejected / superseded (by IADR-xx)
 - Date:
 - Layers involved: L1 / L2 / L3 / L4 / cross-cutting
 - Target clouds:

@@ -63,6 +63,15 @@ Produce one deliverable:
 7. **Record** — write the file; append decisions to `work/context.md`;
    ask remaining unknowns and log only what stays open (@rules/open-questions.md).
 
+**Standalone stamp.** `design-api` is a phase name in both manifests, so the registry entry has to say
+whose it is. Run by `/product:start`, the orchestrator stamps it. Run on its own, this skill does
+(@skills/common/progress-registry.md § One Registry, Two Pipelines): before step 1 set
+`phases.design-api` in `work/pipeline-progress.json` to `status: "in_progress"` with
+`plugin: "product"` and `started_at`; after the last step set `completed` with `completed_at`,
+`outputs` and `summary`. The write is additive — no other entry or option is touched — and an
+entry that already carries `plugin: "architect"` is the architect phase's: leave it and say so.
+No registry file: say the run is untracked and go on.
+
 ## Output
 
 `reports/03_domain/api-design.md`, with a layered `API-` catalog, a dependency graph, and per-API

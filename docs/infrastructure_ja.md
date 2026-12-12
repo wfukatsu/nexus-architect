@@ -133,7 +133,7 @@ Argo CD の sync・`git push` は実行しません。変更は作業ツリー�
 reports/08_infrastructure/
 ├── infra-design-<システム名>.md      # /infra:design
 ├── env-matrix-<システム名>.md        # /infra:design
-├── adr/adr-<連番>-<slug>.md          # /infra:design
+├── adr/iadr-<連番>-<slug>.md         # /infra:design
 └── reviews/review-<対象>-r<n>.md     # /infra:review — 2回目以降は前回指摘との照合から始まる
 ```
 
