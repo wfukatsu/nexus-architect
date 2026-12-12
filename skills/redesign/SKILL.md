@@ -51,10 +51,16 @@ list is its interior.
 
 | File | Required/Recommended | Source |
 |------|---------------------|--------|
-| reports/02_evaluation/unified-improvement-plan.md | Required | /architect:integrate-evaluations |
+| reports/02_evaluation/unified-improvement-plan.md | Required on the legacy path | /architect:integrate-evaluations |
+| reports/00_requirements/requirements-definition.md | Required on the greenfield path | /architect:define-requirements — the scope, the `FR-` / `NFR-` and the actors the contexts are cut from; with no improvement plan, the requirements drive the boundaries |
+| reports/00_requirements/data-transaction-requirements.md | Recommended on the greenfield path | /architect:define-requirements — the consistency class per business process, which says what one context must own |
 | reports/01_analysis/ubiquitous-language.md | Recommended | /architect:analyze |
-| reports/01_analysis/domain-analysis.md | Recommended | /architect:map-domains — the `BC-n` ids the Canvas uses on the legacy path |
-| reports/03_domain/bounded-contexts.md | Optional | /product:map-domains — the product-side Canvas per `CTX-`; keep the `CTX-` id and say what changed when a boundary moves |
+| reports/03_design/domain-analysis.md | Recommended, used when present | /architect:map-domains — the `BC-n` ids the Canvas uses on the legacy path. No manifest edge orders it before this phase (`poc` does not run it), so read it only when it exists |
+| reports/03_domain/bounded-contexts.md | Optional; on the greenfield path, read when present | /product:map-domains — the product-side Canvas per `CTX-`; keep the `CTX-` id and say what changed when a boundary moves |
+
+The greenfield path is the one where `investigate` and the evaluation phases did not run
+(`/architect:start` § Workflow Selection Criteria): there the improvement plan does not exist and is
+not missing.
 | `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=redesign`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
 ## Output

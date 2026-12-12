@@ -249,7 +249,10 @@ profiles:
   # generate-frontend runs at the END of the spec phase (after define-features/define-data-model):
   # it soft-depends on define-features (screen actions) so the feature list exists when it runs.
   # ux-to-spec runs no validate-assumptions: its prerequisites (define-vision, define-scope) are absent,
-  # so there is nothing for the gate to judge and gates.validate-assumptions stays `pending`.
+  # so there is nothing for the gate to judge and gates.validate-assumptions stays `pending`; a stored
+  # `no-go` from an earlier run still halts it (/product:start § Execution Flow step 4). In a profile
+  # that lists validate-assumptions, every phase listed after it waits for a `go` — that order, not
+  # depends_on, is what holds generate-persona and design-system behind the gate.
   # generate-persona and define-features still list those two in depends_on. A producer outside the
   # selected profile is not a blocking prerequisite: its file is used when it exists, and otherwise
   # the consumer asks for the facts it needs (/product:start § Workflow step 7).

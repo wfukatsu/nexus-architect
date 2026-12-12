@@ -100,8 +100,10 @@ Two kinds of run take a state lock or reach a cluster, so they need the user's e
   the user asks for that run; on **test** they run only when the user asks. Otherwise the CI pipeline, with its
   own credentials, runs them.
 
-Allowed by default, offline: `terraform fmt -check -recursive`, `terraform init -backend=false`,
-`terraform validate`, `helm lint`, `helm template`, `kubectl kustomize <overlay>`.
+Allowed by default, as they take no state lock and reach no cluster: `terraform fmt -check -recursive`,
+`terraform init -backend=false`, `terraform validate`, `helm lint`, `helm template`, `kubectl kustomize <overlay>`.
+They are not all offline: `terraform init` downloads providers and modules, and `kubectl kustomize`
+fetches any remote base the overlay names.
 
 ## Step 1 — Read the target repository
 

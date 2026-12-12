@@ -21,7 +21,7 @@ Produce one deliverable:
    - **Job stories** (`JOB-` IDs) — *When [situation], I want to [motivation], so I can [outcome]*,
      covering functional / emotional / social dimensions
    - **Persona cards** (`PER-` IDs) — archetype, context & behaviors, JTBD, Pains, Gains, and a
-     verbatim quote (marked `[proto]` if unvalidated)
+     verbatim quote taken from research — with no research input, left unfilled as `TBD (OQ-###)`
    - A designated **primary persona** vs secondary / anti-personas
 
 Personas are anchored to jobs (which survive pivots), not to demographics. Unvalidated content is
@@ -63,7 +63,9 @@ explicitly a **proto-persona** scaffold.
 1. **Read context** — vision (target group), `work/context.md`, `work/traceability.json`, `--input`.
 2. **Extract jobs** — write job stories from the target group's situations (functional/emotional/
    social). Apply `@rules/product/persona-jtbd.md`.
-3. **Build cards** — context, Pains, Gains, JTBD, verbatim (from research, else `[proto]`).
+3. **Build cards** — context, Pains, Gains, JTBD, verbatim quote from research. With no research
+   input the quote is not written, not even marked `[proto]`: record one `OQ-` entry asking for a
+   real user quote (@rules/open-questions.md) and put `TBD (OQ-###)` in the field.
 4. **Prioritize** — designate the primary persona vs secondary / anti-personas.
 5. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `JOB-`/`PER-` nodes to `work/traceability.json` with Upstream
    `VIS-` references.

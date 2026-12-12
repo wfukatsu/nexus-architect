@@ -45,7 +45,12 @@ Two complementary paths:
    See the `define-requirements` Prerequisites / Step 1. The **orchestrators**
    (`/architect:start`, `/architect:pipeline`) run the same detection up front: when product
    artifacts are present they announce the handoff and route to the greenfield path with the
-   reports fed in, so the bridge is visible rather than implicit.
+   reports fed in, so the bridge is visible rather than implicit. The graph counts only when it
+   holds a product node — a `source_file` under one of those directories, the ownership test of
+   §7.5 — so architect nodes on a legacy project are never a handoff. A
+   `gates.validate-assumptions.verdict` other than `go` is reported at the handoff and put to the
+   user (recorded `unasked` by `/architect:pipeline`) before the product artifacts are carried
+   forward.
 
 2. **Explicit `--input`.** When the product output lives elsewhere, pass the relevant
    files (or their directory) explicitly, e.g.
@@ -154,9 +159,6 @@ Rules:
    `define-nfr` mints `NFR-001` too, and the graph carries one ID with two meanings. Read the
    graph, take the highest existing number for the prefix, and continue from there — the same
    rule the Open Questions store follows for `OQ-` (@rules/open-questions.md §6).
-4. **Physical-only nodes** (transaction-consistency classes, DB-inventory entries,
-   actor/role/permission — the §1.4 gaps) have **no product upstream**; record them with
-   empty `upstream` so the graph shows them as architect-originated.
 5. **Upsert, never duplicate.** Before a skill writes a node, it looks the entity up in the graph:
    a node with the same `skill` and the same `title` is that entity on a rerun. The skill reuses
    that node's `id`, updates its `title`, `source_file` and `upstream` in place, and mints a new ID
@@ -164,6 +166,9 @@ Rules:
    graph, whichever plugin wrote the first. A node the rerun no longer produces stays in the graph;
    `/product:review` lists it as stale (its `source_file` no longer carries its id), and no skill deletes it. Every product skill's
    traceability step and both `define-requirements` write-back follow this rule.
+6. **Physical-only nodes** (transaction-consistency classes, DB-inventory entries,
+   actor/role/permission — the §1.4 gaps) have **no product upstream**; record them with
+   empty `upstream` so the graph shows them as architect-originated.
 
 **Verification (this is what makes the contract more than prose).** The product
 `review` (traceability lens) and architect `review-consistency` check the joined graph

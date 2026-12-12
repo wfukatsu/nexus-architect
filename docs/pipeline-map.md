@@ -98,7 +98,8 @@ of its own inside the tier: `design-sql-migration` decides one route per invento
 **Product → architect handoff.** Both pipelines run in the same project directory. Detect the
 handoff by globbing for **files** under `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`,
 `reports/03_domain/`, `reports/04_quality/` and `work/traceability.json` (`/product:init-output`
-creates two of those directories empty); when any exist, `define-requirements` reads them instead
+creates two of those directories empty; the graph counts only when it holds a product node, one
+whose `source_file` lies under those directories); when any exist, `define-requirements` reads them instead
 of re-eliciting — `docs/design.md` §1.3 maps each artifact to its deliverable, §1.4 lists what
 product deliberately does not supply. Three files under `work/` are shared, so **every write is
 additive** (`skills/common/progress-registry.md` § One Registry, Two Pipelines):
@@ -117,7 +118,7 @@ overlaps three architect skills on purpose:
 
 | Architect | Infra | Boundary |
 |-----------|-------|----------|
-| `/architect:design-infrastructure` → `reports/08_infrastructure/infrastructure-design.md` | `/infra:design` | Upstream/downstream: architect decides the *logical* infrastructure; infra turns it into a concrete multi-cloud, four-environment configuration grounded in `okf-k8s-tf` |
+| `/architect:design-infrastructure` → `reports/08_infrastructure/infrastructure-architecture.md` | `/infra:design` | Upstream/downstream: architect decides the *logical* infrastructure; infra turns it into a concrete multi-cloud, four-environment configuration grounded in `okf-k8s-tf` |
 | `/architect:generate-infra-code` → `generated/` | `/infra:implement` | Output location: codegen emits scaffolding plus the quality-gate CI workflow into `generated/`; `/infra:implement` writes merge-bound code into the **real infrastructure repository** |
 | `/architect:design-security`, `design-observability`, `design-disaster-recovery` | `/infra:design` sections | Policy vs. means: architect sets the authorization model, SLI/SLO and RTO/RPO; infra decides Vault / ESO / Prometheus / Kyverno and their deployment |
 | `/architect:review-operations` | `/infra:review` | Artefact: architect reviews design documents; infra reviews Terraform, manifests and CI, adding ownership overlap, image digest continuity, secret exposure |

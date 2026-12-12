@@ -40,7 +40,8 @@ Determined based on thresholds in `${CLAUDE_PLUGIN_ROOT}/skills/review-registry.
 - **PASS**: aggregate >= 3.5, critical: 0, major <= 3, all perspectives >= 3.0
 - **CONDITIONAL PASS**: aggregate >= 2.5, critical <= 2, major <= 8, **every perspective >= 2.0**
   (`min_perspective_floor`) — one perspective below the floor is a FAIL whatever the aggregate
-- **FAIL**: Below the above thresholds
+- **FAIL**: Below the above thresholds, or fewer than two perspectives scored (§ Variable Input
+  Handling)
 
 The registry file is the source: when a number here and `quality_gates` there differ, the
 registry wins and the difference is a defect of this skill to report. A critical finding under
@@ -135,3 +136,16 @@ For every finding marked resolved-by-revision:
 
 Operates with any combination of 2-6 perspectives.
 Reads the weights of enabled perspectives from `${CLAUDE_PLUGIN_ROOT}/skills/review-registry.json`, normalizes them, and aggregates scores.
+
+Which `reports/review/individual/*.json` count:
+
+- **Run by an orchestrator.** The prompt lists the perspectives this run ran, each with its
+  `started_at`. Read only those files; a file whose mtime is earlier than its perspective's
+  `started_at` is left over from an earlier run and is ignored, as is any file of a perspective not
+  on the list (skipped by depth, by condition or by the user). A listed perspective with no
+  current file is named in the report as not scored.
+- **Fewer than two listed perspectives have a current file:** the synthesis is below the range
+  above, so the verdict is `FAIL`, with the violation `perspectives scored <n> < 2` in both
+  `gate_evaluation` entries — a single perspective is not a quality gate.
+- **Invoked on its own, with no list:** use the files present, and name in the report's Score
+  Summary which perspectives were counted and each file's date.

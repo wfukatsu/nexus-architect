@@ -86,8 +86,14 @@ default), every report, or none — and record it as `options.eli5` (`technical`
      recorded an `unasked` Open Question, so report the halt and stop. Re-run the gate after revision.
    - `pending`, or the key missing: no verdict exists yet. Do not proceed; run the gate, or if it
      stopped at `--workshop`, leave the run at `awaiting_approval`.
-   Profiles without the gate skip this step (`ux-to-spec` in @skills/product/common/skill-dependencies.yaml);
-   their verdict stays `pending`.
+   **What waits on the gate is the profile's order, not `depends_on`:** in a profile that lists
+   `validate-assumptions`, every phase listed after it waits for a `go` — none of them starts,
+   in any parallel group, before the verdict is read — even where the manifest gives it no edge
+   to the gate (`generate-persona` and `design-system` would otherwise be ready straight after
+   `define-vision`). Profiles without the gate (`ux-to-spec` in
+   @skills/product/common/skill-dependencies.yaml) do not run it, but read the stored verdict before
+   their first phase: a stored `no-go` halts them too — report it and stop (interactive: ask
+   whether to re-run the gate first; `--auto`: stop). `pending` or absent lets them proceed.
 5. **Design-system step (UX phase)** — in the `full` profile, after `design-positioning` and
    before `generate-ui-mock`, run `create-domain-story` then `/product:design-system`.
    `design-system` writes to `design-system/{name}/` (not `reports/`) and sets
@@ -163,8 +169,8 @@ Agent(
 
 `{phase_model}` is the phase's `model` in @skills/product/common/skill-dependencies.yaml, read at
 the moment of the call. The validation gate still decides here: read its verdict from
-`pipeline-progress.json` → `gates` after the `validate-assumptions` sub-agent returns. On `no-go`,
-stop as step 4 says and do not start the phases that depend on the gate.
+`pipeline-progress.json` → `gates` after the `validate-assumptions` sub-agent returns. Start no
+phase the profile lists after the gate before that verdict is `go`; on `no-go`, stop as step 4 says.
 
 Keep these sub-agents in the foreground where the Agent tool lets you — `run_in_background: false`
 on every call, the calls of a parallel group included: the next step needs the result, a
@@ -203,14 +209,17 @@ If a phase is skipped, downstream skills treat its output as absent (`TBD`), nev
 For long runs, periodically update `work/context.md`: key decisions, open assumptions, and the
 `## Open Questions` table. Open Questions are carried across phases, not restated per phase — each
 skill re-asks the `deferred` / `unasked` entries it needs and updates them in place under their
-existing `OQ-` IDs (@rules/open-questions.md §7). Under `--auto` / `--profile=…` nothing is asked;
-the entries are recorded `unasked` and surfaced by `/product:report`.
+existing `OQ-` IDs (@rules/open-questions.md §7). Under `--auto` nothing is asked — `--profile`
+alone narrows the phases and leaves the run interactive; the entries are recorded `unasked` and
+surfaced by `/product:report`.
 
 ## Handoff
 
 When `define-nfr` / `map-domains` / `design-api` artifacts exist, they can be handed to
 `/architect:define-requirements --input=<reports/...>` for system implementation design (see the
-mapping table in the design docs). Logical (product) vs physical (architect) split applies.
+mapping table in the design docs). Logical (product) vs physical (architect) split applies. When the
+run ends with the gate's verdict anything but `go`, say so in the hand-off line: the architect side
+reads `gates.validate-assumptions.verdict` and asks before building on artifacts the gate stopped.
 
 `design-architecture` additionally emits a technology-fitness assessment
 (`reports/03_domain/tech-stack-fitness.md`); a ScalarDB / ScalarDL **Adopt** there bridges directly

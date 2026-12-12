@@ -43,8 +43,12 @@ build it") splits into design → user confirmation → implement; never proceed
 without agreement on the design.
 
 **Route by invoking the mode skill with the Skill tool**, passing the four settled facts as
-arguments. This skill does triage only — design and review carry a higher reasoning tier
-(see Model Policy).
+arguments. This skill does triage only. A mode skill invoked from here runs on this skill's
+`sonnet`, not on its own tier: a skill's `model` applies only when the user types its command
+(@docs/skill-authoring.md § Where `model` takes effect). Design and review are opus (see Model
+Policy), so before routing to either, say so and offer the command to type instead —
+`/infra:design <target> --env=<env> --cloud=<cloud>` (or `/infra:review …`), which runs on opus —
+and route here only when the user chooses to continue on sonnet.
 
 The exception is a single factual lookup ("what does the bundle say about Vault HA?") or a
 request whose whole point is the triage itself. Answer those here.
@@ -56,7 +60,7 @@ request whose whole point is the triage itself. Answer those here.
 | `knowledge/okf-k8s-tf/` (the bundle) | **Required** | Vendored; `tools/update-okf-bundle.sh status --bundle=k8s-tf` |
 | The target repository or design document | Recommended | The user |
 | reports/03_design/target-architecture.md | Recommended | /architect:design-microservices |
-| reports/08_infrastructure/infrastructure-design.md | Recommended | /architect:design-infrastructure |
+| reports/08_infrastructure/infrastructure-architecture.md | Recommended | /architect:design-infrastructure |
 
 ## Step 1 — Resolve the bundle
 
