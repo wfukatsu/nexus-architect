@@ -1,0 +1,58 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.example'
+version = '1.0.0'
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+repositories {
+    mavenCentral()
+}
+
+def scalardb = providers.environmentVariable('SCALARDB_VERSION')
+        .orElse(providers.gradleProperty('scalardbVersion')).get()
+
+dependencies {
+    testImplementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+    testImplementation "com.scalar-labs:scalardb-sql-jdbc:${scalardb}"
+    testImplementation "com.scalar-labs:scalardb-cluster-java-client-sdk:${scalardb}"
+    testImplementation 'com.fasterxml.jackson.core:jackson-databind'
+    // The service-local stacks of samples/scalardb-interface-patterns, here with access control.
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jdbc'
+    testImplementation "org.mybatis.spring.boot:mybatis-spring-boot-starter:${mybatisSpringBootVersion}"
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation "org.postgresql:postgresql:${postgresqlDriverVersion}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.register('probe', Test) {
+    description = 'Runs the OIDC access-control probes against a running ScalarDB Cluster (see run.sh).'
+    group = 'verification'
+    useJUnitPlatform()
+    // PROBE_PATTERN picks the stack run.sh started: one shared cluster, or separated clusters.
+    def separated = System.getenv('PROBE_PATTERN') == 'separated'
+    filter {
+        if (separated) {
+            includeTestsMatching '*SeparatedClustersIT'
+        } else {
+            includeTestsMatching '*IT'
+            excludeTestsMatching '*SeparatedClustersIT'
+        }
+        // A filter that matches nothing is a green task that proved nothing.
+        failOnNoMatchingTests = true
+    }
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    systemProperty 'scalardb.version', scalardb
+    // A probe that fails is a finding, not a broken build: run them all, then report.
+    ignoreFailures = true
+    outputs.upToDateWhen { false }
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat = 'short'; showStandardStreams = true }
+}
+
+test { enabled = false }

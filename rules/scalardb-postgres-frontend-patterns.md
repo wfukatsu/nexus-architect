@@ -179,6 +179,31 @@ reaches only its own service's tables (probe F2): another service's table is `42
 login token expires (one day by default) and the session ends with `28000`; keep the connection pool's
 maximum lifetime below `scalar.db.cluster.auth.auth_token_expiration_time_minutes`.
 
+Measured inside a Cluster node with authentication, ABAC and OIDC on
+(`samples/scalardb-oidc-access-control/`, probe groups E and G; results under
+`docs/scalardb-access-control-verification/`):
+
+- A password login holds the Cluster user's privileges and ABAC tag; a statement without the privilege is
+  `42501` carrying `DB-AUTH-10008`, and it fails the surrounding Spring transaction, whose earlier writes
+  roll back (E1, G3).
+- An OIDC access token given as the password authenticates as the user the token names, and its
+  `scalardb_abac` claim narrows the session: reads, the default row tag and explicit tags all follow the
+  claim (E2, E7, E8). **The user name the client sends is ignored with a token** (E3), so a data source's
+  `username` says nothing about who the session is.
+- A token the node refuses is a wrong password (`28P01`), with no reason given; a claim wider than the
+  user's tag passes the login and fails at the first statement on the policy's table (E4, E5).
+- The token is fixed for the session. Once it expires the open session is refused with `28000` (E6), which
+  for an access token is minutes, not the day of a password login. A connection pool therefore serves one
+  identity and one claim to every borrower, and stops serving when that token expires (G7).
+- Spring Data JPA, Spring Data JDBC and MyBatis need no change: an entity that does not map the data tag
+  column is tagged from the claim on insert, and a row outside the claim does not exist for the stack
+  (`findById` is empty, an `UPDATE` reports 0 rows) (G1, G2, G4 … G6).
+
+So per-end-user row access through the frontend means a session per request, opened with that request's
+token and not pooled; a pool is for the service's own identity. Where a service needs both pooling and
+per-user narrowing, use the CRUD API or ScalarDB SQL, which take the token per operation
+(`rules/scalardb-access-control.md` §4 rule 16).
+
 ## DDL Through the Frontend
 
 - DDL on an existing table is visible only when ScalarDB's metadata cache expires

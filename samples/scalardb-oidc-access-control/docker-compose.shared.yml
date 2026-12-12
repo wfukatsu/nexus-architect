@@ -1,0 +1,50 @@
+# The shared-cluster pattern: Keycloak, PostgreSQL and one ScalarDB Cluster node with access
+# control and OIDC on, for ./run.sh shared.
+# SCALARDB_VERSION, SCALARDB_LICENSE_KEY and SCALARDB_LICENSE_CHECK_CERT_PEM come from the caller.
+# The Keycloak administrator below is a fixture of this throwaway container, not a credential.
+name: scalardb-oidc-access-control
+
+services:
+  backend:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: scalardb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d scalardb"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.2}
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # The issuer in every token, whichever address the caller used: the node reaches it by the
+      # network alias, the probes by the published port.
+      KC_HOSTNAME: http://auth.localhost:8080
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    networks:
+      default:
+        aliases:
+          - auth.localhost
+    ports:
+      - "127.0.0.1:18089:8080"
+
+  scalardb-cluster:
+    image: ${SCALARDB_CLUSTER_IMAGE:-ghcr.io/scalar-labs/scalardb-cluster-node-with-abac-byol-premium}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SCALARDB_LICENSE_KEY: ${SCALARDB_LICENSE_KEY:?set SCALARDB_LICENSE_KEY}
+      SCALARDB_LICENSE_CHECK_CERT_PEM: ${SCALARDB_LICENSE_CHECK_CERT_PEM:?set SCALARDB_LICENSE_CHECK_CERT_PEM}
+    volumes:
+      - ./cluster/shared-cluster-node.properties:/scalardb-cluster/node/scalardb-cluster-node.properties:ro
+    ports:
+      - "127.0.0.1:60093:60053"
+      - "127.0.0.1:15452:5432"

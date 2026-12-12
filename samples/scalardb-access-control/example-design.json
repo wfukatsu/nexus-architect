@@ -68,6 +68,7 @@
   "bypass_paths": [
     {"id": "backend_database", "control": "the backend database accepts connections from the ScalarDB Cluster nodes only; its credentials are in the secret store and no person holds them"},
     {"id": "superuser", "control": "one break-glass superuser; its use raises an alert and is reviewed"},
+    {"id": "transaction_id", "control": "a transaction id never leaves the services: it is passed between them on the internal call that joins a branch, is not logged at info level, and is not accepted from a caller outside the service mesh"},
     {"id": "transaction_coordinator", "control": "not deployed: one shared cluster"}
   ],
   "verification": [

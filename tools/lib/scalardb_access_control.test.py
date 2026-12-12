@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TOOL = os.path.join(HERE, "scalardb_access_control.py")
 EXAMPLE = os.path.join(ROOT, "samples", "scalardb-access-control", "example-design.json")
+OIDC_EXAMPLE = os.path.join(os.path.dirname(EXAMPLE), "..", "scalardb-oidc-access-control", "example-design.json")
 FAILURES = 0
 
 spec = importlib.util.spec_from_file_location("scalardb_access_control", TOOL)
@@ -38,6 +39,26 @@ def check(name, cond, detail=""):
 def base():
     with open(EXAMPLE, encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def oidc_base():
+    with open(OIDC_EXAMPLE, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def oidc_refused(name, mutate, needle):
+    design = oidc_base()
+    mutate(design)
+    found = errors(design)
+    check(name, any(needle in text for text in found), found[:3])
+
+
+def profile(design, name):
+    return next(p for p in design["token_profiles"] if p["name"] == name)
+
+
+def claim(design, name):
+    return profile(design, name)["claims"]["ticket_policy"]
 
 
 def errors(design):
@@ -205,6 +226,110 @@ def main():
     check("OIDC users carry no password", "CREATE USER order_service AUTH_METHOD OIDC;" in tool.sql(design)
           and "PASSWORD" not in "\n".join(l for l in tool.sql(design).splitlines() if not l.startswith("--")))
 
+    print("OIDC: the example design with token profiles")
+    findings = tool.check(oidc_base())
+    check("is accepted with no error and no warning", not findings.errors and not findings.warnings,
+          findings.errors + findings.warnings)
+    oidc_refused("a superuser that authenticates with OIDC is refused (O:A6)",
+                 lambda d: user(d, "admin").pop("auth_method"), "a superuser cannot authenticate with OIDC")
+    oidc_refused("an issuer that is not https is refused",
+                 lambda d: d["auth"]["oidc"].update(issuer="http://idp.example.com/realms/x"), "https://")
+    for field in ("audience", "username_claim", "claim_source"):
+        oidc_refused("an empty auth.oidc.%s is refused" % field,
+                     lambda d, f=field: d["auth"]["oidc"].update({f: ""}), "auth.oidc.%s is empty" % field)
+    oidc_refused("a token lifetime that is not a positive integer is refused",
+                 lambda d: d["auth"]["oidc"].update(token_lifetime_seconds=0), "token_lifetime_seconds")
+    oidc_refused("an unknown way of passing the token is refused",
+                 lambda d: d["auth"]["oidc"].update(token_passing="cookie"), "token_passing")
+    design = oidc_base()
+    design["auth"]["oidc"]["token_passing"] = "postgres_password"
+    check("a connection-bound token is a warning that names the pool consequence",
+          not errors(design) and any("fixed for the connection" in w for w in tool.check(design).warnings))
+    oidc_refused("abac_claims must be stated", lambda d: d["auth"]["oidc"].pop("abac_claims"), "abac_claims must be")
+    oidc_refused("no control for the token issuer is refused",
+                 lambda d: d.update(bypass_paths=[x for x in d["bypass_paths"] if x["id"] != "token_issuer"]),
+                 "token_issuer")
+    oidc_refused("a claim above the user's level is refused (O:C4)",
+                 lambda d: (policy(d)["user_tags"][0].update(level="STD", row_level="STD"),),
+                 "above the user's level")
+    oidc_refused("a claim reading a group the user does not hold is refused (O:C4)",
+                 lambda d: policy(d)["user_tags"][0].update(groups=[{"name": "EMEA", "access": "READ_WRITE"}]),
+                 "groups.read ['AMER'] is outside what the user holds")
+    oidc_refused("a claim writing a group the user holds read-only is refused (O:C12)",
+                 lambda d: policy(d)["user_tags"][0].update(groups=[{"name": "EMEA", "access": "READ_ONLY"},
+                                                                   {"name": "AMER", "access": "READ_WRITE"}]),
+                 "groups.write ['EMEA'] is outside what the user may write")
+    oidc_refused("a claim whose write list is not in its read list is refused (O:C5)",
+                 lambda d: claim(d, "auditor")["groups"].update(write=["DE"], read=["AMER"]),
+                 "is not in groups.read")
+    oidc_refused("a claim level that is not in the policy is refused",
+                 lambda d: claim(d, "agent_emea")["level"].update(max="TOP"), "is not a level of the policy")
+    oidc_refused("a profile for a policy the design does not have is refused",
+                 lambda d: profile(d, "agent_emea")["claims"].update(other_policy={"level": {"max": "STD"}}),
+                 "not a policy of the design")
+    oidc_refused("a profile with no entry for a policy its user reaches is refused",
+                 lambda d: profile(d, "agent_emea").update(claims={}), "the claims have no entry for policy")
+    oidc_refused("an OIDC user with no token profile is refused (O:A11)",
+                 lambda d: d.update(token_profiles=[]), "has no token profile")
+    oidc_refused("a profile for a user that has a password only is refused",
+                 lambda d: profile(d, "auditor").update(user="helpdesk_reports"), "not a user that authenticates with OIDC")
+    oidc_refused("a profile with no deny case is refused",
+                 lambda d: d.update(verification=[c for c in d["verification"]
+                                                  if not (c.get("token") == "agent_amer" and c["expect"] == "deny")]),
+                 "no deny case for token profile agent_amer")
+    oidc_refused("a case on the policy's table without a token, for a user who has no password, is refused",
+                 lambda d: d["verification"][0].pop("token"), "names the token profile")
+    oidc_refused("a case naming another user's token is refused",
+                 lambda d: d["verification"][13].update(token="auditor"), "is not a token profile of user")
+
+    print("OIDC: a case is decided from the claim")
+    design = oidc_base()
+    tables = tool.by_name(design["tables"])
+    users, roles = tool.by_name(design["users"]), tool.by_name(design["roles"])
+    covered = {"helpdesk.tickets": "ticket_policy"}
+    decide = lambda token, action, tag: tool.decide(
+        design, {"user": "helpdesk_api", "token": token, "action": action, "on": "helpdesk.tickets", "row_tag": tag},
+        tables, users, roles, covered)
+    check("the service user's own tag would allow the row", tool.decide(
+        design, {"user": "helpdesk_api", "action": "SELECT", "on": "helpdesk.tickets", "row_tag": "SENS:PAY:AMER"},
+        tables, users, roles, covered) == "allow")
+    check("the same row is refused under a narrower token (O:C1)", decide("agent_emea", "SELECT", "SENS:PAY:AMER") == "deny")
+    check("a group in the claim reaches its child group's row (O:C2)", decide("agent_emea", "SELECT", "STD::DE") == "allow")
+    check("a compartment the claim leaves out is not held (O:C3)", decide("agent_emea", "SELECT", "STD:PAY:EMEA") == "deny")
+    check("a read-only claim refuses a write (O:C11)", decide("auditor", "UPDATE", "STD::EMEA") == "deny")
+    check("an explicit tag outside the claim's write lists is refused (O:C7)",
+          decide("payments_emea", "INSERT", "SENS:PAY:AMER") == "deny")
+    check("an explicit tag inside them inserts", decide("payments_emea", "INSERT", "SENS:PAY:EMEA") == "allow")
+
+    print("OIDC: generated outputs")
+    text = tool.sql(oidc_base())
+    check("an OIDC user is created without a password and a password user with one",
+          "CREATE USER helpdesk_api AUTH_METHOD OIDC;" in text
+          and "CREATE USER helpdesk_reports WITH PASSWORD '${HELPDESK_REPORTS_PASSWORD}';" in text)
+    design = oidc_base()
+    user(design, "helpdesk_reports")["auth_method"] = ["USERPASS", "OIDC"]
+    check("a user with both methods gets both (O:A9)",
+          "CREATE USER helpdesk_reports WITH PASSWORD '${HELPDESK_REPORTS_PASSWORD}' AUTH_METHOD USERPASS, OIDC;"
+          in tool.sql(design))
+    claims = json.loads(tool.claims_json(oidc_base()))
+    check("claims has one entry per profile, with the user under the username claim",
+          sorted(claims) == ["agent_amer", "agent_emea", "auditor", "payments_emea"]
+          and claims["auditor"]["scalardb_username"] == "helpdesk_api" and claims["auditor"]["aud"] == "scalardb")
+    check("claims carries the scalardb_abac claim as the node reads it",
+          claims["agent_emea"]["scalardb_abac"]["policies"]["ticket_policy"]["groups"] == {"read": ["EMEA"], "write": ["EMEA"]})
+    props = tool.properties(oidc_base())
+    check("properties names the issuer, the audience, the username claim and the ABAC claim switch",
+          all(line in props for line in (
+              "scalar.db.cluster.auth.oidc.trusted_issuers=https://idp.example.com/realms/helpdesk",
+              "scalar.db.cluster.auth.oidc.audience.name=scalardb",
+              "scalar.db.cluster.auth.oidc.username.claim_name=scalardb_username",
+              "scalar.db.cluster.auth.oidc.abac.enabled=true")))
+
+    print("every design: the transaction id is a path to close")
+    refused("a design with no control for the transaction id is refused (O:F4)",
+            lambda d: d.update(bypass_paths=[x for x in d["bypass_paths"] if x["id"] != "transaction_id"]),
+            "transaction_id")
+
     print("command line")
     with tempfile.TemporaryDirectory() as project:
         os.makedirs(os.path.join(project, "work"))
@@ -222,6 +347,11 @@ def main():
         check("file= reads another file", run(project, "check", "file=" + EXAMPLE).returncode == 0)
         check("an unknown argument exits 2", run(project, "check", "strict=1").returncode == 2)
         check("an unknown command exits 2", run(project, "apply").returncode == 2)
+        check("claims on a design with no OIDC user exits 1 and writes nothing",
+              run(project, "claims").returncode == 1 and run(project, "claims").stdout == "")
+        check("claims and properties print for the OIDC example",
+              run(project, "claims", "file=" + OIDC_EXAMPLE).returncode == 0
+              and "trusted_issuers" in run(project, "properties", "file=" + OIDC_EXAMPLE).stdout)
         broken = copy.deepcopy(base())
         broken["auth"]["enabled"] = False
         with open(target, "w", encoding="utf-8") as handle:

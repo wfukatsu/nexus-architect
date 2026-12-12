@@ -142,7 +142,7 @@ merges).
 |---------|-------|-------------|
 | `/architect:design-infrastructure` | opus | K8s, IaC, multi-environment |
 | `/architect:design-security` | sonnet | Authentication, object-level authorization, tenant isolation, secrets management, OWASP API Security Top 10 mapping |
-| `/architect:design-scalardb-access-control` | opus | ScalarDB accounts, roles and privileges (RBAC), row-level ABAC where needed, generated statements and verification cases |
+| `/architect:design-scalardb-access-control` | opus | ScalarDB accounts, roles and privileges (RBAC), row-level ABAC where needed, OIDC token claims that narrow rows per end user, generated statements and verification cases |
 | `/architect:design-observability` | sonnet | Monitoring, tracing, alerting |
 | `/architect:design-disaster-recovery` | sonnet | RTO/RPO, backup, DR |
 

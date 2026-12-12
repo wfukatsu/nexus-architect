@@ -1,0 +1,4 @@
+.gradle/
+build/
+license.env
+keycloak/realm.json

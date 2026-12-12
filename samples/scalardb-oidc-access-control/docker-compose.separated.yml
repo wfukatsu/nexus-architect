@@ -1,0 +1,75 @@
+# The separated-cluster pattern: one ScalarDB Cluster per service, each with its own users, and a
+# Transaction Coordinator between them, with access control and OIDC on, for ./run.sh separated.
+# SCALARDB_VERSION, SCALARDB_LICENSE_KEY and SCALARDB_LICENSE_CHECK_CERT_PEM come from the caller.
+# The Keycloak administrator below is a fixture of this throwaway container, not a credential.
+name: scalardb-oidc-access-control-separated
+
+x-cluster-node: &cluster-node
+  image: ${SCALARDB_CLUSTER_IMAGE:-ghcr.io/scalar-labs/scalardb-cluster-node-with-abac-byol-premium}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
+  depends_on:
+    backend:
+      condition: service_healthy
+  environment:
+    SCALARDB_LICENSE_KEY: ${SCALARDB_LICENSE_KEY:?set SCALARDB_LICENSE_KEY}
+    SCALARDB_LICENSE_CHECK_CERT_PEM: ${SCALARDB_LICENSE_CHECK_CERT_PEM:?set SCALARDB_LICENSE_CHECK_CERT_PEM}
+
+services:
+  backend:
+    image: postgres:17
+    command: ["postgres", "-c", "max_connections=300"]
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./cluster/separated/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U postgres -d coordinator_db -c 'select 1'"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.2}
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # The issuer in every token, whichever address the caller used: the node reaches it by the
+      # network alias, the probes by the published port.
+      KC_HOSTNAME: http://auth.localhost:8080
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    networks:
+      default:
+        aliases:
+          - auth.localhost
+    ports:
+      - "127.0.0.1:18089:8080"
+
+  order-cluster:
+    <<: *cluster-node
+    volumes:
+      - ./cluster/separated/order-cluster.properties:/scalardb-cluster/node/scalardb-cluster-node.properties:ro
+    ports:
+      - "127.0.0.1:60094:60053"
+      - "127.0.0.1:15453:5432"
+
+  inventory-cluster:
+    <<: *cluster-node
+    volumes:
+      - ./cluster/separated/inventory-cluster.properties:/scalardb-cluster/node/scalardb-cluster-node.properties:ro
+    ports:
+      - "127.0.0.1:60095:60053"
+      - "127.0.0.1:15454:5432"
+
+  # Published for linux/amd64 only; on an arm64 host it runs under emulation.
+  transaction-coordinator:
+    image: ${SCALARDB_COORDINATOR_IMAGE:-ghcr.io/scalar-labs/scalardb-transaction-coordinator-node}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
+    platform: linux/amd64
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./cluster/separated/transaction-coordinator.properties:/scalardb-cluster/transaction-coordinator/scalardb-transaction-coordinator-node.properties:ro
+    ports:
+      - "127.0.0.1:60096:60055"
