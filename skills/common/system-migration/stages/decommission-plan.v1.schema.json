@@ -1,0 +1,471 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wfukatsu/nexus-architect/skills/common/system-migration/stages/decommission-plan.v1.schema.json",
+  "title": "Operational assurance and decommission plan",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generated_by",
+    "assurance",
+    "systems"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_by": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assurance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "area",
+          "status"
+        ],
+        "properties": {
+          "area": {
+            "enum": [
+              "slo",
+              "disaster_recovery",
+              "security",
+              "acceptance",
+              "observability"
+            ]
+          },
+          "status": {
+            "enum": [
+              "met",
+              "not_met",
+              "unknown"
+            ]
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^EVD-[0-9]{3,}$"
+            }
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          },
+          "assessed_by": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "systems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "status",
+          "consumers",
+          "risks",
+          "access_revocation",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^DCM-[0-9]{3,}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "application",
+              "database",
+              "job",
+              "interface",
+              "host",
+              "other"
+            ]
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "approved"
+            ]
+          },
+          "approved_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approved_at": {
+            "type": "string",
+            "minLength": 1
+          },
+          "signed_off": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "fingerprint"
+            ],
+            "properties": {
+              "fingerprint": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "after_waves": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^WAV-[0-9]{3,}$"
+            }
+          },
+          "discovery": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "methods",
+              "window_days"
+            ],
+            "properties": {
+              "methods": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              },
+              "window_days": {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              "completed_at": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+              }
+            }
+          },
+          "consumers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "kind",
+                "status",
+                "how_discovered"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "migrated",
+                    "retired"
+                  ]
+                },
+                "last_seen": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+                },
+                "how_discovered": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^EVD-[0-9]{3,}$"
+                },
+                "owner": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "retention": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "decision",
+              "decided_by",
+              "basis"
+            ],
+            "properties": {
+              "decision": {
+                "enum": [
+                  "archive",
+                  "retain",
+                  "delete"
+                ]
+              },
+              "period": {
+                "type": "string",
+                "minLength": 1
+              },
+              "decided_by": {
+                "type": "string",
+                "minLength": 1
+              },
+              "basis": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "archive": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "location",
+              "format",
+              "restore_tested"
+            ],
+            "properties": {
+              "location": {
+                "type": "string",
+                "minLength": 1
+              },
+              "format": {
+                "type": "string",
+                "minLength": 1
+              },
+              "restore_tested": {
+                "type": "boolean"
+              },
+              "restore_evidence": {
+                "type": "string",
+                "pattern": "^EVD-[0-9]{3,}$"
+              }
+            }
+          },
+          "rollback_decision": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "decision",
+              "decided_by",
+              "because"
+            ],
+            "properties": {
+              "decision": {
+                "enum": [
+                  "keep_until",
+                  "waived"
+                ]
+              },
+              "until": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}"
+              },
+              "decided_by": {
+                "type": "string",
+                "minLength": 1
+              },
+              "because": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "if": {
+              "required": [
+                "decision"
+              ],
+              "properties": {
+                "decision": {
+                  "const": "keep_until"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "until"
+              ]
+            }
+          },
+          "access_revocation": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "what",
+                "owner"
+              ],
+              "properties": {
+                "what": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "owner": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "title",
+                "severity",
+                "status"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^RSK-[0-9]{3,}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "severity": {
+                  "enum": [
+                    "critical",
+                    "high",
+                    "medium",
+                    "low"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "open",
+                    "mitigated",
+                    "accepted"
+                  ]
+                },
+                "mitigation": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "accepted_by": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "if": {
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "const": "accepted"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "accepted_by"
+                ]
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "kind",
+                "action",
+                "owner",
+                "execution",
+                "verification",
+                "destructive"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^D[0-9]{2,}$"
+                },
+                "kind": {
+                  "enum": [
+                    "notify",
+                    "freeze",
+                    "archive",
+                    "verify_archive",
+                    "revoke_access",
+                    "stop",
+                    "remove",
+                    "other"
+                  ]
+                },
+                "action": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "owner": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "execution": {
+                  "const": "manual"
+                },
+                "verification": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "destructive": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "minItems": 1
+          }
+        },
+        "if": {
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "const": "approved"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "approved_by",
+            "approved_at",
+            "signed_off"
+          ]
+        }
+      },
+      "minItems": 1
+    }
+  }
+}
