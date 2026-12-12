@@ -62,8 +62,11 @@ consumer is analytical rather than transactional.
 
 ### Saga design checklist (mandatory when any process uses a saga)
 
-Every saga in `scalardb-transaction.md` specifies all six of the following — each was a
-blocker-or-major finding the first time it was left implicit:
+Every saga in `scalardb-transaction.md` specifies the following — each was a blocker-or-major finding
+the first time it was left implicit. Items 1–5 depend on who orchestrates: on **ScalarDB Saga** (the
+default on 3.20+, @rules/scalardb-saga-patterns.md) the engine provides the state store, the listing and
+the recovery claim, so the design states the engine's settings; a hand-written orchestrator is an
+ADR-recorded deviation and must design them itself:
 
 0. **Participant readiness** (first, because the pivot and the retry policy follow from it): one row
    per (step, participant) with the participant's idempotency mechanism, duplicate response,
@@ -75,18 +78,25 @@ blocker-or-major finding the first time it was left implicit:
    integration owner. Start from what `scalardb-applicability.md` collected at requirements time.
    Template and vocabulary: `reference/saga-participant-readiness.md`;
    rule: @rules/scalardb-saga-patterns.md § External Participants.
-1. **Durable start**: the saga state row is committed **in the same transaction** as the business
-   write that triggers it (or via an outbox). An in-process async handoff after commit loses the
-   saga on a crash.
-2. **Enumeration**: an index table (or equivalent) from which non-terminal sagas
-   (RUNNING/COMPENSATING/ESCALATED) can be listed without a cross-partition scan.
-3. **Recovery ownership**: a recovery worker with a lease (owner_id/lease_until CAS takeover
-   semantics) — a dead orchestrator cannot escalate itself.
-4. **Pivot definition**: which step is the pivot, what compensates before/at it, and what rolls
-   forward after it.
-5. **Idempotency guard semantics**: the guard suppresses re-execution of EXECUTED steps only —
-   FAILED steps must remain retryable (a bare conditional-insert-per-step blocks legitimate
-   transient retries).
+1. **Durable start**: on ScalarDB Saga, the saga ID is derived from a business key and the start is
+   retried under the same ID when its outcome is unknown (`409` means it exists) — say where the ID
+   comes from and who retries. Hand-written: the saga state row is committed in the same transaction
+   as the triggering business write (or via an outbox).
+2. **Enumeration**: on ScalarDB Saga, the admin API lists sagas by status — name who watches
+   `ESCALATED`. Hand-written: an index table from which non-terminal sagas can be listed without a
+   cross-partition scan.
+3. **Recovery ownership**: on ScalarDB Saga, `owner_id` per replica and a
+   `recovery.staleness_threshold_millis` above the longest step timeout. Hand-written: a recovery
+   worker with a lease — a dead orchestrator cannot escalate itself.
+4. **Recovery strategy and pivot**: `BACKWARD`, `FORWARD` or `MIXED` with its one pivot step, what
+   compensates at or before it and what rolls forward after it. Every `SAGA`-mode step carries a
+   compensation, also after the pivot.
+5. **Retry and idempotency**: the step's `retryPolicy` covers the forward call only (compensations
+   run on the engine's fixed policy); every endpoint tolerates redelivery keyed on `X-Saga-Id` +
+   `X-Saga-Step`. A hand-written guard suppresses re-execution of EXECUTED steps only — FAILED steps
+   stay retryable.
+6. **Isolation**: what another transaction can read while the saga is mid-flight, and the
+   countermeasure (pending status, reservation, re-read) — a saga gives none by itself.
 
 ### TCC / expiring-state checklist (mandatory when any process uses TCC or timed reservations)
 
@@ -133,7 +143,7 @@ Edition comparison and version support: @rules/scalardb-edition-profiles.md
 | File | Content |
 |------|---------|
 | `reports/03_design/scalardb-schema.md` | Table design, key strategy, the Read Model / CQRS / Event Sourcing decision per aggregate |
-| `reports/03_design/scalardb-transaction.md` | Transaction boundaries, pattern selection; per saga the Participant Readiness table and the six-point checklist |
+| `reports/03_design/scalardb-transaction.md` | Transaction boundaries, pattern selection; per saga the Participant Readiness table and the saga design checklist (items 0–6) |
 | `reports/03_design/scalardb-migration.md` | Data migration plan |
 
 Output language and frontmatter: @rules/output-conventions.md.
