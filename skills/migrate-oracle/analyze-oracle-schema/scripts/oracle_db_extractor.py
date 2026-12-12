@@ -5,8 +5,6 @@ Collects comprehensive Oracle database schema metadata and generates JSON output
 """
 
 import os
-import subprocess
-import tempfile
 import json
 import sys
 import argparse
@@ -139,222 +137,79 @@ def load_config(config_path=None):
         # Support both prefixed (ORACLE_*) and legacy (non-prefixed) variable names
         "report_filename": os.getenv("ORACLE_REPORT_FILENAME", os.getenv("REPORT_FILENAME", "oracle_schema_report.md")),
         "include_plsql_source": os.getenv("ORACLE_INCLUDE_PLSQL_SOURCE", os.getenv("INCLUDE_PLSQL_SOURCE", "false")).lower() == "true",
-        "sqlplus_path": os.getenv("ORACLE_SQLPLUS_PATH", os.getenv("SQLPLUS_PATH", "sqlplus")),
-        "oracle_home": os.getenv("ORACLE_HOME", ""),
-        "tns_admin": os.getenv("ORACLE_TNS_ADMIN", os.getenv("TNS_ADMIN", "")),
+        "wallet_location": os.getenv("ORACLE_WALLET_LOCATION", ""),
+        "query_timeout": int(os.getenv("ORACLE_QUERY_TIMEOUT", os.getenv("QUERY_TIMEOUT", "300"))),
         "scalardb_namespace": os.getenv("ORACLE_SCALARDB_NAMESPACE", os.getenv("ORACLE_SCHEMA", "")),
     }
 
     return config
 
 
-def get_connection_string(config=None):
-    """Build Oracle connection string for SQL*Plus."""
-    if config is None:
-        config = load_config()
-
-    user = config["user"]
-    password = config["password"]
-    host = config["host"]
-    port = config["port"]
-    service = config["service"]
-
-    # Format: user/password@host:port/service
-    return f"{user}/{password}@{host}:{port}/{service}"
-
-
-def get_sqlplus_cmd(config=None):
-    """Get the SQL*Plus command with proper path."""
-    if config is None:
-        config = load_config()
-
-    sqlplus_path = config.get("sqlplus_path", "sqlplus")
-
-    if not sqlplus_path or sqlplus_path == "sqlplus":
-        return "sqlplus"
-
-    return sqlplus_path
-
-
-def get_sqlplus_env(config=None):
-    """Get environment variables for SQL*Plus execution."""
-    if config is None:
-        config = load_config()
-
-    env = os.environ.copy()
-
-    if config.get("oracle_home"):
-        env["ORACLE_HOME"] = config["oracle_home"]
-        # Add to PATH
-        if os.name == "nt":  # Windows
-            env["PATH"] = f"{config['oracle_home']}\\bin;{env.get('PATH', '')}"
-        else:  # Linux/Mac
-            env["PATH"] = f"{config['oracle_home']}/bin:{env.get('PATH', '')}"
-            env["LD_LIBRARY_PATH"] = f"{config['oracle_home']}/lib:{env.get('LD_LIBRARY_PATH', '')}"
-
-    if config.get("tns_admin"):
-        env["TNS_ADMIN"] = config["tns_admin"]
-
-    return env
-
-
-def execute_sqlplus(sql_query, config=None, parse_output=True):
-    """
-    Execute a SQL query using SQL*Plus and return results.
-
-    Args:
-        sql_query: The SQL query to execute
-        config: Configuration dictionary
-        parse_output: If True, parse output into list of dictionaries
-
-    Returns:
-        List of dictionaries (if parse_output=True) or raw output string
-    """
-    if config is None:
-        config = load_config()
-
-    # No production host without ORACLE_ALLOW_PRODUCTION=true (the shared check of the database
-    # investigation). The session below is read-only; SQL*Plus over host:port/service is not TLS —
-    # use a TCPS alias through TNS_ADMIN for a remote host.
+def _extraction():
+    """The shared connection layer of the database investigation: production refusal, TCPS off
+    loopback, a read-only transaction — the same adapter `/architect:investigate-db-live` uses."""
     scripts = Path(__file__).resolve().parents[3] / "common" / "database-investigation" / "scripts"
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
-    from core import target_guard
+    from core import extraction
+    return extraction
+
+
+def open_connection(config):
+    """The read-only Oracle connection of this run, opened through the adapter layer with the
+    python-oracledb thin driver: TCPS with server name matching off loopback (ORACLE_WALLET_LOCATION
+    when the server's certificate is not in the system trust store), and no production host without
+    ORACLE_ALLOW_PRODUCTION=true. No SQL*Plus is started: the password is never on a command line
+    or in a script file."""
+    extraction = _extraction()
+    from core.target_guard import truthy
+    wallet_password = None
+    wallet_ref = os.getenv("ORACLE_WALLET_PASSWORD_ENV")
+    if wallet_ref:
+        if wallet_ref not in os.environ:
+            raise Exception(f"environment variable {wallet_ref} (named by ORACLE_WALLET_PASSWORD_ENV) is not set")
+        wallet_password = os.environ[wallet_ref]
     try:
-        target_guard.require_non_production(
-            config["host"], target_guard.truthy(os.getenv("ORACLE_ALLOW_PRODUCTION")))
+        return extraction.open_port(
+            "oracle", host=config["host"], port=config["port"], user=config["user"],
+            password=config["password"], service=config["service"],
+            wallet_location=config.get("wallet_location"), wallet_password=wallet_password,
+            allow_production=truthy(os.getenv("ORACLE_ALLOW_PRODUCTION")),
+            timeout=config.get("query_timeout", 300))
     except ValueError as refusal:
         raise Exception(f"Refusing to connect: {refusal}")
 
-    # Build the full SQL script with formatting settings
-    # Using CSV markup for clean output with proper headers
-    sql_script = f"""
-SET PAGESIZE 50000
-SET LINESIZE 32767
-SET LONG 1000000
-SET LONGCHUNKSIZE 1000000
-SET FEEDBACK OFF
-SET HEADING ON
-SET TRIMSPOOL ON
-SET TRIMOUT ON
-SET TAB OFF
-SET NUMWIDTH 20
-SET NULL '<NULL>'
-SET MARKUP CSV ON DELIMITER '|' QUOTE OFF
-SET TRANSACTION READ ONLY;
 
-{sql_query}
-
-EXIT;
-"""
-
-    # Write SQL to temporary file
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.sql', delete=False) as f:
-        f.write(sql_script)
-        sql_file = f.name
-
-    try:
-        # Build SQL*Plus command
-        sqlplus_cmd = get_sqlplus_cmd(config)
-        conn_string = get_connection_string(config)
-        env = get_sqlplus_env(config)
-
-        # Execute SQL*Plus
-        result = subprocess.run(
-            [sqlplus_cmd, "-S", conn_string, f"@{sql_file}"],
-            capture_output=True,
-            text=True,
-            env=env,
-            timeout=300  # 5 minute timeout
-        )
-
-        if result.returncode != 0:
-            raise Exception(f"SQL*Plus error: {result.stderr or result.stdout}")
-
-        output = result.stdout
-
-        if not parse_output:
-            return output
-
-        # Parse the output into list of dictionaries
-        return parse_sqlplus_output(output)
-
-    finally:
-        # Clean up temporary file
-        try:
-            os.unlink(sql_file)
-        except:
-            pass
-
-
-def parse_sqlplus_output(output):
-    """
-    Parse SQL*Plus CSV output into list of dictionaries.
-
-    Handles pipe-delimited CSV format from SET MARKUP CSV ON.
-    """
-    lines = output.strip().split('\n')
-
-    if not lines:
-        return []
-
-    # Find the header line (first non-empty line)
-    header_idx = -1
-    for i, line in enumerate(lines):
-        stripped = line.strip()
-        if stripped and not stripped.startswith('SQL>'):
-            header_idx = i
-            break
-
-    if header_idx == -1:
-        return []
-
-    # Parse headers (pipe-delimited)
-    header_line = lines[header_idx].strip()
-    if '|' in header_line:
-        headers = [h.strip() for h in header_line.split('|')]
-    else:
-        # Single column - header is the whole line
-        headers = [header_line.strip()]
-
-    # Parse data rows (starting from line after header)
-    results = []
-    for line in lines[header_idx + 1:]:
-        stripped = line.strip()
-        if not stripped or stripped.startswith('SQL>'):
-            continue
-
-        if '|' in header_line:
-            values = [v.strip() for v in line.split('|')]
-        else:
-            # Single column - value is the whole line
-            values = [stripped]
-
-        # Skip if number of values doesn't match headers
-        if len(values) != len(headers):
-            continue
-
-        row = {}
-        for header, value in zip(headers, values):
-            if header:  # Skip empty headers
-                # Convert <NULL> back to None
-                if value == '<NULL>':
-                    row[header] = None
-                else:
-                    row[header] = value
-
-        if row:  # Only add non-empty rows
-            results.append(row)
-
-    return results
+def run_statement(sql_query, config=None):
+    """(column names, rows of text or None) of one statement. A trailing `;` is dropped; a value
+    holding `|` or a line break arrives whole."""
+    if config is None:
+        config = load_config()
+    extraction = _extraction()
+    port = open_connection(config)
+    return extraction.fetch("oracle", port, sql_query)
 
 
 def execute_query(sql_query, config=None):
     """
     Execute a SQL query and return results as list of dictionaries.
     This is the main function used by collector scripts.
+
+    A statement the server rejects (a dictionary view the user may not read, for example) is
+    reported and yields no rows, so one missing privilege does not end the extraction.
     """
-    return execute_sqlplus(sql_query, config, parse_output=True)
+    if config is None:
+        config = load_config()
+    port = open_connection(config)
+    try:
+        names, rows = _extraction().fetch("oracle", port, sql_query)
+    except Exception as error:
+        if type(error).__module__.split(".")[0] != "oracledb":
+            raise
+        first_line = " ".join(sql_query.split())[:80]
+        print(f"Warning: query skipped ({str(error).splitlines()[0]}): {first_line}")
+        return []
+    return [dict(zip(names, values)) for values in rows]
 
 
 def get_schema(config=None):
@@ -364,35 +219,38 @@ def get_schema(config=None):
 
     schema = config.get("schema", "")
     if not schema:
-        result = execute_sqlplus("SELECT USER FROM DUAL;", config)
+        result = execute_query("SELECT USER FROM DUAL;", config)
         if result:
             schema = result[0].get("USER", "")
 
     return schema.upper()
 
 
-def test_connection():
-    """Test database connection and print basic info."""
-    config = load_config()
+LAST_CONNECTION_ERROR = ""
 
-    print(f"SQL*Plus path: {get_sqlplus_cmd(config)}")
+
+def test_connection(config=None):
+    """Test database connection and print basic info."""
+    global LAST_CONNECTION_ERROR
+    if config is None:
+        config = load_config()
+
     print(f"Connecting to: {config['host']}:{config['port']}/{config['service']}")
     print(f"User: {config['user']}")
     print()
 
     try:
         # Test connection with version query
-        result = execute_sqlplus("""
-            SELECT BANNER FROM V$VERSION WHERE ROWNUM = 1;
-        """, config, parse_output=False)
-
-        if "ORA-" in result:
-            print(f"Connection failed!")
-            print(result)
+        _, rows = run_statement("SELECT BANNER FROM V$VERSION WHERE ROWNUM = 1", config)
+        result = rows[0][0] if rows else ""
+        if not result:
+            LAST_CONNECTION_ERROR = "the server returned no version banner"
+            print("Connection failed!")
             return False
 
         print("Connection successful!")
         print(f"Oracle Version: {result.strip()}")
+        config["server_version"] = result.strip()
 
         # Get current user
         user_result = execute_query("SELECT USER FROM DUAL;", config)
@@ -411,16 +269,8 @@ def test_connection():
 
         return True
 
-    except FileNotFoundError:
-        print("ERROR: SQL*Plus not found!")
-        print("Please ensure SQL*Plus is installed and either:")
-        print("  1. Add it to your system PATH, or")
-        print("  2. Set SQLPLUS_PATH in your .env file")
-        return False
-    except subprocess.TimeoutExpired:
-        print("ERROR: Connection timed out!")
-        return False
     except Exception as e:
+        LAST_CONNECTION_ERROR = str(e).splitlines()[0] if str(e) else "connection failed"
         print(f"Connection failed: {e}")
         return False
 
@@ -441,22 +291,11 @@ def get_ddl(object_type, object_name, schema, config=None):
     if config is None:
         config = load_config()
 
-    query = f"""
-SET LONG 1000000
-SET LONGCHUNKSIZE 1000000
-SET PAGESIZE 0
-SET LINESIZE 32767
-SET FEEDBACK OFF
-SET HEADING OFF
-SET TRIMSPOOL ON
-
-SELECT DBMS_METADATA.GET_DDL('{object_type}', '{object_name}', '{schema}') FROM DUAL;
-"""
+    query = f"SELECT DBMS_METADATA.GET_DDL('{object_type}', '{object_name}', '{schema}') FROM DUAL"
     try:
-        result = execute_sqlplus(query, config, parse_output=False)
-        # Clean up the result
+        _, rows = run_statement(query, config)
+        result = rows[0][0] if rows else None
         if result:
-            # Remove leading/trailing whitespace and any SQL*Plus artifacts
             ddl = result.strip()
             # Remove any trailing semicolon artifacts
             if ddl.endswith(';'):
@@ -726,7 +565,7 @@ def calculate_migration_order(dependencies, objects):
         if node in visited:
             return
         visited.add(node)
-        for dep in dep_graph.get(node, []):
+        for dep in sorted(dep_graph.get(node, [])):
             visit(dep)
         order.append(node)
 
@@ -2906,12 +2745,14 @@ def main():
 
     # Test connection
     print("\nTesting database connection...")
-    if not test_connection():
+    if not test_connection(config):
         print("\nFailed to connect to database. Please check your .env configuration.")
+        print("FAILURE|" + (LAST_CONNECTION_ERROR or "connection failed").replace("\n", " "))
         sys.exit(1)
 
     if args.test:
         print("\nConnection test successful!")
+        print("SUCCESS|Oracle|%s" % config.get("server_version", ""))
         sys.exit(0)
 
     # Collect all data

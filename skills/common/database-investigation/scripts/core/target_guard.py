@@ -1,7 +1,8 @@
-"""Which host a run may connect to, and how: production refusal, TLS and read-only settings.
+"""Which host a run may connect to: the production refusal.
 
-Shared by the live investigation (`core.connection`) and the migrate-* schema extractors, so that
-both refuse the same hosts and open the same kind of session. Standard library only.
+Shared by the live investigation (`core.connection`) and the migrate-* schema extractors
+(`core.extraction`), so that both refuse the same hosts. How the session is opened — TLS, read-only
+— is the adapters' business. Standard library only.
 
 A production host is recognised by its name, not by a label the caller attaches to the run:
 a name segment `prod`, `production` or `prd`, or a match against `NEXUS_PRODUCTION_HOSTS`
@@ -55,23 +56,3 @@ def require_non_production(host, acknowledged, environ=None):
 
 def truthy(value):
     return str(value or "").strip().lower() == "true"
-
-
-def mysql_connector_tls(host, ssl_ca):
-    """Keyword arguments for mysql.connector.connect: verified TLS off loopback."""
-    if is_local(host):
-        return {"ssl_ca": ssl_ca, "ssl_verify_cert": True} if ssl_ca else {}
-    if not ssl_ca:
-        raise InsecureTransport("a remote MySQL host needs MYSQL_SSL_CA")
-    return {"ssl_disabled": False, "ssl_ca": ssl_ca, "ssl_verify_cert": True, "ssl_verify_identity": True}
-
-
-def psql_environment(host, ssl_root_cert):
-    """Environment for psql: verified TLS off loopback, and a read-only session everywhere."""
-    env = {"PGOPTIONS": "-c default_transaction_read_only=on"}
-    if is_local(host):
-        return env
-    if not ssl_root_cert:
-        raise InsecureTransport("a remote PostgreSQL host needs POSTGRES_SSL_ROOT_CERT")
-    env.update({"PGSSLMODE": "verify-full", "PGSSLROOTCERT": ssl_root_cert})
-    return env

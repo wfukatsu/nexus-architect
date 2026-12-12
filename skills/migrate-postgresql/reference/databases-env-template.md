@@ -37,7 +37,6 @@ POSTGRES_SCHEMA=<collected_schema>
 POSTGRES_REPORT_FILENAME=postgresql_schema_report.md
 POSTGRES_SCALARDB_NAMESPACE=<lowercase of collected_database or collected_schema>
 POSTGRES_INCLUDE_PLPGSQL_SOURCE=<collected_plpgsql_source>
-POSTGRES_PSQL_PATH=
 POSTGRES_CONNECTION_TIMEOUT=30
 POSTGRES_QUERY_TIMEOUT=300
 
@@ -67,9 +66,8 @@ ORACLE_SCHEMA=
 ORACLE_REPORT_FILENAME=oracle_schema_report.md
 ORACLE_SCALARDB_NAMESPACE=
 ORACLE_INCLUDE_PLSQL_SOURCE=false
-ORACLE_SQLPLUS_PATH=
-ORACLE_HOME=
-ORACLE_TNS_ADMIN=
+# ORACLE_WALLET_LOCATION=<directory of the wallet; only when the server's certificate is not in the system trust store>
+# ORACLE_WALLET_PASSWORD_ENV=<name of the environment variable that holds the wallet password>
 
 # =============================================================================
 # END OF CONFIGURATION

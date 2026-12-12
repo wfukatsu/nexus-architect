@@ -14,11 +14,11 @@ from dotenv import dotenv_values, load_dotenv
 import re
 
 try:
-    import mysql.connector
-    from mysql.connector import Error
+    import pymysql
+    from pymysql import Error
 except ImportError:
-    print("Error: mysql-connector-python not installed.")
-    print("Run: pip install mysql-connector-python")
+    print("Error: PyMySQL not installed.")
+    print("Run: pip install pymysql")
     sys.exit(1)
 
 
@@ -129,6 +129,7 @@ def load_config(config_path=None):
         "include_source": os.getenv("MYSQL_INCLUDE_SOURCE", os.getenv("INCLUDE_SOURCE", "false")).lower() == "true",
         "charset": os.getenv("MYSQL_CHARSET", "utf8mb4"),
         "connection_timeout": int(os.getenv("MYSQL_CONNECTION_TIMEOUT", os.getenv("CONNECTION_TIMEOUT", "30"))),
+        "query_timeout": int(os.getenv("MYSQL_QUERY_TIMEOUT", os.getenv("QUERY_TIMEOUT", "300"))),
         "scalardb_namespace": os.getenv("MYSQL_SCALARDB_NAMESPACE", os.getenv("MYSQL_DATABASE", "")),
     }
 
@@ -144,49 +145,57 @@ def load_config(config_path=None):
 # DATABASE CONNECTION MODULE
 # ============================================================================
 
-def _target_guard():
-    """The shared host checks of the database investigation (production refusal, TLS, read-only)."""
+def _extraction():
+    """The shared connection layer of the database investigation: production refusal, verified
+    TLS off loopback, a read-only session — the same adapter `/architect:investigate-db-live` uses."""
     scripts = Path(__file__).resolve().parents[3] / "common" / "database-investigation" / "scripts"
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
-    from core import target_guard
-    return target_guard
+    from core import extraction
+    return extraction
+
+
+LAST_CONNECTION_ERROR = ""
+
+
+class _SharedConnection:
+    """The adapter's connection as the collectors use it: `cursor(dictionary=True)` for rows as
+    dictionaries, and a `close()` that leaves the shared connection open until the process ends."""
+
+    def __init__(self, raw):
+        self._raw = raw
+
+    def cursor(self, dictionary=False):
+        return self._raw.cursor(pymysql.cursors.DictCursor if dictionary else pymysql.cursors.Cursor)
+
+    def close(self):
+        pass
 
 
 def get_connection(config=None):
-    """Create and return a MySQL database connection: verified TLS off loopback, read-only session,
-    and no production host without MYSQL_ALLOW_PRODUCTION=true."""
+    """The read-only MySQL connection of this run, opened through the adapter layer: verified TLS
+    off loopback (MYSQL_SSL_CA), and no production host without MYSQL_ALLOW_PRODUCTION=true."""
+    global LAST_CONNECTION_ERROR
     if config is None:
         config = load_config()
-    guard = _target_guard()
+    extraction = _extraction()
+    from core.target_guard import truthy
     try:
-        guard.require_non_production(config["host"], guard.truthy(os.getenv("MYSQL_ALLOW_PRODUCTION")))
-        tls = guard.mysql_connector_tls(config["host"], os.getenv("MYSQL_SSL_CA"))
+        port = extraction.open_port(
+            "mysql", host=config["host"], port=config["port"], user=config["user"],
+            password=config["password"], database=config["database"],
+            tls_ca=os.getenv("MYSQL_SSL_CA"),
+            allow_production=truthy(os.getenv("MYSQL_ALLOW_PRODUCTION")),
+            timeout=config.get("query_timeout", 300))
     except ValueError as refusal:
-        print(f"Refusing to connect: {refusal}")
+        LAST_CONNECTION_ERROR = f"Refusing to connect: {refusal}"
+        print(LAST_CONNECTION_ERROR)
         return None
-
-    try:
-        connection = mysql.connector.connect(
-            host=config["host"],
-            port=config["port"],
-            database=config["database"],
-            user=config["user"],
-            password=config["password"],
-            charset=config["charset"],
-            connection_timeout=config["connection_timeout"],
-            use_pure=True,
-            **tls
-        )
-        cursor = connection.cursor()
-        try:
-            cursor.execute("SET SESSION TRANSACTION READ ONLY")
-        finally:
-            cursor.close()
-        return connection
-    except Error as e:
-        print(f"Error connecting to MySQL: {e}")
+    except (Error, RuntimeError, OSError) as e:
+        LAST_CONNECTION_ERROR = f"Error connecting to MySQL: {e}"
+        print(LAST_CONNECTION_ERROR)
         return None
+    return _SharedConnection(port.connection)
 
 
 def test_connection(config=None):
@@ -209,9 +218,12 @@ def test_connection(config=None):
             print(f"Server: {version_info[1]}")
             cursor.close()
             connection.close()
+            config["server_version"] = version_info[0]
             return True
         except Error as e:
-            print(f"Error: {e}")
+            global LAST_CONNECTION_ERROR
+            LAST_CONNECTION_ERROR = f"Error: {e}"
+            print(LAST_CONNECTION_ERROR)
             return False
     return False
 
@@ -434,7 +446,7 @@ def collect_check_constraints(database, config=None):
             cc.CONSTRAINT_NAME,
             tc.TABLE_NAME,
             cc.CHECK_CLAUSE,
-            cc.ENFORCED
+            tc.ENFORCED AS ENFORCED
         FROM information_schema.CHECK_CONSTRAINTS cc
         JOIN information_schema.TABLE_CONSTRAINTS tc
             ON cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
@@ -528,7 +540,7 @@ def collect_indexes(database, config=None):
             INDEX_TYPE,
             COMMENT,
             INDEX_COMMENT,
-            VISIBLE,
+            IS_VISIBLE AS VISIBLE,
             EXPRESSION
         FROM information_schema.STATISTICS
         WHERE TABLE_SCHEMA = '{database}'
@@ -1228,10 +1240,12 @@ def main():
     print("\nTesting database connection...")
     if not test_connection(config):
         print("\nFailed to connect to database. Please check your .env configuration.")
+        print("FAILURE|" + (LAST_CONNECTION_ERROR or "connection failed").replace("\n", " "))
         sys.exit(1)
 
     if args.test:
         print("\nConnection test successful!")
+        print("SUCCESS|MySQL|%s" % config.get("server_version", ""))
         sys.exit(0)
 
     # Collect all data

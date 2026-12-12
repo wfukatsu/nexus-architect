@@ -17,7 +17,7 @@ def connect(config):
         raise ValueError("MySQL requires a TLS CA environment reference")
     conn = pymysql.connect(
         host=config["host"], port=config["port"], database=config["database"], user=config["user"],
-        password=config.get("password", ""), connect_timeout=10, read_timeout=20, write_timeout=20,
+        password=config.get("password", ""), connect_timeout=10, read_timeout=config.get("io_timeout", 20), write_timeout=20,
         autocommit=True, local_infile=False, ssl_ca=config.get("tls_ca"),
         ssl_verify_cert=not config["plaintext"], ssl_verify_identity=not config["plaintext"],
         cursorclass=pymysql.cursors.SSCursor,

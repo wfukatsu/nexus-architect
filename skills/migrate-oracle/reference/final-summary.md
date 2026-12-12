@@ -16,7 +16,7 @@ Display the combined results from all six subagents to the user:
 Oracle to ScalarDB Migration - Complete
 
 Phase 0: Connection Test
-  - Connection method: SQL*Plus (direct database connection)
+  - Connection method: python-oracledb thin driver through the shared read-only adapter
   - <Subagent 0 SUMMARY line (database product and version)>
 
 Phase 1: Schema Extraction

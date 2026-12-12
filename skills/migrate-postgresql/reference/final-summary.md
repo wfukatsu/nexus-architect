@@ -18,7 +18,7 @@ Display to the user:
 PostgreSQL to ScalarDB Migration — Complete
 
 Phase 0: Connection Test
-  - Connection method: Python psycopg2 (direct database connection)
+  - Connection method: psycopg through the shared read-only adapter
   - <Subagent 0 SUMMARY line (database product and version)>
 
 Phase 1: Schema Extraction

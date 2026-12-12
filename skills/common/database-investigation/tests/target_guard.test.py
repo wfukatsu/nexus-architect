@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """The host checks shared by the live investigation and the migrate-* extractors."""
-import ast
 import json
 import os
 from pathlib import Path
@@ -103,61 +102,6 @@ class ProfileTests(unittest.TestCase):
             self.assertIn("recognised as production", r.stderr)
             self.assertNotIn("hidden", r.stderr + r.stdout)
             self.assertEqual([p.name for p in Path(d).iterdir()], ["profile.json"])
-
-
-class TransportTests(unittest.TestCase):
-    def test_mysql_off_loopback_needs_a_ca_and_verifies_identity(self):
-        with self.assertRaises(G.InsecureTransport):
-            G.mysql_connector_tls("db.test.example.com", None)
-        tls = G.mysql_connector_tls("db.test.example.com", "/ca.pem")
-        self.assertEqual((tls["ssl_ca"], tls["ssl_verify_cert"], tls["ssl_verify_identity"], tls["ssl_disabled"]),
-                         ("/ca.pem", True, True, False))
-        self.assertEqual(G.mysql_connector_tls("localhost", None), {})
-
-    def test_psql_is_read_only_everywhere_and_verified_off_loopback(self):
-        self.assertEqual(G.psql_environment("127.0.0.1", None), {"PGOPTIONS": "-c default_transaction_read_only=on"})
-        with self.assertRaises(G.InsecureTransport):
-            G.psql_environment("db.test.example.com", "")
-        env = G.psql_environment("db.test.example.com", "/ca.pem")
-        self.assertEqual((env["PGSSLMODE"], env["PGSSLROOTCERT"]), ("verify-full", "/ca.pem"))
-        self.assertIn("default_transaction_read_only=on", env["PGOPTIONS"])
-
-
-class ExtractorTests(unittest.TestCase):
-    """The extractors need their drivers to import, so their wiring is read from the source."""
-    def source(self, rel):
-        text = (ROOT / rel).read_text()
-        ast.parse(text)
-        return text
-
-    def test_the_mysql_extractor_checks_the_host_and_opens_a_read_only_tls_session(self):
-        text = self.source("skills/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py")
-        body = text.split("def get_connection(", 1)[1].split("\ndef ", 1)[0]
-        self.assertLess(body.index("require_non_production"), body.index("mysql.connector.connect("))
-        self.assertLess(body.index("mysql_connector_tls"), body.index("mysql.connector.connect("))
-        self.assertIn("**tls", body)
-        self.assertIn("SET SESSION TRANSACTION READ ONLY", body)
-
-    def test_every_psql_call_uses_the_guarded_environment(self):
-        text = self.source("skills/migrate-postgresql/analyze-postgresql-schema/scripts/postgresql_db_extractor.py")
-        self.assertEqual(text.count("env['PGPASSWORD']"), 1)
-        self.assertEqual(text.count("subprocess.run("), text.count("env = psql_env(config)") + text.count("--version"))
-        helper = text.split("def psql_env(", 1)[1].split("\ndef ", 1)[0]
-        self.assertIn("require_non_production", helper)
-        self.assertIn("psql_environment", helper)
-
-    def test_the_oracle_extractor_checks_the_host_and_reads_only(self):
-        text = self.source("skills/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py")
-        body = text.split("def execute_sqlplus(", 1)[1].split("\ndef ", 1)[0]
-        self.assertLess(body.index("require_non_production"), body.index("subprocess.run("))
-        self.assertIn("SET TRANSACTION READ ONLY;", body)
-
-    def test_the_guard_resolves_from_each_extractor(self):
-        for rel in ("skills/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py",
-                    "skills/migrate-postgresql/analyze-postgresql-schema/scripts/postgresql_db_extractor.py",
-                    "skills/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py"):
-            scripts = (ROOT / rel).resolve().parents[3] / "common" / "database-investigation" / "scripts"
-            self.assertTrue((scripts / "core" / "target_guard.py").exists(), rel)
 
 
 if __name__ == "__main__":

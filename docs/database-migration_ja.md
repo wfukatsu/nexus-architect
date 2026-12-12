@@ -254,7 +254,7 @@ POSTGRES_PASSWORD_ENV=POSTGRES_PASSWORD
 POSTGRES_SCHEMA=public
 ```
 
-抽出スクリプトは読み取り専用で接続し、接続する前にホストを確認します。
+抽出スクリプトは `/architect:investigate-db-live` と同じアダプター層（`skills/common/database-investigation/scripts/core/extraction.py`）を通して接続します。使うのは Python のドライバーで、クライアントプログラムは起動しません。そのため、パスワードがコマンドラインやスクリプトファイルに載ることはありません。接続は読み取り専用で、接続する前にホストを確認します。
 
 | 設定 | 効果 |
 |---|---|
@@ -262,19 +262,19 @@ POSTGRES_SCHEMA=public
 | `NEXUS_PRODUCTION_HOSTS` | 環境変数。チームが本番として扱うホストのパターンをカンマ区切りで並べます（`db-main-*.example.internal,10.20.*`） |
 | `ORACLE_ALLOW_PRODUCTION`、`MYSQL_ALLOW_PRODUCTION`、`POSTGRES_ALLOW_PRODUCTION` | `true` にすると、本番と判定されたホスト（上の一覧に一致するか、名前に `prod` / `production` / `prd` の区切りを含む）へ接続できます。指定がなければ拒否します |
 
-Oracle は SQL*Plus 経由です。セッションは読み取り専用ですが、`host:port/service` の接続は暗号化されません。リモートのホストには `TNS_ADMIN` の TCPS エイリアスを使ってください。
+Oracle は python-oracledb の thin モードを使い、読み取り専用トランザクションで実行します。ループバック以外のホストには、サーバー名を検証する TCPS で接続します。サーバー証明書がシステムの信頼ストアにない場合は `ORACLE_WALLET_LOCATION` を設定します（ウォレットのパスワードは、それを保持する環境変数の名前を `ORACLE_WALLET_PASSWORD_ENV` に書きます）。平文の TCP しか受け付けないリスナーや、Oracle ネイティブ・ネットワーク暗号化だけのリスナーには、別のマシンから接続できません。暗号化を無効にする設定はありません。
 
 ## 前提条件
 
 | データベース | 必要なツール |
 |----------|---------------|
-| Oracle | Python 3.9+、SQL*Plus、`python-dotenv` |
-| MySQL | Python 3.9+、`mysql-connector-python`、`python-dotenv` |
-| PostgreSQL | Python 3.9+、`psycopg2`、`python-dotenv` |
+| Oracle | Python 3.9+、`oracledb`、`python-dotenv`（SQL*Plus や Oracle クライアントは不要） |
+| MySQL | Python 3.9+、`pymysql`、`cryptography`、`python-dotenv` |
+| PostgreSQL | Python 3.9+、`psycopg`、`python-dotenv`（`psql` は不要） |
 
 Python 依存パッケージのインストール:
 ```bash
-pip install python-dotenv mysql-connector-python psycopg2-binary
+pip install python-dotenv pymysql cryptography 'psycopg[binary]' oracledb
 ```
 
 ## 内部アーキテクチャ

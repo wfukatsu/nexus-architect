@@ -4,6 +4,9 @@
 # Environment variable management
 python-dotenv>=1.0.0
 
+# Oracle driver, thin mode: no Oracle client, no SQL*Plus
+oracledb>=2.0.0
+
 # JSON handling (included in Python stdlib, listed for documentation)
 # json - stdlib
 

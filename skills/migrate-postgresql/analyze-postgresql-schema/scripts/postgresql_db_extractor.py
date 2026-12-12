@@ -5,7 +5,6 @@ Collects comprehensive PostgreSQL database schema metadata and generates JSON ou
 """
 
 import os
-import subprocess
 import json
 import sys
 import argparse
@@ -19,27 +18,32 @@ import re
 # DATABASE CONNECTION MODULE
 # ============================================================================
 
-def _target_guard():
-    """The shared host checks of the database investigation (production refusal, TLS, read-only)."""
+def _extraction():
+    """The shared connection layer of the database investigation: production refusal, verified
+    TLS off loopback, a read-only session — the same adapter `/architect:investigate-db-live` uses."""
     scripts = Path(__file__).resolve().parents[3] / "common" / "database-investigation" / "scripts"
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
-    from core import target_guard
-    return target_guard
+    from core import extraction
+    return extraction
 
 
-def psql_env(config):
-    """Environment for every psql call: the password, verified TLS off loopback, a read-only
-    session, and no production host without POSTGRES_ALLOW_PRODUCTION=true."""
-    guard = _target_guard()
-    env = os.environ.copy()
-    env['PGPASSWORD'] = config['password']
+def open_connection(config):
+    """The read-only PostgreSQL connection of this run, opened through the adapter layer: verified
+    TLS off loopback (POSTGRES_SSL_ROOT_CERT), and no production host without
+    POSTGRES_ALLOW_PRODUCTION=true. No client program is started and the password is never on a
+    command line."""
+    extraction = _extraction()
+    from core.target_guard import truthy
     try:
-        guard.require_non_production(config['host'], guard.truthy(os.getenv('POSTGRES_ALLOW_PRODUCTION')))
-        env.update(guard.psql_environment(config['host'], os.getenv('POSTGRES_SSL_ROOT_CERT')))
+        return extraction.open_port(
+            "postgresql", host=config["host"], port=config["port"], user=config["user"],
+            password=config["password"], database=config["database"],
+            tls_ca=os.getenv("POSTGRES_SSL_ROOT_CERT"),
+            allow_production=truthy(os.getenv("POSTGRES_ALLOW_PRODUCTION")),
+            timeout=config.get("query_timeout", 300))
     except ValueError as refusal:
         raise Exception(f"Refusing to connect: {refusal}")
-    return env
 
 
 def find_env_file(config_path=None):
@@ -158,7 +162,6 @@ def load_config(config_path=None):
         "output_dir": os.getenv("OUTPUT_DIR", default_output),
         "report_filename": os.getenv("POSTGRES_REPORT_FILENAME", os.getenv("REPORT_FILENAME", "postgresql_schema_report.md")),
         "include_plpgsql_source": os.getenv("POSTGRES_INCLUDE_PLPGSQL_SOURCE", os.getenv("INCLUDE_PLPGSQL_SOURCE", "true")).lower() == "true",
-        "psql_path": os.getenv("POSTGRES_PSQL_PATH", os.getenv("PSQL_PATH", "psql")),
         "connection_timeout": int(os.getenv("POSTGRES_CONNECTION_TIMEOUT", os.getenv("CONNECTION_TIMEOUT", "30"))),
         "query_timeout": int(os.getenv("POSTGRES_QUERY_TIMEOUT", os.getenv("QUERY_TIMEOUT", "300"))),
     }
@@ -166,270 +169,39 @@ def load_config(config_path=None):
     return config
 
 
-def get_psql_cmd(config=None):
-    """Get the psql command with proper path."""
+def run_statement(sql_query, config=None):
+    """(column names, rows of text or None) of one statement, straight from the server: a value
+    holding `|` or a line break arrives whole, which the printed output of a client never gave."""
     if config is None:
         config = load_config()
-
-    psql_path = config.get("psql_path", "psql")
-
-    if not psql_path or psql_path == "psql":
-        return "psql"
-
-    return psql_path
-
-
-def execute_psql(sql_query, config=None, parse_output=True):
-    """
-    Execute a SQL query using psql and return results.
-
-    Args:
-        sql_query: The SQL query to execute
-        config: Configuration dictionary
-        parse_output: If True, parse output into list of dictionaries
-
-    Returns:
-        List of dictionaries (if parse_output=True) or raw output string
-    """
-    if config is None:
-        config = load_config()
-
-    # Build psql command with pipe-delimited output
-    cmd = [
-        get_psql_cmd(config),
-        '-h', config['host'],
-        '-p', str(config['port']),
-        '-d', config['database'],
-        '-U', config['user'],
-        '-t',  # Tuples only (no headers for data when using -t)
-        '-A',  # Unaligned output
-        '-F', '|',  # Pipe delimiter
-        '-c', sql_query
-    ]
-
-    env = psql_env(config)
-
+    extraction = _extraction()
+    port = open_connection(config)
     try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            env=env,
-            timeout=config.get('query_timeout', 300)
-        )
-
-        if result.returncode != 0:
-            if result.stderr:
-                # Check for common errors that we can ignore
-                if 'does not exist' in result.stderr.lower():
-                    return [] if parse_output else ""
-            raise Exception(f"psql error: {result.stderr or result.stdout}")
-
-        output = result.stdout
-
-        if not parse_output:
-            return output
-
-        # Parse the output into list of dictionaries
-        return parse_psql_output(output, sql_query)
-
-    except subprocess.TimeoutExpired:
-        raise Exception(f"Query timed out after {config.get('query_timeout', 300)} seconds")
-    except FileNotFoundError:
-        raise Exception("psql not found. Please install PostgreSQL client or set PSQL_PATH in .env")
-
-
-def execute_psql_with_headers(sql_query, config=None):
-    """
-    Execute a SQL query using psql WITH headers for proper column name mapping.
-
-    Args:
-        sql_query: The SQL query to execute
-        config: Configuration dictionary
-
-    Returns:
-        List of dictionaries with proper column names
-    """
-    if config is None:
-        config = load_config()
-
-    # Build psql command - note: no -t flag, so we get headers
-    cmd = [
-        get_psql_cmd(config),
-        '-h', config['host'],
-        '-p', str(config['port']),
-        '-d', config['database'],
-        '-U', config['user'],
-        '-A',  # Unaligned output
-        '-F', '|',  # Pipe delimiter
-        '-c', sql_query
-    ]
-
-    env = psql_env(config)
-
-    try:
-        result = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            env=env,
-            timeout=config.get('query_timeout', 300)
-        )
-
-        if result.returncode != 0:
-            if result.stderr:
-                if 'does not exist' in result.stderr.lower():
-                    return []
-            raise Exception(f"psql error: {result.stderr or result.stdout}")
-
-        output = result.stdout.strip()
-        if not output:
-            return []
-
-        lines = output.split('\n')
-        if len(lines) < 2:
-            return []
-
-        # First line is headers
-        headers = [h.strip().upper() for h in lines[0].split('|')]
-
-        # Parse data rows (skip last line which is row count like "(5 rows)")
-        results = []
-        for line in lines[1:]:
-            if line.startswith('(') and line.endswith(')'):
-                continue  # Skip row count line
-            if not line.strip():
-                continue
-
-            values = line.split('|')
-            if len(values) != len(headers):
-                continue
-
-            row = {}
-            for header, value in zip(headers, values):
-                if header:
-                    row[header] = value.strip() if value.strip() else None
-
-            if row:
-                results.append(row)
-
-        return results
-
-    except subprocess.TimeoutExpired:
-        raise Exception(f"Query timed out after {config.get('query_timeout', 300)} seconds")
-    except FileNotFoundError:
-        raise Exception("psql not found. Please install PostgreSQL client or set PSQL_PATH in .env")
-
-
-def parse_psql_output(output, sql_query=None):
-    """
-    Parse psql pipe-delimited output into list of dictionaries.
-
-    Since we use -t flag (tuples only), we don't have headers.
-    We need to infer column names from the SQL query or use generic names.
-    """
-    if not output or not output.strip():
-        return []
-
-    lines = output.strip().split('\n')
-    results = []
-
-    # Extract column names from SELECT query if possible
-    headers = extract_column_names_from_query(sql_query) if sql_query else None
-
-    for line in lines:
-        if not line.strip():
-            continue
-
-        values = [v.strip() for v in line.split('|')]
-
-        if headers and len(values) == len(headers):
-            row = {}
-            for header, value in zip(headers, values):
-                row[header] = value if value else None
-            results.append(row)
-        else:
-            # Use generic column names if we can't parse headers
-            row = {f"col{i}": v if v else None for i, v in enumerate(values)}
-            results.append(row)
-
-    return results
-
-
-def extract_column_names_from_query(sql_query):
-    """
-    Extract column names/aliases from a SELECT query.
-    This is a simple parser that handles common cases.
-    """
-    if not sql_query:
-        return None
-
-    sql_upper = sql_query.upper()
-    if 'SELECT' not in sql_upper:
-        return None
-
-    try:
-        # Find SELECT and FROM positions
-        select_pos = sql_upper.index('SELECT') + 6
-        from_pos = sql_upper.index('FROM')
-
-        # Extract column list
-        columns_str = sql_query[select_pos:from_pos].strip()
-
-        # Split by comma (careful with nested parentheses)
-        columns = []
-        depth = 0
-        current = ""
-        for char in columns_str:
-            if char == '(':
-                depth += 1
-            elif char == ')':
-                depth -= 1
-            elif char == ',' and depth == 0:
-                columns.append(current.strip())
-                current = ""
-                continue
-            current += char
-        if current.strip():
-            columns.append(current.strip())
-
-        # Extract column names/aliases
-        names = []
-        for col in columns:
-            col = col.strip()
-            # Check for AS alias
-            col_upper = col.upper()
-            if ' AS ' in col_upper:
-                as_pos = col_upper.rindex(' AS ')
-                alias = col[as_pos + 4:].strip().strip('"').upper()
-                names.append(alias)
-            elif '.' in col:
-                # table.column - take column name
-                parts = col.split('.')
-                name = parts[-1].strip().strip('"').upper()
-                names.append(name)
-            else:
-                # Just column name
-                name = col.strip().strip('"').upper()
-                # Handle function calls - take the whole thing as name
-                if '(' in name:
-                    # Try to find an alias
-                    names.append(name.split('(')[0] + "_RESULT")
-                else:
-                    names.append(name)
-
-        return names if names else None
-
-    except (ValueError, IndexError):
-        return None
+        return extraction.fetch("postgresql", port, sql_query)
+    except RuntimeError as error:
+        if "does not exist" in str(error).lower():
+            return [], []
+        raise Exception(f"query error: {error}")
 
 
 def execute_query(sql_query, config=None):
     """
     Execute a SQL query and return results as list of dictionaries.
     This is the main function used by collector scripts.
+
+    Column names are upper-cased; a value is text, stripped, and None when empty.
     """
-    return execute_psql_with_headers(sql_query, config)
+    names, rows = run_statement(sql_query, config)
+    headers = [name.strip().upper() for name in names]
+    results = []
+    for values in rows:
+        row = {}
+        for header, value in zip(headers, values):
+            if header:
+                row[header] = value.strip() if value and value.strip() else None
+        if row:
+            results.append(row)
+    return results
 
 
 def get_schema(config=None):
@@ -440,25 +212,32 @@ def get_schema(config=None):
     return config.get("schema", "public")
 
 
-def test_connection():
-    """Test database connection and print basic info."""
-    config = load_config()
+LAST_CONNECTION_ERROR = ""
 
-    print(f"psql path: {get_psql_cmd(config)}")
+
+def test_connection(config=None):
+    """Test database connection and print basic info."""
+    global LAST_CONNECTION_ERROR
+    if config is None:
+        config = load_config()
+
     print(f"Connecting to: {config['host']}:{config['port']}/{config['database']}")
     print(f"User: {config['user']}")
     print()
 
     try:
         # Test connection with version query
-        result = execute_psql("SELECT version();", config, parse_output=False)
+        _, rows = run_statement("SELECT version();", config)
+        result = rows[0][0] if rows else ""
 
         if not result or "PostgreSQL" not in result:
+            LAST_CONNECTION_ERROR = "the server did not identify itself as PostgreSQL"
             print("Connection failed!")
             return False
 
         print("Connection successful!")
         print(f"PostgreSQL Version: {result.strip()}")
+        config["server_version"] = result.strip()
 
         # Get current user
         user_result = execute_query("SELECT current_user AS username;", config)
@@ -474,16 +253,8 @@ def test_connection():
 
         return True
 
-    except FileNotFoundError:
-        print("ERROR: psql not found!")
-        print("Please ensure PostgreSQL client is installed and either:")
-        print("  1. Add it to your system PATH, or")
-        print("  2. Set PSQL_PATH in your .env file")
-        return False
-    except subprocess.TimeoutExpired:
-        print("ERROR: Connection timed out!")
-        return False
     except Exception as e:
+        LAST_CONNECTION_ERROR = str(e)
         print(f"Connection failed: {e}")
         return False
 
@@ -2001,13 +1772,13 @@ def calculate_migration_order(fk_dependencies, tables):
         if node in visited:
             return
         temp_visited.add(node)
-        for dep in dep_graph.get(node, []):
+        for dep in sorted(dep_graph.get(node, [])):
             visit(dep)
         temp_visited.remove(node)
         visited.add(node)
         order.append(node)
 
-    for table in table_names:
+    for table in sorted(table_names):
         if table not in visited:
             visit(table)
 
@@ -2172,12 +1943,14 @@ def main():
 
     # Test connection
     print("\nTesting database connection...")
-    if not test_connection():
+    if not test_connection(config):
         print("\nFailed to connect to database. Please check your .env configuration.")
+        print("FAILURE|" + (LAST_CONNECTION_ERROR or "connection failed").replace("\n", " "))
         sys.exit(1)
 
     if args.test:
         print("\nConnection test successful!")
+        print("SUCCESS|PostgreSQL|%s" % config.get("server_version", ""))
         sys.exit(0)
 
     # Collect all data

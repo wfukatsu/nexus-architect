@@ -104,8 +104,6 @@ SCALARDB_NAMESPACE=your_namespace
 # Include PL/pgSQL source code (true/false)
 INCLUDE_PLPGSQL_SOURCE=true
 
-# Path to psql executable (leave empty if psql is in PATH)
-PSQL_PATH=
 ```
 
 **Configuration Search Order**:
@@ -294,7 +292,8 @@ The script produces `raw_schema_data.json` with this structure:
 
 - Python 3.8+
 - `python-dotenv` package (`pip install python-dotenv`)
-- PostgreSQL client (psql)
+- `psycopg` package (`pip install 'psycopg[binary]'`; no `psql` is needed)
+- The CA certificate of the server (`POSTGRES_SSL_ROOT_CERT`) when the host is not local
 - Network access to PostgreSQL database
 
 ---

@@ -285,19 +285,12 @@ mkdir -p <OUTPUT_DIR>
 
 ---
 
-### STEP 7: Subagent 0 — Connection Test via SQL*Plus (Bash)
+### STEP 7: Subagent 0 — Connection Test (Bash)
 
-Spawn a **Bash** subagent using the `Agent` tool to test the database connection directly using SQL*Plus before running the heavy extraction process.
+Spawn a **Bash** subagent using the `Agent` tool to test the database connection before running the heavy extraction process. The test is the extractor's own connection test, so it goes through the same guarded connection as the extraction (no production host without `ORACLE_ALLOW_PRODUCTION=true`, TCPS off loopback, a read-only transaction).
 
 1. Read the prompt template at: `${PLUGIN_ROOT}/skills/common/subagents/oracle/0-test-connection.md`
-2. Substitute the runtime variables with values from Steps 1-4:
-   - `<ORACLE_HOST>` → the collected ORACLE_HOST value
-   - `<ORACLE_PORT>` → the collected ORACLE_PORT value
-   - `<ORACLE_SERVICE>` → the collected ORACLE_SERVICE value
-   - `<ORACLE_USER>` → the collected ORACLE_USER value
-   - `<ORACLE_PASSWORD_ENV>` → the variable NAME from Step 4 (empty when there is no password). Never substitute the password value; the subagent reads it from the environment at run time
-   - `<ORACLE_SQLPLUS_PATH>` → the collected ORACLE_SQLPLUS_PATH value (empty string if not set)
-   - `<OUTPUT_DIR>` → the collected OUTPUT_DIR value
+2. Substitute the runtime variables: `<PLUGIN_ROOT>` and `<OUTPUT_DIR>`. The connection values are not substituted: the extractor reads them from `.claude/configuration/databases.env` (Step 5), and the password from the environment variable that file names
 3. Call the Agent tool with `subagent_type: "Bash"`, `model: "sonnet"`, `description: "Test Oracle DB connection"`, and the substituted prompt
 
 **Check the subagent result:**
@@ -308,7 +301,9 @@ Spawn a **Bash** subagent using the `Agent` tool to test the database connection
   - `ORA-12541` → Oracle listener not running or wrong host/port
   - `ORA-12514` → Wrong service name or SID
   - `ORA-01017` → Wrong username or password
-  - `SQL*Plus not found` → SQL*Plus is not installed or ORACLE_SQLPLUS_PATH is not set in `.claude/configuration/databases.env`
+  - `oracledb is not installed` → `pip install oracledb` (python-oracledb, thin mode; no Oracle client is needed)
+  - `Refusing to connect` → the host is recognised as production (`ORACLE_ALLOW_PRODUCTION=true` only after the database owner agreed); do not work around a refusal with another client
+  - a TLS or `DPY-` handshake error on a remote host → the listener does not offer TCPS, or its certificate is not trusted: set `ORACLE_WALLET_LOCATION`. A plaintext connection is made to loopback only
 
 ---
 
@@ -417,7 +412,7 @@ SA0 (Bash) → SA1 (Bash) → SA2 (general-purpose) → ┌─ SA3 (general-purp
 
 | Subagent | Type | Phase | Purpose | Returns |
 |----------|------|-------|---------|---------|
-| 0 | Bash | Sequential | Test DB connection via SQL*Plus | SUCCESS/FAILURE + DB version |
+| 0 | Bash | Sequential | Test DB connection through the extractor | SUCCESS/FAILURE + DB version |
 | 1 | Bash | Sequential | Run `oracle_db_extractor.py` | SUCCESS/FAILURE + file path |
 | 2 | general-purpose | Sequential | Generate `oracle_schema_report.md` from JSON + template | Executive summary |
 | 3 | general-purpose | **Parallel** | Generate migration analysis + steps from report + reference docs | Complexity score + findings |
