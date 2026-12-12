@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.83.0] - 2026-12-12
+
+The database schema extractors connect through the shared adapter layer, and the outcome evals
+measure how a run was orchestrated (Issues #218 and #221, PRs #306 and #307). No command is added
+or removed.
+
+### Changed
+- **The `migrate-*` schema extractors use Python drivers through the adapter layer** (#218), the
+  one `/architect:investigate-db-live` uses (`skills/common/database-investigation/scripts/core/extraction.py`).
+  Install `pymysql`, `cryptography`, `psycopg[binary]` and `oracledb`; `psql`, SQL*Plus and
+  `mysql-connector-python` are no longer used, and `POSTGRES_PSQL_PATH`, `ORACLE_SQLPLUS_PATH`,
+  `ORACLE_HOME` and `ORACLE_TNS_ADMIN` are no longer read. No client program is started, so no
+  password is on a command line or in a script file.
+- **An Oracle host other than loopback is reached over TCPS**, with the server's name verified.
+  `ORACLE_WALLET_LOCATION` and `ORACLE_WALLET_PASSWORD_ENV` are new. A listener that offers only
+  plain TCP, or only native network encryption, cannot be reached from another machine; no setting
+  turns the encryption off.
+- **The connection test of the three migration skills runs the extractor's own `--test`**
+  (`skills/common/subagents/*/0-test-connection.md`), so it is refused and encrypted the same way
+  as the extraction.
+- A query the Oracle server rejects is reported as a warning and yields no rows; it used to be
+  read as an empty result without a word.
+
+### Added
+- **Outcome metric `orchestration`** (#221, `tools/lib/outcome_graders.py`): the most phases in
+  progress at once, completed phases with no tokens on their manifest model, and phases started
+  before a required dependency completed, read from a run's ledger and audit log. The three
+  outcome tasks threshold it.
+- `tools/eval-outcomes.sh run` records a `run_manifest` in the scorecard: the toolkit's commit,
+  whether its tree had uncommitted changes, its version, the `claude` CLI version, the commands.
+- The three reference scorecards carry a `regrade`: the same run output graded with this version's
+  graders. All three stayed within three phases at once, with no model mismatch and no phase ahead
+  of its dependency.
+
+### Fixed
+- **MySQL 8**: the extractor's index and check-constraint queries named columns that do not exist,
+  so both sections were always empty.
+- **PostgreSQL**: a value with a line break or a `|` dropped its whole row — function source, a
+  table with a multi-line comment, view definitions.
+- The suggested migration order of the PostgreSQL and Oracle extractors changed between runs.
+
+### Not included
+- Five Oracle catalogue queries are rejected on Oracle 23 (wrong column names on `ALL_TAB_PRIVS`,
+  `ALL_COL_PRIVS`, `ALL_CONTEXT` and two view queries). They returned nothing before; they now warn.
+- The extractors were run end to end against MySQL 8.4, PostgreSQL 16.4 and Oracle Free 23 on
+  loopback. TLS to a remote host was not exercised.
+- The reference scorecards are still runs of toolkit 0.65.2–0.67.0; no new model run was made, so
+  no committed card has a `run_manifest` yet. No skill was run against a model for this release.
+
 ## [0.82.1] - 2026-12-12
 
 Fixes from the whole-toolkit review of v0.69.0 (Issues #216–#223, PRs #295–#302) and the follow-up
