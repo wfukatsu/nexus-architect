@@ -7,6 +7,47 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.89.0] - 2026-12-13
+
+ScalarDB のアクセス制御の設計に、OIDC のアクセストークンを加えました。挙動は実際のクラスタで測っています
+（プルリクエスト #403）。
+
+### 追加
+
+- **`samples/scalardb-oidc-access-control/`**: ScalarDB Cluster 3.20.2 と Keycloak 26.2 に対する検証 69 件です。
+  共有構成と、Transaction Coordinator を使う分離構成の両方で実行します。どのトークンが認証されるか、
+  `scalardb_abac` クレームがリクエストの読み書きできる行をどう絞るか、PostgreSQL 接続でトークンを
+  パスワードとして渡したときの挙動、`samples/scalardb-interface-patterns/` のパターンがアクセス制御を
+  有効にしても成り立つことを確かめます。結果は
+  `docs/scalardb-access-control-verification/<バージョン>-oidc-<構成>.md` に出力されます。
+- **`docs/scalardb-oidc-access-control_ja.md`**（英語版は `docs/scalardb-oidc-access-control.md`）:
+  OIDC でエンドユーザーごとにデータを絞り込む実装ガイドです。ID プロバイダーが発行するクレーム、ノードの設定、
+  CRUD API・ScalarDB SQL・PostgreSQL 接続それぞれのアプリケーションコード、設計で考慮すべき挙動を載せています。
+- **`/architect:design-scalardb-access-control`** がトークンを設計します。`auth.oidc` と、呼び出し元の種類ごとの
+  `token_profiles` を決める手順を追加しました。プロファイルごとに、拒否される検証ケースを書きます。
+- **`tools/lib/scalardb_access_control.py`** が、トークンのクレームをユーザーのタグと照合し、検証ケースを
+  クレームから判定します。コマンドを 2 つ追加しました。`claims` は ID プロバイダーがプロファイルごとに
+  発行するクレームを、`properties` はノードの OIDC 設定を書き出します。
+- **ルール**: `rules/scalardb-access-control.md` に OIDC の挙動と設計規則 12〜19 を追記しました。
+  `rules/scalardb-postgres-frontend-patterns.md` と `rules/scalardb-cross-service-transactions.md` には、
+  アクセス制御を有効にしたときの実測を追記しています。
+
+### 変更
+
+- **アクセス制御の検査ツールが、すべての設計に `transaction_id` の経路への対策を求めるようになりました。**
+  トランザクション ID を持つ認証済みユーザーは、誰でもそのトランザクションの中で操作し、確定や取り消しが
+  できます。Transaction Coordinator は誰も認証しません。0.88.0 向けに書いた設計ファイルは、`bypass_paths` に
+  この対策を書くまで `check` に通りません。
+- 検査ツールは `OIDC` と `USERPASS` を予約語として扱います。この名前の名前空間やユーザーは拒否されます。
+
+### 補足
+
+- 測っていないこと: 通信の暗号化（検証では無効、本番では必須）、クラスタあたり複数のノード、署名鍵の
+  ローテーション、`scalar.db.cluster.auth.oidc.abac.enabled=false`、Keycloak 以外の ID プロバイダー、
+  ScalarDB 3.20.1、性能。スキルは、実際のプロジェクトではまだ実行していません。
+- サンプルの実行には、Docker、ABAC オプションつきのライセンス、非公開の Cluster イメージが必要です。
+  そのため `tools/run-tests.sh` と CI の対象外です。
+
 ## [0.88.0] - 2026-12-13
 
 新しいコマンド `/architect:design-scalardb-access-control`、ScalarDB Cluster の挙動を実機で測るサンプル 2 つ、
