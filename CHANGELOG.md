@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.85.0] - 2026-12-12
+
+The ScalarDB guidance re-read against the 2026-12-02 knowledge bundle: the PostgreSQL interface, cross-service
+transactions, ScalarDB Saga and ScalarDB Analytics (Issues #318–#323, PRs #324–#329). No command is added or
+removed.
+
+### Changed
+- **Knowledge bundle at `975847d`** (v1.4.0, built 2026-12-02; #318): PostgreSQL frontend 3.20.2, and two new
+  products, ScalarDB Native JDBC 3.20 and ScalarDB Analytics Labs. Native JDBC is no longer "outside the bundle".
+- **The shared-cluster preference and the 2–3 service limit are toolkit policy** (#320), no longer presented as
+  ScalarDB's recommendation: the pattern guide says "neither pattern is the right default for every system".
+  The cross-service rule lists what is documented for separated clusters — the Transaction Coordinator does not
+  authenticate clients, remote replication, the Java-only client documentation, the disagreement on SQL global
+  transactions — and `review-scalardb` asks about each.
+- **`MERGE` is accepted on the `postgres_sql` route** (#321): the frontend runs it since 3.20.2. The manifest
+  validator no longer refuses it, and the generated checklist names the patch level on each `MERGE`.
+- **`postgres_sql` is the interactive default only for a PostgreSQL source** (#321). On Oracle or MySQL the
+  draft's route stands and the transpiled route is the alternative. `--auto` with `--postgres-sql` is unchanged.
+- **`migrate-postgresql` ends by pointing to the SQL migration** and the PostgreSQL wire protocol (#321).
+- **The saga checklist designs for ScalarDB Saga** (#322): recovery strategy and pivot, the forward-only retry
+  policy, isolation, and the engine's own state store and recovery claim. A hand-written orchestrator is an
+  ADR-recorded deviation.
+- **`design-scalardb-analytics` is rewritten from the product pages** (#323): catalog server, metadata database
+  and Apache Spark; a single-instance catalog server; reads through ScalarDB Core as `READ_COMMITTED` full
+  scans; licence and metering to be confirmed. `define-requirements` records an analytics candidate, and
+  `design-infrastructure` and `estimate-cost` read the analytics design when it exists.
+
+### Fixed
+- **The two-phase commit API is removed in 3.20, not deprecated** (#319): Core, the Cluster client, ScalarDB SQL
+  (`TWO_PHASE_COMMIT_TRANSACTION`, `PREPARE`, `VALIDATE`), Spring Data and GraphQL. Every such snippet in a skill
+  or a rule now says "ScalarDB ≤ 3.19 only", and a suite check fails on one without its bound.
+- **PostgreSQL interface** (#321): a timestamp finer than a millisecond is a refused write, not a silent loss of
+  precision; the `scalar.db.postgres.auth` defaults of the two deployment forms are stated.
+- **Saga** (#322): every `SAGA`-mode step needs a compensation; the rule said one could go without. "No edition
+  or licence is involved" is replaced by what the bundle states.
+- **Analytics** (#323): the skill no longer asks for a "timeline-consistent read configuration", which the
+  product does not have.
+- **Dashboard model tiers** (#323) of `design-scalardb-analytics`, `generate-scalardb-code`,
+  `design-infrastructure` and `report-token-cost` now equal what each SKILL.md declares. Which model runs is
+  unchanged.
+
+### Unconfirmed, and marked so in the rules
+SQL global transactions; a PostgreSQL wire session joining a global transaction; the Enterprise tier that
+includes the wire protocol; a Coordinator-driven transaction under remote replication; the Microservice
+Transaction API from non-Java clients; the ScalarDB Analytics licence and metering; support coverage of
+ScalarDB Saga.
+
 ## [0.84.0] - 2026-12-12
 
 A hook that holds a failing item back, and the last carry-overs of the v0.69.0 review (Issues #309 and
