@@ -257,7 +257,8 @@ deviations. `tools/lib/behavior_contracts.py` measures them and keeps verificati
 - **A mapping has a shape and a decision.** `relation` is the shape — `preserved`, `changed`,
   `split`, `merged`, `retired`, `new`. `disposition` is the decision — `preserve`, `improve`,
   `retire`, `unknown` — required on every mapping that moves a legacy behavior. `improve` and
-  `retire` cite a deviation; `unknown` cites an Open Question; a `new` mapping has no disposition
+  `retire` cite a deviation; `unknown` cites an Open Question, and on a `changed` or `retired` mapping
+  the deviation of §5 as well; a `new` mapping has no disposition
   and cites, in `upstream`, what asks for the function.
 - **A known defect stays observed and is not accepted by default.** `observation` is never changed
   by a review. A behavior reviewed as `defect` cannot be mapped `preserve`, and a contract cannot be

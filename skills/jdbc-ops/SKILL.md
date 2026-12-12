@@ -36,7 +36,7 @@ Options:
 - **DELETE** — Delete records
 - **JOIN** — Query across multiple tables (INNER, LEFT, RIGHT)
 - **Aggregates** — COUNT, SUM, AVG, MIN, MAX with GROUP BY/HAVING
-- **2PC** — Two-phase commit via SQL statements (PREPARE, VALIDATE, COMMIT) — ScalarDB ≤ 3.19 only; the statements are removed in 3.20, where a transaction that spans processes uses the `GLOBAL_TRANSACTION` session mode (@rules/scalardb-2pc-patterns.md)
+- **2PC** — Two-phase commit via SQL statements (PREPARE, VALIDATE, COMMIT) — ScalarDB ≤ 3.19 only; the statements are removed in 3.20, where a transaction that spans processes uses the `GLOBAL_TRANSACTION` session mode (@rules/scalardb-cross-service-transactions.md)
 - **Exception handling** — Correct JDBC exception handling pattern
 
 ### Step 2: Gather context
@@ -59,7 +59,7 @@ Generate the complete code example including:
 ## Reference
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/common/references/api-reference.md` and `${CLAUDE_PLUGIN_ROOT}/skills/common/references/sql-reference.md` for the complete SQL reference.
-Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-jdbc-patterns.md` for JDBC/SQL coding rules and `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-2pc-patterns.md` for two-phase commit via SQL.
+Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-jdbc-patterns.md` for JDBC/SQL coding rules and `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-cross-service-transactions.md` for a transaction that spans processes (`rules/scalardb-2pc-legacy.md` for two-phase commit via SQL on ScalarDB ≤ 3.19).
 
 ## Quick Reference Examples
 
@@ -216,7 +216,7 @@ Instant tstz = rs.getObject("col", Instant.class);
 ### 2PC via SQL (ScalarDB ≤ 3.19 only — removed in 3.20)
 
 On 3.20 these statements do not exist: a transaction that spans processes uses the `GLOBAL_TRANSACTION`
-session mode with `BEGIN BRANCH` / `END BRANCH` (@rules/scalardb-2pc-patterns.md). Emit this block only for a
+session mode with `BEGIN BRANCH` / `END BRANCH` (@rules/scalardb-cross-service-transactions.md). Emit this block only for a
 project pinned to 3.19 or earlier.
 
 ```java

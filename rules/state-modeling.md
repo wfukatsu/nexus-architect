@@ -141,7 +141,7 @@ exists to prevent.
 - **Classify every transition.** `local` (one service, one datastore), `distributed` (one ACID
   transaction across services — shared cluster / Microservice Transaction API / 2PC on ≤ 3.19), or `saga` (steps
   with compensation). The classification comes from `scalardb-transaction.md` when it exists, and
-  feeds it when it does not (@rules/scalardb-2pc-patterns.md, @rules/scalardb-saga-patterns.md).
+  feeds it when it does not (@rules/scalardb-cross-service-transactions.md, @rules/scalardb-saga-patterns.md).
 - **A compensation is a transition.** A saga that rolls back moves the aggregate to a real state —
   `PaymentFailed`, `ReservationReleased` — that appears in the model with its own row. A
   compensation that "returns to the previous state" is almost always wrong: the aggregate has been

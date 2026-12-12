@@ -38,7 +38,7 @@ with a Transaction Coordinator node does the same for separated clusters — ide
 properties. A 2PC migration is the right answer only pre-3.19, on Core (Community) without Cluster,
 or with Spring Data JDBC, and then as an ADR-recorded deviation. Where consistency can be eventual,
 ScalarDB Saga (3.20 GA) replaces the migration entirely.
-See @rules/scalardb-2pc-patterns.md and @rules/scalardb-saga-patterns.md.
+See @rules/scalardb-cross-service-transactions.md and @rules/scalardb-saga-patterns.md.
 
 A **2PC → 1PC** migration is the migration to propose on 3.19+: code on
 `TwoPhaseCommitTransactionManager`, the SQL `TWO_PHASE_COMMIT_TRANSACTION` mode or `join()` /
@@ -212,7 +212,7 @@ Consult these reference documents:
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/interface-matrix.md` — Interface combinations overview
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/configuration-reference.md` — Configuration for all modes
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/code-patterns/` — Complete code examples for each combination
-- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-2pc-patterns.md` — Two-phase commit protocol rules (for 1PC -> 2PC migration)
+- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-cross-service-transactions.md` — choosing the cross-service mechanism; `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-2pc-legacy.md` — the two-phase commit protocol rules of ScalarDB ≤ 3.19 (for 1PC -> 2PC migration on such a release)
 
 ## How to Use
 

@@ -86,7 +86,7 @@ release whose documented retryability differs, the pinned OKF bundle wins
 
 The last row is easy to miss and the handler must cover it explicitly: protocol misuse throws an
 **unchecked** `IllegalStateException`, not a `TransactionException`
-(@rules/scalardb-2pc-patterns.md). A handler written as `catch (TransactionException e)` never sees
+(@rules/scalardb-cross-service-transactions.md). A handler written as `catch (TransactionException e)` never sees
 it, so it escapes as an unhandled 500 with a framework error page — which is also a §4 disclosure
 problem. It is a server defect rather than a transaction outcome: map it to a generic internal error,
 never to `transaction-failed`, and alert on it rather than filing it with the retryable family.
@@ -114,7 +114,7 @@ Read the ID with **`TransactionException#getTransactionId()`** — the accessor 
 `getUnknownTransactionId()` at all, so this file makes no claim about its status; an earlier
 revision asserted it was `@Deprecated` as part of a 3.19 deprecation of the application-driven 2PC
 surface; the 2PC interface **is** deprecated as of 3.19 and removed in 3.20 per the release notes, but that says nothing
-about this accessor (@rules/scalardb-2pc-patterns.md). If you need `getUnknownTransactionId()` on any release, verify it
+about this accessor (@rules/scalardb-cross-service-transactions.md). If you need `getUnknownTransactionId()` on any release, verify it
 against that release's javadoc before generating the handler (@rules/okf-knowledge-bundle.md) — both
 accessors compile and pass tests, so only the version check catches the wrong choice.
 
@@ -194,9 +194,8 @@ the obvious implementation:
    *ahead* of the ownership read, so the early return is the one path with no authorization on it.
 
 Get this wrong and the key becomes an object-level authorization bypass (@rules/api-security-checks.md
-API1): a caller who obtains another customer's key and order ID reads back that order's outcome. It
-is not a hypothetical — an independent review of this pipeline's own reference implementation found
-exactly this, in code whose non-replay path checked ownership correctly.
+API1): a caller who obtains another customer's key and order ID reads back that order's outcome. A
+correct non-replay path proves nothing about the replay path; review it on its own.
 
 ## 6. Non-HTTP protocols
 

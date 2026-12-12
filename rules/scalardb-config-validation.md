@@ -61,7 +61,7 @@ Code that calls `Scan.newBuilder().all()` needs `scalar.db.cross_partition_scan.
 
 `scalar.db.consensus_commit.coordinator.group_commit.enabled=true` cannot be used with the
 two-phase commit interface. Flag any properties file that sets both — and flag the 2PC interface
-itself, deprecated as of 3.19 and removed in 3.20 (@rules/scalardb-2pc-patterns.md).
+itself, deprecated as of 3.19 and removed in 3.20 (@rules/scalardb-cross-service-transactions.md).
 
 ## Transaction Coordinator Keys Come in Matched Sets (3.19+)
 

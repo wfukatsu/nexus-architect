@@ -31,10 +31,10 @@ MMI = (0.3 × Cohesion + 0.3 × Coupling + 0.2 × Independence + 0.2 × Reusabil
 
 | MMI | Level | Verdict |
 |-----|-------|---------|
-| 80-100 | Mature | Ready for microservices migration |
-| 60-80 | Moderate | Migration possible after partial refactoring |
-| 40-60 | Needs Improvement | Major refactoring required |
-| 0-40 | Immature | Fundamental redesign required |
+| 80 – 100 | Mature | Ready for microservices migration |
+| 60 – below 80 | Moderate | Migration possible after partial refactoring |
+| 40 – below 60 | Needs Improvement | Major refactoring required |
+| below 40 | Immature | Fundamental redesign required |
 
 ---
 

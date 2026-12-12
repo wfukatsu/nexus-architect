@@ -58,7 +58,7 @@ removed in 3.20**; the application interface for a transaction that spans servic
 
 Spring Data JDBC does not support the shared-cluster pattern; with it, multi-service means the
 2PC combination (deprecated in 3.19, removed in 3.20, so ≤ 3.19 only) — raise that as a finding. Full selection rules:
-`rules/scalardb-2pc-patterns.md`.
+`rules/scalardb-cross-service-transactions.md`.
 
 Note on editions: combinations #5 and #6 (JDBC/SQL) require **Enterprise Premium**, and #3–#6 all
 require an Enterprise edition for ScalarDB Cluster. See `rules/scalardb-edition-profiles.md`.
@@ -154,7 +154,7 @@ global.commit();                                            // orchestrator, aft
 ```
 
 Same code for shared and separated clusters; only the properties differ
-(`code-patterns/cluster-crud-microservice-tx.md`, `rules/scalardb-2pc-patterns.md`).
+(`code-patterns/cluster-crud-microservice-tx.md`, `rules/scalardb-cross-service-transactions.md`).
 
 ### Cluster+JDBC — Connection
 

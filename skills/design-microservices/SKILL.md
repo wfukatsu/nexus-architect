@@ -25,7 +25,7 @@ Service classification:
 - **Supporting**: Cross-cutting concerns (authentication, notifications, etc.)
 
 For each cross-service transaction in the target architecture, name the mechanism it uses rather
-than defaulting to "Saga/2PC" (@rules/scalardb-2pc-patterns.md):
+than defaulting to "Saga/2PC" (@rules/scalardb-cross-service-transactions.md):
 
 | Mechanism | Topology |
 |-----------|----------|

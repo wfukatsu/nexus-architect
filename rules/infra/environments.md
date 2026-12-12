@@ -46,7 +46,7 @@ fact. Record it in an ADR rather than writing it as if it were already true.
 | Where the declaration lives | Developer's machine + shared base | `kubernetes/test` or the app's `k8s/` | `kubernetes/staging` | **To be decided** (follows staging) |
 | State and history | None (disposable) | Git commit + live state | Git commit + Argo CD Application | As staging + approval record |
 | Cloud foundation (L1) | Not created | Terraform | Terraform | Terraform |
-| Data | Synthetic only | Synthetic | Production-like but masked (**to be decided**) | Real data |
+| Data | Synthetic only | Synthetic | Production-like and masked — masking is mandatory; the data source is **to be decided** | Real data |
 | Production data allowed in | **Forbidden** | **Forbidden** | Per requirements; masking mandatory | — |
 | Access | The developer only | The development team | Restricted | Minimal, audited |
 | Change approval | None | MR merge | MR merge | MR + explicit approval (**to be decided**) |

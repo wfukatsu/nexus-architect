@@ -41,7 +41,7 @@ Decide among the SQL-shaped paths before writing code (`skills/common/references
 | An existing JDBC/ORM application must keep running its native SQL on tables that ScalarDB applications also write, all on **one** database | **Native JDBC** (this document) |
 | A new application wants ScalarDB's multi-database transactions through SQL | ScalarDB SQL (JDBC driver `jdbc:scalardb:`; Enterprise Premium) — @rules/scalardb-jdbc-patterns.md |
 | SQL tools, BI, psql or non-Java PostgreSQL drivers must query ScalarDB-managed data | PostgreSQL wire protocol — @rules/scalardb-postgres-frontend-patterns.md |
-| The transaction must span databases or services | Not this driver — @rules/scalardb-2pc-patterns.md |
+| The transaction must span databases or services | Not this driver — @rules/scalardb-cross-service-transactions.md |
 
 Record the choice in the transaction design document, including the fact that the application
 and every ScalarDB application sharing the tables **run at the same isolation level** (below). In a SQL

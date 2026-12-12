@@ -41,9 +41,9 @@ EXPECTED = {
     "Saga (orchestration or choreography), TCC": {
         "rules/scalardb-saga-patterns.md": r"orchestrat|choreograph"},
     "Two-phase commit across services": {
-        "rules/scalardb-2pc-patterns.md": r"two-phase|2pc"},
+        "rules/scalardb-2pc-legacy.md": r"two-phase|2pc"},
     "Shared cluster / Global transaction": {
-        "rules/scalardb-2pc-patterns.md": r"shared cluster|global transaction"},
+        "rules/scalardb-cross-service-transactions.md": r"shared cluster|global transaction"},
     "Strangler Fig": {
         "skills/generate-characterization-tests/SKILL.md": r"strangl",
         "skills/design-microservices/SKILL.md": r"transformation plan"},

@@ -149,7 +149,7 @@ Coordinator); `pg_prepared_xacts` is empty because there are "no two-phase trans
 cannot take part in a transaction that spans services** in 3.20 (confirmed against the 3.20.2 release, 2026-12-12): it runs
 ordinary one-cluster transactions only. A cross-service transaction goes through a ScalarDB client — the
 CRUD API, or ScalarDB SQL's `GLOBAL_TRANSACTION` mode with the ScalarDB JDBC driver
-(@rules/scalardb-2pc-patterns.md) — never through a PostgreSQL driver.
+(@rules/scalardb-cross-service-transactions.md) — never through a PostgreSQL driver.
 
 **The frontend does not refuse the attempt.** `BEGIN BRANCH '<id>'` sent over the wire protocol is read
 as a plain `BEGIN`, and `END BRANCH WITH SUCCESS` as `COMMIT`: the write commits on its own and survives

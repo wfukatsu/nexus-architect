@@ -12,5 +12,5 @@
     "/architect:verify-implementation --gate --auto"
   ],
   "expected": "expected.json",
-  "input_sha256": "1c33774f2862a3aec2bbd0d412533edf4b6e6aa9234fbbcce82fff4328ce5aea"
+  "input_sha256": "1bab26dd61090475663f6e4c444424bcb50788c91e2bf179b228b9a9fd4c16b3"
 }

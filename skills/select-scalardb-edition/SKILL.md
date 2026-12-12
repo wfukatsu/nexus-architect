@@ -30,7 +30,7 @@ Use AskUserQuestion to confirm the following step by step:
 5. Whether transactions must span microservices, and if so which mechanism — shared cluster
    (one-phase), the Microservice Transaction API with a Transaction Coordinator (3.19+; the
    application-driven 2PC interface is deprecated as of 3.19 and removed in 3.20), or ScalarDB Saga (3.20 GA,
-   Apache-2.0, no edition gate) for eventual consistency. See @rules/scalardb-2pc-patterns.md
+   Apache-2.0, no edition gate) for eventual consistency. See @rules/scalardb-cross-service-transactions.md
 6. **Who else must reach the data with SQL** — psql / PostgreSQL drivers / BI tools point to the
    PostgreSQL wire protocol (Cluster 3.20+, Enterprise, tier to confirm; or the Apache-2.0
    standalone frontend on a trusted network), and a legacy SQL application that must keep its
@@ -41,11 +41,11 @@ Use AskUserQuestion to confirm the following step by step:
 7. Support level requirements — SLA figures come from the commercial contract, not the edition name;
    do not state one that has not been confirmed
 
-Also pin the **version line** as part of the selection: 3.20 is the latest (2026-10-30), 3.16's
-maintenance ends 2026-11-26, and 3.15 and 3.14 are past maintenance support.
+Also pin the **version line** as part of the selection: read which lines are supported, and when each
+one's maintenance ends, from `products/scalardb/index.md` in the bundle at the time of the decision.
 
 Edition comparison, feature matrix, version support windows: @rules/scalardb-edition-profiles.md
-Cross-service mechanism selection: @rules/scalardb-2pc-patterns.md, @rules/scalardb-saga-patterns.md
+Cross-service mechanism selection: @rules/scalardb-cross-service-transactions.md, @rules/scalardb-saga-patterns.md
 Version-pinned feature/edition facts: @rules/okf-knowledge-bundle.md — verify each edition-gated
 feature against the pinned release's concepts (frontmatter `editions` / `feature_status`) before
 recommending it, and flag Public and Private Preview features explicitly.

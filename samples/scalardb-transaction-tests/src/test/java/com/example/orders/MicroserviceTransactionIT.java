@@ -30,7 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource;
  * on a real engine, under both topologies the API serves: a shared cluster (single-phase backing) and
  * separated clusters (a coordinator driving two-phase commit underneath). Every test method runs once
  * per topology with the <em>same code</em>; only {@link ScalarDbTestBackend} wires the managers
- * differently. That is the claim of {@code rules/scalardb-2pc-patterns.md} § Microservice Transaction
+ * differently. That is the claim of {@code rules/scalardb-cross-service-transactions.md} § Microservice Transaction
  * API Pattern, and these are the behaviours the design's cross-service guarantees rest on.
  */
 class MicroserviceTransactionIT {

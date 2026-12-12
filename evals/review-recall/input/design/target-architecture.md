@@ -158,7 +158,7 @@ operation).
 ## Cross-service transactions and their mechanism
 
 Every operation that writes in more than one service, with the mechanism it uses (ADR-012,
-@rules/scalardb-2pc-patterns.md). "Global tx" = ScalarDB Microservice Transaction API in the
+@rules/scalardb-cross-service-transactions.md). "Global tx" = ScalarDB Microservice Transaction API in the
 **shared-cluster pattern** (one ScalarDB Cluster, `transaction_coordinator.enabled=false`,
 one-phase application code; order-service begins and commits, the other services run branches).
 

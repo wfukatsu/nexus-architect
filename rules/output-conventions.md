@@ -41,11 +41,10 @@ Reasons:
 - To make intermediate artifacts visible
 - To enable skill parallelization
 
-## Language
+## Diagrams
 
-- All output documents: Use the configured language (see Output Language above)
-- YAML frontmatter: English keys, values in the configured language
-- Mermaid nodes: Wrap non-ASCII text in quotes
+- Every diagram is Mermaid; node IDs stay English and a label with non-ASCII text is quoted
+  (@rules/mermaid-best-practices.md)
 
 ## ELI5 Summary
 

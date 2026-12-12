@@ -127,7 +127,7 @@ flowchart TD
 consistent path is implemented as shared-cluster one-phase commit, the Global Transaction API with a
 Transaction Coordinator node (ScalarDB 3.19+), or application-driven 2PC is settled later, in
 `/architect:select-scalardb-edition` and `/architect:design-scalardb`
-(@rules/scalardb-2pc-patterns.md). Do not assume 2PC here, and do not treat "2PC is complex" as an
+(@rules/scalardb-cross-service-transactions.md). Do not assume 2PC here, and do not treat "2PC is complex" as an
 argument against ScalarDB at this step.
 
 ScalarDB and ScalarDB Saga are commonly both adopted in one system, for different processes — the

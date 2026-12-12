@@ -77,7 +77,7 @@ The 2PC rows above mean the **application-driven** two-phase commit interface, w
 shared-cluster pattern, or with the Microservice Transaction API and a Transaction Coordinator node
 on separated clusters (ScalarDB 3.19+; SQL on 3.20+), multi-service transactions are written
 against the 1PC combinations (#3 / #5) with identical code. Where consistency can be eventual,
-ScalarDB Saga (3.20 GA) replaces the transaction entirely. See `rules/scalardb-2pc-patterns.md` and
+ScalarDB Saga (3.20 GA) replaces the transaction entirely. See `rules/scalardb-cross-service-transactions.md` and
 `rules/scalardb-saga-patterns.md`.
 
 Beyond the six combinations, three **SQL access paths** reach ScalarDB-managed data (3.20): the
@@ -292,7 +292,7 @@ These rules are automatically loaded and provide guidance whenever you work with
 | `scalardb-exception-handling` | Catch order, retry logic, UnknownTransactionStatusException |
 | `scalardb-crud-patterns` | Builder pattern, deprecated Put, key construction, result handling |
 | `scalardb-jdbc-patterns` | setAutoCommit, PreparedStatement, error code 301, JOIN/aggregate syntax |
-| `scalardb-2pc-patterns` | Choosing the cross-service mechanism (shared cluster / Microservice Transaction API / 2PC, removed in 3.20 / Saga), the branch protocol and its configuration, the legacy coordinator/participant protocol, request routing, group commit |
+| `scalardb-cross-service-transactions` | Choosing the cross-service mechanism (shared cluster / Microservice Transaction API / 2PC, removed in 3.20 / Saga), the branch protocol and its configuration, the legacy coordinator/participant protocol, request routing, group commit |
 | `scalardb-saga-patterns` | ScalarDB Saga 3.20 GA: SAGA vs TCC, idempotency, saga definitions, store requirements (Consensus Commit), server configuration, escalation handling |
 | `scalardb-native-jdbc-patterns` | ScalarDB Native JDBC: a legacy SQL application sharing tables with ScalarDB on one database — URL, properties, isolation agreement, `40001`, refused statements, setup and grants |
 | `scalardb-postgres-frontend-patterns` | PostgreSQL wire protocol (Cluster 3.20+) and the standalone frontend: deployment forms, what is not PostgreSQL (unenforced constraints, no locks, non-transactional DDL), transaction semantics |

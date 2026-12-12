@@ -52,7 +52,7 @@ cleanly rather than silently succeeding), a participant whose `prepare()` confli
 participant rolls back, no half-applied state), and a saga whose later step fails (earlier steps
 compensate, and the compensation is idempotent under redelivery). Specify each against the
 transaction design's own TX- entries, and note that a 2PC scenario needs **one manager per
-participant** or it does not exercise 2PC at all (@rules/scalardb-2pc-patterns.md).
+participant** or it does not exercise 2PC at all (@rules/scalardb-cross-service-transactions.md).
 
 Record the **selected stack** per @rules/api-contract-fidelity.md §7 — the Spring default
 (`swagger-request-validator` driven from `@WebMvcTest`/`@SpringBootTest` slices) plus any opt-ins

@@ -935,10 +935,13 @@ for base in ("skills", "rules"):
                 if REMOVED_2PC.search(line) and not (banner or BOUND.search(heading) or BOUND.search(near)):
                     unbounded.append("%s:%d" % (os.path.relpath(path, ROOT), number))
 check("no two-phase commit snippet is shown without the ScalarDB line it belongs to", not unbounded, unbounded[:12])
-rule_2pc = read("rules/scalardb-2pc-patterns.md")
-check("the cross-service rule says the 2PC interface is removed in 3.20, SQL statements included",
-      "removed in 3.20.0 from every surface" in rule_2pc and "**removed in 3.20**" in rule_2pc
-      and "`PREPARE` / `VALIDATE`" in rule_2pc)
+rule_2pc = read("rules/scalardb-cross-service-transactions.md")
+rule_2pc_legacy = read("rules/scalardb-2pc-legacy.md")
+check("the cross-service rule says the 2PC interface is removed in 3.20, and the legacy rule opens by "
+      "saying so, SQL statements included",
+      "removed in 3.20.0 from every surface" in rule_2pc and "@rules/scalardb-2pc-legacy.md" in rule_2pc
+      and "**removed in 3.20**" in "\n".join(rule_2pc_legacy.splitlines()[:16])
+      and "`PREPARE` / `VALIDATE`" in rule_2pc and "`PREPARE` / `VALIDATE`" in rule_2pc_legacy)
 
 print("Cross-service guidance separates documentation from toolkit policy")
 claimed = []
