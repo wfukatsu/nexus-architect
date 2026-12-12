@@ -1098,5 +1098,12 @@ unpointed = [path for path, key in (
 ) if key not in read(path)]
 check("every skill that stamps a shared phase name names its namespaced key", not unpointed, unpointed)
 
+# The gate hook holds a hand-off to its own item's verdict (#355); that only works while the gate
+# is told to write the per-item file the hook reads, under the same name.
+check("the gate rule and verify-implementation name the per-item verdict file the hook reads",
+      "quality-gate-<id>.json" in read("rules/ai-code-quality-gate.md")
+      and "quality-gate-<item>.json" in read("skills/verify-implementation/SKILL.md")
+      and '"quality-gate-%s.json"' in read("hooks/block-on-gate-fail.sh"))
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

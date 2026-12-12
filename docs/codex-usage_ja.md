@@ -80,7 +80,7 @@ Migration スキルが `${CLAUDE_PLUGIN_ROOT}/subagents/<db>/` または `${CLAU
 
 ## 検証
 
-Claude Code では hooks が自動で実行されます（検証スクリプトは `PostToolUse` hook、ゲートの hook は Bash に対する `PreToolUse` hook）。Codex では必要に応じて手動実行してください（Backlog Delivery で push、PR/MR の作成、マージを行う前には `hooks/block-on-gate-fail.sh <project>` も実行します。終了コードが 0 以外なら品質ゲートの判定が FAIL で、引き渡しはそこで止まります）。
+Claude Code では hooks が自動で実行されます（検証スクリプトは `PostToolUse` hook、ゲートの hook は Bash に対する `PreToolUse` hook）。Codex では必要に応じて手動実行してください（Backlog Delivery で push、PR/MR の作成、マージを行う前には `hooks/block-on-gate-fail.sh <project>` も実行します。終了コードが 0 以外なら品質ゲートの判定が FAIL で、引き渡しはそこで止まります。複数の Issue を並行して進めているときは、その Issue のチェックアウトの中で実行してください。そこから、その Issue の判定を探します）。
 
 ```bash
 hooks/validate-frontmatter.sh reports/before/example/technology-stack.md

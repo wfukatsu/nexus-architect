@@ -82,7 +82,8 @@ When a migration skill refers to subagent prompt templates under `${CLAUDE_PLUGI
 
 Claude Code runs the hooks automatically: the validators as `PostToolUse` hooks, the gate hook as a `PreToolUse` hook on Bash. Codex should run them manually when relevant
 (and `hooks/block-on-gate-fail.sh <project>` before a push, a PR/MR creation or a merge in Backlog Delivery —
-non-zero means the quality gate verdict is FAIL and the hand-off stops):
+non-zero means the quality gate verdict is FAIL and the hand-off stops; run it from the Issue's own checkout, which is how
+it finds that Issue's verdict when several are delivered at once):
 
 ```bash
 hooks/validate-frontmatter.sh reports/before/example/technology-stack.md

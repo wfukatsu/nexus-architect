@@ -230,7 +230,12 @@ report, not a reason to substitute a command that happens to work — the same d
 ## Gate result artifact
 
 Written to `reports/09_verification/quality-gate.json`, and summarized in
-`reports/09_verification/quality-gate.md`:
+`reports/09_verification/quality-gate.md`. A run for a backlog item (`--item=<id>`) writes the same
+JSON a second time as `reports/09_verification/quality-gate-<id>.json`, with every character of the
+id outside `A-Z a-z 0-9 . _ -` replaced by `-` (`I1/2` → `quality-gate-I1-2.json`). `reports/` stays
+in the main checkout when Issues are delivered in their own worktrees, so the first file holds only
+the latest run of any item; the second is what keeps one item's verdict from standing in for
+another's (§Where the gate runs).
 
 ```json
 {
@@ -291,7 +296,12 @@ Twice, deliberately:
 Between the two, under Claude Code, `hooks/block-on-gate-fail.sh` refuses a `git push`, a PR/MR creation
 and a PR/MR merge while this file's verdict is FAIL, so the hand-off rule does not rest on a skill's wording.
 Other runtimes run `hooks/block-on-gate-fail.sh <project>` before each of those; non-zero means stop. The
-verdict is cleared by running the gate again, never by editing the file.
+verdict is cleared by running the gate again, never by editing the file. The hook finds the item a
+hand-off belongs to through `reports/backlog/claims.json` — the active claim whose worktree or branch
+is the checkout the command acts on — and holds it to that item's `quality-gate-<id>.json`; a FAIL in
+the shared file still blocks unless it names a different item and this item has a verdict of its own.
+With no claim, or no per-item verdict, the shared file decides. Run by hand, the script reads the
+claim from the directory it is run in, so run it from the Issue's checkout.
 
 The in-session run is the fast feedback loop; the CI run is the one that is actually enforced. A gate
 that exists only as a checklist a model is asked to follow is the weakness this file exists to

@@ -18,6 +18,12 @@
 #     against the working directory), or at or above the working directory itself (or above the
 #     main checkout, from a git worktree), holds work/pipeline-progress.json;
 #   - its reports/09_verification/quality-gate.json parses and says "verdict": "FAIL".
+# Issues delivered in their own worktrees share that one file, so each gate run overwrites the last
+# one's verdict. When reports/backlog/claims.json has an active claim whose worktree or branch is
+# the checkout a hand-off acts on, that item's own verdict, quality-gate-<item>.json beside the
+# shared file, decides: FAIL there blocks, and a FAIL in the shared file is then another item's
+# only when it names a different item and this item has a verdict of its own. With no claim or no
+# per-item verdict the shared file decides, as it always did.
 # A verdict file that is missing or unreadable blocks nothing: the gate has not said FAIL. A command
 # shlex cannot split (an unbalanced quote) falls back to a plain pattern match on its text.
 #
@@ -64,14 +70,68 @@ def find_project(start, exact):
     return project
 
 
-def refusal(project):
-    gate = os.path.join(project, "reports", "09_verification", "quality-gate.json")
+def read_card(path):
     try:
-        with open(gate, encoding="utf-8") as handle:
+        with open(path, encoding="utf-8") as handle:
             card = json.load(handle)
     except (OSError, ValueError):
         return None
-    if not isinstance(card, dict) or card.get("verdict") != "FAIL":
+    return card if isinstance(card, dict) else None
+
+
+def git_line(directory, *args):
+    try:
+        return subprocess.run(["git", "-C", directory] + list(args), capture_output=True, text=True,
+                              timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def claimed_items(project, directory):
+    """The backlog items whose active claim names the checkout `directory` is in."""
+    claims = read_card(os.path.join(project, "reports", "backlog", "claims.json")) or {}
+    rows = [c for c in claims.get("claims") or [] if isinstance(c, dict) and not c.get("released_at")
+            and isinstance(c.get("item"), str) and c["item"]]
+    if not rows or not os.path.isdir(directory):
+        return []
+    top = git_line(directory, "rev-parse", "--show-toplevel")
+    branch = git_line(directory, "rev-parse", "--abbrev-ref", "HEAD")
+    top = os.path.realpath(top) if top else None
+    found = []
+    for row in rows:
+        tree = row.get("worktree")
+        same_tree = bool(top and isinstance(tree, str) and tree
+                         and os.path.realpath(os.path.join(project, tree)) == top)
+        same_branch = bool(branch and branch != "HEAD" and row.get("branch") == branch)
+        if (same_tree or same_branch) and row["item"] not in found:
+            found.append(row["item"])
+    return found
+
+
+def refusal(project, directory=None):
+    folder = os.path.join(project, "reports", "09_verification")
+    gate = os.path.join(folder, "quality-gate.json")
+    card = read_card(gate)
+    failing = card is not None and card.get("verdict") == "FAIL"
+    own = []
+    items = []
+    for place in ([directory] if isinstance(directory, str) else directory or []):
+        items += [i for i in claimed_items(project, place) if i not in items]
+    for item in items:
+        path = os.path.join(folder, "quality-gate-%s.json" % re.sub(r"[^A-Za-z0-9._-]", "-", item))
+        mine = read_card(path)
+        if mine is not None:
+            own.append((item, path, mine))
+    for item, path, mine in own:
+        if mine.get("verdict") == "FAIL":
+            gate, card, failing = path, dict(mine, item=mine.get("item", item)), True
+            break
+    else:
+        # The shared file's FAIL is another item's only when it says so and this one has its own verdict.
+        named = card.get("item") if failing else None
+        if failing and own and isinstance(named, str) and named and named not in [o[0] for o in own]:
+            failing = False
+    if not failing:
         return None
     blocking = [str(b) for b in card.get("blocking") or [] if isinstance(b, (str, int))]
     lines = ["QUALITY GATE VERDICT IS FAIL — %s" % gate,
@@ -295,7 +355,7 @@ def handoffs_by_pattern(command, cwd):
 
 if mode == "exact":
     project = find_project(start, True)
-    message = refusal(project) if project else None
+    message = refusal(project, os.getcwd()) if project else None
     if message:
         print(message)
         sys.exit(3)
@@ -308,14 +368,16 @@ except ValueError:
     targets = handoffs_by_pattern(command, start)
 if not targets:
     sys.exit(0)
-messages, seen = [], set()
-for directory in [start] + [t for t in targets if t]:
+messages, projects = [], {}
+for directory in [t for t in targets if t] + [start]:
     project = find_project(directory, False)
-    if project and project not in seen:
-        seen.add(project)
-        message = refusal(project)
-        if message:
-            messages.append(message)
+    if project:
+        projects.setdefault(project, []).append(directory)
+for project, directories in projects.items():
+    # The checkouts the hand-offs act on say whose verdict applies; the working directory is last.
+    message = refusal(project, directories)
+    if message:
+        messages.append(message)
 if messages:
     print("\n".join(messages))
     sys.exit(3)

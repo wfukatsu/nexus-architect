@@ -724,6 +724,84 @@ with tempfile.TemporaryDirectory() as tmp:
         check("a push from a git worktree of the project is held to the project's verdict",
               os.path.isdir(tree) and bash("git push", cwd=tree).returncode == 2)
 
+# Issues delivered in their own worktrees share reports/ in the main checkout, so one verdict file
+# held only the last gate run: a failing item was pushed once another item's gate passed (#355).
+print("the gate verdict of the item a hand-off belongs to")
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = os.path.realpath(tmp)
+    env = dict(os.environ, TMPDIR=os.path.join(tmp, "t"))
+    os.makedirs(env["TMPDIR"])
+    repo, one, two = (os.path.join(tmp, n) for n in ("repo", "wt-one", "wt-two"))
+    quiet = dict(capture_output=True, text=True)
+    subprocess.run(["git", "init", "-q", repo], **quiet)
+    subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-q",
+                    "--allow-empty", "-m", "init"], **quiet)
+    subprocess.run(["git", "-C", repo, "worktree", "add", "-q", one, "-b", "feature/1-a"], **quiet)
+    subprocess.run(["git", "-C", repo, "worktree", "add", "-q", two, "-b", "feature/2-b"], **quiet)
+    gates = os.path.join(repo, "reports", "09_verification")
+    for d in (os.path.join(repo, "work"), gates, os.path.join(repo, "reports", "backlog")):
+        os.makedirs(d)
+    with open(os.path.join(repo, "work", "pipeline-progress.json"), "w") as fh:
+        json.dump({"phases": {}}, fh)
+
+    def claims(rows):
+        with open(os.path.join(repo, "reports", "backlog", "claims.json"), "w") as fh:
+            json.dump({"schema_version": 1, "claims": rows}, fh)
+
+    def gate_run(item, value, per_item=True):
+        """What `verify-implementation --gate --item=<item>` leaves behind."""
+        for name in ["quality-gate.json"] + (["quality-gate-%s.json" % item.replace("/", "-")] if per_item else []):
+            with open(os.path.join(gates, name), "w") as fh:
+                json.dump({"schema_version": 1, "verdict": value, "item": item}, fh)
+
+    def clear():
+        for name in os.listdir(gates):
+            os.remove(os.path.join(gates, name))
+
+    serial = [0]
+
+    def push(cwd, command="git push"):
+        serial[0] += 1
+        event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": cwd,
+                 "tool_use_id": "toolu_I%d" % serial[0], "tool_input": {"command": command}}
+        return subprocess.run(["bash", os.path.join(HERE, "block-on-gate-fail.sh")], env=env,
+                              input=json.dumps(event), capture_output=True, text=True)
+
+    # One claim found by its worktree, the other by its branch — the two things a claim records.
+    claims([{"item": "I1.1", "worktree": one, "branch": None, "released_at": None},
+            {"item": "I1/2", "worktree": None, "branch": "feature/2-b", "released_at": None}])
+    gate_run("I1.1", "FAIL"); gate_run("I1/2", "PASS")
+    result = push(one)
+    check("an item that failed its gate is refused after another item's gate passed",
+          result.returncode == 2 and "I1.1" in result.stderr and "quality-gate-I1.1.json" in result.stderr,
+          (result.returncode, result.stderr[:200]))
+    check("and the item that passed is not held to it", push(two).returncode == 0)
+    check("the checkout a hand-off acts on decides, not the directory it was typed in",
+          push(repo, "git -C ../wt-one push").returncode == 2 and push(repo, "cd ../wt-two && git push").returncode == 0)
+    clear(); gate_run("I1.1", "PASS"); gate_run("I1/2", "FAIL")
+    check("an item that passed is not refused for another item's FAIL", push(one).returncode == 0, push(one).stderr[:200])
+    result = push(two)
+    check("the failing item is, by its claim's branch and a file name safe for its id",
+          result.returncode == 2 and "quality-gate-I1-2.json" in result.stderr, (result.returncode, result.stderr[:200]))
+    check("a checkout no claim names is held to the shared file", push(repo).returncode == 2)
+    # The shared FAIL is set aside only when it names another item and this one has its own verdict.
+    clear(); gate_run("I1/2", "FAIL", per_item=False)
+    check("with no verdict of its own, an item is held to the shared FAIL", push(one).returncode == 2)
+    clear(); gate_run("I1.1", "PASS")
+    with open(os.path.join(gates, "quality-gate.json"), "w") as fh:
+        json.dump({"verdict": "FAIL"}, fh)
+    check("a shared FAIL that names no item blocks every item", push(one).returncode == 2)
+    clear(); gate_run("I1.1", "PASS"); gate_run("I1.1", "FAIL", per_item=False)
+    check("a shared FAIL that names this item blocks it, whatever its own file says", push(one).returncode == 2)
+    clear(); gate_run("I1.1", "PASS"); gate_run("I1/2", "FAIL")
+    claims([{"item": "I1.1", "worktree": one, "branch": "feature/1-a", "released_at": "2026-01-01T00:00:00Z"}])
+    check("a released claim names nothing: the shared file decides", push(one).returncode == 2)
+    with open(os.path.join(repo, "reports", "backlog", "claims.json"), "w") as fh:
+        fh.write("torn")
+    check("an unreadable claims file falls back to the shared file", push(one).returncode == 2)
+    clear()
+    check("and with no verdict at all nothing is blocked", push(one).returncode == 0)
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)
