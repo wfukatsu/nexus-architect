@@ -63,7 +63,9 @@ chose during the product run.
      @rules/eli5-summary.md), `claude_ship` to `true` (whether the delivery skills use Claude Ship
      on the project's GitHub pull requests — @rules/claude-ship.md; `/architect:setup-ship --off`
      turns it off). `scalardb_enabled` is deliberately not filled here: it is decided after the
-     requirements step and written by the orchestrator (`/architect:pipeline` § ScalarDB Option).
+     requirements step and written by the orchestrator (`/architect:pipeline` § ScalarDB Option), or by
+     `/architect:define-requirements` when the skills are run one by one; until then the dashboard
+     shows the decision as undecided.
    - **Colliding phase names.** Four names are defined by *both* manifests — `map-domains`,
      `design-api`, `create-domain-story`, `report` — and the registry keys phases by bare
      name, so an existing entry under one of them may describe the **product** phase rather

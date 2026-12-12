@@ -115,8 +115,9 @@ elicits — everything else is confirm-or-correct.
 
 Record the decision as `options.scalardb_enabled` (`true` for the ScalarDB skills, `false` for the
 design-data-layer path) in `work/pipeline-progress.json` as soon as it is made, before the first
-conditional phase starts. An absent value is read as `true`, so an unrecorded `false` would run
-`design-scalardb` on a relational project (the same rule as `/architect:pipeline` § ScalarDB Option).
+conditional phase starts. An absent value is not a decision: the dashboard shows both data-layer
+branches as waiting for one, and neither `design-scalardb` nor `design-data-layer` is offered until
+it is recorded (the same rule as `/architect:pipeline` § ScalarDB Option).
 
 ## UI Analysis Option
 

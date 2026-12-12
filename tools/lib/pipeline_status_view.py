@@ -341,6 +341,8 @@ class PipelineView(S.BaseView):
             lines.append((T[{"outputs-missing": "drift_missing",
                              "shared-name": "drift_shared"}.get(
                                  phase["drift"], "drift_present")], "warn"))
+        if phase.get("undecided"):
+            lines.append((T["undecided_condition"], "warn"))
         if phase["excluded"]:
             options = self.state["options"] or {}
             if phase["excluded"] == "option":

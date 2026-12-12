@@ -40,7 +40,7 @@
 
 | Option | Values | Meaning |
 |--------|--------|---------|
-| `scalardb_enabled` | `true` \| `false` | Whether the ScalarDB-specific phases run. Written by the orchestrator before the first conditional phase starts (`/architect:pipeline` § ScalarDB Option, `/architect:start` § ScalarDB Usage Decision); the dashboard reads an absent value as `true` |
+| `scalardb_enabled` | `true` \| `false` | Whether the ScalarDB-specific phases run. Written by the orchestrator before the first conditional phase starts (`/architect:pipeline` § ScalarDB Option, `/architect:start` § ScalarDB Usage Decision), and outside an orchestrator by `/architect:define-requirements` with its applicability decision and by `/architect:design-scalardb` / `/architect:design-data-layer` run on their own. An absent value is undecided, not `true`: the dashboard takes the applicability report's `scalardb_enabled` frontmatter, then the outputs of whichever single branch has written any, and otherwise shows both branches waiting |
 | `workflow_type` | `legacy` \| `greenfield` | Which entry path the project took |
 | `output_language` | `en` \| `ja` | Language of generated report content |
 | `confirm_versions` | `true` \| `false` | Project default for confirming resolved dependency versions with the user before pinning them (see @rules/dependency-versions.md). Absent → interactive runs ask, `--auto` runs adopt. Overridden per run by `--confirm-versions` / `--no-confirm-versions`. |

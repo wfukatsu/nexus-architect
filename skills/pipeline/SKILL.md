@@ -276,9 +276,10 @@ the questions are in `work/context.md` § Open Questions as `unasked` when it en
 
 ## ScalarDB Option
 
-`options.scalardb_enabled` is always written by this run. The dashboard reads an absent value as
-`true`, so a relational project run with `--no-scalardb` and no record would show `design-scalardb`
-as runnable. The first matching rule decides:
+`options.scalardb_enabled` is always written by this run: an absent value is not a decision. The
+dashboard shows a project with none as undecided — `design-scalardb` and `design-data-layer` both
+waiting — unless the applicability report's frontmatter or one branch's outputs settle it
+(`tools/lib/pipeline_status_data.py`, `scalardb_decision`). The first matching rule decides:
 
 1. `--no-scalardb` given: `false`, recorded at step 1.
 2. `reports/00_requirements/scalardb-applicability.md` exists: `true` if any business process reaches

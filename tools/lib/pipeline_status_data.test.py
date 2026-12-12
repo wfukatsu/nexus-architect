@@ -1057,6 +1057,11 @@ def check_profiles(root):
           not {"redesign", "review-synthesizer", "report"} & set(profiles["analysis"]["phases"])
           and "integrate-evaluations" in profiles["analysis"]["phases"])
 
+    # These projects record no ScalarDB decision, which is its own warning since #303; the checks
+    # below are about what a profile or a depth warns of.
+    def about_profile(state):
+        return [w for w in state["warnings"] if not w.startswith("the ScalarDB decision")]
+
     def project(options, name):
         d = os.path.join(root, "profile-" + name)
         write(os.path.join(d, "work", "pipeline-progress.json"),
@@ -1082,7 +1087,7 @@ def check_profiles(root):
     check("the private exclusion map is not reported as an option",
           "_profile_excluded" not in st["options"] and st["options"] == {"profile": "poc"},
           st["options"])
-    check("no warning for a defined profile", not st["warnings"], st["warnings"])
+    check("no warning for a defined profile", not about_profile(st), st["warnings"])
 
     st = project({"profile": "full", "depth": "minimal"}, "full-min")
     ph = st["phases"]
@@ -1115,7 +1120,7 @@ def check_profiles(root):
           P.resolve_profile("architect", {"profile": "mvp"}))
     st = project({"profile": "mvp"}, "handoff")
     check("a handoff registry excludes nothing and warns nothing for the architect",
-          not st["warnings"] and not any(p["excluded"] in ("profile", "depth") for p in st["phases"].values()),
+          not about_profile(st) and not any(p["excluded"] in ("profile", "depth") for p in st["phases"].values()),
           st["warnings"])
     check("the product manifest's bare-list profile resolves for the product run, from its own key "
           "or the legacy one, with no depth",
@@ -1135,7 +1140,7 @@ def check_profiles(root):
     st = project({"profile": "nope", "depth": 7}, "bad")
     check("an unknown profile and a non-string depth exclude nothing and are reported",
           not any(p["excluded"] in ("profile", "depth") for p in st["phases"].values())
-          and len(st["warnings"]) == 2, st["warnings"])
+          and len(about_profile(st)) == 2, st["warnings"])
     st = project({"depth": "comprehensive"}, "depth-only")
     check("a depth without a profile excludes nothing at comprehensive",
           not any(p["excluded"] for p in st["phases"].values()
@@ -1250,6 +1255,75 @@ def check_human_gate(root):
     check("a resume point naming no phase is dropped with a warning",
           st["resume_point"] is None and any("resume_point names no-such-phase" in w for w in st["warnings"]),
           st["warnings"])
+
+
+def scalardb_decision_checks(root):
+    """#303: an unrecorded `options.scalardb_enabled` is not read as true."""
+    print("the ScalarDB decision")
+    branches = ("design-scalardb", "design-data-layer", "review-scalardb", "review-data-integrity")
+
+    def project(name, options, files=()):
+        d = os.path.join(root, "sdb-" + name)
+        write(os.path.join(d, "work", "pipeline-progress.json"), json.dumps({
+            "options": options,
+            "phases": {n: {"status": "completed", "plugin": "architect"}
+                       for n in ("redesign", "design-microservices", "design-aggregate",
+                                 "design-state-machine", "create-domain-story")}}))
+        for rel, text in files:
+            write(os.path.join(d, rel), text)
+        return P.derive_all(d)
+
+    st = project("none", {})
+    ph = st["phases"]
+    check("with nothing recorded, neither branch is excluded and neither is runnable",
+          all(ph[n]["undecided"] and not ph[n]["excluded"] and not ph[n]["runnable"]
+              and ph[n]["status"] == "pending" for n in branches),
+          {n: (ph[n]["status"], ph[n]["excluded"], ph[n]["runnable"]) for n in branches})
+    check("... the dashboard says the decision is missing",
+          any(w.startswith("the ScalarDB decision is not recorded") for w in st["warnings"]), st["warnings"])
+    check("... and the default action of either branch is to decide",
+          P.default_action(st, ph["design-scalardb"]) == ("decide ScalarDB usage", "/architect:define-requirements")
+          and P.default_action(st, ph["design-data-layer"])[0] == "decide ScalarDB usage",
+          P.default_action(st, ph["design-data-layer"]))
+    check("... a phase with no such condition is unaffected",
+          not ph["design-api"]["undecided"] and not ph["redesign"]["undecided"])
+    check("the undecided state is not reported back as an option",
+          "_undecided_conditions" not in st["options"] and "scalardb_enabled" not in st["options"], st["options"])
+
+    report = "reports/00_requirements/scalardb-applicability.md"
+    front = "---\ntitle: \"Applicability\"\nschema_version: 1\nscalardb_enabled: %s\n---\n\n# Applicability\n"
+    st = project("report-false", {}, [(report, front % "false")])
+    ph = st["phases"]
+    check("an applicability report that says false selects the relational branch",
+          ph["design-scalardb"]["excluded"] == "condition" and not ph["design-data-layer"]["excluded"]
+          and ph["design-data-layer"]["runnable"] and not ph["design-data-layer"]["undecided"],
+          (ph["design-scalardb"]["excluded"], ph["design-data-layer"]["runnable"]))
+    check("... and the dashboard says where the value came from",
+          any("taken from " + report in w for w in st["warnings"]), st["warnings"])
+    st = project("report-true", {}, [(report, front % "true")])
+    check("an applicability report that says true selects the ScalarDB branch",
+          st["phases"]["design-scalardb"]["runnable"]
+          and st["phases"]["design-data-layer"]["excluded"] == "condition")
+    st = project("report-silent", {}, [(report, "---\ntitle: \"Applicability\"\n---\n\nScalarDB: yes\n")])
+    check("a report without the frontmatter key decides nothing",
+          st["phases"]["design-scalardb"]["undecided"] and st["phases"]["design-data-layer"]["undecided"])
+    st = project("option-wins", {"scalardb_enabled": True}, [(report, front % "false")])
+    check("a recorded option wins over the report, with no warning",
+          st["phases"]["design-scalardb"]["runnable"]
+          and st["phases"]["design-data-layer"]["excluded"] == "condition" and not st["warnings"], st["warnings"])
+    st = project("not-bool", {"scalardb_enabled": "false"})
+    check("a value that is not a boolean is not a decision",
+          st["phases"]["design-scalardb"]["undecided"])
+
+    st = project("outputs", {}, [("reports/03_design/data-layer-design.md", "---\ntitle: x\n---\n")])
+    ph = st["phases"]
+    check("outputs written by one branch only decide it, and say so",
+          ph["design-scalardb"]["excluded"] == "condition" and not ph["design-data-layer"]["undecided"]
+          and any("design-data-layer wrote its outputs" in w for w in st["warnings"]), st["warnings"])
+    st = project("both", {}, [("reports/03_design/data-layer-design.md", "x"),
+                              ("reports/03_design/scalardb-schema.md", "x")])
+    check("outputs from both branches decide nothing",
+          st["phases"]["design-scalardb"]["undecided"] and st["phases"]["design-data-layer"]["undecided"])
 
 
 def run(root, plugin=None):
@@ -1546,6 +1620,7 @@ def main():
         check_hostile_inputs(root)
         check_profiles(root)
         check_human_gate(root)
+        scalardb_decision_checks(root)
     if cleanup:
         shutil.rmtree(cleanup, ignore_errors=True)
     print("%d failure(s)" % FAILURES)
