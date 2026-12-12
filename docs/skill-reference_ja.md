@@ -197,7 +197,9 @@
 | `/architect:migrate-mysql` | sonnet | MySQL | フルパイプライン：スキーマ抽出、分析、SP/トリガー変換 |
 | `/architect:migrate-postgresql` | sonnet | PostgreSQL | フルパイプライン：スキーマ抽出、分析、PL/pgSQL変換 |
 
-詳細な使い方は [データベース移行ガイド](database-migration.md) を参照してください。
+詳細な使い方は [データベース移行ガイド](database-migration.md) を参照してください。データベースではなく
+システム全体の移行（`/architect:migrate-system` とウェーブスキル）は
+[システム移行ガイド](system-migration_ja.md) を参照してください。
 
 ## マルチクラウド インフラ
 

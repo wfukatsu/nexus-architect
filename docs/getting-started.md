@@ -444,6 +444,33 @@ Prerequisites: Python 3.9+, database client tools, `pip install python-dotenv my
 
 See [Database Migration Guide](database-migration.md) for details.
 
+## 10. Evidence-Driven System Migration
+
+For a legacy system with few or no tests that is being rearchitected, rather than a database being
+moved:
+
+```bash
+# Offline stage: discover behaviors, capture the baseline, define contracts, generate adapters,
+# verify equivalence, assess readiness — stopping at each human gate
+/architect:migrate-system --legacy=./legacy --target=./target --scope="order handling"
+
+# Wave stage, one skill at a time
+/architect:design-migration-bridge
+/architect:design-data-migration
+/architect:design-cutover
+/architect:verify-coexistence
+/architect:design-replay-shadow
+
+# Where the migration stands, and whether the legacy system may be switched off
+/architect:plan-decommission --status-only
+/architect:plan-decommission
+```
+
+Every verdict is computed by a tool from recorded evidence, and nothing here acts on production.
+To watch it work without a model or a network: `python3 samples/migration-shop/evaluate.py`.
+
+See [System Migration Guide](system-migration.md) for details.
+
 ## MCP Servers (Recommended)
 
 - **Serena**: Ideal for AST-level code analysis and symbol search

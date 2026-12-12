@@ -198,7 +198,9 @@ See [ScalarDB Development Guide](scalardb-development.md) for detailed usage.
 | `/architect:migrate-mysql` | sonnet | MySQL | Full pipeline: schema extraction, analysis, SP/trigger conversion |
 | `/architect:migrate-postgresql` | sonnet | PostgreSQL | Full pipeline: schema extraction, analysis, PL/pgSQL conversion |
 
-See [Database Migration Guide](database-migration.md) for detailed usage.
+See [Database Migration Guide](database-migration.md) for detailed usage. Migrating a whole system
+rather than a database — `/architect:migrate-system` and the wave skills — is the
+[System Migration Guide](system-migration.md).
 
 ## Multi-Cloud Infrastructure
 
