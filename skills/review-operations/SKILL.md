@@ -7,6 +7,9 @@ model: sonnet
 
 # Operational Readiness Review
 
+Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
+plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
+
 ## Review Dimensions
 
 ### 1. Monitoring and Observability (weight: 0.30)
@@ -66,7 +69,10 @@ In a **single message**, issue all four Agent() calls simultaneously so they run
 
 Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
 tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
-not registered, repeat it with `general-purpose` and the same prompt.
+not registered, repeat it with `general-purpose` and the same prompt. Where it is refused because no
+more sub-agents can run, follow @skills/common/sub-agent-patterns.md § When a sub-agent cannot be
+started: issue it again after the others return, and list a dimension this skill had to score
+itself under `self_scored_dimensions`.
 
 **Task A — Monitoring and Observability (OPS-1xx)**
 ```
@@ -254,6 +260,7 @@ Write `reports/review/individual/review-operations.json`:
   "reviewer": "review-operations",
   "timestamp": "<ISO-8601 now>",
   "dimensions": [<Task A result>, <Task B result>, <Task C result>, <Task D result>],
+  "self_scored_dimensions": [],
   "weighted_score": <computed, or null when no dimension was designed>,
   "missing_inputs": [<one entry per dimension not designed, Step 1b; [] when all were>],
   "summary": "<2-3 sentences synthesizing operational readiness gaps and overall verdict>"

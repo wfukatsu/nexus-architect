@@ -133,6 +133,42 @@ def main():
         check("the tool writes nothing", sorted(os.listdir(os.path.join(project, "reports", "review"))) == before
               and not os.path.exists(os.path.join(project, "work")))
         check("an unknown argument is a usage error", run("format=yaml").returncode == 2)
+
+        # Independence (#385): what a review scored itself is in the synthesis, and only that.
+        def write(name, value):
+            with open(os.path.join(project, name), "w") as f:
+                json.dump(value, f)
+
+        risk = {"perspective": "risk", "dimensions": [{"findings": [{"id": "RSK-201"}, {"id": "RSK-202"}]}]}
+        write("reports/review/individual/review-risk.json", dict(risk, self_scored_dimensions=["Failure Mode Analysis"]))
+        r = run()
+        check("a self-scored dimension the synthesis does not list is a problem",
+              r.returncode == 1 and "self_scored.risk" in r.stdout, r.stdout)
+        write("reports/review/review-synthesis.json", dict(GOOD, self_scored={"risk": ["Failure Mode Analysis"]}))
+        check("listed as the review recorded it, it passes", run().returncode == 0, run().stdout)
+        write("reports/review/individual/review-risk.json", dict(risk, self_scored_dimensions=[]))
+        r = run()
+        check("a dimension the synthesis calls self-scored that no review records is a problem",
+              r.returncode == 1 and "self_scored.risk" in r.stdout, r.stdout)
+        write("reports/review/review-synthesis.json", GOOD)
+        check("no key and no record agree", run().returncode == 0, run().stdout)
+
+        # A re-review (#384): with a kept round, each finding is carried over or new.
+        os.makedirs(os.path.join(project, "work", "revision-rounds"))
+        write("work/revision-rounds/round-1-synthesis.json", {"findings": [{"id": "SYN-007"}]})
+        r = run()
+        check("after a kept round a finding without carried_from is a problem",
+              r.returncode == 1 and "no carried_from" in r.stdout, r.stdout)
+        marked = copy.deepcopy(GOOD)
+        for index, finding in enumerate(marked["findings"]):
+            finding["carried_from"] = "SYN-007" if index == 0 else None
+        write("reports/review/review-synthesis.json", marked)
+        check("carried over from a kept id, or new, passes", run().returncode == 0, run().stdout)
+        marked["findings"][0]["carried_from"] = "SYN-999"
+        write("reports/review/review-synthesis.json", marked)
+        r = run()
+        check("an id the kept round lacks is a problem",
+              r.returncode == 1 and "SYN-999" in r.stdout, r.stdout)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print("%d failure(s)" % FAILURES)

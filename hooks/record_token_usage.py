@@ -136,13 +136,20 @@ def effective_prices(fam):
     return inp, out
 
 
+def cache_read_price(fam, inp, mult):
+    """Per-1M price of a cache read: the family's own `cache_read` where it has one (the
+    newer models price reads below 0.1x input), otherwise input x the read multiplier."""
+    own = fam.get("cache_read")
+    return own if isinstance(own, (int, float)) else inp * mult.get("read", 0.1)
+
+
 def usage_cost(usage, fam, pricing):
     mult = pricing.get("cache_multipliers", {})
     inp, out = effective_prices(fam)
     cost = (
         usage.get("input_tokens", 0) * inp
         + usage.get("output_tokens", 0) * out
-        + usage.get("cache_read_input_tokens", 0) * inp * mult.get("read", 0.1)
+        + usage.get("cache_read_input_tokens", 0) * cache_read_price(fam, inp, mult)
         + usage.get("cache_creation_5m", 0) * inp * mult.get("write_5m", 1.25)
         + usage.get("cache_creation_1h", 0) * inp * mult.get("write_1h", 2.0)
     ) / 1_000_000.0

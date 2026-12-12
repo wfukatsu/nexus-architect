@@ -23,6 +23,16 @@ every question id present in `work/context.md` § Open Questions; an `external` 
 question whose Impact opens with `design-forking:` never listed in `delegated`
 (rules/open-questions.md §5).
 
+A round is judged before it is re-reviewed (#384), so a `closed` item also carries:
+
+  closure     {"verdict": "resolved", "where": "<document and section>"} — what a read-only
+              reader found when it checked the revised documents against the finding. An item
+              whose reader says `not resolved` is not `closed`.
+  retracted   optional: the wording the revision withdrew. While any of it is still found in a
+              text file under `reports/`, the item cannot be `closed`. `reports/review/` and
+              ADR records (`adr/` directories) are not searched: they quote the old design.
+  skills_run  optional, any class: the skills invoked for this item.
+
 `summary` also prints the counts per class and status. Exit 0 when nothing is wrong, 1 with one
 line per problem, 2 on a usage error or a missing plan or synthesis.
 """
@@ -37,6 +47,31 @@ import open_questions  # noqa: E402
 
 PLAN = os.path.join("work", "revision-plan.json")
 SYNTHESIS = os.path.join("reports", "review", "review-synthesis.json")
+TEXT = (".md", ".json", ".yaml", ".yml", ".graphql", ".graphqls", ".proto", ".sql")
+CLOSURES = ("resolved", "not resolved")
+
+
+def strings(value):
+    return isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value)
+
+
+def report_texts(project_dir):
+    """{relative path: text} of the design documents a retraction has to be gone from."""
+    texts = {}
+    root = os.path.join(os.path.abspath(project_dir), "reports")
+    for folder, dirs, files in os.walk(root):
+        rel = os.path.relpath(folder, root)
+        if rel == "review" or rel.startswith("review" + os.sep) or "adr" in rel.split(os.sep):
+            dirs[:] = []
+            continue
+        for name in files:
+            if name.endswith(TEXT):
+                try:
+                    with open(os.path.join(folder, name), "r", encoding="utf-8") as f:
+                        texts[os.path.join("reports", rel, name)] = f.read()
+                except (OSError, UnicodeDecodeError):
+                    continue
+    return texts
 CLASSES = ("edit", "run", "decision", "external")
 REQUIRED = {"edit": "documents", "run": "skill", "decision": "questions", "external": "reason"}
 STATUSES = ("planned", "closed", "waiting", "unresolved")
@@ -59,6 +94,7 @@ def problems(project_dir, plan, synthesis, questions):
         out.append("round: not a whole number from 1")
     expected = [f.get("id") for f in synthesis.get("findings", []) if isinstance(f, dict)]
     seen = {}
+    texts = None
     for index, item in enumerate(plan["items"]):
         if not isinstance(item, dict) or not isinstance(item.get("finding"), str):
             out.append("items[%d]: no finding id" % index)
@@ -96,7 +132,28 @@ def problems(project_dir, plan, synthesis, questions):
                 out.append("%s: delegated %s is not one of its questions" % (fid, qid))
             elif questions.get(qid, ("", False))[1]:
                 out.append("%s: %s is design-forking and cannot be answered by delegation" % (fid, qid))
+        for key in ("skills_run", "retracted"):
+            if key in item and not strings(item[key]):
+                out.append("%s: %s is not a list of non-empty strings" % (fid, key))
+        closure = item.get("closure")
+        if closure is not None and not (isinstance(closure, dict) and closure.get("verdict") in CLOSURES
+                                        and isinstance(closure.get("where"), str) and closure["where"].strip()):
+            out.append("%s: closure needs verdict (%s) and where" % (fid, " or ".join(CLOSURES)))
+            closure = None
         if status == "closed":
+            if closure is None:
+                out.append("%s: closed without a closure — the closure pass checks each closed "
+                           "item against its finding" % fid)
+            elif closure["verdict"] != "resolved":
+                out.append("%s: closed, but its closure says not resolved (%s)" % (fid, closure["where"]))
+            if strings(item.get("retracted")):
+                if texts is None:
+                    texts = report_texts(project_dir)
+                for wording in item["retracted"]:
+                    hits = sorted(path for path, text in texts.items() if wording in text)
+                    if hits:
+                        out.append("%s: closed while retracted wording %r is still in %s"
+                                   % (fid, wording[:60], ", ".join(hits[:3]) + (" …" if len(hits) > 3 else "")))
             if cls == "external":
                 out.append("%s: an external finding cannot be closed by a run" % fid)
             still = [q for q in asked if q in questions and questions[q][0] != "answered"]

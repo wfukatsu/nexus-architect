@@ -121,7 +121,10 @@ In a **single message**, issue all three Agent() calls simultaneously so they ru
 
 Each call names `architect:design-reviewer`, an agent the architect plugin ships with read-only
 tools: a dimension reviewer returns its findings and this skill writes the report. Where the Agent call fails because that type is
-not registered, repeat it with `general-purpose` and the same prompt.
+not registered, repeat it with `general-purpose` and the same prompt. Where it is refused because no
+more sub-agents can run, follow @skills/common/sub-agent-patterns.md § When a sub-agent cannot be
+started: issue it again after the others return, and list a dimension this skill had to score
+itself under `self_scored_dimensions`.
 
 **Task A — Authorization and Tenant Isolation (ASEC-1xx)**
 ```
@@ -330,6 +333,7 @@ the synthesizer only ever consumes the design-mode result.
   "scope": "<what was examined — source root and --scope, or the design file set>",
   "timestamp": "<ISO-8601 now>",
   "dimensions": [<Task A result>, <Task B result>, <Task C result>],
+  "self_scored_dimensions": [],
   "weighted_score": <computed>,
   "missing_inputs": ["<design file that was expected and absent>"],
   "summary": "<2-3 sentences: the exploitable findings first, then overall posture>"

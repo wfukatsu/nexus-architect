@@ -233,7 +233,9 @@ calls were refused ("Concurrent subagent limit reached … Do not retry"); four 
 some dimensions themselves instead of independently. Three phases and their sub-agents stay under
 the limit: issue the first three calls in one message, wait for all three, then issue the next
 three. The evaluation group is three phases and is unaffected. A phase that is refused a call
-anyway does that part itself and says so in its output — record it under `warnings`.
+anyway issues it again once its other calls return (@skills/common/sub-agent-patterns.md § When a
+sub-agent cannot be started); a part it still had to do itself is named in its output — record it
+under `warnings`.
 
 **When the run is short of budget, say what was left out.** A run started with a spending cap
 (the `claude` command's maximum-budget option) can come close to it before the last phases. Finishing with a cheaper method —

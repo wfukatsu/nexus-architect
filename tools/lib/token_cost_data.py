@@ -99,6 +99,13 @@ class Pricing:
                 pass
         return inp, out
 
+    def cache_read(self, fam, inp):
+        """Per-1M price of a cache read: the family's own `cache_read`, else input x multiplier."""
+        own = fam.get("cache_read")
+        if isinstance(own, (int, float)):
+            return own
+        return inp * self.data.get("cache_multipliers", {}).get("read", 0.1)
+
     def components(self, usage, model):
         """Per-component cost (USD) of one model's usage."""
         fam = self.family(model)
@@ -109,7 +116,7 @@ class Pricing:
             "input_tokens": usage.get("input_tokens", 0) * inp / 1e6,
             "output_tokens": usage.get("output_tokens", 0) * out / 1e6,
             "cache_read_input_tokens":
-                usage.get("cache_read_input_tokens", 0) * inp * mult.get("read", 0.1) / 1e6,
+                usage.get("cache_read_input_tokens", 0) * self.cache_read(fam, inp) / 1e6,
             "cache_write":
                 (usage.get("cache_creation_5m", 0) * mult.get("write_5m", 1.25)
                  + usage.get("cache_creation_1h", 0) * mult.get("write_1h", 2.0)) * inp / 1e6,

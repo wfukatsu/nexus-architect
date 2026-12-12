@@ -59,6 +59,24 @@ not registered — a runtime without plugin agents, or the plugin enabled under 
 call fails naming the type, and the skill repeats it with `general-purpose` and the same prompt,
 which is self-contained.
 
+## When a sub-agent cannot be started
+
+Claude Code runs a limited number of sub-agents at once and counts the ones a sub-agent spawns
+itself, so a skill that fans out inside a larger run can be refused a call ("Concurrent subagent
+limit reached"). The reader it asked for is what makes its judgement independent, so being refused
+is not a reason to do that part itself:
+
+1. Keep the calls that did start. When they have returned, issue the refused calls again, one
+   after another instead of together — each is still a sub-agent on the same `model` and prompt.
+2. Only a call refused again in that sequence is done by the skill itself. It then names what it
+   scored under `self_scored_dimensions` (the design reviews) or `self_scored_layers`
+   (`/architect:evaluate-ddd`) in the file it writes and says so in its reply; with every part
+   delegated the list is empty.
+
+An orchestrator keeps the load under the limit in the first place: phases that fan out go out a
+few at a time (`/architect:pipeline` § Phase Execution), and a skill that re-runs the review
+perspectives issues two of them, waits, then the next two.
+
 ## Pattern 1: Codebase Exploration
 
 Used for surveying the structure of large codebases.

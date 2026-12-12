@@ -103,7 +103,8 @@ puts them to the user to accept or reject; the automated one leaves them `propos
     "by_priority": {"P0": 0, "P1": 0, "P2": 0, "P3": 0},
     "by_severity": {"critical": 0, "major": 0, "minor": 0, "info": 0}
   },
-  "findings": [{"id": "SYN-001", "priority": "P1", "source_ids": [], "perspectives": []}],
+  "self_scored": {"risk": ["Failure Mode Analysis"]},
+  "findings": [{"id": "SYN-001", "priority": "P1", "source_ids": [], "perspectives": [], "carried_from": null}],
   "not_designed": [{"artifact": "reports/08_infrastructure/…", "skill": "design-…", "command": "/architect:design-…", "source_ids": []}],
   "conditional_items": []
 }
@@ -122,6 +123,16 @@ file with a script that reads them by name: a key that is absent or shaped diffe
   `active` how many are still open, and `resolved_by_revision` how many a document revision
   closed (Step 5); `reported` = `active` + `resolved_by_revision`. `by_priority` and `by_severity`
   count the deduplicated findings and carry every key, zero included.
+
+- `self_scored` copies each individual review's `self_scored_dimensions`, perspective to
+  dimension names, leaving out a perspective whose list is empty (`{}` when none is). The Markdown
+  synthesis names the same dimensions beside the scores table, as scored without an independent
+  reader — a reader of the verdict has to be able to see it.
+- `carried_from` is needed once `work/revision-rounds/` holds a `round-<n>-synthesis.json`, which
+  `/architect:revise-design` keeps before each re-review. Read the latest one: a finding that
+  restates one of its findings — same defect, same place, whatever the new wording — carries that
+  finding's id, any other `null`. The Markdown synthesis then counts carried-over and new findings
+  apart, and lists the earlier findings no new one carries as no longer raised.
 
 Further keys are welcome; these are the ones not to rename.
 
