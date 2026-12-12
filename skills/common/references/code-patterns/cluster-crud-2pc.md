@@ -7,7 +7,8 @@ Production multi-service transactions using ScalarDB Cluster with the CRUD API.
 > `rules/dependency-versions.md` — the ScalarDB line, Java, and the logging/CLI libraries all
 > move independently of this document.
 >
-> **This interface is deprecated as of ScalarDB 3.19** — the docs site states "The two-phase commit
+> **ScalarDB ≤ 3.19 only — this interface was deprecated in 3.19 and removed in 3.20.0**, Cluster client
+> classes and gRPC services included (3.20 release notes) — the docs site states "The two-phase commit
 > (2PC) interface is deprecated as of ScalarDB 3.19 and will be removed in a future release"; 3.20
 > also removed `join()` / `resume()` from the Cluster client managers, and the Core 3.20.0 library no
 > longer contains `TwoPhaseCommitTransactionManager` at all (verify the Cluster client SDK's own jar

@@ -92,18 +92,18 @@ scalar.db.username=root
 scalar.db.password=mysql
 ```
 
-### Core+CRUD (2PC)
+### Core+CRUD (2PC) (ScalarDB ≤ 3.19 only — removed in 3.20)
 
 Same as 1PC, but use `TwoPhaseCommitTransactionManager` instead of `DistributedTransactionManager`.
 
-### Cluster+CRUD (1PC/2PC)
+### Cluster+CRUD (1PC; 2PC on ScalarDB ≤ 3.19 only)
 
 ```properties
 scalar.db.transaction_manager=cluster
 scalar.db.contact_points=indirect:<CLUSTER_HOST>
 ```
 
-### Cluster+JDBC (1PC/2PC)
+### Cluster+JDBC (1PC; 2PC on ScalarDB ≤ 3.19 only)
 
 ```properties
 scalar.db.sql.connection_mode=cluster
@@ -122,7 +122,7 @@ DistributedTransactionManager manager = factory.getTransactionManager();
 DistributedTransaction tx = manager.begin();
 ```
 
-### Core+CRUD+2PC — Transaction Initialization (deprecated interface)
+### Core+CRUD+2PC — Transaction Initialization (ScalarDB ≤ 3.19 only — removed in 3.20)
 
 ```java
 TransactionFactory factory = TransactionFactory.create("database.properties");

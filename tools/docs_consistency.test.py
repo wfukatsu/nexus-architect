@@ -899,6 +899,35 @@ check("adapt-change states a text-match seed and an empty-seed stop",
 check("the closure walk visits each node once and the coherence check runs once",
       "Visit each node once" in adapt and "not re-run in a loop" in adapt)
 
+print("Removed two-phase commit code carries its version bound")
+# ScalarDB 3.20 removed the application-driven two-phase commit API from every surface (#319). A
+# snippet of it that a skill or a rule shows must say which line it belongs to, in the heading it
+# sits under or in the file's opening banner — otherwise it is emitted for 3.20 projects too.
+REMOVED_2PC = re.compile(r'execute\("(?:PREPARE|VALIDATE)"\)|getTwoPhaseCommitTransactionManager\(\)'
+                         r'|^\s*(?:PREPARE|VALIDATE)\s*;?\s*(?:--.*)?$|TWO_PHASE_COMMIT_TRANSACTION')
+BOUND = re.compile(r"3\.19|3\.20")
+unbounded = []
+for base in ("skills", "rules"):
+    for folder, _, names in os.walk(os.path.join(ROOT, base)):
+        for name in names:
+            if not name.endswith(".md"):
+                continue
+            path = os.path.join(folder, name)
+            lines = open(path, encoding="utf-8").read().splitlines()
+            banner = BOUND.search("\n".join(lines[:20])) and "2pc" in name.lower()
+            heading = ""
+            for number, line in enumerate(lines, 1):
+                if line.startswith("#"):
+                    heading = line
+                near = "\n".join(lines[max(0, number - 4):number + 3])   # the sentence around it
+                if REMOVED_2PC.search(line) and not (banner or BOUND.search(heading) or BOUND.search(near)):
+                    unbounded.append("%s:%d" % (os.path.relpath(path, ROOT), number))
+check("no two-phase commit snippet is shown without the ScalarDB line it belongs to", not unbounded, unbounded[:12])
+rule_2pc = read("rules/scalardb-2pc-patterns.md")
+check("the cross-service rule says the 2PC interface is removed in 3.20, SQL statements included",
+      "removed in 3.20.0 from every surface" in rule_2pc and "**removed in 3.20**" in rule_2pc
+      and "`PREPARE` / `VALIDATE`" in rule_2pc)
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

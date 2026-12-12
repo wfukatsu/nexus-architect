@@ -73,7 +73,7 @@ ScalarDB スキーマの設計をステップバイステップで案内する�
 | 6 | Cluster | JDBC | 2PC | 本番環境、複数サービス SQL |
 
 上表の 2PC は**アプリケーションが駆動する** 2 フェーズコミットインターフェイスを指し、ScalarDB 3.19
-で**非推奨**になりました。複数サービスのシステムはこれを使いません。共有クラスタパターン、または
+で**非推奨**になり、3.20 で**削除**されました。複数サービスのシステムはこれを使いません。共有クラスタパターン、または
 Microservice Transaction API と Transaction Coordinator ノードによる分離クラスタ（ScalarDB 3.19+、
 SQL は 3.20+）を使えば、サービス跨ぎのトランザクションも 1PC の組み合わせ（#3 / #5）で、同一のコードで
 記述できます。結果整合で足りる場合は、ScalarDB Saga（3.20 GA）がトランザクション自体を置き換えます。
@@ -168,7 +168,7 @@ JDBC/SQL 操作のクイックリファレンスとコード例です。
 - JOIN（INNER, LEFT, RIGHT — FULL は不可）
 - 集約関数（COUNT, SUM, AVG, MIN, MAX）
 - GROUP BY / HAVING
-- SQL 文による 2PC（PREPARE, VALIDATE, COMMIT）
+- SQL 文による 2PC（PREPARE, VALIDATE, COMMIT）— ScalarDB 3.19 以前のみ。3.20 で削除
 - エラーコード 301（UnknownTransactionStatusException）の処理
 
 **ドキュメント化された SQL の制限事項:**
@@ -267,12 +267,12 @@ ScalarDB ドキュメントを検索し、コード例付きの回答を提供�
 **対応パス:**
 - Core → Cluster（依存関係、設定、スキーマローダーの変更）
 - CRUD → JDBC/SQL（完全なコード書き換えガイド）
-- 1PC → 2PC（新しい例外タイプ、prepare/validate/commit）
+- 2PC → 1PC（3.19 で非推奨・3.20 で削除された 2PC から、共有クラスタまたは Microservice Transaction API へ）
 
 **使い方:**
 ```bash
 /scalardb:migrate
-# 説明例: 「Core+CRUD+1PC から Cluster+JDBC+2PC へ移行する必要があります」
+# 説明例: 「Core+CRUD+1PC から Cluster+JDBC+1PC へ移行する必要があります」
 ```
 
 ---

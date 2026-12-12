@@ -141,7 +141,7 @@ while (true) {
 }
 ```
 
-## Two-Phase Commit Exception Handling
+## Two-Phase Commit Exception Handling (ScalarDB ≤ 3.19 only — removed in 3.20)
 
 For 2PC, additional exceptions occur during `prepare()` and `validate()`:
 

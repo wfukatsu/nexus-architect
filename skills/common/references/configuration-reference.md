@@ -184,7 +184,7 @@ scalar.db.sql.cluster_mode.contact_points=indirect:<CLUSTER_HOST>
 | Property | Default |
 |----------|---------|
 | `scalar.db.sql.cluster_mode.contact_port` | `60053` |
-| `scalar.db.sql.default_transaction_mode` | `TRANSACTION` (`TWO_PHASE_COMMIT_TRANSACTION` deprecated as of 3.19; `GLOBAL_TRANSACTION` session mode added in 3.20) |
+| `scalar.db.sql.default_transaction_mode` | `TRANSACTION` (`TWO_PHASE_COMMIT_TRANSACTION` deprecated in 3.19 and removed in 3.20; `GLOBAL_TRANSACTION` session mode added in 3.20) |
 | `scalar.db.sql.default_namespace_name` | — |
 | `scalar.db.sql.cluster_mode.username` | — |
 | `scalar.db.sql.cluster_mode.password` | — |

@@ -130,7 +130,11 @@ confirm with the user unless the project opted out (`options.confirm_versions` /
 + java -jar scalardb-cluster-schema-loader-*-all.jar --config ...
 ```
 
-### Core CRUD 1PC → Core CRUD 2PC
+### Core CRUD 1PC → Core CRUD 2PC (ScalarDB ≤ 3.19 only — removed in 3.20)
+
+Propose this only for a project pinned to 3.19 or earlier that cannot use ScalarDB Cluster, as an ADR-recorded
+deviation. The target interface does not exist on 3.20; there the migration is to the Microservice Transaction
+API (`skills/common/references/code-patterns/cluster-crud-microservice-tx.md`).
 
 **Dependencies:** No changes.
 
