@@ -45,7 +45,9 @@ and the nit cap belong in this file — Code Review does not take them from an i
 - <ScalarDB: a transaction is committed or rolled back on every path; a retry re-reads>
 ```
 
-Source, one bullet per document that exists: `reports/03_design/api-specifications/`
+Source: `claude_ship.py <project_dir> review-md facts` for the identifiers — a bullet names the
+invariant ids, the `operationId`s and the registry path it is about, never "the invariants" in
+general. One bullet per document that exists: `reports/03_design/api-specifications/`
 (`rules/api-contract-fidelity.md`), the error type registry (`rules/api-error-standard.md`), the
 security design (`reports/08_infrastructure/security-design.md`), the
 aggregate designs, and — only when `options.scalardb_enabled` is true — the ScalarDB design

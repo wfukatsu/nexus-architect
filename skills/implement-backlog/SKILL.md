@@ -390,9 +390,18 @@ Skip only when the item ships no code (a docs-only or config-only item) — and 
    surface larger ones as findings on the item and, if needed, on the Epic — and queue the ones
    that warrant their own work item via `/architect:capture-followup --queue-only --parent=<parent_local_id>`, so a finding
    too big for this Issue becomes a follow-up Issue rather than prose.
-3. **Record cross-cutting decisions** — any new decision that affects other items is appended to
+3. **Review against `REVIEW.md` where no hosted review will** — when the repository root has a
+   `REVIEW.md` and `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> status
+   format=json` reports `hosted: false` (not
+   GitHub, Ship off, `--no-ship`), no Code Review will read it on the PR/MR. **Delegate to a
+   read-only sonnet sub-agent** (`subagent_type: "architect:design-reviewer"`, `model: "sonnet"`)
+   given `REVIEW.md` and the item's diff: it returns findings as Important / Nit under that
+   file's own definitions, the nit cap included. An Important finding goes back to the Step 5
+   implementer before Step 7, or is recorded on the item when it is not fixed; with `hosted:
+   true` skip this — the hosted review does it on the pull request.
+4. **Record cross-cutting decisions** — any new decision that affects other items is appended to
    `shared-context/decisions.md`, closing the consistency loop.
-4. **On-demand Epic roll-up** — `--review-epic[=<id>]` **delegates to an opus sub-agent** a
+5. **On-demand Epic roll-up** — `--review-epic[=<id>]` **delegates to an opus sub-agent** a
    consolidated review across all Issues under the Epic (coherence, gaps, duplicated work, contract
    drift), writing `reports/backlog/epic-review-<epic>.md`. The **automatic** trigger for this review lives in
    `/architect:merge-issue`: it invokes (or recommends) `--review-epic` when the last Issue of a

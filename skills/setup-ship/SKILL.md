@@ -126,7 +126,20 @@ reason.
 
 ### Step 2 — Draft `REVIEW.md`
 
-Fill @skills/setup-ship/reference/review-template.md. One "Always check" bullet per rule the
+Fill @skills/setup-ship/reference/review-template.md. Read what the design states first, rather
+than summarising the documents:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> review-md facts
+```
+
+It lists every invariant id per aggregate, every operation with its idempotency, transaction and
+authorization declarations, and the problem-type registry. The "Always check" bullets name those
+identifiers: one bullet per aggregate with its invariant ids and the document that defines them;
+one for the operations that are not idempotent or that span a transaction, by `operationId`; one
+for the registry, with its path and the number of types; one for any operation the tool reports
+without an authorization declaration. A kind the tool returns empty gets no bullet, and a `note`
+goes into the summary. One "Always check" bullet per rule the
 design states, each checkable on a diff and naming the path it applies to. Under ScalarDB add
 the transaction bullets from @rules/scalardb-exception-handling.md; without it, none. Keep the
 file well inside the limits the template lists; do not import a skill for exclusions or the nit

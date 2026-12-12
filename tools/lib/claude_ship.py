@@ -13,6 +13,7 @@ Command line (positional, key=value — no `--flags`, so a skill can quote the i
     python3 tools/lib/claude_ship.py <project_dir> pr <number> [repo=OWNER/REPO] [app=<slug>] [format=json]
     python3 tools/lib/claude_ship.py <project_dir> files [format=json]
     python3 tools/lib/claude_ship.py <project_dir> review-md [record] [root=<repository_root>] [format=json]
+    python3 tools/lib/claude_ship.py <project_dir> review-md facts [format=json]
 
 `status` resolves the setting and the two halves:
 
@@ -52,6 +53,12 @@ of `REVIEW.md` and of every source in `work/review-md-sources.json`; `review-md`
   current     no source has changed since the record
   stale       sources changed, appeared or disappeared — listed under `changed`
   hand_edited (beside the state) `REVIEW.md` itself differs from what was recorded
+
+`review-md facts` reads out of the design what the "Always check" section is written from, so
+the bullets name real identifiers instead of a model's summary: every invariant id of every
+aggregate design, every operation of the OpenAPI files with its idempotency and transaction
+declarations, and the slugs of the problem-type registry. A kind with no document is an empty
+list; OpenAPI needs PyYAML and says so under `notes` when it is missing.
 
 The sources are the documents `setup-ship` derives the file from: the API specifications, the
 aggregate designs, the security design, and the repository's workflow files.
@@ -551,6 +558,71 @@ def review_md_record(project, root=None):
     return review_md_state(project, root)
 
 
+def review_facts(project):
+    """What the design states that a reviewer can check on a diff. Read-only."""
+    import glob
+    notes, invariants, operations = [], [], []
+    for path in sorted(glob.glob(os.path.join(project, "reports", "03_design", "aggregates", "aggregate-*.md"))):
+        seen = set()
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                m = re.match(r"\|\s*(INV-[A-Za-z0-9-]+)\s*\|\s*([^|]+?)\s*\|", line)
+                # The first table that lists an id is the invariant table; later ones are examples.
+                if m and m.group(1) not in seen and m.group(2).lower() not in ("positive", "negative"):
+                    seen.add(m.group(1))
+                    invariants.append({"aggregate": os.path.basename(path)[len("aggregate-"):-3],
+                                       "id": m.group(1), "text": m.group(2)})
+    specs = sorted(glob.glob(os.path.join(project, "reports", "03_design", "api-specifications", "openapi", "*.yaml")))
+    if specs:
+        try:
+            import yaml
+        except ImportError:
+            yaml = None
+            notes.append("PyYAML is not installed: the OpenAPI operations were not read")
+        for path in specs if yaml else []:
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    doc = yaml.safe_load(fh) or {}
+            except (OSError, yaml.YAMLError) as exc:
+                notes.append("%s could not be read: %s" % (os.path.basename(path), str(exc).splitlines()[0]))
+                continue
+            if not isinstance(doc, dict) or not isinstance(doc.get("paths") or {}, dict):
+                notes.append("%s is not an OpenAPI document" % os.path.basename(path))
+                continue
+            for route, item in sorted((doc.get("paths") or {}).items()):
+                for method, op in sorted(item.items()) if isinstance(item, dict) else []:
+                    if method in ("get", "put", "post", "delete", "patch") and isinstance(op, dict):
+                        operations.append({
+                            "spec": os.path.basename(path), "method": method.upper(), "path": route,
+                            "operation_id": op.get("operationId"),
+                            "idempotency": op.get("x-idempotency"), "transaction": op.get("x-transaction"),
+                            "authorization": "x-authorization" in op or "security" in op,
+                            "statuses": sorted(str(c) for c in (op.get("responses") or {}))})
+    types = {}
+    registry = os.path.join(project, "reports", "03_design", "api-specifications", "problem-types.md")
+    if os.path.isfile(registry):
+        with open(registry, encoding="utf-8") as fh:
+            for line in fh:      # a registry row: | # | `slug` | title | status | …
+                m = re.match(r"\|\s*\d+\s*\|\s*`([a-z0-9]+(?:-[a-z0-9]+)*)`\s*\|[^|]*\|\s*(\d{3})\s*\|", line)
+                if m:
+                    types.setdefault(m.group(1), m.group(2))
+    return {"invariants": invariants, "operations": operations,
+            "problem_types": [{"slug": k, "status": v} for k, v in types.items()],
+            "security_design": os.path.isfile(os.path.join(project, REVIEW_SOURCES[2])), "notes": notes}
+
+
+def render_facts(f):
+    lines = ["invariants: %d in %d aggregate(s)" % (len(f["invariants"]), len({i["aggregate"] for i in f["invariants"]}))]
+    lines += ["  %s %s — %s" % (i["aggregate"], i["id"], i["text"]) for i in f["invariants"]]
+    lines.append("operations: %d" % len(f["operations"]))
+    lines += ["  %s %s %s (%s) idempotency=%s%s" % (
+        o["spec"], o["method"], o["path"], o["operation_id"], o["idempotency"],
+        "" if o["authorization"] else " NO AUTHORIZATION DECLARED") for o in f["operations"]]
+    lines.append("problem types: %d%s" % (len(f["problem_types"]), "".join("\n  %s %s" % (t["status"], t["slug"]) for t in f["problem_types"])))
+    lines.append("security design: %s" % ("present" if f["security_design"] else "absent"))
+    return "\n".join(lines + ["note: " + n for n in f["notes"]])
+
+
 def render_status(s):
     lines = ["Claude Ship: %s" % s["reason"],
              "  hosted services (Code Review, PR Steward, Claude Approvals): %s" % ("read on pull requests" if s["hosted"] else "not read"),
@@ -601,6 +673,10 @@ def main(argv):
         print(json.dumps(findings, indent=2) if as_json else
               "\n".join("  [%s] %s — %s" % (f["status"], f["file"], f["detail"]) for f in findings))
         return 1 if any(f["status"] == "FAIL" for f in findings) else 0
+    if command == "review-md" and positional == ["facts"]:
+        facts = review_facts(project)
+        print(json.dumps(facts, indent=2, ensure_ascii=False) if as_json else render_facts(facts))
+        return 0
     if command == "review-md" and positional in ([], ["record"]):
         root = kv.get("root")
         if root and not os.path.isdir(root):
@@ -614,7 +690,7 @@ def main(argv):
             result["state"], " (edited by hand since it was written)" if result["hand_edited"] else "",
             "".join("\n  changed: " + c for c in result["changed"])))
         return 0
-    sys.stderr.write("usage: claude_ship.py <project_dir> status | pr <number> | files | review-md [record] [key=value …]\n")
+    sys.stderr.write("usage: claude_ship.py <project_dir> status | pr <number> | files | review-md [record|facts] [key=value …]\n")
     return 2
 
 

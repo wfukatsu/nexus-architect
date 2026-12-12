@@ -393,6 +393,41 @@ def main():
         check("an edit to REVIEW.md after the record is reported", state()["hand_edited"] is True, state())
         check("recording again makes it current", json.loads(
             cli(project, "review-md", "record", "root=" + root, "format=json").stdout)["state"] == "current")
+        os.makedirs(os.path.join(project, "reports", "03_design", "aggregates"))
+        put(os.path.join(project, "reports", "03_design", "aggregates", "aggregate-order.md"),
+            "| ID | Invariant | Commands |\n|--|--|--|\n| INV-1 | total equals the sum of lines | place |\n"
+            "| INV-2 | at least one line | place |\n\n| ID | Kind | Given |\n|--|--|--|\n"
+            "| INV-1 | positive | a cart |\n")
+        put(os.path.join(api, "problem-types.md"),
+            "| # | slug | title | HTTP status |\n|--|--|--|--|\n| 1 | `validation-failed` | Bad | 400 |\n"
+            "| 2 | `not-found` | Missing | 404 |\n\nThe pair `idempotency-key-reuse` is not assigned.\n")
+        put(os.path.join(api, "openapi", "order.yaml"),
+            "paths:\n  /orders:\n    post:\n      operationId: placeOrder\n      x-idempotency: none\n"
+            "      x-authorization: {roles: [CUSTOMER]}\n      responses: {'201': {}, '409': {}}\n"
+            "    get:\n      operationId: listOrders\n      responses: {'200': {}}\n")
+        r = cli(project, "review-md", "facts", "format=json")
+        facts = json.loads(r.stdout) if r.returncode == 0 else {}
+        check("facts exits 0", r.returncode == 0, r.stderr[-400:])
+        check("facts: each invariant id once, from the invariant table and not the example table",
+              [(i["aggregate"], i["id"], i["text"]) for i in facts.get("invariants", [])] == [
+                  ("order", "INV-1", "total equals the sum of lines"), ("order", "INV-2", "at least one line")],
+              facts.get("invariants"))
+        check("facts: the registry's rows, not a slug mentioned in prose",
+              facts.get("problem_types") == [{"slug": "validation-failed", "status": "400"},
+                                             {"slug": "not-found", "status": "404"}], facts.get("problem_types"))
+        try:
+            import yaml  # noqa: F401
+            ops = {o["operation_id"]: o for o in facts.get("operations", [])}
+            check("facts: every operation with its idempotency, statuses and whether it declares authorization",
+                  ops.get("placeOrder", {}).get("idempotency") == "none"
+                  and ops["placeOrder"]["statuses"] == ["201", "409"] and ops["placeOrder"]["authorization"] is True
+                  and ops.get("listOrders", {}).get("authorization") is False, ops)
+        except ImportError:
+            check("facts: without PyYAML the operations are not read, and a note says so",
+                  facts.get("operations") == [] and any("PyYAML" in n for n in facts.get("notes", [])), facts)
+        check("facts: a YAML file that is not an OpenAPI document is noted, not a crash",
+              any("payment.yaml" in n for n in facts.get("notes", [])) or not facts.get("operations"), facts.get("notes"))
+        check("facts writes nothing", not os.path.exists(os.path.join(project, "work", "facts.json")))
         check("a root that is not a directory is a usage error",
               cli(project, "review-md", "root=" + os.path.join(tmp, "nope")).returncode == 2)
     finally:

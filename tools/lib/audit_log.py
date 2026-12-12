@@ -17,6 +17,10 @@ Who writes what:
 Command line (positional, key=value — no `--flags`, so a skill can quote the invocation):
 
     python3 tools/lib/audit_log.py <project_dir> <EVENT> [phase=…] [plugin=…] [ref=…] [detail=…] [actor=…]
+
+`plugin` may be left out: it is read from the phase's registry entry, or from where the skill of
+that name lives. A phase both pipelines have (`map-domains`, `report`, …) and that the registry
+holds for both is refused, exit 2, until `plugin=` says which.
     python3 tools/lib/audit_log.py <project_dir> list [tail=N] [event=…] [phase=…]
 
 `list` prints the matching events, oldest first; `tail=N` keeps the last N (`0`, the default, keeps
@@ -117,10 +121,49 @@ def append_events(project_dir, events):
     return events
 
 
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PLUGINS = ("architect", "product", "infra")
+
+
+def plugin_of(project_dir, phase):
+    """The pipeline a phase's event belongs to when the caller did not say (#381).
+
+    The registry first: the plugins stamped on the entries `<phase>` and `<plugin>:<phase>`. A
+    phase the registry does not hold is looked up among the skills (`skills/<phase>/` is
+    architect, `skills/product/<phase>/`, `skills/infra/<phase>/`). Returns the one plugin, None
+    when nothing names the phase (an Epic or Issue id), and raises ValueError when two do — four
+    phase names exist in both manifests, and an event for one of them has to say which."""
+    found = set()
+    try:
+        with open(os.path.join(project_dir, "work", "pipeline-progress.json"), encoding="utf-8") as fh:
+            phases = json.load(fh).get("phases") or {}
+    except (OSError, ValueError, AttributeError):
+        phases = {}
+    if isinstance(phases, dict):
+        for name, entry in phases.items():
+            prefix, sep, bare = name.partition(":")
+            if sep and bare == phase and prefix in PLUGINS:
+                found.add(prefix)
+            elif name == phase and isinstance(entry, dict) and entry.get("plugin") in PLUGINS:
+                found.add(entry["plugin"])
+    if not found and re.fullmatch(r"[a-z0-9][a-z0-9-]*", phase or ""):
+        for plugin, folder in (("architect", ("skills", phase)), ("product", ("skills", "product", phase)),
+                               ("infra", ("skills", "infra", phase))):
+            if os.path.isfile(os.path.join(PLUGIN_ROOT, *folder, "SKILL.md")):
+                found.add(plugin)
+    if len(found) > 1:
+        raise ValueError("phase %r belongs to %s: pass plugin=<one of them>" % (
+            phase, " and ".join(sorted(found))))
+    return found.pop() if found else None
+
+
 def append_event(project_dir, event, **fields):
-    """Validate, stamp and append one event; fills the actor from git when not given."""
+    """Validate, stamp and append one event; fills the actor from git and the plugin from the
+    registry when not given."""
     if "actor" not in fields or fields["actor"] is None:
         fields["actor"] = actor_name(project_dir)
+    if not fields.get("plugin") and fields.get("phase"):
+        fields["plugin"] = plugin_of(project_dir, fields["phase"])
     record = make_event(event, **fields)
     append_events(project_dir, [record])
     return record
@@ -267,7 +310,11 @@ def main(argv):
     if "tail" in fields or "event" in fields:
         sys.stderr.write("audit_log: tail= and event= belong to `list`\n")
         return 2
-    rec = append_event(project_dir, verb, **fields)
+    try:
+        rec = append_event(project_dir, verb, **fields)
+    except ValueError as exc:
+        sys.stderr.write("audit_log: %s\n" % exc)
+        return 2
     sys.stdout.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return 0
 

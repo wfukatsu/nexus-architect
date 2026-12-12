@@ -178,6 +178,39 @@ def main():
                              capture_output=True, text=True).returncode == 2)
         before_n = len(A.read_events(project))
         check("a refused event appends nothing", len(A.read_events(project)) == before_n)
+        print("the plugin of an event nobody named (#381)")
+        p2 = os.path.join(root, "proj2")
+        os.makedirs(os.path.join(p2, "work"))
+        reg = os.path.join(p2, "work", "pipeline-progress.json")
+
+        def event(*args):
+            r = cli(p2, *args)
+            return (json.loads(r.stdout).get("plugin") if r.returncode == 0 else "exit %d" % r.returncode)
+
+        with open(reg, "w") as fh:
+            json.dump({"phases": {"design-security": {"status": "completed", "plugin": "architect"},
+                                  "map-domains": {"status": "completed", "plugin": "product"}}}, fh)
+        check("read from the phase's registry entry",
+              event("QUESTION_DEFERRED", "phase=design-security", "ref=OQ-001") == "architect")
+        check("a shared name held by one pipeline is that pipeline's",
+              event("QUESTION_DEFERRED", "phase=map-domains", "ref=OQ-002") == "product")
+        check("a phase the registry does not hold is found among the skills",
+              event("RULE_PROPOSED", "phase=review-synthesizer", "ref=LRN-001") == "architect"
+              and event("QUESTION_DEFERRED", "phase=define-vision", "ref=OQ-003") == "product")
+        check("an Epic or Issue id stays without one",
+              event("GATE_APPROVED", "phase=E1-I3", "ref=x") is None)
+        check("an explicit plugin is kept",
+              event("QUESTION_DEFERRED", "phase=design-security", "plugin=product", "ref=OQ-004") == "product")
+        with open(reg, "w") as fh:
+            json.dump({"phases": {"map-domains": {"status": "completed", "plugin": "product"},
+                                  "architect:map-domains": {"status": "completed", "plugin": "architect"}}}, fh)
+        before = len(A.read_events(p2))
+        r = cli(p2, "QUESTION_DEFERRED", "phase=map-domains", "ref=OQ-005")
+        check("a name both pipelines hold is refused, naming both, and nothing is written",
+              r.returncode == 2 and "architect and product" in r.stderr and len(A.read_events(p2)) == before,
+              r.stderr)
+        check("and accepted once plugin= says which",
+              event("QUESTION_DEFERRED", "phase=map-domains", "plugin=architect", "ref=OQ-005") == "architect")
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print("%d failure(s)" % FAILURES)
