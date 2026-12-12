@@ -2,10 +2,13 @@
 description: |
   Generate ScalarDB configuration (database.properties, Gradle dependencies) for a backend, edition
   and interface; also for debugging connection or configuration errors.
+argument-hint: '[--confirm-versions|--no-confirm-versions]'
 model: sonnet
 ---
 
 # /scalardb:config — ScalarDB Configuration Generator
+
+**Usage:** `/scalardb:config [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.

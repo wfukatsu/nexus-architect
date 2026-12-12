@@ -166,6 +166,17 @@ for cmd, sig in sorted(EN_SIGS.items()):
             cmd, sorted(declared), sorted(flag_tokens(sig))))
 check("catalogue flag set == the skill's own declared set", not mismatched, mismatched)
 
+# A skill with no `argument-hint` takes no arguments, so the catalogue lists it bare; one whose
+# catalogue line has a flag or an argument states it in its own frontmatter (#222 — 41 skills had
+# no hint, and nothing said whether that meant "none" or "forgotten").
+undeclared = []
+for cmd, sig in sorted(EN_SIGS.items()):
+    front = read(os.path.join(skill_dir[cmd], "SKILL.md")).split("---", 2)[1]
+    rest = sig.strip()[len(cmd):].strip() if sig.strip().startswith(cmd) else sig.strip()
+    if not re.search(r"^argument-hint:", front, re.M) and rest:
+        undeclared.append("%s: catalogue says %r, the skill has no argument-hint" % (cmd, rest))
+check("a skill without argument-hint has an empty catalogue signature", not undeclared, undeclared)
+
 FLAG = r"--[a-z][a-z0-9-]*(?:\{[a-z]+\}|<[a-z_-]+>)?"
 
 

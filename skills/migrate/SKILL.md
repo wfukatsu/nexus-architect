@@ -2,10 +2,13 @@
 description: |
   Advise on moving between ScalarDB interfaces: Core and Cluster, CRUD and JDBC, one-phase and
   two-phase commit. To migrate from another database, use architect:migrate-database.
+argument-hint: '[--confirm-versions|--no-confirm-versions]'
 model: sonnet
 ---
 
 # /scalardb:migrate — ScalarDB Migration Advisor
+
+**Usage:** `/scalardb:migrate [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.

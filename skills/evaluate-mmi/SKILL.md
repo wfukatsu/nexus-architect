@@ -32,12 +32,13 @@ For detailed scoring criteria and algorithms, refer to:
 | File | Required/Recommended | Source |
 |------|---------------------|--------|
 | reports/01_analysis/ | Required | /architect:analyze |
+| reports/before/<project>/codebase-structure.md | Required | /architect:investigate |
 
 ## Execution
 
 ### Step 1: Identify Modules
 
-Glob for `reports/before/**/codebase-structure.md` to find the investigate-phase output, then read the found file. Also read `reports/01_analysis/domain-code-mapping.md`. Extract the list of modules to evaluate and record module names — these will be passed to sub-agents.
+Glob for `reports/before/**/codebase-structure.md` to find the investigate-phase output, then read the found file. When the glob matches more than one project directory, use the one named by `project_name` in `work/pipeline-progress.json`; if that does not settle it, ask which (@rules/open-questions.md) — never merge two projects' modules. Also read `reports/01_analysis/domain-code-mapping.md`. Extract the list of modules to evaluate and record module names — these will be passed to sub-agents.
 
 ### Step 2: Collect Input File Paths
 
@@ -63,6 +64,8 @@ Modules to evaluate:
 <MODULE_LIST>
 [Insert the module names identified in Step 1, one per line]
 </MODULE_LIST>
+
+First read `${CLAUDE_PLUGIN_ROOT}/rules/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>
@@ -106,6 +109,8 @@ Modules to evaluate:
 [Insert the module names identified in Step 1, one per line]
 </MODULE_LIST>
 
+First read `${CLAUDE_PLUGIN_ROOT}/rules/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
+
 Read all analysis documents using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 2, one per line]
@@ -148,6 +153,8 @@ Modules to evaluate:
 [Insert the module names identified in Step 1, one per line]
 </MODULE_LIST>
 
+First read `${CLAUDE_PLUGIN_ROOT}/rules/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
+
 Read all analysis documents using the Read tool:
 <FILE_LIST>
 [Insert the full list of file paths found in Step 2, one per line]
@@ -189,6 +196,8 @@ Modules to evaluate:
 <MODULE_LIST>
 [Insert the module names identified in Step 1, one per line]
 </MODULE_LIST>
+
+First read `${CLAUDE_PLUGIN_ROOT}/rules/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>

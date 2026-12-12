@@ -2,10 +2,13 @@
 description: |
   Generate Kubernetes manifests, Terraform, Helm charts and the quality-gate CI workflow as a
   scaffold under generated/. For merge-bound infrastructure code, use infra:implement.
+argument-hint: '[--confirm-versions|--no-confirm-versions]'
 model: sonnet
 ---
 
 # Infrastructure Code Generation
+
+**Usage:** `/architect:generate-infra-code [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.

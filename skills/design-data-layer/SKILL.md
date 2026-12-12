@@ -40,6 +40,14 @@ Generic data layer design for projects not using ScalarDB:
 
 Output language and frontmatter: @rules/output-conventions.md.
 
+## Open Questions
+
+A fact this design needs and the inputs do not state — a volume, a consistency requirement, who
+owns a decision — is asked, not guessed and not written as `TBD` (@rules/open-questions.md): put
+it to the user with the candidate answers the inputs suggest, at most three or four in the run.
+Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work/context.md`
+§ Open Questions and state the assumption the output was written under.
+
 ## Architecture Decision Records
 
 The decisions this skill makes that a later phase depends on — the storage engine and consistency mechanism, and the CQRS / Event Sourcing adoption verdicts — are each recorded as

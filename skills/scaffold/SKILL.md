@@ -1,11 +1,14 @@
 ---
 description: |
-  Generate a runnable ScalarDB starter project for any of the six interface combinations: build,
-  config, schema, service class, docker-compose and README.
+  Generate an empty ScalarDB starter skeleton for any of the six interface combinations: build,
+  config, sample schema and service class, docker-compose, README. No domain logic.
+argument-hint: '[--confirm-versions|--no-confirm-versions]'
 model: sonnet
 ---
 
 # /scalardb:scaffold — ScalarDB Application Scaffolding
+
+**Usage:** `/scalardb:scaffold [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.

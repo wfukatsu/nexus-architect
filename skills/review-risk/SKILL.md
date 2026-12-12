@@ -35,8 +35,11 @@ Adversarial perspective: find failure modes the designer did not consider.
 - Handling of partial failures (failure of compensation itself)
 - Idempotency guarantees
 - Readiness of every **external** participant (idempotency mechanism, duplicate response, compensation
-  deadline vs. the saga horizon, outcome query, evidence) and a disposition for every gap
-  (@rules/scalardb-saga-patterns.md § External Participants)
+  deadline vs. the saga horizon, outcome query, evidence) and a disposition for every gap. On a
+  ScalarDB project the design records this as the Saga Participant Readiness table
+  (@rules/scalardb-saga-patterns.md § External Participants); without ScalarDB the same five facts
+  are checked against whatever the design's saga or integration section states, and a missing
+  ScalarDB table is not a finding
 
 ### 4. Data Consistency Risks (weight: 0.15)
 - Business impact of eventual consistency windows

@@ -1,7 +1,7 @@
 ---
 description: |
-  Design the ScalarDB schema, transaction boundaries and storage backend. ScalarDB projects only;
-  without ScalarDB, use design-data-layer.
+  Pipeline phase: design the ScalarDB schema, transaction boundaries and storage backend from
+  the redesigned contexts. ScalarDB projects only; without ScalarDB, use design-data-layer.
 model: opus
 ---
 
@@ -40,7 +40,7 @@ Design a data architecture leveraging ScalarDB:
   is rebuilt from history by design — each with the rebuild cost and the projection lag stated.
   `review-scalardb` / `review-data-integrity` check the section that records this; a design that is
   silent on it is reviewed as *undecided*, not as *not needed*
-- Design keys targeting an OCC conflict rate below 5%
+- Design keys for the project's OCC conflict-rate target — taken from the NFRs (`reports/00_requirements/` or `reports/04_quality/nfr.md`); where none is stated, record the target used as an assumption with an Open Question (@rules/open-questions.md) rather than presenting a number as a ScalarDB fact
 - Select storage backend based on requirements (JDBC/Cassandra/DynamoDB, etc.) — the **product** is this skill's decision (recorded as an ADR); its version, HA topology and managed-service choice are `design-infrastructure`'s
 - Do not use DB-specific features on ScalarDB-managed tables
 
@@ -162,6 +162,14 @@ append one `{ "type": "decision" }` node per record to the graph, regenerate `in
 `ADR_RECORDED` to the audit log (the rule's §4), and run
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/adr_records.py" <project_dir>` before completing. A
 record you disagree with is superseded by a new one, never edited.
+
+## Open Questions
+
+A fact this design needs and the inputs do not state — a volume, a consistency requirement, who
+owns a decision — is asked, not guessed and not written as `TBD` (@rules/open-questions.md): put
+it to the user with the candidate answers the inputs suggest, at most three or four in the run.
+Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work/context.md`
+§ Open Questions and state the assumption the output was written under.
 
 ## Related Skills
 
