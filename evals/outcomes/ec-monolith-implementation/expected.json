@@ -38,5 +38,14 @@
   },
   "duration.wall_clock_s": {
     "max": 43200
+  },
+  "orchestration.max_concurrent_phases": {
+    "max": 3
+  },
+  "orchestration.model_mismatches": {
+    "max": 0
+  },
+  "orchestration.dependency_violations": {
+    "max": 0
   }
 }

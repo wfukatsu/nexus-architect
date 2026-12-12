@@ -235,5 +235,124 @@
     "historical": true,
     "regradable": false,
     "regradable_reason": "The project directory this card names is under evals/results/, which is git-ignored: a fresh clone has nothing to grade. The card is the record of that run, and report templates have changed since toolkit 0.67.0; a new reference needs a new paid run of tools/eval-outcomes.sh."
+  },
+  "regrade": {
+    "date": "2026-12-12",
+    "toolkit_version": "0.82.1",
+    "what": "The same project directory graded again with this version's graders and thresholds, on the machine that holds it. It measures the old run by the current yardstick; it is not a run of this version.",
+    "verdict": "FAIL",
+    "failed": 1,
+    "checks": [
+      {
+        "metric": "phase_completion.failed",
+        "rule": {
+          "max": 0
+        },
+        "value": 0,
+        "status": "pass"
+      },
+      {
+        "metric": "report_validity.failures",
+        "rule": {
+          "max": 0
+        },
+        "value": 1,
+        "status": "fail"
+      },
+      {
+        "metric": "adrs.errors",
+        "rule": {
+          "max": 0
+        },
+        "value": 0,
+        "status": "pass"
+      },
+      {
+        "metric": "adrs.records",
+        "rule": {
+          "min": 8
+        },
+        "value": 20,
+        "status": "pass"
+      },
+      {
+        "metric": "open_questions.total",
+        "rule": {
+          "min": 20
+        },
+        "value": 46,
+        "status": "pass"
+      },
+      {
+        "metric": "quality_gate.verdict",
+        "rule": {
+          "in": [
+            "PASS",
+            "CONDITIONAL_PASS",
+            "FAIL"
+          ],
+          "required": false
+        },
+        "value": null,
+        "status": "unmeasured"
+      },
+      {
+        "metric": "cost.total_usd",
+        "rule": {
+          "max": 90
+        },
+        "value": 71.5517,
+        "status": "pass"
+      },
+      {
+        "metric": "duration.wall_clock_s",
+        "rule": {
+          "max": 21600
+        },
+        "value": 4506,
+        "status": "pass"
+      },
+      {
+        "metric": "orchestration.max_concurrent_phases",
+        "rule": {
+          "max": 3
+        },
+        "value": 3,
+        "status": "pass"
+      },
+      {
+        "metric": "orchestration.model_mismatches",
+        "rule": {
+          "max": 0
+        },
+        "value": 0,
+        "status": "pass"
+      },
+      {
+        "metric": "orchestration.dependency_violations",
+        "rule": {
+          "max": 0
+        },
+        "value": 0,
+        "status": "pass"
+      }
+    ],
+    "changed_since_the_run": [
+      "orchestration.dependency_violations: not checked -> pass",
+      "orchestration.max_concurrent_phases: not checked -> pass",
+      "orchestration.model_mismatches: not checked -> pass"
+    ],
+    "orchestration": {
+      "measured": true,
+      "ticks": 110,
+      "max_concurrent_phases": 3,
+      "phases_observed": 23,
+      "phases_unobserved": [],
+      "model_mismatches": 0,
+      "model_mismatch_list": [],
+      "phases_with_start": 22,
+      "dependency_violations": 0,
+      "dependency_violation_list": []
+    }
   }
 }

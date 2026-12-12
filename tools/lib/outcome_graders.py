@@ -19,6 +19,10 @@ toolkit on the same brief are scored by the same yardstick (evals/README.md § O
   duration              wall-clock from the first started_at to the last completed_at
   human_effort          the audit log: questions asked / answered / deferred, gates rejected,
                         phases revised — the review rounds a run cost its people
+  orchestration         how the run was driven, from what it recorded while running: the most
+                        phases in progress at once (work/token-usage.jsonl), completed phases with
+                        no tokens on their manifest model, and phases started before a required
+                        dependency completed (work/audit/events.jsonl)
 
 Each metric is {"measured": bool, ...}; an input that does not exist is "not measured",
 never a crash and never a zero that reads as a result. Thresholds (expected.json) are
@@ -75,7 +79,9 @@ RULE_KEYS = ("min", "max", "in", "equals", "required")
 COMPARE_FIELDS = ("requirement_coverage.value", "open_questions.total", "open_questions.unasked",
                   "adrs.records", "adrs.errors", "report_validity.failures", "quality_gate.verdict",
                   "test_results.pass_rate", "phase_completion.failed", "cost.total_usd",
-                  "duration.wall_clock_s", "human_effort.review_rounds")
+                  "duration.wall_clock_s", "human_effort.review_rounds",
+                  "orchestration.max_concurrent_phases", "orchestration.model_mismatches",
+                  "orchestration.dependency_violations")
 
 
 def _load_json(path):
@@ -292,6 +298,102 @@ def human_effort(project):
 
 GRADERS = [requirement_coverage, open_questions, adrs, report_validity, quality_gate, test_results,
            phase_completion, cost, duration, human_effort]
+
+
+TICKS = os.path.join("work", "token-usage.jsonl")
+AUDIT = os.path.join("work", "audit", "events.jsonl")
+TIERS = ("opus", "sonnet", "haiku")
+
+
+def _jsonl(path):
+    rows = []
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    rows.append(row)
+    except OSError:
+        return None
+    return rows
+
+
+def _bare(name):
+    """`architect:design-api` and `design-api` are the same phase."""
+    return str(name).split(":", 1)[-1]
+
+
+def _tier(model):
+    return next((t for t in TIERS if str(model).startswith(t)), str(model))
+
+
+def orchestration(project):
+    """What the orchestrator did, as opposed to what its skill tells it to do.
+
+    The skill-text suites assert that the instructions are there (at most three phases at a
+    time, each phase on its manifest model, a phase after its dependencies). This reads what a
+    run left behind and says whether it happened. Each figure is evidence, with its limits: the
+    ledger ticks when a tool call returns, so a burst between two ticks is not seen; tokens are
+    attributed to every phase in progress at a tick, so a phase sharing a tick with one on its
+    own model is not a mismatch here.
+    """
+    ticks = _jsonl(os.path.join(project, TICKS))
+    events = _jsonl(os.path.join(project, AUDIT))
+    progress = _load_json(os.path.join(project, PROGRESS))
+    if not ticks and not events:
+        return {"measured": False, "reason": "no %s and no %s" % (TICKS, AUDIT)}
+    import pipeline_status_data as P
+    manifest = P.load_phase_manifest("architect")
+    entries = progress.get("phases") if isinstance(progress, dict) and isinstance(progress.get("phases"), dict) else {}
+    completed = sorted(name for name, entry in entries.items()
+                       if name in manifest and isinstance(entry, dict) and entry.get("status") == "completed"
+                       and entry.get("plugin", "architect") == "architect")
+
+    most, seen = 0, {}
+    for tick in ticks or []:
+        running = [_bare(n) for n in tick.get("in_progress") or [] if isinstance(n, str)]
+        most = max(most, len(set(running)))
+        tiers = {_tier(m) for m in (tick.get("delta_by_model") or {})}
+        for name in running:
+            seen.setdefault(name, set()).update(tiers)
+    mismatches = sorted("%s: manifest %s, ran on %s" % (name, manifest[name].get("model"), "/".join(sorted(seen[name])))
+                        for name in completed
+                        if name in seen and seen[name] and manifest[name].get("model") in TIERS
+                        and manifest[name]["model"] not in seen[name])
+    unobserved = [name for name in completed if not seen.get(name)]
+
+    started, finished = {}, {}
+    for event in events or []:
+        stamp, name = _parse_ts(event.get("ts")), _bare(event.get("phase") or "")
+        if stamp is None or name not in manifest:
+            continue
+        if event.get("event") == "PHASE_STARTED":
+            started.setdefault(name, stamp)
+        elif event.get("event") == "PHASE_COMPLETED":
+            finished.setdefault(name, []).append(stamp)
+    # A phase is ahead of its dependency when, at its first start, the dependency had been started
+    # (or is only known by a later completion) and had not completed once. A dependency rerun
+    # afterwards completed before the phase began the first time, so it is not counted.
+    violations = []
+    for name, began in sorted(started.items()):
+        for dep in manifest[name].get("depends_on") or []:
+            if dep not in manifest or manifest[dep].get("optional") or dep not in finished:
+                continue
+            if dep in started and started[dep] > began:
+                continue
+            if not any(done <= began for done in finished[dep]):
+                violations.append("%s started before %s completed" % (name, dep))
+    return {"measured": True, "ticks": len(ticks or []), "max_concurrent_phases": most,
+            "phases_observed": len(completed) - len(unobserved), "phases_unobserved": unobserved,
+            "model_mismatches": len(mismatches), "model_mismatch_list": mismatches,
+            "phases_with_start": len(started),
+            "dependency_violations": len(violations), "dependency_violation_list": violations}
+
+
+GRADERS.append(orchestration)
 
 
 def scorecard(project):

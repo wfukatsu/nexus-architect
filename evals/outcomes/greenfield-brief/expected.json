@@ -7,5 +7,8 @@
   "adrs.records": {"min": 3},
   "open_questions.total": {"min": 5},
   "cost.total_usd": {"max": 30},
-  "duration.wall_clock_s": {"max": 7200}
+  "duration.wall_clock_s": {"max": 7200},
+  "orchestration.max_concurrent_phases": {"max": 3},
+  "orchestration.model_mismatches": {"max": 0},
+  "orchestration.dependency_violations": {"max": 0}
 }

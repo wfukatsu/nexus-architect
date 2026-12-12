@@ -121,9 +121,25 @@ case "$cmd" in
     finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     python3 "$GRADER" "$PROJECT" "expected=$TASKS/$task/expected.json" "out=$OUT/scorecard.json" \
       | tee "$OUT/scorecard.txt" || true
+    # What produced this card, so it can be reproduced or told apart from another: the toolkit's
+    # commit (and whether the tree had uncommitted changes), its version, the CLI, the commands.
+    commit="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
+    dirty="$(git -C "$ROOT" status --porcelain 2>/dev/null | head -1)"
+    cli="$(claude --version 2>/dev/null | head -1 || true)"
+    NX_COMMIT="$commit" NX_DIRTY="$dirty" NX_CLI="$cli" NX_ROOT="$ROOT" NX_TASK_FILE="$TASKS/$task/task.json" \
     python3 - "$OUT/scorecard.json" "$task" "$started" "$finished" "$pinned" "$actual" "$*" <<'PY'
-import json, sys
+import json, os, sys
 card = json.load(open(sys.argv[1]))
+task_file = json.load(open(os.environ["NX_TASK_FILE"]))
+marketplace = json.load(open(os.path.join(os.environ["NX_ROOT"], ".claude-plugin", "marketplace.json")))
+card["run_manifest"] = {
+    "toolkit_commit": os.environ["NX_COMMIT"] or None,
+    "toolkit_tree_dirty": bool(os.environ["NX_DIRTY"]),
+    "toolkit_version": marketplace["plugins"][0]["version"],
+    "claude_cli": os.environ["NX_CLI"] or None,
+    "commands": task_file.get("commands"),
+    "input": task_file.get("input"),
+}
 card["task"] = sys.argv[2]; card["run_started"] = sys.argv[3]; card["run_finished"] = sys.argv[4]
 card["claude_options"] = sys.argv[7]  # what `claude -p` was given after the task name: the budget cap, model, permissions
 card["input_sha256"] = {"pinned": sys.argv[5] or None, "actual": sys.argv[6], "matches": sys.argv[5] == sys.argv[6]}

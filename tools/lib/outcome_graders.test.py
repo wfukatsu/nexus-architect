@@ -118,6 +118,65 @@ def build(root):
         {"event": "PHASE_REVISING"}, {"event": "GATE_APPROVED"}]) + "\n")
 
 
+def check_orchestration(root):
+    """The run's own records say how it was driven: concurrency, models, order."""
+    import pipeline_status_data as P
+    manifest = P.load_phase_manifest("architect")
+    # A sonnet phase with a required dependency, and an opus phase, straight from the manifest.
+    late = next(n for n, s in manifest.items() if s.get("model") == "sonnet"
+                and any(not manifest[d].get("optional") for d in s.get("depends_on") or [] if d in manifest))
+    early = next(d for d in manifest[late]["depends_on"] if d in manifest and not manifest[d].get("optional"))
+    opus = next(n for n, s in manifest.items() if s.get("model") == "opus" and n not in (late, early))
+    early_tier = manifest[early]["model"]
+
+    def project(name, ticks=None, events=None, statuses=None):
+        d = os.path.join(root, "orch-" + name)
+        write(os.path.join(d, "work", "pipeline-progress.json"), json.dumps({"phases": {
+            n: {"status": s, "plugin": "architect"} for n, s in (statuses or {}).items()}}))
+        if ticks is not None:
+            write(os.path.join(d, "work", "token-usage.jsonl"), "\n".join(json.dumps(t) for t in ticks) + "\nnot json\n")
+        if events is not None:
+            write(os.path.join(d, "work", "audit", "events.jsonl"), "\n".join(json.dumps(e) for e in events) + "\n")
+        return G.orchestration(d)
+
+    def tick(running, *models):
+        return {"in_progress": running, "delta_by_model": {m: {"output_tokens": 1} for m in models}}
+
+    def event(kind, phase, ts):
+        return {"event": kind, "phase": phase, "ts": "2026-01-01T00:00:%02dZ" % ts}
+
+    done = {early: "completed", late: "completed", opus: "completed"}
+    print("orchestration")
+    good = project("good", [tick([early], early_tier + "-5"), tick(["architect:" + late, opus], "sonnet-5", "opus")],
+                   [event("PHASE_STARTED", early, 1), event("PHASE_COMPLETED", early, 5),
+                    event("PHASE_STARTED", late, 5), event("PHASE_COMPLETED", late, 9)], done)
+    check("a run within the rules: the widest tick, every phase on its model, no phase ahead of its dependency",
+          good["measured"] and good["max_concurrent_phases"] == 2 and good["model_mismatches"] == 0
+          and good["dependency_violations"] == 0 and good["phases_unobserved"] == [], good)
+    check("a plugin prefix on a phase name is the same phase", good["phases_observed"] == 3, good)
+    wide = project("wide", [tick(["a", "b", "c", "d"], "opus")], [], {})
+    check("four phases in one tick are counted as four", wide["max_concurrent_phases"] == 4, wide)
+    inline = project("inline", [tick([late], "opus"), tick([opus], "opus")], [], done)
+    check("a completed phase with no tokens on its manifest model is named",
+          inline["model_mismatches"] == 1 and inline["model_mismatch_list"][0].startswith(late + ": manifest sonnet, ran on opus")
+          and inline["phases_unobserved"] == [early], inline)
+    rushed = project("rushed", [], [event("PHASE_STARTED", early, 1), event("PHASE_STARTED", late, 2),
+                                    event("PHASE_COMPLETED", early, 5)], done)
+    check("a phase started before its required dependency completed is named",
+          rushed["dependency_violations"] == 1
+          and rushed["dependency_violation_list"] == ["%s started before %s completed" % (late, early)], rushed)
+    rerun = project("rerun", [], [event("PHASE_STARTED", early, 1), event("PHASE_COMPLETED", early, 2),
+                                  event("PHASE_STARTED", late, 3), event("PHASE_STARTED", early, 4),
+                                  event("PHASE_COMPLETED", early, 6)], done)
+    check("a dependency rerun after its dependent started is not a violation", rerun["dependency_violations"] == 0, rerun)
+    nothing = project("nothing", None, None, done)
+    check("a project with neither record is not measured", nothing["measured"] is False and "token-usage.jsonl" in nothing["reason"], nothing)
+    d = os.path.join(root, "orch-wide")
+    verdict = G.evaluate(G.scorecard(d), {"orchestration.max_concurrent_phases": {"max": 3}})
+    check("a threshold on the widest tick fails the run that exceeded it",
+          verdict["verdict"] == "FAIL" and verdict["checks"][0]["value"] == 4, verdict)
+
+
 def main():
     root = tempfile.mkdtemp(prefix="nx-outcome-")
     try:
@@ -268,6 +327,7 @@ def main():
                                  capture_output=True).returncode == 2
               and subprocess.run([sys.executable, os.path.join(HERE, "outcome_graders.py"), proj,
                                   "expected=" + os.path.join(root, "nope.json")], capture_output=True).returncode == 2)
+        check_orchestration(root)
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print("%d failure(s)" % FAILURES)
