@@ -13,7 +13,7 @@ op run --env-file license.env -- ./run.sh
 ```
 
 For each pattern, `./run.sh` starts the clusters in Docker, runs the 30 probes, writes
-`results/<version>-<pattern>.md` and removes the containers (a few minutes for both once the
+`docs/scalardb-interface-verification/<version>-<pattern>.md` and removes the containers (a few minutes for both once the
 images are local). `./run.sh shared` or `./run.sh separated` runs one. It exits non-zero when a
 probe fails.
 
@@ -114,15 +114,16 @@ the client libraries both follow it.
 SCALARDB_VERSION=3.21.0 op run --env-file license.env -- ./run.sh   # try a version once
 ```
 
-1. Run it. `results/3.21.0-shared.md` and `results/3.21.0-separated.md` are written whether the
-   probes pass or not.
+1. Run it. `3.21.0-shared.md` and `3.21.0-separated.md` are written under
+   `docs/scalardb-interface-verification/` whether the probes pass or not.
 2. Compare each with the previous version's file:
-   `diff results/3.20.2-separated.md results/3.21.0-separated.md`.
+   `diff 3.20.2-separated.md 3.21.0-separated.md` in that directory.
 3. A `FAILED` row means the behaviour changed, not that the sample broke. Read the failure, decide
    what the new behaviour is, then change the claim (the test and its `@DisplayName`) **and** the
    rule that cites it, in the same commit: `rules/scalardb-postgres-frontend-patterns.md` and
    `rules/scalardb-cross-service-transactions.md`.
-4. Once the claims are right for the new version, set `scalardbVersion` and commit the result files.
+4. Once the claims are right for the new version, set `scalardbVersion`, commit the result files and
+   add the version's row to `docs/scalardb-interface-verification.md` and its `_ja` counterpart.
 
 A probe that starts to fail for a good reason is the point of the exercise. C2 is the one to watch:
 a version in which the frontend learns to join a global transaction, or starts to refuse
@@ -130,10 +131,12 @@ a version in which the frontend learns to join a global transaction, or starts t
 
 ## Results so far
 
+The result files and their summary are under `docs/`: [`docs/scalardb-interface-verification.md`](../../docs/scalardb-interface-verification.md).
+
 | ScalarDB | Shared cluster | Separated clusters |
 |----------|----------------|--------------------|
-| 3.20.2 | 27 passed, 3 skipped: [`results/3.20.2-shared.md`](results/3.20.2-shared.md) | 30 passed: [`results/3.20.2-separated.md`](results/3.20.2-separated.md) |
-| 3.20.1 | 27 passed, 3 skipped: [`results/3.20.1-shared.md`](results/3.20.1-shared.md) | 30 passed: [`results/3.20.1-separated.md`](results/3.20.1-separated.md) |
+| 3.20.2 | 27 passed, 3 skipped: [`3.20.2-shared.md`](../../docs/scalardb-interface-verification/3.20.2-shared.md) | 30 passed: [`3.20.2-separated.md`](../../docs/scalardb-interface-verification/3.20.2-separated.md) |
+| 3.20.1 | 27 passed, 3 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 30 passed: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) |
 
 The three skipped probes are group F, which belongs to the separated pattern.
 

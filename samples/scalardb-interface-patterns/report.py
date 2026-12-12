@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Turn the probe run's JUnit results into results/<version>-<topology>.md.
+"""Turn the probe run's JUnit results into docs/scalardb-interface-verification/<version>-<topology>.md.
 
     python3 report.py version=3.20.2 topology=shared|separated [image=<cluster image>]
-        [results=build/test-results/probe]
+        [results=build/test-results/probe] [out=<directory>]
 
 Exits 1 when a probe failed or none ran, so ./run.sh fails with it.
 """
@@ -122,11 +122,12 @@ def main():
     if not cases:
         sys.exit("No probe results under %s: nothing ran." % directory)
     name = "%s-%s.md" % (args["version"], args["topology"])
-    target = os.path.join(HERE, "results", name)
+    out = args.get("out", os.path.join(HERE, "..", "..", "docs", "scalardb-interface-verification"))
+    target = os.path.join(os.path.abspath(out), name)
     os.makedirs(os.path.dirname(target), exist_ok=True)
     with open(target, "w", encoding="utf-8") as handle:
         handle.write(text)
-    print("%d probes, %d failed -> results/%s" % (len(cases), len(failed), name))
+    print("%d probes, %d failed -> %s" % (len(cases), len(failed), os.path.relpath(target, os.path.join(HERE, "..", ".."))))
     sys.exit(1 if failed else 0)
 
 

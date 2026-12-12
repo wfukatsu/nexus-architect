@@ -105,5 +105,5 @@ across two services, what happens where the two meet, ScalarDB SQL's `GLOBAL_TRA
 application-driven two-phase commit interface from the pinned libraries — once
 on a shared cluster and once on separated clusters behind a Transaction Coordinator, with the same test
 code. It starts the Cluster nodes in Docker and needs a license, so it is outside the CLI suite too. Each
-run writes `results/<version>-<pattern>.md`; after a ScalarDB bump, run it with `SCALARDB_VERSION=<new>` and compare the two
+run writes `docs/scalardb-interface-verification/<version>-<pattern>.md`; after a ScalarDB bump, run it with `SCALARDB_VERSION=<new>` and compare the two
 files before changing a rule.
