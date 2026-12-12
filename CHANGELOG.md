@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.86.0] - 2026-12-12
+
+Nine defects found on the first end-to-end run of analysis, redesign and migration over `samples/ec-monolith`
+(Issues #358–#366, PR #367). One option is removed — ScalarDB's native GraphQL interface as a GraphQL
+provider — and three tools are added. No command or flag is added or removed.
+
+### Removed
+- **ScalarDB's native GraphQL interface is no longer a choice.** `graphql_provider` in
+  `reports/03_design/api-style-decisions.json` is `spring-for-graphql` or `not-applicable`; `scalardb-native`
+  is a validation error that names `rules/api-style-selection.md` and says to re-run `/architect:design-api`.
+  `native_exposure`, `approval`, `control_evidence` and the `api-style-approvals.json` registry existed only
+  for that path and go with it; an older file carrying those keys is read, the keys ignored. The cross-file
+  pin checks (release against `work/version-decisions.json`, edition against the edition report) applied only
+  to the native path and are removed too: the ScalarDB pin fields are checked for presence (#363).
+
+### Added
+- **`tools/lib/version_decisions.py`** (`set`, `require`, `list`) writes `work/version-decisions.json`
+  additively. `/architect:design-scalardb` records its ScalarDB pin with it and checks it before completing,
+  and `/architect:pipeline` fails the phase when the pin is missing — under a permission allow list the phase
+  used to complete without the file (#359).
+- **`tools/lib/supersede_outputs.py`** moves a phase's declared outputs to
+  `work/superseded/<UTC stamp>/<phase>/` before the phase runs again. `--rerun-from` uses it instead of `mv`,
+  and stops before the phase when the move fails, so a rerun no longer overwrites the earlier design in place
+  (#364).
+- **`tools/lib/review_synthesis.py`** checks `reports/review/review-synthesis.json` without writing anything:
+  the keys `/architect:report` reads, the counts, and that every finding of an individual review is in a
+  `SYN-` finding or a `not_designed` entry. `/architect:review-synthesizer` runs it before completing (#364).
+- **Design-forking questions** (`rules/open-questions.md` §5): the transaction model of a cross-service flow,
+  what the caller observes, and state ownership during a migration. An unattended run does not pick: it keeps
+  what the existing system does, records the alternative as not taken, and the final message lists these
+  first. `/architect:design-microservices` applies it to the transaction mechanism (#365).
+
+### Changed
+- **A design the run did not include is not a failed design.** `/architect:review-operations` marks a
+  dimension whose document under `reports/08_infrastructure/` does not exist as `not_designed`, leaves it out
+  of the score and lists it in `missing_inputs`. `/architect:review-synthesizer` lists these under
+  `not_designed`, apart from the findings, and holds the verdict at `CONDITIONAL_PASS` at most while the list
+  is not empty; `/architect:pipeline` names them in its final message with the command that writes each. A
+  `--profile=full` run used to fail its own gate on them (#366).
+- **`/architect:evaluate-ddd` uses its three evaluators at every input size.** A layer is scored in-context
+  only on a refused sub-agent call or the caller's instruction, and is then named in `self_scored_layers` in
+  the report's frontmatter; the pipeline records a phase that reduced its method for another reason as
+  `failed` (#360).
+- **Differences between design documents are recorded, not left standing.** A service edge
+  `context-map.md` does not hold gets an ADR and a row under `## Differences from the Context Map` in
+  `target-architecture.md`; a transaction topology `/architect:design-scalardb` designs differently gets a
+  superseding ADR and `## Differences from the Target Architecture` in `scalardb-transaction.md`. The pipeline
+  passes each to the later phases that read the document now out of date (#361).
+
+### Fixed
+- **`samples/ec-monolith` accepts Basic auth.** No `PasswordEncoder` was registered, so every authenticated
+  request failed and no order could be placed. `LegacyPasswordEncoderConfig` registers the MD5 encoder the
+  stored hashes need — the planted weakness S3 stays a finding. Both outcome tasks pin the new `input_sha256`;
+  their reference scorecards predate it (#358).
+- **`samples/README.md` lists all six samples**, `legacy-order-desk` and `migration-shop` included;
+  `tools/docs_consistency.test.py` checks one row per sample directory (#362).
+
+### Not verified
+- No paid pipeline or eval run was made on this release. The changes to skill text (#360, #361, #365, #366)
+  are covered by the suites that read the files, not by a run that exercises them.
+
 ## [0.85.5] - 2026-12-12
 
 A follow-up to the 0.85.2 whole-toolkit review: of the three items it left unconfirmed, one was a defect

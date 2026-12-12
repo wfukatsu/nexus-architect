@@ -7,6 +7,66 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.86.0] - 2026-12-12
+
+`samples/ec-monolith` を題材に、解析・再設計・移行を初めて通しで実行して見つかった 9 件の欠陥を直しました
+（Issue #358〜#366、PR #367）。選択肢を 1 つ削除し（GraphQL プロバイダーとしての ScalarDB ネイティブ GraphQL）、
+ツールを 3 つ追加しています。コマンドやフラグの追加・削除はありません。
+
+### 削除
+- **ScalarDB のネイティブ GraphQL インターフェースは選べなくなりました。**
+  `reports/03_design/api-style-decisions.json` の `graphql_provider` は `spring-for-graphql` か
+  `not-applicable` です。`scalardb-native` は検証エラーになり、メッセージは `rules/api-style-selection.md` を示して
+  `/architect:design-api` の再実行を求めます。この経路のためだけにあった `native_exposure`・`approval`・
+  `control_evidence` と `api-style-approvals.json` も削除しました。これらのキーを持つ古いファイルは読めますが、
+  キーは無視されます。リリースを `work/version-decisions.json` と、エディションをエディション報告書と突き合わせる
+  検査もネイティブ経路専用だったため削除しており、ScalarDB のピン項目は値の有無だけを検査します（#363）。
+
+### 追加
+- **`tools/lib/version_decisions.py`**（`set`・`require`・`list`）が `work/version-decisions.json` を追記方式で
+  書きます。`/architect:design-scalardb` はこのツールで ScalarDB のピンを記録し、完了前に確認します。
+  `/architect:pipeline` はピンがなければフェーズを失敗とします。権限の許可リストのもとでは、ファイルを書かないまま
+  完了扱いになっていました（#359）。
+- **`tools/lib/supersede_outputs.py`** が、フェーズをやり直す前に宣言済みの出力を
+  `work/superseded/<UTC スタンプ>/<フェーズ>/` へ移します。`--rerun-from` は `mv` の代わりにこれを使い、移せなければ
+  そのフェーズの前で止まります。やり直しが以前の設計をその場で上書きすることはなくなりました（#364）。
+- **`tools/lib/review_synthesis.py`** が `reports/review/review-synthesis.json` を、何も書かずに検査します。
+  `/architect:report` が読むキー、件数、そして個別レビューの指摘がすべて `SYN-` の指摘か `not_designed` の項目に
+  含まれていることを確かめます。`/architect:review-synthesizer` は完了前にこれを実行します（#364）。
+- **設計を分岐させる質問**（`rules/open-questions.md` §5）を定義しました。サービスをまたぐ処理のトランザクション
+  方式、呼び出し側から見える振る舞い、移行中のデータの持ち主が該当します。無人実行はこれらを自分で選ばず、
+  既存システムの振る舞いを保ち、もう一方の案を「採らなかった案」として記録します。最終メッセージではこれらを
+  先頭に並べます。`/architect:design-microservices` はトランザクション方式の選択にこの規則を適用します（#365）。
+
+### 変更
+- **実行範囲に入っていない設計は、設計の失敗として扱いません。** `/architect:review-operations` は、
+  `reports/08_infrastructure/` に設計書がない観点を `not_designed` とし、点数から外して `missing_inputs` に
+  挙げます。`/architect:review-synthesizer` はこれらを指摘とは別に `not_designed` として列挙し、残っている間は
+  判定を `CONDITIONAL_PASS` までとします。`/architect:pipeline` は最終メッセージで、それぞれを書くコマンドと
+  ともに示します。これまで `--profile=full` の実行は、これらが原因で自分の品質ゲートに落ちていました（#366）。
+- **`/architect:evaluate-ddd` は入力の大きさにかかわらず 3 つの評価役を使います。** 自分で採点するのは、
+  サブエージェントの呼び出しが拒否されたときか、呼び出し元がそう指示したときだけで、その層は報告書の
+  フロントマターの `self_scored_layers` に記録されます。それ以外の理由で手法を省いたフェーズを、パイプラインは
+  `failed` と記録します（#360）。
+- **設計書どうしの食い違いは、放置せず記録します。** `context-map.md` にない連携は、ADR と、
+  `target-architecture.md` の `## Differences from the Context Map` の行として残します。
+  `/architect:design-scalardb` が全体設計と異なるトランザクション構成を設計した場合は、置き換える ADR と
+  `scalardb-transaction.md` の `## Differences from the Target Architecture` に残します。パイプラインは、
+  古くなった文書を読む後続フェーズへそれぞれの差異を渡します（#361）。
+
+### 修正
+- **`samples/ec-monolith` が Basic 認証を受け付けるようになりました。** `PasswordEncoder` が登録されておらず、
+  認証つきのリクエストがすべて失敗して注文が 1 件も通りませんでした。`LegacyPasswordEncoderConfig` が、保存済みの
+  ハッシュに合う MD5 のエンコーダーを登録します。仕込まれた弱点 S3 は指摘対象のまま残しています。2 つの
+  アウトカムタスクは新しい `input_sha256` を固定しており、参照スコアカードはそれ以前のものです（#358）。
+- **`samples/README.md` が 6 つのサンプルをすべて載せるようになりました**（`legacy-order-desk` と
+  `migration-shop` を追加）。`tools/docs_consistency.test.py` がサンプルのディレクトリごとに 1 行あることを
+  確かめます（#362）。
+
+### 未検証
+- このリリースについて、有料のパイプライン実行や eval は行っていません。スキル本文の変更（#360・#361・#365・
+  #366）は、ファイルを読むスイートで確認しただけで、実際に動かす実行では確認していません。
+
 ## [0.85.5] - 2026-12-12
 
 0.85.2 のツールキット全体レビューで未確認のまま残っていた 3 点を確認しました。そのうち 1 点が欠陥だったので
