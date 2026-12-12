@@ -127,7 +127,9 @@ roll-up that produces the verdict, including `not-configured` and `skipped-by-us
 @rules/ai-code-quality-gate.md § Verdict roll-up.
 
 ### Step 3 — Generate the review
-Write `reports/backlog/reviews/review-<issue>-round<R>.md` (required frontmatter, output language),
+Write `reports/backlog/reviews/review-<issue>-round<R>.md` (required frontmatter, output language;
+plus `reviewed_head: <full SHA>`, the working branch's `git rev-parse HEAD` at the moment the diff
+was read — `/architect:merge-issue` merges only the commit this names),
 following the reference structure: **Overall verdict → Good → Findings → Conclusion**. Each finding
 is tagged `[B]/[S]/[Q]` with file/location, why it matters, and a recommended fix. From round 2,
 add a "Previous findings check" section verifying each prior `[B]` against the current code (guard
@@ -158,7 +160,8 @@ a blocker fix in Step 4 also establishes a cross-cutting decision, record that i
 If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is not
 **Redesign needed** — that escalates to the user directly):
 
-1. For each blocker, **spawn a fix subagent** (Agent tool, `general-purpose`) with: the blocker
+1. For each blocker, **spawn a fix subagent** (Agent tool, `general-purpose`, `model: "sonnet"` —
+   implementation work, the tier `/architect:implement-backlog` uses for it) with: the blocker
    description and location, the affected files, `coding-standards.md`, the relevant sibling
    contracts, and the project knowledge base (`review-knowledge.md`) so the fix does not re-introduce
    a known anti-pattern. Instruct it to **reproduce before fixing** (@rules/tdd-workflow.md §2 —
