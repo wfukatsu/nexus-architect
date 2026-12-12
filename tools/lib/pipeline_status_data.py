@@ -1199,11 +1199,15 @@ def derive_phase(name, spec, entry, project_dir, options, project_name,
     # stamp from a run with another profile, shown as skipped and reported; and a `skipped`
     # whose summary names an exclusion ("outside profile poc", "depth minimal") that no
     # longer holds is the old profile's record, not this one's, so the phase is pending again.
+    # The same goes for a cascade skip ("dependency <name> failed", skills/pipeline/SKILL.md
+    # § Error Handling): the phase did not run and was not declined, so it is work still
+    # owed — pending, blocked by the failed phase until that one is redone (#216).
     excluded_live = (recorded if recorded in LIVE_STATUSES
                      and excluded in ("profile", "depth", "option") else None)
     reason = "%s %s" % ((entry or {}).get("summary") or "", (entry or {}).get("note") or "")
     stale_skip = (recorded == "skipped" and not excluded
-                  and re.search(r"\b(outside profile|depth)\s+\S", reason) is not None)
+                  and re.search(r"\b(outside profile|depth)\s+\S|\bdependency \S+ failed\b",
+                                reason) is not None)
     if excluded_live or stale_skip:
         recorded = None
 
