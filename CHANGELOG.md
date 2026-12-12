@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.86.1] - 2026-12-13
+
+Four defects found while re-running the design phases of the `samples/ec-monolith` demo on 0.86.0
+(Issues #369, #371–#373; PRs #370, #374). Three read-only tools are added or extended. No command or flag is
+added or removed.
+
+### Fixed
+- **A run no longer ends on a half-written phase stamp.** The orchestrator left two phases `in_progress` with
+  `completed_at`, `outputs` and `summary` written, and reported them done. The new
+  `tools/lib/registry_check.py <project_dir> [end]` names such an entry — and a `completed` phase without
+  `completed_at` or with a missing output, and any phase still `in_progress` at the end of a run —
+  and `/architect:pipeline` runs it before deciding the end state (#369).
+- **Headless runs can read the plugin root from the shell.** Under a permission allow list, a shell command
+  naming a path outside the session's working directories is refused whatever the list holds: `ls` on the
+  staged plugin's rules was refused under `Bash(ls *)` and allowed with `--add-dir` (measured in isolation).
+  Phases that met the refusal reported the knowledge bundle as unreachable and designed without it.
+  `tools/eval-outcomes.sh` and `evals/review-recall/run.sh` now pass `--add-dir` for the staged plugin;
+  `evals/permissions/headless-shell-rule.txt` and `rules/okf-knowledge-bundle.md` say to read the plugin root
+  with Read, Glob and Grep, and that a refused shell call is not evidence a file is absent.
+  `/architect:design-security` and `/architect:design-disaster-recovery` cite the bundle rule for
+  ScalarDB-specific statements (#373).
+- **Each design phase fixes the cross-references in its own files.** `tools/validate-cross-references.py`
+  takes paths after the project root and reports only their findings. `/architect:design-state-machine`,
+  `/architect:redesign` and `/architect:design-microservices` run it over what they wrote — before, only
+  `design-scalardb` and `design-api` ran it, and neither edits another skill's file, so section references
+  that resolved to nothing and namespace-name variants were carried into the reviews. `design-scalardb`,
+  where the namespace names become final, lists a variant in an earlier document as a difference (#372).
+
+### Added
+- **`tools/validate-openapi-contract.py`** checks the mechanical part of `/architect:design-api`'s Contract
+  Verifiability checklist without writing anything: `$ref` resolution, unique `operationId`s, `security` and
+  `x-authorization`, named schemas, `application/problem+json` on every error response, a success and an error
+  example per operation, and problem types against `problem-types.md`. A registry row no example uses is
+  printed as a note. The skill runs it instead of writing a checker of its own into `work/` (#371).
+
+### Not verified
+- No paid pipeline run was made on this release; the suites cover the tools, not the skill text in a run.
+
 ## [0.86.0] - 2026-12-12
 
 Nine defects found on the first end-to-end run of analysis, redesign and migration over `samples/ec-monolith`
