@@ -61,6 +61,7 @@ ORACLE_PORT=<collected_port>
 ORACLE_SERVICE=<collected_service>
 ORACLE_USER=<collected_user>
 ORACLE_PASSWORD_ENV=<collected_password_env>
+# ORACLE_ALLOW_PRODUCTION=true   # only after the database owner agreed; a production host is refused without it
 ORACLE_SCHEMA=<collected_schema>
 ORACLE_REPORT_FILENAME=oracle_schema_report.md
 ORACLE_SCALARDB_NAMESPACE=<lowercase of collected_user or collected_schema>

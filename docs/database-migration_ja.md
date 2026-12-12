@@ -254,6 +254,16 @@ POSTGRES_PASSWORD_ENV=POSTGRES_PASSWORD
 POSTGRES_SCHEMA=public
 ```
 
+抽出スクリプトは読み取り専用で接続し、接続する前にホストを確認します。
+
+| 設定 | 効果 |
+|---|---|
+| `MYSQL_SSL_CA`、`POSTGRES_SSL_ROOT_CERT` | CA 証明書のパス。`localhost` / `127.0.0.1` / `::1` 以外のホストでは必須です。サーバー証明書とホスト名を検証する TLS で接続し、指定がなければ接続を拒否します |
+| `NEXUS_PRODUCTION_HOSTS` | 環境変数。チームが本番として扱うホストのパターンをカンマ区切りで並べます（`db-main-*.example.internal,10.20.*`） |
+| `ORACLE_ALLOW_PRODUCTION`、`MYSQL_ALLOW_PRODUCTION`、`POSTGRES_ALLOW_PRODUCTION` | `true` にすると、本番と判定されたホスト（上の一覧に一致するか、名前に `prod` / `production` / `prd` の区切りを含む）へ接続できます。指定がなければ拒否します |
+
+Oracle は SQL*Plus 経由です。セッションは読み取り専用ですが、`host:port/service` の接続は暗号化されません。リモートのホストには `TNS_ADMIN` の TCPS エイリアスを使ってください。
+
 ## 前提条件
 
 | データベース | 必要なツール |

@@ -213,6 +213,19 @@ def execute_sqlplus(sql_query, config=None, parse_output=True):
     if config is None:
         config = load_config()
 
+    # No production host without ORACLE_ALLOW_PRODUCTION=true (the shared check of the database
+    # investigation). The session below is read-only; SQL*Plus over host:port/service is not TLS —
+    # use a TCPS alias through TNS_ADMIN for a remote host.
+    scripts = Path(__file__).resolve().parents[3] / "common" / "database-investigation" / "scripts"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    from core import target_guard
+    try:
+        target_guard.require_non_production(
+            config["host"], target_guard.truthy(os.getenv("ORACLE_ALLOW_PRODUCTION")))
+    except ValueError as refusal:
+        raise Exception(f"Refusing to connect: {refusal}")
+
     # Build the full SQL script with formatting settings
     # Using CSV markup for clean output with proper headers
     sql_script = f"""
@@ -228,6 +241,7 @@ SET TAB OFF
 SET NUMWIDTH 20
 SET NULL '<NULL>'
 SET MARKUP CSV ON DELIMITER '|' QUOTE OFF
+SET TRANSACTION READ ONLY;
 
 {sql_query}
 

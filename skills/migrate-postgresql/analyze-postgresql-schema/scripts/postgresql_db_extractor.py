@@ -19,6 +19,29 @@ import re
 # DATABASE CONNECTION MODULE
 # ============================================================================
 
+def _target_guard():
+    """The shared host checks of the database investigation (production refusal, TLS, read-only)."""
+    scripts = Path(__file__).resolve().parents[3] / "common" / "database-investigation" / "scripts"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    from core import target_guard
+    return target_guard
+
+
+def psql_env(config):
+    """Environment for every psql call: the password, verified TLS off loopback, a read-only
+    session, and no production host without POSTGRES_ALLOW_PRODUCTION=true."""
+    guard = _target_guard()
+    env = os.environ.copy()
+    env['PGPASSWORD'] = config['password']
+    try:
+        guard.require_non_production(config['host'], guard.truthy(os.getenv('POSTGRES_ALLOW_PRODUCTION')))
+        env.update(guard.psql_environment(config['host'], os.getenv('POSTGRES_SSL_ROOT_CERT')))
+    except ValueError as refusal:
+        raise Exception(f"Refusing to connect: {refusal}")
+    return env
+
+
 def find_env_file(config_path=None):
     """
     Find the .env file by checking multiple locations in order:
@@ -184,9 +207,7 @@ def execute_psql(sql_query, config=None, parse_output=True):
         '-c', sql_query
     ]
 
-    # Set PGPASSWORD environment variable
-    env = os.environ.copy()
-    env['PGPASSWORD'] = config['password']
+    env = psql_env(config)
 
     try:
         result = subprocess.run(
@@ -244,9 +265,7 @@ def execute_psql_with_headers(sql_query, config=None):
         '-c', sql_query
     ]
 
-    # Set PGPASSWORD environment variable
-    env = os.environ.copy()
-    env['PGPASSWORD'] = config['password']
+    env = psql_env(config)
 
     try:
         result = subprocess.run(

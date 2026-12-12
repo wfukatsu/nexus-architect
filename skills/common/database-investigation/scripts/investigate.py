@@ -11,6 +11,7 @@ from core.design import parse_design, object_id
 from core.live import collect
 from core.output import path_component, write_reports
 from core.registry import load_adapter
+from core.target_guard import ProductionTarget
 
 
 def run(args, clock, new_id):
@@ -84,6 +85,10 @@ def main():
         if not 1 <= args.limit <= 100000 or not 1 <= args.budget <= 3600:
             raise ValueError("invalid limits")
         return run(args, lambda: datetime.now(timezone.utc).isoformat(), lambda: uuid.uuid4().hex)
+    except ProductionTarget:
+        # Says which check stopped the run and nothing about the host or the credentials.
+        print("Investigation refused: the profile's host is recognised as production (a production name segment, or NEXUS_PRODUCTION_HOSTS). Use a replica or a non-production copy, or set \"allow_production\": true in the profile after the owner of that database has agreed.", file=sys.stderr)
+        return 3
     except Exception:
         # Driver exceptions and paths can contain passwords, SQL literals or service descriptors.
         print("Investigation failed. Check local profile, input, driver, permissions and destination; no credential or driver exception is printed.", file=sys.stderr)

@@ -30,6 +30,12 @@ This skill opens a connection to a real database, so it runs only when explicitl
 - **Read-only and bounded.** Fixed, schema-bound SELECTs only. No row sampling, arbitrary SQL
   text, histogram boundary values, AWR/ASH, DDL/DML, ANALYZE, EXPLAIN ANALYZE or statistics
   resets. Do not elevate privileges or enable extensions/monitoring to make a report complete.
+- **Production is refused unless acknowledged.** The CLI recognises a production host by its name
+  (a `prod`, `production` or `prd` segment) or by `NEXUS_PRODUCTION_HOSTS` (comma-separated host
+  patterns the team maintains), and exits 3 before connecting. Prefer a replica or a
+  non-production copy. `"allow_production": true` in the profile lets the run go ahead; add it
+  only after the user confirms that the owner of that database agreed — never on your own, and
+  never under `--auto`. A profile cannot declare itself non-production: there is no such key.
 - **Identity before collection.** The version/product/catalog probe must match the profile; a
   mismatch — including a compatible product such as Aurora, YugabyteDB, MariaDB or TiDB — is
   fatal, never a fallback to another adapter.

@@ -144,10 +144,27 @@ def load_config(config_path=None):
 # DATABASE CONNECTION MODULE
 # ============================================================================
 
+def _target_guard():
+    """The shared host checks of the database investigation (production refusal, TLS, read-only)."""
+    scripts = Path(__file__).resolve().parents[3] / "common" / "database-investigation" / "scripts"
+    if str(scripts) not in sys.path:
+        sys.path.insert(0, str(scripts))
+    from core import target_guard
+    return target_guard
+
+
 def get_connection(config=None):
-    """Create and return a MySQL database connection."""
+    """Create and return a MySQL database connection: verified TLS off loopback, read-only session,
+    and no production host without MYSQL_ALLOW_PRODUCTION=true."""
     if config is None:
         config = load_config()
+    guard = _target_guard()
+    try:
+        guard.require_non_production(config["host"], guard.truthy(os.getenv("MYSQL_ALLOW_PRODUCTION")))
+        tls = guard.mysql_connector_tls(config["host"], os.getenv("MYSQL_SSL_CA"))
+    except ValueError as refusal:
+        print(f"Refusing to connect: {refusal}")
+        return None
 
     try:
         connection = mysql.connector.connect(
@@ -158,8 +175,14 @@ def get_connection(config=None):
             password=config["password"],
             charset=config["charset"],
             connection_timeout=config["connection_timeout"],
-            use_pure=True
+            use_pure=True,
+            **tls
         )
+        cursor = connection.cursor()
+        try:
+            cursor.execute("SET SESSION TRANSACTION READ ONLY")
+        finally:
+            cursor.close()
         return connection
     except Error as e:
         print(f"Error connecting to MySQL: {e}")
