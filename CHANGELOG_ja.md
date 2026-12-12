@@ -7,6 +7,40 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.85.4] - 2026-12-12
+
+0.85.2 のツールキット全体レビューで残っていた最後の指摘を直しました。両方のパイプラインが定義するフェーズ名は、
+レジストリに片方の記録しか持てませんでした（Issue #349、PR #353）。コマンドやフラグの追加・削除はありません。
+既存の `work/pipeline-progress.json` は、これまでどおり読めます。
+
+### 修正
+- **後から実行したパイプラインが、`map-domains`・`design-api`・`create-domain-story`・`report` の相手側の記録を
+  上書きしなくなりました。** この 4 つの名前は両方のマニフェストにあり、レジストリのキーはフェーズ名です。
+  そのため、product の実行の後に `/architect:pipeline` を実行すると（逆の順でも）、相手側の成果物の一覧、
+  要約、完了時刻が置き換わっていました。共有名を先に記録したパイプラインは、接頭辞なしのキーをそのまま持ちます。
+  もう一方は相手の記録に触れず、自分の記録を `<plugin>:<phase>`（`phases["architect:design-api"]`、
+  `phases["product:report"]`）に書きます。`work/token-usage.json` がすでに使っている書き方です。
+  ルールは `skills/common/progress-registry.md` の「One Registry, Two Pipelines」にあり、
+  `/architect:pipeline`、`/architect:start`、`/product:start`、両方の `init-output` と `report`、product 側の
+  `map-domains`・`design-api`・`create-domain-story` が、それぞれ自分のキーを示します。
+- **ツールは、このキーをそのパイプラインのフェーズとして読みます。** 対象は、ステータスのダッシュボード
+  （`tools/lib/pipeline_status_data.py`）、トークン使用量のフック（`hooks/record_token_usage.py`。台帳の
+  バケット名で接頭辞が二重になりません）、監査ログ（`tools/lib/audit_log.py`。イベントには接頭辞なしの
+  フェーズ名と、`plugin` にパイプライン名が入ります）、レポートの検査、成果の採点です。
+- **`/product:adapt-change` は、影響範囲をノードのファイルの置き場所で振り分けます**（`reports/00_core/` 〜
+  `05_adaptation/` が product 側）。これまではノードの `skill` フィールドで分けていましたが、共有名の
+  4 つのスキルは両方のパイプラインで同じ `skill` を書きます。そのため、architect の `design-api` が書いた
+  `ADR-` ノードが product のノードと見なされ、`## Architect-Side Impact` に報告されずに再実行の対象に
+  なる可能性がありました。
+
+### 変更
+- `tools/docs_consistency.test.py` は、レジストリの説明にこのルールがあること、共有名を記録するすべての
+  スキルが自分のキーを示していることを確認します。
+
+### 未検証
+- パイプラインの実行は行っていません。両方のパイプラインの記録が並んだレジストリで読み手側は確認しましたが、
+  この指示からエージェントが実際にこのキーを書く場面は、まだ確かめていません。
+
 ## [0.85.3] - 2026-12-12
 
 0.85.2 のツールキット全体レビューで見つかった不具合を直しました。8 つの領域を並行して読み、各領域の上位の

@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.85.4] - 2026-12-12
+
+The last finding of the 0.85.2 whole-toolkit review: a phase name both pipelines define held only one
+pipeline's registry entry (Issue #349, PR #353). No command or flag is added or removed, and an existing
+`work/pipeline-progress.json` reads as before.
+
+### Fixed
+- **A second pipeline no longer overwrites the first one's entry for `map-domains`, `design-api`,
+  `create-domain-story` or `report`.** Both manifests define these four names and the registry is keyed by
+  phase name, so a product run followed by `/architect:pipeline` — or the reverse — replaced the other
+  pipeline's outputs, summary and completion time. The pipeline that stamps a shared name first keeps the bare
+  key; the other one leaves it and writes its entry under `<plugin>:<phase>` (`phases["architect:design-api"]`,
+  `phases["product:report"]`), the spelling `work/token-usage.json` already uses. The rule is in
+  `skills/common/progress-registry.md` § One Registry, Two Pipelines, and `/architect:pipeline`,
+  `/architect:start`, `/product:start`, both `init-output` skills, both `report` skills and the product
+  `map-domains`, `design-api` and `create-domain-story` skills point at their key.
+- **The tools read a namespaced key as that pipeline's phase**: the status dashboard
+  (`tools/lib/pipeline_status_data.py`), the token-usage hook (`hooks/record_token_usage.py`, which no longer
+  doubles the prefix in the ledger bucket), the audit log (`tools/lib/audit_log.py`: the event carries the bare
+  phase name and the pipeline in `plugin`), the report review and the outcome graders.
+- **`/product:adapt-change` splits its impact set by where a node's file lives** (`reports/00_core/` …
+  `05_adaptation/` are the product's), not by the node's `skill` field. The four shared skills write nodes
+  with the same `skill` in both pipelines, so an `ADR-` node from the architect's `design-api` could be taken
+  for a product node and re-run instead of being reported under `## Architect-Side Impact`.
+
+### Changed
+- `tools/docs_consistency.test.py` checks that the registry reference states the rule and that every skill
+  stamping a shared name names its namespaced key.
+
+### Not verified
+- No pipeline run: the readers were exercised on a registry holding both pipelines' entries, but no agent has
+  yet written a namespaced key from these instructions.
+
 ## [0.85.3] - 2026-12-12
 
 Fixes from a whole-toolkit review of 0.85.2: eight areas read side by side, the leading findings of each
