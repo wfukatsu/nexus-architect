@@ -700,6 +700,8 @@ def _cross_reference_errors(project_dir, documents):
     if readiness:
         import migration_readiness
         errors += migration_readiness.spec_errors(readiness, documents)
+    import migration_stage  # the later-stage artifacts, each under its own version (migration_stage.py)
+    errors += migration_stage.errors(project_dir, documents)
 
     for did, deviation in deviations.items():
         _refs(did, "applies_to", deviation["applies_to"], own, "a behavior, contract or mapping of this migration", errors)
