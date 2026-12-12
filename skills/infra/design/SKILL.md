@@ -58,6 +58,21 @@ resting on a listed document says the document awaits re-verification and why, a
 that depends on such a claim is also listed in the design's open questions — it may move when
 the document is revised.
 
+## Step 0 — Settle the environment and the cloud before designing
+
+No design step starts until the environments and the clouds in scope are settled
+(@rules/okf-k8s-tf-bundle.md §2). In interactive use, ask for what is missing. Under `--auto` both
+must be given as arguments, or arrive settled from `/infra:start`: a missing one stops the skill
+before anything is written, and the question is recorded as an open question with status `unasked`
+(@rules/open-questions.md §5). Under `--auto` the skill never guesses an environment or a cloud —
+not from the repository's directory names, and not from the architect reports.
+
+| Item | Source | Interactive | Under `--auto` |
+|------|--------|-------------|----------------|
+| Environment | `--env`, or settled by `/infra:start` | Ask | `--env` must be given; otherwise stop, `unasked` |
+| Cloud | `--cloud`, or settled by `/infra:start` | Ask | `--cloud` must be given; otherwise stop, `unasked` |
+| Output location | `/infra:start` § Output Location | Stated before the first write | Stated in the output; not asked |
+
 ## Step 1 — Turn requirements into numbers
 
 Use the "requirements and boundaries" section of `architecture/design-build-checklist.md` as the
@@ -198,7 +213,7 @@ deferred, unanswerable in session, or never asked (`--auto`).
 |------|--------|
 | `--env=<env>` | Target environment: `local` / `test` / `staging` / `production`. Repeatable |
 | `--cloud=<cloud>` | Target cloud: `aws` / `azure` / `gcp`. Repeatable |
-| `--auto` | Do not ask. Every unresolved item becomes an open question with status `unasked`, carrying the question and the options that would have been offered |
+| `--auto` | Do not ask. `--env` and `--cloud` must be given as arguments; a missing one stops the skill and is recorded as `unasked` (Step 0). Every other unresolved item becomes an open question with status `unasked`, carrying the question and the options that would have been offered |
 
 ## Output
 

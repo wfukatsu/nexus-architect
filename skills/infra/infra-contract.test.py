@@ -228,6 +228,19 @@ check("implement confirms the target before writing (Step 0 names repository, en
                                for word in ("repository", "--env", "--cloud")))
 check("implement's --auto stops and records unasked rather than guessing",
       "must be given as arguments" in IMPLEMENT and "`unasked`" in IMPLEMENT)
+# The same premise for the design (#311): `--auto` does not let a design proceed with the environment
+# or the cloud undecided.
+DESIGN_SKILL = read("skills", "infra", "design", "SKILL.md")
+design0 = DESIGN_SKILL.split("## Step 0 — Settle the environment and the cloud", 1)
+design0_text = design0[1].split("\n## ", 1)[0] if len(design0) == 2 else ""
+check("design settles the environment and the cloud before Step 1",
+      len(design0) == 2 and DESIGN_SKILL.index("## Step 0 —") < DESIGN_SKILL.index("## Step 1 —")
+      and all(word in design0_text for word in ("--env", "--cloud")))
+check("design's --auto stops and records unasked rather than guessing",
+      "must be given as arguments" in design0_text and "`unasked`" in design0_text
+      and "never guesses" in design0_text, design0_text[:200])
+check("design's option table states the same rule",
+      re.search(r"\| `--auto` \|[^\n]*`--env` and `--cloud` must be given", DESIGN_SKILL) is not None)
 never = IMPLEMENT.split("## Never run by this skill", 1)
 check("implement has a never-run section", len(never) == 2)
 never_text = never[1].split("\n## ", 1)[0] if len(never) == 2 else ""
