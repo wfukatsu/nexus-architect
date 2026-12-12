@@ -16,6 +16,7 @@ This file is a consolidated index for ScalarDB coding patterns. Each topic is co
 | Native SQL beside ScalarDB on the same tables | @rules/scalardb-native-jdbc-patterns.md | A SQL application keeping its native SQL |
 | PostgreSQL wire protocol (psql, PostgreSQL drivers, Spring Data / MyBatis inside one service) | @rules/scalardb-postgres-frontend-patterns.md | Service-local SQL or BI over ScalarDB data |
 | Edition, deployment mode and version line | @rules/scalardb-edition-profiles.md | Selecting or checking the edition |
+| Users, roles, privileges and attribute-based access control | @rules/scalardb-access-control.md | Designing accounts, grants or row-level access |
 | Spring Boot wiring | @rules/spring-boot-integration.md | Wiring ScalarDB into a Spring Boot service |
 | Java best practices (transaction lifecycle, threading, logging) | @rules/scalardb-java-best-practices.md | Writing Java application code |
 | Schema design (partition keys, clustering keys, indexes) | @rules/scalardb-schema-design.md | Designing table schemas |

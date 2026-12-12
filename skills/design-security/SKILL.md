@@ -111,4 +111,5 @@ Output language and frontmatter: @rules/output-conventions.md.
 | /architect:investigate-security | Input source (vulnerability information from existing systems) |
 | /architect:design-api | Input source — the operations the rules bind to; output consumer for per-operation `security` |
 | /architect:review-api-security | Downstream — checks the design, and later the code, against this baseline |
+| /architect:design-scalardb-access-control | Downstream — what ScalarDB itself enforces under this design: accounts, grants, row-level policy |
 | /architect:design-infrastructure | Related |

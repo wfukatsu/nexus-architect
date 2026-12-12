@@ -27,7 +27,7 @@ TECHNICAL_REPORT_SKILLS = frozenset({
     "redesign", "design-aggregate", "design-state-machine", "design-microservices",
     "select-scalardb-edition", "design-scalardb", "design-scalardb-analytics", "design-data-layer",
     "design-api", "design-graphql", "design-implementation", "design-infrastructure",
-    "design-security", "design-observability", "design-disaster-recovery",
+    "design-security", "design-scalardb-access-control", "design-observability", "design-disaster-recovery",
     "design-sql-migration", "verify-sql-migration", "discover-behaviors", "capture-baseline", "define-behavioral-contracts", "generate-migration-adapters", "verify-behavioral-equivalence", "assess-migration-readiness", "design-migration-bridge", "design-data-migration", "design-cutover", "verify-coexistence", "design-replay-shadow", "plan-decommission",
     # architect — review synthesis, verification, estimation
     "review-synthesizer", "verify-implementation", "estimate-cost",

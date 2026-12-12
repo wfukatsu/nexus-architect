@@ -1,0 +1,50 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.example'
+version = '1.0.0'
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+repositories {
+    mavenCentral()
+}
+
+def scalardb = providers.environmentVariable('SCALARDB_VERSION')
+        .orElse(providers.gradleProperty('scalardbVersion')).get()
+
+dependencies {
+    // The Spring Boot BOM is used only to pin JUnit and AssertJ to one tested set.
+    testImplementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+    testImplementation "com.scalar-labs:scalardb-sql-jdbc:${scalardb}"
+    testImplementation "com.scalar-labs:scalardb-cluster-java-client-sdk:${scalardb}"
+    // The backend database's own driver, for the probe that goes around ScalarDB.
+    testImplementation 'org.postgresql:postgresql'
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.assertj:assertj-core'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testRuntimeOnly 'org.slf4j:slf4j-simple'
+}
+
+tasks.register('probe', Test) {
+    description = 'Runs the access-control probes against a running ScalarDB Cluster (see run.sh).'
+    group = 'verification'
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching '*IT'
+        // A filter that matches nothing is a green task that proved nothing.
+        failOnNoMatchingTests = true
+    }
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    systemProperty 'scalardb.version', scalardb
+    // A probe that fails is a finding, not a broken build: run them all, then report.
+    ignoreFailures = true
+    outputs.upToDateWhen { false }
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat = 'short'; showStandardStreams = true }
+}
+
+test { enabled = false }
