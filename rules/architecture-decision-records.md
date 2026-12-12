@@ -116,6 +116,10 @@ log entry, and `decided_at` + `upstream` are its provenance. The hooks accept bo
 
 ## 4. Allocation and traceability — the additive contract
 
+Infrastructure decisions are not in this log: `/infra:design` records them as `IADR-<NNN>` under
+`reports/08_infrastructure/adr/`, a series of its own, so no `ADR-` number is ever issued twice. An
+`IADR-` record cites the `ADR-` it follows from; this index lists `ADR-` records only.
+
 Five skills write into one directory, so the rules are the ones `work/traceability.json` and the
 Open Questions store already follow:
 

@@ -154,7 +154,7 @@ The user's choice wins. Otherwise resolve `$OUT` in this order:
 |-------------|------|-----------|
 | Design document | `$OUT/` | `infra-design-<system>.md` |
 | Environment matrix | `$OUT/` | `env-matrix-<system>.md` |
-| ADR | `$OUT/adr/` | `adr-<NNN>-<slug>.md` |
+| ADR | `$OUT/adr/` | `iadr-<NNN>-<slug>.md` (`IADR-`, a series apart from the architect `ADR-` log) |
 | Review report | `$OUT/reviews/` | `review-<target>-r<round>.md` |
 
 - Review rounds are numbered from the existing files; round 2 and later open with a

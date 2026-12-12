@@ -177,7 +177,12 @@ The flow *between* environments (@rules/infra/environments.md §3).
 
 ## Step 9 — Record the decisions
 
-Every judgement that had two or more options goes into `templates/infra/adr.md`. In multi-cloud
+Every judgement that had two or more options goes into `templates/infra/adr.md`, as an
+`IADR-<NNN>` record. The series is infrastructure's own: the architect design log under
+`reports/03_design/adr/` numbers `ADR-` from its own graph and index, so an infrastructure
+record never takes an `ADR-` number and is not added to that index. Where a decision here
+follows from or constrains an architect decision, cite its `ADR-` id in the Context section, and
+list the `IADR-` ids in the design document so a reader of either log finds the other. In multi-cloud
 work the "unify or not" calls are the ones argued about later — record those without exception.
 
 ## Step 10 — Emit the design and leave the open questions standing
@@ -207,7 +212,7 @@ The environment matrix and the ADRs are exempt (`eli5: false` in their templates
 |------|---------|
 | `$OUT/infra-design-<system>.md` | The design document (`templates/infra/design-doc.md`) |
 | `$OUT/env-matrix-<system>.md` | The environment matrix (`templates/infra/env-matrix.md`) |
-| `$OUT/adr/adr-<NNN>-<slug>.md` | One per decision (`templates/infra/adr.md`) |
+| `$OUT/adr/iadr-<NNN>-<slug>.md` | One per decision (`templates/infra/adr.md`), numbered `IADR-<NNN>` as the highest already in `$OUT/adr/` plus one |
 
 ## Easily Missed Points
 
