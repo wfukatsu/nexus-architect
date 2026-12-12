@@ -32,6 +32,7 @@ STAGES = (
     Stage("migration_waves", "migration-waves.json", 1, "migration_waves", "design-migration-bridge"),
     Stage("data_migration", "data-migration.json", 1, "migration_reconcile", "design-data-migration"),
     Stage("cutover_runbook", "cutover-runbook.json", 1, "migration_cutover", "design-cutover"),
+    Stage("coexistence_verification", "coexistence-verification.json", 1, "migration_coexistence", "verify-coexistence"),
 )
 BY_NAME = {stage.name: stage for stage in STAGES}
 

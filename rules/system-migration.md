@@ -555,3 +555,31 @@ python3 tools/lib/migration_reconcile.py reconcile <project_dir> source=<json> t
 python3 tools/lib/migration_cutover.py check    <project_dir>
 python3 tools/lib/migration_cutover.py rehearse <project_dir> runbook=<CUT-id> scenario=<name> log=<json> environment=offline|test|staging
 ```
+
+## 19. Coexistence and mixed-version verification
+
+`/architect:verify-coexistence` maintains `coexistence-verification.json` (a stage artifact, §16);
+`tools/lib/migration_coexistence.py` holds its rules and judges traces. Ids: `INV-`, `CXS-`, `CXR-`.
+
+- **Invariants** have a check — `conserved`, `bounded`, `unique`, `references`, `no_stale_read`,
+  `effect_count` — and a scope: `always`, `settles` (broken for at most `settle_seconds`, and not
+  at the end) or `final`. Not every invariant may be `final`. Every invariant is checked by a
+  scenario.
+- **Scenarios** belong to a wave and a category. Required per wave: `old_to_new`, `new_to_old`,
+  `in_flight_at_cutover`, `duplicate_event`, `reordered_event`, `stale_read`, `dependency_outage`;
+  a category that does not apply is recorded with its reason and who decided. A scenario asserts
+  an invariant or expects a call; a negative scenario expects a call that is rejected or fails.
+- **A run** is a trace from `offline`, `test` or `staging`, never production. Its verdict is
+  `failed` when an invariant or an expected call is violated, `inconclusive` when the trace lacks
+  what the category is about (or has fewer than two state observations), otherwise `passed`. The
+  verdict is recomputed at validation against the invariants as they now stand. A trace that
+  holds a credential is not recorded.
+- **A wave is clear** when every required category is covered or decided not applicable and every
+  scenario's latest run passed. An `approved` cutover runbook (§18) for a wave that is not clear,
+  or that has no scenario, is a violation.
+
+```bash
+python3 tools/lib/migration_coexistence.py check  <project_dir>
+python3 tools/lib/migration_coexistence.py record <project_dir> scenario=<CXS-id> trace=<json> environment=offline|test|staging
+python3 tools/lib/migration_coexistence.py status <project_dir>
+```
