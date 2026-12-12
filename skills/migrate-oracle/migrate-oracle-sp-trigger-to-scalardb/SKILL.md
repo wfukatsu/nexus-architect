@@ -202,15 +202,17 @@ public class <ObjectName>Service {
 
 ### Key Building Rules
 
-Use the schema report to determine correct key types:
+Use the schema report to determine correct key types. The builder follows the ScalarDB column type
+of the imported (or ScalarDB-created) table; the rows below are the 3.20 import defaults
+(`products/scalardb/3.20/schema-loader-import.md`) — an imported `NUMBER` is never `INT`:
 
 | Oracle Type | Key Builder |
 |-------------|------------|
-| NUMBER(p,0) p≤9 | `Key.ofInt("col", value)` |
-| NUMBER(p,0) p≤18 | `Key.ofBigInt("col", value)` |
+| NUMBER(p,0), p ≤ 18 (incl. NUMBER(1,0) by default) | `Key.ofBigInt("col", value)` |
 | NUMBER(p,s) s>0 | `Key.ofDouble("col", value)` |
 | VARCHAR2, CHAR | `Key.ofText("col", value)` |
-| NUMBER(1) boolean | `Key.ofBoolean("col", value)` |
+| NUMBER(1,0) overridden to BOOLEAN (`override-columns-type`) | `Key.ofBoolean("col", value)` |
+| A column ScalarDB created as INT | `Key.ofInt("col", value)` |
 | DATE | `Key.ofDate("col", localDateValue)` — use `java.time.LocalDate` (ScalarDB 3.17+ native DATE) |
 | TIMESTAMP | `Key.ofTimestamp("col", localDateTimeValue)` — use `java.time.LocalDateTime` (ScalarDB 3.17+ native TIMESTAMP) |
 

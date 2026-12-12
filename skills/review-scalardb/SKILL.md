@@ -23,7 +23,7 @@ evidence when a finding depends on documented behavior.
 - Whether the design names a mechanism per cross-service transaction rather than defaulting to 2PC
 - Whether a simpler mechanism was available and skipped (shared-cluster one-phase commit; the
   Microservice Transaction API on ScalarDB 3.19+ Cluster)
-- Whether a new design adopts the deprecated 2PC interface without an ADR-recorded deviation
+- Whether a new design adopts the 2PC interface (deprecated in 3.19, removed in 3.20) without an ADR-recorded deviation, or on a pinned release of 3.20 or later, where it does not exist
 - Whether hand-written 2PC transactions (ScalarDB ≤ 3.19) are contained within 2-3 services (toolkit policy)
 - Whether a PostgreSQL wire protocol or Native JDBC access path relies on semantics it does not
   provide (enforced constraints, locks) or on a mismatched isolation level
@@ -43,7 +43,7 @@ evidence when a finding depends on documented behavior.
 - Compliance with the constraints of the release the project pinned
 - Whether edition-gated features are within the project's contracted edition (SQL/JDBC and GraphQL
   are Enterprise **Premium**; Analytics is an Enterprise **Option**; ABAC is an Enterprise Premium
-  Option and in Private Preview) — see @rules/scalardb-edition-profiles.md
+  Option and in Public Preview) — see @rules/scalardb-edition-profiles.md
 - Whether the pinned version line is still under maintenance support
 
 ## Execution
@@ -112,7 +112,7 @@ Evaluate only the Cross-Service Transaction Mechanism dimension:
 - Does the design name a mechanism for each cross-service transaction, with a recorded reason?
 - Was a simpler mechanism available and skipped (shared cluster, or the Microservice Transaction
   API when the pinned version and edition allow it)?
-- Does any new design adopt the deprecated 2PC interface without an ADR and a migration path?
+- Does any new design adopt the 2PC interface (deprecated in 3.19, removed in 3.20) without an ADR and a migration path, or on 3.20+, where it does not compile?
 - Are hand-written 2PC transactions contained within 2-3 services (toolkit policy — report it as such)?
 - On separated clusters: is network access to the Transaction Coordinator restricted (it does not
   authenticate clients)? Does any participating cluster use remote replication (not possible), does a
@@ -222,7 +222,7 @@ release the design pins (state the version you assumed if the design does not na
   that calls them from application error handling
 - Edition fit: SQL / JDBC / Spring Data JDBC / GraphQL require Enterprise **Premium** (not
   Standard); ScalarDB Analytics is a separately contracted Enterprise **Option**; ABAC is an
-  Enterprise Premium **Option** and in Private Preview. Flag any feature used outside the
+  Enterprise Premium **Option** and in Public Preview. Flag any feature used outside the
   project's stated edition
 - Version support: flag a design pinned to ScalarDB 3.15 or 3.14, which are past maintenance support
 

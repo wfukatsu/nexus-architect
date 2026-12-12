@@ -112,7 +112,7 @@ This migration analysis follows the strategy above. The subsequent documents mus
 ### Critical Data Type Warnings
 
 #### BIGINT Range Limitation
-- **ScalarDB BIGINT Range**: -2^53 to 2^53 (-9,007,199,254,740,992 to 9,007,199,254,740,992)
+- **ScalarDB BIGINT Range**: -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) (3.20 `database-adapters.md` § Value ranges and precision); fill this warning only when the target storage is Cosmos DB for NoSQL or object storage, or the pinned release is before 3.18; otherwise write "Not applicable — JDBC target"
 - **Affected Columns**: {{BIGINT_AFFECTED_COLS}}
 - **Action Required**: {{BIGINT_ACTION}}
 
@@ -691,7 +691,7 @@ Based on schema analysis:
 |---------------|-------------|-------------------|
 | BOOLEAN | true/false | NUMBER(1) |
 | INT | -2^31 to 2^31-1 | NUMBER(10) |
-| BIGINT | -2^53 to 2^53 | NUMBER(16) |
+| BIGINT | -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) | NUMBER(19) |
 | FLOAT | 32-bit IEEE 754 | BINARY_FLOAT |
 | DOUBLE | 64-bit IEEE 754 | BINARY_DOUBLE |
 | TEXT | Unlimited | VARCHAR2, CLOB |

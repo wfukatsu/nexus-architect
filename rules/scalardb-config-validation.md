@@ -24,7 +24,9 @@ set from the reference's backend section, never from memory, and flag a file mis
 
 ## Valid Values Are Closed Sets
 
-`scalar.db.storage`, `scalar.db.transaction_manager` (`consensus-commit`, `single-crud-operation`,
+`scalar.db.storage` (`jdbc`, `cassandra`, `cosmos`, `dynamo`, `multi-storage`, and the object storage
+values `s3`, `blob-storage`, `cloud-storage`, which are Private Preview per the 3.20 `requirements.md`),
+`scalar.db.transaction_manager` (`consensus-commit`, `single-crud-operation`,
 or `cluster` through the Cluster client SDK) and `scalar.db.consensus_commit.isolation_level` take
 only the values the reference lists. A value outside the set is a defect, not a typo to guess at.
 
@@ -59,7 +61,7 @@ Code that calls `Scan.newBuilder().all()` needs `scalar.db.cross_partition_scan.
 
 `scalar.db.consensus_commit.coordinator.group_commit.enabled=true` cannot be used with the
 two-phase commit interface. Flag any properties file that sets both — and flag the 2PC interface
-itself, deprecated as of 3.19 (@rules/scalardb-2pc-patterns.md).
+itself, deprecated as of 3.19 and removed in 3.20 (@rules/scalardb-2pc-patterns.md).
 
 ## Transaction Coordinator Keys Come in Matched Sets (3.19+)
 

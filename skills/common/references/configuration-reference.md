@@ -8,7 +8,7 @@ required set, the closed value sets, the cluster-mode and cross-partition mistak
 
 | Property | Description | Default |
 |----------|-------------|---------|
-| `scalar.db.storage` | Storage type: `cassandra`, `cosmos`, `dynamo`, `jdbc`, `multi-storage` | — |
+| `scalar.db.storage` | Storage type: `cassandra`, `cosmos`, `dynamo`, `jdbc`, `multi-storage`; object storage `s3`, `blob-storage`, `cloud-storage` (3.20 `configurations.md`; Private Preview per 3.20 `requirements.md`; their keys are not catalogued here — take them from the pinned `configurations.md` § S3 / Blob Storage / Cloud Storage) | — |
 | `scalar.db.contact_points` | Connection endpoint (format varies by backend) | — |
 | `scalar.db.contact_port` | Connection port | Backend-specific |
 | `scalar.db.username` | Username / access key | — |
@@ -16,7 +16,7 @@ required set, the closed value sets, the cluster-mode and cross-partition mistak
 | `scalar.db.transaction_manager` | `consensus-commit`, `single-crud-operation`, `cluster` | `consensus-commit` |
 | `scalar.db.default_namespace_name` | Default namespace | — |
 | `scalar.db.metadata.cache_expiration_time_secs` | Metadata cache expiration (`-1` = no expiration) | `60` |
-| `scalar.db.active_transaction_management.expiration_time_millis` | Idle transaction expiration (`-1` = disable); from 3.19 the idle timer is refreshed on every transaction operation | `-1` (core), `60000` (cluster) |
+| `scalar.db.active_transaction_management.expiration_time_millis` | Idle transaction expiration (`-1` = disable); from 3.19 the idle timer is refreshed on every transaction operation | Core: the 3.20 `configurations.md` says `-1`, while the 3.20.0 release notes change the default from `-1` to `60000` — the bundle disagrees with itself; set it explicitly. Cluster: `60000` (3.20 `scalardb-cluster/scalardb-cluster-configurations.md` § Other ScalarDB Cluster configurations) |
 | `scalar.db.active_transaction_management.max_active_transactions` | 3.19+: cap on transactions tracked by active transaction management (Caffeine cache, Window-TinyLFU eviction) | `10000` |
 
 ## Backend-Specific Properties
@@ -116,7 +116,6 @@ scalar.db.multi_storage.storages.cassandra.password=cassandra
 | Property | Default |
 |----------|---------|
 | `scalar.db.consensus_commit.isolation_level` | `SNAPSHOT` |
-| `scalar.db.consensus_commit.serializable_strategy` | `EXTRA_READ` |
 | `scalar.db.consensus_commit.coordinator.namespace` | `coordinator` |
 | `scalar.db.consensus_commit.include_metadata.enabled` | `false` |
 | `scalar.db.consensus_commit.parallel_executor_count` | `128` |

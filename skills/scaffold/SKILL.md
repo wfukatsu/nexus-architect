@@ -23,12 +23,16 @@ You are a ScalarDB project scaffolding generator. Generate a complete starter pr
 
 ### Step 1: Interface Combination
 Ask: "Which interface combination?" (or determine from context)
-1. Core + CRUD + 1PC (development/testing)
-2. Core + CRUD + 2PC (multi-DB from single app)
-3. Cluster + CRUD + 1PC (production with CRUD API)
-4. Cluster + CRUD + 2PC (production multi-service CRUD)
-5. Cluster + JDBC + 1PC (production with SQL)
-6. Cluster + JDBC + 2PC (production multi-service SQL)
+1. Core + CRUD + 1PC (development/testing; multi-DB from a single app is a multi-storage one-phase transaction)
+2. Core + CRUD + 2PC (ScalarDB ≤ 3.19 only — removed in 3.20; existing 2PC code)
+3. Cluster + CRUD + 1PC (production with CRUD API; multi-service via the Microservice Transaction API, 3.19+)
+4. Cluster + CRUD + 2PC (ScalarDB ≤ 3.19 only — removed in 3.20; existing multi-service 2PC code)
+5. Cluster + JDBC + 1PC (production with SQL; multi-service via the `GLOBAL_TRANSACTION` mode, 3.20+)
+6. Cluster + JDBC + 2PC (ScalarDB ≤ 3.19 only — removed in 3.20; existing multi-service SQL 2PC code)
+
+Combinations 2, 4 and 6 exist only for a project pinned to ScalarDB 3.19 or earlier: the 3.20
+release notes remove the two-phase commit API from Core, Cluster and SQL. For a new project use 1
+(multi-storage, `multi-storage-transactions.md`), 3 or 5 (`rules/scalardb-2pc-patterns.md`).
 
 ### Step 2: Database Backend
 Ask: "Which database?" (for Core mode)
@@ -50,7 +54,9 @@ Java, Gradle plugins, the database image tag — per `rules/dependency-versions.
 `gh release list -R scalar-labs/scalardb`, Docker Hub tag API, `endoflife.date` for the Java/database
 support window), take the newest **stable** release of a supported line (never `-alpha`/`-beta`/`-rc`/
 `-SNAPSHOT`, never a moving `:latest` image tag), keep all ScalarDB artifacts on one version, and
-treat the versions in `code-patterns/*.md` as dated examples rather than the answer.
+treat the versions in `code-patterns/*.md` as dated examples rather than the answer. When
+combination 2, 4 or 6 was chosen, resolve the newest stable **3.19.x** instead — the API it uses is
+absent from 3.20.
 
 Then present the version decision table and ask the user to confirm it — unless they opted out for
 this project (`options.confirm_versions: false` in `work/pipeline-progress.json`, or
@@ -71,11 +77,11 @@ Generate all of the following files:
 
 Read the appropriate code pattern file from `${CLAUDE_PLUGIN_ROOT}/skills/common/references/code-patterns/`:
 - `core-crud-1pc.md`
-- `core-crud-2pc.md`
-- `cluster-crud-1pc.md`
-- `cluster-crud-2pc.md`
-- `cluster-jdbc-1pc.md`
-- `cluster-jdbc-2pc.md`
+- `core-crud-2pc.md` (ScalarDB ≤ 3.19 only)
+- `cluster-crud-1pc.md` (multi-service on combination 3: `cluster-crud-microservice-tx.md`)
+- `cluster-crud-2pc.md` (ScalarDB ≤ 3.19 only)
+- `cluster-jdbc-1pc.md` (multi-service on combination 5 has no pattern file: follow `rules/scalardb-2pc-patterns.md` § JDBC/SQL Two-Phase Commit for the `GLOBAL_TRANSACTION` mode — the 3.20 `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` yet, so take the statements from the 3.20 release notes)
+- `cluster-jdbc-2pc.md` (ScalarDB ≤ 3.19 only)
 
 These contain complete working examples to use as templates.
 

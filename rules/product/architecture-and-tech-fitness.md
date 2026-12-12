@@ -58,7 +58,8 @@ The standing checklist (assess all five every run):
   one transactional API. Editions: Community (Core library) / Enterprise Standard / Enterprise
   Premium (Cluster) — the SQL/JDBC interface is Premium, not Standard. Since 3.19 the cross-service
   interface is one-phase (Microservice Transaction API; the Transaction Coordinator runs 2PC
-  underneath on separated clusters) and the application-driven 2PC interface is deprecated. Since
+  underneath on separated clusters) and the application-driven 2PC interface is deprecated (3.19)
+  and removed in 3.20. Since
   3.20, Cluster also speaks the **PostgreSQL wire protocol** (psql / PostgreSQL drivers / BI, Enterprise),
   and the Apache-2.0 **Native JDBC** driver lets a legacy SQL application keep its native SQL on
   tables ScalarDB manages.

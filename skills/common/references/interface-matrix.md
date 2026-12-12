@@ -11,11 +11,11 @@ ScalarDB supports 6 interface combinations along three axes:
 | # | Name | Deployment | API | Transaction | Use Case |
 |---|------|-----------|-----|-------------|----------|
 | 1 | Core+CRUD+1PC | Core | CRUD | 1PC | Single-app, single-DB, development/testing. Multi-storage transactions from one app are 1PC too |
-| 2 | Core+CRUD+2PC | Core | CRUD | 2PC — **deprecated 3.19, absent from Core 3.20.0** | Existing code on ≤ 3.19 only; cross-storage from one app needs no 2PC |
+| 2 | Core+CRUD+2PC | Core | CRUD | 2PC — **deprecated in 3.19, removed in 3.20** | Existing code on ≤ 3.19 only; cross-storage from one app needs no 2PC |
 | 3 | Cluster+CRUD+1PC | Cluster | CRUD | 1PC | Production with ScalarDB Cluster — **including multi-service transactions** via the Microservice Transaction API (3.19+) |
-| 4 | Cluster+CRUD+2PC | Cluster | CRUD | 2PC — **deprecated interface (3.19)** | Existing multi-service code on the 2PC interface, ≤ 3.19; ADR-recorded deviations |
+| 4 | Cluster+CRUD+2PC | Cluster | CRUD | 2PC — **deprecated in 3.19, removed in 3.20** | Existing multi-service code on the 2PC interface, ≤ 3.19; ADR-recorded deviations |
 | 5 | Cluster+JDBC+1PC | Cluster | JDBC/SQL | 1PC | Production with ScalarDB SQL — multi-service via the SQL `GLOBAL_TRANSACTION` mode (3.20+) |
-| 6 | Cluster+JDBC+2PC | Cluster | JDBC/SQL | 2PC — **deprecated mode (3.19+)**; `JOIN`/`SUSPEND`/`RESUME` removed in 3.20 | Existing multi-service SQL code |
+| 6 | Cluster+JDBC+2PC | Cluster | JDBC/SQL | 2PC — **deprecated in 3.19, removed in 3.20** (with `JOIN`/`SUSPEND`/`RESUME`) | Existing multi-service SQL code on ≤ 3.19 |
 
 ## Decision Guide
 
@@ -23,23 +23,31 @@ ScalarDB supports 6 interface combinations along three axes:
 Do you need ScalarDB Cluster (production, auth, encryption)?
 ├── No → Core mode
 │   ├── Single database? → Core+CRUD+1PC (#1) ← Most common for development
-│   └── Multiple databases/services? → Core+CRUD+2PC (#2)
+│   ├── Multiple databases, one app? → Core+CRUD+1PC (#1) as a multi-storage transaction
+│   └── Multiple services? → no Core route on 3.20: Cluster+CRUD+1PC (#3) or ScalarDB Saga
 │
 └── Yes → Cluster mode
     ├── Prefer Java native API?
     │   ├── Single transaction context? → Cluster+CRUD+1PC (#3)
-    │   └── Multi-service transactions? → Cluster+CRUD+2PC (#4)
+    │   └── Multi-service transactions? → Cluster+CRUD+1PC (#3), Microservice Transaction API
     │
     └── Prefer standard SQL?
         ├── Single transaction context? → Cluster+JDBC+1PC (#5)
-        └── Multi-service transactions? → Cluster+JDBC+2PC (#6)
+        └── Multi-service transactions? → Cluster+JDBC+1PC (#5), `GLOBAL_TRANSACTION` mode (3.20+)
 ```
+
+The 2PC combinations (#2, #4, #6) are reached only by a project pinned to ScalarDB 3.19 or
+earlier that already runs on them: the 3.20 release notes remove the two-phase commit API from
+Core, Cluster and SQL (`releases/release-notes.md`). Multi-storage transactions are one-phase and
+available in every edition (`multi-storage-transactions.md`). The Microservice Transaction API is
+specific to ScalarDB Cluster (`scalardb-cluster/api-guide.md`); the Core section of the 3.20 release
+notes says "Use the GlobalTransaction API instead", but no Core page documents that API.
 
 ## Multi-Service Transactions Do Not Force 2PC
 
-The "multi-service" branches above assume the application drives the two-phase commit protocol
-itself. That interface is **deprecated as of ScalarDB 3.19** ("will be removed in a future
-release"); the application interface for a transaction that spans services is one-phase:
+On ScalarDB 3.19 and earlier, a multi-service transaction could also be written with the application
+driving the two-phase commit protocol itself. That interface is **deprecated in ScalarDB 3.19 and
+removed in 3.20**; the application interface for a transaction that spans services is one-phase:
 
 | Topology | Combination to use |
 |----------|--------------------|
@@ -48,8 +56,8 @@ release"); the application interface for a transaction that spans services is on
 | **Separated clusters, application-driven 2PC** | The **2PC** combination (#4 or #6) — ScalarDB ≤ 3.19 only, removed in 3.20; an ADR-recorded deviation |
 | **Eventual consistency across services** | Not a combination here — ScalarDB Saga (3.20 GA); see `rules/scalardb-saga-patterns.md` |
 
-Spring Data JDBC does not support the shared-cluster pattern; with it, multi-service still means the
-(deprecated) 2PC combination — raise that as a finding. Full selection rules:
+Spring Data JDBC does not support the shared-cluster pattern; with it, multi-service means the
+2PC combination (deprecated in 3.19, removed in 3.20, so ≤ 3.19 only) — raise that as a finding. Full selection rules:
 `rules/scalardb-2pc-patterns.md`.
 
 Note on editions: combinations #5 and #6 (JDBC/SQL) require **Enterprise Premium**, and #3–#6 all

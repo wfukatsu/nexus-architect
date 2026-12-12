@@ -43,8 +43,11 @@ Ask: "Which transaction mode?"
 - **One-phase commit (1PC)** — Standard transactions, including multi-storage from one application
   and, on Cluster 3.19+, transactions spanning services through the Microservice Transaction API
   (shared cluster, or separated clusters with `scalar.db.cluster.client.transaction_coordinator.*`)
-- **Two-phase commit (2PC)** — The application-driven 2PC interface, **deprecated as of 3.19**;
-  only for a release before 3.19, Core without Cluster, or Spring Data JDBC, as a recorded deviation
+- **Two-phase commit (2PC)** — The application-driven 2PC interface, **deprecated in 3.19 and
+  removed in 3.20** (3.20 release notes, Core, Cluster and SQL): only for a project pinned to 3.19 or
+  earlier — a release before 3.19, Core without Cluster, or Spring Data JDBC — as a recorded
+  deviation. On 3.20, transactions spanning services use the Microservice Transaction API (CRUD,
+  Cluster) or the SQL `GLOBAL_TRANSACTION` mode; Core has no documented route
 
 ### Step 4: Database Backend
 Ask: "Which database backend?"
@@ -55,6 +58,9 @@ Ask: "Which database backend?"
 - Cosmos DB
 - Oracle
 - SQL Server
+- Object storage — Amazon S3 (`s3`), Azure Blob Storage (`blob-storage`), Google Cloud Storage
+  (`cloud-storage`); **Private Preview** (3.20 `requirements.md`), so flag it before production use;
+  take its keys from the pinned `configurations.md` § S3 / Blob Storage / Cloud Storage
 - Multi-storage (multiple backends)
 
 ### Step 5: Generate Configuration

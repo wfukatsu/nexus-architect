@@ -102,7 +102,7 @@ Read `postgresql_schema_report.md` and extract:
 
 | PostgreSQL Type | ScalarDB Type | Notes |
 |-----------------|---------------|-------|
-| bigint | BIGINT | ⚠️ **Warning**: ScalarDB range is -2^53 to 2^53 only |
+| bigint | BIGINT | Range: -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) |
 | boolean | BOOLEAN | Direct mapping |
 | bytea | BLOB | Max ~2GB (2^31-1 bytes) |
 | character | TEXT | ⚠️ ScalarDB may map larger than source; size errors possible |
@@ -144,7 +144,7 @@ Read `postgresql_schema_report.md` and extract:
 
 #### Critical Warnings (From Official Documentation)
 
-> ⚠️ **BIGINT Range Warning**: The value range of BIGINT in ScalarDB is from **-2^53 to 2^53**, regardless of the size of bigint in the underlying database. If data outside this range exists in the imported table, ScalarDB cannot read it.
+> ⚠️ **BIGINT Range**: The value range of BIGINT in ScalarDB is **-2^63 to 2^63 - 1**; only the Cosmos DB for NoSQL and object storage adapters restrict it to **-2^53 to 2^53** (3.20 `database-adapters.md` § Value ranges and precision). A JDBC target accepts every 64-bit value — check the range only when the data moves to Cosmos DB for NoSQL or object storage. On a pinned release before 3.18, the restriction applied to every backend (3.18.0 release notes; the 3.16 and 3.17 `database-adapters.md` pages already show the relaxed range).
 
 > ⚠️ **Size Mapping Warning**: For certain data types (smallint, character, character varying), ScalarDB may map a data type larger than that of the underlying database. You will see errors when putting a value with a size larger than the size specified in the underlying database.
 

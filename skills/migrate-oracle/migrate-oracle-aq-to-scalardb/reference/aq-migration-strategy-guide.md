@@ -331,19 +331,19 @@ package com.example.scalardb.aq;
 import java.time.LocalDate;
 
 public class JobHistoryChangeMessage {
-    private int employeeId;        // [0] employee_id
+    private long employeeId;       // [0] employee_id (BIGINT after import)
     private String oldJobId;       // [1] old_job_id
     private String newJobId;       // [2] new_job_id
-    private int oldDeptId;         // [3] old_dept_id
-    private int newDeptId;         // [4] new_dept_id
+    private long oldDeptId;        // [3] old_dept_id
+    private long newDeptId;        // [4] new_dept_id
     private LocalDate changeDate;  // [5] change_date
     private LocalDate startDate;   // [6] start_date
     private double salary;         // [7] salary
     private String operationType;  // [8] operation_type
 
     // Getters and setters
-    public int getEmployeeId() { return employeeId; }
-    public void setEmployeeId(int employeeId) { this.employeeId = employeeId; }
+    public long getEmployeeId() { return employeeId; }
+    public void setEmployeeId(long employeeId) { this.employeeId = employeeId; }
     // ... all other getters/setters ...
 }
 ```
@@ -356,11 +356,11 @@ public static JobHistoryChangeMessage parseMessage(Message jmsMessage) throws Ex
     Object[] attrs = holder.asStruct().getAttributes();
 
     var msg = new JobHistoryChangeMessage();
-    msg.setEmployeeId(((BigDecimal) attrs[0]).intValue());
+    msg.setEmployeeId(((BigDecimal) attrs[0]).longValue());
     msg.setOldJobId((String) attrs[1]);
     msg.setNewJobId((String) attrs[2]);
-    msg.setOldDeptId(((BigDecimal) attrs[3]).intValue());
-    msg.setNewDeptId(((BigDecimal) attrs[4]).intValue());
+    msg.setOldDeptId(((BigDecimal) attrs[3]).longValue());
+    msg.setNewDeptId(((BigDecimal) attrs[4]).longValue());
     msg.setChangeDate(toLocalDate(attrs[5]));
     msg.setStartDate(toLocalDate(attrs[6]));
     msg.setSalary(((BigDecimal) attrs[7]).doubleValue());
@@ -380,7 +380,7 @@ private static LocalDate toLocalDate(Object oracleDate) {
 
 | Oracle Type in Object | Java Cast from `attrs[N]` |
 |----------------------|--------------------------|
-| NUMBER(p) | `((BigDecimal) attrs[N]).intValue()` or `.longValue()` |
+| NUMBER(p) | `((BigDecimal) attrs[N]).longValue()` for a BIGINT target column (an imported `NUMBER(p,0)` is BIGINT); `.intValue()` only for a column ScalarDB created as INT |
 | NUMBER(p,s) | `((BigDecimal) attrs[N]).doubleValue()` |
 | VARCHAR2 | `(String) attrs[N]` |
 | DATE | `toLocalDate(attrs[N])` — see helper above |
@@ -422,11 +422,11 @@ public class JobHistoryQueueConsumer {
             var upsert = Upsert.newBuilder()
                 .namespace(NAMESPACE)
                 .table("JOB_HISTORY")
-                .partitionKey(Key.ofInt("EMPLOYEE_ID", msg.getEmployeeId()))
+                .partitionKey(Key.ofBigInt("EMPLOYEE_ID", msg.getEmployeeId()))  // imported NUMBER(6) is BIGINT
                 .clusteringKey(Key.ofDate("START_DATE", msg.getStartDate()))
                 .dateValue("END_DATE", msg.getChangeDate())
                 .textValue("JOB_ID", msg.getOldJobId())
-                .intValue("DEPARTMENT_ID", msg.getOldDeptId())
+                .bigIntValue("DEPARTMENT_ID", msg.getOldDeptId())
                 .build();
             tx.upsert(upsert);
             tx.commit();
@@ -442,11 +442,11 @@ public class JobHistoryQueueConsumer {
             var upsert = Upsert.newBuilder()
                 .namespace(NAMESPACE)
                 .table("JOB_HISTORY")
-                .partitionKey(Key.ofInt("EMPLOYEE_ID", msg.getEmployeeId()))
+                .partitionKey(Key.ofBigInt("EMPLOYEE_ID", msg.getEmployeeId()))  // imported NUMBER(6) is BIGINT
                 .clusteringKey(Key.ofDate("START_DATE", msg.getStartDate()))
                 .dateValue("END_DATE", msg.getChangeDate())
                 .textValue("JOB_ID", msg.getNewJobId())
-                .intValue("DEPARTMENT_ID", msg.getNewDeptId())
+                .bigIntValue("DEPARTMENT_ID", msg.getNewDeptId())
                 .build();
             tx.upsert(upsert);
             tx.commit();

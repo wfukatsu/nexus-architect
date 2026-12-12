@@ -85,7 +85,7 @@ The following data types are **SUPPORTED** for ScalarDB import:
 
 | PostgreSQL Type | ScalarDB Type | Notes |
 |-----------------|---------------|-------|
-| bigint | BIGINT | ⚠️ Range: -2^53 to 2^53 only |
+| bigint | BIGINT | Range: -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) |
 | boolean | BOOLEAN | Direct mapping |
 | bytea | BLOB | Max ~2GB (2^31-1 bytes) |
 | character | TEXT | ⚠️ Size mapping warnings |
@@ -140,7 +140,9 @@ The following data types are **SUPPORTED** for ScalarDB import:
 ### Critical Data Type Warnings (Official)
 
 #### ⚠️ Warning 1: BIGINT Range Limitation
-> The value range of BIGINT in ScalarDB is from **-2^53 to 2^53** (-9,007,199,254,740,992 to 9,007,199,254,740,992), regardless of the size of bigint in the underlying database. If data outside this range exists in the imported table, ScalarDB cannot read it.
+> The value range of BIGINT in ScalarDB is **-2^63 to 2^63 - 1**; only the Cosmos DB for NoSQL and object storage adapters restrict it to **-2^53 to 2^53** (3.20 `database-adapters.md` § Value ranges and precision). A JDBC target accepts every 64-bit value — check the range only when the data moves to Cosmos DB for NoSQL or object storage. On a pinned release before 3.18, the restriction applied to every backend (3.18.0 release notes; the 3.16 and 3.17 `database-adapters.md` pages already show the relaxed range).
+
+Fill this warning only when the target storage is Cosmos DB for NoSQL or object storage, or the pinned release is before 3.18; otherwise write "Not applicable — JDBC target".
 
 - **Affected Columns**: {{BIGINT_AFFECTED_COLS}}
 - **Action Required**: {{BIGINT_ACTION}}
@@ -799,7 +801,7 @@ Based on schema analysis:
 |-----------------|---------------|-------------|-------|
 | SMALLINT | INT | -2^31 to 2^31-1 | |
 | INTEGER | INT | -2^31 to 2^31-1 | |
-| BIGINT | BIGINT | -2^53 to 2^53 | Range limitation |
+| BIGINT | BIGINT | -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) | Range check only for Cosmos DB / object storage |
 | SERIAL | INT | | Sequence replacement needed |
 | BIGSERIAL | BIGINT | | Sequence replacement needed |
 | REAL | FLOAT | 32-bit IEEE 754 | |

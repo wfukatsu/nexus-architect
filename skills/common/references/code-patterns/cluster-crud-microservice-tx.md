@@ -5,7 +5,7 @@ Transaction API** (`GlobalTransactionManager` / `GlobalTransaction` / `BranchTra
 application code is one-phase and **identical** for the shared-cluster and the separated-cluster
 patterns; only the properties files differ. On separated clusters the Transaction Coordinator node
 drives two-phase commit underneath. This replaces `cluster-crud-2pc.md`, whose interface is
-deprecated as of 3.19. Rules: `rules/scalardb-2pc-patterns.md`.
+deprecated as of 3.19 and removed in 3.20. Rules: `rules/scalardb-2pc-patterns.md`.
 
 > **Versions in this file are a dated example** (snapshot: 2026-10, grounded on the bundle's
 > `products/scalardb/3.20/scalardb-cluster/api-guide.md` § Microservice Transaction API and

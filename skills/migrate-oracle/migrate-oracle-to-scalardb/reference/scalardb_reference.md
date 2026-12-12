@@ -75,8 +75,8 @@ ScalarDB is a **universal hybrid transaction/analytical processing (HTAP) engine
 |---------|----------|
 | Community | Transaction processing across databases using primitive interfaces |
 | Enterprise Standard | Clustering, non-transactional storage operations, authentication/authorization |
-| Enterprise Premium | SQL interface (SQL API / JDBC / Spring Data JDBC / LINQ), GraphQL, encryption at rest and in transit, vector search (Private Preview), remote replication (Private Preview) |
-| Enterprise Premium Option | Attribute-based access control (ABAC) — a separately contracted add-on on top of Premium, in Private Preview |
+| Enterprise Premium | SQL interface (SQL API / JDBC / Spring Data JDBC / LINQ), GraphQL, encryption at rest and in transit, vector search (Public Preview), remote replication (Public Preview) |
+| Enterprise Premium Option | Attribute-based access control (ABAC) — a separately contracted add-on on top of Premium, in Public Preview |
 | ScalarDB Analytics (Enterprise Option) | Analytical query processing across ScalarDB-managed and non-managed data sources — contracted separately, **not** included in Enterprise Premium |
 
 Source: `products/scalardb/3.19/features.md` in the OKF knowledge bundle. Verify against the release
@@ -132,7 +132,7 @@ ScalarDB supports object storage as a storage backend - see **Section 13** for d
 |----------|--------|-------|------------|------------|-----------|----------|
 | BOOLEAN | NUMBER(1) | boolean | boolean | bit | boolean | BOOL |
 | INT | NUMBER(10) | int | int | int | int | N |
-| BIGINT | NUMBER(16) | bigint | bigint | bigint | bigint | N |
+| BIGINT | NUMBER(19) | bigint | bigint | bigint | bigint | N |
 | FLOAT | BINARY_FLOAT | real | real | float(24) | float | N |
 | DOUBLE | BINARY_DOUBLE | double | double precision | float | double | N |
 | TEXT | VARCHAR2(4000) | longtext | text | varchar(8000) | text | S |
@@ -157,32 +157,61 @@ When used as primary key or secondary index key, data types are converted differ
 
 ### Oracle Data Types → ScalarDB
 
+Rows copied from `products/scalardb/3.20/schema-loader-import.md` § Data-type mapping from JDBC
+databases to ScalarDB (Oracle), with its warnings; read the pinned release's page for another version.
+
 | Oracle Type | ScalarDB Type | Notes |
 |-------------|---------------|-------|
-| NUMBER(1) | BOOLEAN | Single digit numbers map to boolean |
-| NUMBER(p,0) where p ≤ 9 | INT | Integer without decimal |
-| NUMBER(p,0) where p ≤ 18 | BIGINT | Large integer without decimal |
-| NUMBER(p,s) where s > 0 | DOUBLE | Numbers with decimal places |
-| NUMBER (no precision) | DOUBLE | Unspecified precision |
-| VARCHAR2(n) | TEXT | Variable character string |
-| CHAR(n) | TEXT | Fixed-length becomes variable |
-| NVARCHAR2(n) | TEXT | Unicode variable string |
-| NCHAR(n) | TEXT | Unicode fixed-length |
-| CLOB | TEXT | Character large object |
-| NCLOB | TEXT | Unicode character large object |
-| DATE | DATE | Date only (no time in ScalarDB) |
-| TIMESTAMP | TIMESTAMP | Timestamp without timezone |
-| TIMESTAMP WITH TIME ZONE | TIMESTAMPTZ | Timestamp with timezone (UTC normalized) |
-| TIMESTAMP WITH LOCAL TIME ZONE | TIMESTAMPTZ | Local timezone converted |
-| BINARY_FLOAT | FLOAT | 32-bit floating point |
-| BINARY_DOUBLE | DOUBLE | 64-bit floating point |
-| BLOB | BLOB | Binary large object |
-| RAW(n) | BLOB | Raw binary data |
-| LONG RAW | BLOB | Legacy binary (deprecated) |
-| BFILE | NOT SUPPORTED | External file reference |
-| XMLTYPE | NOT SUPPORTED | XML data type |
-| SDO_GEOMETRY | NOT SUPPORTED | Spatial data type |
-| User-defined types | NOT SUPPORTED | Object types, nested tables |
+| BINARY_DOUBLE | DOUBLE | |
+| BINARY_FLOAT | FLOAT | |
+| BLOB | BLOB | Warning 2 |
+| CHAR | TEXT | Warning 1 |
+| CLOB | TEXT | |
+| DATE | DATE (default), TIME, TIMESTAMP | Warning 5 |
+| FLOAT | DOUBLE | Warning 3 |
+| LONG | TEXT | |
+| LONG RAW | BLOB | |
+| NCHAR | TEXT on the import page — **rejected on import in 3.20** (see below) | Warning 1 |
+| NCLOB | TEXT | |
+| NUMBER(p,s), with p ≠ 1 | BIGINT / DOUBLE | Warning 4 |
+| NUMBER(1,0) | BIGINT (default), BOOLEAN | Warning 5 |
+| NVARCHAR2 | TEXT on the import page — **rejected on import in 3.20** (see below) | Warning 1 |
+| RAW | BLOB | Warning 1 |
+| TIMESTAMP | TIMESTAMP (default) and TIME | Warning 5 |
+| TIMESTAMP WITH TIME ZONE | TIMESTAMPTZ | |
+| TIMESTAMP WITH LOCAL TIME ZONE | TIMESTAMPTZ | |
+| VARCHAR2 | TEXT | Warning 1 |
+
+Types not listed are not supported; the page names `INTERVAL`, `ROWID`, `UROWID`, `BFILE` and `JSON`
+among them. `XMLTYPE`, `SDO_GEOMETRY` and user-defined object types are not listed either, so they are
+not supported.
+
+Warnings, as the page states them:
+
+1. ScalarDB may map a data type larger than that of the underlying database; inserting a value larger
+   than the underlying column's limit then fails.
+2. The maximum size of `BLOB` in ScalarDB is about 2GB (2^31-1 bytes); Oracle `BLOB` can be larger, and
+   data larger than 2GB in an imported table cannot be read.
+3. ScalarDB does not support Oracle `FLOAT` columns with a higher precision than ScalarDB `DOUBLE`.
+4. ScalarDB does not support `NUMBER(p, s)` when `p` is larger than 18. It maps the column to `BIGINT`
+   if `s` is zero, otherwise to `DOUBLE` — round-up or round-off can then happen in the underlying
+   database, since the floating-point value is cast to a fixed-point value.
+5. The storage type can map to several ScalarDB types; override the default with the
+   `override-columns-type` field of the import schema file (for example `NUMBER(1,0)` → `BOOLEAN`).
+
+Where the bundle is silent or disagrees with itself:
+
+- **`NUMBER` without precision**: the page's rows name only `NUMBER(p,s)` and `NUMBER(1,0)`; it does
+  not say how a column declared without precision is imported. Do not assume a mapping — try the import
+  on a copy of the table against the pinned release and record the result.
+- **`NCHAR` / `NVARCHAR2`**: the 3.20 import page still lists them as `TEXT`, but the 3.20.0 release
+  notes change table import to reject them, because they cannot follow the TEXT collation order
+  (`releases/release-notes.md`, #4051). On 3.20, convert them before import (toolkit inference, not a
+  bundle statement: to `VARCHAR2` / `CHAR`, or `CLOB`); on 3.19 and earlier the page's `TEXT` mapping
+  stands.
+- **Generated accessors** follow the ScalarDB column type after import, not the Oracle precision:
+  an imported `NUMBER(p,0)` is `BIGINT` (`Key.ofBigInt`, `getBigInt`), never `INT`, and `NUMBER(1,0)`
+  is `BOOLEAN` only where `override-columns-type` says so.
 
 ---
 
@@ -192,7 +221,7 @@ When used as primary key or secondary index key, data types are converted differ
 
 | ScalarDB Type | Range/Limit | Oracle Comparison | Migration Impact |
 |---------------|-------------|-------------------|------------------|
-| BIGINT | -2^53 to 2^53 | NUMBER: -10^126 to 10^126 | Data validation required |
+| BIGINT | -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) | NUMBER: -10^126 to 10^126 | `NUMBER(p,s)` with p > 18 is not supported (`schema-loader-import.md` warning 4); validate values only for a Cosmos DB / object storage target |
 | BLOB | ~2GB (2^31-1 bytes) | BLOB: (4GB-1) × blocks | Large objects may truncate |
 | DATE | 1000-01-01 to 9999-12-31 | 4712 BC to 9999 AD | Historical dates may fail |
 | TIME | 00:00:00.000000 to 23:59:59.999999 | N/A | Microsecond precision |
@@ -454,7 +483,6 @@ scalar.db.password=scalardb_password
 
 # Transaction settings
 scalar.db.consensus_commit.isolation_level=SERIALIZABLE
-scalar.db.consensus_commit.serializable_strategy=EXTRA_READ
 ```
 
 ### ScalarDB Java Transaction API Connection

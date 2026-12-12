@@ -371,7 +371,6 @@ scalar.db.password={{SCALARDB_PASSWORD}}
 
 # Transaction settings
 scalar.db.consensus_commit.isolation_level=SERIALIZABLE
-scalar.db.consensus_commit.serializable_strategy=EXTRA_READ
 
 # Optional: Connection pool settings
 scalar.db.jdbc.connection_pool.min_idle=5
@@ -593,7 +592,6 @@ scalar.db.password={{SCALARDB_PASSWORD}}
 
 # Transaction settings
 scalar.db.consensus_commit.isolation_level=SERIALIZABLE
-scalar.db.consensus_commit.serializable_strategy=EXTRA_READ
 
 # Connection pool settings
 scalar.db.jdbc.connection_pool.min_idle=5
@@ -894,7 +892,6 @@ scalar.db.password={{SCALARDB_PASSWORD}}
 
 # Transaction settings
 scalar.db.consensus_commit.isolation_level=SERIALIZABLE
-scalar.db.consensus_commit.serializable_strategy=EXTRA_READ
 ```
 
 ### Step 6.3: Update Connection Configuration

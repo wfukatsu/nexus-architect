@@ -70,8 +70,8 @@ ScalarDB is a **universal hybrid transaction/analytical processing (HTAP) engine
 |---------|----------|
 | Community | Transaction processing across databases using primitive interfaces |
 | Enterprise Standard | Clustering, non-transactional storage operations, authentication/authorization |
-| Enterprise Premium | SQL interface (SQL API / JDBC / Spring Data JDBC / LINQ), GraphQL, encryption at rest and in transit, vector search (Private Preview), remote replication (Private Preview) |
-| Enterprise Premium Option | Attribute-based access control (ABAC) — a separately contracted add-on on top of Premium, in Private Preview |
+| Enterprise Premium | SQL interface (SQL API / JDBC / Spring Data JDBC / LINQ), GraphQL, encryption at rest and in transit, vector search (Public Preview), remote replication (Public Preview) |
+| Enterprise Premium Option | Attribute-based access control (ABAC) — a separately contracted add-on on top of Premium, in Public Preview |
 | ScalarDB Analytics (Enterprise Option) | Analytical query processing across ScalarDB-managed and non-managed data sources — contracted separately, **not** included in Enterprise Premium |
 
 Source: `products/scalardb/3.19/features.md` in the OKF knowledge bundle. Verify against the release
@@ -121,7 +121,7 @@ the project pins before relying on an edition boundary (`rules/scalardb-edition-
 
 | MySQL Type | ScalarDB Type | Notes |
 |------------|---------------|-------|
-| bigint | BIGINT | **Warning**: Range limited to -2^53 to 2^53 |
+| bigint | BIGINT | Range: -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) |
 | binary | BLOB | |
 | bit | BOOLEAN | |
 | blob | BLOB | **Warning**: Max ~2GB in ScalarDB |
@@ -169,11 +169,11 @@ the project pins before relying on an edition boundary (`rules/scalardb-edition-
 
 ### Warning 1: BIGINT Range Limitation
 
-The value range of BIGINT in ScalarDB is **-2^53 to 2^53** (-9,007,199,254,740,992 to 9,007,199,254,740,992), regardless of the size of bigint in MySQL.
+The value range of BIGINT in ScalarDB is **-2^63 to 2^63 - 1**; only the Cosmos DB for NoSQL and object storage adapters restrict it to **-2^53 to 2^53** (3.20 `database-adapters.md` § Value ranges and precision). A JDBC target accepts every 64-bit value — check the range only when the data moves to Cosmos DB for NoSQL or object storage. On a pinned release before 3.18, the restriction applied to every backend (3.18.0 release notes; the 3.16 and 3.17 `database-adapters.md` pages already show the relaxed range).
 
-**Impact**: If data outside this range exists in the imported table, ScalarDB cannot read it.
+**Impact**: None for a JDBC target on 3.18+ (the MySQL import path), where MySQL `BIGINT` and ScalarDB `BIGINT` have the same range. On Cosmos DB for NoSQL or object storage, a value outside -2^53 to 2^53 cannot be stored exactly.
 
-**Action**: Validate BIGINT columns before migration:
+**Action** (Cosmos DB for NoSQL or object storage target, or a release before 3.18, only): validate BIGINT columns before migration:
 ```sql
 SELECT COUNT(*) FROM your_table
 WHERE bigint_column < -9007199254740992
@@ -198,7 +198,7 @@ When importing `datetime` as TIMESTAMPTZ, ScalarDB will assume the data is in th
 
 | ScalarDB Type | Range/Limit | MySQL Comparison | Migration Impact |
 |---------------|-------------|------------------|------------------|
-| BIGINT | -2^53 to 2^53 | BIGINT: -2^63 to 2^63 | Data validation required |
+| BIGINT | -2^63 to 2^63 - 1 (-2^53 to 2^53 on Cosmos DB for NoSQL and object storage) | BIGINT: -2^63 to 2^63 - 1 | None on JDBC; validation required for Cosmos DB / object storage |
 | BLOB | ~2GB (2^31-1 bytes) | LONGBLOB: 4GB | Large objects may truncate |
 | DATE | 1000-01-01 to 9999-12-31 | Same | Compatible |
 | TIME | 00:00:00.000000 to 23:59:59.999999 | Same | Compatible |
@@ -341,7 +341,6 @@ scalar.db.password=scalardb_password
 
 # Transaction settings
 scalar.db.consensus_commit.isolation_level=SERIALIZABLE
-scalar.db.consensus_commit.serializable_strategy=EXTRA_READ
 ```
 
 ### ScalarDB Cluster SQL Client Configuration

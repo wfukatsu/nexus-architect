@@ -220,7 +220,7 @@ public void executeJdbc2pcWithRetry() throws SQLException, InterruptedException 
                     stmt.execute("PREPARE");
                 }
                 try (Statement stmt = conn.createStatement()) {
-                    stmt.execute("VALIDATE"); // Only if SERIALIZABLE + EXTRA_READ
+                    stmt.execute("VALIDATE"); // Required under SERIALIZABLE on 3.19; call it unconditionally
                 }
 
                 conn.commit(); // Final commit

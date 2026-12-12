@@ -158,7 +158,7 @@ COMMIT;
 2. **Same connection routing**: All statements in a 2PC transaction must go to the same ScalarDB Cluster node
 3. **Session affinity**: Required when using L7 load balancers
 4. **Participant coordination**: Still requires RPC between services to coordinate the 2PC protocol
-5. **VALIDATE** is only needed for `SERIALIZABLE` isolation with `EXTRA_READ` strategy
+5. **VALIDATE** is required under `SERIALIZABLE` on 3.19 (the `EXTRA_READ` strategy key no longer exists); call it unconditionally — `rules/scalardb-2pc-patterns.md` § Validate Is Version-Dependent
 6. **Error code 301 on commit** must NOT trigger rollback (see below)
 
 ## Handling SQLException error code 301 in 2PC
