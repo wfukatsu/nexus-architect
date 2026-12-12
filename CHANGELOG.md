@@ -7,6 +7,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.88.0] - 2026-12-13
+
+One new command, `/architect:design-scalardb-access-control`, two samples that measure ScalarDB Cluster itself,
+and a review of the rule files (pull requests #390, #391, #400, #401).
+
+### Added
+
+- **`/architect:design-scalardb-access-control`** (`skills/design-scalardb-access-control/`): designs who may do
+  what to data in ScalarDB Cluster — accounts, roles and privileges (RBAC), row-level attribute-based access
+  control (ABAC) where it is needed, the paths around those controls, the statements that apply the design and
+  the cases that verify it. Extension tier, `model: opus`, slash-invoked. Writes
+  `reports/08_infrastructure/scalardb-access-control.md`, `.sql` and `work/scalardb-access-control.json`.
+- **`rules/scalardb-access-control.md`**: what ScalarDB's users, privileges, roles and ABAC do, as measured, and
+  the design rules drawn from least privilege, fail-safe defaults, separation of duties and complete mediation.
+- **`tools/lib/scalardb_access_control.py`** (`check`, `sql`, `matrix`): checks the design file, decides every
+  verification case from its model of ScalarDB, generates the statements in apply order with password
+  placeholders, and lists effective privileges.
+- **`samples/scalardb-access-control/`**: 45 probes against a real cluster with authentication, authorization
+  and ABAC on, including the generated statements applied to it. Results:
+  `docs/scalardb-access-control-verification.md` (`_ja`).
+- **`samples/scalardb-interface-patterns/`**: 30 probes of which ScalarDB interface serves a service-local and a
+  cross-service transaction, on a shared cluster and on separated clusters behind a Transaction Coordinator.
+  Results: `docs/scalardb-interface-verification.md` (`_ja`).
+- **`rules/scalardb-2pc-legacy.md`**: the application-driven two-phase commit interface that ScalarDB 3.20
+  removed, kept for existing 3.19 code only.
+
+### Changed
+
+- **`rules/scalardb-2pc-patterns.md` is now `rules/scalardb-cross-service-transactions.md`**: choosing the
+  cross-service approach and the Microservice Transaction API. Every citation follows.
+- `rules/scalardb-postgres-frontend-patterns.md` and the cross-service rule carry what the probes measured: a
+  PostgreSQL-frontend session never joins a global transaction and accepts `BEGIN BRANCH` silently; the SQL
+  client's Transaction Coordinator keys differ from the CRUD client's; no two-phase commit API is in 3.20.
+- `rules/scalardb-coding-patterns.md` indexes every ScalarDB rule file.
+- `/architect:design-security` names the new skill as the one that designs what ScalarDB enforces under it.
+
+### Fixed
+
+- `rules/scalardb-edition-profiles.md` and `rules/okf-knowledge-bundle.md` no longer call an unmaintained
+  ScalarDB line supported: version support is read from the bundle when the decision is made.
+- `rules/sql-migration.md` and `rules/product/architecture-and-tech-fitness.md`: the PostgreSQL frontend is an
+  Enterprise Premium feature.
+- ID prefixes in three product rules (`CTX-`, `PG-`, `HOOK-`) match the skills that write them.
+- Contradictions inside `rules/system-migration.md`, `rules/ai-code-quality-gate.md`,
+  `rules/evaluation-frameworks.md` (overlapping MMI bands) and `rules/infra/environments.md`.
+
+### Notes
+
+- The new skill has not been run on a project; its rule, checker and generated statements are what was
+  verified, on ScalarDB 3.20.2. The probes need a ScalarDB licence (the access-control ones, the Enterprise
+  Premium Option) and are outside `tools/run-tests.sh`.
+
 ## [0.87.0] - 2026-12-13
 
 One new command, `/architect:revise-design`, and three new flags, with the fixes found while running it on the

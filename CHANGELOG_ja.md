@@ -7,6 +7,56 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.88.0] - 2026-12-13
+
+新しいコマンド `/architect:design-scalardb-access-control`、ScalarDB Cluster の挙動を実機で測るサンプル 2 つ、
+ルールファイルの見直しを含みます（プルリクエスト #390、#391、#400、#401）。
+
+### 追加
+
+- **`/architect:design-scalardb-access-control`**（`skills/design-scalardb-access-control/`）: ScalarDB Cluster
+  のデータに対して誰が何をできるかを設計します。アカウント・ロール・権限（RBAC）、必要な場合の行単位の属性
+  ベースアクセス制御（ABAC）、これらを迂回する経路、設計を適用する SQL、検証ケースまでを扱います。拡張ティア、
+  `model: opus`、スラッシュコマンドで呼び出します。出力は `reports/08_infrastructure/scalardb-access-control.md`、
+  同 `.sql`、`work/scalardb-access-control.json` です。
+- **`rules/scalardb-access-control.md`**: ScalarDB のユーザー・権限・ロール・ABAC の実測した挙動と、最小権限、
+  既定は拒否、職務の分離、完全な仲介から導いた設計規則。
+- **`tools/lib/scalardb_access_control.py`**（`check`、`sql`、`matrix`）: 設計ファイルを検査し、検証ケースを
+  ScalarDB のモデルから判定し、適用順の SQL をパスワードのプレースホルダーつきで生成し、実効権限を一覧します。
+- **`samples/scalardb-access-control/`**: 認証・認可と ABAC を有効にした実クラスタに対する検証 45 件。生成した
+  SQL の適用も含みます。結果は `docs/scalardb-access-control-verification_ja.md`。
+- **`samples/scalardb-interface-patterns/`**: サービス内とサービス間のトランザクションにどのインターフェイスを
+  使うかの検証 30 件。共有クラスタと、Transaction Coordinator を挟んだ分離クラスタの両方で実行します。結果は
+  `docs/scalardb-interface-verification_ja.md`。
+- **`rules/scalardb-2pc-legacy.md`**: ScalarDB 3.20 で削除された、アプリケーション主導の 2 相コミットの
+  インターフェイス。3.19 の既存コード専用です。
+
+### 変更
+
+- **`rules/scalardb-2pc-patterns.md` を `rules/scalardb-cross-service-transactions.md` に改名**しました。
+  サービス間の方式の選択と Microservice Transaction API を扱います。参照はすべて追従しています。
+- `rules/scalardb-postgres-frontend-patterns.md` とサービス間のルールに、実測の結果を反映しました。PostgreSQL
+  接続のセッションはグローバルトランザクションに参加せず、`BEGIN BRANCH` を黙って受理します。SQL クライアントの
+  Transaction Coordinator の設定キーは CRUD クライアントと異なります。3.20 に 2 相コミットの API はありません。
+- `rules/scalardb-coding-patterns.md` が、ScalarDB のルールファイルをすべて案内するようになりました。
+- `/architect:design-security` が、その下で ScalarDB が強制する内容を設計するスキルとして新スキルを案内します。
+
+### 修正
+
+- `rules/scalardb-edition-profiles.md` と `rules/okf-knowledge-bundle.md` が、保守の終わった ScalarDB の系列を
+  サポート中と記載していました。サポート状況は、判断時にバンドルから読む形に改めました。
+- `rules/sql-migration.md` と `rules/product/architecture-and-tech-fitness.md`: PostgreSQL 接続は Enterprise
+  Premium の機能です。
+- product のルール 3 本の ID 接頭辞（`CTX-`、`PG-`、`HOOK-`）を、実際に書き出すスキルに合わせました。
+- `rules/system-migration.md`、`rules/ai-code-quality-gate.md`、`rules/evaluation-frameworks.md`（MMI の点数帯の
+  重なり）、`rules/infra/environments.md` の内部の矛盾を解消しました。
+
+### 補足
+
+- 新しいスキルは、実際のプロジェクトではまだ実行していません。検証したのは、ルール、検査ツール、生成した SQL
+  で、ScalarDB 3.20.2 が対象です。実機検証には ScalarDB のライセンスが必要で（アクセス制御の検証には
+  Enterprise Premium のオプションも）、`tools/run-tests.sh` には含まれません。
+
 ## [0.87.0] - 2026-12-13
 
 新しいコマンド `/architect:revise-design` と 3 つの新しいフラグを追加し、`samples/ec-monolith` のデモで実際に
