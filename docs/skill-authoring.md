@@ -180,6 +180,16 @@ of `rules/eli5-summary.md`: required when `options.eli5` of the project's progre
 (`async`) and, waiting, at Stop/SubagentStop — `claude -p` kills a background hook at teardown, and
 the turn-end firing is the one that flushes the pending bucket.
 
+`block-on-gate-fail.sh` is the one `PreToolUse` hook. It runs before every Bash call and stands down
+before parsing anything unless the event mentions a push or a PR/MR; then it refuses `git push` (not
+`--dry-run`), `gh pr create|merge` and `glab mr create|merge` with exit 2 while the pipeline project at
+or above the working directory — or above the main checkout, from a git worktree — has a
+`reports/09_verification/quality-gate.json` whose verdict is FAIL. No pipeline project, no verdict
+file, an unreadable one, PASS or CONDITIONAL: silent. One blocking copy is enough to refuse the call,
+so the `claim.sh` guard holds here too. It reads the command text, so a push made by a script the
+command runs is not seen, and the verdict file is per project, not per item: a FAIL left by another
+item holds this one until the gate runs again.
+
 **What the validators do not see.** They match Write and Edit. A report written by a script or a
 shell redirection (`tools/build-report.py`, `> reports/x.md`) reaches no `PostToolUse` matcher and
 is not checked. A skill that writes Markdown under `reports/` through Bash runs the three
