@@ -69,7 +69,8 @@ whose it is. Run by `/product:start`, the orchestrator stamps it. Run on its own
 `phases.design-api` in `work/pipeline-progress.json` to `status: "in_progress"` with
 `plugin: "product"` and `started_at`; after the last step set `completed` with `completed_at`,
 `outputs` and `summary`. The write is additive — no other entry or option is touched — and an
-entry that already carries `plugin: "architect"` is the architect phase's: leave it and say so.
+entry that already carries `plugin: "architect"` is the architect phase's: leave it, and stamp
+`phases["product:design-api"]` with the same fields instead.
 No registry file: say the run is untracked and go on.
 
 ## Output

@@ -94,6 +94,15 @@ class Review:
         # A phase entry is normally an object; a bare string is read as its status.
         self.phases = {k: v if isinstance(v, dict) else {"status": v} if isinstance(v, str) else {}
                        for k, v in (phases.items() if isinstance(phases, dict) else [])}
+        # The consolidated report is the architect pipeline's. For a phase name both manifests
+        # define, `architect:<phase>` is this pipeline's entry when the product pipeline stamped
+        # the bare key first, and `product:<phase>` is never this report's phase.
+        for key in sorted(self.phases):
+            prefix, sep, bare = key.partition(":")
+            if sep and prefix in ("product", "architect") and bare:
+                entry = self.phases.pop(key)
+                if prefix == "architect":
+                    self.phases[bare] = entry
         self.options = progress.get("options") or {}
         synthesis = read_json(os.path.join(project, "reports", "review", "review-synthesis.json"))
         self.synthesis_readable = isinstance(synthesis, dict)

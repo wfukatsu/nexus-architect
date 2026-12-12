@@ -87,8 +87,11 @@ part of the automated run.
    is the only signal that a phase is running while it runs — `/architect:report-status`
    renders it, and the token-usage hook attributes cost to whatever is `in_progress`,
    using `plugin` to keep the two pipelines' spend separable under the four phase names
-   both manifests define. The product pipeline writes this same file, so never re-register
-   or reset an entry that is not this manifest's — including under `--rerun-from`
+   both manifests define. The product pipeline writes this same file, so never re-register,
+   reset or stamp over an entry that is not this manifest's — including under `--rerun-from`
+   and when recording a phase `skipped`. Where one of those four names already holds the
+   product pipeline's entry (`plugin: "product"`), this pipeline's entry for the phase is
+   `phases["architect:<phase>"]`: stamp and read that key, and leave the bare one as it is
    (@skills/common/progress-registry.md § One Registry, Two Pipelines)
 9. Accumulate findings in `work/context.md` between phases
 

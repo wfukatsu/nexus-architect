@@ -154,6 +154,13 @@ def check_orchestration(root):
           good["measured"] and good["max_concurrent_phases"] == 2 and good["model_mismatches"] == 0
           and good["dependency_violations"] == 0 and good["phases_unobserved"] == [], good)
     check("a plugin prefix on a phase name is the same phase", good["phases_observed"] == 3, good)
+    keyed = project("keyed", [tick([early], early_tier + "-5"), tick(["architect:" + late, opus], "sonnet-5", "opus")],
+                    [event("PHASE_STARTED", early, 1), event("PHASE_COMPLETED", early, 5),
+                     event("PHASE_STARTED", late, 5), event("PHASE_COMPLETED", late, 9)],
+                    {early: "completed", "architect:" + late: "completed", opus: "completed",
+                     "product:" + late: "completed"})
+    check("a registry key `architect:<phase>` is that phase completed, and `product:<phase>` is not counted",
+          keyed["phases_observed"] == 3 and keyed["phases_unobserved"] == [] and keyed["model_mismatches"] == 0, keyed)
     wide = project("wide", [tick(["a", "b", "c", "d"], "opus")], [], {})
     check("four phases in one tick are counted as four", wide["max_concurrent_phases"] == 4, wide)
     inline = project("inline", [tick([late], "opus"), tick([opus], "opus")], [], done)

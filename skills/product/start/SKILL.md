@@ -71,7 +71,10 @@ default), every report, or none — and record it as `options.eli5` (`technical`
    pre-write is what makes `/product:report-status` show the phase as running and what
    attributes its tokens to it; `plugin` is what keeps that attribution off the architect
    pipeline's phase of the same name, since both pipelines write this one file — add to it,
-   never re-register it. Append key decisions to `work/context.md` after each phase.
+   never re-register it, and where `map-domains`, `design-api`, `create-domain-story` or
+   `report` already holds a `plugin: "architect"` entry, stamp `phases["product:<phase>"]`
+   and leave the bare key as it is (@skills/common/progress-registry.md § One Registry, Two
+   Pipelines). Append key decisions to `work/context.md` after each phase.
 4. **Validation gate** — after Phase 1 (`define-vision`, `define-scope`), run
    `/product:validate-assumptions`. Read `gates.validate-assumptions.verdict` from
    `pipeline-progress.json` (values and rule: @rules/product/assumption-validation.md):

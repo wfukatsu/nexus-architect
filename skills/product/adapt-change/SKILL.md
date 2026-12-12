@@ -75,9 +75,13 @@ Apply a change to an existing product design with **minimal, reversible** re-run
    expand/shrink the set; write "change → impacted ID → re-evaluate? + reason" to
    `impact-analysis.md`.
 4. **Split the set at the plugin boundary.** Partition the confirmed candidates into
-   **product-owned** and **architect-owned** using each node's `skill` field (and its
-   `source_file` — anything under `reports/00_requirements/` or a later architect directory is
-   architect's). Only the product side is re-run below.
+   **product-owned** and **architect-owned** by each node's `source_file`: a node is product's
+   only when the file is under `reports/00_core/`, `01_ux/`, `02_spec/`, `03_domain/`,
+   `04_quality/` or `05_adaptation/`; everything else (`reports/00_requirements/`,
+   `reports/03_design/` and the other architect directories) is architect's. The `skill` field
+   alone does not decide it — `map-domains`, `design-api`, `create-domain-story` and `report`
+   are skills of both pipelines, so an `ADR-` node written by the architect's `design-api`
+   carries the same `skill` as a product node. Only the product side is re-run below.
 5. **Confirm** — present the impact set via `AskUserQuestion`, with the architect-owned items
    shown as *reported, not re-run* so the user sees what will and will not be touched (skip under
    `--auto`).

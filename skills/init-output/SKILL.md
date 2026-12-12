@@ -70,7 +70,9 @@ chose during the product run.
      `design-api`, `create-domain-story`, `report` — and the registry keys phases by bare
      name, so an existing entry under one of them may describe the **product** phase rather
      than this one. Leave it exactly as it is. If it carries `"plugin": "product"` the
-     question is settled and there is nothing to report; if it carries no `plugin` at all
+     question is settled and there is nothing to report — the architect's own entry for that
+     phase is written, when the phase runs, under `architect:<phase>`
+     (@skills/common/progress-registry.md § One Registry, Two Pipelines); if it carries no `plugin` at all
      and is already `completed`, append one line to `warnings[]` naming it and stating that
      its status may belong to the product pipeline, so the architect phase is unverified.
      The status dashboard renders `warnings[]`, so the ambiguity is visible instead of
@@ -101,7 +103,8 @@ chose during the product run.
   (`map-domains`, `design-api`, `create-domain-story`, `report`): an entry stamped
   `"plugin": "product"` (or unstamped, with the product phase's declared outputs on disk) is
   the product pipeline's record — its summary, outputs and completion time — and is left
-  exactly as it is, as the colliding-names rule above says for a first run. `options` and
+  exactly as it is, as the colliding-names rule above says for a first run; this pipeline's
+  own entry for such a name is then `phases["architect:<phase>"]`, and that is the one reset. `options` and
   `gates` keep every value. `--reset` does not touch `work/context.md` or
   `work/traceability.json`; both are shared with the product pipeline.
 

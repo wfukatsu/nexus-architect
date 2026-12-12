@@ -181,7 +181,13 @@ def registry_statuses(progress):
         else:
             continue
         if isinstance(status, str):
-            record = {"status": status, "plugin": plugin if isinstance(plugin, str) else None}
+            # `<plugin>:<phase>` is the second pipeline's entry for a name both manifests define
+            # (progress-registry.md § One Registry, Two Pipelines): the event names the phase and
+            # the pipeline separately, as it does for every other entry.
+            prefix, sep, bare = str(name).partition(":")
+            namespaced = bool(sep) and prefix in ("product", "architect") and bool(bare)
+            record = {"status": status, "phase": bare if namespaced else name,
+                      "plugin": prefix if namespaced else plugin if isinstance(plugin, str) else None}
             for key in STAMPS:
                 record[key] = _stamp(entry, key)
             out[name] = record
@@ -212,13 +218,13 @@ def diff_registry(before, after, actor=None, source="hook", ts=None):
         event = STATUS_EVENT.get(status)
         if not event:
             continue
-        plugin = entry.get("plugin")
+        plugin, phase = entry.get("plugin"), entry.get("phase") or name
         if (before.get(name) in (None, "pending") and status in ("completed", "failed", "awaiting_approval", "revising")
                 and entry.get("started_at")):
-            events.append(make_event("PHASE_STARTED", phase=name, plugin=plugin, actor=actor, source=source,
+            events.append(make_event("PHASE_STARTED", phase=phase, plugin=plugin, actor=actor, source=source,
                                      ts=entry["started_at"]))
         when = entry.get(STATUS_STAMP.get(status, "")) or ts
-        events.append(make_event(event, phase=name, plugin=plugin, actor=actor, source=source, ts=when))
+        events.append(make_event(event, phase=phase, plugin=plugin, actor=actor, source=source, ts=when))
     return events
 
 

@@ -225,7 +225,10 @@ rather than leaving the omission silent.
    `/architect:report-status` show the phase as running and what attributes its token cost
    to it; `plugin` is what keeps that attribution off the product pipeline's phase of the
    same name. On the handoff path this file already holds product's phases — add to it,
-   never re-register it
+   never re-register it, and where `map-domains`, `design-api`, `create-domain-story` or
+   `report` already holds a `plugin: "product"` entry, stamp `phases["architect:<phase>"]`
+   and leave the bare key as it is (@skills/common/progress-registry.md § One Registry, Two
+   Pipelines)
 5. After `investigate`: when the technology stack reports a presentation layer, offer UI analysis
    and UX evaluation (see UI Analysis Option), then run `analyze-ui` before `analyze` and
    `evaluate-ux` alongside the other evaluations

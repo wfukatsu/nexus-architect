@@ -102,7 +102,8 @@ Steps:
 3. **Stamp the phase** in `work/pipeline-progress.json` per @skills/common/progress-registry.md
    — `in_progress` before the run, then `completed` with `outputs` and a one-line `summary`
    afterwards. Write `"plugin": "product"`: `report` is defined by both manifests, so that
-   field is the only thing that says whose entry this is.
+   field says whose entry this is. When `phases.report` already holds the architect's entry
+   (`plugin: "architect"`), leave it and stamp `phases["product:report"]` instead.
 4. **Note it** in `work/context.md` — one line under the report phase with the printed numbers.
 
 The tool inlines Mermaid from the first copy it finds — the one named on the command line,

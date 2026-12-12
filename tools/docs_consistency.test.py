@@ -1077,5 +1077,26 @@ if "serializable_strategy" in read("skills/common/references/configuration-refer
 check("no migration file or configuration reference writes `serializable_strategy`",
       not stale_key, stale_key)
 
+# A phase name both manifests define holds the first pipeline's entry under the bare key; the
+# second pipeline writes `<plugin>:<phase>` beside it instead of over it (#349). The rule lives
+# in progress-registry.md, and every skill that stamps one of the four names points at the key.
+registry_doc = read("skills/common/progress-registry.md")
+check("progress-registry.md states the namespaced key for a shared name already held",
+      "`<plugin>:<phase>`" in registry_doc and 'phases["architect:design-api"]' in registry_doc
+      and "leave that entry exactly as it is" in registry_doc)
+unpointed = [path for path, key in (
+    ("skills/pipeline/SKILL.md", 'phases["architect:<phase>"]'),
+    ("skills/start/SKILL.md", 'phases["architect:<phase>"]'),
+    ("skills/init-output/SKILL.md", 'phases["architect:<phase>"]'),
+    ("skills/report/SKILL.md", 'phases["architect:report"]'),
+    ("skills/product/start/SKILL.md", 'phases["product:<phase>"]'),
+    ("skills/product/init-output/SKILL.md", 'phases["product:<phase>"]'),
+    ("skills/product/report/SKILL.md", 'phases["product:report"]'),
+    ("skills/product/map-domains/SKILL.md", 'phases["product:map-domains"]'),
+    ("skills/product/design-api/SKILL.md", 'phases["product:design-api"]'),
+    ("skills/product/create-domain-story/SKILL.md", 'phases["product:create-domain-story"]'),
+) if key not in read(path)]
+check("every skill that stamps a shared phase name names its namespaced key", not unpointed, unpointed)
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

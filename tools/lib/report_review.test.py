@@ -234,6 +234,17 @@ def main():
               and "odd" not in r["dimensions"]["completeness"]["phases_completed"], r["dimensions"]["completeness"])
         write(proj, "work/pipeline-progress.json", json.dumps(PROGRESS))
 
+        print("a shared phase name held by both pipelines")
+        prog = json.loads(json.dumps(PROGRESS))
+        prog["phases"]["architect:zz-own"] = {"status": "completed", "plugin": "architect"}
+        prog["phases"]["product:zz-theirs"] = {"status": "completed"}
+        write(proj, "work/pipeline-progress.json", json.dumps(prog))
+        done = R.Review(proj).run()["dimensions"]["completeness"]["phases_completed"]
+        check("`architect:<phase>` is read as the phase, and `product:<phase>` is not this report's",
+              "zz-own" in done and "architect:zz-own" not in done
+              and not any("zz-theirs" in name for name in done), done)
+        write(proj, "work/pipeline-progress.json", json.dumps(PROGRESS))
+
         print("Japanese output language")
         prog = dict(PROGRESS); prog["options"] = {"output_language": "ja"}
         write(proj, "work/pipeline-progress.json", json.dumps(prog))

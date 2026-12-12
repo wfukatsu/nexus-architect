@@ -352,9 +352,11 @@ def orchestration(project):
     import pipeline_status_data as P
     manifest = P.load_phase_manifest("architect")
     entries = progress.get("phases") if isinstance(progress, dict) and isinstance(progress.get("phases"), dict) else {}
-    completed = sorted(name for name, entry in entries.items()
-                       if name in manifest and isinstance(entry, dict) and entry.get("status") == "completed"
-                       and entry.get("plugin", "architect") == "architect")
+    # `architect:<phase>` is the architect's entry for a name the product pipeline stamped first.
+    completed = sorted({_bare(name) for name, entry in entries.items()
+                        if not str(name).startswith("product:") and _bare(name) in manifest
+                        and isinstance(entry, dict) and entry.get("status") == "completed"
+                        and entry.get("plugin", "architect") == "architect"})
 
     most, seen = 0, {}
     for tick in ticks or []:

@@ -82,6 +82,23 @@ def main():
               and len(A.read_events(project, tail=1)) == 1)
         check("no file reads as no events", A.read_events(os.path.join(root, "none")) == [])
 
+        print("a shared phase name held by both pipelines")
+        both = A.registry_statuses({"phases": {
+            "design-api": {"status": "completed", "plugin": "product"},
+            "architect:design-api": {"status": "in_progress"},
+            "other:thing": {"status": "completed"},
+        }})
+        check("a namespaced key keeps its own record, naming the phase and the pipeline",
+              both["architect:design-api"]["phase"] == "design-api"
+              and both["architect:design-api"]["plugin"] == "architect"
+              and both["design-api"]["plugin"] == "product"
+              and both["other:thing"]["phase"] == "other:thing", both)
+        got = [(e["event"], e["phase"], e["plugin"]) for e in A.diff_registry(
+            {"design-api": "completed"}, both, ts="2026-01-01T00:00:00+00:00")]
+        check("its events carry the bare phase name and its pipeline; the other entry is unchanged",
+              got == [("PHASE_STARTED", "design-api", "architect"),
+                      ("PHASE_COMPLETED", "other:thing", None)], got)
+
         print("registry transitions")
         before = {"investigate": "in_progress", "analyze": "pending", "report": "completed"}
         after = A.registry_statuses({"phases": {
