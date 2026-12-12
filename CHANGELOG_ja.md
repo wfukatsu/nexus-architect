@@ -7,6 +7,34 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.85.1] - 2026-12-12
+
+0.85.0 で「未確認」とした 7 点を確定しました（Issue #331、PR #332）。5 点は 3.20.2 のリリースと現行の
+公式ドキュメントで確認し、2 点は Scalar 社の回答によります。コマンドの追加・削除はありません。
+
+### 変更
+- **SQL のグローバルトランザクションは 3.20 で使えます。ScalarDB Cluster 経由のみです。** ScalarDB SQL と
+  その JDBC ドライバーの `GLOBAL_TRANSACTION` モード（`BEGIN BRANCH` / `END BRANCH`）です。ダイレクトモードは
+  拒否し、Spring Data JDBC には経路がありません。パターンガイドの「CRUD のみ」はリリースより遅れています。
+- **PostgreSQL ワイヤープロトコルのセッションは、サービスをまたぐトランザクションに参加できません。**
+  サービス間トランザクションは ScalarDB クライアントで書きます。
+- **Cluster の PostgreSQL ワイヤープロトコルは Enterprise Premium です**（Scalar 社の回答。リリースノートは
+  Enterprise とだけ記載）。「Premium の SQL を契約していなくても使える代替」という記述は削除しました。
+- **リモートレプリケーション中のクラスターは参加ノードになれません。** 分離クラスターのグローバル
+  トランザクションとは併用できないので、共有クラスターか ScalarDB Saga を使います。
+- **.NET クライアント SDK は Microservice Transaction API に未対応です。** ほかの Java 以外のクライアントも
+  文書化されていません。
+- **ScalarDB Analytics は 3.20 から 2 版あります。** Community（Apache-2.0、ライセンスキーもメータリングも
+  不要）と Enterprise Option（両方必要）です。`design-scalardb-analytics` は版を明記し、`estimate-cost` は
+  版ごとに見積もります。
+- **ScalarDB Saga は、独自のライセンスでサポート対象です**（Scalar 社の回答）。エンジンは Apache-2.0 のままで、
+  動かすのに Enterprise エディションは不要です。`estimate-cost` はサポートライセンスを別の行として出します。
+- `review-scalardb` は、分離クラスターの設計でこれらを 1 つずつ確認します。
+
+### 未検証
+- 実際の ScalarDB 環境では何も動かしていません。リリースとドキュメントを読んだ結果です。スキルをモデルで
+  実行しての確認もしていません。
+
 ## [0.85.0] - 2026-12-12
 
 ScalarDB に関する記述を、2026-12-02 版のナレッジバンドルと突き合わせて直しました。対象は PostgreSQL
