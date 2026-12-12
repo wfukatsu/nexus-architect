@@ -7,6 +7,45 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.86.1] - 2026-12-13
+
+0.86.0 で `samples/ec-monolith` のデモの設計フェーズをやり直した際に見つかった 4 件の欠陥を直しました
+（Issue #369、#371〜#373、PR #370・#374）。読み取り専用のツールを 3 つ追加・拡張しています。コマンドやフラグの
+追加・削除はありません。
+
+### 修正
+- **フェーズの状態が書きかけのまま実行が終わることがなくなりました。** オーケストレーターが 2 つのフェーズを、
+  `completed_at`・`outputs`・`summary` を書いたのに `in_progress` のまま残し、完了として報告していました。
+  新しい `tools/lib/registry_check.py <project_dir> [end]` が、こうした項目を指摘します。`completed_at` のない、
+  または出力が存在しない `completed` のフェーズと、実行の終了時に `in_progress` のまま残っているフェーズも
+  対象です。`/architect:pipeline` は終了状態を決める前にこれを実行します（#369）。
+- **無人実行で、プラグイン本体の配下をシェルから読めるようになりました。** 権限の許可リストのもとでは、
+  セッションの作業ディレクトリの外を指すシェルコマンドは、リストの内容にかかわらず拒否されます。ステージした
+  プラグインのルールへの `ls` は、`Bash(ls *)` があっても拒否され、`--add-dir` を付けると通りました（単独で
+  実測）。この拒否に当たったフェーズは、ナレッジバンドルに到達できないと報告し、バンドルなしで設計していました。
+  `tools/eval-outcomes.sh` と `evals/review-recall/run.sh` は、ステージしたプラグインを `--add-dir` で渡します。
+  `evals/permissions/headless-shell-rule.txt` と `rules/okf-knowledge-bundle.md` には、プラグイン配下は Read・
+  Glob・Grep で読むこと、シェルの拒否はファイルがない証拠にならないことを書きました。
+  `/architect:design-security` と `/architect:design-disaster-recovery` は、ScalarDB 固有の記述について
+  バンドルのルールを参照します（#373）。
+- **各設計フェーズが、自分の書いたファイルの相互参照を自分で直します。** `tools/validate-cross-references.py`
+  は、プロジェクトのルートの後にパスを受け取り、そのファイルの指摘だけを報告します。
+  `/architect:design-state-machine`・`/architect:redesign`・`/architect:design-microservices` が、自分の出力に
+  対してこれを実行します。これまで実行していたのは `design-scalardb` と `design-api` だけで、どちらも他の
+  スキルのファイルは直さないため、参照先のない節番号や名前空間名の表記ゆれがレビューまで持ち越されていました。
+  名前空間名が確定する `design-scalardb` は、それ以前の文書にある表記ゆれを差異として列挙します（#372）。
+
+### 追加
+- **`tools/validate-openapi-contract.py`** が、`/architect:design-api` の契約チェックリストのうち機械的に
+  確かめられる部分を、何も書かずに検査します。`$ref` の解決、`operationId` の一意性、`security` と
+  `x-authorization`、名前つきスキーマ、すべてのエラー応答の `application/problem+json`、操作ごとの成功例と
+  エラー例、`problem-types.md` と照らした問題型が対象です。どの例にも使われていないレジストリの行は注記として
+  出力します。スキルは `work/` に検査スクリプトを自作せず、このツールを実行します（#371）。
+
+### 未検証
+- このリリースについて、有料のパイプライン実行は行っていません。スイートが確認しているのはツールで、実行中の
+  スキル本文の効き方ではありません。
+
 ## [0.86.0] - 2026-12-12
 
 `samples/ec-monolith` を題材に、解析・再設計・移行を初めて通しで実行して見つかった 9 件の欠陥を直しました
