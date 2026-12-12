@@ -215,6 +215,9 @@
     "caveats": [
       "Depth minimal (the poc profile): review-consistency and review-risk scored their dimensions themselves instead of spawning independent reviewers, as the depth specifies; recorded under warnings.",
       "output_language defaulted to en under --auto (no init-output registry; brief.md is in English)."
-    ]
+    ],
+    "historical": true,
+    "regradable": false,
+    "regradable_reason": "The project directory this card names is under evals/results/, which is git-ignored: a fresh clone has nothing to grade. The card is the record of that run, and report templates have changed since toolkit 0.66.1; a new reference needs a new paid run of tools/eval-outcomes.sh."
   }
 }

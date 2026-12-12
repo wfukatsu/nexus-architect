@@ -36,6 +36,8 @@ with open(ROOT / ".claude-plugin" / "marketplace.json", encoding="utf-8") as fh:
     OWNED = {entry["name"]: {Path(skill).as_posix().removeprefix("./") for skill in entry["skills"]}
              for entry in json.load(fh)["plugins"]}
 
+TOOLKIT_VERSION = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))["plugins"][0]["version"]
+
 cases = sorted(p.parent for p in EVALS.rglob("prompt.md") if "results" not in p.parts)
 check(cases, "no eval case found under evals/")
 covered = set()
@@ -119,6 +121,23 @@ for task in tasks:
         check(isinstance(card.get("metrics"), dict) and isinstance(card.get("thresholds"), dict)
               and not str(card.get("project", "")).startswith("/"),
               f"{rel}/reference-scorecard.json must be a graded scorecard with a relative project path")
+        # A card says what it is evidence of (#221). One produced by another toolkit version is the
+        # record of that run, not a statement about this one; and one whose project directory is
+        # not in the repository cannot be graded again, which the card states with the reason.
+        run = card.get("reference_run") or {}
+        produced_by = run.get("toolkit_version")
+        check(isinstance(produced_by, str) and produced_by,
+              f"{rel}/reference-scorecard.json: reference_run.toolkit_version is missing")
+        check(produced_by == TOOLKIT_VERSION or run.get("historical") is True,
+              f"{rel}/reference-scorecard.json: produced by {produced_by}, the toolkit is {TOOLKIT_VERSION} — "
+              "reference_run.historical must be true")
+        # evals/results/ is git-ignored: a directory there exists on the machine that ran it only.
+        project = str(card.get("project", ""))
+        tracked = not project.startswith("evals/results/") and (ROOT / project).is_dir()
+        check(isinstance(run.get("regradable"), bool) and (run.get("regradable") is False) == (not tracked)
+              and (run.get("regradable") or run.get("regradable_reason")),
+              f"{rel}/reference-scorecard.json: reference_run.regradable must say whether the project "
+              "directory is in the repository, with regradable_reason when it is not")
 
 # The runner issues each command in its own `claude -p`. A non-TTY stdin is read into the prompt, so
 # the call must not inherit the loop's stdin, or the first session swallows the rest of the list.

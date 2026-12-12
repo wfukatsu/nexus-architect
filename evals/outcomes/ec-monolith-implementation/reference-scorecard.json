@@ -326,6 +326,9 @@
     "caveats": [
       "The pipeline session ran at the USD 60 session cap and narrowed its method to fit: review-risk read fewer primary files per reviewer, evaluate-mmi and evaluate-ddd scored their axes without per-axis sub-agents, review-report ran one scripted pass; see metrics.phase_completion.warnings.",
       "generate-test-specs and verify-implementation did not stamp the registry (Issue #181), so their spend (USD 17.01) is in cost.unassigned_usd and they are not among the completed phases."
-    ]
+    ],
+    "historical": true,
+    "regradable": false,
+    "regradable_reason": "The project directory this card names is under evals/results/, which is git-ignored: a fresh clone has nothing to grade. The card is the record of that run, and report templates have changed since toolkit 0.65.2; a new reference needs a new paid run of tools/eval-outcomes.sh."
   }
 }
