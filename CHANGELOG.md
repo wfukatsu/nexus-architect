@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.87.0] - 2026-12-13
+
+One new command, `/architect:revise-design`, and three new flags, with the fixes found while running it on the
+`samples/ec-monolith` demo (Issues #376, #377, #379, #381, #383–#385; PRs #378, #380, #382, #386). 139 commands
+are registered.
+
+### Added
+- **`/architect:revise-design [target_path] [--rounds=<n>] [--delegate=<name>]`** acts on the findings of a
+  failed design review without a person at the keyboard. It gives each finding one class in
+  `work/revision-plan.json` — `edit`, `run`, `decision`, `external` — revises the documents in place instead of
+  regenerating them, runs the skills a finding asks for after the edits, has read-only readers check each
+  acted-on item against its finding (the closure pass), and re-runs the review. A question is answered only with
+  `--delegate`, only with its documented default, and never when it is design-forking; `external` findings stay
+  findings. The gate thresholds are unchanged (#376, #384).
+- **`/architect:pipeline --revise[=<rounds>]` and `--delegate=<name>`** run that skill after a `FAIL` verdict,
+  before the consolidated report (#376).
+- **`/architect:setup-ship --review-only`** writes `REVIEW.md` alone. `/architect:deliver-backlog` and
+  `/architect:implement-backlog` now check it before the first item: a missing file is written from the design,
+  one whose sources changed is shown with its diff, and a hand-written one is left alone (#379).
+- **`tools/lib/revision_plan.py`** checks the plan: every finding once, each class's field, a `closed` item
+  carrying a `resolved` closure and none of the wording it retracted left in a design document.
+- **`tools/lib/claude_ship.py review-md [record|facts]`** reports whether `REVIEW.md` is current and lists the
+  invariant ids, per-operation contract declarations and problem types the design holds, which
+  `/architect:setup-ship` writes into the file (#379).
+
+### Changed
+- **Where no hosted review runs, `REVIEW.md` is applied locally.** `/architect:implement-backlog` has a
+  read-only reviewer read the diff against it on a GitLab project or a `--no-ship` run (#379).
+- **A re-review says what it carried over.** Once `/architect:revise-design` has kept a round's synthesis,
+  every finding of the next carries `carried_from` — the earlier id, or `null` — and
+  `tools/lib/review_synthesis.py` checks it (#384).
+- **A review that could not start a reader tries again before scoring a dimension itself.** The rule is
+  `skills/common/sub-agent-patterns.md` § When a sub-agent cannot be started. A dimension still scored by the
+  review is written under `self_scored_dimensions`, the synthesis lists it under `self_scored`, and the checker
+  compares the two (#385).
+- **`revision_plan.py` refuses a `closed` item without a closure.** A plan written by an unreleased build of
+  this skill needs the field before its check passes.
+
+### Fixed
+- **The cost ledger prices the current models as they are billed.** `model-pricing.json` lacked Fable 5.2,
+  Opus 5.5, Sonnet 5.5 and Haiku 5.5, so each was priced as its generic family and a measured project's ledger
+  stood at 1.8 times the bill. The four are added, a family may carry its own cache-read price, and a suite
+  prices one measured session to what each model was charged. A ledger already written keeps the family names it
+  recorded and is not corrected by re-pricing (#383).
+- **The consolidated report carries `reports/08_infrastructure/`.** The security, observability and
+  disaster-recovery designs were left out of it (#377).
+- **Audit events carry their plugin.** `tools/lib/audit_log.py` fills `plugin` from the registry or the skill
+  tree when the caller gives none, and refuses, exit 2, a phase name both pipelines hold (#381).
+
 ## [0.86.1] - 2026-12-13
 
 Four defects found while re-running the design phases of the `samples/ec-monolith` demo on 0.86.0

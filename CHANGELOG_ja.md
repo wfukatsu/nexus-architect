@@ -7,6 +7,54 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.87.0] - 2026-12-13
+
+新しいコマンド `/architect:revise-design` と 3 つの新しいフラグを追加し、`samples/ec-monolith` のデモで実際に
+動かして見つかった不具合を直しました（Issue #376、#377、#379、#381、#383〜#385、PR #378・#380・#382・#386）。
+登録コマンドは 139 個です。
+
+### 追加
+- **`/architect:revise-design [target_path] [--rounds=<n>] [--delegate=<name>]`** は、設計レビューが FAIL に
+  なったとき、人が付いていなくても指摘に対応します。各指摘を `work/revision-plan.json` で `edit`・`run`・
+  `decision`・`external` のいずれかに仕分け、設計書を作り直さずに該当箇所を直し、指摘が求めるスキルを修正の
+  後に実行し、対応した項目が解消したかを読み取り専用の担当に確認させ（解消確認の段）、レビューをやり直します。
+  質問に答えるのは `--delegate` を付けたときだけで、文書化された既定の選択肢に限り、設計を分岐させる質問には
+  答えません。`external` の指摘は指摘のまま残ります。品質ゲートのしきい値は変えていません（#376、#384）。
+- **`/architect:pipeline --revise[=<rounds>]` と `--delegate=<name>`** は、FAIL の判定のあと、統合レポートの
+  前にこのスキルを実行します（#376）。
+- **`/architect:setup-ship --review-only`** は `REVIEW.md` だけを書きます。`/architect:deliver-backlog` と
+  `/architect:implement-backlog` は最初の項目の前にこのファイルを確認し、なければ設計から書き、生成元が
+  変わっていれば差分を示し、手書きのものには触りません（#379）。
+- **`tools/lib/revision_plan.py`** は仕分け記録を検査します。全指摘が 1 回ずつ載っていること、区分ごとの
+  必須項目、`closed` の項目に解消の確認結果があること、取り下げた記述が設計書に残っていないことを確かめます。
+- **`tools/lib/claude_ship.py review-md [record|facts]`** は `REVIEW.md` が最新かを報告し、設計が持つ不変条件の
+  ID、API 操作ごとの契約の宣言、問題型を列挙します。`/architect:setup-ship` はこれをファイルに書きます（#379）。
+
+### 変更
+- **ホスト側のレビューが動かない場合、`REVIEW.md` をローカルで適用します。** GitLab のプロジェクトや
+  `--no-ship` の実行では、`/architect:implement-backlog` が読み取り専用の担当に差分をレビューさせます（#379）。
+- **再レビューは、持ち越した指摘を示します。** `/architect:revise-design` が前の周の統合結果を残したあとは、
+  次の統合結果の各指摘に `carried_from`（前の ID、または `null`）が付き、`tools/lib/review_synthesis.py` が
+  検査します（#384）。
+- **レビューは、担当を起動できないとき、自分で採点する前にやり直します。** 規則は
+  `skills/common/sub-agent-patterns.md` の「When a sub-agent cannot be started」です。それでもレビュー自身が
+  採点した観点は `self_scored_dimensions` に書かれ、統合結果は `self_scored` に載せ、検査ツールが両者を
+  突き合わせます（#385）。
+- **`revision_plan.py` は、解消の確認結果がない `closed` の項目を拒否します。** 未リリースの版で書かれた
+  仕分け記録は、この項目を足すまで検査に通りません。
+
+### 修正
+- **費用の記録が、現行モデルを請求どおりの単価で計算します。** `model-pricing.json` に Fable 5.2、Opus 5.5、
+  Sonnet 5.5、Haiku 5.5 がなく、それぞれ旧系統の単価で計算されていたため、実測したプロジェクトの記録は
+  請求額の 1.8 倍でした。4 モデルを追加し、系統ごとにキャッシュ読み取りの単価を持てるようにし、実測した
+  1 セッションを各モデルの請求額どおりに計算できることをテストにしました。すでに書かれた記録は、保存した
+  系統名のままなので、再計算しても正しくなりません（#383）。
+- **統合レポートに `reports/08_infrastructure/` が載ります。** セキュリティ・観測性・災害対策の設計が
+  抜けていました（#377）。
+- **監査イベントにプラグイン名が入ります。** `tools/lib/audit_log.py` は、呼び出し側が渡さないとき、登録簿
+  またはスキルの置き場所から `plugin` を補い、両方のパイプラインにあるフェーズ名は拒否します（終了コード 2）
+  （#381）。
+
 ## [0.86.1] - 2026-12-13
 
 0.86.0 で `samples/ec-monolith` のデモの設計フェーズをやり直した際に見つかった 4 件の欠陥を直しました
