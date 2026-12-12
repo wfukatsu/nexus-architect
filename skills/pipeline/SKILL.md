@@ -402,6 +402,12 @@ Whatever the end state, the final message lists the open questions whose Impact 
 `design-forking:` before the others, each with the default the run took and the phase to rerun
 from once it is answered (@rules/open-questions.md §5).
 
+Before deciding the end state, run
+`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/registry_check.py" <project_dir> end`. It reads the
+registry and names every entry that contradicts itself — a phase left `in_progress` with
+`completed_at` written is a stamp that was not finished (#369). Correct each entry to the status the
+phase ended in and run it again; the end state is read from a registry it passes.
+
 The run is in exactly one of three end states, and the final message says which:
 
 1. **Complete.** Every phase the run selected is `completed`, and every other phase is `skipped`
