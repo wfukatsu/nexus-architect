@@ -863,6 +863,49 @@ def shared_phase_names(root=None):
     return shared
 
 
+def phase_entry_key(phases, name, plugin):
+    """The registry key `plugin` writes `name` under (issue #349).
+
+    The first pipeline to stamp a shared phase name keeps the bare key, so every
+    registry written before this change reads as it did. A pipeline that finds the
+    bare key held by the *other* one writes `plugin:name` instead — the spelling
+    `work/token-usage.json` already uses for these four names — so the write is
+    additive and the other pipeline's entry survives.
+    """
+    if not plugin or name not in shared_phase_names():
+        return name
+    bare = phases.get(name) if isinstance(phases, dict) else None
+    owner = bare.get("plugin") if isinstance(bare, dict) else None
+    if owner in (None, "", plugin):
+        return name
+    return "%s:%s" % (plugin, name)
+
+
+def registry_entry(phases, name, plugin):
+    """This plugin's own entry for `name`, or None (issue #349).
+
+    Its namespaced key wins; else the bare key when its `plugin` is this plugin's or
+    absent (a registry written before namespacing, which the filesystem still
+    corroborates in `derive_phase`); else None — the entry belongs to the other
+    pipeline and is none of this one's business.
+    """
+    if not isinstance(phases, dict):
+        return None
+    own = "%s:%s" % (plugin, name) if plugin else None
+    if own and isinstance(phases.get(own), dict):
+        return phases[own]
+    bare = phases.get(name)
+    if isinstance(bare, dict) and bare.get("plugin") in (None, "", plugin):
+        return bare
+    return None
+
+
+def _own_namespaced(key, plugin, phases):
+    """True for `plugin:name` where `name` is a phase this derivation already holds."""
+    prefix = "%s:" % plugin if plugin else ""
+    return bool(prefix) and key.startswith(prefix) and key[len(prefix):] in phases
+
+
 def _as_list(value):
     if value is None:
         return []
@@ -1473,8 +1516,8 @@ def derive_all(project_dir, plugin=None, progress=None, section="pipeline"):
 
     phases = {}
     for name in order_phases(manifest):
-        phases[name] = derive_phase(name, manifest[name], entries.get(name), project_dir,
-                                    effective, project_name, costs, activity, now, plugin)
+        phases[name] = derive_phase(name, manifest[name], registry_entry(entries, name, plugin),
+                                    project_dir, effective, project_name, costs, activity, now, plugin)
         st = phases[name]
         if st["excluded_live"]:
             canonical_warnings.append(
@@ -1505,7 +1548,7 @@ def derive_all(project_dir, plugin=None, progress=None, section="pipeline"):
         if other != plugin:
             foreign |= set(load_phase_manifest(other))
     for name, entry in entries.items():
-        if name not in phases and name not in foreign:
+        if name not in phases and name not in foreign and not _own_namespaced(name, plugin, phases):
             phases[name] = derive_phase(name, {"category": "other", "tier": "other"},
                                         entry, project_dir, effective, project_name,
                                         costs, activity, now, plugin)
