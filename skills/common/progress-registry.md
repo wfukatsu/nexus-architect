@@ -144,6 +144,19 @@ orchestrator:
      separable. An entry with no `plugin` leaves its spend unattributable, and the
      dashboard reports it as unassigned rather than charging it to whichever tab is open.
 
+### Where the entry is keyed
+
+The first pipeline to stamp one of the shared names keeps the bare key. A pipeline that
+finds the bare key held by the other one writes its entry under `<plugin>:<phase>` — the
+spelling `work/token-usage.json` already uses for these four names — and reads its phase
+from there afterwards. Readers resolve "my entry for this phase" as the namespaced key when
+present, else the bare key when its `plugin` is mine or absent (a registry written before
+this rule). So a product run followed by `/architect:pipeline`, or the reverse, leaves both
+pipelines' `map-domains`, `design-api`, `create-domain-story` and `report` entries intact;
+`tools/lib/pipeline_status_data.py` (`phase_entry_key`, `registry_entry`) is the one place
+that decides, and `tools/lib/pipeline_registry_keys.test.py` pins it. A registry that
+already holds only bare keys reads exactly as it did before.
+
 ## Resume Behavior
 
 - `--resume-from=<phase-name>`: Execute phases from that phase onward where status != completed

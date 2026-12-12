@@ -210,7 +210,14 @@ def shared_phase_names():
 
 
 def phase_key(name, plugin, shared):
-    """The ledger bucket for one phase: namespaced only where the name is ambiguous."""
+    """The ledger bucket for one phase: namespaced only where the name is ambiguous.
+
+    A registry entry written under its namespaced key (issue #349) already carries the
+    prefix, so a name that starts with `plugin:` is returned unchanged rather than
+    turned into `plugin:plugin:name`.
+    """
+    if plugin and name.startswith("%s:" % plugin):
+        return name
     return "%s:%s" % (plugin, name) if plugin and name in shared else name
 
 
