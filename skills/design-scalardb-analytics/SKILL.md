@@ -1,7 +1,8 @@
 ---
 description: |
-  Design an HTAP analytics platform on ScalarDB Analytics with Apache Spark, a separately contracted
-  Enterprise Option that Premium does not include.
+  Design an analytics platform on ScalarDB Analytics with Apache Spark: the catalog server, the data
+  catalog over ScalarDB and other databases, and the limits of what analytics can read. ScalarDB projects
+  with analytical queries only.
 model: sonnet
 ---
 
@@ -12,27 +13,78 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 ## Desired Outcome
 
-- HTAP (Hybrid Transactional/Analytical Processing) architecture design
-- Apache Spark integration configuration
-- Cross-database analytical query design across heterogeneous DBs
-- Data catalog (logical-to-physical mapping)
-- Timeline-consistent read configuration
+- An analytics architecture on ScalarDB Analytics: the catalog server, its metadata database and the
+  Apache Spark cluster that runs the queries, with where each is deployed
+- The universal data catalog: which data sources are registered, and the catalog / data source /
+  namespace / table mapping of each
+- The analytical queries the design serves, with the data sources each one reads and what it costs
+  (a ScalarDB data source is read by a full scan)
+- What the analytics side can and cannot see of the transactional data, stated plainly: isolation,
+  encryption, freshness
+- The licence and metering position, as confirmed or as an open question
 
 ## Decision Criteria
 
-- Ground the design in the version-pinned OKF knowledge bundle (@rules/okf-knowledge-bundle.md):
-  read the Analytics concepts of the pinned ScalarDB release only, and confirm the feature's
-  `editions` / `feature_status` for that release before designing around it
-- **Confirm the licensing before designing.** Analytics concepts carry `editions: [Enterprise
-  Option]` — a separately contracted add-on. A project on Enterprise Premium does **not**
-  automatically have it. If the contract is unconfirmed, say so and ask rather than assuming
-  availability (@rules/scalardb-edition-profiles.md)
+- Ground the design in the version-pinned OKF knowledge bundle (@rules/okf-knowledge-bundle.md): read
+  `scalardb-analytics/` of the pinned ScalarDB release only (`design.md`, `deployment.md`,
+  `deploy-scalardb-analytics-server.md`, `configurations.md`, `reference-data-source.md`,
+  `run-analytical-queries.md`, `authentication-and-authorization.md`). The facts below are the 3.20
+  line; quote the pinned page, not this skill.
+- **Three components, one query engine.** The ScalarDB Analytics server hosts the universal data
+  catalog and keeps it in a metadata database; the query engine plugin connects an engine to the
+  catalog. "ScalarDB Analytics currently supports Apache Spark as its query engine" — design no other
+  engine, and resolve the Spark and Scala versions from the pinned `requirements.md`
+  (@rules/dependency-versions.md).
+- **The catalog server is a single instance.** "Currently, the ScalarDB Analytics server does not have
+  a clustering feature", so its availability is a restart, not a failover: state the recovery time and
+  what a query in flight does, and back up the metadata database.
+- **A ScalarDB data source is read through ScalarDB Core, not through ScalarDB Cluster.** Features that
+  exist only in Cluster "(such as encryption) cannot be used with the ScalarDB data source": a table
+  encrypted by Cluster is not readable in the clear here, and the analytics side needs its own
+  network path and credentials to the backing databases. Authorization can be delegated to Cluster
+  (`READ` privilege per namespace and table) when Cluster is the authentication backend.
+- **Reads are `READ_COMMITTED`, by full scan.** The isolation level is always overridden to
+  `READ_COMMITTED`; the data source uses `Scan` with `all()`, which needs cross-partition scan enabled,
+  and filtering and ordering are not pushed down. A query therefore reads committed data that may not
+  be one consistent snapshot across tables, and its cost grows with table size. The documentation has
+  no "timeline consistency" setting — do not design one.
+- **Data sources are a closed list per release.** On 3.20: ScalarDB, PostgreSQL, MySQL, Oracle, SQL
+  Server, Databricks, Snowflake and DynamoDB (`reference-data-source.md`); a column whose type is not
+  supported is left out at registration with a warning. Check every source and column type against the
+  pinned page.
+- **Confirm the licence and metering instead of assuming either.** The 3.20 pages disagree: the
+  concepts carry `editions: [Enterprise Option]` and `features.md` lists Analytics under the option
+  only, and the server configuration has a `licensing.license_key`; the 3.20.0 release notes say
+  Analytics is "available under either the Apache License 2.0 or a commercial license", rename the
+  `without-licensing` server image, and say the Spark catalog "no longer requires a usage metering
+  service" while `set-up-metering.md` and the `metering.*` keys remain. Record which distribution the
+  project uses and who confirmed it; while unconfirmed it is an Open Question for the contract owner
+  (@rules/open-questions.md, @rules/scalardb-edition-profiles.md), and a project on Enterprise Premium
+  does not have the option automatically.
+- **ScalarDB Analytics Labs is a different product** (a DuckDB-based CLI, a Labs release in the bundle
+  under `products/scalardb-analytics-labs/`). It is out of scope here and never a substitute for the
+  Spark-based product in a design.
+
+## Steps
+
+1. Read `scalardb-schema.md`, and `scalardb-applicability.md` and the NFRs when present, for the
+   analytical questions the business asks, their freshness and their data volume.
+2. List the data sources and check each against the pinned supported list; for a ScalarDB data source
+   note whether Cluster-only features (encryption) are in use on the tables to be read.
+3. Design the catalog (catalog → data source → namespace → table) and who may read what.
+4. Place the three components and the metadata database; state the single-instance consequence.
+5. For each analytical query, name the tables scanned and the expected size; move a query that cannot
+   afford a full scan to a read model in `scalardb-schema.md` instead.
+6. Record the licence and metering position, confirmed or as an Open Question.
+7. Write the report; hand the components to `/architect:design-infrastructure` and
+   `/architect:estimate-cost`, which read it when it exists.
 
 ## Prerequisites
 
 | File | Required/Recommended | Source |
 |------|---------------------|--------|
 | reports/03_design/scalardb-schema.md | Required | /architect:design-scalardb |
+| reports/00_requirements/scalardb-applicability.md | Recommended | /architect:define-requirements |
 
 ## Progress Registry
 
@@ -48,7 +100,7 @@ skill; the hooks are inert there.
 
 | File | Content |
 |------|---------|
-| `reports/03_design/scalardb-analytics-design.md` | Overall Analytics design |
+| `reports/03_design/scalardb-analytics-design.md` | Components and placement, the data catalog, the queries with the tables each scans, the limits (isolation, encryption, single instance), the licence and metering position |
 
 Output language and frontmatter: @rules/output-conventions.md.
 
@@ -57,3 +109,5 @@ Output language and frontmatter: @rules/output-conventions.md.
 | Skill | Relationship |
 |-------|-------------|
 | /architect:design-scalardb | Input source |
+| /architect:design-infrastructure | Places the catalog server, its metadata database and the Spark cluster when this report exists |
+| /architect:estimate-cost | Sizes and prices them when this report exists |

@@ -981,6 +981,30 @@ check("design-scalardb designs the engine's settings and keeps hand-written orch
 check("generate-scalardb-code says the saga definition and server deployment are not generated",
       "are not generated" in read("skills/generate-scalardb-code/SKILL.md"))
 
+print("ScalarDB Analytics guidance follows the product documentation")
+analytics = read("skills/design-scalardb-analytics/SKILL.md")
+check("the analytics skill states the engine, the single instance, the Core read path and READ_COMMITTED",
+      all(t in analytics for t in ("currently supports Apache Spark as its query engine",
+                                   "does not have\n  a clustering feature", "not through ScalarDB Cluster",
+                                   "`READ_COMMITTED`", "by full scan")))
+check("the analytics skill designs no timeline consistency and treats licence and metering as to be confirmed",
+      "Timeline-consistent" not in analytics and "do not design one" in analytics
+      and "Confirm the licence and metering" in analytics and "ScalarDB Analytics Labs is a different product" in analytics)
+check("requirements, infrastructure and cost read the analytics decision",
+      "analytics candidate" in read("skills/define-requirements/SKILL.md")
+      and "scalardb-analytics-design.md" in read("skills/design-infrastructure/SKILL.md")
+      and "scalardb-analytics-design.md" in read("skills/estimate-cost/SKILL.md"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import pipeline_status_data as _psd
+tiers = {}
+for phase, spec in _psd.EXTENSION_PHASES.items():
+    skill = os.path.join(ROOT, "skills", phase, "SKILL.md")
+    if os.path.exists(skill):
+        declared = re.search(r"^model:\s*(\S+)", open(skill, encoding="utf-8").read(), re.M)
+        if declared and declared.group(1) != spec.get("model"):
+            tiers[phase] = (spec.get("model"), declared.group(1))
+check("every extension phase's dashboard model is the one its SKILL.md declares", not tiers, tiers)
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

@@ -53,6 +53,12 @@ Output language and frontmatter: @rules/output-conventions.md.
 | `reports/08_infrastructure/infrastructure-architecture.md` | Overall infrastructure design |
 | `reports/08_infrastructure/deployment-guide.md` | Deployment procedures |
 
+When `reports/03_design/scalardb-analytics-design.md` exists, the infrastructure includes what it
+names — the ScalarDB Analytics server (one instance: it has no clustering feature, so plan a restart,
+not a failover), its metadata database with backups, the Apache Spark cluster, and the network path from
+Spark to each registered data source, which for a ScalarDB data source goes to the backing databases
+directly, not through ScalarDB Cluster. An icon on the diagram without these is incomplete.
+
 A system configuration diagram that shows a Scalar product — ScalarDB Cluster, ScalarDB Saga,
 ScalarDB Analytics, ScalarDL Ledger / Auditor, Scalar Envoy, Scalar Manager — draws it with the
 product's icon, in the style of the cloud the diagram depicts: @rules/scalar-product-icons.md.
