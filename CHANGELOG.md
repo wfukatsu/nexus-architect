@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.85.2] - 2026-12-12
+
+The ScalarDB Native JDBC rule re-read against the bundle's 3.20 pages (Issue #334, PR #335). No command is
+added or removed.
+
+### Fixed
+- **`scalar.db.jdbc.isolation_level` on Oracle is never `REPEATABLE_READ`.** The rule gave that value for
+  every engine; the Oracle JDBC driver refuses it (`ORA-17030`) and ScalarDB's connection pool fails to
+  start. Inline tables take `READ_COMMITTED`, decoupled tables `SERIALIZABLE`.
+- **There is no `scalardb-native-tools add`.** A table is added while applications run by running `setup`
+  again and letting ScalarDB transactions write it only after the catalog TTL has passed.
+
+### Changed
+- The rule now also states: read-only transactions at READ COMMITTED beside SNAPSHOT; the short lock wait on
+  ScalarDB's connections for SERIALIZABLE on MySQL / MariaDB / SQL Server; SQLStates `57014`, `25001` and
+  `25P02`; RIGHT / FULL JOIN among the reads that are not checked; the upsert race at READ COMMITTED;
+  `INTEGER` / `BIGINT` keys; per-engine statement rules; the setup after a driver upgrade on Oracle.
+- The rule follows the bundle's pages, which describe driver 3.20.2 (the bundle's index names 3.20.1).
+
+### Not verified
+- The driver was not run; the statements come from the bundle's pages. No skill was run against a model.
+
 ## [0.85.1] - 2026-12-12
 
 The seven points 0.85.0 left "unconfirmed" are settled (Issue #331, PR #332): five against the 3.20.2 release

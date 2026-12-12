@@ -7,6 +7,29 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.85.2] - 2026-12-12
+
+ScalarDB Native JDBC の規則を、バンドルの 3.20 系ページと突き合わせて直しました（Issue #334、PR #335）。
+コマンドの追加・削除はありません。
+
+### 修正
+- **Oracle では `scalar.db.jdbc.isolation_level` に `REPEATABLE_READ` を使えません。** 規則は全エンジンで
+  この値としていましたが、Oracle の JDBC ドライバーが拒否し（`ORA-17030`）、ScalarDB の接続プールが起動
+  しません。インライン形式のテーブルは `READ_COMMITTED`、分離形式は `SERIALIZABLE` です。
+- **`scalardb-native-tools add` というコマンドはありません。** アプリケーションの稼働中にテーブルを足す
+  ときは、`setup` をもう一度実行し、カタログの有効期間が過ぎてから ScalarDB の書き込みを許可します。
+
+### 変更
+- 規則に次を追加しました。読み取り専用トランザクションの READ COMMITTED、MySQL / MariaDB / SQL Server の
+  SERIALIZABLE で ScalarDB 側の接続に設定する短いロック待ち、SQLState `57014`・`25001`・`25P02`、
+  検査されない読み取りに RIGHT / FULL JOIN、READ COMMITTED での upsert の競合、キー列は `INTEGER` /
+  `BIGINT`、エンジンごとの文の制約、Oracle でドライバーを上げたあとの `setup` の再実行。
+- 規則はバンドルのページに合わせています。ページの内容はドライバー 3.20.2 です（索引の表記は 3.20.1）。
+
+### 未検証
+- ドライバーは動かしていません。バンドルのページを読んだ結果です。スキルをモデルで実行しての確認も
+  していません。
+
 ## [0.85.1] - 2026-12-12
 
 0.85.0 で「未確認」とした 7 点を確定しました（Issue #331、PR #332）。5 点は 3.20.2 のリリースと現行の
