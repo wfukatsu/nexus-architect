@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Contract test for the backlog delivery gates and claim order, as written in the skills.
 
-It reads the skill and contract texts and asserts the rules the maintainer fixed for #207 and #208:
+It reads the skill and contract texts and asserts the rules the maintainer fixed for #207 and #208
+(and, below, for #339 and #340):
 an outward-facing action has a gate that `--auto` does not skip; `--yes-pr` / `--yes-merge` /
 `--yes-issues` are the only skips; the claim is taken after the plan is confirmed, with a tracker
 re-read and read-back; shared files are written under the lock helper; `--dry-run` writes nothing;
@@ -143,7 +144,8 @@ def main():
     check("claims: the shared files and the writers' protocol are named",
           "## Shared files" in claims and "shared-update" in claims and "expect=" in claims)
     for name, text in (("implement-backlog", implement), ("review-issue", review), ("merge-issue", merge),
-                       ("capture-followup", capture), ("export-backlog", export)):
+                       ("capture-followup", capture), ("export-backlog", export),
+                       ("estimate-backlog", read("skills/estimate-backlog/SKILL.md"))):
         check("%s: shared files are written through shared-update, not a plain edit" % name,
               "shared-update" in text or "backlog-claims.md § Shared files" in text)
     check("implement-backlog: branch passed to the worktree is the review/merge branch",
@@ -180,6 +182,73 @@ def main():
     check("no create or edit command takes a title or body inline", not inline, inline)
     check("the claim protocol re-checks before the push, and only the holder releases",
           "Re-check before anything leaves the machine" in claims and "Only the holder gives a claim up" in claims)
+
+    print("#339 — merge-issue pins the reviewed commit; the integration branch goes through the gates")
+    merged = section(merge, "One that is **already merged**", "The latest review verdict")
+    dry_at = merged.find("**On `--dry-run`, stop here**")
+    rec_at = merged.find("record `PR_MERGED`")
+    check("merge-issue: --dry-run stops on the already-merged path before anything is recorded",
+          0 <= dry_at < rec_at and "write nothing" in merged, (dry_at, rec_at))
+    merge_step3 = section(merge, "### Step 3 — Execute the merge", "### Step 4")
+    check("merge-issue: gh pr merge pins the reviewed head",
+          "`gh pr merge <number> --match-head-commit <reviewed_head>" in merge_step3)
+    check("merge-issue: glab mr merge pins the reviewed head with auto-merge off",
+          "`glab mr merge <iid> --sha <reviewed_head> --auto-merge=false" in merge_step3)
+    uptodate = section(merge, "**No merge conflicts**", "**The base is the right one**")
+    check("merge-issue: a rebase/update is confirmed on its own and sends the Issue back to review, unmerged",
+          "`--yes-merge` does not answer" in uptodate and "merge nothing in this run" in uptodate
+          and "send the Issue back to `/architect:review-issue`" in uptodate)
+    deliver_step3 = section(deliver, "### Step 3 — Completion", "## Error Handling")
+    open_at = deliver_step3.find("1. **Open**")
+    check("deliver-backlog: the integration PR/MR is opened behind the push-and-PR gate, skipped only by --yes-pr",
+          open_at >= 0 and "push-and-PR gate" in deliver_step3 and "only `--yes-pr`" in deliver_step3
+          and "`--auto` never does" in deliver_step3)
+    check("deliver-backlog: the integration PR/MR is merged through merge-issue's preflight and gate, pinned",
+          "/architect:merge-issue`'s Step 1 preflight and Step 2 gate" in deliver_step3
+          and "--match-head-commit" in deliver_step3 and "--auto-merge=false" in deliver_step3)
+    check("deliver-backlog: the gate table splits the integration PR/MR into open (--yes-pr) and merge (--yes-merge)",
+          any("Open the integration branch" in r and "`--yes-pr`" in r for r in rows)
+          and any("Approve and merge the integration" in r and "`--yes-merge`" in r for r in rows))
+    check("deliver-backlog: the integration branch is created behind a confirmation no flag skips",
+          any("Create and push the integration branch" in r and "| none |" in r for r in rows)
+          and "No flag skips this question, `--auto` included" in deliver)
+    check("implement-backlog: the Issue branch is cut from the integration branch",
+          "base=origin/<name>" in implement)
+
+    print("#340 — export --update, label creation, review-issue's checkout, claims, estimate, feeders")
+    check("export-backlog: --update never rewrites labels wholesale and leaves status::/claim:: alone",
+          "sync title/body/labels" not in export and "never `status::*` or `claim::*`" in export
+          and "(`--update` syncs labels to the remote" not in export)
+    export_step2 = section(export, "### Step 2", "### Step 3")
+    export_step5 = section(export, "### Step 5", "### Step 6")
+    check("export-backlog: labels are created after the approval gate, not in Step 2, never on --dry-run",
+          "Create the labels once" not in export_step2 and "after the Step 4 approval" in export_step5
+          and "never on `--dry-run`" in export_step5)
+    check("implement-backlog: labels are created after the plan confirmation, never on --dry-run",
+          "create them once — in Step 4b, after the plan confirmation, never on `--dry-run`" in implement)
+    review_step1 = section(review, "### Step 1", "### Step 2")
+    check("review-issue: Step 1 resolves the Issue's worktree from its claim, else checks the branch",
+          "list format=json" in review_step1 and "`worktree`" in review_step1
+          and "git rev-parse --abbrev-ref HEAD" in review_step1)
+    check("review-issue: the quality gate gets --source-root",
+          "--gate --scope=changed --source-root=<resolved root>" in review)
+    check("review-issue: a contested verify releases with reason=contested",
+          "reason=contested" in section(review, "Before the gate — the claim", "Gate — push and PR/MR"))
+    rules_claims = section(claims, "### Rules", "## Worktrees")
+    check("claims: a local claim with no tracker label is settled from the tracker's label history",
+          "label history" in rules_claims and "never added" in rules_claims and "`unasked`" in rules_claims
+          and "(the mirror write failed) is re-mirrored at step 3" not in rules_claims)
+    check("deliver-backlog: Step 1 settles an unlabelled local claim as backlog-claims § Rules does",
+          "label history" in deliver and "`unasked`" in deliver)
+    estimate = read("skills/estimate-backlog/SKILL.md")
+    check("estimate-backlog: --auto is defined and never skips the --write-tracker gate",
+          "**`--auto` answers questions" in estimate and "never skips the `--write-tracker` approval gate" in estimate)
+    check("estimate-backlog: the manifest is written through shared-update",
+          "shared-update" in estimate and "never a plain file write" in estimate)
+    feeders = [(n, m.group(0)) for n, t in (("implement-backlog", implement), ("review-issue", review), ("merge-issue", merge))
+               for m in re.finditer(r"`/architect:capture-followup[^`]*--queue-only[^`]*`", t)]
+    check("feeders pass --parent on every capture-followup --queue-only call",
+          feeders and all("--parent=" in c for _, c in feeders), [f for f in feeders if "--parent=" not in f[1]])
 
     print("docs and the tool contract")
     check("skill-reference lists --yes-pr for deliver-backlog and review-issue",

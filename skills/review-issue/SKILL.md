@@ -94,7 +94,16 @@ user to run `! glab auth login` / `! gh auth login`.
 Select the Issue (see Decision Criteria) and confirm. Resolve the working branch
 `feature/<issue-id>-<slug>` (the shared branch contract with `/architect:implement-backlog`, which
 created and committed to it) and the base branch (`--base`, else
-the repo default). Determine the review round from existing files:
+the repo default). Resolve **the checkout the work is in** from the Issue's claim
+(`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> list format=json`, its
+`worktree` and `branch`, which `/architect:implement-backlog` records): with a worktree, every git
+command of this skill — the diff, `git rev-parse HEAD` for `reviewed_head`, the fix commits, the
+push — and the fix sub-agents and the quality gate run there (`git -C <worktree>`), with the
+source root resolved inside it as implement-backlog Step 4 resolved it (its `source_root` decision
+in `shared-context/decisions.md`); `reports/` and `work/` stay in the main checkout. With no
+worktree on the claim, work in the current checkout after checking that its branch
+(`git rev-parse --abbrev-ref HEAD`) is the Issue's working branch — any other branch: stop and name
+both. Determine the review round from existing files:
 `reports/backlog/reviews/review-<issue>-round*.md` — none → round 1, else max+1.
 
 ### Step 2 — Gather the whole-Epic review context
@@ -112,7 +121,8 @@ Collect, and hold in view for the review:
   `decisions.md`.
 
 ### Step 2b — Run the quality gate
-Run `/architect:verify-implementation --gate --scope=changed --item=<local_id>` unless
+Run `/architect:verify-implementation --gate --scope=changed --source-root=<resolved root>
+--item=<local_id>`, in the checkout of Step 1 with its source root (as implement-backlog Step 5c passes it), unless
 `implement-backlog` already produced a PASS for this exact commit range — the gate is cheap to skip
 and expensive to assume, so re-run it whenever the branch has moved since.
 
@@ -128,8 +138,8 @@ roll-up that produces the verdict, including `not-configured` and `skipped-by-us
 
 ### Step 3 — Generate the review
 Write `reports/backlog/reviews/review-<issue>-round<R>.md` (required frontmatter, output language;
-plus `reviewed_head: <full SHA>`, the working branch's `git rev-parse HEAD` at the moment the diff
-was read — `/architect:merge-issue` merges only the commit this names),
+plus `reviewed_head: <full SHA>`, the working branch's `git rev-parse HEAD` in the checkout of
+Step 1 at the moment the diff was read — `/architect:merge-issue` merges only the commit this names),
 following the reference structure: **Overall verdict → Good → Findings → Conclusion**. Each finding
 is tagged `[B]/[S]/[Q]` with file/location, why it matters, and a recommended fix. From round 2,
 add a "Previous findings check" section verifying each prior `[B]` against the current code (guard
@@ -167,7 +177,8 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    a known anti-pattern. Instruct it to **reproduce before fixing** (@rules/tdd-workflow.md §2 —
    a defect is a test that was missing): first a `test: reproduce <blocker-id> (#<iid>)` commit
    whose body names the test and shows it failing, then the minimal correct `fix: … (#<iid>)`
-   commit that turns it green, **on the working branch**, without touching unrelated code. A
+   commit that turns it green, **on the working branch in the checkout of Step 1** (its path and
+   source root are in the prompt), without touching unrelated code. A
    blocker with no behaviour to reproduce (a naming, documentation or configuration finding, a
    gate stage that was `not-configured`) skips the reproduction and says so in the fix commit body.
    Fix commits are local; they are not pushed here.
@@ -181,7 +192,8 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    - Append a comment to the Issue listing the unresolved blocker(s), what was tried each round, and
      an explicit **"Decision needed"** request with concrete options (e.g. accept-as-is / change
      approach / split the Issue / adjust acceptance criteria). When the user chooses **split the
-     Issue**, queue the split-off scope via `/architect:capture-followup <title> --queue-only` so it
+     Issue**, queue the split-off scope via `/architect:capture-followup <title> --queue-only --parent=<parent_local_id>`
+     (the reviewed Issue's Sub-Epic, its manifest `parent_local_id`; both feeder calls here pass it) so it
      becomes a linked follow-up Issue instead of a comment-only intention.
    - Set the Issue to `status::blocked` (rewriting its `Status:` line to match).
    - Ask the user via AskUserQuestion how to proceed, and stop.
@@ -200,7 +212,8 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
 2. **Before the gate — the claim and an existing PR/MR.** Re-read the Issue's `claim::*` label
    and run `verify <item> by=<login> tracker=<holder|none>` (@skills/common/backlog-claims.md § Claim
    protocol, step 5): exit 3 means a colleague's claim landed after this run's read-back — stop,
-   push nothing, say who holds it. Then look for a PR/MR already open from the working branch
+   push nothing, release this run's claim (`release <item> by=<login> reason=contested`), and say
+   who holds it. Then look for a PR/MR already open from the working branch
    (`gh pr list --head <branch> --state open --json number,url,baseRefName` / `glab mr list
    -s <branch>`): a run interrupted after it created one must not create a second.
    When one exists, the gate below asks only about the push; step 3 pushes and **reuses** it
@@ -220,7 +233,7 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    base from the gate, with a body assembled from the Issue, the review summary, the acceptance-criteria
    checklist, and any remaining `[S]`/`[Q]` notes. An `[S]`/`[Q]` finding that warrants its own work
    item (too large for this Issue, or deliberately deferred) is additionally queued via
-   `/architect:capture-followup <title> --queue-only`, and its queue entry is named in the PR/MR body —
+   `/architect:capture-followup <title> --queue-only --parent=<parent_local_id>`, and its queue entry is named in the PR/MR body —
    surfacing it in prose alone leaves it undeliverable. Titles, bodies and comments are **never written into the command line**: they hold tracker and report text other people wrote, and a `$(…)` or a backtick inside double quotes runs in the user's shell. Write the text to a file with the Write tool and pass the file or stdin —
    GitHub: `gh pr create --base <base> --head <branch> --title "$(cat <title-file>)" --body-file <body-file>`;
    GitLab: `glab mr create -s <branch> -b <base> --title "$(cat <title-file>)" --description "$(cat <body-file>)"`

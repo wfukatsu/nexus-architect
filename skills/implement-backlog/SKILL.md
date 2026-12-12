@@ -84,7 +84,7 @@ The resolved root must satisfy two checks before any code is written:
 **Worktree per Issue** (@skills/common/backlog-claims.md). The claim, its tracker mirror and the
 Issue's checkout are taken in Step 4, after the plan is confirmed — never before. With
 `--worktree-root=<path>`, or when the claim already records a worktree, the code is written in the
-Issue's own checkout, created by `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> worktree add <item> root=<path> by=<login> branch=feature/<issue-id>-<slug>`.
+Issue's own checkout, created by `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> worktree add <item> root=<path> by=<login> branch=feature/<issue-id>-<slug> [base=origin/<integration branch>]`.
 That command also claims an unheld Issue (exit 3: held by another login — say who and stop). The source
 root above then resolves **inside that worktree**; `reports/` and `work/` stay in the main checkout and
 are read and written by absolute path. Without the flag and without a recorded worktree, the main
@@ -115,8 +115,8 @@ label keys, and traceability IDs stay in English (per the repo language rule).
 
 Scoped labels on GitLab, plain labels on GitHub:
 `status::todo` · `status::doing` · `status::review` · `status::done` · `status::blocked`
-(GitHub form: `status:todo` …). If the labels do not exist, create them once. Default selection
-target is `doing`.
+(GitHub form: `status:todo` …). If the labels do not exist, create them once — in Step 4b, after the
+plan confirmation, never on `--dry-run`. Default selection target is `doing`.
 
 ## Sub-Agent Execution & Model Assignment
 
@@ -234,7 +234,12 @@ else). **On `--dry-run` stop here**: report the mini-plan and those writes; noth
    step just created.
 2. **Checkout** — the worktree of Output Location when one is used (`worktree add … branch=feature/…`,
    which claims as in step 1 if not yet claimed); otherwise create or reuse the branch
-   `feature/<issue-id>-<slug>` from the base branch in the main checkout. Then run the in-worktree check
+   `feature/<issue-id>-<slug>` from the base branch in the main checkout. With an integration branch
+   (`--integration-branch=<name>`, or the claim's `integration_branch`) the base is that branch:
+   `git fetch origin <name>`, then `base=origin/<name>` on `worktree add` (or
+   `git switch -c feature/… origin/<name>`), so the `--base=<name>` PR/MR carries only this Issue's
+   commits; otherwise the default branch. A branch the remote does not have: stop, and point to
+   `/architect:deliver-backlog`, which creates it. Then run the in-worktree check
    on the created checkout. On first resolution, record the root as a `source_root` decision in
    `shared-context/decisions.md`.
 3. **Mark start** — set the item's status to `status::doing`, also rewriting the `Status:` line of its
@@ -283,7 +288,8 @@ branch, or a status other than `green` is an unfinished unit: it is not self-rev
 reported as done, and the item does not move to `status::review` on it. Sub-agents write only inside the resolved root; a unit that needs to write elsewhere
 stops and reports it instead of widening the scope on its own. When such a stop is genuinely
 deferrable work (not a blocker for this Issue), the orchestrator queues it via
-`/architect:capture-followup <title> --queue-only` so it becomes a tracked follow-up Issue
+`/architect:capture-followup <title> --queue-only --parent=<parent_local_id>` so it becomes a tracked follow-up Issue (`<parent_local_id>`
+is this Issue's Sub-Epic, from its manifest node; every feeder call here passes it, so capture-followup never has to ask)
 instead of a dead-end note.
 Escalate a unit to opus only when it involves judgment-heavy design (2PC boundaries, cross-service
 data ownership, ambiguous contracts). Apply the relevant
@@ -304,7 +310,7 @@ tree rather than duplicating it.
 3. **Refactor** — structure only (duplication, ubiquitous-language names, layer placement),
    committed as `refactor: … (#<iid>)` with no test edited. A design defect surfaced here (an
    invariant the manifest lacks, a missing state) is recorded on the Issue and queued via
-   `/architect:capture-followup --queue-only` for the owning design skill — code never becomes the
+   `/architect:capture-followup --queue-only --parent=<parent_local_id>` for the owning design skill — code never becomes the
    only place a rule lives.
 
 The outer loop is the item's acceptance-level test (§3 of the rule): its Gherkin scenarios when a
@@ -333,7 +339,7 @@ commands it documents against real build targets, and commits the doc changes to
 branch** — so they reach the same PR/MR as the code and are reviewed together in Step 6. Any
 design-vs-code drift it reports is appended to the Issue as a finding, not resolved in prose —
 and, when fixing the drift is out of this Issue's scope, also queued via
-`/architect:capture-followup --queue-only` so it stays deliverable. Skip
+`/architect:capture-followup --queue-only --parent=<parent_local_id>` so it stays deliverable. Skip
 only when the item changes no documented surface (e.g. an internal-only refactor with no behaviour,
 config, interface, or command change) — say so in the Step 7 comment when skipped.
 
@@ -369,7 +375,7 @@ Skip only when the item ships no code (a docs-only or config-only item) — and 
    sibling Issues' contracts or recorded decisions (naming, API shapes, data model, ubiquitous
    language, NFR budgets)? Fix small inconsistencies (route them back to the Step 5 implementer);
    surface larger ones as findings on the item and, if needed, on the Epic — and queue the ones
-   that warrant their own work item via `/architect:capture-followup --queue-only`, so a finding
+   that warrant their own work item via `/architect:capture-followup --queue-only --parent=<parent_local_id>`, so a finding
    too big for this Issue becomes a follow-up Issue rather than prose.
 3. **Record cross-cutting decisions** — any new decision that affects other items is appended to
    `shared-context/decisions.md`, closing the consistency loop.

@@ -68,7 +68,11 @@ the Issue and its PR/MR (manifest `pr`, else Issue comments, else the argument).
 Check, and stop with a clear reason if any fails:
 - The PR/MR is **open**. A **closed, unmerged** one stops here. One that is **already merged** —
   a run interrupted between the merge and its roll-up, or a person who merged it by hand — is not
-  an error and is not merged again: say so, skip the rest of the preflight and Step 2, record
+  an error and is not merged again: say so and skip the rest of the preflight and Step 2. **On
+  `--dry-run`, stop here**: report the steps below that would run — the `PR_MERGED` record, the
+  claim release, the `claim::` label removal, the worktree removal and the Step 4 body, label and
+  manifest edits — and write nothing (no audit event, claim release, label change, worktree
+  removal, body edit or manifest write). Otherwise record
   `PR_MERGED` if the audit log does not have it (`audit_log.py <project_dir> list event=PR_MERGED
   phase=<issue id>`), and resume at Step 3's claim release, label removal and worktree removal,
   then Step 4 — each of them idempotent.
@@ -82,8 +86,11 @@ Check, and stop with a clear reason if any fails:
   not carry to code it did not see.
 - **Required approvals** are present (GitLab approvals / GitHub required reviews).
 - **CI / pipeline is green** if the project runs one (`glab ci status` / `gh pr checks`).
-- **No merge conflicts** and the branch is **up to date** with base (offer to rebase/update, but do
-  not merge through a conflict).
+- **No merge conflicts** and the branch is **up to date** with base. When it is behind, offer to
+  rebase/update it — a confirmation of its own, which `--yes-merge` does not answer and `--auto`
+  never skips; never through a conflict. An update changes the head, so the reviewed commit is no
+  longer the one that would merge: after it, merge nothing in this run — report the new head and
+  send the Issue back to `/architect:review-issue`, which re-reviews that head.
 - **The base is the right one** — with `--integration-branch=<name>` (or an `integration_branch`
   on the Issue's claim, `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> list format=json`), the PR/MR targets that branch, not the default
   branch; a PR/MR raised against the wrong base is sent back to `review-issue --base=<name>`, not
@@ -118,12 +125,16 @@ and list any still `[ ]` here. This is a *reporting* item, not a preflight check
 the merge, but the user decides knowingly: accept the merge (the unticked criteria are then recorded
 as waived in Step 4's merge comment) or send the Issue back. Never tick a box to make this list
 empty. A waived criterion that still represents real work can be captured as a follow-up Issue via
-`/architect:capture-followup <title> --queue-only` — name the queue entry next to the waiver in the
+`/architect:capture-followup <title> --queue-only --parent=<the Issue's parent_local_id>` — name the queue entry next to the waiver in the
 merge comment, so the deferral stays deliverable.
 
 ### Step 3 — Execute the merge
-- GitLab: `glab mr merge <iid> [--squash|--rebase] [--remove-source-branch] [--yes]`.
-- GitHub: `gh pr merge <number> [--squash|--merge|--rebase] [--delete-branch]`.
+- GitLab: `glab mr merge <iid> --sha <reviewed_head> --auto-merge=false [--squash|--rebase] [--remove-source-branch] [--yes]`.
+- GitHub: `gh pr merge <number> --match-head-commit <reviewed_head> [--squash|--merge|--rebase] [--delete-branch]`.
+Both pin the merge to the reviewed commit (`reviewed_head` from Step 1), and the GitLab one turns
+auto-merge off so nothing merges later unattended; never add `gh pr merge --auto` or `--admin`. A refusal
+because the head no longer matches means commits arrived after the preflight: merge nothing, and
+send the Issue back to `/architect:review-issue`.
 Capture the merge commit SHA / result, and record it: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> PR_MERGED phase=<issue id>
 ref=<pr/mr url> detail=<merge commit sha>`. Release the Issue's claim — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> release <item> by=<login>
 reason=merged` (@skills/common/backlog-claims.md). Exit 4 means this checkout holds no active claim for
@@ -186,7 +197,9 @@ labels, not the boxes.
 - Unticked acceptance criteria were reported before the merge and, if the user accepted them anyway,
   recorded as waived in the merge comment — never ticked to look complete.
 - `--dry-run` performs no merge and no writes (no body edits); it only reports readiness and intent,
-  including which boxes would flip.
+  including which boxes would flip — on the already-merged path too, where it stops in Step 1.
+- The merge command pins `reviewed_head`; a head that moved, or a branch that needs a rebase or
+  update, goes back to `/architect:review-issue` rather than being merged.
 
 ## Related Skills
 

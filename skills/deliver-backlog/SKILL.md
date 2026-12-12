@@ -59,7 +59,7 @@ through the same implement → review → merge loop, with no special handling.
 - `--parallel=N`: Dispatch up to N independent Issues at once, each as a foreground sub-agent in its own worktree, three at a time (@skills/common/backlog-claims.md § Parallel delivery). Default 1.
 - `--steal`: Take Issues another person holds (their claim is released as `stolen` with an `ITEM_RELEASED` event, the holder recorded, the tracker label and assignee moved). Without it, held Issues are skipped and named.
 - `--worktree-root=<path>`: Where each Issue's worktree is created (default `../<project>-worktrees`); passed through to `implement-backlog`. Implied by `--parallel`.
-- `--integration-branch=<name>`: Every Issue's PR/MR targets this branch instead of the default branch; the Epic ends with the integration branch's own PR/MR into the default branch as a final human gate.
+- `--integration-branch=<name>`: Every Issue's PR/MR targets this branch instead of the default branch, and every Issue branch is cut from it; the Epic ends with the integration branch's own PR/MR into the default branch as a final human gate. A branch that does not exist on the remote yet is created from the default branch and pushed in Step 0, after a confirmation.
 - `--auto`: Skip the interactive confirmations that are **only about the work** — the working-set confirmation, implement's plan confirmation (and the tracker writes of its own stage that follow it). It does **not** authorise a push, a PR/MR, a remote Issue create, an export update, an approval or a merge. Those need `--yes-pr` or `--yes-merge`, typed explicitly.
 - `--yes-pr`: Pre-authorise the push of each Issue's branch, the PR/MR creation and the Issue's `status::review` + PR-URL comment (review-issue's gate). Passed through to `/architect:review-issue`. Without it, the run stops at that gate for every Issue.
 - `--yes-merge`: Pre-authorise, for the Issues of this run, the approval gate (c) — the PR/MR counts as approved — and the merge gate (merge-issue Step 2). Passed through to `/architect:merge-issue`. Only this flag does it: `--auto` never implies it, and `--yes-pr` does not either. Use it only when the merges are meant to happen unattended.
@@ -84,7 +84,9 @@ is the only thing that skips a gate; `--auto` skips only the work confirmations 
 | Open the PR/MR; `status::review`; PR-URL comment on the Issue; manifest `pr` | the same confirmation as the push | `--yes-pr` | review-issue Step 5 |
 | Approve the PR/MR (human) | hard stop, `GATE_APPROVED` / `GATE_REJECTED` | `--yes-merge` (`GATE_SKIPPED`) | deliver Step 2 (c) |
 | Merge; release the claim; remove the `claim::` label; remove the worktree | merge-issue Step 2 confirmation, preflight always | `--yes-merge` | merge-issue Steps 2–3 |
-| Integration branch PR/MR into the default branch | approval and merge, as above | `--yes-merge` | deliver Step 3 |
+| Create and push the integration branch (when the remote has none) | a confirmation naming the branch, the default branch it starts from and the remote; declined → stop | none | deliver Step 0 |
+| Open the integration branch's PR/MR into the default branch | the push-and-PR gate, as review-issue Step 5 (2a) words it | `--yes-pr` | deliver Step 3 |
+| Approve and merge the integration PR/MR | hard stop for approval; merge-issue's preflight (always) and Step 2 confirmation; the merge pinned to the approved head | `--yes-merge` (approval and confirmation; never the preflight) | deliver Step 3 |
 | Create remote Issues from the follow-up queue | approval, required | `--yes-issues` on capture-followup | capture-followup Step 3 |
 | Create or `--update` Issues and Epics on the remote | approval, required; no flag skips it | none | export-backlog Step 4 |
 | Write the shared delivery files (manifest, decisions, review knowledge, queue) | none — local, under the shared lock | — | backlog-claims § Shared files |
@@ -98,6 +100,15 @@ tell the user to run `/architect:export-backlog`. Verify tracker auth (`glab aut
 `gh auth status`). Read the login once (`glab api user --jq .username` / `gh api user --jq .login`);
 every claim this run makes is `by=<login>`.
 
+With `--integration-branch=<name>`, check that the branch exists on the remote
+(`git ls-remote --heads origin <name>`). When it does not, ask before the first Issue — naming the branch, the
+default branch it starts from and the remote — then create it from the default branch and push it
+(`git fetch origin <default>`, `git push origin origin/<default>:refs/heads/<name>`). No flag skips
+this question, `--auto` included; when the user declines, stop: the Issue PR/MRs would target a
+branch that does not exist. Record `GATE_APPROVED` / `GATE_REJECTED` with `phase=<epic id> ref=<name>
+detail="integration branch"`. Then `git fetch origin <name>` so the Issue branches can be cut from
+`origin/<name>`. On `--dry-run`, report the branch that would be created and write nothing.
+
 ### Step 1 — Scope
 Resolve the target Epic (`--epic`, else present the Epics and ask via AskUserQuestion). Enumerate its
 Issues in dependency order and form the working set — by default the not-done Issues
@@ -105,8 +116,11 @@ Issues in dependency order and form the working set — by default the not-done 
 tracker first**: the Epic's Issues with their `claim::*` labels (`glab issue list --label` /
 `gh issue list --label`), then this checkout's file
 (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/backlog_claims.py" <project_dir> list format=json`), merged per @skills/common/backlog-claims.md § Claims (a label by
-another login is held whatever the file says; a local claim whose label is gone is released
-`reason=tracker`). Print the stale claims too (`… stale days=7`), with their holders; nothing is
+another login is held whatever the file says; a local active claim with no label on the tracker is
+settled from the tracker's label history against the claim's `claimed_at`, exactly as § Rules there
+says — released `reason=tracker` when the label was added since then and later removed, re-mirrored
+when it was never added since then, asked when the
+history cannot tell, and under `--auto` kept, left out of the working set and recorded `unasked`). Print the stale claims too (`… stale days=7`), with their holders; nothing is
 released for being stale. An Issue another person holds leaves the working set and is named with its
 holder, unless `--steal`. Present the ordered list and confirm before starting, unless `--auto`.
 With `--issue`, the working set is that single Issue.
@@ -182,10 +196,26 @@ with no side effects: no claim, no branch, no worktree, no label, no comment, no
 
 ### Step 3 — Completion
 Stop when every Issue in the working set is `done`, is `blocked` awaiting a decision, or the user
-halts. With `--integration-branch`, when every Issue of the Epic is `done`, open the integration
-branch's PR/MR into the default branch, pause for approval (a hard stop, `GATE_APPROVED` /
-`GATE_REJECTED` in the audit log like stage (c); `--yes-merge` pre-authorises it), merge it, and
-release the Epic's remaining claims. Print a summary: N/M Issues done, blocked list, Issues skipped as
+halts. With `--integration-branch`, when every Issue of the Epic is `done`:
+
+1. **Open** the integration branch's PR/MR into the default branch behind the same push-and-PR gate
+   the Issue PR/MRs use — `/architect:review-issue` Step 5 (2a), with the integration branch as the
+   head, the default branch as the base and the Epic's merged Issues as the commits: only `--yes-pr`
+   (typed) skips the confirmation, `--auto` never does, and a refusal stops here with nothing
+   opened. Look for one already open first, and pass the title and body as files, as that step does.
+2. **Approve** — a hard stop, `GATE_APPROVED` / `GATE_REJECTED` in the audit log like stage (c);
+   `--yes-merge` pre-authorises it. Note the PR/MR's head SHA shown at this gate.
+3. **Merge** through `/architect:merge-issue`'s Step 1 preflight and Step 2 gate: the PR/MR is open,
+   required approvals are present, CI is green, there are no conflicts and Claude Ship has nothing
+   open (unless off) — every one must pass, always; `--yes-merge` pre-authorises the Step 2
+   confirmation as it does there, nothing else. No review file exists for this PR/MR: the head SHA
+   noted at the approval stands in for `reviewed_head`, and the merge is pinned to it with the
+   commands of merge-issue Step 3:
+   `gh pr merge <number> --match-head-commit <head>` / `glab mr merge <iid> --sha <head> --auto-merge=false`.
+   A head that moved since the approval merges nothing and goes back to step 2.
+4. Release the Epic's remaining claims.
+
+Print a summary: N/M Issues done, blocked list, Issues skipped as
 held by others, claims this run still holds (and the command that resumes each), PR/MRs opened,
 merges completed, and the Epic's overall progress.
 
