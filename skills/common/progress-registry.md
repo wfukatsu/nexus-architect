@@ -69,7 +69,7 @@ below: no writer drops the key, and no skill of the other pipeline changes a ver
 | Field | Written when | Meaning |
 |-------|--------------|---------|
 | `status` | always | See Status Values below |
-| `plugin` | always | `"product"` or `"architect"` — which pipeline's phase this entry is. Both pipelines write this one file and it is keyed by bare phase name, so for the four names both manifests define this field is the only thing that says whose entry it is (see One Registry, Two Pipelines). The token-usage hook reads it to keep the two pipelines' spend in separate ledger buckets |
+| `plugin` | always | `"product"` or `"architect"` — which pipeline's phase this entry is. Both pipelines write this one file and it is keyed by phase name, so for the four names both manifests define this field says whose entry the bare key holds, and the other pipeline's entry sits under `<plugin>:<phase>` (see One Registry, Two Pipelines). The token-usage hook reads it to keep the two pipelines' spend in separate ledger buckets |
 | `started_at` | entering the phase | ISO8601 stamp set together with `in_progress` |
 | `completed_at` | leaving the phase | ISO8601 stamp set together with `completed` |
 | `updated_at` | any write | ISO8601 stamp of the last change to this entry |
@@ -132,7 +132,19 @@ orchestrator:
    and `report` are defined by **both** manifests and the map is keyed by bare phase name,
    so an entry under one of them is otherwise unattributable. Write `"plugin"` on every
    phase entry you create or stamp, and **read another pipeline's entry as none of your
-   business** — not as your phase being done.
+   business** — not as your phase being done, and not as yours to stamp.
+   - **One of these four names already held by the other pipeline** (the bare key exists and
+     its `plugin` is the other pipeline's): leave that entry exactly as it is and keep yours
+     under the key `<plugin>:<phase>` — `phases["architect:design-api"]`,
+     `phases["product:report"]` — with the same fields. From then on that key is your entry
+     for the phase: read it for resume and dependency checks, stamp it, and reset it on
+     `--reset` / `--rerun-from`. The pipeline that stamped the name first keeps the bare key,
+     so an existing registry reads as it always did; a bare key that is absent, or yours, is
+     the one you write. Stamping `in_progress`, `completed` or `skipped` over the other
+     pipeline's bare entry destroys its outputs, summary and completion time, and is the
+     non-additive write rule 1 forbids. The dashboard, the token-usage hook and the audit log
+     read a namespaced key as that pipeline's phase (`tools/lib/pipeline_status_data.py`
+     `own_entry`); an audit event names the phase bare and the pipeline in `plugin`.
    - Where the field is missing (an entry written before this contract), fall back to the
      evidence: before treating such an entry as satisfied (resume, dependency checks,
      "already done"), **confirm it against the phase's own declared `outputs:` on disk**. A
@@ -149,7 +161,8 @@ orchestrator:
 - `--resume-from=<phase-name>`: Execute phases from that phase onward where status != completed
 - `--rerun-from=<phase-name>`: Reset all phases from that phase onward to pending and re-execute. Each reset phase's declared outputs move to `work/superseded/<UTC stamp>/<phase>/` when it is stamped `in_progress`, so completion (outputs exist) is judged on this run's files (`/architect:pipeline` § Command-Line Options)
 - Natural resume: Completed phases are automatically skipped (idempotent) — subject to the
-  ambiguous-name confirmation above
+  ambiguous-name confirmation above, and judged on your own entry for a shared name
+  (`<plugin>:<phase>` when the other pipeline holds the bare key)
 - A phase found `awaiting_approval` is neither skipped nor rerun: an interactive orchestrator
   puts its recorded questions (or its approval) to the user again and then stamps it; a
   non-interactive one leaves it as it is and names it in the final message

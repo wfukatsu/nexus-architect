@@ -863,6 +863,32 @@ def shared_phase_names(root=None):
     return shared
 
 
+def split_registry_key(key):
+    """(plugin or None, phase name) for one key of the registry's `phases` map.
+
+    A phase name both manifests define holds the entry of the pipeline that stamped it first.
+    The other pipeline writes its own entry under `<plugin>:<phase>` instead of over it
+    (skills/common/progress-registry.md § One Registry, Two Pipelines), the spelling the token
+    ledger already uses for the same four names.
+    """
+    prefix, sep, rest = str(key).partition(":")
+    if sep and prefix in PLUGINS and rest:
+        return prefix, rest
+    return None, str(key)
+
+
+def own_entry(entries, name, plugin):
+    """This pipeline's registry entry for `name`: the namespaced one when it exists, else the
+    bare one — whose `plugin` field, read by derive_phase, still says whether it is ours."""
+    if not isinstance(entries, dict):
+        return None
+    if plugin in PLUGINS:
+        entry = entries.get("%s:%s" % (plugin, name))
+        if isinstance(entry, dict):
+            return dict(entry, plugin=plugin)
+    return entries.get(name)
+
+
 def _as_list(value):
     if value is None:
         return []
@@ -917,7 +943,7 @@ def detect_plugin(progress, project_dir, override=None):
     """Which pipeline this project is running: 'product' or 'architect'."""
     if override in PLUGINS:
         return override
-    names = set((progress or {}).get("phases") or {})
+    names = {split_registry_key(key)[1] for key in ((progress or {}).get("phases") or {})}
     if names:
         scores = {p: len(names & set(load_phase_manifest(p))) for p in PLUGINS}
         best = max(scores, key=lambda p: scores[p])
@@ -1473,7 +1499,7 @@ def derive_all(project_dir, plugin=None, progress=None, section="pipeline"):
 
     phases = {}
     for name in order_phases(manifest):
-        phases[name] = derive_phase(name, manifest[name], entries.get(name), project_dir,
+        phases[name] = derive_phase(name, manifest[name], own_entry(entries, name, plugin), project_dir,
                                     effective, project_name, costs, activity, now, plugin)
         st = phases[name]
         if st["excluded_live"]:

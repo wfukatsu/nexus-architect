@@ -112,7 +112,8 @@ it and merge into what is there; only `--reset` replaces, and only after a backu
   `pending` and no other top-level key changes, and of the four phase names both manifests
   define (`map-domains`, `design-api`, `create-domain-story`, `report`) only an entry stamped
   `"plugin": "product"` — or unstamped with product outputs on disk — is reset; one stamped
-  `"plugin": "architect"` is the other pipeline's and is left exactly as it is.
+  `"plugin": "architect"` is the other pipeline's and is left exactly as it is — this pipeline's
+  own entry for that name is then `phases["product:<phase>"]`, and that is the one reset.
 
 ## Completion Criteria
 

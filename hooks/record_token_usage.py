@@ -272,6 +272,11 @@ def read_progress(progress_path):
     shared = shared_phase_names()
 
     def key(name):
+        # A registry key already spelled `<plugin>:<phase>` is the second pipeline's entry for a
+        # shared name (progress-registry.md § One Registry, Two Pipelines): it is the bucket.
+        prefix, sep, rest = str(name).partition(":")
+        if sep and prefix in ("product", "architect") and rest:
+            return name
         entry = phases.get(name) or {}
         plugin = entry.get("plugin") if isinstance(entry, dict) else None
         return phase_key(name, plugin if plugin in ("product", "architect") else None, shared)

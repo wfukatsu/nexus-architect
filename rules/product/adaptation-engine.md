@@ -37,8 +37,11 @@ me) is the reverse of `upstream` and is what propagation follows.
    `--auto`).
 4b. **Split at the plugin boundary** — after a handoff the graph holds architect's nodes too
    (`FR-`, architect-originated `NFR-`, the physical-only nodes), so the closure reaches them by
-   design. Partition the confirmed set by each node's `skill` field, corroborated by its
-   `source_file` (`reports/00_requirements/…` and later architect directories are architect's).
+   design. Partition the confirmed set by each node's `source_file`: product's only when it is
+   under `reports/00_core/`, `01_ux/`, `02_spec/`, `03_domain/`, `04_quality/` or
+   `05_adaptation/`, architect's otherwise. The `skill` field does not decide it on its own —
+   four skill names (`map-domains`, `design-api`, `create-domain-story`, `report`) belong to
+   both pipelines.
 5. **Minimal re-run** — re-run only the confirmed affected **product** skills, feeding existing
    artifacts as input, and update the corresponding edges in `traceability.json`. Architect-owned
    nodes are never re-run and their artifacts are never rewritten here (design.md §7.5).

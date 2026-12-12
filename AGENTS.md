@@ -99,7 +99,8 @@ regrouping a skill. What holds everywhere:
   `work/traceability.json` and `work/context.md`, so **every write to them is additive**: never
   re-register the registry, drop another manifest's entry, reset another pipeline's `options`,
   write a second traceability file or overwrite `context.md`. Stamp `"plugin": "product"|"architect"`
-  on every phase entry — four phase names exist in both manifests
+  on every phase entry — four phase names exist in both manifests, and the second pipeline to
+  reach one writes `<plugin>:<phase>` beside the first one's entry
   (`skills/common/progress-registry.md` § One Registry, Two Pipelines; `docs/design.md` §1).
 - **`/architect:pipeline` is non-interactive and core-only.** It runs the manifest's phases, narrowed
   by `--profile` / `--depth`; the extension tier, Backlog Delivery, Database Migration and the

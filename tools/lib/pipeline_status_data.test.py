@@ -878,6 +878,44 @@ def check_shared_phase_names(root):
           and P.derive_all(labelled, plugin="architect")["phases"]["map-domains"]["drift"]
           is None)
 
+    # The second pipeline to reach a shared name writes `<plugin>:<phase>` instead of over the
+    # first one's entry (#349), so both records survive and each tab reads its own.
+    both = os.path.join(root, "shared-both")
+    write(os.path.join(both, "work", "pipeline-progress.json"), json.dumps({
+        "project_name": "demo", "options": {"scalardb_enabled": False},
+        "phases": {"design-api": {"status": "completed", "plugin": "product"},
+                   "architect:design-api": {"status": "in_progress"},
+                   "report": {"status": "completed", "plugin": "architect"},
+                   "product:report": {"status": "failed"},
+                   "investigate": {"status": "completed", "plugin": "architect"}},
+    }))
+    arch = P.derive_all(both, plugin="architect")["phases"]
+    prod = P.derive_all(both, plugin="product")["phases"]
+    check("a namespaced key is this pipeline's entry for a shared name",
+          arch["design-api"]["status"] == "in_progress" and prod["report"]["status"] == "failed",
+          (arch["design-api"], prod["report"]))
+    check("and the bare key stays the first pipeline's, untouched by the second",
+          prod["design-api"]["status"] == "completed" and arch["report"]["status"] == "completed",
+          (prod["design-api"], arch["report"]))
+    check("a namespaced entry is not ambiguous: no shared-name drift",
+          arch["design-api"]["drift"] != "shared-name" and prod["report"]["drift"] != "shared-name")
+    check("split_registry_key reads only a pipeline prefix as a namespace",
+          (P.split_registry_key("architect:report"), P.split_registry_key("report"),
+           P.split_registry_key("other:report"), P.split_registry_key("product:"))
+          == (("architect", "report"), (None, "report"), (None, "other:report"), (None, "product:")))
+    check("own_entry prefers the namespaced entry and falls back to the bare one",
+          P.own_entry({"report": {"status": "completed"}, "product:report": {"status": "failed"}},
+                      "report", "product") == {"status": "failed", "plugin": "product"}
+          and P.own_entry({"report": {"status": "completed"}}, "report", "product")
+          == {"status": "completed"})
+    check("a namespaced key counts for its bare name when the pipeline is detected",
+          P.detect_plugin({"phases": {"architect:design-api": {}, "investigate": {}}}, both)
+          == "architect")
+    check("the hook keeps a namespaced registry key as the ledger bucket, not doubled",
+          hook_module().read_progress(os.path.join(both, "work", "pipeline-progress.json"))[1:3]
+          == (["architect:design-api"], ["architect:report", "investigate", "product:design-api"]),
+          hook_module().read_progress(os.path.join(both, "work", "pipeline-progress.json"))[1:3])
+
     print("token-usage buckets under a shared phase name")
     check("the hook's fallback shared set matches the manifests",
           set(hook_module().SHARED_PHASE_NAMES) == shared,
