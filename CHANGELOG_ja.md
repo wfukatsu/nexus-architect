@@ -7,6 +7,53 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.85.0] - 2026-12-12
+
+ScalarDB に関する記述を、2026-12-02 版のナレッジバンドルと突き合わせて直しました。対象は PostgreSQL
+インターフェース、サービス間トランザクション、ScalarDB Saga、ScalarDB Analytics です（Issue #318〜#323、
+PR #324〜#329）。コマンドの追加・削除はありません。
+
+### 変更
+- **ナレッジバンドルを `975847d` に更新**（v1.4.0、2026-12-02 ビルド、#318）。PostgreSQL フロントエンド 3.20.2
+  と、新しい 2 製品（ScalarDB Native JDBC 3.20、ScalarDB Analytics Labs）を含みます。Native JDBC は
+  「バンドル外」ではなくなりました。
+- **「共有クラスターを優先」「2PC は 2〜3 サービスまで」はツールキットの方針**と明示しました（#320）。
+  ScalarDB の推奨としては書きません。パターンガイドは、どちらのパターンも既定ではないとしています。
+  分離クラスターについてドキュメントが述べている制約（Transaction Coordinator はクライアントを認証しない、
+  リモートレプリケーション、Java 以外のクライアント、SQL のグローバルトランザクションの記述の食い違い）を
+  規則に並べ、`review-scalardb` が確認します。
+- **`postgres_sql` 経路で `MERGE` を受け付けます**（#321）。フロントエンドは 3.20.2 から `MERGE` を実行
+  します。マニフェスト検査は拒否しなくなり、生成されるチェックリストが必要なパッチレベルを示します。
+- **`postgres_sql` を対話の既定にするのは、移行元が PostgreSQL のときだけ**です（#321）。Oracle / MySQL では
+  下書きの経路が既定で、書き換え経路は選択肢です。`--auto` と `--postgres-sql` の組み合わせは変わりません。
+- **`migrate-postgresql` の最後に、SQL 移行と PostgreSQL ワイヤープロトコルへの案内**を足しました（#321）。
+- **Saga のチェックリストは ScalarDB Saga を前提**にしました（#322）。回復戦略とピボット、前進側だけに効く
+  リトライ方針、分離性、エンジン自身の状態ストアと回復の仕組みを設計します。手作りのオーケストレーターは
+  ADR に記録する逸脱です。
+- **`design-scalardb-analytics` を製品ドキュメントから書き直しました**（#323）。カタログサーバー・メタデータ
+  DB・Apache Spark の構成、カタログサーバーは単一インスタンス、ScalarDB Core 経由の `READ_COMMITTED` の
+  全件スキャン、ライセンスとメータリングは要確認、を述べます。`define-requirements` は分析の候補を記録し、
+  `design-infrastructure` と `estimate-cost` は Analytics の設計があれば読みます。
+
+### 修正
+- **2PC の API は 3.20 で「非推奨」ではなく「削除」**です（#319）。Core、Cluster クライアント、ScalarDB SQL
+  （`TWO_PHASE_COMMIT_TRANSACTION`、`PREPARE`、`VALIDATE`）、Spring Data、GraphQL のすべてです。スキルと
+  規則のコード例には「ScalarDB 3.19 以前のみ」と書き、書かれていない例があるとスイートが落ちます。
+- **PostgreSQL インターフェース**（#321）: ミリ秒より細かいタイムスタンプの書き込みは、精度が落ちるのでは
+  なくエラーになります。2 つの配置形態それぞれの `scalar.db.postgres.auth` の既定値を書きました。
+- **Saga**（#322）: `SAGA` モードのステップには必ず補償が要ります（なくてもよいと書いていました）。
+  「エディションもライセンスも関係しない」という記述は、バンドルが述べている内容に置き換えました。
+- **Analytics**（#323）: 製品にない「タイムライン整合の読み取り設定」を求めなくなりました。
+- **ダッシュボードのモデル表示**（#323）: `design-scalardb-analytics`、`generate-scalardb-code`、
+  `design-infrastructure`、`report-token-cost` を各 SKILL.md の宣言に合わせました。実際に動くモデルは
+  変わりません。
+
+### 未確認（規則にもそう書いてあります）
+SQL のグローバルトランザクション、PostgreSQL のセッションがグローバルトランザクションに参加できるか、
+ワイヤープロトコルを含む Enterprise のエディション、リモートレプリケーション中の Coordinator の
+トランザクション、Java 以外のクライアントからの Microservice Transaction API、ScalarDB Analytics の
+ライセンスとメータリング、ScalarDB Saga がサポート契約の対象か。
+
 ## [0.84.0] - 2026-12-12
 
 不合格の項目を引き渡さないためのフックと、v0.69.0 のレビューで持ち越していた最後の項目です
