@@ -7,7 +7,8 @@
 git clone https://github.com/wfukatsu/nexus-architect.git
 cd nexus-architect
 
-# Python依存パッケージ（任意）
+# Python依存パッケージ：テストスイート、レポート生成、SQL 移行ツールに必要です。
+# スキルそのものは、なくても動きます
 pip install -r requirements.txt
 
 # Mermaid CLI（任意、図のレンダリング用）
