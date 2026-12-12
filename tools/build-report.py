@@ -48,6 +48,8 @@ architect — output `reports/00_summary/full-report.html` (+ `.md`)
     evaluation       reports/02_evaluation/
     design           reports/03_design/ and its adr/ (index first, then ADR id order),
                      aggregates/, state-machines/ and api-specifications/ subdirectories
+    infrastructure   reports/08_infrastructure/ (the security, observability, disaster-recovery
+                     and infrastructure designs of the extension tier)
     stories          reports/04_stories/
     implementation   reports/06_implementation/
     test-specs       reports/07_test-specs/ and bdd-scenarios/*.feature as Gherkin
@@ -156,6 +158,8 @@ UI = {
     "sec_analysis": ("Analysis", "分析（Analysis）"),
     "sec_evaluation": ("Evaluation", "評価（Evaluation）"),
     "sec_design": ("Design", "設計（Design）"),
+    "sec_infrastructure": ("Infrastructure, Security & Operations",
+                           "基盤・セキュリティ・運用（Infrastructure, Security & Operations）"),
     "sec_stories": ("Domain Stories", "ドメインストーリー（Domain Stories）"),
     "sec_implementation": ("Implementation", "実装設計（Implementation）"),
     "sec_test_specs": ("Test Specifications", "テスト仕様（Test Specifications）"),
@@ -1225,6 +1229,10 @@ class ReportBuilder:
         add(self.simple_section("evaluation", "sec_evaluation", "reports/02_evaluation"),
             "evaluation", "sec_evaluation")
         add(self.design_section(), "design", "sec_design")
+        # The extension-tier designs (design-security, -observability, -disaster-recovery,
+        # -infrastructure): the reviews read them, so the report carries them (#377).
+        add(self.simple_section("infrastructure", "sec_infrastructure", "reports/08_infrastructure"),
+            "infrastructure", "sec_infrastructure")
         add(self.simple_section("stories", "sec_stories", "reports/04_stories"),
             "stories", "sec_stories")
         add(self.simple_section("implementation", "sec_implementation",
@@ -1307,7 +1315,7 @@ PRODUCT_MARKERS = ("00_core", "01_ux", "02_spec", "03_domain")
 # the consolidated report of such a project is the architect one — so these win.
 ARCHITECT_MARKERS = ("00_requirements", "before", "01_analysis", "02_evaluation",
                      "03_design", "04_stories", "06_implementation", "07_test-specs",
-                     "review")
+                     "08_infrastructure", "review")
 PRODUCT_SECTIONS = (            # (section id, UI key, directory under reports/)
     ("core", "sec_core", "00_core"),
     ("ux", "sec_ux", "01_ux"),

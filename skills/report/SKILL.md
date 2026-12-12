@@ -92,6 +92,7 @@ and they are the `<h2 id>` of each section in the emitted HTML regardless of lan
 | `reports/01_analysis/` | Analysis | Analysis |
 | `reports/02_evaluation/` | Evaluation | Evaluation |
 | `reports/03_design/` | Design | Design |
+| `reports/08_infrastructure/` | Extension-tier designs (security, observability, disaster recovery, infrastructure) | Infrastructure, Security & Operations |
 | `reports/04_stories/` | Domain Stories | Domain Stories |
 | `reports/06_implementation/` | Implementation | Implementation |
 | `reports/07_test-specs/` | Test Specifications | Test Specifications |

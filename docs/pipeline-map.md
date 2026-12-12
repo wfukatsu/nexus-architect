@@ -16,10 +16,10 @@ it, which `tools/docs_consistency.test.py` holds to the registry and to `EXTENSI
 
 ## Command Reference
 
-**138 slash commands across four plugins.** The catalogue — every command with its model,
+**139 slash commands across four plugins.** The catalogue — every command with its model,
 prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
 demand. This table maps *which group does what*; the counts
-partition all 138.
+partition all 139.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
@@ -31,7 +31,7 @@ partition all 138.
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion (the router delegates to nested sub-skills) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice | 11 |
 | **Multi-Cloud Infrastructure** `/infra:*` | `/infra:start` | Terraform / Kubernetes / Helm / Kustomize / Argo CD / GitLab CI / Cosign / Vault / ESO / Prometheus / Kyverno across AWS-Azure-GCP × local-test-staging-production, grounded in `okf-k8s-tf`. Skills under `skills/infra/`, rules under `rules/infra/` | 4 |
-| **Status & utility** | `/architect:report-status` | One dashboard (`tools/nexus-status.sh`; `Tab` cycles four views), `render-mermaid`, `update-knowledge`, `revise-knowledge`, `investigate-db-design` (DDL/design documents), `investigate-db-live` (catalogs and statistics), `explain` (any generated artifact), `doctor` (install and project health) | 8 |
+| **Status & utility** | `/architect:report-status` | One dashboard (`tools/nexus-status.sh`; `Tab` cycles four views), `render-mermaid`, `update-knowledge`, `revise-knowledge`, `investigate-db-design` (DDL/design documents), `investigate-db-live` (catalogs and statistics), `explain` (any generated artifact), `doctor` (install and project health), `revise-design` (acts on a failed review: revises in place, runs what findings ask for, reviews again) | 9 |
 
 Which phases `/architect:pipeline` runs is the manifest's — narrowed by its `profiles` / `depths`
 tables (`--profile`, `--depth`); which the dashboard files under Code Generation is
@@ -74,7 +74,7 @@ status dashboard renders as its own group, so the two are edited together.
 The extension tier is **not** everything outside the manifest. Three further groups sit outside
 both, none run by `/architect:pipeline`: orchestration and setup (`start`, `pipeline`,
 `init-output`); status and utility (`report-status`, `render-mermaid`, `update-knowledge`,
-`revise-knowledge`, `investigate-db-design`, `investigate-db-live`, `explain`, `doctor`); and two pipelines
+`revise-knowledge`, `investigate-db-design`, `investigate-db-live`, `explain`, `doctor`, `revise-design`); and two pipelines
 in their own right — **Backlog Delivery** (`deliver-backlog`, `export-backlog`,
 `implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `setup-ship`, `report-backlog-status`)
 and **Database Migration** (`migrate-database`, `migrate-oracle`, `migrate-mysql`,

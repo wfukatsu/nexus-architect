@@ -15,7 +15,7 @@
 | コマンド | モデル | 説明 |
 |---------|-------|------|
 | `/architect:start` | inherit | インタラクティブにシステム分析と設計を開始。依頼文からプロファイル（--profile）と深度（--depth）を提案する |
-| `/architect:pipeline` | sonnet | 自動パイプライン実行（--profile、--depth、--resume-from、--rerun-from、--skip-{phase}、--no-scalardb、--lang）。最後に、例のマップの状態と DDD → BDD → TDD の連鎖の次のコマンドを示す |
+| `/architect:pipeline` | sonnet | 自動パイプライン実行（--profile、--depth、--resume-from、--rerun-from、--revise、--delegate、--skip-{phase}、--no-scalardb、--lang）。最後に、例のマップの状態と DDD → BDD → TDD の連鎖の次のコマンドを示す |
 
 ## 要件定義
 
@@ -133,6 +133,7 @@
 | `/architect:review-api-security` | opus | ASEC- | OWASP API Security Top 10、テナント分離、トランザクション境界のセキュリティ。`--mode=code` で実装済みソースに対して再実行 |
 | `/architect:review-business` | sonnet | BIZ- | ビジネス要件 |
 | `/architect:review-synthesizer` | sonnet | SYN- | 統合と品質ゲート |
+| `/architect:revise-design` | opus | — | レビューが不合格のあと、各指摘を edit・run・decision・external に仕分け、設計書をその場で直し、指摘が求めるスキルを実行して、レビューをやり直す（--rounds、--delegate） |
 
 ## インフラストラクチャ
 
@@ -277,7 +278,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 ```text
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
-/architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]
+/architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--revise[=<rounds>]] [--delegate=<name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]
 /architect:init-output [project_name] [--reset]
 /product:start [target] [--auto] [--profile=mvp|core-only|ux-to-spec|full] [--frontend|--no-frontend] [--import=<path>] [--lang=ja|en]
 /product:init-output [project_name] [--reset]
@@ -352,6 +353,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:review-business
 /architect:review-api-security [--mode=design|code] [--source-root=<path>] [--scope=changed|service|repo]
 /architect:review-synthesizer
+/architect:revise-design [target_path] [--rounds=<n>] [--delegate=<name>]
 /architect:review-report
 
 # Backlog delivery
