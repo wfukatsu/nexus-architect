@@ -7,11 +7,12 @@ globs:
 
 # ScalarDB Native JDBC Rules
 
-Reference snapshot for **ScalarDB Native JDBC 3.20.0** (first release, 2026-10-30, Apache-2.0),
-grounded on the upstream repository `scalar-labs/scalardb-native-jdbc` (`README.md`,
-`docs/configuration.md`, `docs/transactions.md`, `docs/sql-support.md`). The OKF knowledge bundle
-has **no concept for this driver yet** — cite the repository documents at the tag the project pins,
-and say the answer is not bundle-pinned (@rules/okf-knowledge-bundle.md §5).
+Reference snapshot for **ScalarDB Native JDBC 3.20** (first release 3.20.0, 2026-10-30, Apache-2.0),
+written from the upstream repository `scalar-labs/scalardb-native-jdbc` at 3.20.0. The driver is a bundle
+product since bundle commit `975847d`: **`products/scalardb-native-jdbc/3.20/`** (release 3.20.1 —
+`overview.md`, `reference/configuration.md`, `reference/transactions.md`, `reference/sql-support.md`,
+`reference/errors.md`, `guides/setting-up-tables.md`). Read the pinned page before quoting a key or a limit:
+this digest predates 3.20.1 and has not been re-read against it line by line.
 
 ## What It Is — and Is Not
 

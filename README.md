@@ -557,9 +557,8 @@ transaction patterns, exception retryability, edition-gated features) is grounde
 [OKF-ScalarDB-ScalarDL](https://github.com/wfukatsu/OKF-ScalarDB-ScalarDL) knowledge bundle — the
 complete official documentation from developers.scalar-labs.com plus the documentation ScalarDB Saga
 keeps in its source repository, split **per product and per version** (ScalarDB 3.14–3.20,
-ScalarDB Saga 3.19–3.20, ScalarDL 3.10–3.14, ScalarDB Community 3.4–3.13, and the ScalarDB PostgreSQL Frontend 3.20 from its own repository;
-bundle commit `5c3f64a`, after release v1.3.0). ScalarDB Native JDBC has no bundle product; the
-toolkit grounds it on its upstream repository through `rules/scalardb-native-jdbc-patterns.md`.
+ScalarDB Saga 3.19–3.20, ScalarDL 3.10–3.14, ScalarDB Community 3.4–3.13, and the ScalarDB PostgreSQL Frontend 3.20, ScalarDB Native JDBC 3.20 and ScalarDB Analytics Labs from their own repositories;
+bundle commit `975847d`, release v1.4.0).
 
 It is vendored as a git submodule at `knowledge/okf-scalardb-scalardl/`. One command fetches or
 updates it from remote (also available as `/architect:update-knowledge`):

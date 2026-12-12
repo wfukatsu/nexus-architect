@@ -2,8 +2,9 @@
 
 Version-pinned official documentation for ScalarDB, ScalarDL and ScalarDB Saga, vendored as the
 [OKF-ScalarDB-ScalarDL](https://github.com/wfukatsu/OKF-ScalarDB-ScalarDL) bundle. It contains the
-complete developers.scalar-labs.com docs — plus the documentation ScalarDB Saga keeps in its source
-repository — split **per product and per version** (2,370 concepts, 4 products, 24 version lines),
+complete developers.scalar-labs.com docs — plus the documentation ScalarDB Saga, the PostgreSQL frontend,
+Native JDBC and Analytics Labs keep in their source repositories — split **per product and per version**
+(2,403 concepts, 7 products, 27 version lines),
 so implementation decisions can be grounded in exactly the release a project runs — not in model
 memory and not in "latest".
 
@@ -49,24 +50,29 @@ Never read concept pages until all three are fixed. Decision guide:
 | **Version** | Existing project: read it from `build.gradle`/`pom.xml` (`com.scalar-labs` deps) or the Helm `image.tag`; the minor version (`3.19`) selects `products/<product>/<version>/`. New project: newest version whose `maintenance` is `supported` in `products/<product>/index.md`. Reuse/record the answer in `work/version-decisions.json` per @rules/dependency-versions.md; when pinning a dependency, use the `patch_version` from the concept frontmatter, not the directory name. |
 | **Edition** | Confirm the project's contracted edition first (see @rules/scalardb-edition-profiles.md). Each concept's frontmatter `editions` lists where it applies — never propose an Enterprise-only feature to a Community project. Note the bundle uses five edition values: `Community`, `Enterprise Standard`, `Enterprise Premium`, `Enterprise Option` (add-on: Analytics, Scalar Manager) and `Enterprise Premium Option` (add-on on Premium: ABAC). If the edition is unknown, say so and ask before proposing edition-gated features. |
 
-Current supported lines, as of bundle commit `5c3f64a` (2026-11-22, two commits after bundle release
-v1.3.0):
+Current supported lines, as of bundle commit `975847d` (built 2026-12-02, bundle release v1.4.0):
 **ScalarDB 3.20 (latest), 3.19, 3.18, 3.17, 3.16** — 3.15 is `unmaintained`, 3.14 `archived`;
 **ScalarDL 3.14 (latest), 3.13, 3.12** — 3.11 and 3.10 `unmaintained`; **ScalarDB Saga 3.20
 (latest, first GA)** — 3.19 is the `pre-release` alpha; **ScalarDB PostgreSQL Frontend 3.20**
 (`products/scalardb-postgres-frontend/`, the frontend repository's own documentation — overview,
-limitations, SQL reference, configuration, transactions, security, clients, type encoding). Read the `maintenance` field in
+limitations, SQL reference, configuration, transactions, security, clients, type encoding; release 3.20.2);
+**ScalarDB Native JDBC 3.20** (`products/scalardb-native-jdbc/`, release 3.20.1 — overview, getting started,
+`reference/` for configuration, transactions, SQL support and errors, `guides/setting-up-tables.md`);
+**ScalarDB Analytics Labs 2026.11.24** (`products/scalardb-analytics-labs/`, a Labs release whose concepts are
+`draft` — a product apart from the Spark-based ScalarDB Analytics under `products/scalardb/`, never a substitute
+for it). Read the `maintenance` field in
 `products/<product>/index.md` rather than trusting this line after an update.
 
-**Outside the bundle** (as of 2026-11-22): **ScalarDB Native JDBC 3.20.0** (Apache-2.0, no bundle
-product). The PostgreSQL frontend **is** a bundle product since `5c3f64a`: its SQL dialect, limits
-and `scalar.db.postgres.*` keys are cited from `products/scalardb-postgres-frontend/3.20/`. Within
+**Not in the `scalardb` product** (as of the 2026-12-02 build): the PostgreSQL frontend and Native JDBC are
+bundle products of their own — the frontend's SQL dialect, limits and `scalar.db.postgres.*` keys are cited
+from `products/scalardb-postgres-frontend/3.20/`, the driver's configuration, transactions and SQL support from
+`products/scalardb-native-jdbc/3.20/reference/`. Within
 the `scalardb` product the wire protocol on Cluster still appears **only in
 `products/scalardb/3.20/releases/release-notes.md`** — the 3.20 `features.md` and
-`scalardb-cluster-configurations.md` do not list it yet. For these, ground on the release notes
-and the upstream repositories through the digests @rules/scalardb-edition-profiles.md § New in
-3.20, @rules/scalardb-native-jdbc-patterns.md and @rules/scalardb-postgres-frontend-patterns.md,
-cite the upstream URL, and state which part of the answer is **not bundle-pinned**.
+`scalardb-cluster-configurations.md` do not list it yet. For the Cluster side, ground on the release notes and
+on the digests @rules/scalardb-edition-profiles.md § New in 3.20 and
+@rules/scalardb-postgres-frontend-patterns.md, and say which part of the answer rests on the frontend's own
+repository documentation rather than on the Cluster documentation.
 
 ScalarDB + ScalarDL combined architectures: verify the two pinned versions are mutually
 compatible via each product's `requirements` / compatibility concepts. ScalarDB Saga stores its
@@ -89,8 +95,8 @@ Cross-service transaction work reads two extra entry points:
 |----------|----------|
 | Which ScalarDB Cluster deployment pattern for microservices? | `products/scalardb/3.20/scalardb-cluster/deployment-patterns-for-microservices.md` (shared / separated on the Microservice Transaction API) and `scalardb-cluster/api-guide.md` § Microservice Transaction API; `scalardb-samples/microservice-transaction-sample-with-cluster/` for the configurations; `two-phase-commit-transactions.md` only for the deprecated interface (its 3.20 page carries the deprecation notice; the 3.19 page predates it). Digest: @rules/scalardb-2pc-patterns.md |
 | Saga / TCC across services | `products/scalardb-saga/3.20/`: `overview.md` + `guides/model-your-workflow.md` (design), `getting-started.md` + `guides/run-saga-transactions.md` + `guides/rest-api.md` + `reference/saga-definitions.md` (implement), `guides/configurations.md` + `reference/server-configuration.md` + `server-deployment.md` + `guides/scalardb-saga-status-codes.md` + `reference/grpc-admin-api.md` + `releases/release-notes.md` (operate). The 3.19 line is the alpha with the old `reference/`-only layout — do not mix its key names into a 3.20 answer |
-| A legacy SQL application sharing tables with ScalarDB on one database | Outside the bundle: `scalar-labs/scalardb-native-jdbc` `docs/` via @rules/scalardb-native-jdbc-patterns.md |
-| psql / PostgreSQL drivers / BI over ScalarDB-managed data | `products/scalardb/3.20/releases/release-notes.md` (the only bundle page naming the wire protocol) plus, outside the bundle, `scalar-labs/scalardb-postgres-frontend` `LIMITATIONS.md` via @rules/scalardb-postgres-frontend-patterns.md |
+| A legacy SQL application sharing tables with ScalarDB on one database | `products/scalardb-native-jdbc/3.20/`: `overview.md`, `reference/configuration.md`, `reference/transactions.md`, `reference/sql-support.md`, `guides/setting-up-tables.md`; digest in @rules/scalardb-native-jdbc-patterns.md |
+| psql / PostgreSQL drivers / BI over ScalarDB-managed data | `products/scalardb-postgres-frontend/3.20/` (`limitations.md`, `user/sql-reference.md`, `user/configuration.md`, `user/clients.md`) and, for the Cluster feature, `products/scalardb/3.20/releases/release-notes.md`; digest in @rules/scalardb-postgres-frontend-patterns.md |
 
 **`releases/release-notes.md` is part of the reference, not an afterthought.** A capability
 introduced in the newest minor is described there before the guide pages catch up — ScalarDB
