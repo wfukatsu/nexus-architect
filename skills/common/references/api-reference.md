@@ -67,10 +67,10 @@ Commit only after every branch ended `SUCCESS`; retry the whole global transacti
 process. `BranchTransaction` CRUD throws `CrudException` / `CrudConflictException`
 (`UnsatisfiedConditionException` on conditional mutations) exactly like `DistributedTransaction`.
 
-### TwoPhaseCommitTransactionManager — deprecated interface (3.19+)
+### TwoPhaseCommitTransactionManager (ScalarDB ≤ 3.19 only — removed in 3.20)
 
-> The two-phase commit interface is **deprecated as of ScalarDB 3.19** (docs site) and **absent from the
-> Core 3.20.0 library** — `com.scalar.db.api.TwoPhaseCommitTransactionManager` does not exist there
+> The two-phase commit interface was **deprecated in ScalarDB 3.19** and **removed in 3.20.0** (release
+> notes; Core, Cluster client, gRPC, SQL, Spring Data and GraphQL alike) — `com.scalar.db.api.TwoPhaseCommitTransactionManager` does not exist there
 > (verified by compilation). Kept here for code on ≤ 3.19; new code uses the section above.
 
 ```java
@@ -118,7 +118,7 @@ tx.rollback();  // throws RollbackException
 tx.abort();     // alias for rollback
 ```
 
-### TwoPhaseCommitTransaction
+### TwoPhaseCommitTransaction (ScalarDB ≤ 3.19 only — removed in 3.20)
 
 Same CRUD operations as DistributedTransaction, plus:
 
@@ -428,7 +428,7 @@ Connection conn = DriverManager.getConnection(
 
 **DML**: `SELECT` (with JOIN, GROUP BY, HAVING, ORDER BY, LIMIT), `INSERT`, `UPSERT`, `UPDATE`, `DELETE`
 
-**TCL**: `BEGIN`, `START TRANSACTION`, `COMMIT`, `ROLLBACK`, `ABORT`, `PREPARE`, `VALIDATE`, `SUSPEND`, `RESUME`
+**TCL**: `BEGIN`, `START TRANSACTION`, `COMMIT`, `ROLLBACK`, `ABORT`; on ScalarDB ≤ 3.19 only, also `PREPARE`, `VALIDATE`, `SUSPEND`, `RESUME` (removed in 3.20)
 
 **DCL**: `CREATE USER`, `ALTER USER`, `DROP USER`, `GRANT`, `REVOKE`, `CREATE ROLE`, `DROP ROLE`
 

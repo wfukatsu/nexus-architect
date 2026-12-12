@@ -55,14 +55,14 @@ After resolving the ScalarDB version, verify the deprecation status of every Sca
 design commits to **against the resolved artifact** (e.g. `javap` on the jar from the Gradle
 cache) or the pinned release notes in the OKF bundle — not against the pattern templates, which
 are dated examples. The application-driven 2PC surface (`TwoPhaseCommitTransactionManager`,
-`TwoPhaseCommitTransaction`, `getTwoPhaseCommitTransactionManager()`) **is deprecated as of 3.19**:
-the bundle's 3.19 and 3.20 `two-phase-commit-transactions.md` both open with the deprecation
-notice, and the 3.20 release notes record the `join()` / `resume()` removal — cite the page of the
-version the project pins (@rules/scalardb-2pc-patterns.md), and generate
+`TwoPhaseCommitTransaction`, `getTwoPhaseCommitTransactionManager()`, and the SQL `PREPARE` / `VALIDATE`
+statements) **was deprecated in 3.19 and is removed in 3.20**: the 3.20 release notes record the removal
+from Core, the Cluster client, ScalarDB SQL, Spring Data and GraphQL, so on 3.20 it is not a deviation that
+can be recorded — the code does not compile. Cite the release notes of the version the project pins (@rules/scalardb-2pc-patterns.md), and generate
 cross-service code on the Microservice Transaction API
 (`skills/common/references/code-patterns/cluster-crud-microservice-tx.md`) unless the design records
 a deviation. The check against the resolved jar still decides which annotations the compiler will
-see. Using a deprecated API deliberately (recorded design
+see. Using a deprecated API deliberately on a line that still has it (recorded design
 deviation) requires `@SuppressWarnings("deprecation")` scoped to the smallest element, an
 in-code comment naming the deviation and the non-deprecated migration path, and a line in the
 run summary. Unexplained deprecation warnings in the build output are a defect, not noise.

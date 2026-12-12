@@ -25,7 +25,7 @@ Paths below are relative to the plugin root (`${CLAUDE_PLUGIN_ROOT}`).
 | Contract-first API | OpenAPI / SDL under `api-specifications/`; `operationId` bound in a contract map; contract tests | `rules/api-contract-fidelity.md`, `rules/graphql-contract-fidelity.md` |
 | Event-driven integration, Domain Events | `domain-event-catalog.json`; publishers and consumers per event; delivery contract | `skills/design-aggregate/SKILL.md` § Domain Event Catalog |
 | Saga (orchestration or choreography), TCC | Compensation steps; ScalarDB Saga definitions; per-step idempotency keys. Orchestration: one coordinator issues every step's command. Choreography: each participant reacts to the previous step's event, with no coordinator | `rules/scalardb-saga-patterns.md` |
-| Two-phase commit across services | ScalarDB `TwoPhaseCommitTransaction`; coordinator / participant roles | `rules/scalardb-2pc-patterns.md` |
+| Two-phase commit across services | ScalarDB `TwoPhaseCommitTransaction`; coordinator / participant roles — ScalarDB ≤ 3.19 only, removed in 3.20 | `rules/scalardb-2pc-patterns.md` |
 | Shared cluster / Global transaction | One ScalarDB cluster spanning services' namespaces | `rules/scalardb-2pc-patterns.md` |
 | Strangler Fig | Transformation plan with stepwise extraction from the monolith; characterization tests gating each step | `skills/generate-characterization-tests/SKILL.md` (pinning behaviour before a module is strangled), `skills/design-microservices/SKILL.md` (the incremental transformation plan; it does not use the name) |
 | HTAP / analytics separation | ScalarDB Analytics, Spark catalog | `skills/design-scalardb-analytics/SKILL.md` |

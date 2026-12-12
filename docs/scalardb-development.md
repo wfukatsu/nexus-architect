@@ -73,7 +73,7 @@ Generates correct configuration files for any deployment/API/transaction mode co
 | 6 | Cluster | JDBC | 2PC | Production multi-service SQL |
 
 The 2PC rows above mean the **application-driven** two-phase commit interface, which is
-**deprecated as of ScalarDB 3.19**. A multi-service system does not use them: with the
+**deprecated in ScalarDB 3.19 and removed in 3.20**. A multi-service system does not use them: with the
 shared-cluster pattern, or with the Microservice Transaction API and a Transaction Coordinator node
 on separated clusters (ScalarDB 3.19+; SQL on 3.20+), multi-service transactions are written
 against the 1PC combinations (#3 / #5) with identical code. Where consistency can be eventual,
@@ -174,7 +174,7 @@ Quick reference for JDBC/SQL operations with code examples.
 - JOIN (INNER, LEFT, RIGHT — not FULL)
 - Aggregate functions (COUNT, SUM, AVG, MIN, MAX)
 - GROUP BY / HAVING
-- 2PC via SQL statements (PREPARE, VALIDATE, COMMIT)
+- 2PC via SQL statements (PREPARE, VALIDATE, COMMIT) — ScalarDB 3.19 and earlier; removed in 3.20
 - Error code 301 (UnknownTransactionStatusException) handling
 
 **SQL limitations documented:**
@@ -273,12 +273,12 @@ Guides migrations between interface combinations with concrete diffs.
 **Supported paths:**
 - Core → Cluster (dependency, config, schema loader changes)
 - CRUD → JDBC/SQL (complete code rewrite guide)
-- 1PC → 2PC (new exception types, prepare/validate/commit)
+- 2PC → 1PC (from the two-phase commit interface, deprecated in 3.19 and removed in 3.20, to a shared cluster or the Microservice Transaction API)
 
 **Usage:**
 ```bash
 /scalardb:migrate
-# Describe: "I need to migrate from Core+CRUD+1PC to Cluster+JDBC+2PC"
+# Describe: "I need to migrate from Core+CRUD+1PC to Cluster+JDBC+1PC"
 ```
 
 ---

@@ -213,7 +213,7 @@ This migration analysis follows the strategy above. The subsequent documents mus
 **Foreign Key Migration Strategy:**
 - ScalarDB does not enforce referential integrity at the database level
 - All FK relationships must be enforced in application code
-- Consider using two-phase commit patterns for cross-table consistency
+- Cross-table consistency needs no special pattern: one ScalarDB transaction covers the tables. The application-driven two-phase commit interface is removed in ScalarDB 3.20
 
 ### Unique Constraints
 

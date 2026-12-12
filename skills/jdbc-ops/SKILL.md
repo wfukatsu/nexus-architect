@@ -36,7 +36,7 @@ Options:
 - **DELETE** — Delete records
 - **JOIN** — Query across multiple tables (INNER, LEFT, RIGHT)
 - **Aggregates** — COUNT, SUM, AVG, MIN, MAX with GROUP BY/HAVING
-- **2PC** — Two-phase commit via SQL statements (PREPARE, VALIDATE, COMMIT)
+- **2PC** — Two-phase commit via SQL statements (PREPARE, VALIDATE, COMMIT) — ScalarDB ≤ 3.19 only; the statements are removed in 3.20, where a transaction that spans processes uses the `GLOBAL_TRANSACTION` session mode (@rules/scalardb-2pc-patterns.md)
 - **Exception handling** — Correct JDBC exception handling pattern
 
 ### Step 2: Gather context
@@ -213,7 +213,12 @@ ps.setObject(1, Instant.now());
 Instant tstz = rs.getObject("col", Instant.class);
 ```
 
-### 2PC via SQL
+### 2PC via SQL (ScalarDB ≤ 3.19 only — removed in 3.20)
+
+On 3.20 these statements do not exist: a transaction that spans processes uses the `GLOBAL_TRANSACTION`
+session mode with `BEGIN BRANCH` / `END BRANCH` (@rules/scalardb-2pc-patterns.md). Emit this block only for a
+project pinned to 3.19 or earlier.
+
 ```java
 // After SQL operations, before conn.commit():
 try (Statement stmt = conn.createStatement()) {

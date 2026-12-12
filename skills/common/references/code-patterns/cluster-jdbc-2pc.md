@@ -7,9 +7,9 @@ Multi-service transactions using ScalarDB Cluster with the SQL/JDBC interface.
 > `rules/dependency-versions.md` — the ScalarDB line, Java, and the logging/CLI libraries all
 > move independently of this document.
 >
-> **The SQL two-phase commit mode is deprecated as of ScalarDB 3.19** (`TWO_PHASE_COMMIT_TRANSACTION`),
-> and 3.20 removed the `JOIN`, `SUSPEND` and `RESUME` statements and the matching Spring Data
-> methods. On 3.20+ a SQL transaction that spans processes uses the `GLOBAL_TRANSACTION` session
+> **ScalarDB ≤ 3.19 only — the SQL two-phase commit mode (`TWO_PHASE_COMMIT_TRANSACTION`) was deprecated in
+> 3.19 and removed in 3.20**, with the `PREPARE`, `VALIDATE`, `JOIN`, `SUSPEND` and `RESUME` statements and the
+> matching Spring Data entry points (3.20 release notes). On 3.20+ a SQL transaction that spans processes uses the `GLOBAL_TRANSACTION` session
 > mode (`BEGIN BRANCH` / `END BRANCH`, the Transaction Coordinator driving 2PC when
 > `scalar.db.sql.enabled=true`); ground its grammar on the bundle's 3.20 line (release notes and
 > `scalardb-sql/grammar.md`), which the 3.19 grammar predates. Generate from this template only for a release before 3.19 or as an

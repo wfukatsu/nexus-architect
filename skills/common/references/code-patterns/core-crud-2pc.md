@@ -7,7 +7,7 @@ For applications that need ACID transactions across multiple databases or micros
 > `rules/dependency-versions.md` — the ScalarDB line, Java, and the logging/CLI libraries all
 > move independently of this document.
 >
-> **This interface is deprecated as of ScalarDB 3.19 and absent from the Core 3.20.0 library** — the
+> **ScalarDB ≤ 3.19 only — this interface was deprecated in 3.19 and removed in 3.20.0** (3.20 release notes) — the
 > docs site states "The two-phase commit (2PC) interface is deprecated as of ScalarDB 3.19 and will be
 > removed in a future release", and `com.scalar-labs:scalardb:3.20.0` no longer contains
 > `TwoPhaseCommitTransactionManager` (this template does not compile against it); 3.20 also removed

@@ -112,7 +112,7 @@ public void executeWithRetry() throws TransactionException, InterruptedException
 
 ## Correct Pattern: CRUD API + 2PC (ScalarDB ≤ 3.19 only)
 
-`TwoPhaseCommitTransactionManager` is deprecated as of 3.19 and absent from the Core 3.20.0 library;
+`TwoPhaseCommitTransactionManager` was deprecated in 3.19 and removed in 3.20.0 (release notes);
 on 3.19+ generate the Microservice Transaction API pattern instead
 (@rules/scalardb-2pc-patterns.md § Microservice Transaction API Pattern — the orchestrator's cleanup
 is `end(FAILURE)` then `rollback()`, with `UnknownTransactionStatusException` still neither rolled
@@ -193,7 +193,10 @@ public void executeJdbcWithRetry() throws SQLException, InterruptedException {
 }
 ```
 
-## Correct Pattern: JDBC/SQL (2PC)
+## Correct Pattern: JDBC/SQL (2PC) (ScalarDB ≤ 3.19 only — removed in 3.20)
+
+The `PREPARE` and `VALIDATE` statements are removed in 3.20 with the SQL two-phase commit mode. Emit this
+pattern only for a project pinned to 3.19 or earlier.
 
 ```java
 public void executeJdbc2pcWithRetry() throws SQLException, InterruptedException {

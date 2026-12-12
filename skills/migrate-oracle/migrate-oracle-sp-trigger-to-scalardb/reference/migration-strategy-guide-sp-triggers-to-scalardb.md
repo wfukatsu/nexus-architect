@@ -1131,7 +1131,7 @@ ScalarDB does not support SAVEPOINTs or nested transactions. If your stored proc
 - Split into separate transactions with a progress/status table tracking completed steps
 - Use validation logic to prevent reaching the savepoint's rollback scenario
 - If partial rollback is essential, model the operation as a saga pattern with compensating transactions
-- Consider two-phase commit (2PC) for distributed scenarios
+- For a transaction that spans services, use the Microservice Transaction API on ScalarDB Cluster (one-phase application code); the application-driven two-phase commit interface is removed in ScalarDB 3.20
 
 ---
 

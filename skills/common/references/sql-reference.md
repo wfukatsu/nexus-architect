@@ -219,7 +219,7 @@ COMMIT                   -- Commit the transaction
 ROLLBACK                 -- Rollback the transaction
 ABORT                    -- Alias for ROLLBACK
 
--- Two-phase commit statements
+-- Two-phase commit statements (ScalarDB <= 3.19 only; removed in 3.20)
 PREPARE                  -- Prepare the transaction for 2PC
 VALIDATE                 -- Validate (only for SERIALIZABLE + EXTRA_READ)
 

@@ -111,7 +111,7 @@ Generate all of these:
 - Map JDBC data types correctly (e.g., `setObject(LocalDate)` for DATE columns)
 - Include retry logic with maximum retry limit
 - Get a new Connection per transaction (do not share connections)
-- For 2PC: use `PREPARE`, `VALIDATE`, `COMMIT` SQL statements in correct order
+- For application-driven 2PC (ScalarDB ≤ 3.19 only — the statements are removed in 3.20): `PREPARE`, `VALIDATE`, `COMMIT` in that order. On 3.20 a transaction that spans services uses the Microservice Transaction API or the SQL `GLOBAL_TRANSACTION` mode (@rules/scalardb-2pc-patterns.md)
 
 ## Reference Files
 

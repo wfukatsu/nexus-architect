@@ -108,7 +108,7 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
     - For non-301 errors, is rollback called before retry?
     - Is retry logic bounded with a maximum retry limit?
 
-17. **JDBC 2PC protocol** (if applicable):
+17. **JDBC 2PC protocol** (ScalarDB ≤ 3.19 only; on 3.20 the statements are removed, and their presence is the finding):
     - Are `PREPARE` and `VALIDATE` SQL statements executed before `conn.commit()`?
     - Is `conn.rollback()` called on failure (except error code 301)?
 

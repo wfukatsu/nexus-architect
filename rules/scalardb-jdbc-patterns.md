@@ -209,13 +209,14 @@ Only `COUNT` supports `*`. All other aggregates require a column name.
 - JOIN predicates must reference primary key or secondary index columns
 - WHERE clause must be in disjunctive normal form (OR of ANDs) or conjunctive normal form (AND of ORs)
 
-## 2PC via SQL Statements (Deprecated Interface)
+## 2PC via SQL Statements (ScalarDB ≤ 3.19 only — removed in 3.20)
 
-The SQL two-phase commit mode (`TWO_PHASE_COMMIT_TRANSACTION`) is **deprecated as of ScalarDB
-3.19**; 3.20 removed the `JOIN`, `SUSPEND` and `RESUME` statements. A SQL transaction that spans
+The SQL two-phase commit mode (`TWO_PHASE_COMMIT_TRANSACTION`) was deprecated in ScalarDB 3.19 and
+**removed in 3.20**, with the `PREPARE`, `VALIDATE`, `JOIN`, `SUSPEND` and `RESUME` statements (3.20 release
+notes). A SQL transaction that spans
 processes on 3.20+ uses the `GLOBAL_TRANSACTION` session mode (`BEGIN BRANCH` / `END BRANCH`) with
-the Transaction Coordinator — see @rules/scalardb-2pc-patterns.md. For existing code on the
-deprecated mode, use SQL transaction control statements:
+the Transaction Coordinator — see @rules/scalardb-2pc-patterns.md. For existing code on ≤ 3.19, the removed
+mode used SQL transaction control statements:
 
 ```java
 try (Statement stmt = conn.createStatement()) {
