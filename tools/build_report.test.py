@@ -326,6 +326,8 @@ def build_project(root, language):
     write(os.path.join(before, "ui-screen-catalog.md"),
           '---\ntitle: "Screen Catalog"\nschema_version: 1\n---\n\nScreens.\n')
     write(os.path.join(before, "ui-inventory.json"), json.dumps({"marker": "UI_INVENTORY_JSON"}))
+    write(os.path.join(root, "reports", "08_infrastructure", "security-design.md"),
+          '---\ntitle: "Security Design"\nschema_version: 1\n---\n\nSECURITY_DESIGN_BODY.\n')
     write(os.path.join(root, "reports", "02_evaluation", "ux-evaluation.md"),
           '---\ntitle: "UX Evaluation"\nschema_version: 1\n---\n\nUXI.\n')
     write(os.path.join(root, "reports", "02_evaluation", "ux-evaluation.json"),
@@ -372,7 +374,11 @@ try:
     ids = re.findall(r'<article class="doc" id="([^"]+)"', doc)
     expected = {"system-overview", "data-model", "transaction-design", "index",
                 "adr-001-consensus-commit", "aggregate-order", "feature-order",
-                "ui-screen-catalog", "ux-evaluation"}
+                "ui-screen-catalog", "ux-evaluation", "security-design"}
+    check("an extension-tier design under reports/08_infrastructure/ is in the report, after Design (#377)",
+          "SECURITY_DESIGN_BODY" in doc and 'id="infrastructure"' in doc
+          and doc.index('id="design"') < doc.index('id="infrastructure"') < doc.index("SECURITY_DESIGN_BODY"),
+          [m for m in re.findall(r'<section[^>]*id="([^"]+)"', doc)])
     check("every source document became exactly one article",
           set(ids) == expected, "got %s" % sorted(ids))
     check("no article id is emitted twice", len(ids) == len(set(ids)),
@@ -427,7 +433,8 @@ try:
     check("a document's ## renders as <h4>", "<h4" in doc and "<h3 id=" not in doc)
     h2_ids = re.findall(r'<h2 id="([^"]+)"', doc)
     check("section ids are the canonical identifiers, in pipeline order",
-          h2_ids == ["investigation", "analysis", "evaluation", "design", "test-specs"], h2_ids)
+          h2_ids == ["investigation", "analysis", "evaluation", "design", "infrastructure", "test-specs"],
+          h2_ids)
     check("the summary section is present", 'id="summary"' in doc)
 
     # --- ELI5 digest (rules/eli5-summary.md) ----------------------------------

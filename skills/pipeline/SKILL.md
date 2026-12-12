@@ -2,7 +2,7 @@
 description: |
   Run every architect pipeline phase in dependency order, unattended, each as a sub-agent; questions
   are recorded instead of asked.
-argument-hint: '[target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]'
+argument-hint: '[target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--revise[=<rounds>]] [--delegate=<name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]`
+**Usage:** `/architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--revise[=<rounds>]] [--delegate=<name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]`
 
 ## Expected Outcome
 
@@ -290,6 +290,8 @@ the questions are in `work/context.md` § Open Questions as `unasked` when it en
 - `--skip-{phase}`: Skip the specified phase
 - `--resume-from=<phase-name>`: Resume from the specified phase (completed phases are skipped; an `awaiting_approval` phase is left for `/architect:start`)
 - `--rerun-from=<phase-name>`: Reset all phases from the specified phase onward to "pending" and re-execute. When each reset phase is stamped `in_progress`, its declared `outputs` (not `shared_outputs`) are moved to `work/superseded/<UTC stamp>/<phase>/` by `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/supersede_outputs.py" <project_dir> <phase> stamp=<UTC stamp>` — one stamp for the run, `YYYYMMDDTHHMMSSZ` — so the outputs present afterwards are this run's; the final message names that directory. Use the tool, not `mv`: a shell move can be refused under a permission allow list, and a phase run over its earlier outputs destroys the design the rerun was meant to replace (#364). A non-zero exit stops the rerun before that phase starts: record the phase `failed` with the tool's message
+- `--revise[=<rounds>]`: After a `FAIL` verdict, run `/architect:revise-design` with `--rounds=<rounds>` (default `2`) before `report`: it sorts each finding into edit, run, decision or external, revises the affected documents in place, runs the skills a finding asks for, and reviews again (§ Revising After a Failed Gate)
+- `--delegate=<name>`: With `--revise`, passed on to `/architect:revise-design`: questions that have a documented default and are not design-forking are answered with it, recorded as delegated to this person. Without it a `--revise` run answers no question
 - `--analyze-only`: Execute analysis phases only — the same as `--profile=analysis`
 - `--no-scalardb`: Skip all ScalarDB-related skills, and record `options.scalardb_enabled: false` (§ ScalarDB Option)
 - `--lang=en|ja`: Set the output language (default: en). Stored in pipeline-progress.json options.output_language
@@ -387,6 +389,17 @@ mistaken for being done, the final message carries:
    `/architect:start` on this project decides them before it designs anything
    (@rules/learned-rules.md §3). Nothing proposed, or `options.learnings` false: one line saying so.
 
+## Revising After a Failed Gate
+
+Without `--revise`, a `FAIL` verdict ends the run as § Run End State says. With it, once
+`review-synthesizer` has returned `FAIL`, invoke `/architect:revise-design <project_dir> --rounds=<n>`
+(and `--delegate=<name>` when given) as a sub-agent on that skill's `model`, in the foreground,
+before `report` and `review-report` run — the consolidated report is built from the revised design
+and the last synthesis. The skill re-runs the reviews itself; do not run them again. Its reply
+gives the verdict per round and the findings it could not close, by reason: carry both into the
+final message. `--revise` does nothing after `PASS` or `CONDITIONAL_PASS`, and nothing in a
+profile that runs no `review-synthesizer`.
+
 ## Run End State
 
 Once `review-synthesizer` has returned, read its verdict: the `verdict` field of
@@ -418,6 +431,8 @@ The run is in exactly one of three end states, and the final message says which:
    the final message lists them apart from the findings, as "not designed in this run", each with
    the command that writes it: the automated run is core-only, and the observability, disaster
    recovery, security and infrastructure designs are run individually before hand-off (#366).
+   With `--revise`, the verdict is the last round's, and the final message also lists what
+   `/architect:revise-design` left `waiting` for a decision and what it classed `external`.
 2. **Gate failed.** Every phase finished as in 1, but the verdict is `FAIL`. Append
    `review-synthesizer verdict FAIL: report written, not accepted for handoff` to `warnings[]`. The
    final message opens with "quality gate FAILED" and lists the blocking findings from
