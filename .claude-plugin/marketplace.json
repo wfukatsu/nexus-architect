@@ -96,6 +96,7 @@
         "./skills/verify-sql-migration",
         "./skills/design-infrastructure",
         "./skills/design-security",
+        "./skills/design-scalardb-access-control",
         "./skills/design-observability",
         "./skills/design-disaster-recovery",
         "./skills/review-consistency",

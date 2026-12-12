@@ -48,7 +48,7 @@ here disagrees with them, trust them.
 | `reports/04_stories/` | `architect:create-domain-story` | Domain stories per domain |
 | `reports/05_estimate/` | `estimate-cost`, `estimate-token-cost`, `estimate-effort`, `estimate-backlog`, `estimate-ai-effort`, `analyze-estimate-variance` | Cost estimates; effort estimates and estimate variance (`rules/effort-estimation.md`) |
 | `reports/06_implementation/` | `design-implementation`, `generate-test-specs`, the codegen skills | Implementation specs, test specs, contract maps |
-| `reports/08_infrastructure/` | `design-infrastructure`, `design-security`, `design-observability`, `design-disaster-recovery`, `/infra:*` | Infrastructure, security, observability and DR design |
+| `reports/08_infrastructure/` | `design-infrastructure`, `design-security`, `design-scalardb-access-control`, `design-observability`, `design-disaster-recovery`, `/infra:*` | Infrastructure, security, observability and DR design |
 | `reports/09_verification/` | `verify-implementation`, `review-api-security`, `verify-sql-migration` | Verification and quality-gate results |
 | `reports/review/` | `review-*`, `review-synthesizer`, `review-report` | Parallel review results and the synthesis |
 | `reports/backlog/` | Backlog Delivery skills | Backlog plan, manifest, implementation logs, reviews |

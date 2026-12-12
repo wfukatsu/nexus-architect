@@ -74,6 +74,7 @@ reports/
 │   │                              # design-observability, design-disaster-recovery, /infra:*
 │   ├── infrastructure-architecture.md
 │   ├── security-design.md
+│   ├── scalardb-access-control.md  # design-scalardb-access-control (+ .sql)
 │   ├── observability-design.md
 │   ├── disaster-recovery-design.md
 │   ├── infra-design-{system}.md   # /infra:design

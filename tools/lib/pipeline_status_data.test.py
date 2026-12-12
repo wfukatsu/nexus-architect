@@ -228,7 +228,7 @@ DOC_EXTENSION_TIER = [
     "generate-acceptance-tests",
     "generate-infra-code", "generate-docs", "verify-implementation",
     "design-sql-migration", "implement-sql-migration", "verify-sql-migration",
-    "design-infrastructure", "design-security",
+    "design-infrastructure", "design-security", "design-scalardb-access-control",
     "design-observability", "design-disaster-recovery", "estimate-cost",
     "estimate-token-cost", "report-token-cost",
     "estimate-effort", "estimate-backlog", "estimate-ai-effort",

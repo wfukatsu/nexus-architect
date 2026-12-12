@@ -15,6 +15,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | report documentation site | docs/docs-site.md | Serving `reports/` as a local site (`tools/docs-site.sh`) |
 | multi-cloud infrastructure guide | docs/infrastructure.md | `/infra:*` — setup, the four premises, the boundary with architect |
 | skill authoring | docs/skill-authoring.md | Writing or changing a SKILL.md, its frontmatter, hooks or model tier — the measurements behind the rules |
+| ScalarDB access-control verification | docs/scalardb-access-control-verification.md, docs/scalardb-access-control-verification/ | What users, privileges, roles and ABAC do, as measured per ScalarDB version; after a ScalarDB bump |
 | ScalarDB interface verification | docs/scalardb-interface-verification.md, docs/scalardb-interface-verification/ | Which interface serves a service-local or a cross-service transaction, as measured per ScalarDB version on shared and separated clusters; after a ScalarDB bump |
 | contract suites | docs/test-suites.md | Changing anything a suite guards, or adding a suite |
 | product ↔ architect integration | docs/design.md | Touching the handoff (§1) or `adapt-change` (§7) |
@@ -55,6 +56,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | ScalarDB Java best practices | rules/scalardb-java-best-practices.md | Java coding standards for ScalarDB code: manager lifecycle, threading, JDBC connections |
 | ScalarDB coding patterns | rules/scalardb-coding-patterns.md | Index of the ScalarDB rule files with the transaction-lifecycle quick reference |
 | ScalarDB edition profiles | rules/scalardb-edition-profiles.md | Edition selection |
+| ScalarDB access control | rules/scalardb-access-control.md | ScalarDB accounts, roles, grants or row-level access (RBAC / ABAC) |
 | Evaluation frameworks | rules/evaluation-frameworks.md | MMI/DDD scoring |
 | Aggregate design | rules/aggregate-design.md | Modeling, reviewing or generating the tactical model inside a bounded context |
 | Architecture Decision Records | rules/architecture-decision-records.md | Making or reviewing a design decision a later phase depends on; the additive `ADR-` allocation |

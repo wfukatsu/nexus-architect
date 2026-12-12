@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "scalardb_version": "3.20.2",
+  "edition": "enterprise-premium",
+  "abac_option": true,
+  "auth": {
+    "enabled": true,
+    "method": "USERPASS",
+    "wire_encryption": true,
+    "cache_expiration_time_millis": 60000,
+    "initial_admin_handling": "password rotated at bootstrap and held in the secret store as the break-glass credential",
+    "revocation_delay": "up to 60 s per node (the cache); an urgent revocation is followed by a node restart"
+  },
+  "tables": [
+    {"name": "sales.orders", "classification": "confidential", "owner_service": "order", "row_level": false},
+    {"name": "sales.order_notes", "classification": "restricted", "owner_service": "order", "row_level": true},
+    {"name": "stock.items", "classification": "internal", "owner_service": "inventory", "row_level": false}
+  ],
+  "roles": [
+    {"name": "order_reader", "member_of": [], "grants": [{"on": "namespace:sales", "privileges": ["SELECT"]}]},
+    {"name": "order_writer", "member_of": ["order_reader"], "grants": [
+      {"on": "sales.orders", "privileges": ["SELECT", "INSERT", "UPDATE"]},
+      {"on": "sales.order_notes", "privileges": ["SELECT", "INSERT", "UPDATE", "DELETE"]}]},
+    {"name": "stock_writer", "member_of": [], "grants": [{"on": "stock.items", "privileges": ["SELECT", "INSERT", "UPDATE"]}]},
+    {"name": "schema_owner", "member_of": [], "grants": [
+      {"on": "namespace:sales", "privileges": ["CREATE", "DROP", "ALTER"]},
+      {"on": "namespace:stock", "privileges": ["CREATE", "DROP", "ALTER"]}]}
+  ],
+  "users": [
+    {"name": "admin", "kind": "break_glass", "superuser": true, "purpose": "the initial superuser, kept for emergencies"},
+    {"name": "order_service", "kind": "service", "service": "order", "superuser": false,
+     "purpose": "the order service's transactions",
+     "roles": [{"name": "order_writer"}],
+     "grants": [{"on": "stock.items", "privileges": ["SELECT"]}],
+     "cross_service": {"stock.items": "reads the stock level inside the order transaction"}},
+    {"name": "inventory_service", "kind": "service", "service": "inventory", "superuser": false,
+     "purpose": "the inventory service's transactions", "roles": [{"name": "stock_writer"}]},
+    {"name": "support_eu", "kind": "operator", "superuser": false,
+     "purpose": "European support staff reading orders and their notes", "roles": [{"name": "order_reader"}]},
+    {"name": "report_reader", "kind": "analytics", "superuser": false,
+     "purpose": "reporting queries over orders", "roles": [{"name": "order_reader"}]},
+    {"name": "schema_migrator", "kind": "migration", "superuser": false,
+     "purpose": "applies schema changes from the pipeline", "roles": [{"name": "schema_owner"}]}
+  ],
+  "abac": {
+    "decision": "adopt",
+    "reason": "order notes of one region must not be readable by another region's staff, and the same table serves all regions",
+    "preview_acknowledged": true,
+    "policies": [
+      {"name": "note_policy", "data_tag_column": "note_tag",
+       "levels": [{"short": "INTL", "long": "INTERNAL", "number": 10}, {"short": "RES", "long": "RESTRICTED", "number": 20}],
+       "compartments": [{"short": "PII", "long": "PERSONAL_DATA"}],
+       "groups": [{"short": "EU", "long": "EUROPE"}, {"short": "FRA", "long": "FRANCE", "parent": "EU"}, {"short": "NA", "long": "NORTH_AMERICA"}],
+       "applies_to": [{"table": "sales.order_notes"}],
+       "user_tags": [
+         {"user": "order_service", "level": "RES", "row_level": "INTL",
+          "compartments": [{"name": "PII", "access": "READ_WRITE"}],
+          "groups": [{"name": "EU", "access": "READ_WRITE"}, {"name": "NA", "access": "READ_WRITE"}]},
+         {"user": "support_eu", "level": "INTL",
+          "groups": [{"name": "EU", "access": "READ_ONLY"}]}
+       ],
+       "tagging": {
+         "who_sets": "the order service sets the data tag on every insert from the order's region and content; the default row tag is never relied on",
+         "initial_load": "the migration loads rows through ScalarDB as the superuser with an explicit tag per row, and counts rows whose tag is null afterwards",
+         "declassification": "only the order service may change a tag; the application exposes no operation that lowers one"}}
+    ]
+  },
+  "bypass_paths": [
+    {"id": "backend_database", "control": "the backend database accepts connections from the ScalarDB Cluster nodes only; its credentials are in the secret store and no person holds them"},
+    {"id": "superuser", "control": "one break-glass superuser; its use raises an alert and is reviewed"},
+    {"id": "transaction_coordinator", "control": "not deployed: one shared cluster"}
+  ],
+  "verification": [
+    {"id": "AC-001", "user": "order_service", "action": "INSERT", "on": "sales.orders", "expect": "allow"},
+    {"id": "AC-002", "user": "order_service", "action": "UPDATE", "on": "stock.items", "expect": "deny"},
+    {"id": "AC-003", "user": "inventory_service", "action": "SELECT", "on": "sales.orders", "expect": "deny"},
+    {"id": "AC-004", "user": "report_reader", "action": "UPDATE", "on": "sales.orders", "expect": "deny"},
+    {"id": "AC-005", "user": "schema_migrator", "action": "SELECT", "on": "sales.orders", "expect": "deny"},
+    {"id": "AC-006", "user": "support_eu", "action": "SELECT", "on": "sales.order_notes", "row_tag": "INTL::FRA", "expect": "allow"},
+    {"id": "AC-007", "user": "support_eu", "action": "SELECT", "on": "sales.order_notes", "row_tag": "INTL::NA", "expect": "deny"},
+    {"id": "AC-008", "user": "support_eu", "action": "SELECT", "on": "sales.order_notes", "row_tag": "INTL:PII:EU", "expect": "deny"},
+    {"id": "AC-009", "user": "order_service", "action": "INSERT", "on": "sales.order_notes", "row_tag": "RES:PII:FRA", "expect": "allow"},
+    {"id": "AC-010", "user": "report_reader", "action": "SELECT", "on": "sales.order_notes", "row_tag": "INTL::EU", "expect": "deny"}
+  ]
+}

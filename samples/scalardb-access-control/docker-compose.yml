@@ -1,0 +1,30 @@
+# One ScalarDB Cluster node with access control on, over PostgreSQL, for ./run.sh.
+# SCALARDB_VERSION, SCALARDB_LICENSE_KEY and SCALARDB_LICENSE_CHECK_CERT_PEM come from the caller.
+name: scalardb-access-control
+
+services:
+  backend:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: scalardb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d scalardb"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    ports:
+      - "127.0.0.1:15442:5432"
+
+  scalardb-cluster:
+    image: ${SCALARDB_CLUSTER_IMAGE:-ghcr.io/scalar-labs/scalardb-cluster-node-with-abac-byol-premium}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SCALARDB_LICENSE_KEY: ${SCALARDB_LICENSE_KEY:?set SCALARDB_LICENSE_KEY}
+      SCALARDB_LICENSE_CHECK_CERT_PEM: ${SCALARDB_LICENSE_CHECK_CERT_PEM:?set SCALARDB_LICENSE_CHECK_CERT_PEM}
+    volumes:
+      - ./cluster/scalardb-cluster-node.properties:/scalardb-cluster/node/scalardb-cluster-node.properties:ro
+    ports:
+      - "127.0.0.1:60083:60053"
