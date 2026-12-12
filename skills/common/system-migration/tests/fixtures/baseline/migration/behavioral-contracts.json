@@ -1,5 +1,5 @@
 {
-  "schema_version": 5,
+  "schema_version": 6,
   "generated_at": "2026-12-09T10:00:00Z",
   "generated_by": "define-behavioral-contracts",
   "contracts": [

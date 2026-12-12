@@ -1,0 +1,36 @@
+{
+  "id": "insufficient-stock",
+  "contracts": [
+    "BCT-004"
+  ],
+  "initial_state": {
+    "customer": [
+      {
+        "customer": "C-100",
+        "on_hold": false
+      },
+      {
+        "customer": "C-200",
+        "on_hold": true
+      }
+    ],
+    "stock": [
+      {
+        "item": "A-1",
+        "unit_price": "3.335",
+        "on_hand": 10
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "place",
+      "action": "place_order",
+      "input": {
+        "customer": "C-100",
+        "item": "A-1",
+        "quantity": 99
+      }
+    }
+  ]
+}

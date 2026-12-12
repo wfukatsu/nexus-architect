@@ -1,0 +1,25 @@
+{
+  "schema_version": 5,
+  "generated_at": "2026-12-05T10:00:00Z",
+  "generated_by": "migrate-system",
+  "system": {
+    "name": "order-desk",
+    "legacy": "Struts 1 monolith on Oracle, no automated tests",
+    "target": "Spring Boot services on ScalarDB"
+  },
+  "artifacts": [
+    "behavior_catalog",
+    "behavioral_contracts",
+    "behavior_mappings",
+    "evidence_index",
+    "approved_deviations",
+    "migration_baseline",
+    "migration_adapters"
+  ],
+  "execution": {
+    "mode": "offline",
+    "production_mutation": {
+      "authorized": false
+    }
+  }
+}
