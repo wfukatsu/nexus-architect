@@ -145,6 +145,7 @@ Edition comparison and version support: @rules/scalardb-edition-profiles.md
 | `reports/03_design/scalardb-schema.md` | Table design, key strategy, the Read Model / CQRS / Event Sourcing decision per aggregate |
 | `reports/03_design/scalardb-transaction.md` | Transaction boundaries, pattern selection; per saga the Participant Readiness table and the saga design checklist (items 0–6) |
 | `reports/03_design/scalardb-migration.md` | Data migration plan |
+| `work/version-decisions.json` | The ScalarDB pin, merged into the shared file (§ Version Pin) |
 
 Output language and frontmatter: @rules/output-conventions.md.
 
@@ -172,6 +173,48 @@ append one `{ "type": "decision" }` node per record to the graph, regenerate `in
 `ADR_RECORDED` to the audit log (the rule's §4), and run
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/adr_records.py" <project_dir>` before completing. A
 record you disagree with is superseded by a new one, never edited.
+
+## Agreement With the Target Architecture
+
+`target-architecture.md` already draws the transaction topology: which component writes through
+the ScalarDB Cluster, where a saga server sits, which store holds saga state. This skill designs
+that topology in detail and can find it has to differ — a saga that writes to the backend
+directly where the diagram routes it through the Cluster was the first case (#361). Two documents
+then give two answers, and `design-api` is written against one of them. Do not leave it there:
+
+- supersede the mechanism ADR `design-microservices` wrote with one that records the topology
+  designed here and why it differs (a record is superseded, never edited);
+- add a `## Differences from the Target Architecture` section to `scalardb-transaction.md`, one
+  row per difference: what the architecture shows, what this design decides, the ADR, and what
+  `design-microservices` has to redraw. `target-architecture.md` is not edited from here;
+- name every row in the reply.
+
+With no difference, write the heading with "None." under it.
+
+## Version Pin
+
+The ScalarDB release this design pinned is a version decision (@rules/dependency-versions.md §3):
+later skills read it from `work/version-decisions.json` — `design-api` checks its pinned release
+against it (@rules/api-style-selection.md), the code generators reuse it. Open the rule with the
+Read tool, not a shell command: it is a plugin file, outside the project, and a shell read of it
+can be refused where the shell runs under an allow list. Then record the pin with the tool, which
+merges it into the file and keeps every other entry:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/version_decisions.py" <project_dir> set name=com.scalar-labs:scalardb ecosystem=maven chosen=<x.y.z> source=<where it was read> verified=<true|false> why=<one line>
+```
+
+`source` is where the version was read — the Maven metadata URL when it was resolved online, the
+bundle path (`knowledge/okf-scalardb-scalardl/okf/products/scalardb/index.md`) when the bundle's
+release line is all this run could read; `verified` is `true` only for the first. The same row goes
+into the version decision table of the edition ADR. Before completing:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/version_decisions.py" <project_dir> require name=com.scalar-labs:scalardb
+```
+
+A non-zero exit means the phase is not complete: say so in the reply instead of reporting the
+pin as recorded "in the documents" (#359).
 
 ## Standalone Run
 

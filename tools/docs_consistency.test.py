@@ -1105,5 +1105,20 @@ check("the gate rule and verify-implementation name the per-item verdict file th
       and "quality-gate-<item>.json" in read("skills/verify-implementation/SKILL.md")
       and '"quality-gate-%s.json"' in read("hooks/block-on-gate-fail.sh"))
 
+# samples/README.md is the index of the sample projects; two of them were added without a row and
+# the page went on saying "Four" (#362). Every sample directory has a row, and every row a directory.
+SAMPLES_DOC = read("samples/README.md")
+sample_dirs = sorted(d for d in os.listdir(os.path.join(ROOT, "samples"))
+                     if os.path.isfile(os.path.join(ROOT, "samples", d, "README.md")))
+sample_rows = sorted(set(re.findall(r"^\| \[`([a-z0-9-]+)/`\]\(", SAMPLES_DOC, re.M)))
+check("samples/README.md has one row per sample directory", sample_rows == sample_dirs,
+      {"no row": sorted(set(sample_dirs) - set(sample_rows)),
+       "no directory": sorted(set(sample_rows) - set(sample_dirs))})
+NUMBER_WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
+check("samples/README.md states the number of samples it lists",
+      len(sample_dirs) < len(NUMBER_WORDS)
+      and SAMPLES_DOC.splitlines()[2].startswith(NUMBER_WORDS[len(sample_dirs)] + " self-contained"),
+      SAMPLES_DOC.splitlines()[2][:40])
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

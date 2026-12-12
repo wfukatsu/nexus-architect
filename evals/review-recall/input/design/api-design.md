@@ -90,8 +90,8 @@ Canonical source: `api-style-decisions.json` (ADR-019). Summary:
 | `ordering-events` | AsyncAPI | Notification, Loyalty, Fulfilment (all conditional) | Eventual reaction edges through the outbox (ADR-013) |
 
 GraphQL was rejected on every surface because there is no UI or client with divergent projections,
-not because of the database. The ScalarDB native GraphQL interface is not exposed
-(`native_exposure: none` everywhere), so no approval registry is needed.
+not because of the database. The ScalarDB native GraphQL interface is not used by this toolkit, so it
+is not a choice on any surface.
 
 ## Project-wide conventions
 

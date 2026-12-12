@@ -159,7 +159,7 @@ orchestrator:
 ## Resume Behavior
 
 - `--resume-from=<phase-name>`: Execute phases from that phase onward where status != completed
-- `--rerun-from=<phase-name>`: Reset all phases from that phase onward to pending and re-execute. Each reset phase's declared outputs move to `work/superseded/<UTC stamp>/<phase>/` when it is stamped `in_progress`, so completion (outputs exist) is judged on this run's files (`/architect:pipeline` § Command-Line Options)
+- `--rerun-from=<phase-name>`: Reset all phases from that phase onward to pending and re-execute. Each reset phase's declared outputs are moved to `work/superseded/<UTC stamp>/<phase>/` by `tools/lib/supersede_outputs.py` when it is stamped `in_progress`, so completion (outputs exist) is judged on this run's files (`/architect:pipeline` § Command-Line Options)
 - Natural resume: Completed phases are automatically skipped (idempotent) — subject to the
   ambiguous-name confirmation above, and judged on your own entry for a shared name
   (`<plugin>:<phase>` when the other pipeline holds the bare key)

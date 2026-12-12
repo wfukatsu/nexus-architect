@@ -7,19 +7,19 @@ eli5: false
 input_files:
   - reports/03_design/api-style-decisions.json
 canonical_source: reports/03_design/api-style-decisions.json
-source_sha256: 42f9ea6c45c8f0132e23fafc63a28cab98d2d7408374ee135bf5ae996ca9ea7a
+source_sha256: 08109f065ab4714389df45a63a77ad74e01561292e38ec0635943a7600204d78
 ---
 
 This report is generated from `api-style-decisions.json`. Do not edit it directly.
 
-| Surface | Style | GraphQL provider | Native exposure | Framework | Data access | Transaction | Approval |
-|---|---|---|---|---|---|---|---|
-| order-public | rest | not-applicable | none | Spring MVC (Spring Boot 3.x, Java 17 per the legacy stack) | ScalarDB Cluster client (Microservice Transaction API, CRUD) on namespace ordering | placeOrder coordinates global transactions TX-001 (reserve) and TX-002 (settle) (shared cluster, ADR-012, scalardb-transaction.md) around the external charge TX-003; ship/deliver local TX-008 | not-required |
-| catalog-public | rest | not-applicable | none | Spring MVC | ScalarDB Cluster client on namespace catalog (local transactions only, scalardb-schema.md) | local transactions; registerProduct writes product + outbox row (TX-006) | not-required |
-| customer-public | rest | not-applicable | none | Spring MVC | ScalarDB Cluster client on namespace customer; identity provider admin API for accounts | identity-provider account creation (external, idempotent on e-mail) then local transaction | not-required |
-| inventory-public | rest | not-applicable | none | Spring MVC | ScalarDB Cluster client on namespace inventory | local transactions; setOnHandQuantity guarded by If-Match version | not-required |
-| checkout-internal | rest | not-applicable | none | Spring MVC | ScalarDB Cluster client (Microservice Transaction API) on namespaces inventory, payment, catalog | TX-001 / TX-002 branches joined by global transaction id, never committed by the participant (shared cluster, ADR-012); submitProviderCharge outside any transaction (TX-003); settleCheckout coordinates TX-002 for the reconciler (TX-004); refundPayment local | not-required |
-| ordering-events | asyncapi | not-applicable | none | Outbox relay (Spring Boot) publishing to the broker; consumers in notification-service / loyalty-service (conditional, OQ-003) | outbox rows in ScalarDB namespace ordering, written in the same transaction as the state change | transactional outbox (ADR-013); consumers run local transactions (TX-007) | not-required |
+| Surface | Style | GraphQL provider | Framework | Data access | Transaction |
+|---|---|---|---|---|---|
+| order-public | rest | not-applicable | Spring MVC (Spring Boot 3.x, Java 17 per the legacy stack) | ScalarDB Cluster client (Microservice Transaction API, CRUD) on namespace ordering | placeOrder coordinates global transactions TX-001 (reserve) and TX-002 (settle) (shared cluster, ADR-012, scalardb-transaction.md) around the external charge TX-003; ship/deliver local TX-008 |
+| catalog-public | rest | not-applicable | Spring MVC | ScalarDB Cluster client on namespace catalog (local transactions only, scalardb-schema.md) | local transactions; registerProduct writes product + outbox row (TX-006) |
+| customer-public | rest | not-applicable | Spring MVC | ScalarDB Cluster client on namespace customer; identity provider admin API for accounts | identity-provider account creation (external, idempotent on e-mail) then local transaction |
+| inventory-public | rest | not-applicable | Spring MVC | ScalarDB Cluster client on namespace inventory | local transactions; setOnHandQuantity guarded by If-Match version |
+| checkout-internal | rest | not-applicable | Spring MVC | ScalarDB Cluster client (Microservice Transaction API) on namespaces inventory, payment, catalog | TX-001 / TX-002 branches joined by global transaction id, never committed by the participant (shared cluster, ADR-012); submitProviderCharge outside any transaction (TX-003); settleCheckout coordinates TX-002 for the reconciler (TX-004); refundPayment local |
+| ordering-events | asyncapi | not-applicable | Outbox relay (Spring Boot) publishing to the broker; consumers in notification-service / loyalty-service (conditional, OQ-003) | outbox rows in ScalarDB namespace ordering, written in the same transaction as the state change | transactional outbox (ADR-013); consumers run local transactions (TX-007) |
 
 ## Decision Evidence: order-public
 
@@ -43,12 +43,9 @@ This report is generated from `api-style-decisions.json`. Do not edit it directl
 | `requirement_ids` | BR-03<br>BR-04<br>BR-06<br>BR-07<br>BR-08<br>BR-09<br>BR-14<br>BR-18<br>BR-19<br>AGG-001<br>STM-001<br>ADR-003<br>ADR-012 |
 | `rationale` | Fixed command-oriented checkout with money movement needs explicit HTTP retry and status semantics; REST matches the legacy surface for strangler routing (api-gateway-design.md) |
 | `graphql_provider` | not-applicable |
-| `native_exposure` | none |
-| `approval` | not-required |
 | `pinned_product` | ScalarDB Cluster - TBD (OQ-026); working assumption ADR-014 (proposed) |
 | `pinned_release` | TBD (OQ-026) - working assumption 3.20 per ADR-014 (proposed); not in work/version-decisions.json |
 | `contracted_edition` | TBD (OQ-026) - working assumption Enterprise Standard per ADR-014 (proposed) |
-| `control_evidence` | {} |
 
 ## Decision Evidence: catalog-public
 
@@ -72,12 +69,9 @@ This report is generated from `api-style-decisions.json`. Do not edit it directl
 | `requirement_ids` | BR-03<br>BR-06<br>BR-16<br>ADR-007<br>ADR-008 |
 | `rationale` | Simple resource reads benefit from HTTP caching and URL semantics; admin commands are fixed and need idempotency/precondition semantics |
 | `graphql_provider` | not-applicable |
-| `native_exposure` | none |
-| `approval` | not-required |
 | `pinned_product` | ScalarDB Cluster - TBD (OQ-026); working assumption ADR-014 (proposed) |
 | `pinned_release` | TBD (OQ-026) - working assumption 3.20 per ADR-014 (proposed); not in work/version-decisions.json |
 | `contracted_edition` | TBD (OQ-026) - working assumption Enterprise Standard per ADR-014 (proposed) |
-| `control_evidence` | {} |
 
 ## Decision Evidence: customer-public
 
@@ -101,12 +95,9 @@ This report is generated from `api-style-decisions.json`. Do not edit it directl
 | `requirement_ids` | BR-01<br>BR-02<br>BR-14<br>BR-15<br>ADR-002<br>ADR-003 |
 | `rationale` | Small fixed command and read set with explicit status semantics (409 email-already-registered, 422 key reuse) |
 | `graphql_provider` | not-applicable |
-| `native_exposure` | none |
-| `approval` | not-required |
 | `pinned_product` | ScalarDB Cluster - TBD (OQ-026); working assumption ADR-014 (proposed) |
 | `pinned_release` | TBD (OQ-026) - working assumption 3.20 per ADR-014 (proposed); not in work/version-decisions.json |
 | `contracted_edition` | TBD (OQ-026) - working assumption Enterprise Standard per ADR-014 (proposed) |
-| `control_evidence` | {} |
 
 ## Decision Evidence: inventory-public
 
@@ -130,12 +121,9 @@ This report is generated from `api-style-decisions.json`. Do not edit it directl
 | `requirement_ids` | BR-04<br>BR-05<br>BR-15<br>BR-17<br>AGG-002 |
 | `rationale` | Two fixed reads and one absolute-set command with optimistic precondition fit REST&#x27;s ETag/If-Match semantics |
 | `graphql_provider` | not-applicable |
-| `native_exposure` | none |
-| `approval` | not-required |
 | `pinned_product` | ScalarDB Cluster - TBD (OQ-026); working assumption ADR-014 (proposed) |
 | `pinned_release` | TBD (OQ-026) - working assumption 3.20 per ADR-014 (proposed); not in work/version-decisions.json |
 | `contracted_edition` | TBD (OQ-026) - working assumption Enterprise Standard per ADR-014 (proposed) |
-| `control_evidence` | {} |
 
 ## Decision Evidence: checkout-internal
 
@@ -159,12 +147,9 @@ This report is generated from `api-style-decisions.json`. Do not edit it directl
 | `requirement_ids` | BR-04<br>BR-09<br>BR-10<br>AGG-002<br>AGG-003<br>STM-002<br>ADR-006<br>ADR-009<br>ADR-012<br>ADR-013 |
 | `rationale` | Synchronous branch commands inside shared-cluster global transactions (ADR-012, ADR-013) with a single caller; REST keeps one framework, one error standard and one test stack across all services |
 | `graphql_provider` | not-applicable |
-| `native_exposure` | none |
-| `approval` | not-required |
 | `pinned_product` | ScalarDB Cluster - TBD (OQ-026); working assumption ADR-014 (proposed) |
 | `pinned_release` | TBD (OQ-026) - working assumption 3.20 per ADR-014 (proposed); not in work/version-decisions.json |
 | `contracted_edition` | TBD (OQ-026) - working assumption Enterprise Standard per ADR-014 (proposed) |
-| `control_evidence` | {} |
 
 ## Decision Evidence: ordering-events
 
@@ -188,9 +173,6 @@ This report is generated from `api-style-decisions.json`. Do not edit it directl
 | `requirement_ids` | BR-12<br>BR-13<br>ADR-004<br>ADR-013 |
 | `rationale` | Reaction edges are eventual and fan out to several optional consumers; the event catalog is the published language |
 | `graphql_provider` | not-applicable |
-| `native_exposure` | none |
-| `approval` | not-required |
 | `pinned_product` | ScalarDB Cluster - TBD (OQ-026); working assumption ADR-014 (proposed) |
 | `pinned_release` | TBD (OQ-026) - working assumption 3.20 per ADR-014 (proposed); not in work/version-decisions.json |
 | `contracted_edition` | TBD (OQ-026) - working assumption Enterprise Standard per ADR-014 (proposed) |
-| `control_evidence` | {} |

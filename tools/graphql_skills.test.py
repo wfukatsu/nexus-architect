@@ -43,10 +43,8 @@ def decision_surface(**overrides):
         "transaction_model": "ScalarDB transaction", "operational_readiness": "ready",
         "rejected_alternatives": ["native GraphQL"], "requirement_ids": ["FR-001"],
         "rationale": "application security boundary",
-        "graphql_provider": "spring-for-graphql", "native_exposure": "none",
-        "approval": "not-required", "pinned_product": "ScalarDB",
+        "graphql_provider": "spring-for-graphql", "pinned_product": "ScalarDB",
         "pinned_release": "verified-release", "contracted_edition": "verified-edition",
-        "control_evidence": {},
     }
     surface.update(overrides)
     return surface
@@ -170,21 +168,19 @@ def main():
               ('HTTP 200', 'retryable: true', 'retry_after_ms',
                'idempotency_key_reuse: "required"', 'retryable: false',
                'reconcile_required: true', 'raw transaction ID')))
-    required_native_fields = (
-        "graphql_provider", "native_exposure", "approval", "pinned_product",
-        "pinned_release", "contracted_edition", "control_evidence", "rationale")
-    check("ScalarDB native exposure uses a structured decision contract",
+    scalardb_fields = (
+        "graphql_provider", "pinned_product", "pinned_release", "contracted_edition", "rationale")
+    check("ScalarDB-backed surfaces use the structured pin contract",
           all(term in selection_rule and term in design_api_skill
-              for term in required_native_fields))
+              for term in scalardb_fields))
+    check("the native exposure fields are gone from the contract",
+          not any(term in selection_rule or term in design_api_skill or term in security_review
+                  for term in ("native_exposure", "approval", "control_evidence")))
     check("ScalarDB applicability is explicit and fail-closed",
           "scalardb_backed" in selection_rule
           and "required boolean" in read("tools/lib/api_style_decisions.py"))
-    check("native exposure without approval and controls is critical",
-          "critical" in security_review.lower()
-          and "approved:<decision-id>" in security_review
-          and all(control in security_review for control in
-                  ("authentication", "authorization", "audit", "query limits",
-                   "network isolation")))
+    check("a scalardb-native provider is a critical finding in the security review",
+          "critical" in security_review.lower() and "scalardb-native" in security_review)
     spring_surface = {"surfaces": [decision_surface(surface_id="customer-api")]}
     check("Spring facade decision fixture validates",
           validate_document(spring_surface) == [], validate_document(spring_surface))
@@ -216,68 +212,66 @@ def main():
     check("surface ID enforces the stable identifier shape",
           any("invalid stable identifier" in error for error in validate_document(invalid_id)),
           validate_document(invalid_id))
-    approved_native = {"surfaces": [decision_surface(
-        surface_id="admin-api", graphql_provider="scalardb-native",
-        native_exposure="internal", approval="approved:ADR-042",
-        control_evidence={
-            "authentication": {"path": "reports/security.md", "anchor": "SEC-1"},
-            "authorization": {"path": "reports/security.md", "anchor": "SEC-2"},
-            "audit": {"path": "reports/security.md", "anchor": "SEC-3"},
-            "query_limits": {"path": "reports/security.md", "anchor": "SEC-4"},
-            "network_isolation": {"path": "reports/security.md", "anchor": "SEC-5"}},
-        rationale="approved internal administration",
-    )]}
-    check("approved internal native decision fixture validates",
-          validate_document(approved_native) == [], validate_document(approved_native))
+    native_rejection = "scalardb-native is not a selectable GraphQL provider"
+    native = {"surfaces": [decision_surface(
+        surface_id="admin-api", graphql_provider="scalardb-native")]}
+    native_errors = validate_document(native)
+    check("scalardb-native provider is rejected with the rule and the re-run instruction",
+          any(native_rejection in error and "rules/api-style-selection.md" in error
+              and "/architect:design-api" in error for error in native_errors),
+          native_errors)
+    check("the rejection is the only error for an otherwise valid native surface",
+          native_errors and all(native_rejection in error for error in native_errors),
+          native_errors)
     missing_surface = decision_surface(
-        surface_id="bypass", graphql_provider="scalardb-native",
-        native_exposure="external")
+        surface_id="bypass", graphql_provider="scalardb-native")
     del missing_surface["scalardb_backed"]
     missing_flag = {"surfaces": [missing_surface]}
     missing_flag_errors = validate_document(missing_flag)
-    check("omitting ScalarDB applicability cannot bypass native checks",
+    check("omitting ScalarDB applicability cannot bypass the native rejection",
           any("scalardb_backed" in error for error in missing_flag_errors)
-          and any("approval" in error for error in missing_flag_errors),
+          and any(native_rejection in error for error in missing_flag_errors),
           missing_flag_errors)
     false_native = {"surfaces": [decision_surface(
         surface_id="contradiction", scalardb_backed=False,
-        graphql_provider="scalardb-native", native_exposure="external")]}
+        graphql_provider="scalardb-native")]}
     check("non-ScalarDB surface cannot select native provider",
-          len(validate_document(false_native)) >= 2, validate_document(false_native))
+          any(native_rejection in error for error in validate_document(false_native)),
+          validate_document(false_native))
+    removed_fields = {"surfaces": [decision_surface(
+        surface_id="legacy", native_exposure="none", approval="not-required")]}
+    check("leftover native_exposure and approval keys are ignored, not a second meaning",
+          validate_document(removed_fields) == [], validate_document(removed_fields))
+    for bad_provider in ("native", "scalardb-graphql", None):
+        bad = {"surfaces": [decision_surface(surface_id="bad-provider",
+                                             graphql_provider=bad_provider)]}
+        check("graphql_provider rejects %r" % (bad_provider,),
+              any("graphql_provider" in error for error in validate_document(bad)),
+              validate_document(bad))
     for bad_value in (None, "true", 1):
         bad_type = {"surfaces": [decision_surface(
             surface_id="bad-type", scalardb_backed=bad_value)]}
         check("ScalarDB applicability rejects %r" % bad_value,
               any("required boolean" in error for error in validate_document(bad_type)),
               validate_document(bad_type))
-    unsafe_external = {"surfaces": [decision_surface(
-        surface_id="public-api", graphql_provider="scalardb-native",
-        native_exposure="external", approval="not-required", control_evidence={},
-        rationale="convenience")]}
-    unsafe_errors = validate_document(unsafe_external)
-    check("unapproved external native decision fixture is rejected",
-          any("approval" in error for error in unsafe_errors)
-          and all(any(control in error for error in unsafe_errors)
-                  for control in ("authentication", "authorization", "audit",
-                                  "query_limits", "network_isolation")), unsafe_errors)
-    rendered = render_markdown(approved_native, "ja")
+    rendered = render_markdown(spring_surface, "ja")
     check("Markdown projection is deterministic and identifies canonical JSON",
-          rendered == render_markdown(approved_native, "ja")
+          rendered == render_markdown(spring_surface, "ja")
           and "canonical_source: reports/03_design/api-style-decisions.json" in rendered
           and "source_sha256:" in rendered)
     check("Markdown projection opts out of the ELI5 section as a non-prose table view",
           "\neli5: false\n" in rendered, rendered[:300])
     check("Markdown projection exposes every canonical decision field",
           all(("`%s`" % field) in rendered for field in (
-              "consumers", "operations", "security_model", "control_evidence", "rationale",
+              "consumers", "operations", "security_model", "pinned_release", "rationale",
               "rejected_alternatives", "operational_readiness", "requirement_ids")))
     check("Markdown projection includes decision evidence values",
           all(value in rendered for value in (
-              "approved internal administration", "OIDC + field authorization",
-              "SEC-1", "native GraphQL", "FR-001")))
+              "application security boundary", "OIDC + field authorization",
+              "native GraphQL", "FR-001")))
     hostile = {"surfaces": [decision_surface(
         rationale="<script>alert(1)</script>|row\nnext`code`",
-        control_evidence={"note": "a|b\r\nc"})]}
+        requirement_ids=["a|b\r\nc"])]}
     hostile_rendered = render_markdown(hostile, "en")
     check("Markdown projection escapes structural and HTML metacharacters",
           "<script>" not in hostile_rendered
@@ -329,13 +323,6 @@ def main():
               ja_result.returncode == 0 and ja_frontmatter.returncode == 0
               and ja_mermaid.returncode == 0,
               ja_result.stderr or ja_frontmatter.stderr or ja_mermaid.stderr)
-        security_path = os.path.join(external_project, "reports", "security.md")
-        with open(security_path, "w", encoding="utf-8") as handle:
-            handle.write("SEC-1\nSEC-2\nSEC-3\nSEC-4\nSEC-5\n")
-        with open(os.path.join(report_dir, "api-style-approvals.json"), "w",
-                  encoding="utf-8") as handle:
-            json.dump({"approvals": [{"decision_id": "ADR-042", "approved_by": "user",
-                                      "approved_at": "2026-08-12T00:00:00Z"}]}, handle)
         with open(os.path.join(report_dir, "scalardb-edition-selection.md"), "w",
                   encoding="utf-8") as handle:
             handle.write("Enterprise Premium")
@@ -345,54 +332,24 @@ def main():
                   encoding="utf-8") as handle:
             json.dump({"entries": [{"name": "com.scalar-labs:scalardb",
                                     "chosen": "3.19.0", "verified": True}]}, handle)
-        resolved_native = {"surfaces": [decision_surface(
-            surface_id="native", graphql_provider="scalardb-native",
-            native_exposure="external", approval="approved:ADR-042",
-            pinned_release="3.19", contracted_edition="Enterprise Premium",
-            control_evidence={control: {"path": "reports/security.md",
-                                        "anchor": "SEC-%d" % (index + 1)}
-                              for index, control in enumerate(
-                                  ("authentication", "authorization", "audit",
-                                   "query_limits", "network_isolation"))})]}
+        resolved_spring = {"surfaces": [decision_surface(
+            surface_id="customer-api", pinned_release="3.19",
+            contracted_edition="Enterprise Premium")]}
         with open(json_path, "w", encoding="utf-8") as handle:
-            json.dump(resolved_native, handle)
+            json.dump(resolved_spring, handle)
         resolved = subprocess.run([sys.executable, validator, json_path], cwd=external_project,
                                   capture_output=True, text=True)
-        check("native approval, version, edition and controls resolve",
+        check("Spring pins validate with the version and edition files present",
               resolved.returncode == 0, resolved.stderr or resolved.stdout)
-
-        # The OKF bundle is a submodule, so a clone without it — CI, a plugin install, a
-        # contributor who skipped --recurse-submodules — must not turn a missing input into a
-        # verdict on the design. It is skipped, and the skip is announced.
-        with tempfile.TemporaryDirectory() as bundleless:
-            os.makedirs(os.path.join(bundleless, "tools", "lib"))
-            shutil.copy(validator, os.path.join(bundleless, "tools"))
-            for module in os.listdir(os.path.join(ROOT, "tools", "lib")):
-                if module.endswith(".py"):
-                    shutil.copy(os.path.join(ROOT, "tools", "lib", module),
-                                os.path.join(bundleless, "tools", "lib"))
-            without_bundle = subprocess.run(
-                [sys.executable, os.path.join(bundleless, "tools",
-                                              os.path.basename(validator)), json_path],
-                cwd=external_project, capture_output=True, text=True)
-            check("a checkout without the OKF bundle skips pinned-line resolution",
-                  without_bundle.returncode == 0
-                  and "is not resolved in pinned OKF line" not in without_bundle.stderr,
-                  without_bundle.stderr or without_bundle.stdout)
-            check("the skipped check is announced rather than silent",
-                  "OKF knowledge bundle is not checked out" in without_bundle.stderr,
-                  without_bundle.stderr)
-        fabricated = resolved_native.copy()
-        fabricated = json.loads(json.dumps(fabricated))
-        fabricated["surfaces"][0]["approval"] = "approved:DOES-NOT-EXIST"
-        fabricated["surfaces"][0]["pinned_release"] = "99.99"
+        fabricated = json.loads(json.dumps(resolved_spring))
+        fabricated["surfaces"][0]["pinned_release"] = ""
         with open(json_path, "w", encoding="utf-8") as handle:
             json.dump(fabricated, handle)
         rejected = subprocess.run([sys.executable, validator, json_path], cwd=external_project,
                                   capture_output=True, text=True)
-        check("fabricated native evidence is rejected",
-              rejected.returncode == 1 and "does not resolve" in rejected.stderr,
-              rejected.stderr or rejected.stdout)
+        check("an empty release pin is rejected",
+              rejected.returncode == 1 and "pinned_release: non-empty value required"
+              in rejected.stderr, rejected.stderr or rejected.stdout)
 
         with open(md_path, "w", encoding="utf-8") as handle:
             handle.write("ORIGINAL")
@@ -400,7 +357,7 @@ def main():
         nested = "leaf"
         for _ in range(20):
             nested = {"x": nested}
-        deeply_nested["control_evidence"] = nested
+        deeply_nested["extra"] = nested
         with open(json_path, "w", encoding="utf-8") as handle:
             json.dump({"surfaces": [deeply_nested]}, handle)
         bounded = subprocess.run(

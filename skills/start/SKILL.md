@@ -368,7 +368,7 @@ only if their mtime is at or after it (`/architect:pipeline` § Phase Execution)
 § Error Handling: when the phase is not `optional: true`, every phase that depends on it, directly
 or through another, is recorded `skipped` with summary `dependency <name> failed` and is not run —
 name them to the user before continuing. When it is optional, its declared outputs are moved to
-`work/superseded/<UTC stamp>/<phase>/` and its dependents run, each summary saying
+`work/superseded/<UTC stamp>/<phase>/` (`tools/lib/supersede_outputs.py`) and its dependents run, each summary saying
 `without <name> (failed)`. Phases that do not depend on it continue either way.
 
 ## Context Management

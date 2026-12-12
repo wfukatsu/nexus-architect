@@ -45,6 +45,14 @@ Record the full list of found file paths — these will be passed to all sub-age
 In a **single message**, issue all three Agent() calls simultaneously so they run in parallel.
 Each evaluator assesses its specific DDD layer independently.
 
+The three evaluators are the method at every input size: a small codebase or a short analysis is
+not a reason to score the twelve criteria in this context instead. The score is compared with
+other runs and feeds `integrate-evaluations`, and a self-scored layer is not the same measurement
+(#360). Score a layer here only when its Agent() call was refused (the concurrent sub-agent limit)
+or the caller's prompt said to do less — and then name that layer under `self_scored_layers` in
+the frontmatter of the report that holds it, with the reason in its Findings, and say so in the
+reply. With all three delegated, write `self_scored_layers: []`.
+
 **Task A — Strategic Design Layer (criteria 1-3)**
 ```
 Agent(
@@ -261,6 +269,7 @@ schema_version: 1
 phase: "Phase 2: Evaluation"
 skill: evaluate-ddd
 generated_at: "<ISO-8601>"
+self_scored_layers: []
 input_files:
   - reports/01_analysis/
 ---
@@ -301,6 +310,7 @@ skill: evaluate-ddd
 generated_at: "<ISO-8601>"
 input_files:
   - reports/01_analysis/
+self_scored_layers: []
 ---
 
 # DDD Tactical Design and Architecture Evaluation

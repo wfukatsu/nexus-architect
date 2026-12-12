@@ -60,6 +60,8 @@ curl -X POST http://localhost:8080/api/orders \
 curl http://localhost:8080/api/admin/users
 ```
 
+注文確定は Basic 認証を通り、注文は DB に確定します（`config/LegacyPasswordEncoderConfig.java` が、保存形式であるソルトなし MD5 に合わせた照合を行います。弱いハッシュそのものは S3 として残しています）。ただし応答の JSON は `Order → items → order → …` と再帰し、本文としては使えません。これは D3（Entity をそのまま返却）の結果で、意図的に残しています。結果の確認は `GET` ではなく DB の `orders` / `payments` / `inventory` を見てください。
+
 ---
 
 ## 埋め込まれた技術負債

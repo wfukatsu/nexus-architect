@@ -32,7 +32,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | API contract fidelity | rules/api-contract-fidelity.md | Designing an API surface, generating API code or contract tests, verifying against the contract |
 | API error standard | rules/api-error-standard.md | Error responses, exception handlers, the ScalarDB exception → HTTP mapping |
 | API security checks | rules/api-security-checks.md | Reviewing an API design or API-layer code — OWASP API Top 10 (2023), tenant isolation |
-| API style selection | rules/api-style-selection.md | Choosing REST / GraphQL / hybrid / gRPC / AsyncAPI per surface; `api-style-decisions.json` is canonical |
+| API style selection | rules/api-style-selection.md | Choosing REST / GraphQL (Spring for GraphQL only) / hybrid / gRPC / AsyncAPI per surface; `api-style-decisions.json` is canonical; ScalarDB's native GraphQL interface is not a choice |
 | GraphQL contract fidelity | rules/graphql-contract-fidelity.md | Designing a GraphQL schema, generating resolvers or GraphQL contract tests |
 | GraphQL security checks | rules/graphql-security-checks.md | Reviewing GraphQL design or resolvers — read after api-security-checks |
 | AI code quality gate | rules/ai-code-quality-gate.md | Gating generated or AI-written code before human review |

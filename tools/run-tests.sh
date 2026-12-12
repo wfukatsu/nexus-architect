@@ -5,11 +5,6 @@
 # picked up, so adding a suite needs no edit here and none in CI. They need no network and no
 # services, and create their own scratch directories; each exits non-zero on failure.
 #
-# One input is not optional: tools/graphql_skills.test.py resolves a ScalarDB-native GraphQL
-# decision against the OKF knowledge bundle submodule. Without it that check is skipped (and says
-# so) rather than failing, so a bundle-less run is green but weaker — initialize it with
-# `git submodule update --init knowledge/okf-scalardb-scalardl` for full coverage.
-#
 # Not covered here: samples/scalardb-transaction-tests (a Gradle project that resolves
 # dependencies over the network and runs against a real ScalarDB engine — run it directly after a
 # ScalarDB version bump, see AGENTS.md § Repository Mechanics).

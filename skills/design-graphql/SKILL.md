@@ -22,8 +22,9 @@ Keep GraphQL as the public/application boundary and keep persistence behind appl
 transport -> Spring Security -> GraphQL controller -> application service -> repository -> database
 ```
 
-Never select GraphQL merely because ScalarDB is selected. Distinguish the Spring application API
-from ScalarDB's edition-gated native GraphQL interface per @rules/api-style-selection.md.
+Never select GraphQL merely because ScalarDB is selected. The only GraphQL provider is the Spring for
+GraphQL application API; ScalarDB's native GraphQL interface is not used by this toolkit
+(@rules/api-style-selection.md).
 
 ## Entry Condition
 
@@ -52,8 +53,8 @@ defaults. Ask and record them through @rules/open-questions.md.
 ## Knowledge and Version Grounding
 
 - For ScalarDB, pin product, release and edition before reading features. Use the version-pinned OKF
-  bundle per @rules/okf-knowledge-bundle.md. Do not treat ScalarDB native GraphQL as a substitute for
-  this Spring application boundary without an explicit exception decision.
+  bundle per @rules/okf-knowledge-bundle.md. ScalarDB's native GraphQL interface is not used by this
+  toolkit, so it never replaces this Spring application boundary.
 - Select Spring Boot first and let its BOM manage Spring for GraphQL. Do not write a remembered
   Spring GraphQL version. Apply @rules/dependency-versions.md whenever an artifact pins a version.
 - Recheck the target Spring GraphQL release line's official security notes before implementation.

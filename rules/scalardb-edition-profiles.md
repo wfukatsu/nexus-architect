@@ -22,7 +22,7 @@ The bundle uses five values; use these names in deliverables rather than "OSS".
 |-------|-----------|
 | `Community` | ScalarDB Core, the Apache-2.0 library embedded in the application |
 | `Enterprise Standard` | ScalarDB Cluster, commercially licensed |
-| `Enterprise Premium` | ScalarDB Cluster plus the SQL/GraphQL/vector/encryption surface |
+| `Enterprise Premium` | ScalarDB Cluster plus the SQL/GraphQL/vector/encryption surface (the GraphQL part is not used by this toolkit, see below) |
 | `Enterprise Option` | Add-on sold separately: ScalarDB Analytics (which also has a Community edition since 3.20), Scalar Manager |
 | `Enterprise Premium Option` | Add-on on top of Premium: attribute-based access control (ABAC) |
 
@@ -60,7 +60,7 @@ Source: `products/scalardb/3.19/features.md`.
 | Encryption at rest / wire encryption | – | – | Yes (3.14+) | – |
 | Attribute-based access control (ABAC) | – | – | Yes (3.15+), **Enterprise Premium Option**, Public Preview | – |
 | SQL interface (SQL API, JDBC, Spring Data JDBC, LINQ) | – | – | Yes | – |
-| GraphQL interface | – | – | Yes | – |
+| GraphQL interface (ScalarDB native; **not used by this toolkit**, see @rules/api-style-selection.md) | – | – | Yes | – |
 | Vector search interface | – | – | Yes (3.15+), Public Preview | – |
 | Remote replication | – | – | Yes (3.16+), Public Preview | – |
 | Analytical queries over ScalarDB-managed sources | – | – | – | Yes (3.14+) |
@@ -179,7 +179,8 @@ which is a finding to raise.
 | Single-database transactions | Community |
 | Transactions across multiple databases from one application | Community (Core) or Enterprise (Cluster) |
 | Centralized connection management, auth, horizontal scaling | Enterprise Standard |
-| SQL / JDBC / Spring Data JDBC / GraphQL / LINQ interface | **Enterprise Premium** |
+| SQL / JDBC / Spring Data JDBC / LINQ interface | **Enterprise Premium** |
+| ScalarDB native GraphQL interface (Premium, but **not used by this toolkit**: the GraphQL provider is the Spring for GraphQL application API) | — |
 | Encryption at rest or wire encryption | Enterprise Premium |
 | Attribute-based access control | Enterprise Premium **Option** (Public Preview) |
 | Analytical queries | ScalarDB Analytics — Community (Apache-2.0, 3.20+) or the **Enterprise Option**, contracted separately |

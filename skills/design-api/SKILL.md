@@ -38,13 +38,11 @@ contradict it, and changing behaviour means changing the specification first.
 - Record `access_surface`, `application_framework`, `data_access` and `transaction` separately.
 - Write per-surface decisions to canonical machine-readable JSON and generate its Markdown view
   with the plugin validator. For every
-  ScalarDB-backed surface include `graphql_provider`, `native_exposure`, `approval`,
-  `pinned_product`, `pinned_release`, `contracted_edition`, `control_evidence`, and `rationale` as
-  defined by @rules/api-style-selection.md. For exposed native GraphQL, create the separate human
-  approval registry at `reports/03_design/api-style-approvals.json`, use project-relative control
-  evidence references, and resolve release and edition against the version decision, pinned OKF
-  line, and edition-selection report. Missing or fabricated native-interface evidence blocks
-  completion, including when progress is recomputed without rerunning this skill.
+  ScalarDB-backed surface include `graphql_provider` (`spring-for-graphql` or `not-applicable`),
+  `pinned_product`, `pinned_release`, `contracted_edition` and `rationale` as defined by
+  @rules/api-style-selection.md. Resolve release and edition against the version decision and the
+  edition-selection report. ScalarDB's native GraphQL interface is not used by this toolkit and is
+  never selected here.
 - The canonical JSON directly controls whether `design-graphql` runs. Do not copy the selection into
   `options.api_style_graphql`; a legacy value may exist, but orchestration ignores it once the
   canonical artifact exists.
@@ -145,9 +143,8 @@ data-layer design ran under the profile.
 
 | File | Content |
 |------|---------|
-| `reports/03_design/api-style-decisions.json` | Canonical decisions keyed by stable `surface_id`, including required boolean `scalardb_backed` and the ScalarDB native-exposure approval/control fields |
-| `reports/03_design/api-style-approvals.json` | The approval registry the decisions cite: who approved which surface's style, and when |
-| `reports/03_design/api-style-decisions.md` | Generated human-readable projection of every canonical field, including rationale, rejected alternatives, security/control evidence and requirement traces; never authored separately. Its frontmatter carries `eli5: false` (a table view; the plain-language account is the ELI5 section of `operation-contracts.md`) |
+| `reports/03_design/api-style-decisions.json` | Canonical decisions keyed by stable `surface_id`, including required boolean `scalardb_backed` and the ScalarDB pin fields |
+| `reports/03_design/api-style-decisions.md` | Generated human-readable projection of every canonical field, including rationale, rejected alternatives, security evidence and requirement traces; never authored separately. Its frontmatter carries `eli5: false` (a table view; the plain-language account is the ELI5 section of `operation-contracts.md`) |
 | `reports/03_design/api-specifications/openapi/` | REST API specifications — one per service |
 | `reports/03_design/api-specifications/graphql/` | GraphQL operation inventory here; detailed SDL and resolver/security/loading contracts from `/architect:design-graphql` |
 | `reports/03_design/api-specifications/grpc/` | Protobuf definitions — only when `api-style-decisions.json` adopts gRPC for a surface |
@@ -190,12 +187,10 @@ the generated report.
 - Every surface has a decision row with evidence and rejected alternatives; the database product is
   never the sole reason for GraphQL
 - Markdown is generated from canonical JSON; every surface has a boolean `scalardb_backed`, and
-  every ScalarDB-backed JSON entry contains the complete
-  native-exposure decision schema from @rules/api-style-selection.md
+  every ScalarDB-backed JSON entry contains the ScalarDB pin fields from @rules/api-style-selection.md
 - Pipeline orchestration derives GraphQL/hybrid enablement directly from the canonical JSON
-- ScalarDB native GraphQL and a Spring for GraphQL application API are distinct choices; direct
-  native exposure requires structured approval, pinned release/edition, and all five control
-  evidence references from @rules/api-style-selection.md; prose alone is insufficient
+- The GraphQL provider is the Spring for GraphQL application API or `not-applicable`; ScalarDB's
+  native GraphQL interface is not a choice this skill offers
 - Every error response references a `type` that has a row in `problem-types.md`, and every row in
   `problem-types.md` appears in at least one operation
 - Every operation in `operation-contracts.md` has a declared authorization rule — none left blank

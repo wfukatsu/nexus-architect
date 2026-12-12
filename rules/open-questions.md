@@ -88,6 +88,28 @@ the user reading the report — can answer it directly instead of rediscovering 
 `define-requirements` renders the architect-relevant rows into
 `reports/00_requirements/open-questions.md` as a first-class deliverable.
 
+**A design-forking question is not answered by assuming.** Most unasked questions are cheap to
+revisit: the answer changes a value or a paragraph. A few decide the shape of everything written
+after them, and an unattended run that picks one spends its whole design and review budget on
+the pick before anyone hears of it (#365). These are design-forking:
+
+- the transaction model of a flow that crosses aggregates or services — one transaction, or a
+  saga with compensation;
+- what the caller observes: a synchronous result against asynchronous acceptance, a changed status
+  code, a new intermediate state a client has to handle;
+- which system owns a piece of state during a migration.
+
+For these the unattended default is fixed, not chosen: **keep what the existing system does** — on
+the legacy path, the behaviour its callers observe today (a flow that is one local transaction and
+answers synchronously stays atomic and synchronous in the target); on the greenfield path, what
+the requirements state, and where they are silent the option that adds no behaviour a client must
+handle. Record the question `unasked` as usual, open its Impact cell with `design-forking:` and
+the default taken, and write the alternative as the option not taken. A skill that wants the other
+branch — a saga because the services cannot share a transaction, asynchronous acceptance because
+the charge is slow — says why in the same entry and still designs the default: the alternative is
+adopted when a person answers, and that answer reruns the design from the skill that recorded it.
+An orchestrator lists the `design-forking:` entries first in its final message.
+
 ## 6. Recording
 
 ### The store is one file

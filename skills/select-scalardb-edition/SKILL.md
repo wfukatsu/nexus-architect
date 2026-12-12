@@ -19,8 +19,9 @@ cluster topology and cross-service transaction mechanism, based on project requi
 
 Use AskUserQuestion to confirm the following step by step:
 1. Need for multi-DB distributed transactions
-2. Whether an SQL / JDBC / Spring Data JDBC / GraphQL interface is required (**Enterprise Premium**,
-   not Standard — this is the most common mis-scoping)
+2. Whether an SQL / JDBC / Spring Data JDBC interface is required (**Enterprise Premium**,
+   not Standard — this is the most common mis-scoping). GraphQL does not move the edition: this
+   toolkit's GraphQL API is the Spring for GraphQL application API, not a ScalarDB interface
 3. Whether analytical queries are required, and on which ScalarDB Analytics edition: Community
    (Apache-2.0, 3.20+) or the **Enterprise Option**, which is contracted separately and not included in
    Premium (@rules/scalardb-edition-profiles.md)

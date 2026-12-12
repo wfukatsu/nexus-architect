@@ -185,6 +185,12 @@ Agent(
 )
 ```
 
+A design phase may reply that its output differs from a document another phase owns — a service
+edge the context map does not hold, a transaction topology the target architecture draws otherwise
+(`## Differences from …` in its output). Add an entry to `warnings`, and put each difference, with
+the ADR that records it, into the prompt of every later phase that reads the document that is now
+out of date, so no phase designs against the superseded statement (#361).
+
 `{phase_model}` is the phase's `model` in @skills/common/skill-dependencies.yaml, read at the moment
 of the call — never a value remembered from this file. `{arguments}` are the target path and the
 options this run was given that the phase's own signature accepts, plus `--auto` for every phase
@@ -262,7 +268,12 @@ declared outputs are missing, is `failed`. A reply is partial when it says the p
 methods are not partial, because this skill authorizes them: the delegation fallback above, the
 budget-cap cheaper method, and `independent_reviewers: false`; so is an unasked question recorded as
 `TBD` under `rules/open-questions.md` §5. Each is complete when every declared output is written, and
-its reply says what it did not delegate or left open. Completion is judged on the outputs' time, not
+its reply says what it did not delegate or left open. A method reduced for any other reason is
+partial: a reply saying the phase did the work itself because the input was small, when no call was
+refused and its prompt did not ask for less, is a `failed` phase to run again with the reply's own
+words in its prompt as what not to do (#360). After `design-scalardb`, also run
+`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/version_decisions.py" <project_dir> require name=com.scalar-labs:scalardb`:
+a non-zero exit is a declared output missing, and the phase is `failed` (#359). Completion is judged on the outputs' time, not
 only their existence: a declared output counts for this run only when its mtime (for a directory, its
 newest file) is at or after the phase's `started_at`. A sub-agent that returns without writing them is
 `failed`, not `completed` on files an earlier run left behind.
@@ -278,7 +289,7 @@ the questions are in `work/context.md` § Open Questions as `unasked` when it en
 - `--no-learnings`: Record `options.learnings: false`, so `review-synthesizer` proposes no learned rules (@rules/learned-rules.md §2). Otherwise its proposals stay `proposed` — this run has nobody to accept them — and the final message lists them for `/architect:start`
 - `--skip-{phase}`: Skip the specified phase
 - `--resume-from=<phase-name>`: Resume from the specified phase (completed phases are skipped; an `awaiting_approval` phase is left for `/architect:start`)
-- `--rerun-from=<phase-name>`: Reset all phases from the specified phase onward to "pending" and re-execute. When each reset phase is stamped `in_progress`, its declared `outputs` (not `shared_outputs`) are moved to `work/superseded/<UTC stamp>/<phase>/`, so the outputs present afterwards are this run's; the final message names that directory
+- `--rerun-from=<phase-name>`: Reset all phases from the specified phase onward to "pending" and re-execute. When each reset phase is stamped `in_progress`, its declared `outputs` (not `shared_outputs`) are moved to `work/superseded/<UTC stamp>/<phase>/` by `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/supersede_outputs.py" <project_dir> <phase> stamp=<UTC stamp>` — one stamp for the run, `YYYYMMDDTHHMMSSZ` — so the outputs present afterwards are this run's; the final message names that directory. Use the tool, not `mv`: a shell move can be refused under a permission allow list, and a phase run over its earlier outputs destroys the design the rerun was meant to replace (#364). A non-zero exit stops the rerun before that phase starts: record the phase `failed` with the tool's message
 - `--analyze-only`: Execute analysis phases only — the same as `--profile=analysis`
 - `--no-scalardb`: Skip all ScalarDB-related skills, and record `options.scalardb_enabled: false` (§ ScalarDB Option)
 - `--lang=en|ja`: Set the output language (default: en). Stored in pipeline-progress.json options.output_language
@@ -309,8 +320,8 @@ waiting — unless the applicability report's frontmatter or one branch's output
   and blocked by that phase (`tools/lib/pipeline_status_data.py`)
 - **Optional dependency failure** (status: "failed", the phase `optional: true`): does **not**
   cascade. The manifest lists an optional phase for ordering; its consumers read its output when
-  present. Move the failed phase's declared outputs to `work/superseded/<UTC stamp>/<phase>/` so no
-  dependent reads a partial file, run the dependents, and have each one's summary name the input
+  present. Move the failed phase's declared outputs to `work/superseded/<UTC stamp>/<phase>/` with
+  `tools/lib/supersede_outputs.py` (§ Command-Line Options) so no dependent reads a partial file, run the dependents, and have each one's summary name the input
   it ran without (`without <name> (failed)`). The run still ends Incomplete (§ Run End State)
 
 ## Conditional Dependency Resolution
@@ -387,12 +398,20 @@ removed: `standard` lists seven, but one
 of the two data-layer reviews is always condition-skipped, so a full run expects six. A reduced
 review is then visible where the run is judged: the `poc` profile's depth expects two.
 
+Whatever the end state, the final message lists the open questions whose Impact opens with
+`design-forking:` before the others, each with the default the run took and the phase to rerun
+from once it is answered (@rules/open-questions.md §5).
+
 The run is in exactly one of three end states, and the final message says which:
 
 1. **Complete.** Every phase the run selected is `completed`, and every other phase is `skipped`
    with its summary (`outside profile …`, `depth …`, or the condition or evidence that excluded
    it). The verdict is `PASS` or `CONDITIONAL_PASS`, or the profile runs no `review-synthesizer`
    (`analysis`).
+   When the synthesis lists `not_designed` entries, the verdict is `CONDITIONAL_PASS` at most and
+   the final message lists them apart from the findings, as "not designed in this run", each with
+   the command that writes it: the automated run is core-only, and the observability, disaster
+   recovery, security and infrastructure designs are run individually before hand-off (#366).
 2. **Gate failed.** Every phase finished as in 1, but the verdict is `FAIL`. Append
    `review-synthesizer verdict FAIL: report written, not accepted for handoff` to `warnings[]`. The
    final message opens with "quality gate FAILED" and lists the blocking findings from
