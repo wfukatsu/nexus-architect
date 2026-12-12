@@ -13,7 +13,9 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 Produce a multi-dimensional cost estimate for the project:
 - Cloud infrastructure costs (AWS/Azure/GCP: compute, storage, network)
-- ScalarDB licensing costs (by edition, direct contract vs. AWS Marketplace)
+- ScalarDB licensing costs (by edition, direct contract vs. AWS Marketplace); when the design uses ScalarDB
+  Saga and needs supported operation, its support licence as a separate line priced from the contract or the
+  user (@rules/scalardb-saga-patterns.md)
 - Operational costs (monitoring tools, support, personnel)
 - ScalarDB sizing (pod count, cluster configuration, DB capacity)
 - When `reports/03_design/scalardb-analytics-design.md` exists, ScalarDB Analytics as its own lines: the

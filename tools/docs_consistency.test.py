@@ -974,7 +974,8 @@ check("the saga rule gives the three recovery strategies, the forward-only retry
 check("the saga rule states the lack of isolation, what the engine provides and where generation stops",
       all(t in saga_rule for t in ("**A saga has no isolation.**", "does **not** specify a saga state table",
                                    "No skill\ngenerates the saga definition file"))
-      and "No edition or licence is involved" not in saga_rule)
+      and "No edition or licence is involved" not in saga_rule
+      and "under a licence of\nits own" in saga_rule and "unconfirmed" not in saga_rule)
 design_scalardb = read("skills/design-scalardb/SKILL.md")
 check("design-scalardb designs the engine's settings and keeps hand-written orchestration as a deviation",
       "ADR-recorded deviation and must design them itself" in design_scalardb

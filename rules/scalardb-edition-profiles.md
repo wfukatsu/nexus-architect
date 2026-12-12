@@ -182,7 +182,7 @@ therefore inherits a deprecated interface, which is a finding to raise.
 | Analytical queries | ScalarDB Analytics — Community (Apache-2.0, 3.20+) or the **Enterprise Option**, contracted separately |
 | Transactions spanning microservices, minimal application complexity | Enterprise Standard+ with the shared-cluster pattern (Microservice Transaction API, 3.19+) |
 | Transactions spanning microservices, strict per-service isolation | Enterprise Standard+ with separated cluster + Transaction Coordinator (Microservice Transaction API, 3.19+) |
-| Cross-service consistency where a single ACID transaction is not possible | ScalarDB Saga (Apache-2.0, any edition) — see @rules/scalardb-saga-patterns.md |
+| Cross-service consistency where a single ACID transaction is not possible | ScalarDB Saga (Apache-2.0, runs on any edition; commercial support is a licence of its own) — see @rules/scalardb-saga-patterns.md |
 | SQL tools, psql, BI or non-Java services must query ScalarDB-managed data | PostgreSQL wire protocol on Cluster 3.20+ (Enterprise Premium), or the standalone Apache-2.0 frontend on a trusted network — @rules/scalardb-postgres-frontend-patterns.md |
 | An existing SQL application must keep its native SQL on one database shared with ScalarDB applications | ScalarDB Native JDBC (Apache-2.0; any edition) — @rules/scalardb-native-jdbc-patterns.md |
 

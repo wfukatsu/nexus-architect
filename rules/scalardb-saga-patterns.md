@@ -25,9 +25,11 @@ distributed transactions across **services** — where a single ACID transaction
 using the Saga pattern (steps with compensations) or TCC (try / confirm / cancel). It keeps saga
 state durable **through ScalarDB**, so it runs on any database ScalarDB supports and needs no
 message broker. The engine is Apache-2.0 (`overview.md` § License) and stores its state through
-ScalarDB Core's Consensus Commit, so it needs no ScalarDB Enterprise edition. Whether a ScalarDB
-support contract covers the Saga engine is not stated in the bundle — **unconfirmed**; record it as
-a question for the contract owner instead of writing "no licence is involved".
+ScalarDB Core's Consensus Commit, so it needs no ScalarDB Enterprise edition to run. **Commercial support is available, under a licence of
+its own**: ScalarDB Saga is covered by a support contract as a new licence item, not as part of an
+existing Community / Enterprise edition (Scalar's answer, recorded 2026-12-12; the bundle states only the
+Apache-2.0 licence). A design that needs supported operation records the Saga licence as a line of its
+own, and its price comes from the contract or the user — never write "no licence is involved".
 
 Choose against the strongly consistent options in @rules/scalardb-2pc-patterns.md:
 
