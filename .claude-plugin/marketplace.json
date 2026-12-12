@@ -76,6 +76,7 @@
         "./skills/generate-migration-adapters",
         "./skills/verify-behavioral-equivalence",
         "./skills/assess-migration-readiness",
+        "./skills/migrate-system",
         "./skills/generate-acceptance-tests",
         "./skills/generate-scalardb-code",
         "./skills/generate-api-code",

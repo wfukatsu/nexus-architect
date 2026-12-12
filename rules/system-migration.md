@@ -413,3 +413,39 @@ python3 tools/lib/migration_readiness.py coverage    <project_dir> [now=<ISO tim
 python3 tools/lib/migration_readiness.py gate        <project_dir> [now=<ISO time>]
 python3 tools/lib/migration_readiness.py fingerprint <project_dir>
 ```
+
+## 15. The orchestrated run
+
+`/architect:migrate-system` runs the six phase skills in dependency order;
+`tools/lib/migration_run.py` keeps the run's state in `work/migration-run.json`. The state file is
+not a migration artifact: it has no schema directory, and the tool is its only writer.
+
+- **Order.** `discover-behaviors` → `capture-baseline` → `define-behavioral-contracts` →
+  `generate-migration-adapters` → `verify-behavioral-equivalence` → `assess-migration-readiness`.
+  A phase starts only when it is the tool's next action.
+- **Scope first.** The legacy path, the target path and what the run covers are recorded before
+  any phase. They differ from each other, and a run is not re-scoped to other systems. Outputs go
+  under `reports/10_migration/`.
+- **An event log.** Each start, completion and gate decision is appended with a fingerprint of
+  every artifact. A fingerprint leaves out timestamps and what later phases record on an artifact
+  (a contract's `verification`, a case's `last_run`, the `assessments`).
+- **Interrupted.** A phase started and not completed is resumed before anything else. A phase is
+  completed only when the artifacts validate and its output exists.
+- **Stale.** A completed phase is stale when one of its inputs changed outside a phase run since,
+  when a dependency was completed again later, or when a dependency is not done. Stale phases are
+  run again in order. A change made while a phase is running is that phase's work.
+- **Human gates.** `catalog_review` after discovery, `contract_approval` after the contracts,
+  `readiness_decision` after the readiness assessment. Nothing after an undecided gate starts. A
+  decision names who made it; it is asked again when the phase is completed again or its outputs
+  change outside a phase run. A rejection sends the phase back. No gate is recorded under `--auto`.
+- **Offline only.** No phase starts while the manifest's execution mode is `production`.
+- **Additive.** The run does not write `work/pipeline-progress.json`, `work/traceability.json` or
+  `work/context.md`; the phase skills stamp their own entries.
+
+```bash
+python3 tools/lib/migration_run.py plan     <project_dir>
+python3 tools/lib/migration_run.py init     <project_dir> legacy=<path> target=<path> scope=<text>
+python3 tools/lib/migration_run.py start    <project_dir> phase=<name>
+python3 tools/lib/migration_run.py complete <project_dir> phase=<name>
+python3 tools/lib/migration_run.py gate     <project_dir> gate=<name> decision=approved|rejected by=<name>
+```
