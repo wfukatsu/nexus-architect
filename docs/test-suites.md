@@ -89,7 +89,7 @@ commit. `tools/docs_consistency.test.py` fails a suite this table does not name.
 | `tools/validate-cross-references.test.py` | The cross-reference gate `/architect:design-api` and `/architect:design-scalardb` run (`tools/validate-cross-references.py`), from the project with `.`: a self-reference to a numbered heading and a file-qualified `§` clean; a `§` to no heading of the file a phantom reference (exit 1, line named); a `§` inside a ``` or ~~~ fence ignored, a shorter inner fence not closing the outer one and a fence closing only on its own character; a `§` right after an external standard (RFC, NIST SP, OWASP ASVS, ISO/IEC, PCI DSS, CWE, in English or with `の` in Japanese) citing the standard, while one whose standard was named earlier in the sentence is still a phantom; a declared table count against the `####` tables and a namespace near-miss; an operation total against the OpenAPI files, an unregistered problem slug and a status its registry row does not allow; exit 2 without `reports/` With paths after the root, only the findings in those files or directories are reported (#372). |
 | `tools/validate-openapi-contract.test.py` | The mechanical part of `design-api`'s Contract Verifiability checklist as a read-only tool (`tools/validate-openapi-contract.py`, #371): a missing `operationId` or one used in two files, no `security` or `x-authorization`, an inline request or success schema, an unresolved `$ref`, an error response that is not `application/problem+json`, a missing success or error example or error response, a problem type the registry does not hold or pairs with another status, a missing registry reported instead of passed, an unused registry row as a `note:` that does not fail, and the tool writing nothing. Prints SKIP without PyYAML. |
 
-## The one suite that runs real code
+## The two samples that run real code
 
 `samples/scalardb-transaction-tests/` is a runnable Gradle
 project (`./gradlew integrationTest`, 34 tests, ~30s, ScalarDB 3.20.0) asserting the ScalarDB transaction
@@ -97,3 +97,13 @@ rules against a **real engine** over in-process SQLite — no container, no exte
 Microservice Transaction API on both of its backings and the probe of what Core 3.20.0 no longer ships. It is outside
 the CLI suite above because it needs network for dependency resolution. Run it after a ScalarDB
 version bump: every rule it backs was written or corrected because one of these tests failed.
+
+`samples/scalardb-interface-patterns/` is its counterpart for what only a ScalarDB Cluster can show
+(`op run --env-file license.env -- ./run.sh`, 30 probes per deployment pattern, a few minutes): Spring
+Data JPA, Spring Data JDBC and MyBatis through the PostgreSQL frontend, the Microservice Transaction API
+across two services, what happens where the two meet, ScalarDB SQL's `GLOBAL_TRANSACTION` mode, and the absence of the
+application-driven two-phase commit interface from the pinned libraries — once
+on a shared cluster and once on separated clusters behind a Transaction Coordinator, with the same test
+code. It starts the Cluster nodes in Docker and needs a license, so it is outside the CLI suite too. Each
+run writes `results/<version>-<pattern>.md`; after a ScalarDB bump, run it with `SCALARDB_VERSION=<new>` and compare the two
+files before changing a rule.

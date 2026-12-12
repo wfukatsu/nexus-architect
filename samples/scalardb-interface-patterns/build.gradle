@@ -1,0 +1,55 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.example'
+version = '1.0.0'
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+repositories {
+    mavenCentral()
+}
+
+def scalardb = providers.environmentVariable('SCALARDB_VERSION')
+        .orElse(providers.gradleProperty('scalardbVersion')).get()
+
+dependencies {
+    testImplementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+
+    // The service-local side: PostgreSQL's own driver and the usual Spring persistence stacks.
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jdbc'
+    testImplementation "org.mybatis.spring.boot:mybatis-spring-boot-starter:${mybatisSpringBootVersion}"
+    testImplementation "org.postgresql:postgresql:${postgresqlDriverVersion}"
+
+    // The cross-service side: the Microservice Transaction API over the Cluster client SDK,
+    // and ScalarDB's own SQL JDBC driver for the GLOBAL_TRANSACTION probe.
+    testImplementation "com.scalar-labs:scalardb-cluster-java-client-sdk:${scalardb}"
+    testImplementation "com.scalar-labs:scalardb-sql-jdbc:${scalardb}"
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.register('probe', Test) {
+    description = 'Runs the interface probes against a running ScalarDB Cluster (see run.sh).'
+    group = 'verification'
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching '*IT'
+        // A filter that matches nothing is a green task that proved nothing.
+        failOnNoMatchingTests = true
+    }
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    systemProperty 'scalardb.version', scalardb
+    // A probe that fails is a finding, not a broken build: run them all, then report.
+    ignoreFailures = true
+    outputs.upToDateWhen { false }
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat = 'short' }
+}
+
+test { enabled = false }

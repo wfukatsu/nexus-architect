@@ -60,6 +60,15 @@ own statement.
   ScalarDB Cluster only** — direct mode refuses it — and **Spring Data JDBC has no route**. Until the
   grammar page catches up, take the statement forms from the release notes and the `DB-SQL` status codes,
   and prove a design on them with a test against the pinned release.
+  `samples/scalardb-interface-patterns/` is that test for the statement forms themselves (probes E1–E4,
+  3.20.1 and 3.20.2, shared and separated clusters): `BEGIN` returns the transaction ID, DML outside a
+  branch fails with `DB-SQL-10107`, and a SQL branch joins, commits with and rolls back with a transaction
+  that the CRUD API began. On separated clusters the SQL client routes to the Transaction Coordinator with
+  `scalar.db.sql.cluster_mode.transaction_coordinator.{enabled,contact_points,contact_port}` plus
+  `scalar.db.cluster.id` — not the CRUD client's `scalar.db.cluster.client.transaction_coordinator.*`
+  keys, with which `BEGIN BRANCH` fails as `TransactionNotFoundException`. Probes G1–G4 check the removal
+  itself on the pinned libraries: no `TwoPhaseCommit*` class loads, a `GlobalTransaction` has `commit`,
+  `rollback` and `abort` only, and SQL `PREPARE` / `VALIDATE` are syntax errors (`DB-SQL-10026`).
 - `BranchTransaction.end(Status)` replaced `end()` in **3.19.1**, not 3.20.0.
 
 **Toolkit policy** (this repository's judgement; no ScalarDB page says it):
