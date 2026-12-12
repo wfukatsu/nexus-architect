@@ -12,8 +12,12 @@ Catches the mechanical inconsistency classes that shipped as review findings onc
      or to another file, is not a self-reference
   5. singular/plural near-misses of namespace names across design docs
 
-Usage:  validate-cross-references.py [project_root]
+Usage:  validate-cross-references.py [project_root [path ...]]
 Exit 0 = clean, 1 = findings, 2 = cannot run.
+
+With paths after the root (files or directories, relative to it), the whole project is still read
+and only the findings in those files are reported — what a skill runs over the files it wrote, so
+that each phase fixes its own references instead of leaving them for the next one (#372).
 """
 
 import glob
@@ -212,6 +216,12 @@ def main(argv):
     check_problem_types(root)
     check_section_refs(root)
     check_namespace_variants(root, namespaces)
+    only = [os.path.normpath(p) for p in argv[2:]]
+    if only:
+        def within(line):
+            path = os.path.normpath(line.split("] ", 1)[1].split(": ", 1)[0])
+            return any(path == p or path.startswith(p + os.sep) for p in only)
+        findings[:] = [f for f in findings if within(f)]
     for f in findings:
         print(f, file=sys.stderr)
     if findings:

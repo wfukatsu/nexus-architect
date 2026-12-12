@@ -125,7 +125,10 @@ case "$cmd" in
       # stdin from /dev/null: `claude -p` reads a non-TTY stdin into its prompt, so without it the
       # first session swallows the rest of the command list and runs every command in one session.
       rc=0
-      (cd "$PROJECT" && claude -p "$command" --plugin-dir "$STAGE" "$@" < /dev/null) \
+      # --add-dir: a shell command that names a path outside the session's working directories is
+      # refused under an allow list whatever the list holds, so without it `ls` or `grep` on the
+      # staged plugin's rules is refused and the phase concludes the file is missing (#373).
+      (cd "$PROJECT" && claude -p "$command" --plugin-dir "$STAGE" --add-dir "$STAGE" "$@" < /dev/null) \
         | tee -a "$OUT/transcript.txt" || rc=$?
       if [ "$rc" -ne 0 ]; then
         failed_sessions=$((failed_sessions + 1))

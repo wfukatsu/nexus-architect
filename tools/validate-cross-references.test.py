@@ -112,6 +112,18 @@ def main():
               code == 1 and any("[schema-count]" in f and "declares 2" in f and "defines 1" in f for f in found)
               and any("[ns-variant]" in f and "'order'" in f for f in found), found)
 
+        # With paths after the root, the whole project is read and only their findings are reported.
+        def only(*paths):
+            p = subprocess.run([sys.executable, TOOL, "."] + list(paths), cwd=schema, capture_output=True, text=True)
+            return p.returncode, [l for l in p.stderr.splitlines() if l.startswith("[")]
+        code, found = only("reports/03_design/data-design.md")
+        check("restricted to one file, only that file's findings are reported",
+              code == 1 and len(found) == 1 and "[ns-variant]" in found[0], found)
+        code, found = only("reports/03_design/state-machines")
+        check("restricted to a directory with no findings, the run is clean", code == 0 and found == [], found)
+        code, found = only("reports/03_design")
+        check("a directory covers the files under it", code == 1 and len(found) == 2, found)
+
         api = project(root, "api", {
             "reports/03_design/api-specifications/openapi/orders.yaml": (
                 "paths:\n  /orders:\n    get:\n      operationId: listOrders\n    post:\n      operationId: createOrder\n"

@@ -114,11 +114,13 @@ product's icon, in the style of the cloud the diagram depicts: @rules/scalar-pro
    cross-service transaction naming its mechanism, and every transformation step naming the modules it touches and its
    characterization gate (the suite that pins their current behaviour before and after — a step
    with no gate says why, e.g. a new module with no legacy behaviour to pin)
-2. This skill's ADRs written and `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/adr_records.py" <project_dir>` exits 0
-3. When the catalog exists, its consumer side completed and
+2. `python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-cross-references.py" <project_dir> reports/03_design/target-architecture.md reports/03_design/transformation-plan.md`
+   exits 0 (#372)
+3. This skill's ADRs written and `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/adr_records.py" <project_dir>` exits 0
+4. When the catalog exists, its consumer side completed and
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/domain_event_catalog.py" <project_dir>` exits 0
-4. `ADR-` nodes (`type: decision`) appended to `work/traceability.json`
-5. `work/pipeline-progress.json` stamped — `in_progress` with `plugin: "architect"` before the work,
+5. `ADR-` nodes (`type: decision`) appended to `work/traceability.json`
+6. `work/pipeline-progress.json` stamped — `in_progress` with `plugin: "architect"` before the work,
    `completed` with `outputs` and `summary` after (@skills/common/progress-registry.md)
 
 Output language and frontmatter: @rules/output-conventions.md.

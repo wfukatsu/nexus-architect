@@ -168,7 +168,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-api-style-decisions.py" \
   --render-markdown reports/03_design/api-style-decisions.md \
   --lang ja
 python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-cross-references.py" .
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-openapi-contract.py" .
 ```
+
+`validate-openapi-contract.py` is the mechanical part of the Contract Verifiability checklist
+— `$ref` resolution, `operationId` uniqueness, `security` and `x-authorization`, named schemas,
+`application/problem+json` on every error, a success and an error example per operation, problem
+types against the registry. Run it; do not write a checker of your own into the project (#371).
+Each `note:` it prints is a registry row no example uses: remove the row, or say in
+`problem-types.md` which component returns it.
 
 A validation or render error blocks the phase — cross-reference findings (unregistered
 problem-type slugs, hand-written operation totals disagreeing with the OpenAPI files, phantom

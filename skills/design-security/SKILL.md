@@ -45,6 +45,9 @@ For a multi-tenant system, state the isolation model concretely enough to verify
 
 - Where `tenant_id` (or equivalent) originates — which token claim, never a request body or query parameter
 - How it reaches the data layer, and whether it is part of the **partition key** for ScalarDB tables
+  (a statement about what a ScalarDB release or edition supports — authentication, authorization,
+  TLS, encryption — is checked against the pinned bundle per `rules/okf-knowledge-bundle.md` at
+  the plugin root, and marked unverified when the bundle could not be read)
 - Whether any scan, index lookup, or analytics query can cross a tenant boundary, and what prevents it
 - What happens to the isolation guarantee under 2PC, saga compensation, and batch/administrative paths
 

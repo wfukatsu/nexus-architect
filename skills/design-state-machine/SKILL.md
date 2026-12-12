@@ -373,7 +373,11 @@ the graph should say so.
 5. `STM-` nodes appended to `work/traceability.json`, and — when `aggregate-manifest.json` exists —
    each machine's `STM-` written into its aggregate's `state_machine` field so that
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/aggregate_manifest.py" <project_dir>` still exits 0
-6. `work/pipeline-progress.json` stamped — `in_progress` with `plugin: "architect"` before the work,
+6. `python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-cross-references.py" <project_dir> reports/03_design/state-machines`
+   exits 0. A `§` that points into another document names that document
+   (`state-machine-order.md §2`, `scalardb-transaction.md §6`): a bare `§2` is read as a section of
+   the file it stands in, and the first run shipped four that resolved to nothing (#372)
+7. `work/pipeline-progress.json` stamped — `in_progress` with `plugin: "architect"` before the work,
    `completed` with `outputs` and `summary` after (@skills/common/progress-registry.md)
 
 ## Related Skills

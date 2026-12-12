@@ -105,6 +105,10 @@ an aggregate boundary from this skill.
   evaluation finding behind it. It is never empty: a boundary nobody asked for is a preference.
 - Append one `{ "type": "decision" }` node per record to `work/traceability.json` and regenerate
   `index.md` after the last record.
+- Run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-cross-references.py" <project_dir> reports/03_design/bounded-contexts-redesign.md reports/03_design/context-map.md`
+  and fix what it reports in those two files — section references that resolve to nothing, and,
+  on a rerun where the schema already exists, a context's data written under a name the schema does
+  not use (`orders` for the namespace `order`, #372).
 - Run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/adr_records.py" <project_dir>` before
   completing; a violation is fixed, not deferred.
 
