@@ -15,7 +15,7 @@ re-extracted from its source (a changed source is skipped, never guessed) and co
 Writes, into --out-dir:
   schema.json                         Schema Loader JSON, namespace-qualified
   conversion.json                     the converter's verdict per statement, literals masked, no plan bodies
-  sql-migration-manifest.draft.json   one proposed route per statement (@rules/sql-migration.md) and the
+  sql-migration-manifest.draft.json   one proposed route per statement (@rules/migration/sql-migration.md) and the
                                       questions the tool may not answer (dynamic SQL, JPQL, semantics to keep)
 
 Exit 0: written; 2: written, with statements skipped because their source changed; 1: fatal.
@@ -110,7 +110,7 @@ def _merge(results, text=""):
 
 
 def propose(stmt, result, edition, row_limit, h2_indexes):
-    """(route, payload, reason) as @rules/sql-migration.md §2 assigns it."""
+    """(route, payload, reason) as @rules/migration/sql-migration.md §2 assigns it."""
     status, codes, category = result["status"], set(result["codes"]), stmt["category"]
     if stmt["language"] == "jpql":
         return "app_side", {"app_side": {"pattern": "read"}}, "JPQL is not SQL the converter reads"

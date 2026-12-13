@@ -65,6 +65,6 @@ SCALARDB_VERSION=<x.y.z> op run --env-file license.env -- ./run.sh
 `./run.sh` は共有構成と分離構成を実行し、`./run.sh all` は TLS の構成も加えます。
 実行すると、`<バージョン>-shared.md`、`<バージョン>-separated.md`、`<バージョン>-separated-tls.md` が
 `docs/scalardb-interface-verification/` に書き出されます。`FAILED` の行は、そのバージョンで挙動が変わった
-ことを意味します。検証項目の主張と、それを引用しているルール（`rules/scalardb-postgres-frontend-patterns.md`、
-`rules/scalardb-cross-service-transactions.md`）を一緒に直し、上の表とこのページの英語版にバージョンの行を
+ことを意味します。検証項目の主張と、それを引用しているルール（`rules/scalardb/scalardb-postgres-frontend-patterns.md`、
+`rules/scalardb/scalardb-cross-service-transactions.md`）を一緒に直し、上の表とこのページの英語版にバージョンの行を
 追加します。詳しくは `samples/scalardb-interface-patterns/README.md` を参照してください。

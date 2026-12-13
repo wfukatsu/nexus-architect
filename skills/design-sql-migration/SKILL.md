@@ -26,11 +26,11 @@ statement run on ScalarDB, what does acting on that decision take, and what is s
 3. **Converter verdicts** — `conversion.json`: OK / WARN / PLANNED / ERROR per statement with the findings,
    access paths and cost estimates, literals masked.
 4. **Migration manifest** — `sql-migration-manifest.json`: **the canonical decision record**, one route per
-   statement with its rationale and what the route requires (@rules/sql-migration.md). The validator accepts it.
+   statement with its rationale and what the route requires (@rules/migration/sql-migration.md). The validator accepts it.
 5. **Design view** — `sql-migration-design.md`: the routes, the application-side work, the redesign
    proposals, the open questions and an effort picture a reader can act on.
 
-Read @rules/sql-migration.md before Stage 1. The mechanism behind the converter is
+Read @rules/migration/sql-migration.md before Stage 1. The mechanism behind the converter is
 `skills/common/sql-migration/references/architecture.md`; the conversion rules and finding codes are
 `references/scalardb-grammar.md` (the ScalarDB SQL grammar itself is
 `skills/common/references/sql-reference.md`); application-side semantics are `references/app-side-notes.md`.
@@ -54,11 +54,11 @@ Read @rules/sql-migration.md before Stage 1. The mechanism behind the converter 
 - `--namespace` — ScalarDB namespace of the migrated tables. Taken from `scalardb-schema.md` when omitted.
 - `--native-jdbc` — The application keeps its native SQL on this engine through ScalarDB Native JDBC: records
   `target.native_jdbc` and makes `native_jdbc` the default route for every statement the driver accepts
-  (@rules/sql-migration.md §2–§3). Needs `--storage=jdbc`. Without the flag the route is still available per
+  (@rules/migration/sql-migration.md §2–§3). Needs `--storage=jdbc`. Without the flag the route is still available per
   statement in Stage 5, but never the default.
 - `--postgres-sql` — The application reaches ScalarDB over the PostgreSQL wire protocol (ScalarDB 3.20+): records
   `target.postgres` with that deployment and makes `postgres_sql` the default route for every non-DDL statement
-  the frontend accepts (@rules/sql-migration.md §2–§3). `cluster` needs an Enterprise edition. Without the flag
+  the frontend accepts (@rules/migration/sql-migration.md §2–§3). `cluster` needs an Enterprise edition. Without the flag
   the route is still available per statement in Stage 5, and is **offered first when the source is PostgreSQL**.
 - `--auto` — No questions; everything the user owns becomes an `unasked` Open Question.
 - `--lang` — Output language of the design view. Defaults to `options.output_language`.
@@ -74,18 +74,18 @@ Read @rules/sql-migration.md before Stage 1. The mechanism behind the converter 
 - **`OK` means the grammar accepted it.** It is not equivalence: NULL handling, rounding, collation and
   types still differ. Say so in the rationale of every `scalardb_sql` / `core_api` route whose converter
   findings include a WARN, and leave `verification.status: pending` for `verify-sql-migration`.
-- **The edition gates ScalarDB SQL.** It is Enterprise Premium (@rules/scalardb-edition-profiles.md). Under
+- **The edition gates ScalarDB SQL.** It is Enterprise Premium (@rules/scalardb/scalardb-edition-profiles.md). Under
   any other edition a convertible statement takes `core_api`; never propose a license to make a route work.
 - **Ask first whether the SQL needs converting at all.** When the application will keep running against
   **one** relational database that ScalarDB applications also write, ScalarDB Native JDBC keeps a statement
-  native — the `native_jdbc` route (@rules/sql-migration.md §2–§3, @rules/scalardb-native-jdbc-patterns.md).
+  native — the `native_jdbc` route (@rules/migration/sql-migration.md §2–§3, @rules/scalardb/scalardb-native-jdbc-patterns.md).
   It is a design decision made once (engine, the isolation level every ScalarDB application must share, the
   database), recorded in `target.native_jdbc`, and then applied statement by statement: the validator
   refuses DDL and the shapes the driver rejects (`0AN01`), and those statements take a converted route.
   The converter's verdict never decides this route; the user does.
 - **Ask it for PostgreSQL SQL too.** Since ScalarDB 3.20 an application can keep speaking PostgreSQL SQL to
   ScalarDB itself: the PostgreSQL wire protocol, inside ScalarDB Cluster nodes or as the standalone frontend —
-  the `postgres_sql` route (@rules/sql-migration.md §2–§3, @rules/scalardb-postgres-frontend-patterns.md, and the
+  the `postgres_sql` route (@rules/migration/sql-migration.md §2–§3, @rules/scalardb/scalardb-postgres-frontend-patterns.md, and the
   bundle's `scalardb-postgres-frontend` product for the pinned line). For a **PostgreSQL source** it is the
   first route to offer: joins, aggregates, window functions, subqueries and CTEs run in the frontend, so the
   statements the converter sends to `plan` or `app_side` for those reasons need no rewriting. It differs from
@@ -101,7 +101,7 @@ Read @rules/sql-migration.md before Stage 1. The mechanism behind the converter 
   `app_side`, `redesign` or `retire`.
 - **Cost comes from measured estimates.** Row counts are the live run's estimates (`semantics: estimate`),
   quoted as such; a statement over its row limit or deadline is a redesign candidate, not a plan to accept.
-- **Resolve, then ask, then record** (@rules/open-questions.md). Never ask what the reports already state;
+- **Resolve, then ask, then record** (@rules/reports/open-questions.md). Never ask what the reports already state;
   batch 1–4 questions per call with derived candidates; what stays open becomes an `OQ-` entry.
 - **Read only.** The inventory reads files and investigation runs; nothing here connects to a database.
 
@@ -164,7 +164,7 @@ Take the key design from `scalardb-schema.md` when it exists and write it as Sch
 cluster). For each table, compare that split with how the inventoried statements read it: equality columns
 in `WHERE`, join columns, ordering. Where the reads contradict the split, propose the alternative with its
 consequence and ask. Record every override as a key hint for the next step; a change to keys or backend is an
-ADR (@rules/architecture-decision-records.md).
+ADR (@rules/design/architecture-decision-records.md).
 
 **Stage 4 — Convert and draft**
 
@@ -188,7 +188,7 @@ Ask whether the application will reach ScalarDB over the PostgreSQL wire protoco
 when given; asked first, and recommended subject to the limits above, when the source is PostgreSQL and the
 pinned ScalarDB is 3.20 or later — on an earlier pin the route does not exist: say so and do not offer it). If
 so, settle `target.postgres`: the deployment — `cluster` (Enterprise Premium,
-@rules/scalardb-postgres-frontend-patterns.md; on another edition say so and do not offer it) or `standalone` (state plainly: no authentication and no
+@rules/scalardb/scalardb-postgres-frontend-patterns.md; on another edition say so and do not offer it) or `standalone` (state plainly: no authentication and no
 TLS on ScalarDB core) — and the namespace clients connect to, which defaults to `target.namespace`. Both
 interfaces can be chosen in one project; a statement takes one route.
 
@@ -196,7 +196,7 @@ interfaces can be chosen in one project; a statement takes one route.
 Walk the draft with the user, grouped so each question decides many statements:
 
 - **PostgreSQL wire protocol** (when `target.postgres` is set) — on a **PostgreSQL source**, every non-DDL
-  statement whose masked text is not a shape the frontend refuses (@rules/sql-migration.md §2) defaults to
+  statement whose masked text is not a shape the frontend refuses (@rules/migration/sql-migration.md §2) defaults to
   `postgres_sql`, the draft's route being the alternative; list the refused ones with their shape and keep the
   draft's route for them. On an Oracle or MySQL source the default is the other way round: the draft's route
   stands and `postgres_sql` with `postgres_sql.rewrite: transpiled` is the alternative offered per group,
@@ -208,7 +208,7 @@ Walk the draft with the user, grouped so each question decides many statements:
   may take the route. A dynamic statement takes it only with the user's `confirmation` that no rendering is a
   refused shape. When both this and Native JDBC are set, ask which is the default for the statements both accept.
 - **Native JDBC** (when `target.native_jdbc` is set) — every non-DDL statement whose masked text is not a
-  shape the driver refuses (@rules/sql-migration.md §2) defaults to `native_jdbc`, the draft's route being
+  shape the driver refuses (@rules/migration/sql-migration.md §2) defaults to `native_jdbc`, the draft's route being
   the alternative; list the refused ones with their shape, and keep the draft's route for them. JPQL may stay
   native. A dynamic statement stays native only with the user's `confirmation` that no rendering is a refused
   shape. Confirm against `keys[]` that no native `UPDATE` sets a key column.
@@ -253,7 +253,7 @@ every non-DDL, non-dynamic statement the frontend's shape check accepts takes `p
 is listed, and each thing the route does not give — locks, constraints, text order, memory bounds — is an
 `unasked` Open Question naming the statements it touches. Without the flag auto mode never chooses
 `postgres_sql`, whatever the source. Every such item is an
-`unasked` Open Question carrying the options that would have been offered (@rules/open-questions.md §5).
+`unasked` Open Question carrying the options that would have been offered (@rules/reports/open-questions.md §5).
 Auto mode never retires a statement.
 
 Auto Mode still finalises the draft as Stage 5 does, without asking:
@@ -262,12 +262,12 @@ Auto Mode still finalises the draft as Stage 5 does, without asking:
 2. Remove the draft-only `status` and `open` fields and write `sql-migration-manifest.json`.
 3. Turn every `open` item, every converter-default key split (`source: source_ddl` or `investigation`) and every
    plan whose row limit rests on no live row estimate into an `unasked` entry of `work/context.md`
-   § Open Questions, allocated `max + 1` (create the store as @rules/open-questions.md §6 describes when the
+   § Open Questions, allocated `max + 1` (create the store as @rules/reports/open-questions.md §6 describes when the
    file does not exist).
 
 ## Output
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 | File | Content |
@@ -296,7 +296,7 @@ input_files:
 
 ## ELI5
 
-[The picture, what it means, what is asked — @rules/eli5-summary.md]
+[The picture, what it means, what is asked — @rules/reports/eli5-summary.md]
 
 ## Summary
 [statements by route and by converter status; target edition, storage, namespace; what is unproven]

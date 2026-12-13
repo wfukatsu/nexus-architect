@@ -7,7 +7,7 @@ Reads reports/03_design/sql-migration/{sql-migration-manifest.json, sql-inventor
 conversion.json} and work/version-decisions.json. Before writing anything it checks the gate:
 
   * the manifest passes tools/lib/sql_migration_manifest.py
-  * every dependency version the module pins was resolved (@rules/dependency-versions.md)
+  * every dependency version the module pins was resolved (@rules/delivery/dependency-versions.md)
   * the output directory is absent, empty, or an earlier output of this generator
   * every statement's source still yields the inventoried text
   * the converter, run again on that text, gives the verdict the manifest recorded
@@ -61,7 +61,7 @@ VERSIONS_PATH = Path("work/version-decisions.json")
 MARKER = ".sql-migration-generated"
 REQUIRED_VERSIONS = ("com.scalar-labs:scalardb", "com.h2database:h2", "com.google.code.gson:gson", "org.junit:junit-bom")
 NATIVE_JDBC_ARTIFACT = "com.scalar-labs:scalardb-native-jdbc"
-# The vendor driver the native driver wraps, per engine (rules/scalardb-native-jdbc-patterns.md), and the URL
+# The vendor driver the native driver wraps, per engine (rules/scalardb/scalardb-native-jdbc-patterns.md), and the URL
 # shape: the vendor URL with `scalardb-native:` inserted after `jdbc:`.
 NATIVE_JDBC_ENGINES = {
     "postgresql": ("org.postgresql:postgresql", "jdbc:scalardb-native:postgresql://<host>:5432/<database>"),
@@ -79,7 +79,7 @@ NATIVE_JDBC_ISOLATION = {
                      "SERIALIZABLE on PostgreSQL; REPEATABLE_READ on MySQL / MariaDB / SQL Server"),
 }
 # Route postgres_sql: the application reaches ScalarDB through the PostgreSQL wire protocol with the ordinary
-# PostgreSQL JDBC driver (rules/scalardb-postgres-frontend-patterns.md).
+# PostgreSQL JDBC driver (rules/scalardb/scalardb-postgres-frontend-patterns.md).
 POSTGRES_DRIVER = "org.postgresql:postgresql"
 POSTGRES_SOURCE_DIALECTS = ("postgres", "postgresql")
 # What the frontend accepts and then does differently from PostgreSQL — nothing here is an error, so nothing
@@ -307,7 +307,7 @@ def _native_jdbc_checklist(native, entries):
 These statements are **not converted**: the application keeps running them as {engine} SQL through
 `{NATIVE_JDBC_ARTIFACT}` on database `{native['database']}`, which ScalarDB applications also write. Nothing
 in this module executes them; `native-jdbc.properties` is the connection template. Rules:
-`rules/scalardb-native-jdbc-patterns.md`.
+`rules/scalardb/scalardb-native-jdbc-patterns.md`.
 
 | SQM | Origin | Category | Language |
 |---|---|---|---|
@@ -411,7 +411,7 @@ SQL, with the ordinary PostgreSQL driver, to the ScalarDB PostgreSQL frontend {f
 statement, pushes keys, conditions, ordering and limits down to ScalarDB and runs joins, aggregates, window
 functions, subqueries, CTEs and set operations itself. Each statement outside `BEGIN` is one ScalarDB
 transaction; `BEGIN ... COMMIT` is one. Namespace (the database clients connect to): `{postgres['database']}`.
-Rules: `rules/scalardb-postgres-frontend-patterns.md`; connection and frontend settings:
+Rules: `rules/scalardb/scalardb-postgres-frontend-patterns.md`; connection and frontend settings:
 `src/main/resources/postgres-frontend.properties`.
 
 It is an access path, **not PostgreSQL**. What it cannot do raises an error; what it accepts but cannot fully
@@ -613,7 +613,7 @@ def _app_side_files(package, entry, stmt):
             params.append("Clock clock")
             assigns.append("    this.clock = clock;")
         body = header + [" * <p>Read, compute and write in one ScalarDB transaction. On UnknownTransactionStatusException the",
-                         " * outcome is unknown: do not roll back or retry blindly (rules/scalardb-exception-handling.md).", " */"]
+                         " * outcome is unknown: do not roll back or retry blindly (rules/scalardb/scalardb-exception-handling.md).", " */"]
         imports = ["import com.scalar.db.api.DistributedTransaction;", "import com.scalar.db.api.DistributedTransactionManager;",
                    "import com.scalar.db.exception.transaction.UnknownTransactionStatusException;"]
         imports += (["import java.time.Clock;"] if clock else []) + ["import java.util.Map;"] + \
@@ -633,7 +633,7 @@ def _app_side_files(package, entry, stmt):
 
 def _module_fingerprint(files):
     """sha256 over the generated files and the runtime copied into the module. A verification records it, so a
-    proof stays current only while the generator keeps producing this same module (rules/sql-migration.md §7)."""
+    proof stays current only while the generator keeps producing this same module (rules/migration/sql-migration.md §7)."""
     digest = hashlib.sha256()
     for rel in sorted(files, key=lambda p: p.as_posix()):
         digest.update(rel.as_posix().encode("utf-8") + b"\0" + files[rel].encode("utf-8") + b"\0")

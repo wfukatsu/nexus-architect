@@ -70,7 +70,7 @@ message (`/architect:pipeline` § Run End State); a `FAIL` is never a silent com
 ## Step 3b: Propose Learned Rules
 
 For each finding that recurs — raised by two or more perspectives, matching a rule already on
-file, or P0/P1 — propose a learned rule (@rules/learned-rules.md §2), one command per finding,
+file, or P0/P1 — propose a learned rule (@rules/knowledge/learned-rules.md §2), one command per finding,
 phrased as the guardrail and not as the finding:
 
 ```bash
@@ -81,7 +81,7 @@ The tool deduplicates on the sentence and records an occurrence when the rule is
 Skip this step, and say so in the output, when `options.learnings` is `false` — the only switch;
 this skill takes no `--auto`. List the ids it proposed in the output: an interactive orchestrator
 puts them to the user to accept or reject; the automated one leaves them `proposed` for the next
-`/architect:start` to decide (@rules/learned-rules.md §3).
+`/architect:start` to decide (@rules/knowledge/learned-rules.md §3).
 
 ## Step 4: Report Generation
 
@@ -150,7 +150,7 @@ in the reply with its output, rather than reporting the mapping as verified by h
 
 ### Markdown Output (`reports/review/review-synthesis.md`)
 
-Headings: ELI5 (the plain-language section of `rules/eli5-summary.md` at the plugin root, as
+Headings: ELI5 (the plain-language section of `rules/reports/eli5-summary.md` at the plugin root, as
 `options.eli5` directs; default `technical`) -> Verdict -> Score Summary -> Not Designed in This Run
 (each missing design with the command that writes it; omitted when there is none) -> P0 Blockers -> P1 Must Fix
 -> P2 Should Fix -> P3 Consider

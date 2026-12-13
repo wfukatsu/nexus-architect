@@ -300,7 +300,7 @@ with tempfile.TemporaryDirectory() as tmp:
               "tool_input": {"file_path": "reports/deep/bad.md"},
               "cwd": os.path.join(tmp, "other")}).returncode == 0)
 
-    # The ELI5 section (rules/eli5-summary.md): required on a technical skill's report under the
+    # The ELI5 section (rules/reports/eli5-summary.md): required on a technical skill's report under the
     # default mode, switched by options.eli5, never on an ADR (`decided_at`, or anything under
     # adr/ — the index carries the standard frontmatter) or an `eli5: false`.
     e5 = os.path.join(tmp, "eli5")
@@ -334,7 +334,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("default mode: a technical report without `## ELI5` is rejected (hook)",
           hook(missing, "toolu_E1") == 2)
     check("... and on the command line, naming the rule",
-          r.returncode == 1 and "rules/eli5-summary.md" in r.stderr, r.stderr)
+          r.returncode == 1 and "rules/reports/eli5-summary.md" in r.stderr, r.stderr)
     check("... with the section it passes", hook(report("b.md", "design-scalardb", True), "toolu_E2") == 0)
     check("a report of a non-technical skill needs no section",
           hook(report("c.md", "report", False), "toolu_E3") == 0)

@@ -17,7 +17,7 @@ input_files:
 
 # Problem Type Registry - ec-monolith
 
-The enumerable set of error kinds the ec-monolith APIs can return (RFC 9457 Problem Details, rules/api-error-standard.md).
+The enumerable set of error kinds the ec-monolith APIs can return (RFC 9457 Problem Details, rules/api/api-error-standard.md).
 
 ## Registry header
 

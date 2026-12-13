@@ -7,7 +7,7 @@ too — `terraform/environments/<cloud>/<env>/{infra,kubernetes}` and
 [foundation/terraform.md]; [architecture/platform-architecture.md] shows the same tree as
 `terraform/environments/*/infra` without it).
 
-Read with @rules/okf-k8s-tf-bundle.md and @rules/infra/environments.md (the environment axis,
+Read with @rules/knowledge/okf-k8s-tf-bundle.md and @rules/infra/environments.md (the environment axis,
 which multiplies with this one).
 
 ## 0. Four things to fix before starting

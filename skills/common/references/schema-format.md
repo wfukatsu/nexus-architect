@@ -2,7 +2,7 @@
 
 The format facts: Schema Loader JSON fields, data types with their Java mapping, SQL DDL grammar
 and the Schema Loader commands. How to choose the keys, indexes and tables that go into the file is
-`rules/scalardb-schema-design.md`.
+`rules/scalardb/scalardb-schema-design.md`.
 
 ## JSON Format (Schema Loader)
 

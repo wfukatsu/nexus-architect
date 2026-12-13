@@ -16,7 +16,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 A complete, source-cited model of the existing UI, and four views of it:
 
 1. **UI inventory** — `ui-inventory.json`: every screen (`UIS-`), component (`UIC-`), feature
-   (`UIF-`) and task, in the shape of @rules/ui-analysis.md §3. The canonical model; the views are
+   (`UIF-`) and task, in the shape of @rules/design/ui-analysis.md §3. The canonical model; the views are
    projections of it.
 2. **Design tokens** — `ui-design-tokens.json`: the colors, type, spacing, radius, borders and
    shadows the UI uses, as W3C DTCG with provenance and clusters, ready for
@@ -34,7 +34,7 @@ A complete, source-cited model of the existing UI, and four views of it:
 ## Decision Criteria
 
 - **Read the route map before the templates.** Routes decide which templates are screens
-  (@rules/ui-analysis.md §1–2). A template reachable by URL is a screen even when nothing links to
+  (@rules/design/ui-analysis.md §1–2). A template reachable by URL is a screen even when nothing links to
   it — that is how an orphan becomes visible; a template that is neither a screen, a component nor
   included anywhere goes to `coverage.unresolved`.
 - **Every screen, no sampling.** Three hundred screens yield three hundred entries, extracted in
@@ -49,7 +49,7 @@ A complete, source-cited model of the existing UI, and four views of it:
   Command, action result → state or event (@rules/product/ui-to-domain.md) — so the as-is inventory
   and any to-be mock can be compared field by field.
 - **Keep the fragmentation.** Near-identical values are separate raw tokens grouped by `cluster`;
-  merging them here would erase the finding (@rules/ui-analysis.md §5).
+  merging them here would erase the finding (@rules/design/ui-analysis.md §5).
 
 ## Prerequisites
 
@@ -74,7 +74,7 @@ base name) — the directory `/architect:investigate` writes to.
 |---------------|----------|-------------|
 | `target_path` | Optional | The codebase to analyze; defaults to `target_path` in `work/pipeline-progress.json` |
 | `--ui-root=<path>` | Optional | A UI source root, relative to `target_path` or absolute. Repeatable. Use when the UI lives outside the detected roots (a separate frontend repository, a second web module) |
-| `--auto` | Optional | Ask nothing: every unresolved route, target, guard or behaviour question becomes an `unasked` Open Question (@rules/open-questions.md §5). `/architect:pipeline` invokes it this way |
+| `--auto` | Optional | Ask nothing: every unresolved route, target, guard or behaviour question becomes an `unasked` Open Question (@rules/reports/open-questions.md §5). `/architect:pipeline` invokes it this way |
 
 ## Available Resources
 
@@ -102,17 +102,17 @@ and `started_at`, per @skills/common/progress-registry.md — before reading any
 1. Resolve `target_path`, `{project}` and the UI roots (`--ui-root`, else detected in Step 2).
 2. Read the investigate reports if they exist — the Presentation Layer section of the technology
    stack names the UI framework and roots.
-3. Load the previous inventory, if any, for id stability (@rules/ui-analysis.md §7), and read
+3. Load the previous inventory, if any, for id stability (@rules/design/ui-analysis.md §7), and read
    `work/traceability.json` for the highest existing `UIS-` / `UIC-` / `UIF-` numbers.
 4. Load the Open Questions store and pick up any `deferred` / `unasked` entry about the UI
-   (@rules/open-questions.md §7).
+   (@rules/reports/open-questions.md §7).
 
 **No UI layer** — no templates, no SPA, no server-rendered views (a pure API or batch system): write
 nothing, stamp the phase `skipped` with `summary: "no UI layer found"`, and stop.
 
 ### Step 2: Detect the technology
 
-Apply the detection table of @rules/ui-analysis.md §2: build files and dependencies first, then
+Apply the detection table of @rules/design/ui-analysis.md §2: build files and dependencies first, then
 file extensions. Record each technology with the file that proves it. Identify **vendored**
 third-party assets (`js/lib/`, `webjars/`, `node_modules/`, a UI framework's `*.min.css`) and build
 output (`build/`, `target/`, `out/`, compiled `*_jsp.java`) so the later steps exclude them. Write `work/ui-analysis/technologies.json`.
@@ -123,7 +123,7 @@ Read every route source the technology has (`web.xml`, `@WebServlet`, `struts-co
 `@RequestMapping`, router configuration) and follow each route through its handler: to the template
 it renders, and to where its success path redirects or forwards.
 
-- A route that renders a template is a **screen** (@rules/ui-analysis.md §1) — including a landing
+- A route that renders a template is a **screen** (@rules/design/ui-analysis.md §1) — including a landing
   page with nothing to do on it. A template reachable by URL without a route (a JSP outside
   `WEB-INF`) is a screen too.
 - A route that only redirects (`/logout` → `/login`) is a **non-screen route**: recorded so actions
@@ -151,7 +151,7 @@ Agent(
   description: "UI extraction batch <N>",
   prompt: """
 You are extracting screens of an existing web UI into JSON. Read the code; do not guess.
-The authoritative shape and definitions are in <PLUGIN_ROOT>/rules/ui-analysis.md §3 — read §1 and
+The authoritative shape and definitions are in <PLUGIN_ROOT>/rules/design/ui-analysis.md §3 — read §1 and
 §3 before you start.
 Target root: <TARGET_PATH>. Every `source` you write is `path`, `path:line` or `path:start-end`
 relative to it, and must point at the construct you describe.
@@ -249,7 +249,7 @@ field, with file:line.
 )
 ```
 
-When every batch has returned, convert the batch shape to the inventory shape (@rules/ui-analysis.md §3):
+When every batch has returned, convert the batch shape to the inventory shape (@rules/design/ui-analysis.md §3):
 
 | Batch field | Inventory field |
 |-------------|-----------------|
@@ -272,7 +272,7 @@ Then, before Step 5:
 
 ### Step 5: Components
 
-Collect every component source of @rules/ui-analysis.md §2 (includes, fragments, tag files,
+Collect every component source of @rules/design/ui-analysis.md §2 (includes, fragments, tag files,
 framework components, CSS classes whose own or descendant rules set color, border, background or
 typography) plus the batches' `components_used` and `hand_built` entries. A CSS class's usage is
 found by scanning the `class="…"` tokens of each screen's template and includes; keep it when it
@@ -289,7 +289,7 @@ action into every screen that lists the component and lacks it.
 ### Step 6: Design tokens
 
 Scan the style sources (stylesheets, `<style>` blocks, inline `style=` attributes, theme or Tailwind
-configuration), excluding vendored files, and apply @rules/ui-analysis.md §5:
+configuration), excluding vendored files, and apply @rules/design/ui-analysis.md §5:
 
 - **Normalize** colors to 6-digit lowercase hex (`#06c`, `rgb()`, named colors), sizes to px, `bold`
   to 700 and `normal` to 400. Skip zero, `inherit`, `transparent` and layout sizes.
@@ -352,7 +352,7 @@ Then run:
 python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/ui_inventory.py" <project_dir>
 ```
 
-It checks the ten rules of @rules/ui-analysis.md §4, including that every `source` exists and every
+It checks the ten rules of @rules/design/ui-analysis.md §4, including that every `source` exists and every
 line is inside its file. Treat a violation as a defect in the inventory, not in the checker: fix the
 model and re-run until it exits 0.
 
@@ -379,7 +379,7 @@ rerun regenerates the views.
 
 Append one node per screen, component and feature to `work/traceability.json` (create it as
 `{ "schema_version": 1, "nodes": [] }` if absent; never start a second graph), all citing the
-inventory (@rules/ui-analysis.md §7):
+inventory (@rules/design/ui-analysis.md §7):
 
 ```json
 { "id": "UIS-006", "type": "ui-screen", "title": "注文入力", "skill": "analyze-ui",
@@ -395,7 +395,7 @@ On a rerun, update nodes in place by id; a screen that no longer exists keeps it
 
 ### Step 11: Open Questions
 
-Two kinds of question come out of this skill, both per @rules/open-questions.md:
+Two kinds of question come out of this skill, both per @rules/reports/open-questions.md:
 
 - **What the code cannot settle about the model** — a route or target whose path is assembled at
   runtime, a role resolved from the database, a template nothing reaches. These are also rows of
@@ -419,7 +419,7 @@ Stamp `analyze-ui` `completed` with `completed_at`, `outputs` (the six files) an
 
 ## Output
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 | File | Content |

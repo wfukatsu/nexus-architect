@@ -18,10 +18,10 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 - Alerting design (thresholds, escalation, dashboards)
 - ScalarDB-specific metrics (transaction success rate, OCC conflict rate). On ScalarDB Cluster
   3.19+, prefer its native **OpenTelemetry support** over a bespoke exporter; verify availability
-  against the project's pinned release and edition per @rules/okf-knowledge-bundle.md. When
+  against the project's pinned release and edition per @rules/knowledge/okf-knowledge-bundle.md. When
   ScalarDB Saga is in the architecture, add saga-level signals — sagas by status, `ESCALATED` count
   (an operator queue, not a transient error), compensation failure rate — per
-  @rules/scalardb-saga-patterns.md
+  @rules/scalardb/scalardb-saga-patterns.md
 
 ## Progress Registry
 
@@ -35,7 +35,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

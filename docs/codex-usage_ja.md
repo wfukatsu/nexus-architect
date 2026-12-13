@@ -58,7 +58,7 @@ Codex では Claude Code の tool 参照を次のように読み替えます。
 | `AskUserQuestion` | 番号付き選択肢をチャットで提示し、回答を待つ |
 | `Agent`（旧称 `Task`）、`Subagent` | ユーザーが明示的に sub-agent 利用を依頼しない限り、Codex のメインスレッドで実行する |
 | `Skill` | 参照された `SKILL.md` を開いて従う |
-| `/ship`, `/steward`（Claude Ship） | 利用不可: Claude Code のコマンドです。Codex ではデリバリースキルは引き継ぎ案内を表示しません。Claude Ship のホスト側（Code Review・PR Steward・Claude Approvals）は GitHub の pull request そのものに作用するため、文書化された条件はすべて GitHub 側にあるので、リポジトリで有効化されていれば Codex が個人のアカウントで開いた PR も対象になる見込みで（ドキュメントからの読み取りで、実測はしていません）、`tools/lib/claude_ship.py <project> pr <number>` で同じように状態を読めます。PR Steward は bot / App の ID で作成された pull request をスキップするので、個人の GitHub アカウントで push してください。`/architect:setup-ship` はそのまま動きます（`rules/claude-ship.md` § 2） |
+| `/ship`, `/steward`（Claude Ship） | 利用不可: Claude Code のコマンドです。Codex ではデリバリースキルは引き継ぎ案内を表示しません。Claude Ship のホスト側（Code Review・PR Steward・Claude Approvals）は GitHub の pull request そのものに作用するため、文書化された条件はすべて GitHub 側にあるので、リポジトリで有効化されていれば Codex が個人のアカウントで開いた PR も対象になる見込みで（ドキュメントからの読み取りで、実測はしていません）、`tools/lib/claude_ship.py <project> pr <number>` で同じように状態を読めます。PR Steward は bot / App の ID で作成された pull request をスキップするので、個人の GitHub アカウントで push してください。`/architect:setup-ship` はそのまま動きます（`rules/delivery/claude-ship.md` § 2） |
 
 ## 実行時パス
 

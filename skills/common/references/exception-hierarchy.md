@@ -1,6 +1,6 @@
 # ScalarDB Exception Hierarchy
 
-The facts behind `rules/scalardb-exception-handling.md`: the exception tree, what each exception
+The facts behind `rules/scalardb/scalardb-exception-handling.md`: the exception tree, what each exception
 means, the JDBC error-code mapping, and complete catch-block patterns for the CRUD, 2PC, JDBC and
 SQL APIs. The rule says what the code must do; this file is what to copy when writing it.
 

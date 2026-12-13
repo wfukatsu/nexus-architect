@@ -20,7 +20,7 @@ Each in-scope item has an effort size the team stands behind, the product has a 
 person-months whose band is honest about how little is known at this stage (×0.25 to ×4), and the
 RICE table's Effort column is that number rather than a feeling.
 
-Read @rules/effort-estimation.md §1–§2 (`concept`) first. This skill is on demand: it is not a
+Read @rules/delivery/effort-estimation.md §1–§2 (`concept`) first. This skill is on demand: it is not a
 phase of the product pipeline and gates nothing.
 
 ## Decision Criteria
@@ -29,7 +29,7 @@ phase of the product pipeline and gates nothing.
   T-shirt classes and, where the user can give them, optimistic / likely / pessimistic hours. A
   comparable past project or feature the user names is recorded as the reference class.
 - **Under `--auto` nothing is invented**: an item nobody sized is listed as an Open Question
-  (@rules/open-questions.md) and left out of the total, which the report says is therefore a floor.
+  (@rules/reports/open-questions.md) and left out of the total, which the report says is therefore a floor.
 - **Must-haves first.** Size every Must-have; Should- and Could-haves as far as the user wants.
 - **The band is the message.** State it beside every total; a concept-stage figure quoted without
   it is the failure this skill exists to prevent.
@@ -58,7 +58,7 @@ phase of the product pipeline and gates nothing.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

@@ -34,7 +34,7 @@ value hypotheses in `design-revenue`.
 
 | Argument/Flag | Required | Description |
 |---------------|----------|-------------|
-| `--auto` | Optional | Skip elicitation; generate from the vision only. Unknowns → `TBD`, recorded `unasked` with the options that would have been offered (@rules/open-questions.md §5) |
+| `--auto` | Optional | Skip elicitation; generate from the vision only. Unknowns → `TBD`, recorded `unasked` with the options that would have been offered (@rules/reports/open-questions.md §5) |
 | `--lang` | Optional | Override output language |
 
 ## Decision Criteria
@@ -67,7 +67,7 @@ value hypotheses in `design-revenue`.
 6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `NSM-` nodes to `work/traceability.json` with Upstream `VIS-`
    references.
 7. **Record** — write the file; append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 ## Output
 

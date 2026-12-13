@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """The UX metrics of an existing UI, computed from its inventory — never estimated.
 
-`/architect:evaluate-ux` scores five axes (@rules/ux-evaluation.md §2). Every count, ratio and
+`/architect:evaluate-ux` scores five axes (@rules/design/ux-evaluation.md §2). Every count, ratio and
 contrast value it rests on is computed here, deterministically, from the inventory and the design
 token file `/architect:analyze-ui` wrote. The skill embeds this output verbatim in
 `ux-evaluation.json`, and `ux_evaluation.py` recomputes it and fails when the two differ — so a
 number in the evaluation is a measurement or it is a defect.
 
 The navigation definitions (entry, depth, orphan, unreachable, dead end) are
-@rules/ui-analysis.md §6; the caps are @rules/ux-evaluation.md §2.
+@rules/design/ui-analysis.md §6; the caps are @rules/design/ux-evaluation.md §2.
 
 Usage:
     python3 tools/lib/ui_metrics.py <project_dir> [--project=<name>]   (JSON on stdout; exit 1 when
@@ -211,7 +211,7 @@ def _features(inventory, sent):
 
 
 def _tasks(inventory, sent):
-    """@rules/ui-analysis.md §6 — a task's steps are the screens on its path; its inputs are what
+    """@rules/design/ui-analysis.md §6 — a task's steps are the screens on its path; its inputs are what
     its features' actions on that path make the user type."""
     features = {f.get("id"): f for f in _dicts(inventory.get("features"))}
     out = {}
@@ -228,7 +228,7 @@ def _tasks(inventory, sent):
 
 
 def axis_caps(metrics):
-    """@rules/ux-evaluation.md §2 — the highest score each axis's metrics allow: 5 minus one point
+    """@rules/design/ux-evaluation.md §2 — the highest score each axis's metrics allow: 5 minus one point
     per measured defect class, never below 3. A cap says the axis is not perfect; how far below 3
     it goes is the severity of its findings, which the evaluation validator bounds."""
     screens = metrics["per_screen"]

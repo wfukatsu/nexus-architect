@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The denominator of behavior discovery, and what discovery has not reached.
 
-`/architect:discover-behaviors` fills the behavior catalog (@rules/system-migration.md §9). A catalog
+`/architect:discover-behaviors` fills the behavior catalog (@rules/migration/system-migration.md §9). A catalog
 on its own says what was found; it cannot say what was missed. This module keeps the two things that
 can: the inventory — every way into the legacy system that was found, each covered by a behavior,
 uncovered, or out of scope — and the scope, which lists what was read and what could not be.

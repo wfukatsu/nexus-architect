@@ -1,7 +1,7 @@
 """Validation for the aggregate models `/architect:design-aggregate` emits.
 
 `reports/03_design/aggregates/aggregate-manifest.json` is the canonical model — the per-aggregate
-Markdown is its projection — so the well-formedness rules of @rules/aggregate-design.md §3 are
+Markdown is its projection — so the well-formedness rules of @rules/design/aggregate-design.md §3 are
 checked here rather than trusted to prose. Every rule below is one a hand-written aggregate gets
 wrong in a way no reader notices: two roots, an aggregate with no invariant (a table with a class
 name), an invariant no command can violate, a command with no actor or no consistency class, a
@@ -27,7 +27,7 @@ ID_RE = re.compile(r"^AGG-\d{3,}$")
 STM_RE = re.compile(r"^STM-\d{3,}$")
 MEMBER_KINDS = ("root", "entity", "value", "reference")
 # Every invariant is tried on both sides of its boundary: a case it lets through and a case
-# it rejects. One side alone has not located the boundary (@rules/aggregate-design.md §5).
+# it rejects. One side alone has not located the boundary (@rules/design/aggregate-design.md §5).
 EXAMPLE_KINDS = ("positive", "negative")
 NO_EVENT = "none"
 

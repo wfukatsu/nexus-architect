@@ -4,7 +4,7 @@ Infrastructure has four environments. **Every `/infra:*` output fixes which one 
 it is written.** An environment-agnostic answer is not a general answer; it is an answer that is
 wrong somewhere and does not say where.
 
-Read with @rules/okf-k8s-tf-bundle.md (the bundle and its citation rules) and
+Read with @rules/knowledge/okf-k8s-tf-bundle.md (the bundle and its citation rules) and
 @rules/infra/multi-cloud.md (the cloud axis, which multiplies with this one).
 
 ## 0. What the bundle covers, per environment

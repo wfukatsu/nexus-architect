@@ -24,7 +24,7 @@ Design a production-grade infrastructure configuration:
 
 Where the design names a version — Kubernetes, the Helm chart, ScalarDB Cluster, a managed database
 engine — look it up rather than recalling it, and choose a **stable, non-EOL** release per
-@rules/dependency-versions.md (`endoflife.date` for support windows, the chart/registry APIs for what
+@rules/delivery/dependency-versions.md (`endoflife.date` for support windows, the chart/registry APIs for what
 is published). State the version *and* its support horizon in the design, so
 `/architect:generate-infra-code` pins the same set and the reader knows when it expires.
 
@@ -46,7 +46,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|
@@ -61,7 +61,7 @@ directly, not through ScalarDB Cluster. An icon on the diagram without these is 
 
 A system configuration diagram that shows a Scalar product — ScalarDB Cluster, ScalarDB Saga,
 ScalarDB Analytics, ScalarDL Ledger / Auditor, Scalar Envoy, Scalar Manager — draws it with the
-product's icon, in the style of the cloud the diagram depicts: @rules/scalar-product-icons.md.
+product's icon, in the style of the cloud the diagram depicts: @rules/reports/scalar-product-icons.md.
 
 ## Related Skills
 

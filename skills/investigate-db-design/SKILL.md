@@ -47,7 +47,7 @@ observed catalogs and statistics use `/architect:investigate-db-live` instead.
 - **A snapshot, not a history.** Do not infer execution order from filenames, and never replay
   an ordered migration history or present an incomplete replay as the current state.
 
-Read @rules/database-investigation.md and @skills/common/database-investigation/contract.md.
+Read @rules/migration/database-investigation.md and @skills/common/database-investigation/contract.md.
 Load only the selected product's `adapters/<product>/reference.md` and `adapter.json` under that
 common directory. Outside Claude Code, `${CLAUDE_PLUGIN_ROOT}` is the repository root
 (`AGENTS.md` § Runtimes).
@@ -62,7 +62,7 @@ common directory. Outside Claude Code, `${CLAUDE_PLUGIN_ROOT}` is the repository
 | Database version | Recommended | When unknown, record it as unknown and avoid version-specific conclusions; a supported parser subset is not a claim of full dialect support |
 | Output language | Optional | Argument, then `options.output_language` in `work/pipeline-progress.json` |
 
-Use already supplied answers; ask only for missing decisions per @rules/open-questions.md, using
+Use already supplied answers; ask only for missing decisions per @rules/reports/open-questions.md, using
 existing OQ IDs in `work/context.md`, not a new store.
 
 ## Steps
@@ -105,7 +105,7 @@ existing OQ IDs in `work/context.md`, not a new store.
 
 ## Outputs and Completion
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 Under `reports/01_analysis/database-investigation/<target-id>/design/<run-id>/`:

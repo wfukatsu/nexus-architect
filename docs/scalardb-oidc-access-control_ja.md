@@ -5,7 +5,7 @@ ScalarDB のユーザー・ロール・権限（RBAC）と、属性ベースア�
 ここに書いた文・設定・コードは、すべて `samples/scalardb-oidc-access-control/` が ScalarDB Cluster 3.20.2 と
 Keycloak 26.2 に対して実行したものです。C4 のような番号は、その挙動を確かめた検証項目を指します。
 結果は `docs/scalardb-access-control-verification/` にあります。設計の規則は
-`rules/scalardb-access-control.md`、それを適用するスキルは `/architect:design-scalardb-access-control` です。
+`rules/scalardb/scalardb-access-control.md`、それを適用するスキルは `/architect:design-scalardb-access-control` です。
 
 English: [scalardb-oidc-access-control.md](scalardb-oidc-access-control.md).
 

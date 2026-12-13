@@ -20,7 +20,7 @@ Evaluate each module of the target system across the 4 MMI axes and determine mi
 ## Decision Criteria
 
 For detailed scoring criteria and algorithms, refer to:
-@rules/evaluation-frameworks.md
+@rules/design/evaluation-frameworks.md
 
 - 4 axes: Cohesion (30%), Coupling (30%), Independence (20%), Reusability (20%)
 - Each axis scored 1-5
@@ -38,7 +38,7 @@ For detailed scoring criteria and algorithms, refer to:
 
 ### Step 1: Identify Modules
 
-Glob for `reports/before/**/codebase-structure.md` to find the investigate-phase output, then read the found file. When the glob matches more than one project directory, use the one named by `project_name` in `work/pipeline-progress.json`; if that does not settle it, ask which (@rules/open-questions.md) — never merge two projects' modules. Also read `reports/01_analysis/domain-code-mapping.md`. Extract the list of modules to evaluate and record module names — these will be passed to sub-agents.
+Glob for `reports/before/**/codebase-structure.md` to find the investigate-phase output, then read the found file. When the glob matches more than one project directory, use the one named by `project_name` in `work/pipeline-progress.json`; if that does not settle it, ask which (@rules/reports/open-questions.md) — never merge two projects' modules. Also read `reports/01_analysis/domain-code-mapping.md`. Extract the list of modules to evaluate and record module names — these will be passed to sub-agents.
 
 ### Step 2: Collect Input File Paths
 
@@ -65,7 +65,7 @@ Modules to evaluate:
 [Insert the module names identified in Step 1, one per line]
 </MODULE_LIST>
 
-First read `${CLAUDE_PLUGIN_ROOT}/rules/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
+First read `${CLAUDE_PLUGIN_ROOT}/rules/design/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>
@@ -109,7 +109,7 @@ Modules to evaluate:
 [Insert the module names identified in Step 1, one per line]
 </MODULE_LIST>
 
-First read `${CLAUDE_PLUGIN_ROOT}/rules/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
+First read `${CLAUDE_PLUGIN_ROOT}/rules/design/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>
@@ -153,7 +153,7 @@ Modules to evaluate:
 [Insert the module names identified in Step 1, one per line]
 </MODULE_LIST>
 
-First read `${CLAUDE_PLUGIN_ROOT}/rules/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
+First read `${CLAUDE_PLUGIN_ROOT}/rules/design/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>
@@ -197,7 +197,7 @@ Modules to evaluate:
 [Insert the module names identified in Step 1, one per line]
 </MODULE_LIST>
 
-First read `${CLAUDE_PLUGIN_ROOT}/rules/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
+First read `${CLAUDE_PLUGIN_ROOT}/rules/design/evaluation-frameworks.md` (the MMI section): its criteria for this axis decide the score, and the one-line anchors below only name the levels.
 
 Read all analysis documents using the Read tool:
 <FILE_LIST>
@@ -241,8 +241,8 @@ Maturity classification:
 - 40-60  → Needs Improvement (Major refactoring required)
 - 0-40   → Immature (Fundamental redesign required)
 
-Output language and frontmatter: @rules/output-conventions.md. Both files are technical reports:
-each opens with a `## ELI5` section right after its title (@rules/eli5-summary.md); the
+Output language and frontmatter: @rules/reports/output-conventions.md. Both files are technical reports:
+each opens with a `## ELI5` section right after its title (@rules/reports/eli5-summary.md); the
 frontmatter hook rejects a file without one, and the per-module file is no exception.
 
 **`reports/02_evaluation/mmi-by-module.md`** — Per-module 4-axis score table:
@@ -262,7 +262,7 @@ input_files:
 
 ## ELI5
 
-[The picture, what it means, what is asked — @rules/eli5-summary.md]
+[The picture, what it means, what is asked — @rules/reports/eli5-summary.md]
 
 | Module | Cohesion | Coupling | Independence | Reusability | MMI | Maturity |
 |--------|----------|----------|--------------|-------------|-----|----------|
@@ -296,7 +296,7 @@ input_files:
 
 ## ELI5
 
-[The picture, what it means, what is asked — @rules/eli5-summary.md]
+[The picture, what it means, what is asked — @rules/reports/eli5-summary.md]
 
 ## Summary
 

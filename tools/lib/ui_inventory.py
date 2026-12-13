@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the UI inventory `/architect:analyze-ui` emits.
 
-The ten well-formedness rules of @rules/ui-analysis.md §4 are checked here rather than trusted
+The ten well-formedness rules of @rules/design/ui-analysis.md §4 are checked here rather than trusted
 to prose: an inventory that lists a transition to a screen nobody declared, a component whose
 `used_by` disagrees with the screens that use it, a submit button no feature owns, a task whose
 path skips a screen, or a source line past the end of its file reads perfectly well and is wrong —

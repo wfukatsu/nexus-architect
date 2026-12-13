@@ -58,7 +58,7 @@ The skill edits the bundle, so it runs only when explicitly invoked.
   language; the repository's English-only convention covers what the repository authors, not them
   (`knowledge/OKF-K8S-TF-PROVENANCE.md`, Language).
 
-Read @rules/okf-k8s-tf-bundle.md §1, §4 and §6 before editing.
+Read @rules/knowledge/okf-k8s-tf-bundle.md §1, §4 and §6 before editing.
 
 ## Prerequisites
 
@@ -148,7 +148,7 @@ Read @rules/okf-k8s-tf-bundle.md §1, §4 and §6 before editing.
 Changed files: the re-verified documents under `knowledge/okf-k8s-tf/`, its `log.md`, and
 `knowledge/okf-k8s-tf-upstream/state.json` / `REPORT.md`. Nothing else — in particular not
 `index.md`'s structure, and no document added or renamed (the topic map in
-@rules/okf-k8s-tf-bundle.md would no longer match; the suite checks it).
+@rules/knowledge/okf-k8s-tf-bundle.md would no longer match; the suite checks it).
 
 Report to the user, per document: *revised* (what, in one line, and why) or *re-verified,
 unchanged*; the 確認事項 entries added; anything you could not decide, as a question. Then what

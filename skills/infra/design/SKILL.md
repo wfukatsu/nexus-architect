@@ -42,7 +42,7 @@ A configuration a team can build from, in which:
 
 | File | Required/Recommended | Source |
 |------|---------------------|--------|
-| `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/okf-k8s-tf-bundle.md) |
+| `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/knowledge/okf-k8s-tf-bundle.md) |
 | reports/03_design/target-architecture.md | Recommended | /architect:design-microservices |
 | reports/08_infrastructure/infrastructure-architecture.md | Recommended | /architect:design-infrastructure — the logical design this makes concrete |
 | reports/08_infrastructure/{security,observability,disaster-recovery}-design.md | Recommended | The corresponding `/architect:design-*` skills — policy this design implements |
@@ -50,7 +50,7 @@ A configuration a team can build from, in which:
 
 When invoked from `/infra:start`, environment, cloud, target path, `$OKF` and the freshness list
 arrive already settled. **Do not re-ask them** — confirm only what is missing. When invoked directly, run
-@rules/okf-k8s-tf-bundle.md §1–2 first (resolve, freshness, environment, cloud).
+@rules/knowledge/okf-k8s-tf-bundle.md §1–2 first (resolve, freshness, environment, cloud).
 
 The freshness list names the bundle documents past `stale_after` or awaiting re-verification
 (from `tools/update-okf-bundle.sh status --bundle=k8s-tf` when invoked directly). A design claim
@@ -61,10 +61,10 @@ the document is revised.
 ## Step 0 — Settle the environment and the cloud before designing
 
 No design step starts until the environments and the clouds in scope are settled
-(@rules/okf-k8s-tf-bundle.md §2). In interactive use, ask for what is missing. Under `--auto` both
+(@rules/knowledge/okf-k8s-tf-bundle.md §2). In interactive use, ask for what is missing. Under `--auto` both
 must be given as arguments, or arrive settled from `/infra:start`: a missing one stops the skill
 before anything is written, and the question is recorded as an open question with status `unasked`
-(@rules/open-questions.md §5). Under `--auto` the skill never guesses an environment or a cloud —
+(@rules/reports/open-questions.md §5). Under `--auto` the skill never guesses an environment or a cloud —
 not from the repository's directory names, and not from the architect reports.
 
 | Item | Source | Interactive | Under `--auto` |
@@ -137,10 +137,10 @@ every layer what stays identical across environments and what may differ**
 
 A layer's diagram that shows a Scalar product (ScalarDB Cluster, ScalarDL Ledger / Auditor, Scalar
 Envoy, …) draws it with the product's icon in the style of the cloud the diagram depicts — one
-diagram per cloud rather than one mixing styles (@rules/scalar-product-icons.md).
+diagram per cloud rather than one mixing styles (@rules/reports/scalar-product-icons.md).
 
 Any version named here is **looked up, not recalled**, and must be stable and non-EOL
-(@rules/dependency-versions.md). State the version *and* its support horizon so
+(@rules/delivery/dependency-versions.md). State the version *and* its support horizon so
 `/infra:implement` pins the same set.
 
 ## Step 5 — Write the apply flow
@@ -204,7 +204,7 @@ work the "unify or not" calls are the ones argued about later — record those w
 
 Use `templates/infra/design-doc.md`. **The closing open-questions section is never empty**: walk
 every item of `architecture/design-build-checklist.md` and drop what is unmet into it. Follow
-@rules/open-questions.md — ask the user what the user owns, and record as `TBD` only what is
+@rules/reports/open-questions.md — ask the user what the user owns, and record as `TBD` only what is
 deferred, unanswerable in session, or never asked (`--auto`).
 
 ## Options
@@ -218,7 +218,7 @@ deferred, unanswerable in session, or never asked (`--auto`).
 ## Output
 
 Written in the project's `options.output_language`. Location per `/infra:start` § Output Location.
-The design document opens with the `## ELI5` section of @rules/eli5-summary.md (the template
+The design document opens with the `## ELI5` section of @rules/reports/eli5-summary.md (the template
 carries the placeholder) — also on a standalone run, which has no `work/pipeline-progress.json`
 and so no `options.eli5`: the default `technical` applies and the hook is not there to remind you.
 The environment matrix and the ADRs are exempt (`eli5: false` in their templates).

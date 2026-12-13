@@ -92,8 +92,8 @@ Analyze which services require ACID transactions and which can tolerate eventual
 
 Follow the decision tree below, per business process, to assess which Scalar product applies.
 Eventual consistency is **not** a "no Scalar product" answer — ScalarDB Saga is the product for that
-branch (@rules/scalardb-saga-patterns.md). Ground every capability claim in the version-pinned OKF
-knowledge bundle per @rules/okf-knowledge-bundle.md.
+branch (@rules/scalardb/scalardb-saga-patterns.md). Ground every capability claim in the version-pinned OKF
+knowledge bundle per @rules/knowledge/okf-knowledge-bundle.md.
 
 ```mermaid
 flowchart TD
@@ -127,7 +127,7 @@ flowchart TD
 consistent path is implemented as shared-cluster one-phase commit, the Global Transaction API with a
 Transaction Coordinator node (ScalarDB 3.19+), or application-driven 2PC is settled later, in
 `/architect:select-scalardb-edition` and `/architect:design-scalardb`
-(@rules/scalardb-cross-service-transactions.md). Do not assume 2PC here, and do not treat "2PC is complex" as an
+(@rules/scalardb/scalardb-cross-service-transactions.md). Do not assume 2PC here, and do not treat "2PC is complex" as an
 argument against ScalarDB at this step.
 
 ScalarDB and ScalarDB Saga are commonly both adopted in one system, for different processes — the
@@ -139,7 +139,7 @@ assessment is per business process, not per system.
 |---|-----------|--------|-------|
 | 1 | Does the process require immediate consistency, or is eventual consistency acceptable? | | |
 | 2 | If eventual: is a compensation definable and business-acceptable for every step? (ScalarDB Saga candidacy) | | |
-| 2a | If eventual: does every **external** participant document an idempotency mechanism, a compensating operation whose deadline covers the saga's horizon, and a way to query a timed-out call's outcome? Record the facts and the evidence URL per participant; `unknown` is an open question for the integration owner, and the design phase assigns a disposition to every gap (`rules/scalardb-saga-patterns.md` § External Participants) | | |
+| 2a | If eventual: does every **external** participant document an idempotency mechanism, a compensating operation whose deadline covers the saga's horizon, and a way to query a timed-out call's outcome? Record the facts and the evidence URL per participant; `unknown` is an open question for the integration owner, and the design phase assigns a disposition to every gap (`rules/scalardb/scalardb-saga-patterns.md` § External Participants) | | |
 | 3 | Are multiple types of DBs in use? | | |
 | 4 | Does it include NoSQL (Cassandra, DynamoDB, etc.)? | | |
 | 5 | Can XA transactions handle this? (Detailed assessment in Step 1.5) | | |
@@ -190,7 +190,7 @@ flowchart TD
 | Vendor lock-in | Standard specification (JTA/XA) | ScalarDB dependency | |
 
 Version-specific rows above assume ScalarDB 3.19. Confirm against the release the project pins
-(@rules/okf-knowledge-bundle.md) before carrying this table into a deliverable.
+(@rules/knowledge/okf-knowledge-bundle.md) before carrying this table into a deliverable.
 
 **Assessment Result:**
 

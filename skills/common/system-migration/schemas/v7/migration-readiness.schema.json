@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "nexus-architect/system-migration/v7/migration-readiness.schema.json",
   "title": "Migration readiness",
-  "description": "The versioned denominator of behavior coverage, the thresholds a named person approved, and each run of the readiness gate (@rules/system-migration.md \u00a714).",
+  "description": "The versioned denominator of behavior coverage, the thresholds a named person approved, and each run of the readiness gate (@rules/migration/system-migration.md \u00a714).",
   "type": "object",
   "additionalProperties": false,
   "required": [

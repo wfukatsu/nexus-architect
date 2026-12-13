@@ -46,7 +46,7 @@ The kanji in `OracleOrderingTest` is test data (the ordering of surrogate-pair c
 
 ## Dependency versions
 
-Resolved 2026-09-15 per @rules/dependency-versions.md and confirmed by the user. The vendored runtime's
+Resolved 2026-09-15 per @rules/delivery/dependency-versions.md and confirmed by the user. The vendored runtime's
 39 tests passed with both the upstream pins and this set.
 
 | Dependency | Chosen | Latest stable | Upstream pin | Source | Why |
@@ -71,6 +71,6 @@ Resolved 2026-09-15 per @rules/dependency-versions.md and confirmed by the user.
 1. `git clone https://github.com/wfukatsu/sql-migration` and `git diff 1d2e4db..<new> -- scalardb_migrate runtime-java/src tests skills/sql-transpile/references skills/sql-transpile/examples/dml`.
 2. Apply the code changes to `scripts/scalardb_migrate/` and `runtime-java/src/` keeping the edits in the table above.
 3. Translate any new Japanese prose; port new tests to the unittest suites.
-4. Re-resolve dependency versions per @rules/dependency-versions.md.
+4. Re-resolve dependency versions per @rules/delivery/dependency-versions.md.
 5. Run `bash tools/run-tests.sh sql-migration` (with `requirements.txt` installed) and `gradle test` in `runtime-java/`.
 6. Update the commit, the tables and the counts in this file.

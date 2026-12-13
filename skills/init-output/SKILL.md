@@ -27,7 +27,7 @@ before writing it and merge into what is there. Only `--reset` replaces anything
 after a backup.
 
 What is at stake: `work/context.md` is **the** Open Questions store for the whole project — both
-pipelines' questions, in one file (@rules/open-questions.md §6) — which
+pipelines' questions, in one file (@rules/reports/open-questions.md §6) — which
 `/architect:define-requirements` reads in its Step 2 to re-ask the `deferred` / `unasked` entries
 it needs and answer them in place; `work/pipeline-progress.json` is shared
 by both pipelines and already holds the product phases and the `output_language` the user
@@ -58,10 +58,10 @@ chose during the product run.
    - `options` — keep every value already set, in particular `output_language`, which the
      product run may have asked the user for. Fill in only what is missing: `output_language`
      defaults to `"en"`, `confirm_versions` to `true` (whether codegen skills confirm resolved
-     dependency versions with the user — see @rules/dependency-versions.md), `eli5` to
+     dependency versions with the user — see @rules/delivery/dependency-versions.md), `eli5` to
      `"technical"` (which reports open with the plain-language section of
-     @rules/eli5-summary.md), `claude_ship` to `true` (whether the delivery skills use Claude Ship
-     on the project's GitHub pull requests — @rules/claude-ship.md; `/architect:setup-ship --off`
+     @rules/reports/eli5-summary.md), `claude_ship` to `true` (whether the delivery skills use Claude Ship
+     on the project's GitHub pull requests — @rules/delivery/claude-ship.md; `/architect:setup-ship --off`
      turns it off). `scalardb_enabled` is deliberately not filled here: it is decided after the
      requirements step and written by the orchestrator (`/architect:pipeline` § ScalarDB Option), or by
      `/architect:define-requirements` when the skills are run one by one; until then the dashboard
@@ -80,7 +80,7 @@ chose during the product run.
      that would claim the neighbour's work as this pipeline's.
 
 3. Create `work/context.md` **only if it is absent**, seeded with an empty `## Open Questions`
-   section whose table has the @rules/open-questions.md §6 header, verbatim:
+   section whose table has the @rules/reports/open-questions.md §6 header, verbatim:
 
    ```markdown
    ## Open Questions

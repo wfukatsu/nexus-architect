@@ -137,10 +137,10 @@ def main():
     print("GraphQL design safety contract")
     design_skill = read("skills/design-graphql/SKILL.md")
     generator_skill = read("skills/generate-graphql-code/SKILL.md")
-    selection_rule = read("rules/api-style-selection.md")
-    contract_rule = read("rules/graphql-contract-fidelity.md")
-    security_rule = read("rules/graphql-security-checks.md")
-    error_rule = read("rules/api-error-standard.md")
+    selection_rule = read("rules/api/api-style-selection.md")
+    contract_rule = read("rules/api/graphql-contract-fidelity.md")
+    security_rule = read("rules/api/graphql-security-checks.md")
+    error_rule = read("rules/api/api-error-standard.md")
     design_api_skill = read("skills/design-api/SKILL.md")
     security_review = read("skills/review-api-security/SKILL.md")
 
@@ -217,7 +217,7 @@ def main():
         surface_id="admin-api", graphql_provider="scalardb-native")]}
     native_errors = validate_document(native)
     check("scalardb-native provider is rejected with the rule and the re-run instruction",
-          any(native_rejection in error and "rules/api-style-selection.md" in error
+          any(native_rejection in error and "rules/api/api-style-selection.md" in error
               and "/architect:design-api" in error for error in native_errors),
           native_errors)
     check("the rejection is the only error for an otherwise valid native surface",

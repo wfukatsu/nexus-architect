@@ -58,7 +58,7 @@ def main():
     capture = read("skills/capture-followup/SKILL.md")
     export = read("skills/export-backlog/SKILL.md")
     claims = read("skills/common/backlog-claims.md")
-    gate = read("rules/ai-code-quality-gate.md")
+    gate = read("rules/delivery/ai-code-quality-gate.md")
     refs = read("docs/skill-reference.md") + read("docs/skill-reference_ja.md")
 
     print("#207 — gates")

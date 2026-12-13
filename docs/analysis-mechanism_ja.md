@@ -54,7 +54,7 @@ graph LR
 - **Ask before TBD**: 資料で埋まらない項目は AskUserQuestion で質問する（候補 2〜4 個 +
   自動付与の「Other」による自由入力）。`TBD` として Open Questions に記録されるのは、
   保留・その場では回答不能・`--auto` で未質問のいずれかに該当するものだけ
-  （@rules/open-questions.md）。
+  （@rules/reports/open-questions.md）。
 
 ## 3. コード解析の道具立て — AST 優先のツール階層
 
@@ -181,7 +181,7 @@ grep と違い参照はスコープ解決されるため、同名の別シンボ
 
 - 出力は「Return ONLY this JSON」で構造化を強制され、`score` に加えて `rationale`
   （根拠1–2文、DDD では `findings` も）が必須。**根拠のない点数は返せない**。
-- スコアの合成は LLM に任せず、オーケストレーターが `rules/evaluation-frameworks.md` の
+- スコアの合成は LLM に任せず、オーケストレーターが `rules/design/evaluation-frameworks.md` の
   定義式で算術的に行う（LLM が判断するのは個別基準の1–5点まで）。
 - 軸・層ごとに独立サブエージェントへ分けるのは、他の軸の印象に採点が引きずられる
   **ハロー効果を避ける**ため。「In a **single message**, issue all four Agent() calls
@@ -349,7 +349,7 @@ analyze スキルが用語辞書を導く流れ。**1つの文書から抜き出
 実際に検証する（`hooks/claim.sh`）。検証内容は
 「先頭が `---` で始まる / 閉じ `---` がある / YAML としてパースできる /
 必須キー `title` `schema_version` `skill` を持つ / `options.eli5`（既定 `technical`）と
-`tools/lib/report_audience.py` のスキル一覧が求める文書では `## ELI5` の節で始まる（`rules/eli5-summary.md`）」
+`tools/lib/report_audience.py` のスキル一覧が求める文書では `## ELI5` の節で始まる（`rules/reports/eli5-summary.md`）」
 「Mermaid ブロックがパースできる」。
 
 失敗時、フックは **stderr にエラーを書いて exit 2** する。Claude Code は exit 2 の
@@ -439,7 +439,7 @@ review-synthesizer は全視点の JSON を突合して統合する:
 |--------|------|
 | **フック検証** | `hooks/hooks.json` の PostToolUse フックが、パイプラインのプロジェクトの `reports/` への全書き込みを検証 — YAML フロントマター必須、Mermaid 構文はパース検証。失敗は exit 2 でエージェントに差し戻され自己修正される |
 | **トレーサビリティ** | 全出力ファイルのフロントマターに `skill` / `phase` / `input_files` を記録 — どの解析がどの入力から生まれたか追跡可能 |
-| **式による採点** | スコアは `rules/evaluation-frameworks.md` の定義式でのみ算出。「印象で総合点をつける」ことを構造的に禁止 |
+| **式による採点** | スコアは `rules/design/evaluation-frameworks.md` の定義式でのみ算出。「印象で総合点をつける」ことを構造的に禁止 |
 | **モデル階層** | 判断の重さでモデルを使い分け — opus（analyze、redesign、各設計フェーズ、リスクレビュー、API セキュリティレビュー）、sonnet（investigate、各評価、その他のレビュー）、haiku（レポート生成）。パイプラインは、各フェーズをマニフェストのモデルを指定したサブエージェントとして実行する（8.3 節） |
 | **バージョン固定知識** | ScalarDB 関連の判断は OKF ナレッジバンドル（バージョンピン留めされた公式ドキュメント）に根拠づけ、モデル記憶からの回答を禁止 |
 | **多視点レビュー** | 設計成果物は6つの独立レビュー（整合性 / ScalarDB or データ整合性 / API セキュリティ / 運用 / リスク / ビジネス）を並列実行し、review-synthesizer が統合・品質ゲート判定 |
@@ -536,6 +536,6 @@ nexus-architect の解析は、次の4点の組み合わせで成立していま
 | `skills/analyze/SKILL.md` | ドメイン知識の構造化 |
 | `skills/evaluate-mmi/SKILL.md` / `skills/evaluate-ddd/SKILL.md` | 並列サブエージェント評価 |
 | `skills/define-requirements/SKILL.md` | 設計ドキュメントの取り込みとギャップ分析 |
-| `rules/evaluation-frameworks.md` | MMI / DDD の採点式 |
+| `rules/design/evaluation-frameworks.md` | MMI / DDD の採点式 |
 | `skills/common/sub-agent-patterns.md` | サブエージェント8パターン |
 | `hooks/hooks.json` | 出力検証フック |

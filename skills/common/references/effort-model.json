@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "note": "Coefficients for the effort estimators (rules/effort-estimation.md). Every number here is an UNCALIBRATED PLACEHOLDER, not a benchmark: it gives a first estimate a shape and is replaced by the team's own figures once work/estimation/calibration.json exists. Edit a value here only from measured data.",
+  "note": "Coefficients for the effort estimators (rules/delivery/effort-estimation.md). Every number here is an UNCALIBRATED PLACEHOLDER, not a benchmark: it gives a first estimate a shape and is replaced by the team's own figures once work/estimation/calibration.json exists. Edit a value here only from measured data.",
   "hours_per_day": 8,
   "days_per_month": 20,
   "stage_band": {

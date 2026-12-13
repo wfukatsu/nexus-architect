@@ -70,7 +70,7 @@ Produce one deliverable:
 6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `POS-`/`HOOK-` nodes to `work/traceability.json` with Upstream
    `JNY-`/`NSM-`/market references.
 7. **Record** — write the file; append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 ## Output
 

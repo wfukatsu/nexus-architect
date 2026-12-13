@@ -49,7 +49,7 @@ skill turns both into reusable, story-backed React components organized by **Ato
 |---------------|----------|-------------|
 | `--design-system=<name>` | Optional | Override the active design system. Default: `options.design_system` from the progress file. |
 | `--out=<path>` | Optional | Output root. Default `generated/frontend/`. |
-| `--confirm-versions` / `--no-confirm-versions` | Optional | Confirm the resolved dependency versions with the user, or adopt them silently. Default: ask interactively, adopt under `--auto`; project default via `options.confirm_versions`. See @rules/dependency-versions.md. |
+| `--confirm-versions` / `--no-confirm-versions` | Optional | Confirm the resolved dependency versions with the user, or adopt them silently. Default: ask interactively, adopt under `--auto`; project default via `options.confirm_versions`. See @rules/delivery/dependency-versions.md. |
 | `--refresh-versions` | Optional | Ignore a fresh `work/version-decisions.json` and re-resolve every version from its registry. |
 | `--auto` | Optional | Generate without elicitation; resolve every ambiguity with the best-justified default and log it. |
 | `--lang` | Optional | Override output language (UI copy / comments). Code identifiers stay English. |
@@ -59,7 +59,7 @@ skill turns both into reusable, story-backed React components organized by **Ato
 - **Atomic Design is the decomposition, the design system is the source of parts.** Map each `CMP-`
   to exactly one atomic level (atom/molecule/organism) and each UI-mock screen to a template + page.
   Do not invent components that have no `CMP-` or screen origin; if a screen needs a part the design
-  system lacks, ask whether to reuse a named existing part or add a new one (@rules/open-questions.md);
+  system lacks, ask whether to reuse a named existing part or add a new one (@rules/reports/open-questions.md);
   only if that stays unanswered, generate it at the inferred level and flag it `TBD` with an Open Question.
 - **Tokens only, never raw values.** Every `*.module.css` references `var(--token-*)` from
   `tokens.css`. A hard-coded color/space/type value is a defect. No active design system → copy the
@@ -79,13 +79,13 @@ skill turns both into reusable, story-backed React components organized by **Ato
   role/label the design system's `components.md` states for that variant; each page has a routing
   test (`next`/`prev` lead where the story order says); and one Playwright smoke walks the mock's
   click path end to end. Tests are written next to the component **before** its implementation is
-  filled in (@rules/tdd-workflow.md §2 — the story is the Red), and `vitest` coverage thresholds
-  follow the Node defaults of @rules/ai-code-quality-gate.md §Test quality. A component without a
+  filled in (@rules/delivery/tdd-workflow.md §2 — the story is the Red), and `vitest` coverage thresholds
+  follow the Node defaults of @rules/delivery/ai-code-quality-gate.md §Test quality. A component without a
   test is as incomplete as one without a story.
 - **The scaffold must actually run.** Dependency versions are mutually compatible and pinned; the
   generated `package.json` scripts (`dev`, `build`, `storybook`, `build-storybook`, `typecheck`, `test`, `test:coverage`, `test:e2e`)
   exist and are correct. Prefer a small, coherent toolchain over feature breadth.
-- **Pinned versions are looked up, never recalled** (@rules/dependency-versions.md). Resolve React,
+- **Pinned versions are looked up, never recalled** (@rules/delivery/dependency-versions.md). Resolve React,
   TypeScript, Vite, Storybook, Vitest, Testing Library, Playwright, react-router and the Node engine range from their registries
   (`npm view <pkg> dist-tags --json`, `endoflife.date` for Node's LTS window), take the `latest`
   dist-tag rather than `next`/`canary`, and verify the set is mutually compatible — the newest of each

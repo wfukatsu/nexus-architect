@@ -1,6 +1,6 @@
 """Validation for the Architecture Decision Records under `reports/03_design/adr/`.
 
-Five architect design skills append records to one directory (@rules/architecture-decision-records.md),
+Five architect design skills append records to one directory (@rules/design/architecture-decision-records.md),
 so the contract that keeps the set coherent — one id per record equal to its file name, a
 non-empty `upstream`, `supersedes` pointing at records that exist and are marked superseded, an
 index that is exactly the set of records — is checked here rather than trusted to five prose
@@ -128,7 +128,7 @@ def validate_record(name, text):
                 errors.append("%s: supersedes entry %r is not an ADR id" % (name, old))
             elif _number(old) == _number(record_id):
                 errors.append("%s: supersedes itself" % name)
-    # Who decided and who approved (rules/architecture-decision-records.md §2, docs/decision-roles.md).
+    # Who decided and who approved (rules/design/architecture-decision-records.md §2, docs/decision-roles.md).
     # Required at schema_version 2; a schema_version 1 record predates the fields and may omit
     # them, but what it does carry must be well-formed.
     for key in ("deciders", "approved_by", "evidence"):

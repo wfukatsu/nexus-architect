@@ -24,7 +24,7 @@ transport -> Spring Security -> GraphQL controller -> application service -> rep
 
 Never select GraphQL merely because ScalarDB is selected. The only GraphQL provider is the Spring for
 GraphQL application API; ScalarDB's native GraphQL interface is not used by this toolkit
-(@rules/api-style-selection.md).
+(@rules/api/api-style-selection.md).
 
 ## Entry Condition
 
@@ -48,15 +48,15 @@ from an existing `.graphqls` file or from the database product.
 | `reports/04_quality/sla.md` | Recommended; timeout and availability targets |
 
 Unknown authorization, transaction, tenant, query-budget, or transport decisions are not safe
-defaults. Ask and record them through @rules/open-questions.md.
+defaults. Ask and record them through @rules/reports/open-questions.md.
 
 ## Knowledge and Version Grounding
 
 - For ScalarDB, pin product, release and edition before reading features. Use the version-pinned OKF
-  bundle per @rules/okf-knowledge-bundle.md. ScalarDB's native GraphQL interface is not used by this
+  bundle per @rules/knowledge/okf-knowledge-bundle.md. ScalarDB's native GraphQL interface is not used by this
   toolkit, so it never replaces this Spring application boundary.
 - Select Spring Boot first and let its BOM manage Spring for GraphQL. Do not write a remembered
-  Spring GraphQL version. Apply @rules/dependency-versions.md whenever an artifact pins a version.
+  Spring GraphQL version. Apply @rules/delivery/dependency-versions.md whenever an artifact pins a version.
 - Recheck the target Spring GraphQL release line's official security notes before implementation.
 
 ## Steps
@@ -76,7 +76,7 @@ Design SDL schema-first. For each type and field:
 ### 2. Bind every field coordinate
 
 Use `<parentType>.<fieldName>` as the stable join key, for example `Query.customer`,
-`Mutation.createCustomer`, or `Customer.orders`. Apply @rules/graphql-contract-fidelity.md.
+`Mutation.createCustomer`, or `Customer.orders`. Apply @rules/api/graphql-contract-fidelity.md.
 
 For every coordinate record exactly one resolver, its input/output types, application-service
 method, authorization rule, transaction ID, error types, timeout and requirement IDs. Separate
@@ -119,7 +119,7 @@ reauthentication, per-principal connection limits, backpressure, cancellation an
 
 Set numeric limits, traced to NFRs where possible, for depth, complexity/cost, aliases, batched
 operations, document/input size, page size, execution timeout and subscription connections. Decide
-persisted/allowlisted query policy. Apply @rules/graphql-security-checks.md.
+persisted/allowlisted query policy. Apply @rules/api/graphql-security-checks.md.
 
 Production GraphiQL, schema printer and introspection are explicit environment decisions, never
 defaults. Record CORS and CSWSH controls for browser/WebSocket consumers.
@@ -129,7 +129,7 @@ defaults. Record CORS and CSWSH controls for browser/WebSocket consumers.
 Reuse the project's problem type registry. Execution errors carry its URI in
 `errors[].extensions.type`; do not invent a second error taxonomy. Give
 `UnknownTransactionStatusException` a dedicated branch consistent with idempotency and reconcile
-semantics in @rules/api-error-standard.md. Record its GraphQL execution contract explicitly:
+semantics in @rules/api/api-error-standard.md. Record its GraphQL execution contract explicitly:
 HTTP 200; protected operations expose `retryable`, `retry_after_ms`, and same-key reuse guidance;
 unprotected operations expose `retryable: false` and `reconcile_required: true` without a retry
 delay. Do not expose a raw ScalarDB transaction ID in GraphQL extensions.
@@ -140,7 +140,7 @@ log raw documents or variables by default; mask or allowlist recorded values.
 
 ## Output
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 Write reports in `options.output_language`; keep SDL identifiers in English.

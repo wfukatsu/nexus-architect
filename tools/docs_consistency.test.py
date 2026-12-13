@@ -641,6 +641,11 @@ rules = [r for r in skill_paths.rule_files(ROOT) if not r.startswith(("rules/pro
 missing = [r for r in rules if r not in RULES_INDEX]
 check("every rule outside rules/product/ and rules/infra/ is listed in docs/rules-index.md",
       rules and not missing, missing)
+# One folder per area (#410): a rule directly under rules/, or two levels down, is misfiled.
+misfiled = [r for r in skill_paths.rule_files(ROOT) if r.count("/") != 2]
+check("every rule sits in a folder of rules/, one level down", not misfiled, misfiled)
+unnamed = sorted({r.split("/")[1] for r in rules} - set(re.findall(r"`rules/([a-z-]+)/`", RULES_INDEX)))
+check("docs/rules-index.md names every rule folder", not unnamed, unnamed)
 
 # The ELI5 skill list (tools/lib/report_audience.py) names registered skills only; `infra-<name>`
 # is the `skill:` value the infra templates carry for skills/infra/<name>.
@@ -652,8 +657,8 @@ _infra = {os.path.basename(d) for d in _reg.get("infra", [])}
 unknown = sorted(s for s in report_audience.TECHNICAL_REPORT_SKILLS
                  if s not in _names and not (s.startswith("infra-") and s[6:] in _infra))
 check("every skill in TECHNICAL_REPORT_SKILLS is registered", not unknown, unknown)
-check("rules/eli5-summary.md names the list's module rather than copying it",
-      "tools/lib/report_audience.py" in read("rules/eli5-summary.md"))
+check("rules/reports/eli5-summary.md names the list's module rather than copying it",
+      "tools/lib/report_audience.py" in read("rules/reports/eli5-summary.md"))
 
 # ------------------------------------------------------- emphatic directives
 
@@ -763,7 +768,7 @@ check("every exemption from the length ceiling is still over it",
 # thing to say otherwise — which a pipeline sub-agent has been seen to ignore (0.68.0, #194). So
 # every ```markdown template carrying a technical `skill:` opens with `## ELI5` as its first
 # section heading, after the title if it has one; an ADR template (`decided_at`) and a declared
-# opt-out (`eli5: false`) are the exemptions rules/eli5-summary.md grants.
+# opt-out (`eli5: false`) are the exemptions rules/reports/eli5-summary.md grants.
 _technical = set(report_audience.TECHNICAL_REPORT_SKILLS)
 unopened = []
 for rel in skill_files:
@@ -940,11 +945,11 @@ for base in ("skills", "rules"):
                 if REMOVED_2PC.search(line) and not (banner or BOUND.search(heading) or BOUND.search(near)):
                     unbounded.append("%s:%d" % (os.path.relpath(path, ROOT), number))
 check("no two-phase commit snippet is shown without the ScalarDB line it belongs to", not unbounded, unbounded[:12])
-rule_2pc = read("rules/scalardb-cross-service-transactions.md")
-rule_2pc_legacy = read("rules/scalardb-2pc-legacy.md")
+rule_2pc = read("rules/scalardb/scalardb-cross-service-transactions.md")
+rule_2pc_legacy = read("rules/scalardb/scalardb-2pc-legacy.md")
 check("the cross-service rule says the 2PC interface is removed in 3.20, and the legacy rule opens by "
       "saying so, SQL statements included",
-      "removed in 3.20.0 from every surface" in rule_2pc and "@rules/scalardb-2pc-legacy.md" in rule_2pc
+      "removed in 3.20.0 from every surface" in rule_2pc and "@rules/scalardb/scalardb-2pc-legacy.md" in rule_2pc
       and "**removed in 3.20**" in "\n".join(rule_2pc_legacy.splitlines()[:16])
       and "`PREPARE` / `VALIDATE`" in rule_2pc and "`PREPARE` / `VALIDATE`" in rule_2pc_legacy)
 
@@ -967,11 +972,11 @@ check("the cross-service rule quotes the pattern guide and names its policy, the
           "through\n  ScalarDB Cluster only", "cannot be a transaction participant", "does not\n  offer it", "replaced `end()` in **3.19.1**")))
 
 print("The PostgreSQL interface rule follows the pinned 3.20.2 frontend")
-pg_rule = read("rules/scalardb-postgres-frontend-patterns.md")
+pg_rule = read("rules/scalardb/scalardb-postgres-frontend-patterns.md")
 refused = pg_rule[pg_rule.index("**Refused (error):**"):pg_rule.index("**Different without an error:**")]
 check("MERGE is supported since 3.20.2 and is not in the refused list",
       "**`MERGE` is supported since 3.20.2**" in pg_rule and "sequences, `MERGE`" not in refused
-      and "`COPY`, `MERGE`" not in read("rules/sql-migration.md"))
+      and "`COPY`, `MERGE`" not in read("rules/migration/sql-migration.md"))
 check("a timestamp finer than a millisecond is a refused write, not a silent loss",
       "finer than a millisecond** (`0A000`)" in refused and "lose precision" not in pg_rule)
 check("the rule gives the auth defaults of both forms, the edition, and that a session joins no global transaction",
@@ -987,7 +992,7 @@ check("postgres_sql is the interactive default only for a PostgreSQL source",
       "On an Oracle or MySQL source the default is the other way round" in read("skills/design-sql-migration/SKILL.md"))
 
 print("Saga guidance follows ScalarDB Saga, not a hand-written orchestrator")
-saga_rule = read("rules/scalardb-saga-patterns.md")
+saga_rule = read("rules/scalardb/scalardb-saga-patterns.md")
 check("the saga rule gives the three recovery strategies, the forward-only retry policy and the compensation rule",
       all(t in saga_rule for t in ("| `FORWARD` |", "| `MIXED` |", "exactly one step carries `\"pivot\": true`",
                                    "**forward\n  call only**", "has both `execution` and `compensation`")))
@@ -1013,7 +1018,7 @@ check("the analytics skill designs no timeline consistency and names the two edi
       "Timeline-consistent" not in analytics and "do not design one" in analytics
       and "**Community**" in analytics and "**Enterprise Option**" in analytics
       and "ScalarDB Analytics Labs is a different product" in analytics
-      and "| Usage metering" in read("rules/scalardb-edition-profiles.md"))
+      and "| Usage metering" in read("rules/scalardb/scalardb-edition-profiles.md"))
 check("requirements, infrastructure and cost read the analytics decision",
       "analytics candidate" in read("skills/define-requirements/SKILL.md")
       and "scalardb-analytics-design.md" in read("skills/design-infrastructure/SKILL.md")
@@ -1030,7 +1035,7 @@ for phase, spec in _psd.EXTENSION_PHASES.items():
 check("every extension phase's dashboard model is the one its SKILL.md declares", not tiers, tiers)
 
 print()
-native_rule = read("rules/scalardb-native-jdbc-patterns.md")
+native_rule = read("rules/scalardb/scalardb-native-jdbc-patterns.md")
 check("the Native JDBC rule gives Oracle's connection levels by layout and names no `add` command",
       "Oracle: never `REPEATABLE_READ`" in native_rule and "ORA-17030" in native_rule
       and "Decoupled tables:\n  `SERIALIZABLE`" in native_rule and "`add` registers" not in native_rule
@@ -1109,7 +1114,7 @@ check("every skill that stamps a shared phase name names its namespaced key", no
 # The gate hook holds a hand-off to its own item's verdict (#355); that only works while the gate
 # is told to write the per-item file the hook reads, under the same name.
 check("the gate rule and verify-implementation name the per-item verdict file the hook reads",
-      "quality-gate-<id>.json" in read("rules/ai-code-quality-gate.md")
+      "quality-gate-<id>.json" in read("rules/delivery/ai-code-quality-gate.md")
       and "quality-gate-<item>.json" in read("skills/verify-implementation/SKILL.md")
       and '"quality-gate-%s.json"' in read("hooks/block-on-gate-fail.sh"))
 
@@ -1130,7 +1135,7 @@ check("samples/README.md states the number of samples it lists",
 
 # Dated facts in rules (#392). A rule that copies a version or a support state goes stale without
 # anything noticing: the review found ScalarDB 3.16 still listed as supported after its maintenance
-# ended. A version comes from a lookup (rules/dependency-versions.md), a support state from the
+# ended. A version comes from a lookup (rules/delivery/dependency-versions.md), a support state from the
 # bundle's `maintenance` field, and the pinned bundle commit, where a rule names it, is the
 # submodule's.
 print("Rules carry no dated fact the bundle or a registry can contradict")
@@ -1170,11 +1175,11 @@ for _manifest in ("skills/common/skill-dependencies.yaml", "skills/product/commo
 # owner, only when a skill or tool really mints it.
 _MIGRATION = ("BHV- BCT- MAP- EVD- DEV- BSL- MSK- ADP- VRF- RDY- STG- TXG- SEAM- WAV- DME- CUT- REH- "
               "INV- CXS- CXR- SEQ- RPL- DCM- RSK- CHAR-").split()
-_OFF_MANIFEST = dict({prefix: "rules/system-migration.md" for prefix in _MIGRATION}, **{
-    "OQ-": "rules/open-questions.md", "VER-": "rules/ai-code-quality-gate.md",
-    "ASEC-": "rules/api-security-checks.md", "SQM-": "rules/sql-migration.md",
-    "EST-": "rules/effort-estimation.md", "IADR-": "rules/architecture-decision-records.md",
-    "LR-": "rules/learned-rules.md"})
+_OFF_MANIFEST = dict({prefix: "rules/migration/system-migration.md" for prefix in _MIGRATION}, **{
+    "OQ-": "rules/reports/open-questions.md", "VER-": "rules/delivery/ai-code-quality-gate.md",
+    "ASEC-": "rules/api/api-security-checks.md", "SQM-": "rules/migration/sql-migration.md",
+    "EST-": "rules/delivery/effort-estimation.md", "IADR-": "rules/design/architecture-decision-records.md",
+    "LR-": "rules/knowledge/learned-rules.md"})
 _NOT_AN_ID = {"ORA-"}   # Oracle error codes
 _ID_MENTION = re.compile(r"`([A-Z][A-Z0-9]{1,5}-)(?:[0-9nN<{x]|`)")
 _unknown = {}
@@ -1188,7 +1193,7 @@ check("every off-manifest prefix is named by the rule file listed as defining it
       [p for p, o in _OFF_MANIFEST.items() if "`%s" % p not in read(o)])
 check("no off-manifest prefix collides with a manifest one", not (set(_OFF_MANIFEST) & _MANIFEST_PREFIXES),
       sorted(set(_OFF_MANIFEST) & _MANIFEST_PREFIXES))
-_migration_ids = read("rules/system-migration.md").split("## 2. IDs", 1)[1].split("\n## 3. ", 1)[0]
+_migration_ids = read("rules/migration/system-migration.md").split("## 2. IDs", 1)[1].split("\n## 3. ", 1)[0]
 check("system-migration §2 lists every prefix the migration rule mints",
       all("`%s`" % prefix in _migration_ids for prefix in _MIGRATION),
       [p for p in _MIGRATION if "`%s`" % p not in _migration_ids])
@@ -1199,14 +1204,14 @@ for _path in _rule_files:
         if "/" + _name not in CMDS and _name != "architect:design-reviewer":
             _unresolved.setdefault(_name, []).append(_rel)
 check("every plugin:skill name in a rule is a registered skill (or the one plugin agent)", not _unresolved, _unresolved)
-_scalardb_index = read("rules/scalardb-coding-patterns.md")
-check("rules/scalardb-coding-patterns.md lists every rules/scalardb-*.md",
+_scalardb_index = read("rules/scalardb/scalardb-coding-patterns.md")
+check("rules/scalardb/scalardb-coding-patterns.md lists every scalardb-*.md under rules/scalardb/",
       all(os.path.basename(p) in _scalardb_index for p in _rule_files
           if os.path.basename(p).startswith("scalardb-") and not p.endswith("scalardb-coding-patterns.md")),
       [os.path.basename(p) for p in _rule_files if os.path.basename(p).startswith("scalardb-")
        and os.path.basename(p) not in _scalardb_index and not p.endswith("scalardb-coding-patterns.md")])
 
-# Rule size and section citations (#395). `rules/system-migration.md` had grown to 650 lines that
+# Rule size and section citations (#395). `rules/migration/system-migration.md` had grown to 650 lines that
 # every migration skill read whole; it is now three files that keep one section numbering, so a
 # citation has to name the file that holds its section.
 print("Rule files stay readable, and a cited section exists in the file named")
@@ -1239,8 +1244,8 @@ for _base in ("skills", "rules", "docs", "tools", "hooks", ".claude", "evals"):
                     _dangling.append("%s cites %s §%s" % (_file, _rule, _section))
 check("every `rules/<file>.md §N` citation names a numbered section that file has", not _dangling, _dangling[:12])
 check("the three migration rule files share one numbering, 1 to 21 with no gap or repeat",
-      sorted(int(n) for f in ("rules/system-migration.md", "rules/system-migration-verification.md",
-                              "rules/system-migration-stages.md") for n in _numbered.get(f, ())) == list(range(1, 22)))
+      sorted(int(n) for f in ("rules/migration/system-migration.md", "rules/migration/system-migration-verification.md",
+                              "rules/migration/system-migration-stages.md") for n in _numbered.get(f, ())) == list(range(1, 22)))
 
 # Narration in rules (#393). A rule file holds the rule and at most one pointer to what backs it;
 # the date it was confirmed, the run that exposed it and the issue that tracked it live elsewhere

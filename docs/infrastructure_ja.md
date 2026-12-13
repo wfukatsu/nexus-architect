@@ -140,7 +140,7 @@ reports/08_infrastructure/
 └── reviews/review-<対象>-r<n>.md     # /infra:review — 2回目以降は前回指摘との照合から始まる
 ```
 
-設計文書とレビュー報告は平易な `## ELI5` の節（`rules/eli5-summary.md`）で始まります（テンプレートに雛形があります）。
+設計文書とレビュー報告は平易な `## ELI5` の節（`rules/reports/eli5-summary.md`）で始まります（テンプレートに雛形があります）。
 環境マトリクスと ADR は対象外です。パイプラインのプロジェクト内では frontmatter hook が `options.eli5` に従って
 強制しますが、`docs/infra/` に書く単独実行にはどちらも無く、スキル自身が節を書きます。
 
@@ -168,7 +168,7 @@ architect パイプラインを先に流す必要はありませんが、
 - **昇格するのは digest** であってコードでも tag でもありません。各昇格 commit から
   source digest・build pipeline・署名を追跡できる必要があります。
 - **バージョンは調べて書く。記憶で書かない** — リポジトリ全体と同じ規約です
-  （[`rules/dependency-versions.md`](../rules/dependency-versions.md)）。
+  （[`rules/delivery/dependency-versions.md`](../rules/delivery/dependency-versions.md)）。
 - **実装は sonnet で走る。** 複雑な移行、state surgery、CRD upgrade といった難所に当たった
   場合は、無理に進めずその旨を伝えて `/model opus` への切替を提案します。
 
@@ -176,6 +176,6 @@ architect パイプラインを先に流す必要はありませんが、
 
 | ルール | 内容 |
 |---|---|
-| [`rules/okf-k8s-tf-bundle.md`](../rules/okf-k8s-tf-bundle.md) | バンドルの解決、話題→文書の対応表、3区分、鮮度、引用記法、情報源の優先順位 |
+| [`rules/knowledge/okf-k8s-tf-bundle.md`](../rules/knowledge/okf-k8s-tf-bundle.md) | バンドルの解決、話題→文書の対応表、3区分、鮮度、引用記法、情報源の優先順位 |
 | [`rules/infra/environments.md`](../rules/infra/environments.md) | 4環境の定義、被覆状況、環境パリティ、昇格経路、ローカルで緩めてよいこと、レビュー観点 |
 | [`rules/infra/multi-cloud.md`](../rules/infra/multi-cloud.md) | 移植性境界、クラウド対応表、state 境界、デリバリーと可観測性、アンチパターン |

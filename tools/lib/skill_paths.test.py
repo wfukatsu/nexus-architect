@@ -46,7 +46,7 @@ def scratch():
                  "architect/migration/migrate-oracle/to-scalardb", "scalardb/model", "product/start", "infra/start"):
         write(root, "skills/%s/SKILL.md" % path)
     write(root, "skills/common/notes.md", "not a skill\n")
-    write(root, "rules/open-questions.md", "a rule\n")
+    write(root, "rules/top-level.md", "a rule\n")
     write(root, "rules/scalardb/scalardb-crud-patterns.md", "a rule\n")
     write(root, "rules/product/scope.md", "a rule\n")
     return root
@@ -103,8 +103,8 @@ def main():
               ("nested", "migrate-oracle/to-scalardb", "skills/architect/migration/migrate-oracle/to-scalardb/SKILL.md")
               in S.listing(root))
         check("rule files are found at any depth",
-              S.rule_files(root) == ["rules/open-questions.md", "rules/product/scope.md",
-                                     "rules/scalardb/scalardb-crud-patterns.md"], S.rule_files(root))
+              S.rule_files(root) == ["rules/product/scope.md",
+                                     "rules/scalardb/scalardb-crud-patterns.md", "rules/top-level.md"], S.rule_files(root))
         print("command line")
         run = lambda *args: subprocess.run([sys.executable, TOOL, "--root", root] + list(args), capture_output=True, text=True)
         done = run("resolve", "architect", "investigate")

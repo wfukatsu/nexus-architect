@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Open Questions store, read by header and grouped for whoever has to answer.
 
-`work/context.md` § Open Questions is one Markdown table (rules/open-questions.md §6). This
+`work/context.md` § Open Questions is one Markdown table (rules/reports/open-questions.md §6). This
 reads it the way the report builder and the UI views do — by its header, the first cell `ID`
 or `OQ-###` — and groups the rows so each stakeholder sees only what waits on them:
 

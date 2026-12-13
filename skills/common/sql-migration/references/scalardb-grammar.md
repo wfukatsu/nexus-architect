@@ -5,7 +5,7 @@ ScalarDB SQL: the automatic rewrites, the source-type mapping, the key split, wh
 converted and the finding codes. The grammar it targets — statements, literals, what each clause
 accepts and what the language lacks — is `skills/common/references/sql-reference.md`; the official
 grammar is https://scalardb.scalar-labs.com/docs/latest/scalardb-sql/grammar/ — pin the release per
-@rules/okf-knowledge-bundle.md before relying on a detail.
+@rules/knowledge/okf-knowledge-bundle.md before relying on a detail.
 
 ## Why the grammar is narrow
 
@@ -131,5 +131,5 @@ to start from a key the application already holds.
 ## Licensing
 
 ScalarDB SQL is an Enterprise Premium capability and needs ScalarDB Cluster and a license
-(@rules/scalardb-edition-profiles.md). Conversion, plan validation and the Core API fetch path need no
+(@rules/scalardb/scalardb-edition-profiles.md). Conversion, plan validation and the Core API fetch path need no
 license.

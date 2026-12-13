@@ -434,7 +434,7 @@ class Review:
             self.add("structure", "minor", "body", "%d bare TBD without an OQ- id" % len(bare_tbd),
                      "First: %r. A TBD that names its question (TBD (OQ-012)) is intentional; one without "
                      "an id is a placeholder." % bare_tbd[0].strip(),
-                     "Attach the OQ- id in the source report (rules/open-questions.md).")
+                     "Attach the OQ- id in the source report (rules/reports/open-questions.md).")
         if not title:
             self.add("structure", "major", "head", "Empty <title>", "The page has no title.", "Rebuild the report.")
         if h1 != 1:

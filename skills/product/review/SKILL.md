@@ -40,7 +40,7 @@ Produce one deliverable:
 - **Never fabricate a pass.** Missing artifacts and `no-go` verdicts are reported as findings.
 - **An unasked `TBD` is a finding.** A `TBD` with no `OQ-` ID, or an Open Question left `unasked`
   by an interactive run, means the user was never given the chance to answer — report it with the
-  question that should be put to them (@rules/open-questions.md).
+  question that should be put to them (@rules/reports/open-questions.md).
 - **Stop condition**: all four lenses applied to the available artifacts and findings ranked by
   severity.
 

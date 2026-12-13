@@ -18,7 +18,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 ## Desired Outcome
 
 Written scenarios cover what someone thought of. Real sequences cover the rest. This skill
-produces `reports/10_migration/replay-shadow.json` (@rules/system-migration-stages.md §20) and a report:
+produces `reports/10_migration/replay-shadow.json` (@rules/migration/system-migration-stages.md §20) and a report:
 
 - **Production** — the databases, topics and outbound endpoints that exist, so that the design
   can be checked against them.
@@ -37,7 +37,7 @@ team's own tooling does, after the approval the design records.
 ## Decision Criteria
 
 - **Approval before capture.** No sequence is listed while the capture is `proposed`. Who
-  approves is a question for the user (@rules/open-questions.md), and under `--auto` it is
+  approves is a question for the user (@rules/reports/open-questions.md), and under `--auto` it is
   recorded `unasked` and the design stops at `proposed`.
 - **Sanitize at the source, verify in the project.** Every personal or secret field has a rule:
   `drop`, `mask`, `tokenize` (stable, so one customer's sequences stay linked) or `synthesize`.

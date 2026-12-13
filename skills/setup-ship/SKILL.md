@@ -15,7 +15,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 **Usage:** `/architect:setup-ship [--approvals] [--review-only] [--status] [--on] [--off] [--dry-run]`
 
-Read @rules/claude-ship.md first: it holds what Claude Ship is, which half each runtime can use,
+Read @rules/delivery/claude-ship.md first: it holds what Claude Ship is, which half each runtime can use,
 and the rules this skill applies.
 
 ## Desired Outcome
@@ -56,7 +56,7 @@ left uncommitted for the user to review, and take effect only once merged to the
   the registry; neither touches a repository file or Claude Code's own settings.
 - **Every runtime.** The skill writes files and reads `gh`; it does not need Claude Code. Under
   Codex, Gemini CLI or Omnigent it produces the same three files — what those sessions lack is
-  only the `/ship` and `/steward` commands (@rules/claude-ship.md § 2), and the summary says so.
+  only the `/ship` and `/steward` commands (@rules/delivery/claude-ship.md § 2), and the summary says so.
 
 ## Prerequisites
 
@@ -141,7 +141,7 @@ for the registry, with its path and the number of types; one for any operation t
 without an authorization declaration. A kind the tool returns empty gets no bullet, and a `note`
 goes into the summary. One "Always check" bullet per rule the
 design states, each checkable on a diff and naming the path it applies to. Under ScalarDB add
-the transaction bullets from @rules/scalardb-exception-handling.md; without it, none. Keep the
+the transaction bullets from @rules/scalardb/scalardb-exception-handling.md; without it, none. Keep the
 file well inside the limits the template lists; do not import a skill for exclusions or the nit
 cap.
 
@@ -207,7 +207,7 @@ Print, in the output language:
 3. What only an organization Owner can do, under Organization settings > Claude Ship, in the
    documented order: Code Review first; PR Steward next, starting with
    `Manual (@claude steward)`; Approvals last. Each bills tokens to the organization.
-4. What the delivery skills do from here (@rules/claude-ship.md § 4), and how to turn it off:
+4. What the delivery skills do from here (@rules/delivery/claude-ship.md § 4), and how to turn it off:
    for one run, the delivery commands' own `--no-ship`; for the project,
    `/architect:setup-ship --off`.
 5. When `local` is false, the reason from `local_reason` — in particular, on a runtime other

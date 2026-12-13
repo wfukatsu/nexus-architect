@@ -25,7 +25,7 @@ SCALARDB_FIELDS = (
 )
 GRAPHQL_PROVIDERS = ("spring-for-graphql", "not-applicable")
 NATIVE_REJECTION = (
-    "scalardb-native is not a selectable GraphQL provider: rules/api-style-selection.md "
+    "scalardb-native is not a selectable GraphQL provider: rules/api/api-style-selection.md "
     "(ScalarDB boundary) allows only spring-for-graphql or not-applicable. Re-run "
     "/architect:design-api to rewrite this surface's decision.")
 DETAIL_FIELDS = (
@@ -163,11 +163,11 @@ def render_markdown(document, language="en"):
                if ja else
                ["Surface", "Style", "GraphQL provider",
                 "Framework", "Data access", "Transaction"])
-    # Frontmatter per @rules/output-conventions.md, with one deliberate omission:
+    # Frontmatter per @rules/reports/output-conventions.md, with one deliberate omission:
     # `generated_at` would make an unchanged decision render differently on every run, and
     # this projection is asserted to be byte-stable. `source_sha256` identifies the exact
     # input it was rendered from, which is the stronger claim a timestamp only approximates.
-    # `eli5: false` is the opt-out of rules/eli5-summary.md §1: design-api writes technical
+    # `eli5: false` is the opt-out of rules/reports/eli5-summary.md §1: design-api writes technical
     # reports, but this file is a table view of the JSON, not prose — the plain-language account
     # of the API style choice is the ELI5 section of api-design.md.
     lines = [

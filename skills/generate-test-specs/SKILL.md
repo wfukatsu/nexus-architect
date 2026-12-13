@@ -40,7 +40,7 @@ Specify, per REST `operationId` or GraphQL resolver-bound field coordinate in
 |-----------|---------|
 | Request validation | Each schema constraint (`required`, `minLength`, `pattern`, `enum`, `format`) rejected with the contracted 400/422 and a Problem Details body carrying `errors` |
 | Response conformance | Every declared status code exercised, and each response validated against its schema — including no undeclared properties and no missing required ones |
-| Error conformance | Every problem `type` the operation declares is reachable and returns `application/problem+json` with the registered `title` and `status` (@rules/api-error-standard.md) |
+| Error conformance | Every problem `type` the operation declares is reachable and returns `application/problem+json` with the registered `title` and `status` (@rules/api/api-error-standard.md) |
 | Authorization | The operation rejects an unauthenticated caller, a caller with the wrong role/scope, and — where an ownership predicate applies — a caller acting on another principal's or another tenant's object |
 | Idempotency | Where the operation carries an `Idempotency-Key` obligation: replay returns the original response; the same key with a different body returns `idempotency-key-reuse`; a missing required key returns `idempotency-key-required` |
 | Indeterminate commit | Where the operation can raise `UnknownTransactionStatusException`, the contracted §3.1 response is asserted — 503 with `Retry-After` when idempotency-protected, 500 without it otherwise. Not a generic 500 |
@@ -52,9 +52,9 @@ cleanly rather than silently succeeding), a participant whose `prepare()` confli
 participant rolls back, no half-applied state), and a saga whose later step fails (earlier steps
 compensate, and the compensation is idempotent under redelivery). Specify each against the
 transaction design's own TX- entries, and note that a 2PC scenario needs **one manager per
-participant** or it does not exercise 2PC at all (@rules/scalardb-cross-service-transactions.md).
+participant** or it does not exercise 2PC at all (@rules/scalardb/scalardb-cross-service-transactions.md).
 
-Record the **selected stack** per @rules/api-contract-fidelity.md §7 — the Spring default
+Record the **selected stack** per @rules/api/api-contract-fidelity.md §7 — the Spring default
 (`swagger-request-validator` driven from `@WebMvcTest`/`@SpringBootTest` slices) plus any opt-ins
 (Schemathesis, Pact, ArchUnit) with the reason each was selected or skipped. `generate-contract-tests`
 emits exactly what is recorded here, so an unrecorded stack is one that never gets written.
@@ -63,13 +63,13 @@ emits exactly what is recorded here, so an unrecorded stack is one that never ge
 
 When `reports/03_design/state-machines/state-machine-manifest.json` exists, the model is a test
 oracle, not background reading: it already enumerates every case, so coverage is measurable rather
-than judged. Specify per machine (@rules/state-modeling.md §8):
+than judged. Specify per machine (@rules/design/state-modeling.md §8):
 
 | Coverage | What must be specified |
 |----------|------------------------|
 | Transition | Every `allow` cell fires: from its source state, the event moves the aggregate to the declared target and performs the declared effect |
 | Guard | Every guarded transition is exercised on both branches — the guard true path, and the `else` branch reaching its declared outcome |
-| Rejection | Every `reject` cell is attempted and returns the contracted error, not a 500 and not a silent success (@rules/api-error-standard.md) |
+| Rejection | Every `reject` cell is attempted and returns the contracted error, not a 500 and not a silent success (@rules/api/api-error-standard.md) |
 | Idempotency | Every `ignore` cell replays cleanly: the event is delivered twice and the second delivery leaves the state and the side effects unchanged |
 | Concurrency | Every transition two actors can fire from one state: exactly one commits, the loser re-reads and re-evaluates its guard rather than retrying blindly (an integration test, not a contract test) |
 | Terminal | No transition leaves a declared terminal state, attempted from each one |
@@ -82,7 +82,7 @@ the gap list rather than in a specification that pretends to cover them.
 When `reports/03_design/aggregates/aggregate-manifest.json` exists, every invariant it declares is a
 test oracle twice over: its concrete examples are the seed cases, and its statement is a property
 that must hold for **every** instance the value objects' validation rules admit — not only the two
-the designer wrote down (@rules/aggregate-design.md §5). Specify per invariant:
+the designer wrote down (@rules/design/aggregate-design.md §5). Specify per invariant:
 
 | Coverage | What must be specified |
 |----------|------------------------|
@@ -90,11 +90,11 @@ the designer wrote down (@rules/aggregate-design.md §5). Specify per invariant:
 | Example (negative) | Each `kind: negative` example as a unit test asserting the rejection — the named outcome, no state change, no event |
 | Property | One property-based test whose generator produces arbitrary **valid** instances of the aggregate (every value object within its validation rule, every interior collection within its bound), applies each command in `violated_by` with arbitrary arguments, and asserts the invariant holds afterwards **or** the command was rejected — never a third outcome. Name the generator per value object (`Money` → `amount >= 0`, ISO 4217) so it is reusable across invariants |
 | Boundary | The generator's edges — empty interior collection, the collection bound, zero and maximum amounts, the earliest and latest dates the domain admits — listed explicitly, so the shrinker's smallest counter-example is one a reader can recognise |
-| Enforcement point | The test drives the **root** (`Order.addLine(...)`), never a service or a controller — a property that passes through a service proves the service enforces the invariant, which is the wrong place (@rules/aggregate-design.md §7) |
+| Enforcement point | The test drives the **root** (`Order.addLine(...)`), never a service or a controller — a property that passes through a service proves the service enforces the invariant, which is the wrong place (@rules/design/aggregate-design.md §7) |
 
 Record the stack: **jqwik** on JUnit 5 for the Java services this toolkit generates (`@Property`,
 `@ForAll`, `Arbitraries`, shrinking on failure); its version is looked up per
-@rules/dependency-versions.md when the code generator pins it, never written here. An invariant
+@rules/delivery/dependency-versions.md when the code generator pins it, never written here. An invariant
 whose property cannot be stated — because the manifest's statement is not a predicate — is a
 model defect, recorded in the gap list for `design-aggregate`, not a test that asserts nothing.
 
@@ -163,7 +163,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

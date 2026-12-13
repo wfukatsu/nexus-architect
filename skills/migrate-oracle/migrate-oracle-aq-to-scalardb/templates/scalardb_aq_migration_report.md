@@ -1,7 +1,7 @@
 # Oracle AQ Migration Report Template
 
 > **The ScalarDB / image versions below are a dated example** (snapshot: 2026-07). Resolve the
-> current stable release per `rules/dependency-versions.md` before the migration pins anything —
+> current stable release per `rules/delivery/dependency-versions.md` before the migration pins anything —
 > a migration is the moment to land on a supported version, not to inherit an old one.
 
 

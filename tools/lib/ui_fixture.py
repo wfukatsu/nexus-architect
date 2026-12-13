@@ -2,7 +2,7 @@
 
 `ui_inventory.test.py`, `ui_metrics.test.py` and `ux_evaluation.test.py` each mutate a copy of
 this model and expect a specific answer. Keeping one model means a change to the inventory shape
-(@rules/ui-analysis.md §3) is made once and every suite sees it — three hand-copied fixtures are
+(@rules/design/ui-analysis.md §3) is made once and every suite sees it — three hand-copied fixtures are
 how one of them quietly stops describing the shape the others test.
 
 The scenario is a five-screen shop with one of each defect the metrics must see: a login page

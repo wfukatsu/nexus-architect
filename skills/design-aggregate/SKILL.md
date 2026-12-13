@@ -33,7 +33,7 @@ Per aggregate:
   consumer may rely on (see § Domain Event Catalog)
 
 The modeling method, the seven well-formedness rules and the transaction-boundary contract are
-@rules/aggregate-design.md. Read it before Stage 1; this skill facilitates it, it does not restate it.
+@rules/design/aggregate-design.md. Read it before Stage 1; this skill facilitates it, it does not restate it.
 
 ## Invocation
 
@@ -46,20 +46,20 @@ The modeling method, the seven well-formedness rules and the transaction-boundar
 - `--context` — Restrict the candidate list to one bounded context (e.g. `Ordering`).
 - `--auto` — Skip facilitation and derive the models from existing reports. Lower fidelity; this is
   the mode `/architect:pipeline` uses.
-- `--workshop` — Hand the questions this phase would ask to a room instead of the session: they are recorded in the store, rendered to `work/workshop/<phase>.md`, the phase is stamped `awaiting_approval` and the run stops; the next run collects the sheet and continues (@rules/open-questions.md §9). `--auto --workshop` is an error: the two mean opposite things.
+- `--workshop` — Hand the questions this phase would ask to a room instead of the session: they are recorded in the store, rendered to `work/workshop/<phase>.md`, the phase is stamped `awaiting_approval` and the run stops; the next run collects the sheet and continues (@rules/reports/open-questions.md §9). `--auto --workshop` is an error: the two mean opposite things.
 - `--lang` — Output language for the generated documents. Defaults to
   `options.output_language` in `work/pipeline-progress.json`.
 
 ## Decision Criteria
 
-- **Model what earns an aggregate** (@rules/aggregate-design.md §1). An invariant that spans more
+- **Model what earns an aggregate** (@rules/design/aggregate-design.md §1). An invariant that spans more
   than one attribute, a root whose ID outsiders hold, and a unit one transaction writes — all
   three, or it is an entity inside someone else's aggregate, a value object, or reference data.
 - **Value objects before entities.** Every attribute group with its own validation rule is a value
   object until identity is proven; `define-data-model`'s `ENT-` list is where to look for the
   values it promoted by mistake.
 - **One command, one aggregate, one transaction.** A command that must write two aggregates says
-  which case of @rules/aggregate-design.md §4 it is: `local` with `also_writes` when both live in
+  which case of @rules/design/aggregate-design.md §4 it is: `local` with `also_writes` when both live in
   one service on one datastore (a counter and its detail rows), `distributed` across services, or
   `saga` as a reaction — and which aggregate owns it. An undeclared second write is the defect.
 - **Other aggregates by ID only.** A member typed as another aggregate's root is a boundary defect
@@ -67,7 +67,7 @@ The modeling method, the seven well-formedness rules and the transaction-boundar
 - **Every invariant has an example.** An instance with real values, a command, and the outcome —
   what `generate-test-specs` turns into tests and what a domain expert can check at a glance.
 - **Resolve, then ask, then record.** Anything the input reports already answer is not a question
-  (@rules/open-questions.md §1). What the user owns — whether a rule is an invariant or a
+  (@rules/reports/open-questions.md §1). What the user owns — whether a rule is an invariant or a
   preference, which aggregate owns a two-aggregate write, whether a collection is bounded — is
   asked with `AskUserQuestion`; what stays open becomes an `OQ-` entry in `work/context.md`, and
   the placeholder in the document carries its ID.
@@ -85,7 +85,7 @@ The modeling method, the seven well-formedness rules and the transaction-boundar
 | reports/02_spec/feature-list.md | Optional | /product:define-features — `FEAT-` commands map to aggregate commands |
 | reports/02_spec/examples/example-map-{feat}.md, reports/00_requirements/examples/example-map-{fr}.md | Optional | /product:example-map, /architect:define-requirements Step 3b — `RULE-` entries are invariant candidates, `EX-` entries their first concrete examples; an invariant that carries a rule cites its `RULE-` |
 | reports/03_design/scalardb-transaction.md | Optional | /architect:design-scalardb — when it already exists, its TX- entries fix each command's consistency class |
-| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-aggregate`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
+| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-aggregate`, @rules/knowledge/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
 With none of these present, ask the user to name the aggregates and describe what must always be
 true of each; do not derive an aggregate from a table name.
@@ -168,7 +168,7 @@ Derive the models without facilitation:
    when no report fixes it, default the class to `local` and every unresolved cross-aggregate
    member to an ID reference, and **mark each default** in the document as assumed, with an `OQ-`
    entry per aggregate recording that the ownership of two-aggregate writes was never asked
-   (@rules/open-questions.md §5).
+   (@rules/reports/open-questions.md §5).
 5. Run the same well-formedness checks, then write the documents, manifest and catalog in the shapes
    the three `reference/` files give. A model that fails the checks is written with the failures
    listed under Open Items — never silently repaired by inventing an invariant.
@@ -178,7 +178,7 @@ stated invariant is reported as not modeled — an entity, not an aggregate.
 
 ## Well-formedness Checks (run before writing)
 
-The seven rules of @rules/aggregate-design.md §3, in the order it is cheapest to fix them:
+The seven rules of @rules/design/aggregate-design.md §3, in the order it is cheapest to fix them:
 
 1. Exactly one root
 2. At least one invariant, stated as a predicate
@@ -264,7 +264,7 @@ completed the consumer side names itself in `completed_by`.
 The per-aggregate document's frontmatter and section order — Scope, Boundary, Invariants with
 their Examples, Commands and Events, Specifications, Repository, Diagram (a Mermaid
 `classDiagram`), Lifecycle, Open Items — are `reference/aggregate-document.md`; read it before
-writing. The body starts at `##`: the frontmatter `title` is the H1 (@rules/output-conventions.md
+writing. The body starts at `##`: the frontmatter `title` is the H1 (@rules/reports/output-conventions.md
 § Document Structure), and neither this document nor the catalog projection repeats it as a `#` line.
 
 ## Traceability

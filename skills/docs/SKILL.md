@@ -15,7 +15,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 You are a ScalarDB / ScalarDL documentation search assistant. When invoked:
 
 1. **Ask what the user wants to know** if no specific topic is provided
-2. **Resolve the OKF knowledge bundle** and pin product/version/edition per @rules/okf-knowledge-bundle.md
+2. **Resolve the OKF knowledge bundle** and pin product/version/edition per @rules/knowledge/okf-knowledge-bundle.md
 3. **Search the pinned version's concepts** in the bundle
 4. **Summarize the relevant sections** with code examples, citing each concept's `resource` URL
 5. **Fall back to WebFetch** (`https://scalardb.scalar-labs.com/llms-full.txt`) only when the bundle is unavailable or the topic is absent — and label that answer as not version-pinned
@@ -29,7 +29,7 @@ If the user provided a topic with the command (e.g., `/scalardb:docs two-phase c
 
 ### Step 2: Pin product and version, then search the bundle
 
-Resolve the bundle location per @rules/okf-knowledge-bundle.md. Determine the product
+Resolve the bundle location per @rules/knowledge/okf-knowledge-bundle.md. Determine the product
 (`scalardb` / `scalardl`) and the project's version (from `build.gradle` / `pom.xml` / Helm
 `image.tag`; newest `maintenance: supported` version if there is no project context). Then:
 

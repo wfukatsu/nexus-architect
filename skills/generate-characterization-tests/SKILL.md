@@ -17,7 +17,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 ## Desired Outcome
 
 A legacy module cannot be refactored safely on the strength of tests it does not have, and it cannot
-be developed test-first (@rules/tdd-workflow.md) until its current behaviour is fixed in place.
+be developed test-first (@rules/delivery/tdd-workflow.md) until its current behaviour is fixed in place.
 Characterization tests are that fixation: they record **what the code does today**, observed by
 running it, so that a transformation step which changes the observed behaviour fails a build
 instead of surviving into production. They are deliberately not a statement of correctness — a bug
@@ -57,7 +57,7 @@ Generate, per module in scope:
 - **Non-determinism is masked, never averaged.** A field that differs between two runs of the same
   input is masked and listed; a test that passes "usually" is not a characterization test.
 - **Never write a version from memory** — the test runner, the snapshot library and any driver the
-  fixtures need are looked up per @rules/dependency-versions.md, and the project's existing test
+  fixtures need are looked up per @rules/delivery/dependency-versions.md, and the project's existing test
   stack is binding when it has one.
 
 ## Prerequisites
@@ -173,7 +173,7 @@ Write the report in the language configured in `work/pipeline-progress.json`
   task name is recorded in the transformation plan's step gate when the plan exists
 - Entry points pinned / total is stated per module; an unpinned entry point has a reason, never an
   omission
-- Every pinned version was looked up and recorded per @rules/dependency-versions.md
+- Every pinned version was looked up and recorded per @rules/delivery/dependency-versions.md
 
 ## Related Skills
 
@@ -182,5 +182,5 @@ Write the report in the language configured in `work/pipeline-progress.json`
 | /architect:investigate | Input source — modules, entry points, debt items |
 | /architect:analyze | Input source — domain-code mapping, to scope by transformation order |
 | /architect:design-microservices | Consumer — each transformation-plan step is gated on this suite passing before and after |
-| /architect:implement-backlog | Downstream — the refactoring items run under this net; the tests are `characterization`, not `test-after`, in the gate's record (@rules/tdd-workflow.md §5) |
+| /architect:implement-backlog | Downstream — the refactoring items run under this net; the tests are `characterization`, not `test-after`, in the gate's record (@rules/delivery/tdd-workflow.md §5) |
 | /architect:verify-implementation | Runs the suite as part of stage 2 on legacy-path items |

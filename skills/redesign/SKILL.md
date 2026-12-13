@@ -61,7 +61,7 @@ list is its interior.
 The greenfield path is the one where `investigate` and the evaluation phases did not run
 (`/architect:start` § Workflow Selection Criteria): there the improvement plan does not exist and is
 not missing.
-| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=redesign`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
+| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=redesign`, @rules/knowledge/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
 ## Output
 
@@ -69,15 +69,15 @@ not missing.
 |------|---------|
 | `reports/03_design/bounded-contexts-redesign.md` | One Bounded Context Canvas per BC (above), plus the aggregate list |
 | `reports/03_design/context-map.md` | Context map (Mermaid diagram) |
-| `reports/03_design/adr/adr-NNN-<slug>.md` | One Architecture Decision Record per decision this skill makes (@rules/architecture-decision-records.md §1) |
+| `reports/03_design/adr/adr-NNN-<slug>.md` | One Architecture Decision Record per decision this skill makes (@rules/design/architecture-decision-records.md §1) |
 | `reports/03_design/adr/index.md` | The ADR index — a view regenerated from the records' frontmatter |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Open Questions
 
 A fact this design needs and the inputs do not state — a volume, a consistency requirement, who
-owns a decision — is asked, not guessed and not written as `TBD` (@rules/open-questions.md): put
+owns a decision — is asked, not guessed and not written as `TBD` (@rules/reports/open-questions.md): put
 it to the user with the candidate answers the inputs suggest, at most three or four in the run.
 Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work/context.md`
 § Open Questions and state the assumption the output was written under.
@@ -86,7 +86,7 @@ Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work
 
 This skill **opens** the ADR log; `design-microservices`, `design-scalardb` / `design-data-layer`
 and `design-api` append to it. The record shape, the fixed body headings, the index and the
-additive contract are @rules/architecture-decision-records.md — read it before writing one. A
+additive contract are @rules/design/architecture-decision-records.md — read it before writing one. A
 record written today is `schema_version: 2`: it names who decided in `deciders` and, once
 `accepted`, who approved in `approved_by` (the rule's §2, roles per @docs/decision-roles.md), and
 each one is followed by an `ADR_RECORDED` audit event (§4).

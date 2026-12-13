@@ -156,7 +156,7 @@ class OrderTransactionIT {
      * right about both. Runtime reports something neither the review nor the contract suite saw:
      * the write cannot commit at all. Its Put never reads the record first, so Consensus Commit
      * treats it as an insert and rejects it on an existing order — a CONFLICT error that no retry
-     * can clear (rules/scalardb-crud-patterns.md). The authorization defect is real in the code and
+     * can clear (rules/scalardb/scalardb-crud-patterns.md). The authorization defect is real in the code and
      * unreachable at runtime, because a different defect fails first.
      */
     @Test

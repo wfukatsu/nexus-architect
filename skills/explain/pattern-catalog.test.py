@@ -25,7 +25,7 @@ EXPECTED = {
         "skills/design-microservices/SKILL.md": r"microservice"},
     "Hexagonal / Ports and Adapters, Clean Architecture": {
         "skills/design-implementation/SKILL.md": r"clean|port",
-        "rules/tdd-workflow.md": r"fake.{0,20}port"},
+        "rules/delivery/tdd-workflow.md": r"fake.{0,20}port"},
     "Layered (controller → service → repository)": {
         "skills/design-implementation/SKILL.md": r"controller / DTO / mapper / application-service"},
     "API Gateway / Backend for Frontend": {
@@ -34,64 +34,64 @@ EXPECTED = {
     "API-led connectivity (System / Process / Experience)": {
         "rules/product/api-led-connectivity.md": r"experience"},
     "Contract-first API": {
-        "rules/api-contract-fidelity.md": r"operationId",
-        "rules/graphql-contract-fidelity.md": r"\.graphqls"},
+        "rules/api/api-contract-fidelity.md": r"operationId",
+        "rules/api/graphql-contract-fidelity.md": r"\.graphqls"},
     "Event-driven integration, Domain Events": {
         "skills/design-aggregate/SKILL.md": r"domain event catalog"},
     "Saga (orchestration or choreography), TCC": {
-        "rules/scalardb-saga-patterns.md": r"orchestrat|choreograph"},
+        "rules/scalardb/scalardb-saga-patterns.md": r"orchestrat|choreograph"},
     "Two-phase commit across services": {
-        "rules/scalardb-2pc-legacy.md": r"two-phase|2pc"},
+        "rules/scalardb/scalardb-2pc-legacy.md": r"two-phase|2pc"},
     "Shared cluster / Global transaction": {
-        "rules/scalardb-cross-service-transactions.md": r"shared cluster|global transaction"},
+        "rules/scalardb/scalardb-cross-service-transactions.md": r"shared cluster|global transaction"},
     "Strangler Fig": {
         "skills/generate-characterization-tests/SKILL.md": r"strangl",
         "skills/design-microservices/SKILL.md": r"transformation plan"},
     "HTAP / analytics separation": {
         "skills/design-scalardb-analytics/SKILL.md": r"htap|spark"},
     "GitOps, immutable images": {
-        "rules/okf-k8s-tf-bundle.md": r"argo|digest|cosign"},
+        "rules/knowledge/okf-k8s-tf-bundle.md": r"argo|digest|cosign"},
     "Architecture Decision Records": {
-        "rules/architecture-decision-records.md": r"madr"},
+        "rules/design/architecture-decision-records.md": r"madr"},
     "Aggregate (root, invariants, one transaction per command)": {
-        "rules/aggregate-design.md": r"one command, one aggregate"},
+        "rules/design/aggregate-design.md": r"one command, one aggregate"},
     "Entity / Value Object": {
-        "rules/aggregate-design.md": r"value object"},
+        "rules/design/aggregate-design.md": r"value object"},
     "Repository": {
-        "rules/aggregate-design.md": r"repository"},
+        "rules/design/aggregate-design.md": r"repository"},
     "Domain Service / Application Service": {
         "skills/design-implementation/SKILL.md": r"domain service|application service"},
     "Factory, Specification": {
-        "rules/aggregate-design.md": r"factory"},
+        "rules/design/aggregate-design.md": r"factory"},
     "State machine": {
-        "rules/state-modeling.md": r"state [x×] event"},
+        "rules/design/state-modeling.md": r"state [x×] event"},
     "Transaction boundary / Unit of Work": {
-        "rules/scalardb-crud-patterns.md": r"commit",
-        "rules/scalardb-jdbc-patterns.md": r"commit"},
+        "rules/scalardb/scalardb-crud-patterns.md": r"commit",
+        "rules/scalardb/scalardb-jdbc-patterns.md": r"commit"},
     "Optimistic concurrency and retry": {
-        "rules/scalardb-exception-handling.md": r"retry"},
+        "rules/scalardb/scalardb-exception-handling.md": r"retry"},
     "Unknown-outcome handling": {
-        "rules/scalardb-exception-handling.md": r"UnknownTransactionStatusException",
-        "rules/api-error-standard.md": r"UnknownTransactionStatusException"},
+        "rules/scalardb/scalardb-exception-handling.md": r"UnknownTransactionStatusException",
+        "rules/api/api-error-standard.md": r"UnknownTransactionStatusException"},
     "Idempotency key": {
-        "rules/api-contract-fidelity.md": r"idempoten",
-        "rules/scalardb-saga-patterns.md": r"idempoten"},
+        "rules/api/api-contract-fidelity.md": r"idempoten",
+        "rules/scalardb/scalardb-saga-patterns.md": r"idempoten"},
     "Problem Details error responses": {
-        "rules/api-error-standard.md": r"9457"},
+        "rules/api/api-error-standard.md": r"9457"},
     "DTO mapping and validation at the edge": {
         "skills/design-implementation/SKILL.md": r"request dto",
-        "rules/api-contract-fidelity.md": r"validation"},
+        "rules/api/api-contract-fidelity.md": r"validation"},
     "DataLoader batching": {
-        "rules/graphql-security-checks.md": r"dataloader"},
+        "rules/api/graphql-security-checks.md": r"dataloader"},
     "Tenant isolation": {
-        "rules/api-security-checks.md": r"tenant"},
+        "rules/api/api-security-checks.md": r"tenant"},
     "Test-first (Red → Green → Refactor), ATDD": {
-        "rules/tdd-workflow.md": r"atdd"},
+        "rules/delivery/tdd-workflow.md": r"atdd"},
     "Contract tests, characterization tests": {
-        "rules/api-contract-fidelity.md": r"contract test",
+        "rules/api/api-contract-fidelity.md": r"contract test",
         "skills/generate-characterization-tests/SKILL.md": r"characteri"},
     "Quality gate": {
-        "rules/ai-code-quality-gate.md": r"eight"},
+        "rules/delivery/ai-code-quality-gate.md": r"eight"},
     "Atomic Design components, Storybook": {
         "rules/product/atomic-react-storybook.md": r"storybook"},
     "Design tokens (DTCG)": {
@@ -101,7 +101,7 @@ EXPECTED = {
     "God service / shared database": {
         "skills/evaluate-mmi/SKILL.md": r"god-class"},
     "Framework-owned repository": {
-        "rules/aggregate-design.md": r"repository"},
+        "rules/design/aggregate-design.md": r"repository"},
     "Product Vision Board, PR-FAQ": {
         "rules/product/vision-frameworks.md": r"vision board"},
     "North Star Metric, input metrics, guardrails": {

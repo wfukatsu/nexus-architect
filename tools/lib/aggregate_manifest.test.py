@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Executable check of the aggregate design contract.
 
-`/architect:design-aggregate` states seven well-formedness rules (@rules/aggregate-design.md §3)
+`/architect:design-aggregate` states seven well-formedness rules (@rules/design/aggregate-design.md §3)
 and a concrete example on both sides of every invariant. Prose cannot enforce either, so this
 asserts the validator does: each case below is a model that reads perfectly well and is wrong,
 and the suite fails if the validator would let it through.

@@ -2,7 +2,7 @@
 """Learned rules: what the reviews keep finding, kept as rules the design skills read.
 
 A finding the six review perspectives raise on project A is raised again on project B unless
-something carries it forward. This store does (rules/learned-rules.md): `review-synthesizer`
+something carries it forward. This store does (rules/knowledge/learned-rules.md): `review-synthesizer`
 proposes a rule from a recurring finding, a person accepts or rejects it, and the design skills
 read the accepted rules for their phase before they decide anything.
 
@@ -220,7 +220,7 @@ def render_markdown(project_dir, path=None):
              'generated_at: "%s"' % now_iso(), "input_files:", "  - %s" % os.path.relpath(path, project_dir),
              "---", "", "# Learned Rules", "",
              "Rules proposed from recurring review findings and decided by a person "
-             "(rules/learned-rules.md). The design skills read the accepted ones for their phase.", ""]
+             "(rules/knowledge/learned-rules.md). The design skills read the accepted ones for their phase.", ""]
     for status in STATUSES:
         rules = select(data, status=status)
         lines.append("## %s (%d)" % (status.capitalize(), len(rules)))

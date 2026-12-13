@@ -5,5 +5,5 @@
     "/architect:pipeline . --profile=full --lang=en"
   ],
   "expected": "expected.json",
-  "input_sha256": "1bab26dd61090475663f6e4c444424bcb50788c91e2bf179b228b9a9fd4c16b3"
+  "input_sha256": "ece6fb11b4d59e9ff546ee8ab891dbbb2cc52224f937c6b09c33764e0f970a69"
 }

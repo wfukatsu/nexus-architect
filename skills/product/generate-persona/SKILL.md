@@ -46,7 +46,7 @@ explicitly a **proto-persona** scaffold.
   research confirms it. Prefer research data wherever it exists.
 - **Never fabricate demographics or quotes.** Ask the unknown with AskUserQuestion — free text via
   the appended "Other" for anything the options cannot express — and record `TBD` in Open Questions
-  only for what stays unanswered (@rules/open-questions.md).
+  only for what stays unanswered (@rules/reports/open-questions.md).
 - **Name a primary persona** — the product cannot be optimized for "everyone".
 - **Stop condition**: ≥1 job story per persona, each persona card complete (or `TBD`/`[proto]`),
   and a primary persona designated.
@@ -65,13 +65,13 @@ explicitly a **proto-persona** scaffold.
    social). Apply `@rules/product/persona-jtbd.md`.
 3. **Build cards** — context, Pains, Gains, JTBD, verbatim quote from research. With no research
    input the quote is not written, not even marked `[proto]`: record one `OQ-` entry asking for a
-   real user quote (@rules/open-questions.md) and put `TBD (OQ-###)` in the field.
+   real user quote (@rules/reports/open-questions.md) and put `TBD (OQ-###)` in the field.
 4. **Prioritize** — designate the primary persona vs secondary / anti-personas.
 5. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `JOB-`/`PER-` nodes to `work/traceability.json` with Upstream
    `VIS-` references.
 6. **Record** — write the file; append decisions to `work/context.md`; keep the `[proto]` markers on
    unvalidated claims; ask remaining unknowns and log only what stays open
-   (@rules/open-questions.md).
+   (@rules/reports/open-questions.md).
 
 ## Output
 

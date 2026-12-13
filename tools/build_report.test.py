@@ -437,7 +437,7 @@ try:
           h2_ids)
     check("the summary section is present", 'id="summary"' in doc)
 
-    # --- ELI5 digest (rules/eli5-summary.md) ----------------------------------
+    # --- ELI5 digest (rules/reports/eli5-summary.md) ----------------------------------
     summary = summary_of(doc)
     check("the executive summary carries the ELI5 digest when a document has the section",
           "ELI5 digest" in summary and "one cashier per order" in summary)

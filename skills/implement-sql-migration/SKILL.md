@@ -40,7 +40,7 @@ implementation must be merged into the new skeleton by hand. Generated resources
 `schema.json`) are replaced whole.
 
 Implementing the `core_api` methods and the application-side skeletons is the next step, test-first
-(@rules/tdd-workflow.md); the golden checks of `verify-sql-migration` are their outer loop.
+(@rules/delivery/tdd-workflow.md); the golden checks of `verify-sql-migration` are their outer loop.
 
 ## Invocation
 
@@ -52,7 +52,7 @@ Implementing the `core_api` methods and the application-side skeletons is the ne
 - `--out` — Output directory; defaults to `generated/sql-migration/<namespace>/`.
 - `--package` — Java package of the generated classes; asked when omitted (candidates from the application's packages).
 - `--confirm-versions` / `--no-confirm-versions` — Whether the resolved dependency versions are confirmed before
-  pinning (@rules/dependency-versions.md §4).
+  pinning (@rules/delivery/dependency-versions.md §4).
 - `--refresh-versions` — Re-resolve versions even when `work/version-decisions.json` is recent.
 - `--dry-run` — Run the gate and report what would be generated; write nothing.
 - `--auto` — No questions; versions adopted per the rule, the package defaults to `<namespace>.migration`.
@@ -67,7 +67,7 @@ Implementing the `core_api` methods and the application-side skeletons is the ne
 - **Generated is not implemented.** Skeletons throw `UnsupportedOperationException`; the report counts them as work
   remaining, never as migrated statements.
 - **Transactions follow the ScalarDB rules.** A write skeleton commits once and rolls back on failure, except on
-  `UnknownTransactionStatusException`, whose outcome is unknown (@rules/scalardb-exception-handling.md).
+  `UnknownTransactionStatusException`, whose outcome is unknown (@rules/scalardb/scalardb-exception-handling.md).
 - **`generated/` only.** The generator writes nowhere else and replaces only a directory it wrote before.
 
 ## Prerequisites
@@ -103,7 +103,7 @@ skill; the hooks are inert there.
    `postgres_sql`, `org.postgresql:postgresql` (the application reaches the frontend with the ordinary
    PostgreSQL driver). Reuse `work/version-decisions.json` when under seven days
    old; otherwise look each up from its registry, choose stable and mutually compatible releases, confirm per the
-   flags, and write the entries (@rules/dependency-versions.md). The ScalarDB version matches the manifest's
+   flags, and write the entries (@rules/delivery/dependency-versions.md). The ScalarDB version matches the manifest's
    `target.scalardb_version` line when it names one.
 3. **Choose the package** from `--package`, or ask with candidates taken from the application's source roots.
 4. **Generate behind the gate.**
@@ -156,7 +156,7 @@ Report structure (frontmatter `title`, `schema_version: 1`, `phase: "Phase 6: Im
   the isolation level every ScalarDB application must share), through the PostgreSQL frontend (`postgres_sql`,
   with the deployment and namespace of `target.postgres`, **each transpiled statement named as unproven**, and
   the unticked lines of `POSTGRES-SQL.md` counted), not generated
-- **Version Decisions** — the table of @rules/dependency-versions.md §3
+- **Version Decisions** — the table of @rules/delivery/dependency-versions.md §3
 - **Gate** — the manifest hash the module was generated from, the build result, each plan's `validate` result
 - **Work Remaining** — one row per `core_api` method and application-side skeleton: SQM ID, class, pattern,
   semantics to keep, owning aggregate

@@ -57,11 +57,11 @@ Produce one deliverable:
 6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `SLA-`/`SLO-` nodes to `work/traceability.json` with Upstream
    `FEAT-`/`POS-` references.
 7. **Record** — write the file; append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 ## Output
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 `reports/04_quality/sla.md`, with `SLA-`/`SLO-` tables (Upstream column), error budgets, and tiers.

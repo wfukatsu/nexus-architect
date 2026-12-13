@@ -34,7 +34,7 @@ FAILED = 0
 
 def rule_named_store(root):
     """The store as read after its first header cell is renamed to the field name
-    rules/open-questions.md §6 uses; the file is put back afterwards."""
+    rules/reports/open-questions.md §6 uses; the file is put back afterwards."""
     path = os.path.join(root, "work", "context.md")
     original = open(path, encoding="utf-8").read()
     with open(path, "w", encoding="utf-8") as handle:

@@ -6,7 +6,7 @@ info:
   description: |-
     Ordering bounded context (BC-1, AGG-001 Order, STM-001). Coordinates checkout as two ScalarDB global transactions TX-A / TX-B around the external charge (ADR-012).
 
-    Contract per rules/api-contract-fidelity.md: code may not exceed or contradict it. Errors: RFC 9457 Problem Details only (problem-types.md). Pagination: limit + opaque cursor; sorting: allow-listed `sort`; filters: named query parameters. Versioning: URI major version (/v1), additive-only within a major version.
+    Contract per rules/api/api-contract-fidelity.md: code may not exceed or contradict it. Errors: RFC 9457 Problem Details only (problem-types.md). Pagination: limit + opaque cursor; sorting: allow-listed `sort`; filters: named query parameters. Versioning: URI major version (/v1), additive-only within a major version.
 servers:
 - url: https://api.ec-monolith.example/api/v1
   description: Public entry through the API gateway

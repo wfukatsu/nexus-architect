@@ -63,7 +63,7 @@ workflow; use the architect one on the legacy-refactoring path.
 - **Do not fabricate steps.** If the journey/job story does not cover a step, ask the user what
   happens there (AskUserQuestion with the plausible flows as options; ask in prose when the step has
   no candidate shape) and mark it `TBD` + Open Question only if it stays unanswered — never invent
-  business behavior (@rules/open-questions.md).
+  business behavior (@rules/reports/open-questions.md).
 - **Stop condition**: for each targeted persona×job, the file exists with an actors table (≥1 `PER-`),
   a work-items table, a numbered main flow whose activities trace to `JOB-`/`JNY-`, and a Mermaid
   sequence diagram.
@@ -96,7 +96,7 @@ If personas are absent, do not silently degrade to a generic flow — tell the u
    @rules/product/event-storming.md §3; the activities are its commands in event order and the
    table is the Process Model section (§4). Otherwise turn the `JOB-` story ("When … I want to … so I can …") and the matching
    journey actions/stages into a numbered happy-path sequence at user-task granularity: who does
-   what, with which work item, to whom. Uncovered steps are asked (@rules/open-questions.md); only
+   what, with which work item, to whom. Uncovered steps are asked (@rules/reports/open-questions.md); only
    what stays unanswered → `TBD` + Open Question.
 6. **Capture exceptions** — up to 3 significant alternative/error paths (from journey pains or
    Moments of Truth).
@@ -105,7 +105,7 @@ If personas are absent, do not silently degrade to a generic flow — tell the u
 8. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `STORY-` nodes to `work/traceability.json` with Upstream references
    to the `PER-`, `JOB-`, and `JNY-` (and `CTX-` when scoped) it derives from.
 9. **Record** — write the file(s); append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 **Standalone stamp.** `create-domain-story` is a phase name in both manifests, so the registry entry has to say
 whose it is. Run by `/product:start`, the orchestrator stamps it. Run on its own, this skill does
@@ -206,14 +206,14 @@ feature or context.]
 - Use `sequenceDiagram`. Node IDs in English; display labels in the configured output language.
 - Number each message to match the Main Flow numbering.
 - Primary diagram = happy path only; put major exceptions in a separate diagram block.
-- Apply `@rules/mermaid-best-practices.md` (quote non-ASCII labels).
+- Apply `@rules/reports/mermaid-best-practices.md` (quote non-ASCII labels).
 
 ## Reference Materials
 
 | Resource | Purpose |
 |----------|---------|
 | `@rules/product/persona-jtbd.md` | Personas, JTBD job stories — actor & activity sources |
-| `@rules/mermaid-best-practices.md` | Sequence-diagram syntax and label rules |
+| `@rules/reports/mermaid-best-practices.md` | Sequence-diagram syntax and label rules |
 
 ## Related Skills
 

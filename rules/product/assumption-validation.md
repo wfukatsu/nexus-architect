@@ -62,7 +62,7 @@ with `open_assumptions` beside it. A `go` is never carried forward over an assum
 since been `killed`.
 
 Under `--auto`, a `no-go` is recorded as an Open Question with status `unasked`
-(@rules/open-questions.md §5). Its question is whether to revise the Phase-1 artifacts or stop,
+(@rules/reports/open-questions.md §5). Its question is whether to revise the Phase-1 artifacts or stop,
 its owner is the business sponsor (@docs/decision-roles.md), and the run halts at `start`.
 
 ## ID convention

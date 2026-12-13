@@ -148,7 +148,7 @@ reports/08_infrastructure/
 ```
 
 The design document and the review report open with the plain-language `## ELI5` section of
-`rules/eli5-summary.md` (the templates carry the placeholder); the environment matrix and the ADRs
+`rules/reports/eli5-summary.md` (the templates carry the placeholder); the environment matrix and the ADRs
 are exempt. Inside a pipeline project the frontmatter hook enforces it per `options.eli5`; a
 standalone run writing to `docs/infra/` has neither, and the skill writes the section on its own.
 
@@ -177,7 +177,7 @@ when they exist.
 - **Promotion moves a digest**, not code and not a tag. Every promotion commit must trace back to
   the source digest, the build pipeline and the signature.
 - **Versions are looked up, never recalled** — the same rule the rest of the repository follows
-  ([`rules/dependency-versions.md`](../rules/dependency-versions.md)).
+  ([`rules/delivery/dependency-versions.md`](../rules/delivery/dependency-versions.md)).
 - **Implementation runs on sonnet.** When it hits genuinely hard ground — a complex migration,
   state surgery, a CRD upgrade — it will say so and suggest `/model opus` rather than pushing
   through.
@@ -186,6 +186,6 @@ when they exist.
 
 | Rule | Covers |
 |------|--------|
-| [`rules/okf-k8s-tf-bundle.md`](../rules/okf-k8s-tf-bundle.md) | Resolving the bundle, the topic map, the three tiers, freshness, citation form, source precedence |
+| [`rules/knowledge/okf-k8s-tf-bundle.md`](../rules/knowledge/okf-k8s-tf-bundle.md) | Resolving the bundle, the topic map, the three tiers, freshness, citation form, source precedence |
 | [`rules/infra/environments.md`](../rules/infra/environments.md) | The four environments, coverage, parity, promotion, the local-relaxation table, the review checklist |
 | [`rules/infra/multi-cloud.md`](../rules/infra/multi-cloud.md) | The portability boundary, the cloud service mapping, state boundaries, delivery and observability across clouds, anti-patterns |

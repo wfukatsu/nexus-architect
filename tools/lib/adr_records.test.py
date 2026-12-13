@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Contract test for `adr_records.py` — the ADR directory rules of
-@rules/architecture-decision-records.md §2–§4, each exercised with one well-formed record and
+@rules/design/architecture-decision-records.md §2–§4, each exercised with one well-formed record and
 the defect it rejects. Exit 1 on any failure."""
 
 import os

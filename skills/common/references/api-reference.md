@@ -39,7 +39,7 @@ manager.close();
 One transaction made of **branches**, one per process. One process begins and commits (or rolls
 back); every process — the orchestrator included — runs its CRUD on a branch and ends it exactly
 once. The same code runs on a shared cluster and on separated clusters with a Transaction
-Coordinator; only configuration differs (`rules/scalardb-cross-service-transactions.md`).
+Coordinator; only configuration differs (`rules/scalardb/scalardb-cross-service-transactions.md`).
 
 ```java
 GlobalTransactionManager manager = factory.getGlobalTransactionManager();

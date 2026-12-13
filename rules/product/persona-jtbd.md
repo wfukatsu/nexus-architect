@@ -27,7 +27,7 @@ For each persona, record:
 - **Gains** — desired outcomes and benefits
 - **Verbatim quote** — in the user's own words, from research only. With no research input the
   field stays unfilled: `TBD (OQ-###)` with an `OQ-` entry asking for a real quote
-  (@rules/open-questions.md) — never an invented quote, and never one marked `[proto]`
+  (@rules/reports/open-questions.md) — never an invented quote, and never one marked `[proto]`
 
 Each persona gets a `PER-xxx` ID.
 
@@ -40,7 +40,7 @@ Each persona gets a `PER-xxx` ID.
 - **Research-based** — backed by interviews/data (`--input`). Promote proto → research-based by
   replacing assumptions with cited evidence.
 
-**Never fabricate demographics or quotes.** Unknowns are asked (@rules/open-questions.md) and are
+**Never fabricate demographics or quotes.** Unknowns are asked (@rules/reports/open-questions.md) and are
 `TBD` in Open Questions only when they stay unanswered. Prefer research data over generation
 whenever it exists.
 

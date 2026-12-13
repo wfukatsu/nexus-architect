@@ -26,12 +26,12 @@ Ask which language to use for output documents (English default / Japanese), unl
 given. Record it in `work/pipeline-progress.json` under `options.output_language`.
 
 Ask the same way whether `generate-frontend` should **confirm the dependency versions** it resolves
-before pinning them (see @rules/dependency-versions.md), and record it as
+before pinning them (see @rules/delivery/dependency-versions.md), and record it as
 `options.confirm_versions` (`true` = ask, default; `false` = adopt the resolved stable set silently).
 `--confirm-versions` / `--no-confirm-versions` override it per run.
 
 Ask, in the same batch, which reports open with the plain-language **ELI5 section** of
-@rules/eli5-summary.md — the technical ones (data model, domain map, SLA, NFR, architecture; the
+@rules/reports/eli5-summary.md — the technical ones (data model, domain map, SLA, NFR, architecture; the
 default), every report, or none — and record it as `options.eli5` (`technical` / `all` / `off`).
 
 ## Workflow Selection
@@ -103,7 +103,7 @@ default), every report, or none — and record it as `options.eli5` (`technical`
    `options.design_system` in `pipeline-progress.json` so the mocks inject `tokens.css`. Mode:
    - `--auto`: build a neutral, accessible default system (or `--import=<path>` when the user
      supplied one); never fabricate brand values — unknowns become `TBD`, recorded `unasked`
-     (@rules/open-questions.md §5).
+     (@rules/reports/open-questions.md §5).
    - interactive: offer **build** (derive tokens from positioning/personas) vs **incorporate**
      (`--import` an existing Tailwind / DTCG / Figma Tokens / CSS theme).
    If skipped, `generate-ui-mock` falls back to its built-in defaults.
@@ -126,7 +126,7 @@ default), every report, or none — and record it as `options.eli5` (`technical`
    - the file exists (an earlier run, or the user supplied it) → the phase reads it as usual;
    - it does not → the phase asks the user for the facts it would have read there — the target
      group for `generate-persona`, what is in and out of scope for `define-features` — through
-     `AskUserQuestion` (@rules/open-questions.md), records the answers in `work/context.md`, and
+     `AskUserQuestion` (@rules/reports/open-questions.md), records the answers in `work/context.md`, and
      writes what stays unknown as `TBD` with its `OQ-` ID; under `--auto` they are recorded
      `unasked`.
    A producer that **is** in the profile and did not complete still blocks its consumers, and
@@ -158,7 +158,7 @@ Agent(
            Invoke the skill `product:{phase}` with the Skill tool, with these arguments:
            {arguments} --auto, and follow it to completion.
            You cannot ask the user: an unknown is recorded `unasked` with its question text and
-           the options you would have offered (@rules/open-questions.md §5).
+           the options you would have offered (@rules/reports/open-questions.md §5).
            Where the skill has you spawn sub-agents of your own, pass `run_in_background: false`
            on each and do not finish until they have returned and the phase's outputs are written.
            If a call is refused because the concurrent sub-agent limit is reached, do not retry:
@@ -212,7 +212,7 @@ If a phase is skipped, downstream skills treat its output as absent (`TBD`), nev
 For long runs, periodically update `work/context.md`: key decisions, open assumptions, and the
 `## Open Questions` table. Open Questions are carried across phases, not restated per phase — each
 skill re-asks the `deferred` / `unasked` entries it needs and updates them in place under their
-existing `OQ-` IDs (@rules/open-questions.md §7). Under `--auto` nothing is asked — `--profile`
+existing `OQ-` IDs (@rules/reports/open-questions.md §7). Under `--auto` nothing is asked — `--profile`
 alone narrows the phases and leaves the run interactive; the entries are recorded `unasked` and
 surfaced by `/product:report`.
 

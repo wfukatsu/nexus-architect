@@ -5,7 +5,7 @@ with its users, roles and privileges (RBAC) and its attribute-based access contr
 statement, setting and code fragment here was run by `samples/scalardb-oidc-access-control/`
 against ScalarDB Cluster 3.20.2 and Keycloak 26.2; a probe id such as C4 points at the claim that
 asserts it, and the results are under `docs/scalardb-access-control-verification/`. The design
-rules are `rules/scalardb-access-control.md`; `/architect:design-scalardb-access-control` applies
+rules are `rules/scalardb/scalardb-access-control.md`; `/architect:design-scalardb-access-control` applies
 them.
 
 日本語: [scalardb-oidc-access-control_ja.md](scalardb-oidc-access-control_ja.md).

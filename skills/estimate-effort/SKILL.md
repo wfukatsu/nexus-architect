@@ -21,7 +21,7 @@ describe — low, typical and high, in hours and person-days — where every cou
 artifact it came from, the arithmetic was done by `tools/lib/effort_model.py`, and the estimate is
 recorded under an `EST-` ID so a later variance analysis can be held against it.
 
-Read @rules/effort-estimation.md first: it defines the method per stage, the counting rules, the
+Read @rules/delivery/effort-estimation.md first: it defines the method per stage, the counting rules, the
 drivers and the files. This skill does not estimate agent run cost (`/architect:estimate-token-cost`),
 infrastructure cost (`/architect:estimate-cost`) or a delivery date (`/architect:estimate-backlog`).
 
@@ -31,7 +31,7 @@ infrastructure cost (`/architect:estimate-cost`) or a delivery date (`/architect
   `legacy` over `requirements`; `migration` only when asked or when a database migration analysis
   is the only input. Say which stage was chosen and what a later stage would add.
 - **Count only what an artifact shows.** An item with no artifact to cite is asked
-  (`AskUserQuestion`, @rules/open-questions.md) or, under `--auto`, left out and listed as an
+  (`AskUserQuestion`, @rules/reports/open-questions.md) or, under `--auto`, left out and listed as an
   Open Question with its `OQ-` ID — never guessed into the total.
 - **Complexity and drivers follow the rule's tests** (§2, §3), each with the evidence named.
 - **Never one number.** Every figure in the report appears with its band.
@@ -76,7 +76,7 @@ Also read `work/context.md` (team, constraints, open questions) and, when presen
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

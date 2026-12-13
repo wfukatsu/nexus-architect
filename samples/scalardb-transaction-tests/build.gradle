@@ -11,7 +11,7 @@ repositories {
 }
 
 dependencies {
-    // Versions resolved from the registries per rules/dependency-versions.md, 2026-08-09; ScalarDB moved to 3.20.0 on 2026-10-31.
+    // Versions resolved from the registries per rules/delivery/dependency-versions.md, 2026-08-09; ScalarDB moved to 3.20.0 on 2026-10-31.
     implementation 'com.scalar-labs:scalardb:3.20.0'
     implementation 'org.slf4j:slf4j-simple:2.0.16'
 
@@ -31,7 +31,7 @@ tasks.register('integrationTest', Test) {
     classpath = sourceSets.test.runtimeClasspath
     testLogging { events 'passed', 'failed'; showStandardStreams = false }
     // A filter that matches nothing is a green task and an ungated build
-    // (rules/ai-code-quality-gate.md) — fail instead.
+    // (rules/delivery/ai-code-quality-gate.md) — fail instead.
     filter { failOnNoMatchingTests = true }
 }
 

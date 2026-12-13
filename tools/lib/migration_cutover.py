@@ -2,7 +2,7 @@
 """Cutover: what `cutover-runbook.json` may say, and the check of a rehearsal's log.
 
 A cutover hands the writing of some state from the legacy system to the target. The runbook
-(@rules/system-migration-stages.md §18) is the ordered procedure for one wave — quiesce writes, drain the
+(@rules/migration/system-migration-stages.md §18) is the ordered procedure for one wave — quiesce writes, drain the
 change stream, reconcile, fence the old writer, transfer ownership, route, observe — with an owner,
 a verification and an abort for every step, the recovery objectives, the point after which there
 is no way back, and what rollback means on each side of it.
@@ -196,7 +196,7 @@ def scenario_errors(scenario, log):
 
 
 def spec_errors(document, documents, stage_documents=None, project_dir=None):
-    """Violations of @rules/system-migration-stages.md §18 in a schema-valid `cutover-runbook.json`."""
+    """Violations of @rules/migration/system-migration-stages.md §18 in a schema-valid `cutover-runbook.json`."""
     errors = []
     waves = {wave["id"]: wave for wave in (stage_documents or {}).get("migration_waves", {}).get("waves", [])}
     evidence = {e["id"]: e for e in documents.get("evidence_index", {}).get("evidence", [])}

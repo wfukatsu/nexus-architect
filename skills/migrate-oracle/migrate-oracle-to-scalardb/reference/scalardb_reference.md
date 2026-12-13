@@ -80,7 +80,7 @@ ScalarDB is a **universal hybrid transaction/analytical processing (HTAP) engine
 | ScalarDB Analytics (Enterprise Option) | Analytical query processing across ScalarDB-managed and non-managed data sources — contracted separately, **not** included in Enterprise Premium |
 
 Source: `products/scalardb/3.19/features.md` in the OKF knowledge bundle. Verify against the release
-the project pins before relying on an edition boundary (`rules/scalardb-edition-profiles.md`).
+the project pins before relying on an edition boundary (`rules/scalardb/scalardb-edition-profiles.md`).
 
 
 ---

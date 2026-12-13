@@ -88,7 +88,7 @@ them; `generate-contract-tests` turns the contract into executable tests and
 emits the IaC plus the CI workflow that enforces the eight-stage quality gate (and
 `/product:generate-frontend` the frontend); then `generate-docs` documents what was emitted and
 `verify-implementation` checks it against the design — with `--gate`, running that same gate
-in-session (`rules/ai-code-quality-gate.md`). On the legacy path `generate-characterization-tests`
+in-session (`rules/delivery/ai-code-quality-gate.md`). On the legacy path `generate-characterization-tests`
 sits before all of this, pinning the modules a transformation step touches; on the
 backlog-delivery path the same step is Step 5b of `implement-backlog`. SQL migration is a sequence
 of its own inside the tier: `design-sql-migration` decides one route per inventoried statement,
@@ -107,7 +107,7 @@ additive** (`skills/common/progress-registry.md` § One Registry, Two Pipelines)
 | File | Rule |
 |------|------|
 | `pipeline-progress.json` | One `phases` map keyed by phase name, holding both pipelines; for a name both manifests define, the pipeline that arrives second keeps its entry under `<plugin>:<phase>` rather than over the first one's. Never re-register it, drop another manifest's entry, or reset another pipeline's `options` (notably `output_language`). Stamp `"plugin": "product"\|"architect"` on every entry — `map-domains`, `design-api`, `create-domain-story` and `report` exist in both manifests. Where it is absent, confirm a `completed` against the phase's `outputs:` on disk |
-| `traceability.json` | One graph. `define-requirements` appends `FR-`/`NFR-` (and `RULE-`/`EX-` for requirements product did not map) to what product wrote; never a second file, never truncated to `[]`. `id_prefix` on each manifest phase says which skill mints which prefix. The system-migration artifacts add `BHV-` / `BCT-` / `MAP-` / `DEV-` nodes through `tools/lib/system_migration_artifacts.py trace`, which writes every other node back untouched (`rules/system-migration.md` §8) |
+| `traceability.json` | One graph. `define-requirements` appends `FR-`/`NFR-` (and `RULE-`/`EX-` for requirements product did not map) to what product wrote; never a second file, never truncated to `[]`. `id_prefix` on each manifest phase says which skill mints which prefix. The system-migration artifacts add `BHV-` / `BCT-` / `MAP-` / `DEV-` nodes through `tools/lib/system_migration_artifacts.py trace`, which writes every other node back untouched (`rules/migration/system-migration.md` §8) |
 | `context.md` | Decisions, plus **the** Open Questions store for both plugins; `reports/00_requirements/open-questions.md` is a view rendered from it. New IDs are `max(OQ-###) + 1` over the store. Create only when absent; never overwrite |
 
 `/product:adapt-change` walks the shared graph; it **reports** architect nodes in its blast radius

@@ -60,7 +60,7 @@ Inventory コンテキスト（CTX-002）の集約で、商品 1 点の在庫カ
 
 ### 二集約・一トランザクション: StockItem + Reservation（ADR-002）
 
-`reserve` / `release` / `commit` は `local` でありながら Reservation（AGG-003）を `also_writes` に持つ。これは @rules/aggregate-design.md §4 の **第 1 ケース** — 不変条件（INV-2）が両集約を跨ぎ、両者が同一サービス・同一データストア（Inventory サービスの ScalarDB 名前空間）に存在する — に該当し、本設計で唯一の「一コマンド・一集約」の例外である。
+`reserve` / `release` / `commit` は `local` でありながら Reservation（AGG-003）を `also_writes` に持つ。これは @rules/design/aggregate-design.md §4 の **第 1 ケース** — 不変条件（INV-2）が両集約を跨ぎ、両者が同一サービス・同一データストア（Inventory サービスの ScalarDB 名前空間）に存在する — に該当し、本設計で唯一の「一コマンド・一集約」の例外である。
 
 | 項目 | 決定 |
 |------|------|
@@ -129,7 +129,7 @@ Reservation（AGG-003）は `reservationId` / `orderId` の ID 参照で結ば�
 
 ## Lifecycle
 
-StockItem は状態列を持たない。`onHand` / `reserved` は数量であって状態ではなく、いずれのコマンドもルートの「状態」に対するガードを持たない（ガードは全て数量比較）。よって状態機械には値しない（@rules/state-modeling.md §1）。ライフサイクルを持つのは Reservation 側（AGG-003）である。
+StockItem は状態列を持たない。`onHand` / `reserved` は数量であって状態ではなく、いずれのコマンドもルートの「状態」に対するガードを持たない（ガードは全て数量比較）。よって状態機械には値しない（@rules/design/state-modeling.md §1）。ライフサイクルを持つのは Reservation 側（AGG-003）である。
 
 ## Open Items
 

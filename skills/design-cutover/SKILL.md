@@ -20,7 +20,7 @@ runbook.
 
 ## Desired Outcome
 
-`reports/10_migration/cutover-runbook.json` (@rules/system-migration-stages.md §18) and a report: for
+`reports/10_migration/cutover-runbook.json` (@rules/migration/system-migration-stages.md §18) and a report: for
 each wave, the procedure by which the writing of its state passes from the legacy system to the
 target, rehearsed.
 
@@ -55,7 +55,7 @@ production: a production step is carried out by its owner, or by a script its na
   `/architect:design-security`; what is watched during `observe` from
   `/architect:design-observability`. Reference them; do not restate them.
 - **Ask for what only people know**: who owns each step, the acceptable window, who approves
-  (@rules/open-questions.md).
+  (@rules/reports/open-questions.md).
 
 ## Prerequisites
 

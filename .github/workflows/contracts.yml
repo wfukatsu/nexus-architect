@@ -1,6 +1,6 @@
 name: contracts
 
-# The repository's own gate doctrine (rules/ai-code-quality-gate.md) is that the CI half is the
+# The repository's own gate doctrine (rules/delivery/ai-code-quality-gate.md) is that the CI half is the
 # enforced one — a contract that only runs when someone remembers is not enforced at all. The
 # suites need no services and no tools beyond git, python3, bash and the two Python packages in
 # requirements.txt (markdown, pyyaml — tools/build-report.py renders with them), so this needs

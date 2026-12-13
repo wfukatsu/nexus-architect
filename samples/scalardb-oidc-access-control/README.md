@@ -4,7 +4,7 @@ What ScalarDB Cluster does when callers arrive with OIDC access tokens: who a to
 as, how its `scalardb_abac` claim narrows the rows a request reads and writes, and how the
 interface patterns of `samples/scalardb-interface-patterns/` behave with access control on.
 Asserted against running clusters and a real identity provider (Keycloak).
-`rules/scalardb-access-control.md` cites these probes with the prefix `O:`, and
+`rules/scalardb/scalardb-access-control.md` cites these probes with the prefix `O:`, and
 `docs/scalardb-oidc-access-control.md` is the implementation guide written from them.
 
 ```bash
@@ -58,8 +58,8 @@ there and its counterpart here are meant to be read side by side.
 
 Run with `SCALARDB_VERSION=<new>` and compare the new result files with the previous ones. A probe
 that fails is a finding, not a broken test: the behaviour changed. Change the claim (the test's
-display name and assertion), the sentences of `rules/scalardb-access-control.md`,
-`rules/scalardb-postgres-frontend-patterns.md` and `rules/scalardb-cross-service-transactions.md`
+display name and assertion), the sentences of `rules/scalardb/scalardb-access-control.md`,
+`rules/scalardb/scalardb-postgres-frontend-patterns.md` and `rules/scalardb/scalardb-cross-service-transactions.md`
 that cite it, `docs/scalardb-oidc-access-control.md`, and, when the checker's model is affected,
 `tools/lib/scalardb_access_control.py` with its suite, together. Commit the new result files.
 

@@ -4,7 +4,7 @@ Production multi-service transactions using ScalarDB Cluster with the CRUD API.
 
 > **Versions in this file are a dated example** (snapshot: 2026-07), not the current stable
 > release. Before emitting a `build.gradle`, resolve each pin per
-> `rules/dependency-versions.md` — the ScalarDB line, Java, and the logging/CLI libraries all
+> `rules/delivery/dependency-versions.md` — the ScalarDB line, Java, and the logging/CLI libraries all
 > move independently of this document.
 >
 > **ScalarDB ≤ 3.19 only — this interface was deprecated in 3.19 and removed in 3.20.0**, Cluster client
@@ -18,7 +18,7 @@ Production multi-service transactions using ScalarDB Cluster with the CRUD API.
 > from this template only for a release before 3.19 or as an ADR-recorded deviation, with
 > `@SuppressWarnings("deprecation")` scoped to the smallest element, an in-code rationale and a
 > migration note; verify the exact annotations against the resolved jar (`javap`). See
-> `rules/scalardb-cross-service-transactions.md`.
+> `rules/scalardb/scalardb-cross-service-transactions.md`.
 
 ## build.gradle
 

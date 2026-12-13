@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scalar product icons in system configuration diagrams (rules/scalar-product-icons.md).
+"""Scalar product icons in system configuration diagrams (rules/reports/scalar-product-icons.md).
 
 The icon set is vendored under templates/scalar-cloud-icons/: seven Scalar components, each
 drawn in four styles that sit beside a cloud's own icons (AWS, Azure, Google Cloud, OCI), plus

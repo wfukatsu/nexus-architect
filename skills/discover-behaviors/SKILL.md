@@ -22,7 +22,7 @@ replaces the belief with a catalog: each behavior of the system as one entry, sa
 found, how it is known, what it depends on and how much is at stake — and, beside the catalog, a
 count of what was not found, so that nobody reads "eleven behaviors" as "all of them".
 
-It writes, under `reports/10_migration/` (@rules/system-migration.md):
+It writes, under `reports/10_migration/` (@rules/migration/system-migration.md):
 
 - **The inventory** — every way into the system that the sources name: screens, endpoints, batch
   entry points, triggers and stored procedures, scheduled jobs, message consumers, configuration
@@ -56,7 +56,7 @@ It writes, under `reports/10_migration/` (@rules/system-migration.md):
   silently. Each gets an inventory item and a behavior.
 - **A disagreement between sources is recorded, not settled.** When the configuration, the code, a
   document and a log say different things, the entry keeps all of them in `conflicts` with an Open
-  Question; which one is intended is a person's decision (@rules/open-questions.md).
+  Question; which one is intended is a person's decision (@rules/reports/open-questions.md).
 - **What could not be read is a finding.** A source that was inaccessible or not provided, and a
   part of the system whose extent is unknown, are written into `scope`. An empty section there
   claims the whole system was read.

@@ -28,9 +28,9 @@ Generic data layer design for projects not using ScalarDB:
 |------|---------------------|--------|
 | reports/03_design/target-architecture.md | Required | /architect:design-microservices |
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — the aggregate as the concurrency scope and the unit one transaction writes, one repository per root |
-| reports/03_design/state-machines/state-machine-manifest.json | Optional | /architect:design-state-machine — the state column, its concurrency scope, and whether transition history is recorded (@rules/state-modeling.md §6) |
-| reports/04_quality/nfr.md | Optional | /product:define-nfr — read-latency and reporting targets for the Read Model / CQRS / Event Sourcing decision; absent, take them from `requirements-definition.md`'s NFR table, and ask what neither states (@rules/open-questions.md) |
-| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-data-layer`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
+| reports/03_design/state-machines/state-machine-manifest.json | Optional | /architect:design-state-machine — the state column, its concurrency scope, and whether transition history is recorded (@rules/design/state-modeling.md §6) |
+| reports/04_quality/nfr.md | Optional | /product:define-nfr — read-latency and reporting targets for the Read Model / CQRS / Event Sourcing decision; absent, take them from `requirements-definition.md`'s NFR table, and ask what neither states (@rules/reports/open-questions.md) |
+| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-data-layer`, @rules/knowledge/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
 ## Output
 
@@ -38,7 +38,7 @@ Generic data layer design for projects not using ScalarDB:
 |------|---------|
 | `reports/03_design/data-layer-design.md` | DB design, transaction management, migration, the Read Model / CQRS / Event Sourcing decision per aggregate |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Standalone Run
 
@@ -51,12 +51,12 @@ in `work/pipeline-progress.json` before starting:
 - **Recorded `false`** — go on.
 - **Recorded `true`** — the project was decided the other way. Do not overwrite it: tell the
   user what is recorded and that `/architect:design-scalardb` is the skill for that decision, and ask which holds
-  (@rules/open-questions.md). Change the option only on their answer.
+  (@rules/reports/open-questions.md). Change the option only on their answer.
 
 ## Open Questions
 
 A fact this design needs and the inputs do not state — a volume, a consistency requirement, who
-owns a decision — is asked, not guessed and not written as `TBD` (@rules/open-questions.md): put
+owns a decision — is asked, not guessed and not written as `TBD` (@rules/reports/open-questions.md): put
 it to the user with the candidate answers the inputs suggest, at most three or four in the run.
 Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work/context.md`
 § Open Questions and state the assumption the output was written under.
@@ -64,7 +64,7 @@ Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work
 ## Architecture Decision Records
 
 The decisions this skill makes that a later phase depends on — the storage engine and consistency mechanism, and the CQRS / Event Sourcing adoption verdicts — are each recorded as
-`reports/03_design/adr/adr-NNN-<slug>.md` under @rules/architecture-decision-records.md: allocate
+`reports/03_design/adr/adr-NNN-<slug>.md` under @rules/design/architecture-decision-records.md: allocate
 `ADR-` as `max + 1` over `work/traceability.json` and the directory (`redesign` registers the
 prefix; this skill appends), cite what drove the decision in `upstream` — typically `AGG-` / `STM-` / `NFR-` nodes, or `reports/` paths on the legacy path, per the rule's §2 (never
 empty), name who decided in `deciders` and — once `accepted` — who approved in `approved_by`

@@ -27,14 +27,14 @@ Ask the user which language to use for output documents:
 Record the selection in work/pipeline-progress.json under options.output_language.
 
 Ask one more project-level preference at the same time — **dependency version confirmation**: when a
-codegen skill resolves the versions it is about to pin (see @rules/dependency-versions.md), should it
+codegen skill resolves the versions it is about to pin (see @rules/delivery/dependency-versions.md), should it
 present the version decision table for approval, or adopt the resolved stable versions on its own?
 Record the answer as `options.confirm_versions` (`true` = ask, `false` = adopt silently). Default to
 `true` if the user has no preference; a per-run `--confirm-versions` / `--no-confirm-versions`
 overrides it.
 
 In the same batch, ask which reports open with the plain-language **ELI5 section** of
-@rules/eli5-summary.md — the reports written for engineers (default), every report, or none — and
+@rules/reports/eli5-summary.md — the reports written for engineers (default), every report, or none — and
 record it as `options.eli5` (`technical` / `all` / `off`). The frontmatter hook enforces the
 answer on every report write.
 
@@ -59,7 +59,7 @@ set are @skills/pipeline/SKILL.md § Profile and Depth and apply here unchanged)
 - Record `options.profile` and `options.depth` (the chosen or default depth, written out) in
   `work/pipeline-progress.json` at initialization, with the language — and `options.learnings:
   false` when `--no-learnings` was given, which stops `review-synthesizer` proposing learned
-  rules (@rules/learned-rules.md).
+  rules (@rules/knowledge/learned-rules.md).
 
 The depth then settles the three Option sections below without a second question: at `minimal`
 none is offered — the optional phases are recorded `skipped` with summary `depth minimal`; at
@@ -94,7 +94,7 @@ what they already answer:
 Then read `gates.validate-assumptions.verdict` in `work/pipeline-progress.json`. When it is not
 `go` (`no-go`, `pending`, or absent), say so — the product run's own gate has not cleared these
 artifacts — and ask with `AskUserQuestion` whether to carry them forward anyway, run
-`/product:validate-assumptions` first, or stop; record the answer (@rules/open-questions.md).
+`/product:validate-assumptions` first, or stop; record the answer (@rules/reports/open-questions.md).
 
 `define-requirements` auto-detects these reports, but pass them explicitly anyway so the handoff is
 visible and survives a non-co-located layout. The §1.4 designed gaps (per-process transaction
@@ -146,7 +146,7 @@ Offer: analyze and evaluate (recommended), analyze only, skip. When a running in
 its URL and, for screens behind a login, a Playwright storage-state file — never for credentials.
 
 Run `/architect:analyze-ui` **before** `/architect:analyze`, which takes its role guards, labels and
-screens as evidence (@rules/ui-analysis.md §9), and `/architect:evaluate-ux` — with `--base-url` /
+screens as evidence (@rules/design/ui-analysis.md §9), and `/architect:evaluate-ux` — with `--base-url` /
 `--storage-state` when given — alongside `evaluate-mmi` and `evaluate-ddd`, before
 `integrate-evaluations`.
 
@@ -209,9 +209,9 @@ rather than leaving the omission silent.
    lists what an earlier `/architect:pipeline` run, or another project on a shared store, proposed
    and nobody decided. Put them to the user in one `AskUserQuestion` call — one question per rule,
    accept / reject / "Other" with a rewording, the rule's `occurrences` and `rationale` in the
-   description — and record each with `learned_rules.py decide` (@rules/learned-rules.md §3) before
+   description — and record each with `learned_rules.py decide` (@rules/knowledge/learned-rules.md §3) before
    the first design phase, so what is accepted is in force for this run. At most four rules are
-   asked in a run (@rules/open-questions.md §2): with more, take the four with the most
+   asked in a run (@rules/reports/open-questions.md §2): with more, take the four with the most
    `occurrences`, leave the rest `proposed`, and say how many remain for the next run. Nothing
    proposed: say so in one line
 4. Execute skills in dependency order per `skill-dependencies.yaml` — a dialogue-driven phase
@@ -276,7 +276,7 @@ Agent(
            Invoke the skill `architect:{phase}` with the Skill tool, with these arguments:
            {arguments}, and follow it to completion.
            You cannot ask the user. Where the skill would ask, do what
-           @rules/open-questions.md §5 says for an unasked question: record it in the store with
+           @rules/reports/open-questions.md §5 says for an unasked question: record it in the store with
            status `unasked`, its question text and the options you would have offered, write
            `TBD (OQ-###)` at the placeholder, and continue.
            Where the skill has you spawn sub-agents of your own, pass `run_in_background: false`
@@ -324,17 +324,17 @@ When a call comes back as launched rather than finished:
 sub-agent returns `OQ-` IDs, stamp the phase `awaiting_approval` (not `completed`: its outputs
 are written but a person's answer is pending — @skills/common/progress-registry.md § Status
 Values), then put those questions to the user before the next phase starts — one
-`AskUserQuestion` batch, reusing the recorded options (@rules/open-questions.md §7). Update each
+`AskUserQuestion` batch, reusing the recorded options (@rules/reports/open-questions.md §7). Update each
 entry in place in `work/context.md` § Open Questions, substitute the answer at every `TBD (OQ-###)`
 the phase wrote, and re-render any view that shows it; when an answer changes more than a
 placeholder — a section has to be rewritten — stamp the phase `revising` while you do it. Only
 when the answers are in does the phase become `completed`. What the user defers stays `deferred`
 with its owner. A question left `unasked` at the end of an interactive run is a defect. Each
-question asked, answered or deferred is also an audit-log event (@rules/open-questions.md §6);
+question asked, answered or deferred is also an audit-log event (@rules/reports/open-questions.md §6);
 the status stamps become events on their own through the token-usage hook. When the phase is
 `review-synthesizer` and it returned proposed `LR-` ids, put each to the user in the same batch —
 accept, reject, or "Other" with a rewording — and record each answer with
-`learned_rules.py decide` (@rules/learned-rules.md §3); an accepted rule is in force for every
+`learned_rules.py decide` (@rules/knowledge/learned-rules.md §3); an accepted rule is in force for every
 design skill of the next run. Read the verdict in `reports/review/review-synthesis.json` too: a
 `FAIL` is put to the user with its blocking findings before `report` runs.
 
@@ -378,7 +378,7 @@ For long pipelines, periodically update `work/context.md`:
 - Domain insights from analysis
 - Important decisions made during design
 - Open Questions — carried across phases under stable `OQ-` IDs, re-asked by the phase that needs
-  the answer rather than restated (@rules/open-questions.md §7)
+  the answer rather than restated (@rules/reports/open-questions.md §7)
 
 ## Dependency Manifest
 

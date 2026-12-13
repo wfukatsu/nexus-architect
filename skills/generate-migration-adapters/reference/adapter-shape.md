@@ -2,7 +2,7 @@
 
 The schema is `skills/common/system-migration/schemas/v7/migration-adapters.schema.json`; this is a
 valid example to copy from: a legacy system driven through a command line and its database, and a
-target driven through an authenticated HTTP API. Field rules are `rules/system-migration-verification.md` §12.
+target driven through an authenticated HTTP API. Field rules are `rules/migration/system-migration-verification.md` §12.
 
 ```json
 {

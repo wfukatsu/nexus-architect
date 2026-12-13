@@ -41,7 +41,7 @@ Each example records:
 ## Where rules come from
 
 Before asking, harvest the candidates the artifacts already contain — asking for what a document
-already states is a defect (@rules/open-questions.md §1):
+already states is a defect (@rules/reports/open-questions.md §1):
 
 | Source | Yields |
 |--------|--------|

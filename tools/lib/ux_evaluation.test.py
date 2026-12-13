@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract test for tools/lib/ux_evaluation.py — the ten rules of @rules/ux-evaluation.md §6.
+"""Contract test for tools/lib/ux_evaluation.py — the ten rules of @rules/design/ux-evaluation.md §6.
 
 The evaluation's judgement is fenced and its arithmetic is recomputed, so both are what this suite
 pins: the UXI is the formula's value and its band the UXI's; every score stays within its metric
@@ -149,7 +149,7 @@ check("bands are half-open", [band(v) for v in (100, 80, 79.9, 60, 59.9, 40, 39.
           "poor", "poor"])
 
 print("the rule and the code agree")
-rule = open(os.path.join(REPO, "rules", "ux-evaluation.md"), encoding="utf-8").read()
+rule = open(os.path.join(REPO, "rules", "design", "ux-evaluation.md"), encoding="utf-8").read()
 table = re.findall(r"^\| ([HAECN]) \| [^|]+\| (\d+)% \|", rule, re.M)
 check("§2 states the weights the validator enforces",
       [(k, int(w) / 100.0) for k, w in table] == list(AXES), table)

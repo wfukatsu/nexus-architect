@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable check of the verification adapters (@rules/system-migration-verification.md §12,
+"""Executable check of the verification adapters (@rules/migration/system-migration-verification.md §12,
 /architect:generate-migration-adapters).
 
 Two stand-in systems are started for this suite: a legacy order desk driven through a command line
@@ -482,7 +482,7 @@ def check_skill():
                     'system_migration_artifacts.py" validate .', 'migration_adapter.py" check .',
                     'migration_adapter.py" run . adapter='):
         check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-    check("the skill cites the rule", "@rules/system-migration-verification.md §12" in skill)
+    check("the skill cites the rule", "@rules/migration/system-migration-verification.md §12" in skill)
     check("the skill names the four operations of the protocol",
           all("**%s**" % word in skill for word in ("reset", "prepare", "execute", "observe")))
     schema = M.load_schema("migration_adapters", CURRENT)
@@ -502,7 +502,7 @@ def check_skill():
     check("the shape names the shipped schema version and shows both systems",
           "schemas/v%d/migration-adapters.schema.json" % CURRENT in shape and example["schema_version"] == CURRENT
           and [entry["system"] for entry in example["adapters"]] == ["legacy", "target"])
-    with open(os.path.join(REPO, "rules", "system-migration-verification.md"), encoding="utf-8") as handle:
+    with open(os.path.join(REPO, "rules", "migration", "system-migration-verification.md"), encoding="utf-8") as handle:
         rule = handle.read()
     check("the rule names the artifact, its prefix and both commands",
           "`migration-adapters.json`" in rule and "`ADP-`" in rule and "migration_adapter.py check" in rule

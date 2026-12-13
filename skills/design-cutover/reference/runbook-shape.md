@@ -1,7 +1,7 @@
 # `cutover-runbook.json` — shape
 
 The schema is `skills/common/system-migration/stages/cutover-runbook.v1.schema.json`; this is a
-valid draft runbook. Field rules are `rules/system-migration-stages.md` §18. `rehearsals` is filled by
+valid draft runbook. Field rules are `rules/migration/system-migration-stages.md` §18. `rehearsals` is filled by
 `migration_cutover.py rehearse`, not by hand.
 
 ```json

@@ -44,7 +44,7 @@ recommendation asks for it.
 **Decisions stay with people unless delegated.** Without `--delegate`, a `decision` item is not
 acted on: it is `waiting`. With `--delegate=<name>`, a question that has a documented default or a
 recommended option among its Options offered is answered with it, by the rules of
-@rules/open-questions.md §6, and the Answer cell ends `(delegated: <name>)`. Never answered by
+@rules/reports/open-questions.md §6, and the Answer cell ends `(delegated: <name>)`. Never answered by
 delegation: a question whose Impact opens with `design-forking:` (§5 of that rule), and a question
 with no option the design itself recommends. Those stay `waiting` whatever the flag says.
 
@@ -108,7 +108,7 @@ change. For each document:
 - change the sections the findings name, and what those changes make untrue elsewhere in the same
   document. Do not rewrite sections no finding touches, and do not regenerate the file;
 - a decision a later phase depends on that the revision changes is a new ADR superseding the old
-  one (@rules/architecture-decision-records.md), never an edit of an accepted record;
+  one (@rules/design/architecture-decision-records.md), never an edit of an accepted record;
 - update `generated_at` in the frontmatter and add the finding ids to a `revised_for` list there.
 
 Revise documents one after another when two findings span them (the schema, then the transaction
@@ -195,7 +195,7 @@ to, and go to Step 2.
    and `waiting` items alone account for it
 
 Output language: `options.output_language` of the registry, for the reply and for every revised
-report; the plan file's keys and classes stay as written here (@rules/output-conventions.md).
+report; the plan file's keys and classes stay as written here (@rules/reports/output-conventions.md).
 
 ## Related Skills
 

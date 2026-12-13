@@ -69,7 +69,7 @@ translated in `docs/codex-usage.md` § Runtime Paths.
 | `TodoWrite`, `ExitPlanMode` | the tools | a local todo file if needed; ignore | ignore |
 
 `/architect:pipeline` is non-interactive on every runtime: a question a phase would ask is
-recorded `unasked` (`rules/open-questions.md` §5). Under Claude Code each phase is a sub-agent on
+recorded `unasked` (`rules/reports/open-questions.md` §5). Under Claude Code each phase is a sub-agent on
 the manifest's `model`; elsewhere run the phases in manifest order on the session model.
 
 ## Repository Mechanics
@@ -81,7 +81,7 @@ There is no build step. The authoring rules, with the measurements behind them, 
 
 - **Packaging.** `.claude-plugin/marketplace.json` defines the four plugins, each with its version, and lists the skill directories it ships. Adding a skill is `skills/<name>/SKILL.md` **and** its path in the plugin's `skills` array, then the counts and lists that name it — the checklist is `.claude/skills/add-skill/SKILL.md` (`/add-skill` under Claude Code). Only the migration sub-skills stay unregistered, by design.
 - **Anatomy.** One self-contained `SKILL.md` per skill, under 500 lines (a step's template or long example goes in `reference/` beside it), with frontmatter `description` (≤ 300 characters, no flags), `argument-hint` when it takes arguments (restated in the body), `model`, and where needed `disable-model-invocation` / `allowed-tools`. No `name` key, no key Claude Code does not document. Body: Desired Outcome → Decision Criteria → Prerequisites → steps, opening with the `Shared files:` line when it cites `@rules/…`-style paths. English only; `output_language` governs generated reports, never the skills.
-- **Hooks** (`hooks/hooks.json`; fire automatically under Claude Code, never bypass). `block-on-gate-fail.sh` before a Bash `git push`, PR/MR create or merge, refusing it while the pipeline project's `quality-gate.json` says FAIL; `validate-mermaid.sh` on every Write/Edit of Markdown; `validate-frontmatter.sh` (frontmatter/ELI5) and `validate-security-masking.sh` (secrets) on `reports/**` inside a pipeline project (one with `work/pipeline-progress.json` above the file); `record_token_usage.py` after Write/Edit/Agent and at Stop/SubagentStop, appending to `work/token-usage.json` (`rules/token-pricing.md`) and the `PHASE_*` events of `work/audit/events.jsonl` (`skills/common/progress-registry.md` § Audit Log; skills append the gate, question, decision and PR events through `tools/lib/audit_log.py`). Every enabled plugin loads its own copy, so `hooks/claim.sh` lets one copy per `tool_use_id` act — keep that guard in any hook you add. Hook mode exits 2 (fed back for self-correction); CLI mode with file arguments exits 1.
+- **Hooks** (`hooks/hooks.json`; fire automatically under Claude Code, never bypass). `block-on-gate-fail.sh` before a Bash `git push`, PR/MR create or merge, refusing it while the pipeline project's `quality-gate.json` says FAIL; `validate-mermaid.sh` on every Write/Edit of Markdown; `validate-frontmatter.sh` (frontmatter/ELI5) and `validate-security-masking.sh` (secrets) on `reports/**` inside a pipeline project (one with `work/pipeline-progress.json` above the file); `record_token_usage.py` after Write/Edit/Agent and at Stop/SubagentStop, appending to `work/token-usage.json` (`rules/delivery/token-pricing.md`) and the `PHASE_*` events of `work/audit/events.jsonl` (`skills/common/progress-registry.md` § Audit Log; skills append the gate, question, decision and PR events through `tools/lib/audit_log.py`). Every enabled plugin loads its own copy, so `hooks/claim.sh` lets one copy per `tool_use_id` act — keep that guard in any hook you add. Hook mode exits 2 (fed back for self-correction); CLI mode with file arguments exits 1.
 - **Tests.** No unit-test framework; each suite is an executable contract that exits 1 on failure. `bash tools/run-tests.sh` runs them all (`-v` streams, a substring selects); it discovers any `*.test.py` / `*.test.sh`. Run it before calling a change done and show its summary line — a commit or pull request says how it was verified, or that it was not; under Claude Code a Stop hook (`.claude/hooks/contracts-on-stop.sh`) runs it when sources changed. The SQL migration suites print SKIP without `sqlglot` — put a venv with `requirements.txt` on `PATH`, since CI fails where a local run skips. `.github/workflows/contracts.yml` runs the same on every push and pull request, then `claude plugin validate . --strict` and `claude plugin validate skills --strict` on a pinned version (which do not reach `skills/product/`, `skills/infra/` or unknown frontmatter keys — the suites own those). What each suite guards is `docs/test-suites.md`; a new suite gets its row in the same commit, or `tools/docs_consistency.test.py` fails. Behavioural evals (`evals/`, `tools/eval-plugin.sh <plugin>`) cost money and run on demand when a `description` changes; outcome evals (`tools/eval-outcomes.sh run|grade`) score what a run produced. Not in the runner: `samples/scalardb-transaction-tests/` (`./gradlew integrationTest`, after a ScalarDB bump). The weekly `refresh-okf-k8s-tf.yml` workflow is not a gate: it collects the k8s-tf bundle's public upstream and opens a pull request; revising the documents is `/architect:revise-knowledge`.
 - **Release.** Git-flow by hand, all four plugins on one version number. The steps are `.claude/skills/release/SKILL.md` (`/release` under Claude Code; other runtimes open the file and follow it).
 
@@ -132,11 +132,11 @@ the session's model, every other phase a sub-agent on its manifest model). No ph
 
 All outputs are git-ignored in the project being worked on: `reports/` (analysis and design
 documents), `generated/` (code per service), `work/` (pipeline state, intermediate files). Naming
-and frontmatter: `rules/output-conventions.md`. Report prose follows the project's
+and frontmatter: `rules/reports/output-conventions.md`. Report prose follows the project's
 `options.output_language` (`en` default, or `ja`); frontmatter keys, Mermaid node IDs, skills and
 rules stay English. Files are kebab-case with YAML frontmatter carrying `schema_version`, every
 diagram is Mermaid, and each step writes its file on completion. An unknown a skill cannot resolve
-is asked, not written as `TBD` (`rules/open-questions.md`). The other house rules — ELI5,
+is asked, not written as `TBD` (`rules/reports/open-questions.md`). The other house rules — ELI5,
 dependency versions, the two knowledge bundles, API contract, quality gate — are one line each in
 `docs/rules-index.md` § House Rules in Brief.
 
@@ -158,9 +158,9 @@ being edited. By area:
 | Anything a suite guards, or a new suite | `docs/test-suites.md` |
 | The handoff or `adapt-change` | `docs/design.md` §1, §7 |
 | A `/product:*` skill | the one file under `rules/product/` its SKILL.md names |
-| A `/infra:*` skill, or any infrastructure decision | `rules/okf-k8s-tf-bundle.md`, `rules/infra/*.md`, `docs/infrastructure.md` |
-| Any ScalarDB / ScalarDL / Saga decision | `rules/okf-knowledge-bundle.md` first, then the `rules/scalardb-*.md` the index names |
-| An API surface, API code or contract tests | `rules/api-*.md`, `rules/graphql-*.md` |
-| What a skill emits under `reports/` | `rules/output-conventions.md`, `rules/eli5-summary.md`, `rules/open-questions.md` |
-| Merge-bound or generated code, or a pinned version | `rules/tdd-workflow.md`, `rules/ai-code-quality-gate.md`, `rules/dependency-versions.md` |
+| A `/infra:*` skill, or any infrastructure decision | `rules/knowledge/okf-k8s-tf-bundle.md`, `rules/infra/*.md`, `docs/infrastructure.md` |
+| Any ScalarDB / ScalarDL / Saga decision | `rules/knowledge/okf-knowledge-bundle.md` first, then the `rules/scalardb/*.md` the index names |
+| An API surface, API code or contract tests | `rules/api/*.md` |
+| What a skill emits under `reports/` | `rules/reports/`: `output-conventions.md`, `eli5-summary.md`, `open-questions.md` |
+| Merge-bound or generated code, or a pinned version | `rules/delivery/`: `tdd-workflow.md`, `ai-code-quality-gate.md`, `dependency-versions.md` |
 | Phases, sub-agents, the progress registry | `skills/common/sub-agent-patterns.md`, `skills/common/progress-registry.md` |

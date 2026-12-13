@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Executable check of the cutover runbook and its rehearsals
-(@rules/system-migration-stages.md §18, /architect:design-cutover).
+(@rules/migration/system-migration-stages.md §18, /architect:design-cutover).
 
 The runbook for the migration sample's first wave is rehearsed on three logs — a clean cutover, a
 failure in the middle of the ownership transfer, and a rollback after the target took writes — and
@@ -328,7 +328,7 @@ def main():
             skill = handle.read()
         for command in ('system_migration_artifacts.py" stamp . design-cutover in_progress', 'migration_cutover.py" check .', 'migration_cutover.py" rehearse .'):
             check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-        check("the skill cites the rule", "§18" in skill and "@rules/system-migration-stages.md" in skill)
+        check("the skill cites the rule", "§18" in skill and "@rules/migration/system-migration-stages.md" in skill)
         check("the skill ties in disaster recovery and security", "/architect:design-disaster-recovery" in skill and "/architect:design-security" in skill)
         check("the skill says it runs nothing in production", "production" in skill and "does not run" in skill)
         with open(os.path.join(SKILL, "reference", "runbook-shape.md"), encoding="utf-8") as handle:
@@ -337,7 +337,7 @@ def main():
               S.shape_errors("cutover_runbook", example)[:3])
         with open(os.path.join(SKILL, "reference", "runbook-report.md"), encoding="utf-8") as handle:
             check("the report template opens with an ELI5 section", "\n## ELI5\n" in handle.read())
-        with open(os.path.join(REPO, "rules", "system-migration-stages.md"), encoding="utf-8") as handle:
+        with open(os.path.join(REPO, "rules", "migration", "system-migration-stages.md"), encoding="utf-8") as handle:
             rule = handle.read()
         check("the rule names the artifact, the phases and the required rehearsals",
               "`cutover-runbook.json`" in rule and all(phase in rule for phase in C.PHASES)

@@ -136,7 +136,7 @@ every item with its path. Explain from the digest and read only the files the ex
 
 Write the overview in the shape of `reference/explanation-formats.md` § Overview: a one-paragraph
 summary, where it sits in the chain, its parts and how they connect (a Mermaid diagram per
-@rules/mermaid-best-practices.md when there are more than about five parts — components, classes
+@rules/reports/mermaid-best-practices.md when there are more than about five parts — components, classes
 or files, counting references to other aggregates or services), how one representative
 request or decision flows through it, the decisions behind it with their citations, and the gaps
 found while reading. Every statement carries its Fact / Concept / Inference label as that format
@@ -169,7 +169,7 @@ Read `reference/explanation-formats.md` for the shape of each, and
   messages, external calls), error and exception paths, transaction boundaries, and the design
   element it implements (the aggregate command, API operation or state transition it realises,
   with the design file's citation). For ScalarDB code, ground the explanation of its API and
-  exception behaviour in @rules/okf-knowledge-bundle.md and the ScalarDB rule it follows.
+  exception behaviour in @rules/knowledge/okf-knowledge-bundle.md and the ScalarDB rule it follows.
 - **Patterns.** For each architecture or implementation pattern found: the problem it solves, its
   structure in general, where it appears in this project (every participating file or section,
   cited), how this project's version differs from the textbook one and why if a file says why, the
@@ -191,7 +191,7 @@ kebab-case (`aggregate-order`, `order` for `generated/order/`, `order-service` f
 `OrderService.java`) — prefixed with its parent directory's name
 (`aggregates-aggregate-order`) when a file with that slug already exists and the first entry of its
 `input_files` is a different target. The target is therefore always the first `input_files` entry. It
-carries the frontmatter of @rules/output-conventions.md with `phase: "Utility: Explanation"`,
+carries the frontmatter of @rules/reports/output-conventions.md with `phase: "Utility: Explanation"`,
 `skill: explain`, `generated_at` set to the current time, and `input_files` listing every file
 cited. The body is the overview followed by each topic in the order it was covered, under the
 headings of `reference/explanation-formats.md`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Delivery actuals: merged pull/merge requests, normalised to one record per work item.
 
-The estimators (rules/effort-estimation.md) need to know what work really took. This collects
+The estimators (rules/delivery/effort-estimation.md) need to know what work really took. This collects
 it from the code host of a repository — GitHub through `gh`, GitLab through `glab` — and writes
 `work/estimation/actuals.jsonl` in the project, one JSON object per merged PR/MR:
 

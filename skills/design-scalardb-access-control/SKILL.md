@@ -35,7 +35,7 @@ states what it needs from them, including the claims the provider must put into 
 
 ## Decision Criteria
 
-Read @rules/scalardb-access-control.md before deciding anything: §2 is how ScalarDB behaves,
+Read @rules/scalardb/scalardb-access-control.md before deciding anything: §2 is how ScalarDB behaves,
 measured, and §3–§4 are the rules. Three behaviours shape most designs and are easy to assume
 wrongly:
 
@@ -50,11 +50,11 @@ wrongly:
 
 | Question | How to decide |
 |----------|---------------|
-| Is authentication and authorization available? | From the edition decision (@rules/scalardb-edition-profiles.md). Community: stop, report that this design needs Enterprise Standard or Premium, and name `/architect:select-scalardb-edition` |
+| Is authentication and authorization available? | From the edition decision (@rules/scalardb/scalardb-edition-profiles.md). Community: stop, report that this design needs Enterprise Standard or Premium, and name `/architect:select-scalardb-edition` |
 | Table-level or namespace-level grant? | Table-level. Namespace-level only where the grantee owns every table of the namespace, present and future |
 | Role or direct grant? | Role. A direct grant is for one account's exception and carries its reason |
 | Does a table need row-level control? | Only when rows of the same table have different permitted readers or writers and splitting the table would break a query or a transaction the design needs |
-| Adopt ABAC? | When a table needs row-level control and the project holds the Enterprise Premium Option and accepts a preview feature. That acceptance is the user's: ask (@rules/open-questions.md), never assume. Otherwise design the alternative: separate tables or namespaces with their own grants, or an application predicate with a test per rule |
+| Adopt ABAC? | When a table needs row-level control and the project holds the Enterprise Premium Option and accepts a preview feature. That acceptance is the user's: ask (@rules/reports/open-questions.md), never assume. Otherwise design the alternative: separate tables or namespaces with their own grants, or an application predicate with a test per rule |
 | Level, compartment or group? | Ordered sensitivity is a level; all-or-nothing need-to-know is a compartment; nesting organisation or geography is a group |
 | Who sets a row's tag? | The writing service, explicitly. The default row tag is the level alone unless a compartment or group is marked `row` |
 | `USERPASS` or `OIDC`? | What `/architect:design-security` chose for service identity. OIDC when the rows a request may touch depend on the end user and an identity provider already issues their tokens; `USERPASS` for a service with no end user, for migrations and for every superuser, which cannot use OIDC |
@@ -62,7 +62,7 @@ wrongly:
 | How does the token reach ScalarDB? | Per request: the per-thread holder or operation attributes. A connection-bound token (connection property, PostgreSQL frontend) only where one identity per connection is what is wanted (rule §4.16) |
 
 A fact about a ScalarDB version or edition that the rule does not carry is checked against the
-pinned bundle (@rules/okf-knowledge-bundle.md) and marked unverified when the bundle could not be
+pinned bundle (@rules/knowledge/okf-knowledge-bundle.md) and marked unverified when the bundle could not be
 read. ABAC's detailed pages are an overview in the English documentation; what the rule states was
 measured by `samples/scalardb-access-control/` and, for OIDC, `samples/scalardb-oidc-access-control/`
 on the version their results name. For another version, say so in the report and recommend running
@@ -144,7 +144,7 @@ Skip this step when no user authenticates with OIDC. Otherwise, following rule �
    the `scalardb_abac` claim narrows requests (`abac_claims`; on whenever ABAC is adopted and end
    users differ), the access-token lifetime, how the application passes the token, and
    `claim_source`: what the identity provider computes the claim from, and who can change that.
-   Values the inputs do not give are asked for (@rules/open-questions.md), not assumed.
+   Values the inputs do not give are asked for (@rules/reports/open-questions.md), not assumed.
 2. Mark each user's method. Superusers and accounts with no end user stay `USERPASS`.
 3. One `token_profiles` entry per kind of caller: the ScalarDB user it maps to, who receives it,
    and per policy the claim (`level.max`, and the compartments and groups it reads and writes).
@@ -204,7 +204,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/tools/lib/scalardb_access_control.py <project> pro
 ## Step 8: Write the Report
 
 `reports/08_infrastructure/scalardb-access-control.md`, opening with `## ELI5`
-(@rules/eli5-summary.md), then:
+(@rules/reports/eli5-summary.md), then:
 
 1. Scope and what ScalarDB enforces versus what the application and the platform enforce
 2. Table inventory with classification, owner and row-level need
@@ -229,7 +229,7 @@ No password, token or key appears in the report, the design file or the statemen
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

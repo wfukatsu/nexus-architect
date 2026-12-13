@@ -83,7 +83,7 @@ Produce three deliverables:
    classified `Core`** — that edge is what lets `adapt-change` reach the Core classification from
    a vision change, and what `/product:review` checks.
 8. **Record** — write the three files; append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 **Standalone stamp.** `map-domains` is a phase name in both manifests, so the registry entry has to say
 whose it is. Run by `/product:start`, the orchestrator stamps it. Run on its own, this skill does

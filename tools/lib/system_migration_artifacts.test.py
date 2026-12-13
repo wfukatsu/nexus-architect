@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable check of the system-migration artifact contract (@rules/system-migration.md).
+"""Executable check of the system-migration artifact contract (@rules/migration/system-migration.md).
 
 The artifacts under `reports/10_migration/` are what every migration skill reads and writes, so
 a defect the validator lets through becomes a claim about the migrated system. Each negative case
@@ -143,13 +143,13 @@ def check_prefix_audit():
                 for prefix in match.group(1).split(","):
                     claimed.setdefault(prefix.strip(), set()).add(manifest)
     check("the manifests declare prefixes to audit against", len(claimed) > 20, len(claimed))
-    own_rule = os.path.join(REPO, "rules", "system-migration.md")
+    own_rule = os.path.join(REPO, "rules", "migration", "system-migration.md")
     for path in glob.glob(os.path.join(REPO, "rules", "**", "*.md"), recursive=True) \
             + glob.glob(os.path.join(REPO, "skills", "**", "*.md"), recursive=True):
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
         # The rule itself and the migration skills, which cite it, are the prefixes' legitimate users.
-        if os.path.abspath(path).startswith(own_rule[:-len(".md")]) or "rules/system-migration" in text:
+        if os.path.abspath(path).startswith(own_rule[:-len(".md")]) or "rules/migration/system-migration" in text:
             continue
         if True:
             for prefix in re.findall(r"`([A-Z][A-Z0-9]*-)(?:[0-9#<N.…]|`)", text):

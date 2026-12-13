@@ -1,7 +1,7 @@
 # Contracts, mappings and deviations — shape
 
 The schemas are under `skills/common/system-migration/schemas/v7/`; these are valid examples to copy
-from. Field rules are `rules/system-migration.md` §3, §5 and §11.
+from. Field rules are `rules/migration/system-migration.md` §3, §5 and §11.
 
 ## `behavioral-contracts.json`
 

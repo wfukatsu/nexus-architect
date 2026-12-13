@@ -21,7 +21,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 Differential verification (`/architect:verify-behavioral-equivalence`) compares each system alone.
 During a wave the two run together, and a business flow crosses the seam. This skill produces
-`reports/10_migration/coexistence-verification.json` (@rules/system-migration-stages.md §19), the
+`reports/10_migration/coexistence-verification.json` (@rules/migration/system-migration-stages.md §19), the
 end-to-end tests that exercise the seam, and a report:
 
 - **Invariants** — what stays true across both systems, each with a deterministic check and a
@@ -40,7 +40,7 @@ end-to-end tests that exercise the seam, and a report:
 - **Seven categories per wave**: `old_to_new`, `new_to_old`, `in_flight_at_cutover`,
   `duplicate_event`, `reordered_event`, `stale_read`, `dependency_outage`. A category that cannot
   occur in a wave is recorded as not applicable with the reason and the person who decided — ask;
-  do not decide it (@rules/open-questions.md). Add `retry`, `concurrent_update`, `permission`,
+  do not decide it (@rules/reports/open-questions.md). Add `retry`, `concurrent_update`, `permission`,
   `failure_recovery` and `job` scenarios where the wave's bridge, jobs or access rules call for them.
 - **Negative scenarios count.** A fenced writer that is refused, a call that fails cleanly during
   an outage: state the expected rejection and assert it.
@@ -49,7 +49,7 @@ end-to-end tests that exercise the seam, and a report:
 - **Violations block the wave.** A wave is clear only when every scenario's latest run passed; an
   approved cutover runbook for a wave that is not clear fails validation.
 - **Tests go where tests live.** Generated test code is merge-bound: write it into the project's
-  test tree following its conventions (@rules/tdd-workflow.md), not into `generated/`.
+  test tree following its conventions (@rules/delivery/tdd-workflow.md), not into `generated/`.
 - **No production.** Scenarios inject faults and duplicate events; they run in offline, test or
   staging environments only. Traces are synthetic or sanitized and hold no credential.
 

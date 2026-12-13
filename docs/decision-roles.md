@@ -28,7 +28,7 @@ project, and a role may be a committee on a large one. The project maps roles to
 |------|-------|----------|-------------|
 | Requirements baseline | `/architect:define-requirements` (its answered questions) | `product owner`, `domain expert` | `QUESTION_ANSWERED` per question; the phase `completed` |
 | Riskiest-assumption verdict | `/product:validate-assumptions` | `business sponsor` (go / no-go) | `VERDICT_RECORDED` (`go` / `no-go`); under `/product:start --auto` a computed `go` proceeds with `GATE_SKIPPED` (`--auto: sponsor not asked`) and an `unasked` question for the sponsor — never a `GATE_APPROVED` |
-| Design decision | an ADR (`rules/architecture-decision-records.md`) | the `deciders` take it; `approved_by` accepts it — `architect` for structure, plus the role the decision's `upstream` points at | the record itself, `ADR_RECORDED` |
+| Design decision | an ADR (`rules/design/architecture-decision-records.md`) | the `deciders` take it; `approved_by` accepts it — `architect` for structure, plus the role the decision's `upstream` points at | the record itself, `ADR_RECORDED` |
 | Design review verdict | `/architect:review-synthesizer` | the verdict is computed; `architect` decides whether a `CONDITIONAL_PASS` proceeds | `VERDICT_RECORDED` |
 | Pull request approval | `/architect:deliver-backlog` stage (c), `/architect:merge-issue` Step 2 | `engineering lead` (and the tracker's required reviewers) | `GATE_APPROVED` / `GATE_REJECTED` / `GATE_SKIPPED` |
 | Claude Ship on the repository | `/architect:setup-ship` Step 4–5 (the files, and the approvals policy's cost question); enabling the services is outside the toolkit | `engineering lead` for `REVIEW.md` and the steward house rules; the organization Owner for anything billed — the approvals policy, Code Review, PR Steward. Claude's own approval is never an approver here: the pull request gate above stays a person's | the files' own pull request; no audit event |
@@ -36,15 +36,15 @@ project, and a role may be a committee on a large one. The project maps roles to
 
 ## How the roles appear in the artifacts
 
-- **Open Questions** (`rules/open-questions.md` §6): the `Role` column names the role whose answer
+- **Open Questions** (`rules/reports/open-questions.md` §6): the `Role` column names the role whose answer
   the question needs; `Owner` names the person. A skill that derives a question sets the role
   from the table above — a question about scope is the product owner's whatever the phase asking
   it. `python3 tools/lib/open_questions.py <project> by=role` lists what waits on whom.
-- **ADRs** (`rules/architecture-decision-records.md` §2): `deciders` are the roles (or names) that
+- **ADRs** (`rules/design/architecture-decision-records.md` §2): `deciders` are the roles (or names) that
   took the decision; `approved_by` the names (or roles) that accepted it — required for
   `status: accepted` at `schema_version: 2`. A `proposed` record is promoted to `accepted` by
   whoever answered the `OQ-` it waits on, and the promotion writes `approved_by`.
 - **Audit log**: `actor` is the git user name of the session, or the signer of a workshop sheet
-  (`rules/open-questions.md` §9). The role is in the event's `detail` when it matters.
-- **Workshop mode** (`rules/open-questions.md` §9): the sheet shows each question's role, so a
+  (`rules/reports/open-questions.md` §9). The role is in the event's `detail` when it matters.
+- **Workshop mode** (`rules/reports/open-questions.md` §9): the sheet shows each question's role, so a
   room of stakeholders can see which questions are theirs.

@@ -181,7 +181,7 @@ reports (skip inputs that don't exist), with the required YAML frontmatter:
 | File | Derived from |
 |------|--------------|
 | `architecture-guardrails.md` | `reports/03_domain/architecture.md`, `reports/03_design/target-architecture.md`, `tech-stack-fitness.md`, `context-map.md` |
-| `coding-standards.md` | language/framework decisions; ScalarDB projects add `@rules/scalardb-coding-patterns.md`, `@rules/scalardb-java-best-practices.md`, `@rules/spring-boot-integration.md`; naming (kebab-case files), exception/retry policy |
+| `coding-standards.md` | language/framework decisions; ScalarDB projects add `@rules/scalardb/scalardb-coding-patterns.md`, `@rules/scalardb/scalardb-java-best-practices.md`, `@rules/scalardb/spring-boot-integration.md`; naming (kebab-case files), exception/retry policy |
 | `ubiquitous-language.md` | `reports/03_domain/ubiquitous-language.md` or `reports/01_analysis/ubiquitous-language.md` |
 | `data-contracts.md` | `reports/02_spec/data-model.md`, `reports/03_design/scalardb-schema.md` |
 | `nfr-budgets.md` | `reports/04_quality/nfr.md`, `sla.md` |
@@ -228,7 +228,7 @@ digest, the item's acceptance criteria, and `review-knowledge.md` — planning a
 contracts is the judgment step this skill reserves opus for. The mini-plan lists the files to add or
 change under the resolved source root, the interface/contract (aligned to siblings + ubiquitous
 language + `coding-standards.md`), and the tests — **per unit and before the code that will satisfy
-them**, since Step 5 commits them first (@rules/tdd-workflow.md §2), with which acceptance-level test
+them**, since Step 5 commits them first (@rules/delivery/tdd-workflow.md §2), with which acceptance-level test
 carries the outer loop (§3) and which units the rule exempts (§5). The sub-agent must check the plan
 against `review-knowledge.md` so a lesson from a previous review is not re-implemented as a fresh
 finding. Present the mini-plan **and the writes that follow it** — the claim and the tracker label and
@@ -263,13 +263,13 @@ else). **On `--dry-run` stop here**: report the mini-plan and those writes; noth
 ### Step 5 — Implement
 
 When the item touches a GraphQL surface, read the approved SDL, resolver contracts and
-@rules/graphql-contract-fidelity.md before editing code. Update the SDL/design contract first for a
-behavior change, bind handlers by field coordinate, and apply @rules/graphql-security-checks.md.
+@rules/api/graphql-contract-fidelity.md before editing code. Update the SDL/design contract first for a
+behavior change, bind handlers by field coordinate, and apply @rules/api/graphql-security-checks.md.
 Do not add a resolver, field, argument, error kind or query limit only in code. Preserve REST/GraphQL
 authorization, transaction, error and idempotency parity in hybrid services.
 
 **Any new dependency this item introduces is version-resolved first**, per
-@rules/dependency-versions.md: look the version up in its registry (never recall it, never copy a
+@rules/delivery/dependency-versions.md: look the version up in its registry (never recall it, never copy a
 number out of a skill/rules example), pick the stable, non-EOL release that is compatible with what
 the project already pins, and reuse `work/version-decisions.json` when it is fresh so parallel
 sub-agents cannot pin two different versions of the same library. The existing lockfile/BOM in the
@@ -310,14 +310,14 @@ data ownership, ambiguous contracts). Apply the relevant
 tree rather than duplicating it.
 
 **Each unit is written test-first, as the Red → Green → Refactor commit series of
-@rules/tdd-workflow.md §2** — this is the order, not a style preference:
+@rules/delivery/tdd-workflow.md §2** — this is the order, not a style preference:
 
 1. **Red** — the sub-agent derives the unit's tests from the specification (the item's acceptance
    criteria, `reports/07_test-specs/` where it exists, the aggregate manifest's examples, the
    state × event matrix), commits them as `test: … (#<iid>)` with only what they need to compile,
    and **runs them to see them fail**. The failing test names and the command go in the commit body.
    The sub-agent's word is not the evidence: `/architect:verify-implementation --gate` runs the
-   tests at this commit and records whether they failed (@rules/tdd-workflow.md §2).
+   tests at this commit and records whether they failed (@rules/delivery/tdd-workflow.md §2).
    A test that passes before any behaviour exists is asserting nothing — rewrite it, do not proceed.
 2. **Green** — the smallest change that makes them pass, committed as `feat: … (#<iid>)`.
 3. **Refactor** — structure only (duplication, ubiquitous-language names, layer placement),
@@ -357,7 +357,7 @@ only when the item changes no documented surface (e.g. an internal-only refactor
 config, interface, or command change) — say so in the Step 7 comment when skipped.
 
 ### Step 5c — Quality gate (before a human is asked to look)
-Run the eight-stage gate of @rules/ai-code-quality-gate.md over the item's change, via
+Run the eight-stage gate of @rules/delivery/ai-code-quality-gate.md over the item's change, via
 `/architect:verify-implementation --gate --scope=changed --source-root=<resolved root>
 --item=<local_id> [--auto]`. It builds, runs the unit / contract / integration suites, runs SAST and
 the dependency scan, delegates the API-security stage to `/architect:review-api-security --mode=code`,
@@ -414,7 +414,7 @@ collected results); the orchestrator executes the actual `glab`/`gh` writes. On 
 before any remote write or file write and report the intended changes.
 - **Issue** — comment with what was implemented (files, key decisions, deviations), the
   test-first record (per unit: `test-first` / `test-after` / `refactor-only` / `exempt` with the
-  reason, and the acceptance-level test that carried the outer loop — @rules/tdd-workflow.md §6),
+  reason, and the acceptance-level test that carried the outer loop — @rules/delivery/tdd-workflow.md §6),
   the acceptance-criteria checklist status, any follow-ups queued during this item (their
   `followup-queue.md` entries, so the deferral is visible on the tracker), and the review result;
   transition status to
@@ -473,7 +473,7 @@ Then offer the next `doing` / `todo` item under the same Epic (confirm before st
 - Every behavioural unit was committed test-first — a `test:` commit whose body names the tests
   that failed, before the `feat:` commit that made them pass — or its exemption is named in the
   commit body and the Step 7 comment; no unit's tests were written after its code without saying so
-  (@rules/tdd-workflow.md). Every repository port the item introduced has an in-memory Fake.
+  (@rules/delivery/tdd-workflow.md). Every repository port the item introduced has an in-memory Fake.
 - Documentation for the changed surface was updated in the same commit range (Step 5b) — or the
   skip was justified and recorded — so the PR/MR carries code and docs together.
 - Code was written under a source root that passed the `git check-ignore` and in-worktree checks,

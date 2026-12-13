@@ -42,14 +42,14 @@ def scratch():
     write(root, "docs/scalardb-interface-verification/3.20.2-shared.md", table(["A1", "C1", "C2", "C3", "E1"]))
     write(root, "docs/scalardb-access-control-verification/3.20.2.md", table(["A2", "D1", "D2"]))
     write(root, "docs/scalardb-access-control-verification/3.20.2-oidc-shared.md", table(["A6", "H5", "G1", "G2"]))
-    write(root, "rules/scalardb-access-control.md",
+    write(root, "rules/scalardb/scalardb-access-control.md",
           "Superuser `admin` exists (A2). It passes every policy (D1, D2). No OIDC for it (O:A6).\n"
           "A code such as `DB-AUTH-10006`, `H2` in backticks and UTF-8 are not citations.\n")
-    write(root, "rules/scalardb-postgres-frontend-patterns.md",
+    write(root, "rules/scalardb/scalardb-postgres-frontend-patterns.md",
           "An id before any sample is named, X1 or C9, belongs to none.\n"
           "`samples/scalardb-interface-patterns/` asserts this (probes C1–C3).\n"
           "With access control on (`samples/scalardb-oidc-access-control/`, group G): (G1 … G2).\n")
-    write(root, "rules/scalardb-cross-service-transactions.md",
+    write(root, "rules/scalardb/scalardb-cross-service-transactions.md",
           "`samples/scalardb-oidc-access-control/`: the Coordinator authenticates nobody (H5).\n")
     return root
 
@@ -80,18 +80,18 @@ def main():
         check("a span across groups names its two ends", tool.expand("A1", "F6") == ["A1", "F6"])
         print("check, for, uncited")
         check("the scratch tree has no unknown citation", tool.unknown() == [])
-        write(root, "rules/scalardb-cross-service-transactions.md",
+        write(root, "rules/scalardb/scalardb-cross-service-transactions.md",
               "`samples/scalardb-oidc-access-control/`: nobody (H5), and a probe that is gone (H9).\n")
         bad = tool.unknown()
         check("a cited id the sample does not run is reported with its rule and line",
-              [(c[1], c[2], c[3]) for c in bad] == [("H9", "rules/scalardb-cross-service-transactions.md", 1)], bad)
+              [(c[1], c[2], c[3]) for c in bad] == [("H9", "rules/scalardb/scalardb-cross-service-transactions.md", 1)], bad)
         check("the rule lines for a failed probe are found",
-              [(c[2], c[3]) for c in tool.lines_for("interface", ["C2"])] == [("rules/scalardb-postgres-frontend-patterns.md", 2)])
+              [(c[2], c[3]) for c in tool.lines_for("interface", ["C2"])] == [("rules/scalardb/scalardb-postgres-frontend-patterns.md", 2)])
         check("a probe no rule cites is listed", tool.uncited("interface") == ["A1", "E1"], tool.uncited("interface"))
         check("an OIDC result file is not read as the access-control sample's",
               tool.probes("access") == {"A2", "D1", "D2"} and tool.probes("oidc") == {"A6", "H5", "G1", "G2"})
         print("observations no probe backs")
-        write(root, "rules/scalardb-access-control.md",
+        write(root, "rules/scalardb/scalardb-access-control.md",
               "## A heading that says measured\n\n"
               "Measured on the sample: the superuser passes (A2).\n\n"
               "Confirmed on the 3.20.2 release by hand: the node\nrefuses to start.\n\n"
@@ -101,7 +101,7 @@ def main():
               "  - a nested line of the same item\n\n"
               "| Row | measured, no probe |\n| Row | measured (D2) |\n\n"
               "```\n# measured, inside a fence\n```\n")
-        got = [(first, last) for rule, first, last, _ in tool.unbacked() if rule == "rules/scalardb-access-control.md"]
+        got = [(first, last) for rule, first, last, _ in tool.unbacked() if rule == "rules/scalardb/scalardb-access-control.md"]
         check("a paragraph that reports an observation and cites no probe is listed, with its lines",
               (5, 6) in got, got)
         check("a list item is one block: its probe on another line backs it, its neighbour is listed",
@@ -120,7 +120,7 @@ def main():
     check("an unknown argument exits 2", run("check", "strict=1").returncode == 2)
     check("for without ids exits 2", run("for", "sample=oidc").returncode == 2)
     lines = run("for", "sample=oidc", "ids=H5").stdout
-    check("for prints the rule lines of a probe", "rules/scalardb-cross-service-transactions.md" in lines, lines[:200])
+    check("for prints the rule lines of a probe", "rules/scalardb/scalardb-cross-service-transactions.md" in lines, lines[:200])
     check("map lists every probe of a sample", "H5" in run("map", "sample=oidc").stdout)
     listing = run("unbacked")
     check("unbacked is a listing: it exits 0 and ends with its count",

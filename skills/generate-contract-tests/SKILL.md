@@ -39,7 +39,7 @@ Generate, per service:
 
 ## Stack
 
-Per @rules/api-contract-fidelity.md §7, and read from `reports/07_test-specs/contract-test-specs.md`
+Per @rules/api/api-contract-fidelity.md §7, and read from `reports/07_test-specs/contract-test-specs.md`
 where `generate-test-specs` recorded the selection:
 
 | Tier | Stack | Default |
@@ -61,7 +61,7 @@ validator and record which one.
   skill exists to remove. Expected status codes, shapes, and problem types come from the OpenAPI
   document and the problem type registry.
 - **Use the contract's own examples as fixtures.** They are in the specification for this reason
-  (@rules/api-contract-fidelity.md §3). An operation with no example gets a shape test only, and the
+  (@rules/api/api-contract-fidelity.md §3). An operation with no example gets a shape test only, and the
   missing example is reported.
 - **Never weaken a test to make it pass.** A generated test that fails is the intended outcome when
   the code is wrong; report the failure, do not relax the assertion or mark it disabled.
@@ -99,16 +99,16 @@ skill; the hooks are inert there.
    which the inventory assertion needs for `out_of_scope_handlers` — and load both from the classpath. The design
    copy lives under `reports/`, which is git-ignored: a committed test that reads it there passes for
    its author and fails the CI contract stage on a fresh checkout
-   (@rules/api-contract-fidelity.md §7).
+   (@rules/api/api-contract-fidelity.md §7).
 3. **Generate the validation harness** — the OpenAPI validator wired into the test slice, so every
    request and response in the suite is checked without per-test boilerplate. Resolve the validator
-   coordinate per @rules/api-contract-fidelity.md §7: the module is `-mockmvc` (there is no
+   coordinate per @rules/api/api-contract-fidelity.md §7: the module is `-mockmvc` (there is no
    `-spring-mvc` artifact), and its JDK baseline must be at or below the project's target release —
    the `3.x` line is Java 21 and will not compile into a Java 17 service.
    For GraphQL, copy the approved SDL to test resources, configure the selected `GraphQlTester`,
    inspect the executable schema, and derive resolver inventory independently. Test success shape,
    nullability, validation, registered `errors[].extensions.type`, authorization, tenant isolation,
-   N+1 query count, query limits, and subscription controls per @rules/graphql-security-checks.md.
+   N+1 query count, query limits, and subscription controls per @rules/api/graphql-security-checks.md.
 4. **Generate per-operation tests** from `contract-test-specs.md`: request validation, response
    conformance, error conformance, authorization, idempotency, indeterminate commit.
 5. **Generate the inventory assertion — derived from the code, not read from the map.** Walk the
@@ -116,7 +116,7 @@ skill; the hooks are inert there.
    the map's `out_of_scope_handlers`. An assertion that only re-reads `api-contract-map.json` passes
    whenever the map is wrong, which is exactly when it needs to fail: the first real run of this
    pipeline produced a map claiming nothing unmapped while ten routes — including an unauthenticated
-   `/api/admin/users` — were reachable and undeclared (@rules/api-security-checks.md API9).
+   `/api/admin/users` — were reachable and undeclared (@rules/api/api-security-checks.md API9).
 
    **The unit of comparison is `(HTTP method, normalized path)`, and normalization renames path
    variables positionally.** Both halves matter, and getting either wrong under-counts silently:
@@ -138,7 +138,7 @@ skill; the hooks are inert there.
    boundary implemented exactly once, in `api.presenter`), the transaction-opening rule stated **by
    package** (only `application..` / `usecase..` calls the runner — never by class-name suffix,
    which the first shared collaborator breaks), no persistence or ScalarDB type in a controller
-   signature, no domain type in a response DTO, and the testability rules of @rules/tdd-workflow.md
+   signature, no domain type in a response DTO, and the testability rules of @rules/delivery/tdd-workflow.md
    §4: no `Instant.now()` / `LocalDate.now()` / `UUID.randomUUID()` call in `domain/` or the
    application package (`application/`, or `usecase/` under `clean`), no transaction type
    (resolve its FQN from the code — `application.tx` or `usecase.tx`) held by a domain class, and
@@ -149,12 +149,12 @@ skill; the hooks are inert there.
    platform version cannot share the `test` classpath — jqwik pinning JUnit 5 against Spring 7's
    JUnit 6 is the known case — with `contractTest` depending on the ArchUnit task so one name
    still covers both)
-   (@rules/ai-code-quality-gate.md stage 3), pinning versions per @rules/dependency-versions.md.
+   (@rules/delivery/ai-code-quality-gate.md stage 3), pinning versions per @rules/delivery/dependency-versions.md.
    A class runs under exactly one task: when `contractTest` exists, `test` excludes the contract
    package (`exclude '**/contract/**'`, or a separate source set), the stage-3 command the report
    names is `./gradlew contractTest`, and the acceptance package, when it exists, is excluded from
    `contractTest` the same way — a suite class swept up by the wrong task fails it with
-   `NoTestsDiscoveredException` (@rules/ai-code-quality-gate.md § Every test class runs under
+   `NoTestsDiscoveredException` (@rules/delivery/ai-code-quality-gate.md § Every test class runs under
    exactly one task).
 8. **Report** — operations covered, operations with no example, assertions skipped and why, and
    the run's counts and exit code as they were. A red suite is not a failed run of this skill:
@@ -192,7 +192,7 @@ Test code and identifiers stay in English.
 - Every GraphQL resolver-bound field coordinate has a generated test or an explicit uncovered entry;
   SDL fields and source resolvers have no silent unmapped entries
 - The generated suite compiles and runs, and the task the gate invokes actually matched tests — a
-  filter matching nothing is a green task and an ungated build (@rules/ai-code-quality-gate.md)
+  filter matching nothing is a green task and an ungated build (@rules/delivery/ai-code-quality-gate.md)
 - The specification the tests load is inside the test tree, not under `reports/`
 - Every expected value in a generated test traces to the specification or the problem type registry —
   none read from the implementation
@@ -201,7 +201,7 @@ Test code and identifiers stay in English.
   including which of the two responses applies. For GraphQL execution, assert HTTP 200 and
   `errors[].extensions.type`; protected mutations require same-key retry fields, while unprotected
   mutations require reconcile-only fields. Assert forbidden retry fields, `Retry-After`, and raw
-  transaction identifiers are absent in the opposite branch (@rules/api-error-standard.md §3.2)
+  transaction identifiers are absent in the opposite branch (@rules/api/api-error-standard.md §3.2)
 - The inventory assertion exists and fails when `api-contract-map.json` reports anything unmapped
 - The build exposes a named task the quality gate can invoke, and it was verified to run
 - No generated test was disabled or weakened to make the suite green

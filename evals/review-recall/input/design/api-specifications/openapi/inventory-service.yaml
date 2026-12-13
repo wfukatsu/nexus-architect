@@ -6,7 +6,7 @@ info:
   description: |-
     Inventory bounded context (BC-2, AGG-002 StockRecord). Public availability and administrator stock maintenance through the gateway; internal branch commands for checkout (ADR-006, ADR-012).
 
-    Contract per rules/api-contract-fidelity.md: code may not exceed or contradict it. Errors: RFC 9457 Problem Details only (problem-types.md). Pagination: limit + opaque cursor; sorting: allow-listed `sort`; filters: named query parameters. Versioning: URI major version (/v1), additive-only within a major version.
+    Contract per rules/api/api-contract-fidelity.md: code may not exceed or contradict it. Errors: RFC 9457 Problem Details only (problem-types.md). Pagination: limit + opaque cursor; sorting: allow-listed `sort`; filters: named query parameters. Versioning: URI major version (/v1), additive-only within a major version.
 servers:
 - url: https://api.ec-monolith.example/api/v1
   description: Public entry through the API gateway

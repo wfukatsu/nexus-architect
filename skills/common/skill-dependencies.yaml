@@ -40,7 +40,7 @@ phases:
   analyze-ui:
     category: investigation
     # UIS-/UIC-/UIF- are architect-originated as-is facts: the screens, components and features of
-    # the existing UI, recorded with empty upstream (rules/ui-analysis.md §7). SCR-/CMP- stay the
+    # the existing UI, recorded with empty upstream (rules/design/ui-analysis.md §7). SCR-/CMP- stay the
     # product manifest's — those name to-be mocks and design-system components, not as-is code.
     id_prefix: [UIS-, UIC-, UIF-]
     depends_on: [investigate]
@@ -125,7 +125,7 @@ phases:
     category: design
     # ADR- is registered here because redesign is the first design skill that writes a record;
     # design-microservices, design-scalardb / design-data-layer and design-api append to the same
-    # directory under this registration (rules/architecture-decision-records.md §4).
+    # directory under this registration (rules/design/architecture-decision-records.md §4).
     id_prefix: [ADR-]
     depends_on: [integrate-evaluations]
     outputs:
@@ -216,7 +216,7 @@ phases:
       - reports/03_design/scalardb-transaction.md
       - reports/03_design/scalardb-migration.md
     # work/version-decisions.json is the project's one record of pinned versions: this phase
-    # writes the ScalarDB pin, the code generators add theirs (rules/dependency-versions.md §3).
+    # writes the ScalarDB pin, the code generators add theirs (rules/delivery/dependency-versions.md §3).
     shared_outputs:
       - reports/03_design/adr/
       - reports/03_design/adr/index.md

@@ -25,7 +25,7 @@ Gain a comprehensive understanding of the target system and generate the followi
 
 - Prioritize deep-diving into areas where technical debt is most concentrated
 - Especially flag coupling issues that hinder domain decomposition
-- Evaluate DDD readiness based on evidence (not speculation); use the scoring formula from @rules/evaluation-frameworks.md — do not estimate the final score independently
+- Evaluate DDD readiness based on evidence (not speculation); use the scoring formula from @rules/design/evaluation-frameworks.md — do not estimate the final score independently
 - Record any security concerns found
 
 ## Prerequisites
@@ -54,7 +54,7 @@ Gain a comprehensive understanding of the target system and generate the followi
 ### ddd-readiness.md — Score Calculation Procedure
 
 1. Score all 12 criteria individually (1–5 each)
-2. After scoring, compute the total using the formula from @rules/evaluation-frameworks.md:
+2. After scoring, compute the total using the formula from @rules/design/evaluation-frameworks.md:
    ```
    DDD Score = (0.30 × Strategic_Avg + 0.45 × Tactical_Avg + 0.25 × Architecture_Avg) / 5 × 100
    ```
@@ -76,7 +76,7 @@ Write output files immediately upon completing each section:
 
 All output files must include YAML frontmatter (title, schema_version: 1, phase, skill, generated_at).
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Completion
 

@@ -1,7 +1,7 @@
 # Token Usage Recording
 
 How the `record_token_usage.py` hook turns session transcripts into `work/token-usage.json`. This
-page describes the mechanism; the rules a skill follows are `rules/token-pricing.md` § Recorded
+page describes the mechanism; the rules a skill follows are `rules/delivery/token-pricing.md` § Recorded
 usage, and prices are `skills/common/references/model-pricing.json`.
 
 ## What the hook does

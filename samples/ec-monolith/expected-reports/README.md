@@ -20,7 +20,7 @@ produces a complete DDD document set" can be **seen** rather than inferred from
 | `04_stories/domain-story-ordering.md` | `/architect:create-domain-story` | Domain Storytelling |
 
 Report bodies are Japanese (`output_language: ja`, as the sample's README is); identifiers,
-frontmatter keys and Mermaid node ids are English, per `rules/output-conventions.md`.
+frontmatter keys and Mermaid node ids are English, per `rules/reports/output-conventions.md`.
 
 ## Regenerating
 

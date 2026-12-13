@@ -2,7 +2,7 @@
 """Effort arithmetic: counted size in, hours with a band out — and the same work with an agent.
 
 The estimating skills count (function points, design elements, backlog items); this does the
-arithmetic, so no figure in a report is a model's mental sum (rules/effort-estimation.md):
+arithmetic, so no figure in a report is a model's mental sum (rules/delivery/effort-estimation.md):
 
     python3 tools/lib/effort_model.py <project_dir> estimate input=<counts.json> [record]
         [format=json|text]

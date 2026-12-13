@@ -50,7 +50,7 @@ each screen does; the design system decides the shared *visual language*.
   so one source of truth governs the visual language and self-contained mocks stay consistent.
 - **Build vs incorporate is explicit.** `--import` → normalize the existing system to the DTCG
   schema; an unmapped value is asked (which token it maps to, or the raw value, via free text) and
-  becomes `TBD` + Open Question only if it stays unanswered (@rules/open-questions.md). No `--import`
+  becomes `TBD` + Open Question only if it stays unanswered (@rules/reports/open-questions.md). No `--import`
   → derive tokens from brand.
 - **Never fabricate brand values.** In incorporate mode, an unknown is asked, then `TBD` if it stays
   unanswered — never a guess.
@@ -87,7 +87,7 @@ each screen does; the design system decides the shared *visual language*.
    `@rules/product/design-system.md` and `@rules/product/ui-restraint.md` §3; ask for the accent
    when no `POS-` supplies one. Run the contrast gate.
 3. **Incorporate mode** — read `--import`; map its values into the DTCG schema (colors, type, spacing,
-   radius, …). Ask about every unmapped concept (@rules/open-questions.md) and record only what stays
+   radius, …). Ask about every unmapped concept (@rules/reports/open-questions.md) and record only what stays
    unanswered as `TBD` + Open Question.
 4. **Emit tokens** — write `tokens.json` (DTCG) and the paired `tokens.css` (`:root` variables).
 5. **Inventory components** — write `components.md` with `CMP-` entries (variants/states) and, for
@@ -101,7 +101,7 @@ each screen does; the design system decides the shared *visual language*.
 9. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `DS-`/`TOK-`/`CMP-` nodes to `work/traceability.json` with Upstream
    `POS-`/`PER-` references (build) or `source` provenance (incorporate).
 10. **Record** — append decisions to `work/context.md`;
-    ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+    ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 ## Output
 

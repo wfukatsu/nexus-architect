@@ -5,7 +5,7 @@ What ScalarDB Cluster's access control does, measured on a running cluster by
 `samples/scalardb-oidc-access-control/` (69 probes: OIDC tokens and their claims, the PostgreSQL
 frontend, cross-service transactions and separated clusters with access control on). This page is
 the summary; the files under `docs/scalardb-access-control-verification/` are what the samples
-write on each run. The design rules drawn from them are `rules/scalardb-access-control.md`, and how
+write on each run. The design rules drawn from them are `rules/scalardb/scalardb-access-control.md`, and how
 to implement per-end-user narrowing with OIDC is `docs/scalardb-oidc-access-control.md`.
 
 日本語: [scalardb-access-control-verification_ja.md](scalardb-access-control-verification_ja.md).

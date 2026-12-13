@@ -19,16 +19,16 @@ Design a data architecture leveraging ScalarDB:
 
 ## Decision Criteria
 
-- Ground the design in the version-pinned OKF knowledge bundle (@rules/okf-knowledge-bundle.md): pin the project's ScalarDB version and edition first, then read the `design`-phase concepts (`design.md`, `data-modeling.md`, `consensus-commit.md`) of that release only. Context7 MCP is the fallback when the bundle is unavailable
-- **Choose the cross-service mechanism before designing any transaction that spans services**, in this order (@rules/scalardb-cross-service-transactions.md):
+- Ground the design in the version-pinned OKF knowledge bundle (@rules/knowledge/okf-knowledge-bundle.md): pin the project's ScalarDB version and edition first, then read the `design`-phase concepts (`design.md`, `data-modeling.md`, `consensus-commit.md`) of that release only. Context7 MCP is the fallback when the bundle is unavailable
+- **Choose the cross-service mechanism before designing any transaction that spans services**, in this order (@rules/scalardb/scalardb-cross-service-transactions.md):
   1. Shared-cluster pattern with the one-phase interface — the toolkit's default unless a requirement calls for separate clusters (policy, not a ScalarDB recommendation: the pattern guide ranks neither)
   2. Microservice Transaction API + Transaction Coordinator (ScalarDB 3.19+ CRUD, 3.20+ SQL `GLOBAL_TRANSACTION`; Cluster) — separated clusters with the **same one-phase code** as option 1; the Coordinator drives 2PC underneath
   3. Application-driven 2PC interface — **ScalarDB ≤ 3.19 only, removed in 3.20**; only pre-3.19, Core-only, or Spring Data JDBC, as an ADR-recorded deviation. Limit to 2-3 services (toolkit policy)
-  4. ScalarDB Saga (@rules/scalardb-saga-patterns.md; 3.20 GA, Apache-2.0) — when a single ACID transaction is not possible or not wanted and compensation is business-acceptable
+  4. ScalarDB Saga (@rules/scalardb/scalardb-saga-patterns.md; 3.20 GA, Apache-2.0) — when a single ACID transaction is not possible or not wanted and compensation is business-acceptable
   Record which option was chosen and why in `scalardb-transaction.md`, and for separated clusters the three points the rule lists as documented limits: the Transaction Coordinator does not authenticate clients, remote replication, and the client language of each service
 - **Decide the SQL access paths** when anything other than the Java SDK must reach the data: the
-  PostgreSQL wire protocol (Cluster 3.20+, @rules/scalardb-postgres-frontend-patterns.md) for psql /
-  PostgreSQL drivers / BI, and ScalarDB Native JDBC (@rules/scalardb-native-jdbc-patterns.md) for a
+  PostgreSQL wire protocol (Cluster 3.20+, @rules/scalardb/scalardb-postgres-frontend-patterns.md) for psql /
+  PostgreSQL drivers / BI, and ScalarDB Native JDBC (@rules/scalardb/scalardb-native-jdbc-patterns.md) for a
   legacy SQL application that keeps native SQL on one database shared with ScalarDB. State in
   `scalardb-transaction.md` which invariants those paths do **not** enforce (constraints, locks) and
   the isolation level every application on the shared tables must use
@@ -40,7 +40,7 @@ Design a data architecture leveraging ScalarDB:
   is rebuilt from history by design — each with the rebuild cost and the projection lag stated.
   `review-scalardb` / `review-data-integrity` check the section that records this; a design that is
   silent on it is reviewed as *undecided*, not as *not needed*
-- Design keys for the project's OCC conflict-rate target — taken from the NFRs (`reports/00_requirements/` or `reports/04_quality/nfr.md`); where none is stated, record the target used as an assumption with an Open Question (@rules/open-questions.md) rather than presenting a number as a ScalarDB fact
+- Design keys for the project's OCC conflict-rate target — taken from the NFRs (`reports/00_requirements/` or `reports/04_quality/nfr.md`); where none is stated, record the target used as an assumption with an Open Question (@rules/reports/open-questions.md) rather than presenting a number as a ScalarDB fact
 - Select storage backend based on requirements (JDBC/Cassandra/DynamoDB, etc.) — the **product** is this skill's decision (recorded as an ADR); its version, HA topology and managed-service choice are `design-infrastructure`'s
 - Do not use DB-specific features on ScalarDB-managed tables
 
@@ -52,10 +52,10 @@ Design a data architecture leveraging ScalarDB:
 
 Inputs: `aggregate-manifest.json` (the aggregates and their invariants — the write model),
 `state-machine-manifest.json` (transition volume and whether history is recorded,
-@rules/state-modeling.md §6), `reports/04_quality/nfr.md` (read latency and reporting targets) and
+@rules/design/state-modeling.md §6), `reports/04_quality/nfr.md` (read latency and reporting targets) and
 the OCC contention analysis (a hot partition read by many is the classic CQRS trigger). When event
 sourcing is adopted, the event store follows the Event Store pattern in
-@rules/scalardb-schema-design.md: the per-aggregate event table, the snapshot table, the rebuild
+@rules/scalardb/scalardb-schema-design.md: the per-aggregate event table, the snapshot table, the rebuild
 procedure, and the projection tables as ordinary ScalarDB tables written by a consumer with an
 idempotent offset. `design-scalardb-analytics` is the read model of choice when the reporting
 consumer is analytical rather than transactional.
@@ -64,7 +64,7 @@ consumer is analytical rather than transactional.
 
 Every saga in `scalardb-transaction.md` specifies the following — each was a blocker-or-major finding
 the first time it was left implicit. Items 1–5 depend on who orchestrates: on **ScalarDB Saga** (the
-default on 3.20+, @rules/scalardb-saga-patterns.md) the engine provides the state store, the listing and
+default on 3.20+, @rules/scalardb/scalardb-saga-patterns.md) the engine provides the state store, the listing and
 the recovery claim, so the design states the engine's settings; a hand-written orchestrator is an
 ADR-recorded deviation and must design them itself:
 
@@ -77,7 +77,7 @@ ADR-recorded deviation and must design them itself:
    `scalardb-schema.md`, an `accept_risk` is an ADR, an `unknown` is an `OQ-` owned by the
    integration owner. Start from what `scalardb-applicability.md` collected at requirements time.
    Template and vocabulary: `reference/saga-participant-readiness.md`;
-   rule: @rules/scalardb-saga-patterns.md § External Participants.
+   rule: @rules/scalardb/scalardb-saga-patterns.md § External Participants.
 1. **Durable start**: on ScalarDB Saga, the saga ID is derived from a business key and the start is
    retried under the same ID when its outcome is unknown (`409` means it exists) — say where the ID
    comes from and who retries. Hand-written: the saga state row is committed in the same transaction
@@ -116,10 +116,10 @@ one row per point — a point that does not apply is answered with the reason, n
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/transaction_checklists.py" <project_dir>` checks that no
 point is missing; run it before completing, and fix what it reports.
 
-Detailed patterns: @rules/scalardb-coding-patterns.md
-Cross-service transactions: @rules/scalardb-cross-service-transactions.md
-Saga / TCC: @rules/scalardb-saga-patterns.md
-Edition comparison and version support: @rules/scalardb-edition-profiles.md
+Detailed patterns: @rules/scalardb/scalardb-coding-patterns.md
+Cross-service transactions: @rules/scalardb/scalardb-cross-service-transactions.md
+Saga / TCC: @rules/scalardb/scalardb-saga-patterns.md
+Edition comparison and version support: @rules/scalardb/scalardb-edition-profiles.md
 
 ## Prerequisites
 
@@ -128,13 +128,13 @@ Edition comparison and version support: @rules/scalardb-edition-profiles.md
 | reports/03_design/target-architecture.md | Required | /architect:design-microservices |
 | reports/01_analysis/data-model-analysis.md | Recommended | /architect:analyze-data-model |
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — the aggregate as OCC scope and partition-key unit, interior entities and value objects as one aggregate's tables/columns, one repository per root |
-| reports/03_design/state-machines/state-machine-manifest.json | Optional | /architect:design-state-machine — the state column and its OCC scope, the transition history store, and the per-transition consistency class that fixes which transitions sit in one transaction (@rules/state-modeling.md §5–6) |
-| reports/04_quality/nfr.md | Optional | /product:define-nfr — read-latency and reporting targets for the Read Model / CQRS / Event Sourcing decision; absent (pure-architect path), take them from `requirements-definition.md`'s NFR table, and ask what neither states (@rules/open-questions.md) — never assume a target. Under `--auto` on the legacy path, where neither file exists and nothing can be asked, decide the row from the access paths and contention evidence the reports carry, mark the row `assumed`, and record one `unasked` `OQ-` carrying the target that would have been asked — the decision is revisited when it is answered |
-| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-scalardb`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
+| reports/03_design/state-machines/state-machine-manifest.json | Optional | /architect:design-state-machine — the state column and its OCC scope, the transition history store, and the per-transition consistency class that fixes which transitions sit in one transaction (@rules/design/state-modeling.md §5–6) |
+| reports/04_quality/nfr.md | Optional | /product:define-nfr — read-latency and reporting targets for the Read Model / CQRS / Event Sourcing decision; absent (pure-architect path), take them from `requirements-definition.md`'s NFR table, and ask what neither states (@rules/reports/open-questions.md) — never assume a target. Under `--auto` on the legacy path, where neither file exists and nothing can be asked, decide the row from the access paths and contention evidence the reports carry, mark the row `assumed`, and record one `unasked` `OQ-` carrying the target that would have been asked — the decision is revisited when it is answered |
+| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-scalardb`, @rules/knowledge/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
 ## Available Resources
 
-- **OKF knowledge bundle** -- Version-pinned official ScalarDB/ScalarDL docs at `knowledge/okf-scalardb-scalardl/okf/` (resolution and usage: @rules/okf-knowledge-bundle.md) — primary source
+- **OKF knowledge bundle** -- Version-pinned official ScalarDB/ScalarDL docs at `knowledge/okf-scalardb-scalardl/okf/` (resolution and usage: @rules/knowledge/okf-knowledge-bundle.md) — primary source
 - **Context7 MCP** -- Fetch latest ScalarDB documentation (libraryId: /llmstxt/scalardb_scalar-labs_llms-full_txt) — fallback, not version-pinned
 - **research/** -- Pre-research materials (16 documents)
 
@@ -147,7 +147,7 @@ Edition comparison and version support: @rules/scalardb-edition-profiles.md
 | `reports/03_design/scalardb-migration.md` | Data migration plan |
 | `work/version-decisions.json` | The ScalarDB pin, merged into the shared file (§ Version Pin) |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 Before marking the phase complete, run the cross-reference lint and fix its findings — it catches
 table-count drift and namespace-name variants at the source:
@@ -164,13 +164,13 @@ the owning skill's next run corrects it (#372).
 
 The lint is project-wide; fix every finding **in a file this run wrote**, and report the ones in
 other skills' files under Open Items with the owning skill named — they are not this phase's
-failure and not yours to edit (@rules/architecture-decision-records.md §4 applies to documents
+failure and not yours to edit (@rules/design/architecture-decision-records.md §4 applies to documents
 too).
 
 ## Architecture Decision Records
 
 The decisions this skill makes that a later phase depends on — the ScalarDB edition and storage backend, the partition-key strategy, and the CQRS / Event Sourcing adoption verdicts — are each recorded as
-`reports/03_design/adr/adr-NNN-<slug>.md` under @rules/architecture-decision-records.md: allocate
+`reports/03_design/adr/adr-NNN-<slug>.md` under @rules/design/architecture-decision-records.md: allocate
 `ADR-` as `max + 1` over `work/traceability.json` and the directory (`redesign` registers the
 prefix; this skill appends), cite what drove the decision in `upstream` — typically `AGG-` / `STM-` / `NFR-` / `TECH-` nodes, or `reports/` paths on the legacy path, per the rule's §2 (never
 empty), name who decided in `deciders` and — once `accepted` — who approved in `approved_by`
@@ -199,9 +199,9 @@ With no difference, write the heading with "None." under it.
 
 ## Version Pin
 
-The ScalarDB release this design pinned is a version decision (@rules/dependency-versions.md §3):
+The ScalarDB release this design pinned is a version decision (@rules/delivery/dependency-versions.md §3):
 later skills read it from `work/version-decisions.json` — `design-api` checks its pinned release
-against it (@rules/api-style-selection.md), the code generators reuse it. Open the rule with the
+against it (@rules/api/api-style-selection.md), the code generators reuse it. Open the rule with the
 Read tool, not a shell command: it is a plugin file, outside the project, and a shell read of it
 can be refused where the shell runs under an allow list. Then record the pin with the tool, which
 merges it into the file and keeps every other entry:
@@ -233,12 +233,12 @@ in `work/pipeline-progress.json` before starting:
 - **Recorded `true`** — go on.
 - **Recorded `false`** — the project was decided the other way. Do not overwrite it: tell the
   user what is recorded and that `/architect:design-data-layer` is the skill for that decision, and ask which holds
-  (@rules/open-questions.md). Change the option only on their answer.
+  (@rules/reports/open-questions.md). Change the option only on their answer.
 
 ## Open Questions
 
 A fact this design needs and the inputs do not state — a volume, a consistency requirement, who
-owns a decision — is asked, not guessed and not written as `TBD` (@rules/open-questions.md): put
+owns a decision — is asked, not guessed and not written as `TBD` (@rules/reports/open-questions.md): put
 it to the user with the candidate answers the inputs suggest, at most three or four in the run.
 Run as a pipeline phase, where nobody can be asked, record it `unasked` in `work/context.md`
 § Open Questions and state the assumption the output was written under.

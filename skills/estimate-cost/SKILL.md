@@ -15,7 +15,7 @@ Produce a multi-dimensional cost estimate for the project:
 - Cloud infrastructure costs (AWS/Azure/GCP: compute, storage, network)
 - ScalarDB licensing costs (by edition, direct contract vs. AWS Marketplace); when the design uses ScalarDB
   Saga and needs supported operation, its support licence as a separate line priced from the contract or the
-  user (@rules/scalardb-saga-patterns.md)
+  user (@rules/scalardb/scalardb-saga-patterns.md)
 - Operational costs (monitoring tools, support, personnel)
 - ScalarDB sizing (pod count, cluster configuration, DB capacity)
 - When `reports/03_design/scalardb-analytics-design.md` exists, ScalarDB Analytics as its own lines: the
@@ -23,7 +23,7 @@ Produce a multi-dimensional cost estimate for the project:
   each query scans in full. Its licence follows the edition that report names: Community has no licence
   cost, the Enterprise Option is a separately contracted line with metering storage. When the report names
   no edition, ask; the Enterprise Option's price comes from the contract or the user, never from an invented
-  figure (@rules/scalardb-edition-profiles.md, @rules/open-questions.md)
+  figure (@rules/scalardb/scalardb-edition-profiles.md, @rules/reports/open-questions.md)
 
 ## Progress Registry
 
@@ -44,7 +44,7 @@ Confirm the following via AskUserQuestion:
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

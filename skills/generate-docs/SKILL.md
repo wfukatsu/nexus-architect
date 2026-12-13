@@ -208,7 +208,7 @@ section content:
 | `findings` | Design-vs-code drift and documentation gaps recorded rather than resolved (scaffold mode — see Step 5). Written only when Step 5 produced findings; removed once they are resolved |
 
 Each sub-agent returns the file path and the section keys it touched — not the file body. Mermaid
-must follow @rules/mermaid-best-practices.md (non-ASCII labels quoted).
+must follow @rules/reports/mermaid-best-practices.md (non-ASCII labels quoted).
 
 ### Step 5 — Verify (delegated)
 **Delegate to a haiku sub-agent** that checks the written docs and returns a verification report:

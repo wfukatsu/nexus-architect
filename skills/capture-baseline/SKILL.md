@@ -40,7 +40,7 @@ the catalog's scenarios and adds what a migration needs beyond a refactoring net
   repeat are counted apart, and when the legacy system could not be run at all the skill reports
   that there is no observed baseline.
 
-Everything is written under `reports/10_migration/` (@rules/system-migration-verification.md §10).
+Everything is written under `reports/10_migration/` (@rules/migration/system-migration-verification.md §10).
 
 ## Decision Criteria
 
@@ -59,7 +59,7 @@ Everything is written under `reports/10_migration/` (@rules/system-migration-ver
   a quantity, a stored row — is never masked to make a case pass; a business value that differs is
   an unstable case and a question for a person.
 - **A mask counts when a person approved it.** The skill proposes; a named person approves or
-  rejects (@rules/open-questions.md). Under `--auto` every mask stays `proposed` and the cases that
+  rejects (@rules/reports/open-questions.md). Under `--auto` every mask stays `proposed` and the cases that
   need one stay `unstable`.
 - **A substitute database is not the legacy database.** When the production engine is not available
   and another stands in, record which, and what it cannot reproduce: dialect, error codes,
@@ -70,7 +70,7 @@ Everything is written under `reports/10_migration/` (@rules/system-migration-ver
   kept. Nothing is copied from a live system into the project as it is.
 - **The environment is this skill's own.** It starts what it runs against and resets only that. It
   never connects to a production system or to a database other people use, and it changes nothing
-  under the legacy tree's main sources (@rules/system-migration.md §7).
+  under the legacy tree's main sources (@rules/migration/system-migration.md §7).
 
 ## Prerequisites
 

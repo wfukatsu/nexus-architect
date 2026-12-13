@@ -2,7 +2,7 @@
 
 Every property by backend and by API, with its default. What to check a properties file for — the
 required set, the closed value sets, the cluster-mode and cross-partition mistakes — is
-`rules/scalardb-config-validation.md`.
+`rules/scalardb/scalardb-config-validation.md`.
 
 ## General Properties
 
@@ -199,7 +199,7 @@ JDBC-specific:
 ## Transaction Coordinator (Microservice Transaction API, 3.19+)
 
 Source: `products/scalardb/3.20/scalardb-cluster/scalardb-cluster-configurations.md` (bundle
-v1.3.0; absent from the 3.19 line). Three files must agree — `rules/scalardb-config-validation.md`.
+v1.3.0; absent from the 3.19 line). Three files must agree — `rules/scalardb/scalardb-config-validation.md`.
 
 Client (every service):
 
@@ -242,7 +242,7 @@ Source: `products/scalardb/3.20/releases/release-notes.md` (the bundle's only pa
 the 3.20 cluster configuration reference does not list them yet) and the bundle's
 `products/scalardb-postgres-frontend/3.20/user/configuration.md` (the frontend's own page, with every
 key, default and the standalone-only ones). Rules:
-`rules/scalardb-postgres-frontend-patterns.md`.
+`rules/scalardb/scalardb-postgres-frontend-patterns.md`.
 
 | Property | Default |
 |----------|---------|
@@ -255,9 +255,9 @@ key, default and the standalone-only ones). Rules:
 ## ScalarDB Saga and Native JDBC
 
 Saga server and store keys (`scalar.db.saga.server.*`, `scalar.db.saga.store.*`) are catalogued in
-`rules/scalardb-saga-patterns.md` § Server Configuration Rules; the store's `scalar.db.*` keys follow
+`rules/scalardb/scalardb-saga-patterns.md` § Server Configuration Rules; the store's `scalar.db.*` keys follow
 this reference and must resolve `scalar.db.transaction_manager` to `consensus-commit`. Native JDBC
-driver properties (`scalar.db.native_jdbc.*`) are in `rules/scalardb-native-jdbc-patterns.md`.
+driver properties (`scalar.db.native_jdbc.*`) are in `rules/scalardb/scalardb-native-jdbc-patterns.md`.
 
 ## Contact Points Format (Cluster Mode)
 

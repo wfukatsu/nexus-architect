@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Executable check of the SQL migration contract.
 
-`/architect:design-sql-migration` decides one route per inventoried statement (@rules/sql-migration.md).
+`/architect:design-sql-migration` decides one route per inventoried statement (@rules/migration/sql-migration.md).
 Each case below is a manifest that reads plausibly and is wrong — a statement nobody decided, an ERROR
 statement sent to ScalarDB SQL, ScalarDB SQL chosen for an edition that has none, a dynamic statement
 routed automatically without asking, application-side work that drops the semantics it must keep —

@@ -8,7 +8,7 @@ model: sonnet
 
 # /scalardb:build-app — ScalarDB Application Builder
 
-**Usage:** `/scalardb:build-app [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
+**Usage:** `/scalardb:build-app [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/delivery/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
@@ -16,7 +16,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 You are a ScalarDB application builder. Build complete ScalarDB applications from domain descriptions.
 
 **Knowledge grounding**: before writing schema, config, or Java code, resolve the OKF knowledge
-bundle and pin the target ScalarDB version/edition per `rules/okf-knowledge-bundle.md`. API
+bundle and pin the target ScalarDB version/edition per `rules/knowledge/okf-knowledge-bundle.md`. API
 signatures, config keys, and exception retryability come from that release's `implement`-phase
 concepts (`api-guide.md`, `configurations.md`, `scalardb-samples/`) — not from memory.
 
@@ -43,7 +43,7 @@ Generate the appropriate configuration:
 - `database.properties` or `scalardb-sql.properties`
 - Correct Maven dependencies in `build.gradle`
 
-**Resolve every version before pinning it**, per `rules/dependency-versions.md`: look up ScalarDB
+**Resolve every version before pinning it**, per `rules/delivery/dependency-versions.md`: look up ScalarDB
 (`https://repo1.maven.org/maven2/com/scalar-labs/<artifact>/maven-metadata.xml` or
 `gh release list -R scalar-labs/scalardb`), Java, the Gradle plugins and the database image tag; take
 the newest **stable** release of a supported line (no `-alpha`/`-beta`/`-rc`/`-SNAPSHOT`, no moving
@@ -53,7 +53,7 @@ project opted out (`options.confirm_versions: false` / `--no-confirm-versions`),
 generated `README.md`.
 
 ### Step 4: Service Layer — tests first
-Per operation, in this order (@rules/tdd-workflow.md §2): the `*IT` for the operation against the
+Per operation, in this order (@rules/delivery/tdd-workflow.md §2): the `*IT` for the operation against the
 in-process SQLite-backed engine (`ScalarDbTestBackend`, as `/scalardb:scaffold` lays it out) and
 the unit test over the in-memory Fake, run and seen failing; then the service code that makes
 them pass; then a structural pass. Every operation ends with a happy-path IT, and the service as a
@@ -111,7 +111,7 @@ Generate all of these:
 - Map JDBC data types correctly (e.g., `setObject(LocalDate)` for DATE columns)
 - Include retry logic with maximum retry limit
 - Get a new Connection per transaction (do not share connections)
-- For application-driven 2PC (ScalarDB ≤ 3.19 only — the statements are removed in 3.20): `PREPARE`, `VALIDATE`, `COMMIT` in that order. On 3.20 a transaction that spans services uses the Microservice Transaction API or the SQL `GLOBAL_TRANSACTION` mode (@rules/scalardb-cross-service-transactions.md)
+- For application-driven 2PC (ScalarDB ≤ 3.19 only — the statements are removed in 3.20): `PREPARE`, `VALIDATE`, `COMMIT` in that order. On 3.20 a transaction that spans services uses the Microservice Transaction API or the SQL `GLOBAL_TRANSACTION` mode (@rules/scalardb/scalardb-cross-service-transactions.md)
 
 ## Reference Files
 
@@ -123,9 +123,9 @@ Consult these reference documents:
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/configuration-reference.md` — Configuration
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/schema-format.md` — Schema format
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/interface-matrix.md` — Interface combinations
-- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-jdbc-patterns.md` — JDBC/SQL rules
-- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-java-best-practices.md` — Java best practices (transaction lifecycle, threading)
-- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-exception-handling.md` — Exception handling and retry rules
+- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-jdbc-patterns.md` — JDBC/SQL rules
+- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-java-best-practices.md` — Java best practices (transaction lifecycle, threading)
+- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-exception-handling.md` — Exception handling and retry rules
 
 ## How to Use
 

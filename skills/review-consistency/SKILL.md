@@ -57,7 +57,7 @@ artifact already tracks with an owner is a **minor** finding, never a major one.
 
 When `reports/03_design/aggregates/aggregate-manifest.json` exists, run
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/aggregate_manifest.py" <project_dir>` first and pass its output to Task B.
-It mechanically checks the seven well-formedness rules of @rules/aggregate-design.md §3; each
+It mechanically checks the seven well-formedness rules of @rules/design/aggregate-design.md §3; each
 violation is a CON-2xx finding unless the model's Open Items already records it with an owner, and
 the reviewers check that the schema's tables and the transaction design's TX- entries still follow
 the aggregate boundaries (one aggregate per `local` transaction, cross-aggregate writes classified).
@@ -75,14 +75,14 @@ break.
 
 When `reports/03_design/state-machines/state-machine-manifest.json` exists, run
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/state_machine_manifest.py" <project_dir>` first and pass its output to Task B.
-It mechanically checks the seven well-formedness rules of @rules/state-modeling.md §3, so the
+It mechanically checks the seven well-formedness rules of @rules/design/state-modeling.md §3, so the
 reviewers spend their judgment on whether the *design documents* still agree with the model rather
 than on re-deriving reachability by hand. Each violation it reports is a CON-2xx finding unless the
 model's Open Items already records it with an owner.
 
 When `reports/03_design/adr/` exists, run
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/adr_records.py" <project_dir>` first and pass its output to Task A **and** Task B.
-It checks the record contract of @rules/architecture-decision-records.md — every record cites a
+It checks the record contract of @rules/design/architecture-decision-records.md — every record cites a
 non-empty `upstream`, supersession chains close, the index equals the directory. Each shape
 violation is a CON-1xx finding (Task A: headings, index, record shape). The graph-side checks are
 Task B's (CON-2xx): no `ADR-` cites an `upstream` **id** absent from `work/traceability.json` (a
@@ -192,8 +192,8 @@ Evaluate only the Traceability dimension:
 - Whether gaps are documented
 - Cross-plugin continuity (when `work/traceability.json` exists from a product handoff, per docs/design.md §1.5): every `FR-` is reachable from a `FEAT-` or explicitly flagged as elicited-fresh; no product `NFR-` was silently re-numbered; no `upstream` ID dangles across the product→architect boundary
 - Bounded Context Canvases: every context in `bounded-contexts-redesign.md` has all nine Canvas parts (Name, Purpose, Strategic classification, Domain roles, Inbound communication, Outbound communication, Ubiquitous language, Business decisions, Assumptions and open questions — `skills/redesign/SKILL.md` § Bounded Context Canvas); when the product-side `reports/03_domain/bounded-contexts.md` exists, each `CTX-` keeps its id across the handoff, and a changed purpose, classification or inbound/outbound set is recorded as a decision, not silently redrawn
-- Aggregate models (when `reports/03_design/aggregates/` exists, per rules/aggregate-design.md §7): every table the schema design (`scalardb-schema.md` / `data-layer-design.md`) declares belongs to exactly one aggregate, and one aggregate's tables share a partition key where OCC scope requires it; every `local` command writes one aggregate and every transaction design TX- entry that writes two aggregates is a `distributed` or `saga` command on the manifest, never `local`; every repository the implementation spec names is for a root; every invariant maps to a registered problem type in the API design where a command can violate it. An aggregate boundary the schema or the transaction design crosses silently is a traceability break
-- State transition models (when `reports/03_design/state-machines/` exists, per rules/state-modeling.md §8): every state the schema's state column permits is a state in the model and vice versa; every `reject` matrix cell has a corresponding error response in the API design; every `ignore` cell has an idempotency contract; every transition classified `saga` appears in the transaction design's saga steps with a compensating transition. A model that no downstream document reflects is a traceability break, not a stylistic one
+- Aggregate models (when `reports/03_design/aggregates/` exists, per rules/design/aggregate-design.md §7): every table the schema design (`scalardb-schema.md` / `data-layer-design.md`) declares belongs to exactly one aggregate, and one aggregate's tables share a partition key where OCC scope requires it; every `local` command writes one aggregate and every transaction design TX- entry that writes two aggregates is a `distributed` or `saga` command on the manifest, never `local`; every repository the implementation spec names is for a root; every invariant maps to a registered problem type in the API design where a command can violate it. An aggregate boundary the schema or the transaction design crosses silently is a traceability break
+- State transition models (when `reports/03_design/state-machines/` exists, per rules/design/state-modeling.md §8): every state the schema's state column permits is a state in the model and vice versa; every `reject` matrix cell has a corresponding error response in the API design; every `ignore` cell has an idempotency contract; every transition classified `saga` appears in the transaction design's saga steps with a compensating transition. A model that no downstream document reflects is a traceability break, not a stylistic one
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 
@@ -246,7 +246,7 @@ Evaluate only the Terminology Consistency dimension:
 - Detection of different names for the same concept
 - Abbreviations defined at first occurrence and used consistently
 - State and event names in any state transition model appear in `ubiquitous-language.md` with the same spelling, and no state is renamed between the model, the schema and the API design
-- When `reports/07_test-specs/` (Gherkin scenarios, test specifications) or generated test sources are in the file list: test and scenario names use the glossary's terms for the concept they exercise — a test named for an implementation detail or a synonym the glossary does not record (`testConfirm2`, `checkCart` for an Order) is a finding, per @rules/tdd-workflow.md §6
+- When `reports/07_test-specs/` (Gherkin scenarios, test specifications) or generated test sources are in the file list: test and scenario names use the glossary's terms for the concept they exercise — a test named for an implementation detail or a synonym the glossary does not record (`testConfirm2`, `checkCart` for an Order) is a finding, per @rules/delivery/tdd-workflow.md §6
 
 Score 1-5: 5=Exemplary, 4=Good, 3=Acceptable, 2=Concerning, 1=Critical
 

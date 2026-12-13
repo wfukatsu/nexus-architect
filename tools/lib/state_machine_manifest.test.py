@@ -2,7 +2,7 @@
 """Executable check of the state transition model contract.
 
 `/architect:design-state-machine` states seven well-formedness rules
-(@rules/state-modeling.md §3) and a matrix with no blank cells. Prose cannot enforce either,
+(@rules/design/state-modeling.md §3) and a matrix with no blank cells. Prose cannot enforce either,
 so this asserts the validator does: each case below is a model that reads perfectly well and
 is wrong, and the suite fails if the validator would let it through.
 

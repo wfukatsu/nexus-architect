@@ -3,7 +3,7 @@
 
 Reads `work/estimation/actuals.jsonl` (tools/lib/delivery_metrics.py) and reports, per team,
 per member, per kind of work and by whether a coding agent took part, how long work takes and
-how it compares with what was estimated (rules/effort-estimation.md § Variance):
+how it compares with what was estimated (rules/delivery/effort-estimation.md § Variance):
 
     python3 tools/lib/estimate_variance.py <project_dir> analyze [min-n=5] [members=<file.json>]
         [min-hours=0.25] [since=YYYY-MM-DD] [format=text|json] [write]

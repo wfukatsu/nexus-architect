@@ -131,7 +131,7 @@ product スキルの全カタログは [スキルリファレンス](skill-refer
 ```
 
 移行計画のステップがモジュールに触れる前に、そのモジュールの現在の挙動を固定します — ステップはこの
-スイートで前後をゲートされます（`rules/tdd-workflow.md` §5）:
+スイートで前後をゲートされます（`rules/delivery/tdd-workflow.md` §5）:
 
 ```bash
 /architect:generate-characterization-tests ./path/to/legacy-project --module=order
@@ -246,7 +246,7 @@ Gherkin のシナリオの質は、その元になる例の質で決まります
 /architect:verify-implementation --gate
 ```
 
-ゲートのステージ 2 と 4 は、足場に次のことを求めます（`rules/ai-code-quality-gate.md` §Test quality）:
+ゲートのステージ 2 と 4 は、足場に次のことを求めます（`rules/delivery/ai-code-quality-gate.md` §Test quality）:
 
 - すべての集約不変条件に、実行済みの jqwik プロパティがあること
 - 変更したファイルの行・分岐カバレッジが閾値を満たすこと
@@ -260,7 +260,7 @@ Gherkin のシナリオの質は、その元になる例の質で決まります
 
 足場はテストファーストでは書かれません。テストとコードは 1 回の生成で同時に出力されます。ゲートは
 テスト先行の記録を、その理由つきの `not-applicable` とし、テストが失敗しうることの証拠はミューテーション
-スコアです（`rules/tdd-workflow.md` §5）。テストファーストのコードは、下のバックログ経由の経路から得ます。
+スコアです（`rules/delivery/tdd-workflow.md` §5）。テストファーストのコードは、下のバックログ経由の経路から得ます。
 
 コマンドはすべてクリーンなビルド状態から実行します — 何も実行せず exit 0 を返す UP-TO-DATE の
 Gradle タスクは、ゲートが最も好む偽の合格です。
@@ -302,7 +302,7 @@ Storybook スキャフォールドまで）。
 Issue をそれぞれの worktree（`--worktree-root`）で実行し、`--integration-branch=<name>` は Epic の
 マージを最後の 1 回の承認の後ろにまとめます（`skills/common/backlog-claims.md`）。
 
-**pull request に Claude Ship を使う**（GitHub のみ、既定で ON — `rules/claude-ship.md`）。
+**pull request に Claude Ship を使う**（GitHub のみ、既定で ON — `rules/delivery/claude-ship.md`）。
 リポジトリごとに一度 `/architect:setup-ship` を実行します。`REVIEW.md`（Code Review が確認する観点。
 API 契約・エラー標準・テナント分離モデルから導出）と `.claude/skills/steward/SKILL.md`（PR Steward
 のハウスルール）を書き、`--approvals` を付けて課金の確認に同意したときだけ observe モードの
@@ -327,7 +327,7 @@ GitHub 側のものだけですが、実測はしていません）。
 
 前提: 対象プロジェクトに対して `gh` または `glab` が認証済みであること。
 
-**このパスはテスト駆動です**（`rules/tdd-workflow.md`）。`export-backlog` は新サービスごとに
+**このパスはテスト駆動です**（`rules/delivery/tdd-workflow.md`）。`export-backlog` は新サービスごとに
 `walking-skeleton` Issue を 1 件出して先頭に並べ、`implement-backlog` は振る舞いの単位ごとに
 「失敗を確認した `test:` コミット → 通す `feat:` コミット → テストを編集しない `refactor:` コミット」
 の順で書きます。外側ループはそのアイテムの Gherkin シナリオ（なければ契約テスト / 不変条件テスト）、
@@ -357,7 +357,7 @@ GitHub 側のものだけですが、実測はしていません）。
 
 同じ初期化で、どのレポートを平易な **ELI5 の節** で始めるかも尋ねます —— `options.eli5`:
 `technical`（エンジニア向けのレポート。既定で、未設定時も同じ）/ `all` / `off`。frontmatter hook が
-これを強制し、統合レポートは各文書の節をエグゼクティブサマリに集めます（`rules/eli5-summary.md`）。
+これを強制し、統合レポートは各文書の節をエグゼクティブサマリに集めます（`rules/reports/eli5-summary.md`）。
 
 ## 出力の確認
 

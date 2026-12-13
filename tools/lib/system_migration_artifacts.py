@@ -3,7 +3,7 @@
 
 A system migration keeps seven JSON artifacts under `reports/10_migration/` — the migration manifest,
 the behavior catalog, the behavioral contracts, the behavior mappings, the evidence index, the
-approved deviations and the migration baseline (@rules/system-migration.md). Their shape is the versioned JSON Schema under
+approved deviations and the migration baseline (@rules/migration/system-migration.md). Their shape is the versioned JSON Schema under
 `skills/common/system-migration/schemas/v<N>/`; this module reads those files as the only statement
 of shape, then checks what a schema cannot say: that every ID an artifact cites exists, that cited
 evidence is a file still carrying the content it was recorded with, that a behavior called
@@ -61,7 +61,7 @@ ARTIFACTS = (
     Artifact("approved_deviations", "approved-deviations.json", "deviations", "DEV-", "deviation", 1),
     # Baseline cases cite evidence and are cited by nothing downstream of the graph: not nodes either.
     Artifact("migration_baseline", "migration-baseline.json", "cases", "BSL-", None, 3),
-    # Verification adapters (@rules/system-migration-verification.md §12): how a scenario is run, not a claim about either system.
+    # Verification adapters (@rules/migration/system-migration-verification.md §12): how a scenario is run, not a claim about either system.
     Artifact("migration_adapters", "migration-adapters.json", "adapters", "ADP-", None, 5),
     # Differential verification cases (§13): what was compared, under which rules, and what came of it.
     Artifact("migration_verification", "migration-verification.json", "cases", "VRF-", None, 6),
@@ -763,7 +763,7 @@ def _captures(project_dir, records):
 
 
 def _baseline_errors(project_dir, baseline, behaviors, evidence, question_ids):
-    """What makes a baseline case an observation (@rules/system-migration-verification.md §10): the legacy system
+    """What makes a baseline case an observation (@rules/migration/system-migration-verification.md §10): the legacy system
     ran, twice, from a reset state; whatever differed between the runs is a field a person agreed to
     ignore; and a case that falls short says `unstable` or `blocked` instead."""
     errors = []
@@ -855,7 +855,7 @@ def _baseline_errors(project_dir, baseline, behaviors, evidence, question_ids):
 
 
 def validate_project(project_dir, schema_root=SCHEMA_ROOT, upgrades=None):
-    """Every violation of @rules/system-migration.md in a project's migration artifacts. An empty list
+    """Every violation of @rules/migration/system-migration.md in a project's migration artifacts. An empty list
     for a project that carries none: the migration is optional, and there is nothing to check."""
     documents, on_disk, errors = read_artifacts(project_dir, schema_root, upgrades)
     if not on_disk:

@@ -381,7 +381,7 @@ application itself sends. After the summary, tell the user in two sentences:
 - Since ScalarDB 3.20 a PostgreSQL application can keep its SQL and its PostgreSQL driver and reach ScalarDB
   over the PostgreSQL wire protocol — the `postgres_sql` route, offered first for a PostgreSQL source. It is
   an access path, not PostgreSQL: no locks, no constraints beyond the primary key, byte-order text, and a
-  list of refused statements (`rules/scalardb-postgres-frontend-patterns.md` at the repository root).
+  list of refused statements (`rules/scalardb/scalardb-postgres-frontend-patterns.md` at the repository root).
 
 Do not start that skill from here; the user decides whether to run it.
 

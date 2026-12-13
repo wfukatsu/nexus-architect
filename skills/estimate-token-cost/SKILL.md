@@ -93,7 +93,7 @@ Write the report in the language configured in `work/pipeline-progress.json`
 |------|---------|
 | `reports/05_estimate/token-cost-estimate.md` | Assumptions, per-phase token & cost table (typical/low/high bands), calibration source (a-priori vs measured), cost drivers, and reduction levers |
 
-Frontmatter per `@rules/output-conventions.md`. Show tokens *and* cost; if the billing
+Frontmatter per `@rules/reports/output-conventions.md`. Show tokens *and* cost; if the billing
 model is a subscription, lead with token consumption and mark USD as reference-only.
 
 ## Related Skills

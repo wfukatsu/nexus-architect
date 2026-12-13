@@ -1,7 +1,7 @@
 # 工数見積もりガイド
 
 このツールキットが工数をどう算出し、実際にかかった時間をどう測り、後者で前者をどう補正するかを
-説明します。拘束力のある規約は `rules/effort-estimation.md` で、本ガイドはそれを計算例つきで
+説明します。拘束力のある規約は `rules/delivery/effort-estimation.md` で、本ガイドはそれを計算例つきで
 解説するものです。ここでいう工数は **人の作業時間** です。エージェントの実行コスト
 （`/architect:estimate-token-cost`）やインフラ費用（`/architect:estimate-cost`）ではありません。
 

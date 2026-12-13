@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Differential verification: the same scenario on both systems, compared under stated rules.
 
-`migration-verification.json` (@rules/system-migration-verification.md §13) lists the cases. A case names the
+`migration-verification.json` (@rules/migration/system-migration-verification.md §13) lists the cases. A case names the
 contracts it serves, a scenario file in canonical terms, the two adapters that run it
 (`migration_adapter.py`), and the rules of its comparison. This module runs a case, compares the
 two observations, and records the result as evidence.
@@ -97,7 +97,7 @@ def _path_error(path, canonical):
 
 
 def spec_errors(document, documents):
-    """Violations of @rules/system-migration-verification.md §13 in a schema-valid `migration-verification.json`."""
+    """Violations of @rules/migration/system-migration-verification.md §13 in a schema-valid `migration-verification.json`."""
     errors = []
     file = artifacts.BY_NAME[VERIFICATION].file
     adapters = documents.get("migration_adapters")

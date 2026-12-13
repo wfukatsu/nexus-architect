@@ -19,7 +19,7 @@ ACTIVE_DATABASE=oracle
 OUTPUT_DIR=<collected_output_dir>
 
 # ScalarDB target version — resolve the current stable release before setting this
-# (rules/dependency-versions.md: gh release list -R scalar-labs/scalardb, or
+# (rules/delivery/dependency-versions.md: gh release list -R scalar-labs/scalardb, or
 #  repo1.maven.org/maven2/com/scalar-labs/scalardb/maven-metadata.xml)
 SCALARDB_TARGET_VERSION=<resolved-stable-version>
 

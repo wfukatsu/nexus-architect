@@ -3,7 +3,7 @@
 
 Five of them, each written because the prose can drift away from the thing it describes:
 
-1. The bundle resolution order in rules/okf-k8s-tf-bundle.md is what
+1. The bundle resolution order in rules/knowledge/okf-k8s-tf-bundle.md is what
    tools/update-okf-bundle.sh actually implements, and its update path collects the public
    upstream rather than cloning a remote the bundle does not have. The rule is what a skill
    follows when it resolves by hand; the script is what it follows when it shells out. If they
@@ -53,7 +53,7 @@ def read(*parts):
         return fh.read()
 
 
-RULE = read("rules", "okf-k8s-tf-bundle.md")
+RULE = read("rules", "knowledge", "okf-k8s-tf-bundle.md")
 SCRIPT = read("tools", "update-okf-bundle.sh")
 ROUTER = read("skills", "infra", "start", "SKILL.md")
 

@@ -6,7 +6,7 @@ info:
   description: |-
     Catalog bounded context (BC-3, open host service with published language, ADR-007). Product is a master record, not an aggregate (OQ-021).
 
-    Contract per rules/api-contract-fidelity.md: code may not exceed or contradict it. Errors: RFC 9457 Problem Details only (problem-types.md). Pagination: limit + opaque cursor; sorting: allow-listed `sort`; filters: named query parameters. Versioning: URI major version (/v1), additive-only within a major version.
+    Contract per rules/api/api-contract-fidelity.md: code may not exceed or contradict it. Errors: RFC 9457 Problem Details only (problem-types.md). Pagination: limit + opaque cursor; sorting: allow-listed `sort`; filters: named query parameters. Versioning: URI major version (/v1), additive-only within a major version.
 servers:
 - url: https://api.ec-monolith.example/api/v1
   description: Public entry through the API gateway

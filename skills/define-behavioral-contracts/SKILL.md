@@ -21,7 +21,7 @@ After discovery and the baseline, the project knows what the legacy system does.
 say what the new system has to do, and those are different questions: some of what the old system
 does is wanted, some is a defect nobody fixed, some is unused, and some nobody has decided. This
 skill writes the answer down in two artifacts under `reports/10_migration/`
-(@rules/system-migration-verification.md §11):
+(@rules/migration/system-migration-verification.md §11):
 
 - **Behavioral contracts** (`BCT-`) — one statement per obligation of the target system, in
   given / when / then form with its side effects and how outcomes are compared, written so the same
@@ -49,7 +49,7 @@ skill writes the answer down in two artifacts under `reports/10_migration/`
   business does want the behavior kept, it is reviewed again as approved, by a person.
 - **A change has an owner and a reason.** `improve` and `retire` each need a deviation. The skill
   writes it as `proposed`; approving it takes a named owner, who decided, when, and why
-  (@rules/open-questions.md). A proposed deviation allows nothing yet.
+  (@rules/reports/open-questions.md). A proposed deviation allows nothing yet.
 - **Undecided is a disposition.** When nobody can say whether a behavior is kept, the mapping is
   `unknown` with an Open Question. That is a finding; guessing `preserve` hides it.
 - **Count from both ends.** Every behavior ends in a mapping or is listed as an orphan, and every

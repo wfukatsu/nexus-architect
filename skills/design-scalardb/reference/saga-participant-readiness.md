@@ -2,7 +2,7 @@
 
 The section `/architect:design-scalardb` writes into `reports/03_design/scalardb-transaction.md` for every
 saga, **before** the rest of the saga design checklist. The rule behind it is
-`rules/scalardb-saga-patterns.md` § External Participants; this file fixes the shape so a reviewer can
+`rules/scalardb/scalardb-saga-patterns.md` § External Participants; this file fixes the shape so a reviewer can
 read any project's table the same way.
 
 ## Why it comes first
@@ -57,10 +57,10 @@ Saga horizon (longest duration before a terminal state, incl. retries and escala
 | `idempotency_layer` | the project makes the step idempotent itself | a request-ledger table (ScalarDB, keyed by `X-Saga-Id` + `X-Saga-Step`) written **in the same transaction** as the step's business write; the step reads the ledger first and returns the stored result on a replay; the ledger row carries the provider's response ID so the outcome query (when one exists) can reconcile. The table appears in `scalardb-schema.md` |
 | `query_before_retry` | a timed-out call is resolved before it is re-sent | the outcome query named in the row; the retry policy's first action is the query; `new_effect` is tolerable only with this plus `idempotency_layer` |
 | `pivot_or_exclude` | the step cannot be undone within the horizon | either the step is the saga's **pivot** (every earlier step reversible, every later step roll-forward only, stated in the checklist's item 4) or it leaves the saga for a manual exception process with an operator queue and an `ESCALATED` runbook entry |
-| `accept_risk` | the business accepts the exposure | an ADR (`rules/architecture-decision-records.md`) naming the business owner, the exposure (what happens on a duplicate or an uncompensated step), its expected frequency and the manual remedy |
+| `accept_risk` | the business accepts the exposure | an ADR (`rules/design/architecture-decision-records.md`) naming the business owner, the exposure (what happens on a duplicate or an uncompensated step), its expected frequency and the manual remedy |
 
 `unknown` at the end of the design is an `OQ-` with the integration owner as owner
-(`rules/open-questions.md`), and `verify-implementation` treats the step as unproven until it is
+(`rules/reports/open-questions.md`), and `verify-implementation` treats the step as unproven until it is
 answered. `--auto` records it `unasked`.
 
 ## Where the facts come from

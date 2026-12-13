@@ -1,9 +1,9 @@
 # ScalarDB SQL Reference
 
 The language facts of ScalarDB SQL (the SQL and JDBC APIs; Cluster mode only, edition per
-`rules/scalardb-edition-profiles.md`): statements, literals, what each clause accepts and what the
+`rules/scalardb/scalardb-edition-profiles.md`): statements, literals, what each clause accepts and what the
 grammar lacks. The release-specific grammar is the OKF bundle's `scalardb-sql/grammar.md` — pin the
-release per `rules/okf-knowledge-bundle.md` before relying on a detail here. How a source dialect's
+release per `rules/knowledge/okf-knowledge-bundle.md` before relying on a detail here. How a source dialect's
 SQL is converted into this grammar — automatic rewrites, source-type mapping, key split, what cannot
 be converted and the converter's finding codes — is
 `skills/common/sql-migration/references/scalardb-grammar.md`.

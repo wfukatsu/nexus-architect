@@ -259,7 +259,7 @@ def check_extension_tier():
     for name in DOC_EXTENSION_TIER:
         for pattern in arch[name]["outputs"]:
             base = os.path.basename(pattern.rstrip("/"))
-            # kebab-case is the rule for the reports/ tree (@rules/output-conventions.md);
+            # kebab-case is the rule for the reports/ tree (@rules/reports/output-conventions.md);
             # generated code keeps its ecosystem's names (Dockerfile, build.gradle).
             kebab = not pattern.startswith("reports/") or re.match(
                 r"^[a-z0-9*{}][a-z0-9*.{}-]*$", base)

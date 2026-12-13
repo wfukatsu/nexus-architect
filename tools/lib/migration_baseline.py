@@ -2,7 +2,7 @@
 """The migration baseline: what it established, and carrying that into the behavior catalog.
 
 `/architect:capture-baseline` runs the legacy system twice per case in an isolated environment and
-records what came back (@rules/system-migration-verification.md §10). `migration-baseline.json` holds the cases;
+records what came back (@rules/migration/system-migration-verification.md §10). `migration-baseline.json` holds the cases;
 the outcomes themselves are the retained captures the cases cite. This module does the two things
 that follow, neither of which is a judgment:
 

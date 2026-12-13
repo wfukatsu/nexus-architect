@@ -118,7 +118,7 @@ try:
                 bad.append("%s: %s" % (rel, (r.stderr or r.stdout).strip().splitlines()[:2]))
         check("%s accepts all %d documents" % (hook, len(md)), not bad, bad)
 
-    # rules/output-conventions.md § Document Structure: `#` is the frontmatter title's level, the
+    # rules/reports/output-conventions.md § Document Structure: `#` is the frontmatter title's level, the
     # body starts at `##`. The aggregate / state-machine / catalog templates once repeated the
     # title as a body H1 (review-consistency CON-110); this keeps that from coming back.
     print("No document repeats its title as a body H1")

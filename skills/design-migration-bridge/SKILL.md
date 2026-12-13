@@ -18,7 +18,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 ## Desired Outcome
 
 Verification says the target does what the legacy system did. This skill designs how to get there
-while both are in service: `reports/10_migration/migration-waves.json` (@rules/system-migration-stages.md
+while both are in service: `reports/10_migration/migration-waves.json` (@rules/migration/system-migration-stages.md
 §16) and a report a team can plan from.
 
 - **State groups** — the pieces of state that change hands, and the key any of them can be split by.
@@ -39,7 +39,7 @@ while both are in service: `reports/10_migration/migration-waves.json` (@rules/s
 - **A transaction that crosses the boundary is named.** Where a wave leaves one legacy
   transaction's state on both sides, the wave says how it is handled — saga, outbox, reservation,
   idempotent retry — and writes down the assumption that makes it safe. An unstated assumption is
-  asked, not filled in (@rules/open-questions.md).
+  asked, not filled in (@rules/reports/open-questions.md).
 - **Direct database access is a seam.** Reports, exports, other applications and operators reading
   or writing the tables are found from the catalog's `table` dependencies and asked about; each one
   gets a seam and a bridge, or the owning wave is blocked by it.

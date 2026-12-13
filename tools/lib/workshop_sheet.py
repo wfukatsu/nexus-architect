@@ -2,10 +2,10 @@
 """Workshop mode: the questions a dialogue phase would ask, as a sheet several people answer.
 
 `AskUserQuestion` reaches one person in one session. A workshop sheet reaches the room: the
-skill records its questions in the store as usual (rules/open-questions.md §6), renders them
+skill records its questions in the store as usual (rules/reports/open-questions.md §6), renders them
 to `work/workshop/<phase>.md`, stamps the phase `awaiting_approval` and stops; people answer in
 the sheet (tick an option, or write under Answer, and sign `Answered by:`); the next run
-collects the answers into the store and the audit log and continues (rules/open-questions.md §9).
+collects the answers into the store and the audit log and continues (rules/reports/open-questions.md §9).
 
     python3 tools/lib/workshop_sheet.py <project_dir> render <phase> [ids=OQ-001,OQ-002] [plugin=…]
     python3 tools/lib/workshop_sheet.py <project_dir> collect <phase> [plugin=…] [overwrite=true]
@@ -15,7 +15,7 @@ appends one QUESTION_ASKED per question (detail names the sheet). `collect` read
 writes each answer into the store row (`answered`, the answer, the role when given), appends
 QUESTION_ANSWERED with the signer as actor — once per row it changed — and prints JSON:
 {"answered": [...], "superseded": [...], "pending": [...], "sheet": path}. A row the store
-already holds `answered` is `superseded`: the store wins over the sheet (rules/open-questions.md
+already holds `answered` is `superseded`: the store wins over the sheet (rules/reports/open-questions.md
 §9), so collecting twice writes and logs nothing the second time; `overwrite=true` makes the
 sheet win. A `|` in an answer is stored as `\\|`. A store without a Role column gains one when a
 signed role arrives, so no role is dropped. Exit 0; 1 when the store or the sheet is
@@ -156,7 +156,7 @@ def write_answers(project_dir, answers):
 
     A store from before the Role column (eight columns) gains the column when a signed role
     arrives — `| Role |` on the header, a separator cell, an empty cell on every other row of the
-    table — as rules/open-questions.md §6 asks of the first writer that needs it. The rewrite
+    table — as rules/reports/open-questions.md §6 asks of the first writer that needs it. The rewrite
     holds the store lock, re-escapes every cell of a rebuilt row, keeps the file's newline style
     and replaces the file through a temporary one."""
     with store_locked(project_dir):
