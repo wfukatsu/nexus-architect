@@ -37,6 +37,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline_status_data as P  # noqa: E402
+import skill_paths  # noqa: E402
 
 FAILURES = 0
 
@@ -248,7 +249,7 @@ def check_extension_tier():
     check("the dashboard invents no extension phase the docs do not list", not extra,
           extra)
     unshipped = [n for n in DOC_EXTENSION_TIER
-                 if not os.path.isfile(os.path.join(root, "skills", n, "SKILL.md"))]
+                 if not skill_paths.skill_file(n, "architect", root)]
     check("every extension-tier phase has a SKILL.md", not unshipped, unshipped)
 
     # A declared output is a path this tool globs against a real project, and a filename
@@ -277,7 +278,7 @@ def check_extension_tier():
     undocumented = []
     for name in DOC_EXTENSION_TIER:
         try:
-            with open(os.path.join(root, "skills", name, "SKILL.md"),
+            with open(skill_paths.skill_file(name, "architect", root) or "",
                       encoding="utf-8") as fh:
                 body = fh.read()
         except OSError:
@@ -296,7 +297,7 @@ def check_extension_tier():
     unstamped = []
     for name in DOC_EXTENSION_TIER:
         try:
-            with open(os.path.join(root, "skills", name, "SKILL.md"),
+            with open(skill_paths.skill_file(name, "architect", root) or "",
                       encoding="utf-8") as fh:
                 body = fh.read()
         except OSError:
@@ -536,8 +537,9 @@ def check_id_prefix_registry():
     root = P.plugin_root()
 
     def skill_path(plugin, name):
-        parts = [root, "skills"] + (["product"] if plugin == "product" else []) + [name, "SKILL.md"]
-        return os.path.join(*parts)
+        # A path even when the skill is not registered: the caller reports the missing file.
+        return (skill_paths.skill_file(name, plugin, root)
+                or os.path.join(root, "skills", plugin, name, "SKILL.md"))
 
     claims, missing_decl, unused, malformed = {}, [], [], []
     for plugin in ("product", "architect"):

@@ -15,14 +15,13 @@
 #   load-skill.sh --list            # enumerate every skill across all three plugins
 #   load-skill.sh --help            # show this usage
 #
-# Resolution rules (filesystem-only; does NOT read .claude-plugin/marketplace.json):
-#   product:<name>    -> skills/product/<name>/SKILL.md   (product skills are nested)
-#   infra:<name>      -> skills/infra/<name>/SKILL.md     (infra skills are nested)
-#   architect:<name>  -> skills/<name>/SKILL.md           (flat namespace)
-#   scalardb:<name>   -> skills/<name>/SKILL.md           (flat namespace, shares the dir)
-#
-# architect and scalardb share the flat skills/ directory, so both prefixes —
-# and the no-prefix default — resolve flat skills identically.
+# Resolution rules: a command resolves to the directory `.claude-plugin/marketplace.json`
+# registers for it (through tools/lib/skill_paths.py, which needs python3), so no path
+# pattern is assumed and a skill may sit at any depth under skills/.
+#   product:<name>, infra:<name>      -> that plugin's skill
+#   architect:<name>, scalardb:<name> -> one namespace: either prefix finds a skill of either
+#   <name>                            -> the same namespace
+#   <parent>/<sub-skill>              -> a nested sub-skill, read by path under its parent
 #
 # Exit status: 0 on success, non-zero on a missing/ambiguous skill or bad usage.
 
@@ -45,11 +44,21 @@ fi
 SKILLS_DIR="$ROOT/skills"
 
 usage() {
-  sed -n '3,27p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 err() {
   printf '%s\n' "$PROG: $*" >&2
+}
+
+RESOLVER="$ROOT/tools/lib/skill_paths.py"
+
+resolver() {
+  if ! command -v python3 >/dev/null 2>&1; then
+    err "python3 is needed to read .claude-plugin/marketplace.json"
+    return 3
+  fi
+  python3 "$RESOLVER" --root "$ROOT" "$@"
 }
 
 # --- --list ---------------------------------------------------------------
@@ -59,69 +68,41 @@ list_skills() {
     return 1
   fi
 
-  local count=0
+  local rows count=0 kind name path tab
+  tab="$(printf '\t')"
+  rows="$(resolver list)" || return 1
+
+  # One section per kind, in a fixed order; entries are indented by two spaces.
+  section() {
+    local want="$1"
+    while IFS="$tab" read -r kind name path; do
+      [ "$kind" = "$want" ] || continue
+      echo "  $name"
+      count=$((count + 1))
+    done <<ROWS
+$rows
+ROWS
+  }
 
   echo "# nexus-architect skills (repo root: $ROOT)"
   echo
-  echo "## Flat namespace — invoke as architect:<name> or scalardb:<name>"
-  echo "## (architect and scalardb share skills/<name>/SKILL.md)"
-  # Depth-2 SKILL.md under skills/ => skills/<name>/SKILL.md. Product skills are
-  # depth 3 (skills/product/<name>/SKILL.md) and are therefore excluded here.
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    name="$(basename "$(dirname "$f")")"
-    echo "  $name"
-    count=$((count + 1))
-  done <<EOF
-$(find "$SKILLS_DIR" -mindepth 2 -maxdepth 2 -name SKILL.md 2>/dev/null | sort)
-EOF
+  echo "## architect and scalardb — invoke as architect:<name> or scalardb:<name>"
+  echo "## (one namespace: either prefix, or the bare name, finds a skill of either plugin)"
+  section architect
+  section scalardb
 
   echo
   echo "## product namespace — invoke as product:<name>"
-  echo "## (nested under skills/product/<name>/SKILL.md)"
-  if [ -d "$SKILLS_DIR/product" ]; then
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      name="$(basename "$(dirname "$f")")"
-      echo "  $name"
-      count=$((count + 1))
-    done <<EOF
-$(find "$SKILLS_DIR/product" -mindepth 2 -maxdepth 2 -name SKILL.md 2>/dev/null | sort)
-EOF
-  fi
+  section product
 
   echo
   echo "## infra namespace — invoke as infra:<name>"
-  echo "## (nested under skills/infra/<name>/SKILL.md)"
-  if [ -d "$SKILLS_DIR/infra" ]; then
-    while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      name="$(basename "$(dirname "$f")")"
-      echo "  $name"
-      count=$((count + 1))
-    done <<EOF
-$(find "$SKILLS_DIR/infra" -mindepth 2 -maxdepth 2 -name SKILL.md 2>/dev/null | sort)
-EOF
-  fi
+  section infra
 
   echo
   echo "## Nested sub-skills — read by PATH, not as a slash command"
   echo "## (migration routers delegate to these; load via architect:<parent>/<child>)"
-  # Depth-3 SKILL.md under skills/ => skills/<parent>/<child>/SKILL.md. These are
-  # the migration router sub-skills. Product skills are also depth 3 but are
-  # already listed above as a first-class namespace, so exclude skills/product/*.
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    # Exclude product skills with a fixed-string (glob) match — $SKILLS_DIR may
-    # contain regex metacharacters, so avoid a regex filter like grep -v.
-    [[ "$f" == "$SKILLS_DIR/product/"* ]] && continue
-    [[ "$f" == "$SKILLS_DIR/infra/"* ]] && continue
-    rel="${f#"$SKILLS_DIR"/}"          # e.g. migrate-oracle/migrate-oracle-to-scalardb/SKILL.md
-    echo "  ${rel%/SKILL.md}"
-    count=$((count + 1))
-  done <<EOF
-$(find "$SKILLS_DIR" -mindepth 3 -maxdepth 3 -name SKILL.md 2>/dev/null | sort)
-EOF
+  section nested
 
   echo
   echo "Total: $count skills"
@@ -241,24 +222,23 @@ for _part in "${_name_parts[@]}"; do
 done
 
 case "$plugin" in
-  product)
-    skill_path="$SKILLS_DIR/product/$name/SKILL.md"
-    ;;
-  infra)
-    skill_path="$SKILLS_DIR/infra/$name/SKILL.md"
-    ;;
-  architect|scalardb)
-    skill_path="$SKILLS_DIR/$name/SKILL.md"
-    ;;
+  architect|scalardb|product|infra) ;;
   *)
     err "unknown plugin '$plugin' (expected: architect, scalardb, product, or infra)"
     exit 2
     ;;
 esac
 
-if [ ! -f "$skill_path" ]; then
+skill_path="$(resolver resolve "$plugin" "$name")"
+case "$?" in
+  0) ;;
+  3) exit 1 ;;
+  *) skill_path="" ;;
+esac
+
+if [ -z "$skill_path" ] || [ ! -f "$skill_path" ]; then
   err "skill not found: ${plugin}:${name}"
-  err "  looked up: $skill_path"
+  err "  looked up: the skills of '$plugin' in $ROOT/.claude-plugin/marketplace.json"
   err "  run '$PROG --list' to see available skills"
   exit 1
 fi

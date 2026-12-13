@@ -74,10 +74,20 @@ if [ -x "$LOADER" ]; then ok "loader is executable"; else nok "loader is executa
 
 PREAMBLE_MARKER="OMNIGENT TRANSLATION PREAMBLE"
 
-# Flat skill: skills/<name>/SKILL.md (architect + scalardb share this namespace).
-FLAT_SKILL_FILE="$(find "$ROOT/skills" -mindepth 2 -maxdepth 2 -name SKILL.md 2>/dev/null | sort | head -1)"
+# The fixtures come from the registry (tools/lib/skill_paths.py reads marketplace.json), never
+# from a path pattern: a skill may sit at any depth under skills/.
+TAB="$(printf '\t')"
+LISTING="$(python3 "$ROOT/tools/lib/skill_paths.py" list)"
+first_of() { printf '%s\n' "$LISTING" | awk -F"$TAB" -v kind="$1" '$1 == kind { print $2 "\t" $3; exit }'; }
+
+# An architect skill (architect and scalardb are one namespace for the loader).
+FLAT_ROW="$(first_of architect)"
+FLAT_SKILL_FILE=""
+if [ -n "$FLAT_ROW" ]; then
+  FLAT_NAME="${FLAT_ROW%%"$TAB"*}"
+  FLAT_SKILL_FILE="$ROOT/${FLAT_ROW#*"$TAB"}"
+fi
 if [ -n "$FLAT_SKILL_FILE" ]; then
-  FLAT_NAME="$(basename "$(dirname "$FLAT_SKILL_FILE")")"
   echo "   (flat fixture: $FLAT_NAME -> $FLAT_SKILL_FILE)"
 
   assert_contains "architect:<flat> resolves to its SKILL.md (Source file)" "Source file: $FLAT_SKILL_FILE" \
@@ -91,13 +101,17 @@ if [ -n "$FLAT_SKILL_FILE" ]; then
   assert_contains "bare <flat> defaults to flat namespace" "Source file: $FLAT_SKILL_FILE" \
     bash "$LOADER" "$FLAT_NAME"
 else
-  nok "could not discover any flat skill under skills/*/SKILL.md"
+  nok "could not discover any architect skill in the registry"
 fi
 
 # Product skill: skills/product/<name>/SKILL.md (nested namespace).
-PROD_SKILL_FILE="$(find "$ROOT/skills/product" -mindepth 2 -maxdepth 2 -name SKILL.md 2>/dev/null | sort | head -1)"
+PROD_ROW="$(first_of product)"
+PROD_SKILL_FILE=""
+if [ -n "$PROD_ROW" ]; then
+  PROD_NAME="${PROD_ROW%%"$TAB"*}"
+  PROD_SKILL_FILE="$ROOT/${PROD_ROW#*"$TAB"}"
+fi
 if [ -n "$PROD_SKILL_FILE" ]; then
-  PROD_NAME="$(basename "$(dirname "$PROD_SKILL_FILE")")"
   echo "   (product fixture: $PROD_NAME -> $PROD_SKILL_FILE)"
 
   assert_contains "product:<name> resolves to its nested SKILL.md (Source file)" "Source file: $PROD_SKILL_FILE" \
@@ -110,16 +124,23 @@ fi
 
 # --- ${CLAUDE_PLUGIN_ROOT} substitution -----------------------------------
 # Pick a skill that actually references the token, discovered from the tree.
-TOKEN_SKILL_FILE="$(grep -rl 'CLAUDE_PLUGIN_ROOT' "$ROOT/skills" 2>/dev/null | grep '/SKILL.md$' | head -1)"
+TOKEN_SKILL_FILE=""
+sname=""
+while IFS="$TAB" read -r kind name path; do
+  [ -n "$path" ] || continue
+  if grep -q 'CLAUDE_PLUGIN_ROOT' "$ROOT/$path" 2>/dev/null; then
+    TOKEN_SKILL_FILE="$ROOT/$path"
+    # A nested sub-skill is read by path under its parent, in the architect namespace.
+    case "$kind" in
+      nested) sname="architect:$name" ;;
+      *)      sname="$kind:$name" ;;
+    esac
+    break
+  fi
+done <<ROWS
+$LISTING
+ROWS
 if [ -n "$TOKEN_SKILL_FILE" ]; then
-  # Derive the slash name from the path (handles flat, product, and nested
-  # parent/child sub-skills — derive the full relative name, not just a basename).
-  rel="${TOKEN_SKILL_FILE#"$ROOT"/skills/}"
-  stripped="${rel%/SKILL.md}"           # e.g. review-code, product/define-vision, migrate-oracle/<child>
-  case "$stripped" in
-    product/*) sname="product:${stripped#product/}" ;;
-    *)         sname="architect:$stripped" ;;
-  esac
   echo "   (token skill for substitution test: $sname)"
   # The expanded root must appear...
   assert_contains "\${CLAUDE_PLUGIN_ROOT} expanded to absolute root in body" "$ROOT/skills" \
@@ -236,6 +257,13 @@ mkdir -p "$SCRATCH/outer/vendor/nexus/tools/omnigent" "$SCRATCH/outer/vendor/nex
 git init -q "$SCRATCH/outer"
 cp "$LOADER" "$SCRATCH/outer/vendor/nexus/tools/omnigent/load-skill.sh"
 printf -- '---\ndescription: x\n---\nvendored body\n' > "$SCRATCH/outer/vendor/nexus/skills/vendored-skill/SKILL.md"
+# A copy is the loader with what it reads: the resolver and the manifest that registers the skill.
+vendor_registry() {
+  mkdir -p "$1/tools/lib" "$1/.claude-plugin"
+  cp "$ROOT/tools/lib/skill_paths.py" "$1/tools/lib/skill_paths.py"
+  printf '{"plugins": [{"name": "architect", "skills": ["./skills/%s"]}]}\n' "$2" > "$1/.claude-plugin/marketplace.json"
+}
+vendor_registry "$SCRATCH/outer/vendor/nexus" vendored-skill
 VENDORED_ROOT="$(cd "$SCRATCH/outer/vendor/nexus" && pwd)"
 assert_contains "a vendored copy resolves its own skills, not the outer repository's" \
   "Source file: $VENDORED_ROOT/skills/vendored-skill/SKILL.md" \
@@ -245,6 +273,7 @@ mkdir -p "$SCRATCH/repo/elsewhere/deep/tools/omnigent" "$SCRATCH/repo/skills/git
 git init -q "$SCRATCH/repo"
 cp "$LOADER" "$SCRATCH/repo/elsewhere/deep/tools/omnigent/load-skill.sh"
 printf -- '---\ndescription: x\n---\ngit body\n' > "$SCRATCH/repo/skills/git-skill/SKILL.md"
+vendor_registry "$SCRATCH/repo" git-skill
 GIT_TOP="$(git -C "$SCRATCH/repo" rev-parse --show-toplevel)"
 assert_contains "without skills/ beside the script, the git top level is the fallback" \
   "Source file: $GIT_TOP/skills/git-skill/SKILL.md" \
