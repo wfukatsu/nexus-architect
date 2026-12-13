@@ -135,6 +135,10 @@ fully honour emits a `NOTICE`; a short list of results differ silently.
 - `SELECT ... FOR UPDATE` / `FOR SHARE` **take no lock**; conflicts surface at commit as `40001`.
   The application retries the whole transaction, exactly as for `CommitConflictException`
   (@rules/scalardb/scalardb-exception-handling.md).
+- On a cluster of several nodes the frontends behave as one: sessions on different nodes that update
+  the same row conflict at commit as sessions on one node do, and a table created through one node's
+  frontend takes an `INSERT` through another's at once (`samples/scalardb-interface-patterns/`
+  on two nodes: J3, J2).
 - DDL inside a transaction takes effect immediately and is **not undone by `ROLLBACK`**; after a
   write, `ROLLBACK TO SAVEPOINT` aborts the whole transaction.
 - While a backing database is unreachable, `COMMIT` waits 60–150 s and then fails with `40003`

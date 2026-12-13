@@ -55,7 +55,18 @@ own statement.
   without being restarted; until it does, a branch on that cluster fails with `Unable to resolve host`,
   so a caller retries the whole transaction with backoff rather than treating the first failures after a
   restart as permanent (H1 of the same sample; the delay measured is Docker's name resolution, not
-  Kubernetes').
+  Kubernetes'). The same holds when the Transaction Coordinator is the one that is down: `commit()`
+  throws, neither service holds a row, and once it is back the same client objects commit again with
+  nothing restarted (H2).
+- **A node lost from a cluster of several fails the transactions it held, and only those.** A
+  transaction lives on one node, and a client connected through any node reaches it: a Microservice
+  Transaction begun through one node takes a branch through another (J1 of the same sample, on one
+  cluster of two nodes with Kubernetes membership). When a node is lost, the open transactions it held
+  fail at `commit()` with `CommitConflictException` (`DB-CLUSTER-20001`, or `DB-CLUSTER-20000` right
+  after the loss) and leave no row; the ones another node held commit, and new transactions commit on
+  the nodes that are left (J4). With commits in flight on both nodes at the loss, every commit reported
+  as successful is there in full and none is half applied (J5). So the caller's handling is the one for any conflict: roll back and retry
+  the whole transaction from `begin()`, which then lands on a live node; do not retry the commit alone.
 - **The Transaction Coordinator does not authenticate clients.** It "has no authentication and
   authorization configurations of its own" and forwards the client's token to the target clusters;
   `scalar.db.cluster.auth.enabled` has no effect on it. Restrict network access to it

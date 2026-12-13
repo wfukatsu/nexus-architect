@@ -102,7 +102,7 @@ the CLI suite above because it needs network for dependency resolution. Run it a
 version bump: every rule it backs was written or corrected because one of these tests failed.
 
 `samples/scalardb-interface-patterns/` is its counterpart for what only a ScalarDB Cluster can show
-(`op run --env-file license.env -- ./run.sh`, 30 probes per deployment pattern, a few minutes): Spring
+(`op run --env-file license.env -- ./run.sh`, and `./run-k8s.sh` for two nodes on Kubernetes; 45 probes, a few minutes per deployment pattern): Spring
 Data JPA, Spring Data JDBC and MyBatis through the PostgreSQL frontend, the Microservice Transaction API
 across two services, what happens where the two meet, ScalarDB SQL's `GLOBAL_TRANSACTION` mode, and the absence of the
 application-driven two-phase commit interface from the pinned libraries — once

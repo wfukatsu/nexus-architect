@@ -49,7 +49,7 @@ RULES = {
 }
 FIXED_DEFAULT = {"rules/scalardb/scalardb-access-control.md"}
 
-ID = r"[A-I]\d{1,2}"
+ID = r"[A-J]\d{1,2}"
 TOKEN = re.compile(r"(?<![\w.:`-])(O:)?(%s)(?:\s*(?:…|–|-)\s*(?:O:)?(%s))?(?![\w.-])" % (ID, ID))
 ROW = re.compile(r"^\|\s*(%s)\s*\|" % ID, re.M)
 SAMPLE_DIR = re.compile(r"samples/(scalardb-[a-z-]+)/")
