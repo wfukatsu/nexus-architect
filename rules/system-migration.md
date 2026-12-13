@@ -44,6 +44,11 @@ life: a rerun updates it in place, and an entry that no longer applies is marked
 `superseded`, `rejected`), never deleted or renumbered. An unknown is an Open Question (`OQ-`,
 @rules/open-questions.md) that the behavior cites in `open_questions`, not a new kind of ID.
 
+The later stages mint their own, under the same allocation rule, each in the section that defines
+it: `STG-`, `TXG-`, `SEAM-` and `WAV-` (§16), `DME-` (§17), `CUT-` and `REH-` (§18), `INV-`, `CXS-`
+and `CXR-` (§19), `SEQ-` and `RPL-` (§20), `DCM-` and `RSK-` (§21). A characterization test is
+`CHAR-` (`/architect:generate-characterization-tests`).
+
 ## 3. Two statuses that are never merged
 
 A behavior carries both, and neither implies the other.
