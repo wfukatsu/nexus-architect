@@ -161,6 +161,8 @@ a version in which the frontend learns to join a global transaction, or starts t
 A failed run's result file ends with **Rule lines to revisit**: the lines of the rule files that
 cite each failed probe, from `tools/lib/probe_citations.py`. The same tool lists which probe backs
 which rule line (`map`), and its suite fails when a rule cites a probe this sample no longer runs.
+`unbacked` lists the reverse: the passages of those rules that report an observation and cite no
+probe, which is where the next probe comes from.
 
 ## Results so far
 

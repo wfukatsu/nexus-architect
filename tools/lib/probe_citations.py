@@ -10,11 +10,18 @@ cite an id its sample no longer had.
     python3 tools/lib/probe_citations.py map [sample=<key>]
     python3 tools/lib/probe_citations.py for sample=<key> ids=<id>[,<id>...]
     python3 tools/lib/probe_citations.py uncited [sample=<key>]
+    python3 tools/lib/probe_citations.py unbacked
 
 `check` exits 1 when a rule cites an id that the sample's committed result files do not list.
 `map` prints each probe with the rule lines that cite it; `for` prints the rule lines to revisit
 for the given probes (what a sample's report prints when a probe fails); `uncited` lists probes no
-rule cites. Sample keys: interface, access, oidc. Exit 2 on a usage error.
+rule cites; `unbacked` lists the reverse, the blocks of these rules that say a behaviour was
+observed and cite no probe. Sample keys: interface, access, oidc. Exit 2 on a usage error.
+
+What `unbacked` reads as a claim of observed behaviour: a paragraph, a list item or a table row
+that carries one of the words the rules use for it (measured, confirmed on, verified on, observed,
+asserts, was tested) and no probe id. It is a list to read, not a failure: a claim confirmed by
+hand on a release has no probe by design, and the list is where the next probe comes from.
 
 Which sample a citation belongs to: an id written `O:<id>` is the OIDC sample's; in
 `rules/scalardb-access-control.md` a bare id is the access-control sample's; in the other rules a
@@ -110,8 +117,61 @@ def uncited(sample):
     return sorted(probes(sample) - cited, key=lambda i: (i[0], int(i[1:])))
 
 
+OBSERVED = re.compile(r"\b(measured|confirmed on|verified on|observed|asserts?|was tested)\b", re.I)
+ITEM = re.compile(r"^(\s*)(?:[-*]|\d+\.)\s+")
+
+
+def blocks(text):
+    """[(first line number, last line number, text)]: paragraphs, list items and table rows.
+
+    A list item runs to the next item at its own indent or a shallower one, or to a blank line
+    followed by text that is not indented under it. Fenced code and headings are not blocks.
+    """
+    out, start, buffer, fenced, indent = [], None, [], False, None
+
+    def close(end):
+        nonlocal start, buffer, indent
+        if buffer:
+            out.append((start, end, " ".join(part.strip() for part in buffer)))
+        start, buffer, indent = None, [], None
+
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith("```"):
+            close(number - 1)
+            fenced = not fenced
+            continue
+        if fenced or line.startswith("#"):
+            close(number - 1)
+            continue
+        if not line.strip():
+            close(number - 1)
+            continue
+        item = ITEM.match(line)
+        if line.lstrip().startswith("|") or (item and (indent is None or len(item.group(1)) <= indent)):
+            close(number - 1)
+        if start is None:
+            start = number
+            indent = len(item.group(1)) if item else None
+        buffer.append(line)
+        if line.lstrip().startswith("|"):
+            close(number)
+    close(len(text.splitlines()))
+    return out
+
+
+def unbacked():
+    """[(rule file, first line, last line, text)] for blocks that report an observation with no probe id."""
+    cited = {(c[2], c[3]) for c in citations()}
+    out = []
+    for rule in RULES:
+        for first, last, text in blocks(read(rule)):
+            if OBSERVED.search(text) and not any((rule, n) in cited for n in range(first, last + 1)):
+                out.append((rule, first, last, text))
+    return out
+
+
 def main(argv):
-    if not argv or argv[0] not in ("check", "map", "for", "uncited"):
+    if not argv or argv[0] not in ("check", "map", "for", "uncited", "unbacked"):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     args = {}
@@ -138,6 +198,12 @@ def main(argv):
             return 2
         for _, probe, rule, number, text in lines_for(sample, args["ids"].split(",")):
             print("%s  %s:%d  %s" % (probe, rule, number, text[:160]))
+        return 0
+    if argv[0] == "unbacked":
+        found = unbacked()
+        for rule, first, _, text in found:
+            print("%s:%d  %s" % (rule, first, text[:200]))
+        print("%d block(s) report an observation and cite no probe" % len(found))
         return 0
     if argv[0] == "uncited":
         for s in chosen:
