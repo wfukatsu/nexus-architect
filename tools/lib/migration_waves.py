@@ -2,7 +2,7 @@
 """Migration waves and the coexistence bridge: what `migration-waves.json` may say.
 
 A wave moves some behaviors and some state from the legacy system to the target while both stay in
-service. The document (@rules/system-migration-stages.md §16) names the state groups, the transactions
+service. The document (@rules/migration/system-migration-stages.md §16) names the state groups, the transactions
 the legacy system runs across them, the seams requests come in through, and for every wave who
 writes each state group, where each seam is routed, what has to be true before the wave starts,
 what stops it, and how it is undone.
@@ -64,7 +64,7 @@ def _cycle(waves):
 
 
 def spec_errors(document, documents, stage_documents=None, project_dir=None):
-    """Violations of @rules/system-migration-stages.md §16 in a schema-valid `migration-waves.json`."""
+    """Violations of @rules/migration/system-migration-stages.md §16 in a schema-valid `migration-waves.json`."""
     errors = []
     groups = {group["id"]: group for group in document["state_groups"]}
     transactions = {group["id"]: group for group in document["transaction_groups"]}

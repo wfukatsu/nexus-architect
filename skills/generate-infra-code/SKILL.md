@@ -8,7 +8,7 @@ model: sonnet
 
 # Infrastructure Code Generation
 
-**Usage:** `/architect:generate-infra-code [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
+**Usage:** `/architect:generate-infra-code [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/delivery/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
@@ -25,7 +25,7 @@ Generate IaC code based on the infrastructure design:
 
 ## Quality Gate CI
 
-The in-session gate that `implement-backlog` runs (@rules/ai-code-quality-gate.md) is fast feedback.
+The in-session gate that `implement-backlog` runs (@rules/delivery/ai-code-quality-gate.md) is fast feedback.
 **The CI run is the one that is actually enforced** — it holds for hand-written changes, for changes
 made months later, and for the times nobody thought to run it. A gate that exists only as a checklist
 a model is asked to follow is the weakness this pipeline is closing, so emit the CI half whenever the
@@ -37,7 +37,7 @@ never assume), running the eight stages as jobs:
 | Job | Runs |
 |-----|------|
 | build | The project's real build target |
-| unit | The unit test task with coverage verification (`jacocoTestCoverageVerification`), and the mutation run (`pitest`) scoped to `domain/` — thresholds per @rules/ai-code-quality-gate.md §Test quality, read from the build files, never re-typed in the workflow |
+| unit | The unit test task with coverage verification (`jacocoTestCoverageVerification`), and the mutation run (`pitest`) scoped to `domain/` — thresholds per @rules/delivery/ai-code-quality-gate.md §Test quality, read from the build files, never re-typed in the workflow |
 | contract | The named contract-test task `generate-contract-tests` wired into the build |
 | integration | The integration test task, including the transaction scenarios (OCC conflict, cross-service transaction failure, saga compensation) |
 | sast | Semgrep, or the project's configured scanner |
@@ -51,7 +51,7 @@ Rules the generated workflow must satisfy:
 - **Never invent a command.** Every task named in the workflow is verified to exist in the project's
   build files first; a missing target is reported as a gap, not papered over with a command that
   happens to work.
-- **Pin the actions and tool versions** per @rules/dependency-versions.md — a floating action tag is
+- **Pin the actions and tool versions** per @rules/delivery/dependency-versions.md — a floating action tag is
   an unpinned dependency in the security path.
 - **Publish the evidence.** Each job uploads its report so the gate result is inspectable after the
   fact, which is what makes stage evidence meaningful rather than ceremonial.
@@ -64,7 +64,7 @@ jobs; the workflow records that they are covered in-session by
 
 IaC is almost entirely version pins — Kubernetes `apiVersion` and cluster version, Terraform
 `required_version` and provider constraints, Helm chart versions, container image tags. Follow
-@rules/dependency-versions.md: resolve each from its registry (Terraform registry, chart repo, image
+@rules/delivery/dependency-versions.md: resolve each from its registry (Terraform registry, chart repo, image
 registry, `endoflife.date` for the supported Kubernetes window), pin **stable, non-EOL, mutually
 compatible** versions, never leave a moving `:latest`/`stable` image tag in a manifest, and honour
 what the target environment already runs over what is newest. Confirm the version decision table per
@@ -90,7 +90,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

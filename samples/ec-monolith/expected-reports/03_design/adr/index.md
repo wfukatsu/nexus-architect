@@ -10,7 +10,7 @@ input_files:
 
 ## 決定記録一覧
 
-`adr-NNN-*.md` のフロントマターから再生成されるビュー。手で編集しない（@rules/architecture-decision-records.md §3）。
+`adr-NNN-*.md` のフロントマターから再生成されるビュー。手で編集しない（@rules/design/architecture-decision-records.md §3）。
 
 | ID | Title | Status | Skill | Decided | Upstream |
 |----|-------|--------|-------|---------|----------|

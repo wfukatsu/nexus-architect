@@ -20,7 +20,7 @@ status: in_progress
 | 変換器とランタイムの複製（元のテストを移植して同等性を示す。複製のため test-first の対象外） | — | `ec94c95` |
 | SQL インベントリ | `4b5dd0c` | `43ee1cf` |
 | 抽出できなかった呼び出しの計数 | `822acba` | `b7f6006` |
-| マニフェストの契約とバリデータ（`rules/sql-migration.md`） | `8821aab` | `d4469c6`（CLAUDE.md への索引漏れを `cea29fb` で修正） |
+| マニフェストの契約とバリデータ（`rules/migration/sql-migration.md`） | `8821aab` | `d4469c6`（CLAUDE.md への索引漏れを `cea29fb` で修正） |
 | インベントリの変換と経路の案 | `21a9a6e` | `38eef5d` |
 | 移行モジュールの生成とオフラインゲート | `cb0185c` | `5d194cf` |
 | 検証（比較・差分テスト・golden・記録） | `84ccd7e` | `3424c45`（テストの期待値 2 件の誤りを同時に修正） |

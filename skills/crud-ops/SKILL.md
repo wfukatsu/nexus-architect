@@ -14,7 +14,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 You are a ScalarDB CRUD operations expert. Show the user how to perform specific CRUD operations with the ScalarDB API.
 
-**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/okf-knowledge-bundle.md.
+**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
 ## Interactive Flow
 
@@ -49,7 +49,7 @@ Generate the complete code example including:
 ## Reference
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/common/references/api-reference.md` for the complete API reference.
-Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-crud-patterns.md` for CRUD API coding rules.
+Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-crud-patterns.md` for CRUD API coding rules.
 
 ## Quick Reference Examples
 

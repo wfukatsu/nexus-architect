@@ -47,7 +47,7 @@ the existing pipeline prerequisites are unchanged.
 | `reports/01_analysis/data-model-analysis.md` | Entity list, relationships, normalization assessment, index analysis |
 | `reports/01_analysis/er-diagram-current.md` | Mermaid ER diagram |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Completion
 

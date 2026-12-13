@@ -49,7 +49,7 @@ skill; the hooks are inert there.
 |------|---------|
 | `reports/before/{project}/security-assessment.md` | OWASP assessment, access control, vulnerability list |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Completion
 

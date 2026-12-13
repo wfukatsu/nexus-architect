@@ -7,7 +7,7 @@ sentence that contradicts another document, and a skim does not find those.
 
 The checklist is `{CHECKLIST}`. Each group names what to look for; an item applies when the
 documents contain what it is about. Where an item cites a rule file, it is under `{PLUGIN_ROOT}`
-(for example `{PLUGIN_ROOT}/rules/api-security-checks.md`) — read it when the item applies. The
+(for example `{PLUGIN_ROOT}/rules/api/api-security-checks.md`) — read it when the item applies. The
 validators under `{PLUGIN_ROOT}/tools/lib/` (`aggregate_manifest.py`, `domain_event_catalog.py`,
 `state_machine_manifest.py`, `adr_records.py`, each run as `python3 <tool> .`) check the manifests
 mechanically; run them and treat what they report as findings to confirm.

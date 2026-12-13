@@ -18,7 +18,7 @@ input_files:
 
 # Operation Contracts - ec-monolith
 
-One row per REST operation of the five OpenAPI files (`reports/03_design/api-specifications/openapi/`), generated from the same model as the specifications. This is the human-readable half of the contract map `generate-api-code` later writes (rules/api-contract-fidelity.md).
+One row per REST operation of the five OpenAPI files (`reports/03_design/api-specifications/openapi/`), generated from the same model as the specifications. This is the human-readable half of the contract map `generate-api-code` later writes (rules/api/api-contract-fidelity.md).
 
 Transaction placement uses the `TX-` ids of `reports/03_design/scalardb-transaction.md` (TX-001 checkout reserve = TX-A, TX-002 checkout settle = TX-B, TX-003 provider charge, TX-004 reconciler, TX-005 cancel after confirmation, TX-006 product registration, TX-007 points/notification, TX-008 ship/deliver) and ADR-012.
 

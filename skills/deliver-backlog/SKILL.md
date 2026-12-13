@@ -65,7 +65,7 @@ through the same implement → review → merge loop, with no special handling.
 - `--yes-merge`: Pre-authorise, for the Issues of this run, the approval gate (c) — the PR/MR counts as approved — and the merge gate (merge-issue Step 2). Passed through to `/architect:merge-issue`. Only this flag does it: `--auto` never implies it, and `--yes-pr` does not either. Use it only when the merges are meant to happen unattended.
 - `--max-fix-rounds=N`: Passed through to `review-issue` for the blocker auto-fix loop (default from that skill).
 - `--export`: Run `/architect:export-backlog` first if no manifest exists.
-- `--no-ship`: Do not use Claude Ship in this run — no `/steward` hand-off after a PR opens, no Ship state at the approval gate or in the merge preflight. Passed through to `review-issue` and `merge-issue`. Ship is on by default on GitHub projects; `options.claude_ship: false` turns it off for the project (@rules/claude-ship.md § 3). It changes no gate either way.
+- `--no-ship`: Do not use Claude Ship in this run — no `/steward` hand-off after a PR opens, no Ship state at the approval gate or in the merge preflight. Passed through to `review-issue` and `merge-issue`. Ship is on by default on GitHub projects; `options.claude_ship: false` turns it off for the project (@rules/delivery/claude-ship.md § 3). It changes no gate either way.
 - `--dry-run`: Write nothing anywhere. Report the planned sequence and, per Issue, the stage and the command that would run — including the claim, the branch, the worktree and the tracker writes it would make — without implementing, claiming, labelling, commenting, pushing, raising a PR/MR, or merging.
 - `--lang=en|ja`: Output language (default from `work/pipeline-progress.json` → `options.output_language`).
 
@@ -169,7 +169,7 @@ For each Issue in order (determine its current stage from `impl.status`/labels, 
   GitHub, unless Claude Ship is off (`--no-ship`, `options.claude_ship: false`), show beside the
   question what `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> pr <number>`
   reports — Code Review's open findings, the Claude Approvals title, whether PR Steward is at work
-  (@rules/claude-ship.md § 4). It is evidence for the person: an approving review from Claude
+  (@rules/delivery/claude-ship.md § 4). It is evidence for the person: an approving review from Claude
   never answers this gate, and exit 3 ("Ship state unreadable") is said and passed over. Record
   the outcome in the audit log (@skills/common/progress-registry.md § Audit Log): `python3
   "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> GATE_APPROVED phase=<issue id>

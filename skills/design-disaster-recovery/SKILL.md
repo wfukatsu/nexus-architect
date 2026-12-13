@@ -16,7 +16,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 - Failover design (cross-region, cross-AZ)
 - Data recovery procedures (including ScalarDB Coordinator table) — ScalarDB's backup and restore
   procedure for the chosen backend is taken from the pinned bundle per
-  `rules/okf-knowledge-bundle.md` at the plugin root, and marked unverified when the bundle could
+  `rules/knowledge/okf-knowledge-bundle.md` at the plugin root, and marked unverified when the bundle could
   not be read
 - Runbooks (recovery procedures per failure scenario)
 - Recovery test plan (including chaos engineering)
@@ -33,7 +33,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

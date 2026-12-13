@@ -34,7 +34,7 @@ open questions rather than guessed at.
 
 | File | Required/Recommended | Source |
 |------|---------------------|--------|
-| `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/okf-k8s-tf-bundle.md) |
+| `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/knowledge/okf-k8s-tf-bundle.md) |
 | The review target (repository / MR diff / design document, with revision) | **Required** | The user |
 | Previous round's review report | Recommended | `$OUT/reviews/review-<target>-r<n-1>.md` |
 
@@ -251,7 +251,7 @@ write a finding that only says something is bad.
 | `$OUT/reviews/review-<target>-r<round>.md` | The review report (`templates/infra/review-report.md`) |
 
 Written in the project's `options.output_language`. Location per `/infra:start`
-§ Output Location. The report opens with the `## ELI5` section of @rules/eli5-summary.md (the
+§ Output Location. The report opens with the `## ELI5` section of @rules/reports/eli5-summary.md (the
 template carries the placeholder) — also on a standalone run, which has no
 `work/pipeline-progress.json` and so no `options.eli5`: the default `technical` applies and the
 hook is not there to remind you.

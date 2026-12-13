@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract test for tools/lib/ui_inventory.py — the ten rules of @rules/ui-analysis.md §4.
+"""Contract test for tools/lib/ui_inventory.py — the ten rules of @rules/design/ui-analysis.md §4.
 
 Each negative case below is an inventory that reads perfectly well and is wrong: a transition to a
 screen nobody declared, a component whose `used_by` disagrees with the screens that use it, a submit

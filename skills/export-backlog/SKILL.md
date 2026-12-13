@@ -112,7 +112,7 @@ backlog stays linked to the design.
   as its prerequisite. On the product path its content is the User Story Map's Must row
   (`/product:define-features`); on the architect path it is the first operation of the first
   service in `transformation-plan.md`. `/architect:implement-backlog` implements it before anything
-  else (@rules/tdd-workflow.md §3).
+  else (@rules/delivery/tdd-workflow.md §3).
 
 ## Checklist Contract (shared with the backlog family)
 

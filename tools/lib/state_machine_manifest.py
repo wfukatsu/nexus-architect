@@ -2,7 +2,7 @@
 
 `reports/03_design/state-machines/state-machine-manifest.json` is the canonical model — the
 per-aggregate Markdown is its projection — so the well-formedness rules of
-@rules/state-modeling.md §3 are checked here rather than trusted to prose. Every rule below is
+@rules/design/state-modeling.md §3 are checked here rather than trusted to prose. Every rule below is
 one a hand-written state machine gets wrong in a way no reader notices: a state nothing can
 reach, a non-terminal state nothing leaves, two unguarded transitions on one `(state, event)`
 pair, a guard whose false branch was never decided, a matrix cell left blank so the runtime

@@ -159,7 +159,7 @@ manifest だけを入力にして `generated/sql-migration/<target>/` に次を�
 
 ## 3. 契約とバリデータ（テストで守る）
 
-- `rules/sql-migration.md`: 経路の定義、判定と経路の対応、動的 SQL の扱い、ライセンスとエディションの制約、「バックエンドに直接接続しない」。
+- `rules/migration/sql-migration.md`: 経路の定義、判定と経路の対応、動的 SQL の扱い、ライセンスとエディションの制約、「バックエンドに直接接続しない」。
 - `tools/lib/sql_migration_manifest.py` と `*.test.py`。検証する規則:
   - インベントリの全文に、ちょうど 1 つの経路がある。
   - 経路が変換器の判定と矛盾しない（ERROR を `scalardb_sql` にしない）。

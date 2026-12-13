@@ -54,14 +54,14 @@ removed in 3.20**; the application interface for a transaction that spans servic
 | **Shared cluster** — all services use one ScalarDB Cluster instance | The **1PC** combination (#3 or #5): the Microservice Transaction API with `scalar.db.cluster.client.transaction_coordinator.enabled=false`. The toolkit's default; the ScalarDB guide ranks neither pattern |
 | **Separated clusters + Transaction Coordinator** (ScalarDB 3.19+) | The **1PC** combination (#3; #5 on 3.20+ via `GLOBAL_TRANSACTION`) — the **same code** as the row above; the Coordinator node drives 2PC underneath. See `code-patterns/cluster-crud-microservice-tx.md` |
 | **Separated clusters, application-driven 2PC** | The **2PC** combination (#4 or #6) — ScalarDB ≤ 3.19 only, removed in 3.20; an ADR-recorded deviation |
-| **Eventual consistency across services** | Not a combination here — ScalarDB Saga (3.20 GA); see `rules/scalardb-saga-patterns.md` |
+| **Eventual consistency across services** | Not a combination here — ScalarDB Saga (3.20 GA); see `rules/scalardb/scalardb-saga-patterns.md` |
 
 Spring Data JDBC does not support the shared-cluster pattern; with it, multi-service means the
 2PC combination (deprecated in 3.19, removed in 3.20, so ≤ 3.19 only) — raise that as a finding. Full selection rules:
-`rules/scalardb-cross-service-transactions.md`.
+`rules/scalardb/scalardb-cross-service-transactions.md`.
 
 Note on editions: combinations #5 and #6 (JDBC/SQL) require **Enterprise Premium**, and #3–#6 all
-require an Enterprise edition for ScalarDB Cluster. See `rules/scalardb-edition-profiles.md`.
+require an Enterprise edition for ScalarDB Cluster. See `rules/scalardb/scalardb-edition-profiles.md`.
 
 ## SQL Access Paths Beyond the Java SDK (3.20)
 
@@ -75,8 +75,8 @@ access paths with their own semantics, chosen by who the client is:
 | **scalardb-postgres-frontend** (standalone, Apache-2.0) | Same | ScalarDB Core (or Cluster, not recommended) | None — but **no auth / TLS** on Core | Same as above | Trusted network only | Development, evaluation, Community projects |
 | **ScalarDB Native JDBC** (`jdbc:scalardb-native:<vendor>:`, Apache-2.0) | A legacy SQL application with the vendor's JDBC driver | The database itself — **no ScalarDB call** | None | One native DB transaction, ACID across ordinary and ScalarDB tables; reads committed data, writes Consensus Commit metadata; **one database per connection** | Must share the isolation level with every ScalarDB app on the tables; refuses `INSERT…SELECT`, upserts, multi-table writes; needs `scalardb-native-tools setup` | An existing SQL application must keep its native SQL and share tables with ScalarDB applications on one database |
 
-Rules: `rules/scalardb-jdbc-patterns.md` (first path), `rules/scalardb-postgres-frontend-patterns.md`,
-`rules/scalardb-native-jdbc-patterns.md`.
+Rules: `rules/scalardb/scalardb-jdbc-patterns.md` (first path), `rules/scalardb/scalardb-postgres-frontend-patterns.md`,
+`rules/scalardb/scalardb-native-jdbc-patterns.md`.
 
 ## Dependency Matrix
 
@@ -87,7 +87,7 @@ Rules: `rules/scalardb-jdbc-patterns.md` (first path), `rules/scalardb-postgres-
 | Cluster+JDBC (1PC/2PC) | `com.scalar-labs:scalardb-sql-jdbc` + `com.scalar-labs:scalardb-cluster-java-client-sdk` | `scalardb-sql-jdbc` |
 | Native JDBC (access path) | `com.scalar-labs:scalardb-native-jdbc` + the vendor driver (`org.postgresql:postgresql`, …) | `scalardb-native-jdbc` |
 | PostgreSQL frontend, standalone (access path) | `com.scalar-labs:scalardb-postgres-frontend-engine` (or the server jar / image built from the repo) | `scalardb-postgres-frontend-engine` |
-| ScalarDB Saga | `com.scalar-labs:scalardb-saga-bom` + one of `scalardb-saga-java-client-sdk` / `scalardb-saga-core` | see `rules/scalardb-saga-patterns.md` |
+| ScalarDB Saga | `com.scalar-labs:scalardb-saga-bom` + one of `scalardb-saga-java-client-sdk` / `scalardb-saga-core` | see `rules/scalardb/scalardb-saga-patterns.md` |
 
 ## Configuration Matrix
 
@@ -154,7 +154,7 @@ global.commit();                                            // orchestrator, aft
 ```
 
 Same code for shared and separated clusters; only the properties differ
-(`code-patterns/cluster-crud-microservice-tx.md`, `rules/scalardb-cross-service-transactions.md`).
+(`code-patterns/cluster-crud-microservice-tx.md`, `rules/scalardb/scalardb-cross-service-transactions.md`).
 
 ### Cluster+JDBC — Connection
 

@@ -158,7 +158,7 @@ operation).
 ## Cross-service transactions and their mechanism
 
 Every operation that writes in more than one service, with the mechanism it uses (ADR-012,
-@rules/scalardb-cross-service-transactions.md). "Global tx" = ScalarDB Microservice Transaction API in the
+@rules/scalardb/scalardb-cross-service-transactions.md). "Global tx" = ScalarDB Microservice Transaction API in the
 **shared-cluster pattern** (one ScalarDB Cluster, `transaction_coordinator.enabled=false`,
 one-phase application code; order-service begins and commits, the other services run branches).
 
@@ -174,7 +174,7 @@ one-phase application code; order-service begins and commits, the other services
 | T8 | Ship / deliver | order only | Local transaction | Single service while Fulfilment is folded (ADR-005) |
 
 Fallback if OQ-026 answers "Community, no Cluster" or OQ-002 answers "eventual consistency": T1
-and T3 become a ScalarDB Saga (3.20 GA, @rules/scalardb-saga-patterns.md) with
+and T3 become a ScalarDB Saga (3.20 GA, @rules/scalardb/scalardb-saga-patterns.md) with
 `ReleaseReservation` and `RefundPayment` as compensations — matching the recommended answers of
 OQ-018 … OQ-020 — and ADR-012 is superseded. The application-driven 2PC interface is not used
 (deprecated as of 3.19, absent from Core 3.20.0).

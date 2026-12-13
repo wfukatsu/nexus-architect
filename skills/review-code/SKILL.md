@@ -12,7 +12,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 You are a ScalarDB code review expert. Review Java code that uses ScalarDB for correctness, best practices, and potential issues.
 
-**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/okf-knowledge-bundle.md.
+**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
 ## Review Checklist
 
@@ -55,7 +55,7 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
    - Does it use exponential backoff?
    - Is there a maximum retry limit?
 
-8. **Tests** (@rules/tdd-workflow.md, @rules/ai-code-quality-gate.md):
+8. **Tests** (@rules/delivery/tdd-workflow.md, @rules/delivery/ai-code-quality-gate.md):
    - Is there a test that runs each operation against a **real** ScalarDB engine (in-process SQLite is enough)? A service with only mocked `DistributedTransactionManager` tests has never committed anything
    - Is an OCC conflict exercised (two writers, exactly one commits)? Is a blind write (write without a prior read) exercised?
    - Can the domain/service logic be tested without a database — a repository port with an in-memory Fake, `Clock` injected?
@@ -143,10 +143,10 @@ When reviewing, consult these reference documents:
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/sql-reference.md` — Supported SQL grammar
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/configuration-reference.md` — Configuration validation
 - `${CLAUDE_PLUGIN_ROOT}/skills/common/references/schema-format.md` — Schema validation
-- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-exception-handling.md` — Exception rules (CRUD and JDBC)
-- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-crud-patterns.md` — CRUD rules
-- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-jdbc-patterns.md` — JDBC/SQL rules
-- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-java-best-practices.md` — Java best practices (CRUD and JDBC)
+- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-exception-handling.md` — Exception rules (CRUD and JDBC)
+- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-crud-patterns.md` — CRUD rules
+- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-jdbc-patterns.md` — JDBC/SQL rules
+- `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-java-best-practices.md` — Java best practices (CRUD and JDBC)
 
 ## How to Use
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Executable check of the migration status dashboard and the decommission gate
-(@rules/system-migration-stages.md §21, /architect:plan-decommission).
+(@rules/migration/system-migration-stages.md §21, /architect:plan-decommission).
 
 The migration sample is verified and assessed ready, its first wave gets a rehearsed and approved
 cutover runbook, and a decommission plan for the legacy program is laid over it. Nothing blocks
@@ -361,13 +361,13 @@ def main():
                      'migration_status.py" gate .', 'migration_status.py" sign .'):
             check("the skill runs `%s`" % line.replace('"', ""), line in skill)
         check("the skill cites the rule and says it deletes nothing", "§21" in skill and "deletes nothing" in skill)
-        check("the skill asks for the sign-off instead of giving it", "@rules/open-questions.md" in skill and "unasked" in skill)
+        check("the skill asks for the sign-off instead of giving it", "@rules/reports/open-questions.md" in skill and "unasked" in skill)
         with open(os.path.join(SKILL, "reference", "decommission-shape.md"), encoding="utf-8") as handle:
             example = json.loads(re.search(r"```json\n(.*?)\n```", handle.read(), re.S).group(1))
         check("the shape the skill is told to copy is valid against the schema", S.shape_errors("decommission_plan", example) == [], S.shape_errors("decommission_plan", example)[:3])
         with open(os.path.join(SKILL, "reference", "status-report.md"), encoding="utf-8") as handle:
             check("the report template opens with an ELI5 section", "\n## ELI5\n" in handle.read())
-        with open(os.path.join(REPO, "rules", "system-migration-stages.md"), encoding="utf-8") as handle:
+        with open(os.path.join(REPO, "rules", "migration", "system-migration-stages.md"), encoding="utf-8") as handle:
             rule = handle.read()
         check("the rule names the artifact, the assurance areas and the commands",
               "`decommission-plan.json`" in rule and all("`%s`" % area in rule for area in T.AREAS)

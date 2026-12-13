@@ -200,7 +200,7 @@ Client overall timeout > Coordinator timeout > Sum of individual RPC timeouts
 #### 5.3.0 Participant Readiness
 
 Before pairing operations with compensations, establish what each participant can do — for an
-external API, from its documentation (`rules/scalardb-saga-patterns.md` § External Participants;
+external API, from its documentation (`rules/scalardb/scalardb-saga-patterns.md` § External Participants;
 template: `skills/design-scalardb/reference/saga-participant-readiness.md`). The saga horizon is the
 longest run to a terminal state, retries and escalation grace included.
 

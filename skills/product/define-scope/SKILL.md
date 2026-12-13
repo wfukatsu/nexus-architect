@@ -34,8 +34,8 @@ Produce two deliverables:
 |---------------|----------|-------------|
 | `--constraints=<file\|text>` | Recommended | Budget / deadline / tech / legal / org constraints |
 | `--input=<file\|dir>` | Optional, repeatable | Additional source material |
-| `--auto` | Optional | Skip elicitation; unknowns → `TBD`, recorded `unasked` with the options that would have been offered (@rules/open-questions.md §5) |
-| `--workshop` | Optional | Hand the questions this phase would ask to a room instead of the session: they are recorded in the store, rendered to `work/workshop/<phase>.md`, the phase is stamped `awaiting_approval` and the run stops; the next run collects the sheet and continues (@rules/open-questions.md §9). `--auto --workshop` is an error: the two mean opposite things. |
+| `--auto` | Optional | Skip elicitation; unknowns → `TBD`, recorded `unasked` with the options that would have been offered (@rules/reports/open-questions.md §5) |
+| `--workshop` | Optional | Hand the questions this phase would ask to a room instead of the session: they are recorded in the store, rendered to `work/workshop/<phase>.md`, the phase is stamped `awaiting_approval` and the run stops; the next run collects the sheet and continues (@rules/reports/open-questions.md §9). `--auto --workshop` is an error: the two mean opposite things. |
 | `--lang` | Optional | Override output language |
 
 ## Decision Criteria
@@ -46,7 +46,7 @@ Produce two deliverables:
   `success-metrics.md` when it exists; otherwise note Impact is provisional (`TBD` basis).
 - **Never fabricate.** An unknown constraint is put to the user with AskUserQuestion — candidate
   constraints as options, anything they cannot express via the appended "Other" — and becomes `TBD`
-  in Open Questions only if it stays unanswered (@rules/open-questions.md).
+  in Open Questions only if it stays unanswered (@rules/reports/open-questions.md).
 - **Stop condition**: constraints are classified, and every candidate item is placed in
   In/Out-of-Scope with a MoSCoW band.
 
@@ -69,7 +69,7 @@ Produce two deliverables:
 6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `CON-`/`SCP-` nodes to `work/traceability.json` with upstream
    `VIS-`/`NSM-` references.
 7. **Record** — write both files; append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 ## Output
 

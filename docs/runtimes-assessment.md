@@ -17,7 +17,7 @@ Write/Edit/Agent and at Stop/SubagentStop). A runtime is a candidate when it can
 directory of `SKILL.md` files as invokable units, (2) run a shell command after a file write and at
 the end of a turn, (3) delegate a prompt to a sub-agent, and (4) ask the user a question and wait.
 The translation table in `AGENTS.md` § Skill vocabulary is what (1) and (3) need; (2) needs the
-runtime's hook format; (4) is the numbered-list fallback `rules/open-questions.md` §8 already
+runtime's hook format; (4) is the numbered-list fallback `rules/reports/open-questions.md` §8 already
 states for Codex.
 
 ## Kiro (kiro.dev)
@@ -89,7 +89,7 @@ subagents pages, but every one returned 404 to a non-browser fetch on 2026-11-14
 
 ## Claude Ship on other runtimes
 
-Read from the Claude Code documentation on 2026-12-02 (`rules/claude-ship.md`), not measured.
+Read from the Claude Code documentation on 2026-12-02 (`rules/delivery/claude-ship.md`), not measured.
 `/ship` and `/steward` are Claude Code commands: Codex, Omnigent, Kiro, Copilot, Cursor and Gemini
 CLI have no such command, and the delivery skills print no hand-off there
 (`tools/lib/claude_ship.py status` reports `local: false` whenever `CLAUDECODE` is not `1`). The

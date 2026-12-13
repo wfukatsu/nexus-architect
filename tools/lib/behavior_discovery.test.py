@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable check of behavior discovery (@rules/system-migration.md §9, /architect:discover-behaviors).
+"""Executable check of behavior discovery (@rules/migration/system-migration.md §9, /architect:discover-behaviors).
 
 Discovery of a system with almost no tests fails quietly: the catalog looks complete because nothing
 says what it left out. These checks hold the two things that say it — the versioned inventory and
@@ -300,7 +300,7 @@ def check_skill():
                     "behavior_discovery.py\" gaps . out=reports/10_migration/discovery-gaps.json",
                     "system_migration_artifacts.py\" trace ."):
         check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-    check("the skill cites the rule", "@rules/system-migration.md" in skill)
+    check("the skill cites the rule", "@rules/migration/system-migration.md" in skill)
     check("the skill separates reading from observing", "Reading is not observing" in skill and "`inferred`" in skill)
     check("the skill runs and connects to nothing", "never connects to a running or production system" in skill)
     check("the skill leaves business_status to people", "`unreviewed` for everything this skill finds" in skill)

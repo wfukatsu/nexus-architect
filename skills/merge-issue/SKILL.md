@@ -96,7 +96,7 @@ Check, and stop with a clear reason if any fails:
   branch; a PR/MR raised against the wrong base is sent back to `review-issue --base=<name>`, not
   retargeted here.
 - **Claude Ship has nothing open** (GitHub, unless `--no-ship` or `options.claude_ship: false` —
-  @rules/claude-ship.md § 3–4): run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> pr <number> format=json`
+  @rules/delivery/claude-ship.md § 3–4): run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> pr <number> format=json`
   after `… status` says `hosted`. Every entry of `blocking` — open Important findings of Code
   Review, a review or Approvals check still running, a failing `Claude Approvals` check, PR
   Steward mid-push — fails the preflight like any other check. `advisory` entries (Nits, an

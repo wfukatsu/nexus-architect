@@ -25,10 +25,10 @@ GraphQL を採用すべきかを API 特性、クライアント要求、運用�
 既存の `/architect:design-api` は REST、GraphQL、gRPC、AsyncAPI を対象にし、`reports/03_design/api-specifications/graphql/` を出力先として宣言している。しかし、後続は次の点で REST/OpenAPI に偏っている。
 
 - `/architect:generate-api-code` は OpenAPI から `@RestController`、DTO、Problem Details handler を生成する。
-- `rules/api-contract-fidelity.md` の join key と contract map は HTTP method/path/status code を中心に定義されている。
+- `rules/api/api-contract-fidelity.md` の join key と contract map は HTTP method/path/status code を中心に定義されている。
 - `/architect:generate-contract-tests` の既定スタックは OpenAPI request validator と MockMvc である。
 - `/architect:verify-implementation` の inventory と drift 判定は HTTP route を中心にしている。
-- `rules/api-security-checks.md` は汎用 API セキュリティを扱うが、GraphQL 固有の field authorization、alias/batch/depth/complexity、introspection、subscription、DataLoader cache partitioning を明示的な検査項目にしていない。
+- `rules/api/api-security-checks.md` は汎用 API セキュリティを扱うが、GraphQL 固有の field authorization、alias/batch/depth/complexity、introspection、subscription、DataLoader cache partitioning を明示的な検査項目にしていない。
 - ScalarDB の GraphQL interface は Enterprise Premium の機能である一方、「ScalarDB が提供する GraphQL surface」と「Spring for GraphQL で構築する application API」が区別されていない。
 
 このため、新しい実装スキルだけを追加すると、採用判断、契約、レビュー、検証のどこかが REST 前提のまま残る。
@@ -165,15 +165,15 @@ package ownership は既存 generator と衝突させず、`…/api/graphql/` �
 
 ## 提案するルール構成
 
-### 1. `rules/api-style-selection.md`
+### 1. `rules/api/api-style-selection.md`
 
 REST／GraphQL／hybrid／gRPC／AsyncAPI の選択基準、DB と API style を独立して決める原則、Spring MVC／WebFlux の選択、ScalarDB GraphQL interface 直接公開の禁止既定を定義する。
 
-### 2. `rules/graphql-contract-fidelity.md`
+### 2. `rules/api/graphql-contract-fidelity.md`
 
 SDL を contract とする規則、field coordinate join key、resolver 1:1、nullability、input/output 分離、schema evolution、contract map schema、drift protocol、GraphQL error mapping を定義する。共通事項は `api-contract-fidelity.md` を参照し、重複させない。
 
-### 3. `rules/graphql-security-checks.md`
+### 3. `rules/api/graphql-security-checks.md`
 
 GraphQL 固有の設計・コード検査を定義する。最低限、以下を blocker/critical/major に分類する。
 
@@ -187,7 +187,7 @@ GraphQL 固有の設計・コード検査を定義する。最低限、以下を
 - raw query／variables／PII をログへ記録する。
 - `@PreAuthorize` があるが method security が無効、または repository query に tenant predicate がない。
 
-既存 `rules/api-error-standard.md`、`api-security-checks.md`、`ai-code-quality-gate.md`、`dependency-versions.md` は共通のまま相互参照を追加する。
+既存 `rules/api/api-error-standard.md`、`api-security-checks.md`、`ai-code-quality-gate.md`、`dependency-versions.md` は共通のまま相互参照を追加する。
 
 ## Pipeline とメタデータの変更
 
@@ -250,7 +250,7 @@ REST entry は既存 fields を維持する。consumer は `protocol` で分岐�
 
 - Spring Boot BOM を第一の version authority とし、通常は `spring-graphql` を直接 pin しない。
 - 新規生成時は対象 Spring Boot release、Java baseline、Spring GraphQL managed version、GraphQL Java transitive version の互換性を公式 BOM／release metadata から解決する。
-- Maven pin、Boot plugin、container tag を書く前に `rules/dependency-versions.md` に従い registry lookup と `work/version-decisions.json` を更新する。
+- Maven pin、Boot plugin、container tag を書く前に `rules/delivery/dependency-versions.md` に従い registry lookup と `work/version-decisions.json` を更新する。
 - Spring for GraphQL 2.0.4、1.4.6、1.3.7、1.2.9 という安定版一覧は 2026-08-10 時点の公式 reference で確認できるが、SKILL.md に current version を固定値として埋め込まない。
 - ScalarDB の設計・実装判断は必ず OKF bundle で product/version/edition を先に pin し、ScalarDB GraphQL interface の可用性、security、configuration をその release の docs だけで判断する。
 - 重要な Spring GraphQL security release note は実装時に公式 GitHub Releases／advisory を再確認し、skill 本文には脆弱性番号の固定一覧ではなく「生成前に対象 line の security note を検査する手順」を置く。
@@ -441,14 +441,14 @@ hybrid では同じ business operation の REST と GraphQL が authorization、
 - `skills/review-api-security/SKILL.md`
 - `skills/verify-implementation/SKILL.md`
 - `skills/common/skill-dependencies.yaml`
-- `rules/api-contract-fidelity.md`
-- `rules/api-error-standard.md`
-- `rules/api-security-checks.md`
-- `rules/ai-code-quality-gate.md`
-- `rules/dependency-versions.md`
-- `rules/okf-knowledge-bundle.md`
-- `rules/scalardb-edition-profiles.md`
-- `rules/spring-boot-integration.md`
+- `rules/api/api-contract-fidelity.md`
+- `rules/api/api-error-standard.md`
+- `rules/api/api-security-checks.md`
+- `rules/delivery/ai-code-quality-gate.md`
+- `rules/delivery/dependency-versions.md`
+- `rules/knowledge/okf-knowledge-bundle.md`
+- `rules/scalardb/scalardb-edition-profiles.md`
+- `rules/scalardb/spring-boot-integration.md`
 
 ### Official external documentation checked on 2026-08-10
 

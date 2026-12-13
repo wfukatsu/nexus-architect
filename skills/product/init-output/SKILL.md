@@ -71,8 +71,8 @@ it and merge into what is there; only `--reset` replaces, and only after a backu
    Ask the user which `output_language` to use (`en` default / `ja`) unless it is already set
    or passed via `--lang`. `confirm_versions` (default `true`) controls whether
    `/product:generate-frontend` confirms the dependency versions it resolves before pinning them —
-   see @rules/dependency-versions.md. `eli5` (default `"technical"`) says which reports open with
-   the plain-language section of @rules/eli5-summary.md.
+   see @rules/delivery/dependency-versions.md. `eli5` (default `"technical"`) says which reports open with
+   the plain-language section of @rules/reports/eli5-summary.md.
 
 3. Initialize `work/traceability.json` **only if it is absent**, as an empty graph — this is
    what makes `/product:adapt-change` work; every skill appends to it:
@@ -88,7 +88,7 @@ it and merge into what is there; only `--reset` replaces, and only after a backu
 4. Create `work/context.md` **only if it is absent**, carrying decisions between phases and
    seeded with an empty `## Open Questions` section — **the** Open Questions store for the whole
    project, product and architect alike, that every skill appends to and answers in place
-   (row shape in @rules/open-questions.md §6; `reports/00_requirements/open-questions.md` is a
+   (row shape in @rules/reports/open-questions.md §6; `reports/00_requirements/open-questions.md` is a
    view rendered from it, not a second store):
 
    ```markdown

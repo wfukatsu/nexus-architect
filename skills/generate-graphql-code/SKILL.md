@@ -51,11 +51,11 @@ hybrid service, REST and GraphQL may share application services but do not silen
 ## Version Resolution
 
 Read the existing Spring Boot BOM or parent first. Resolve a new Boot/plugin/Java pin and every
-explicit dependency from its registry per @rules/dependency-versions.md. Normally add
+explicit dependency from its registry per @rules/delivery/dependency-versions.md. Normally add
 `spring-boot-starter-graphql` without a Spring GraphQL version and let Boot manage it. Record the
 resolved set in `work/version-decisions.json` and apply the configured confirmation policy.
 
-For ScalarDB, pin product, version and edition through @rules/okf-knowledge-bundle.md before
+For ScalarDB, pin product, version and edition through @rules/knowledge/okf-knowledge-bundle.md before
 generating any API signature, exception handling, or configuration.
 
 ## Generation Rules
@@ -94,7 +94,7 @@ generating any API signature, exception handling, or configuration.
   idempotency-protected operation sets `extensions.retryable: true`, `retry_after_ms`, and
   `idempotency_key_reuse: "required"`; an unprotected operation sets `retryable: false` and
   `reconcile_required: true` with no retry delay. Never leak exception messages or raw ScalarDB
-  transaction identifiers. Apply the GraphQL override in @rules/api-error-standard.md.
+  transaction identifiers. Apply the GraphQL override in @rules/api/api-error-standard.md.
 - Generate version-compatible GraphQL Java instrumentation/configuration for depth, complexity and
   other budgets. Look up exact class names for the managed GraphQL Java version; do not copy them
   from examples when the target version differs.

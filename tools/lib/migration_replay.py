@@ -3,7 +3,7 @@
 sequence is sanitized, the causal comparison of a replay, and the check that a shadow stayed isolated.
 
 Real traffic exercises paths no written scenario thought of. The design
-(@rules/system-migration-stages.md §20) says how approved, sanitized business sequences are captured —
+(@rules/migration/system-migration-stages.md §20) says how approved, sanitized business sequences are captured —
 with the version of the state they started from, the clock, and the logical watermark — and
 replayed in an isolated target; and how live traffic is mirrored to a shadow that has its own
 database, topics and sinks and no way out.
@@ -248,7 +248,7 @@ def evaluate(document, run, project_dir=None):
 
 
 def spec_errors(document, documents, stage_documents=None, project_dir=None):
-    """Violations of @rules/system-migration-stages.md §20 in a schema-valid `replay-shadow.json`."""
+    """Violations of @rules/migration/system-migration-stages.md §20 in a schema-valid `replay-shadow.json`."""
     errors = []
     capture = document["capture"]
     evidence = {e["id"]: e for e in documents.get("evidence_index", {}).get("evidence", [])}

@@ -15,8 +15,8 @@ import os
 
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 
-# The transactional scope of a command or a transition (@rules/aggregate-design.md §4,
-# @rules/state-modeling.md §5).
+# The transactional scope of a command or a transition (@rules/design/aggregate-design.md §4,
+# @rules/design/state-modeling.md §5).
 CONSISTENCY = ("local", "distributed", "saga")
 
 

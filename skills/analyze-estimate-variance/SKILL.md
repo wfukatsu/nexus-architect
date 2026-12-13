@@ -22,7 +22,7 @@ work; how work done with a coding agent compares with work done without; and wha
 should therefore do differently. And `work/estimation/calibration.json`, which the estimators
 apply from then on.
 
-Read @rules/effort-estimation.md §5 first — the rules of the analysis are there and bind the prose
+Read @rules/delivery/effort-estimation.md §5 first — the rules of the analysis are there and bind the prose
 of the report as much as the numbers.
 
 ## Decision Criteria
@@ -80,7 +80,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

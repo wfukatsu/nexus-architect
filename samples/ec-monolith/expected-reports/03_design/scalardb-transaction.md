@@ -26,7 +26,7 @@ input_files:
 
 | 決定 | 内容 |
 |------|------|
-| クラスタ構成 | Ordering / Inventory / Payment / Catalog / Identity は **1 つの ScalarDB Cluster を共有**（shared-cluster pattern、@rules/scalardb-cross-service-transactions.md 選択肢 1）。名前空間はコンテキストごとに分ける |
+| クラスタ構成 | Ordering / Inventory / Payment / Catalog / Identity は **1 つの ScalarDB Cluster を共有**（shared-cluster pattern、@rules/scalardb/scalardb-cross-service-transactions.md 選択肢 1）。名前空間はコンテキストごとに分ける |
 | 集約内トランザクション | **one-phase commit**。すべての `consistency: local` コマンド |
 | 注文確定フロー | **Saga**（ADR-003）。`OrderPlaced` → (`StockReserved`, `PaymentCaptured` / `PaymentDeclined`) → `OrderConfirmed` / `OrderCancelled`。各ステップは 1 集約への 1 ローカルトランザクション |
 | Saga の実行方式 | アプリケーション実装のコレオグラフィ（outbox + 冪等 consumer + reaper）。ScalarDB Saga サーバは 3.19.0-alpha.1 のため不採用 — GA 後に載せ替え可能な同型設計にしておく（ADR-003） |
@@ -42,7 +42,7 @@ input_files:
 
 ## 2. トランザクション境界
 
-集約マニフェストの全コマンドを以下 6 境界に割り当てる。「再試行」列は `CommitConflictException`（CC）と `UnknownTransactionStatusException`（UTS）を区別する。UTS は **コミット済みかもしれない** ので、再試行前に必ず状態を読み直す（@rules/scalardb-exception-handling.md）。
+集約マニフェストの全コマンドを以下 6 境界に割り当てる。「再試行」列は `CommitConflictException`（CC）と `UnknownTransactionStatusException`（UTS）を区別する。UTS は **コミット済みかもしれない** ので、再試行前に必ず状態を読み直す（@rules/scalardb/scalardb-exception-handling.md）。
 
 | TX | 対象コマンド | 書く集約 / テーブル | Consistency | OCC スコープ（パーティションキー） | 冪等キー | CC 時 | UTS 時 |
 |----|-------------|---------------------|-------------|-----------------------------------|----------|-------|--------|
@@ -55,7 +55,7 @@ input_files:
 
 備考:
 
-- TX-002 は **二集約・一トランザクションの唯一の例外**（ADR-002、@rules/aggregate-design.md §4 第 3 ケース）。StockItem と Reservation を同じ `product_id` パーティションに置くことで、1 トランザクションが 1 パーティション内に閉じ、INV-2（reserved = 引当合計）をトランザクション境界で守る。`confirmReservation`（`OrderConfirmed` 消費）は Reservation 単独の書込みで TX-002 の変種として扱う。
+- TX-002 は **二集約・一トランザクションの唯一の例外**（ADR-002、@rules/design/aggregate-design.md §4 第 3 ケース）。StockItem と Reservation を同じ `product_id` パーティションに置くことで、1 トランザクションが 1 パーティション内に閉じ、INV-2（reserved = 引当合計）をトランザクション境界で守る。`confirmReservation`（`OrderConfirmed` 消費）は Reservation 単独の書込みで TX-002 の変種として扱う。
 - TX-001 の `ship` は `CanBeShipped` を **トランザクション内で** `orders` の引当済み明細数から評価する。Reservation（Inventory 名前空間）を読みに行かない — 跨コンテキストの読み取りを持ち込まないため、`StockReserved` 消費時に `orders.reserved_lines` を加算しておく。
 - OCC 競合率目標 5% 未満（@skills/design-scalardb）。唯一超えうるのが TX-002 の人気商品で、`adjust`（倉庫）と `reserve`（注文）が同じ行を奪い合う。セール時は商品ごとの引当をキュー化して直列化する余地を残す（OQ-014）。
 
@@ -169,7 +169,7 @@ sequenceDiagram
 | AGG-003 Reservation | none | no | no | default。`byOrder` は `reservations` の副次索引で足りる | — |
 | AGG-004 Payment | none | no | no | 決済の変遷は `payment_attempts` に試行単位で残し、監査要件を満たす。PSP 側の台帳が真実の源で、再生の必要はない | 試行行は決済あたり平均 1.2 行 |
 
-イベントソーシングは **全集約で不採用**。金と物を動かす遷移の説明責任は `order_status_history` と `payment_attempts` の append-only 履歴で果たし、集約の現在状態は 1 行の状態カラムから読む（@rules/state-modeling.md §6）。将来レポーティング（売上・在庫回転）の要件が出た場合は ScalarDB Analytics を読みモデルにし、書きモデルには手を入れない（`design-scalardb-analytics`）。
+イベントソーシングは **全集約で不採用**。金と物を動かす遷移の説明責任は `order_status_history` と `payment_attempts` の append-only 履歴で果たし、集約の現在状態は 1 行の状態カラムから読む（@rules/design/state-modeling.md §6）。将来レポーティング（売上・在庫回転）の要件が出た場合は ScalarDB Analytics を読みモデルにし、書きモデルには手を入れない（`design-scalardb-analytics`）。
 
 ## Open Items
 

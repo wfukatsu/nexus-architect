@@ -145,7 +145,7 @@ classDiagram
 
 ## Lifecycle
 
-Requested → Authorized → Captured → Refunded、および Requested → Declined という遷移を持ち、4 コマンド全てがルートの `status` に対するガードを持つ。よって状態機械に値する（@rules/state-modeling.md §1）。本サンプルの `design-state-machine` は現時点で STM-001（Order）のみを書いており、Payment の `STM-` は未割当（Open Items 参照）。
+Requested → Authorized → Captured → Refunded、および Requested → Declined という遷移を持ち、4 コマンド全てがルートの `status` に対するガードを持つ。よって状態機械に値する（@rules/design/state-modeling.md §1）。本サンプルの `design-state-machine` は現時点で STM-001（Order）のみを書いており、Payment の `STM-` は未割当（Open Items 参照）。
 
 ## Open Items
 

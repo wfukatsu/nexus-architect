@@ -24,14 +24,14 @@ downstream skills can generate code from and verify code against:
 - A problem type registry — the enumerable set of error kinds the API can return
 - API Gateway design (routing, authentication, rate limiting)
 
-The specification is the **contract**, not an illustration of one. @rules/api-contract-fidelity.md §1
+The specification is the **contract**, not an illustration of one. @rules/api/api-contract-fidelity.md §1
 governs the relationship between it and every downstream artifact: code may not exceed it, may not
 contradict it, and changing behaviour means changing the specification first.
 
 ## Decision Criteria
 
 ### Protocol and surface
-- Apply @rules/api-style-selection.md. Select protocol from consumer variability, operation shape,
+- Apply @rules/api/api-style-selection.md. Select protocol from consumer variability, operation shape,
   caching, governance, security and operations — never from service label or database product alone.
 - Decide per surface and allow a justified hybrid: flexible reads may use GraphQL while strict
   commands, files and webhooks use REST/gRPC/events.
@@ -40,13 +40,13 @@ contradict it, and changing behaviour means changing the specification first.
   with the plugin validator. For every
   ScalarDB-backed surface include `graphql_provider` (`spring-for-graphql` or `not-applicable`),
   `pinned_product`, `pinned_release`, `contracted_edition` and `rationale` as defined by
-  @rules/api-style-selection.md. Resolve release and edition against the version decision and the
+  @rules/api/api-style-selection.md. Resolve release and edition against the version decision and the
   edition-selection report. ScalarDB's native GraphQL interface is not used by this toolkit and is
   never selected here.
 - The canonical JSON directly controls whether `design-graphql` runs. Do not copy the selection into
   `options.api_style_graphql`; a legacy value may exist, but orchestration ignores it once the
   canonical artifact exists.
-- API versioning strategy, and what counts as a breaking change (@rules/api-contract-fidelity.md §8)
+- API versioning strategy, and what counts as a breaking change (@rules/api/api-contract-fidelity.md §8)
 - One project-wide convention for pagination, sorting and filtering — decided here, once
 
 ### Transaction-shaped operations
@@ -55,7 +55,7 @@ The transaction design is an **input**, not a downstream concern. Each operation
 - For 2PC surfaces, the participant operations (prepare / validate / commit / abort) are contract
   operations like any other and get the same treatment
 - Every non-idempotent operation that a client may retry — anything that creates or moves money,
-  stock, or state — declares an `Idempotency-Key` obligation (@rules/api-error-standard.md §5)
+  stock, or state — declares an `Idempotency-Key` obligation (@rules/api/api-error-standard.md §5)
 - A per-operation timeout and retry budget, consistent with the SLOs in `reports/04_quality/sla.md`
   when the product pipeline supplied them
 
@@ -66,7 +66,7 @@ The transaction design is an **input**, not a downstream concern. Each operation
   is the input to the BOLA/BFLA review, and the most common source of API vulnerabilities
 
 ### Errors
-- Error responses are RFC 9457 Problem Details, per @rules/api-error-standard.md. No second error
+- Error responses are RFC 9457 Problem Details, per @rules/api/api-error-standard.md. No second error
   envelope anywhere in the project
 - The problem type registry is allocated here and every error response references a registered `type`
 
@@ -74,14 +74,14 @@ The transaction design is an **input**, not a downstream concern. Each operation
 
 For a ScalarDB project, the transaction mechanism an operation depends on (shared cluster, Global
 Transaction API, application-driven 2PC, Saga) is resolved against the project's pinned release per
-@rules/okf-knowledge-bundle.md before it is written into the contract — the available mechanisms
+@rules/knowledge/okf-knowledge-bundle.md before it is written into the contract — the available mechanisms
 differ by version and edition, and an operation designed around one the project cannot run is a
 contract that cannot be implemented.
 
 ## Contract Verifiability (mandatory)
 
-Every REST operation this skill emits satisfies @rules/api-contract-fidelity.md §3. GraphQL surfaces
-must satisfy @rules/graphql-contract-fidelity.md through `/architect:design-graphql`. Restated as the
+Every REST operation this skill emits satisfies @rules/api/api-contract-fidelity.md §3. GraphQL surfaces
+must satisfy @rules/api/graphql-contract-fidelity.md through `/architect:design-graphql`. Restated as the
 checklist to apply before writing each specification file:
 
 - [ ] `operationId` on every operation — `camelCase` verb-noun, unique project-wide, naming the
@@ -105,7 +105,7 @@ checklist to apply before writing each specification file:
 - [ ] **`transaction-status-unknown` declared on every service that writes through ScalarDB** —
       each such service's OpenAPI carries the 503 (idempotency-protected) and/or 500
       (unprotected, with the named reconciliation operation) response per
-      @rules/api-error-standard.md §3.1. A correct implementation must not exceed its contract
+      @rules/api/api-error-standard.md §3.1. A correct implementation must not exceed its contract
 
 These are not style preferences: each one is what makes a specific downstream check possible.
 `generate-api-code` generates DTO names from schema names and Bean Validation from schema
@@ -115,7 +115,7 @@ report a status-code break the contract never declared.
 ## Open Questions
 
 Where an operation's authorization rule, idempotency obligation, timeout budget, or consistency
-placement cannot be resolved from the inputs, ask the user per @rules/open-questions.md rather than
+placement cannot be resolved from the inputs, ask the user per @rules/reports/open-questions.md rather than
 writing a permissive default. A silently-public operation and a silently-unbounded timeout are both
 defects that surface much later and much more expensively.
 
@@ -130,14 +130,14 @@ defects that surface much later and much more expensively.
 When the run's profile (`options.profile`, @skills/common/skill-dependencies.yaml `profiles`)
 leaves out the data-layer phase — `poc` runs neither — and its file is absent, do not block: write
 the contract without transaction placement, record the gap as one Open Question
-(@rules/open-questions.md) for the data-layer design to settle, cite it as `TBD (OQ-###)` in the
+(@rules/reports/open-questions.md) for the data-layer design to settle, cite it as `TBD (OQ-###)` in the
 transaction-placement column of `operation-contracts.md`, and say in that report that no
 data-layer design ran under the profile.
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — commands become operations on the root's resource, interior entities are sub-resources never top-level, invariant violations become registered problem types |
-| reports/03_design/state-machines/state-machine-manifest.json | Optional | /architect:design-state-machine — transitions become operations, `reject` matrix cells become registered problem types (409/422), `ignore` cells become the idempotency contract (@rules/state-modeling.md §8) |
+| reports/03_design/state-machines/state-machine-manifest.json | Optional | /architect:design-state-machine — transitions become operations, `reject` matrix cells become registered problem types (409/422), `ignore` cells become the idempotency contract (@rules/design/state-modeling.md §8) |
 | reports/04_quality/sla.md | Optional | /product:design-sla — per-operation timeout and retry budgets derive from the SLOs (`SLO-`) |
 | reports/03_domain/api-design.md | Optional | /product:design-api — when present, use the logical API-Led surface (`API-` System/Process/Experience layers) as the starting inventory to be made physical (protocols, specs), keeping `API-` ID traceability (@docs/design.md §1.3) |
-| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-api`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
+| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-api`, @rules/knowledge/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
 ## Output
 
@@ -148,15 +148,15 @@ data-layer design ran under the profile.
 | `reports/03_design/api-specifications/openapi/` | REST API specifications — one per service |
 | `reports/03_design/api-specifications/graphql/` | GraphQL operation inventory here; detailed SDL and resolver/security/loading contracts from `/architect:design-graphql` |
 | `reports/03_design/api-specifications/grpc/` | Protobuf definitions — only when `api-style-decisions.json` adopts gRPC for a surface |
-| `reports/03_design/api-specifications/asyncapi/` | Event specifications — one channel per `published` event of `reports/03_design/domain-event-catalog.json` (the Domain Event Catalog is the source; name, payload, publisher and delivery are taken from it, never re-derived). When no catalog exists — `design-aggregate` is optional — derive the channels from the events in `aggregate-manifest.json` / `state-machine-manifest.json` or the design documents, and say in the spec's `info.description` that it was derived without a catalog. Three things the catalog does not decide: (1) a channel already published for an event the catalog lists under `orphan_events` is **kept**, marked "not catalog-backed" in its description, and reported as a finding for `design-aggregate` — dropping it is a §8 breaking change; (2) the catalog carries field **names** — constraints (`format`, `pattern`, `enum`) are the contract's own, sourced from the aggregate and state-machine documents and the REST contracts; (3) when the catalog's payload lacks a field the contract already publishes, the field stays in the contract marked `deprecated` and the removal follows @rules/api-contract-fidelity.md §8 (new version, migration path) — the catalog's `version` is the event schema's, the contract's `info.version` is the contract's, and both are bumped as their own rules say |
-| `reports/03_design/api-specifications/problem-types.md` | Problem type registry (@rules/api-error-standard.md §2) — every error kind, its `type` URI, status, and whether retry is safe |
+| `reports/03_design/api-specifications/asyncapi/` | Event specifications — one channel per `published` event of `reports/03_design/domain-event-catalog.json` (the Domain Event Catalog is the source; name, payload, publisher and delivery are taken from it, never re-derived). When no catalog exists — `design-aggregate` is optional — derive the channels from the events in `aggregate-manifest.json` / `state-machine-manifest.json` or the design documents, and say in the spec's `info.description` that it was derived without a catalog. Three things the catalog does not decide: (1) a channel already published for an event the catalog lists under `orphan_events` is **kept**, marked "not catalog-backed" in its description, and reported as a finding for `design-aggregate` — dropping it is a §8 breaking change; (2) the catalog carries field **names** — constraints (`format`, `pattern`, `enum`) are the contract's own, sourced from the aggregate and state-machine documents and the REST contracts; (3) when the catalog's payload lacks a field the contract already publishes, the field stays in the contract marked `deprecated` and the removal follows @rules/api/api-contract-fidelity.md §8 (new version, migration path) — the catalog's `version` is the event schema's, the contract's `info.version` is the contract's, and both are bumped as their own rules say |
+| `reports/03_design/api-specifications/problem-types.md` | Problem type registry (@rules/api/api-error-standard.md §2) — every error kind, its `type` URI, status, and whether retry is safe |
 | `reports/03_design/api-specifications/operation-contracts.md` | Per-operation table: `operationId`, authorization rule, idempotency obligation, timeout/retry budget, transaction placement, traced requirement IDs |
 | `reports/03_design/api-gateway-design.md` | Gateway design — routing, authentication, rate limiting |
 
 `operation-contracts.md` is what `generate-api-code` and `verify-implementation` join against; it is
-the human-readable half of the contract map they later produce (@rules/api-contract-fidelity.md §4).
+the human-readable half of the contract map they later produce (@rules/api/api-contract-fidelity.md §4).
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 Specification files themselves — schema names, `operationId`s, enum values — stay in English regardless.
 
 Run the following before completion, substituting the configured `en` or `ja`. The validator is
@@ -195,7 +195,7 @@ the generated report.
 - Every surface has a decision row with evidence and rejected alternatives; the database product is
   never the sole reason for GraphQL
 - Markdown is generated from canonical JSON; every surface has a boolean `scalardb_backed`, and
-  every ScalarDB-backed JSON entry contains the ScalarDB pin fields from @rules/api-style-selection.md
+  every ScalarDB-backed JSON entry contains the ScalarDB pin fields from @rules/api/api-style-selection.md
 - Pipeline orchestration derives GraphQL/hybrid enablement directly from the canonical JSON
 - The GraphQL provider is the Spring for GraphQL application API or `not-applicable`; ScalarDB's
   native GraphQL interface is not a choice this skill offers
@@ -205,13 +205,13 @@ the generated report.
 - Every operation is placed against the transaction design (one transaction / saga step / 2PC
   participant / local), and no operation contradicts that design
 - Every ScalarDB exception kind reachable from an operation has a mapped problem type
-  (@rules/api-error-standard.md §3), including the `transaction-status-unknown` branch (§3.1)
+  (@rules/api/api-error-standard.md §3), including the `transaction-status-unknown` branch (§3.1)
 - No second error envelope exists anywhere in the specifications
 
 ## Architecture Decision Records
 
 The decisions this skill makes that a later phase depends on — the API style per surface (one record linking `api-style-decisions.json`, the canonical per-surface table it does not restate) and the error standard — are each recorded as
-`reports/03_design/adr/adr-NNN-<slug>.md` under @rules/architecture-decision-records.md: allocate
+`reports/03_design/adr/adr-NNN-<slug>.md` under @rules/design/architecture-decision-records.md: allocate
 `ADR-` as `max + 1` over `work/traceability.json` and the directory (`redesign` registers the
 prefix; this skill appends), cite what drove the decision in `upstream` — typically `API-` / `CTX-` / `NFR-` nodes, or `reports/` paths on the legacy path, per the rule's §2 (never
 empty), name who decided in `deciders` and — once `accepted` — who approved in `approved_by`

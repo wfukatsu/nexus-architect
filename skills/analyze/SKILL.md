@@ -37,7 +37,7 @@ Structure the domain knowledge of the target system and generate the following f
 
 ### Using the UI inventory (when present)
 
-The existing UI is evidence the backend alone does not give (@rules/ui-analysis.md §9):
+The existing UI is evidence the backend alone does not give (@rules/design/ui-analysis.md §9):
 
 - **Actors, roles, permissions** — every screen's `access` (authentication, roles, guards) is a
   row of evidence for the permission matrix. A role enforced only by a `view` guard is recorded
@@ -64,7 +64,7 @@ The existing UI is evidence the backend alone does not give (@rules/ui-analysis.
 | `reports/01_analysis/actors-roles-permissions.md` | Actor, role, and permission matrix |
 | `reports/01_analysis/domain-code-mapping.md` | Domain-code correspondence table |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Completion
 

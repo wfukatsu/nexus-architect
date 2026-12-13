@@ -3,7 +3,7 @@
 
 Claude Ship is three hosted GitHub services — Code Review, PR Steward, Claude Approvals — and two
 Claude Code commands, `/ship` and `/steward`, which only a person typing them can start
-(`rules/claude-ship.md`). A skill therefore never *runs* Ship: it asks this module whether the
+(`rules/delivery/claude-ship.md`). A skill therefore never *runs* Ship: it asks this module whether the
 project has it on, which half this session can use, and what the hosted services have already
 written on a pull request.
 

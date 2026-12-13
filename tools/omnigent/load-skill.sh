@@ -146,7 +146,7 @@ Agent(...) blocks (Task(...) in older skills):
 AskUserQuestion / interactive choices:
   Hand off to the orchestrator<->human gate: present the numbered choices,
   pause, and resume when the human replies. Under --auto, a question is answered
-  with its documented default and recorded \`unasked\` (rules/open-questions.md).
+  with its documented default and recorded \`unasked\` (rules/reports/open-questions.md).
   --auto never skips a gate on an outward-facing action (push, pull/merge request,
   merge, remote Issue): such a gate is skipped only by its own typed flag.
 

@@ -2,7 +2,7 @@
 """Behavioral contracts and mappings: what is linked to what, and keeping verification honest.
 
 `/architect:define-behavioral-contracts` writes the contracts the target system is held to and the
-mappings that say where each legacy behavior lands (@rules/system-migration-verification.md §11). This module
+mappings that say where each legacy behavior lands (@rules/migration/system-migration-verification.md §11). This module
 does the two things about them that are counted rather than judged:
 
 `links` measures the mapping from both ends. From the legacy end: behaviors no mapping moves

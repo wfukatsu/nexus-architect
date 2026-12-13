@@ -20,7 +20,7 @@ Integrate the MMI and DDD evaluation results and formulate a unified improvement
 - Classify into short-term (quick wins) and medium-to-long-term (structural improvements)
 - When a UX evaluation exists, add a **UX track**: its `critical` and `major` findings become
   improvement items with their screens, and its band decides per affected flow whether the UI is
-  carried over or redesigned (@rules/ux-evaluation.md §3, §7). A module that scores low on MMI and
+  carried over or redesigned (@rules/design/ux-evaluation.md §3, §7). A module that scores low on MMI and
   whose screens carry `critical` UX findings is a stronger redesign candidate than either alone
 
 ## Prerequisites
@@ -38,7 +38,7 @@ Integrate the MMI and DDD evaluation results and formulate a unified improvement
 | `reports/02_evaluation/integrated-evaluation.md` | Integrated evaluation results |
 | `reports/02_evaluation/unified-improvement-plan.md` | Prioritized improvement plan |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Related Skills
 

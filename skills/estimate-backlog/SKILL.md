@@ -20,7 +20,7 @@ Every open Issue of the backlog carries an estimate in hours with its basis, the
 Sub-Epics show their roll-up, and the plan has a date range that comes from how fast this team
 has actually merged work — not from hours divided by headcount.
 
-Read @rules/effort-estimation.md first (§2 `backlog`, §5, §6).
+Read @rules/delivery/effort-estimation.md first (§2 `backlog`, §5, §6).
 
 ## Decision Criteria
 
@@ -34,7 +34,7 @@ Read @rules/effort-estimation.md first (§2 `backlog`, §5, §6).
 - **The tracker is written only on `--write-tracker`, after an approval gate** — it is
   outward-facing. `--dry-run` writes nothing anywhere.
 - **`--auto` answers questions with their documented defaults** instead of asking, recording each
-  one `unasked` (@rules/open-questions.md §5). It never skips the
+  one `unasked` (@rules/reports/open-questions.md §5). It never skips the
   `--write-tracker` approval gate, and never answers it: under `--auto` that gate is still asked,
   or, where nobody can answer, the tracker is not written and the report says so.
 - **No throughput, no date.** Without recorded weekly throughput the report says the date cannot
@@ -83,7 +83,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

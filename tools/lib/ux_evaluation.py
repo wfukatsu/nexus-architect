@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate the UX evaluation `/architect:evaluate-ux` emits.
 
-The ten well-formedness rules of @rules/ux-evaluation.md §6 are checked here rather than trusted
+The ten well-formedness rules of @rules/design/ux-evaluation.md §6 are checked here rather than trusted
 to prose. Judgement is fenced three ways, and each fence is a check: the metrics are exactly what
 `ui_metrics.py` computes from the inventory now and every score stays within its cap; every
 finding names a defect from the rule's vocabulary, which fixes its axis, its criterion and its
@@ -29,7 +29,7 @@ EVALUATION_PATH = os.path.join("reports", "02_evaluation", "ux-evaluation.json")
 EVIDENCE_DIR = "reports/02_evaluation/ux-evidence/"
 LABEL = "ux-evaluation.json"
 
-# @rules/ux-evaluation.md §2 — the test asserts the rule's table says the same.
+# @rules/design/ux-evaluation.md §2 — the test asserts the rule's table says the same.
 AXES = (("H", 0.30), ("A", 0.25), ("E", 0.20), ("C", 0.15), ("N", 0.10))
 # §4 — the WCAG 2.2 criteria code or a rendered page can show.
 WCAG = ("1.1.1", "1.3.1", "1.3.5", "1.4.1", "1.4.3", "1.4.11", "2.1.1", "2.4.2", "2.4.4",
@@ -141,7 +141,7 @@ def _screen_files(screen, component_sources):
 
 
 def routed_from_inventory(inventory):
-    """@rules/ux-evaluation.md §5 Routed items — compiled, not judged: every view-only guard, every
+    """@rules/design/ux-evaluation.md §5 Routed items — compiled, not judged: every view-only guard, every
     client-only validation rule and every view-layer logic item, with its source and destination."""
     security, redesign = "/architect:investigate-security", "/architect:redesign"
     out, seen = [], set()
@@ -431,7 +431,7 @@ def validate_evaluation(evaluation, project_dir=None, inventory=None, tokens=Non
             axis_key = None
         defect = finding.get("defect")
         if not isinstance(defect, str) or (defect not in DEFECTS and defect != OTHER):
-            errors.append("%s: defect %r is not in the vocabulary of @rules/ux-evaluation.md §5"
+            errors.append("%s: defect %r is not in the vocabulary of @rules/design/ux-evaluation.md §5"
                           % (fid, defect))
             defect = None
         elif defect != OTHER and axis_key and DEFECTS[defect][0] != axis_key:

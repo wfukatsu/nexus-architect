@@ -15,8 +15,8 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 ## Expected Outcome
 
-Evaluate the API surface against @rules/api-security-checks.md and output findings in JSON format.
-For every GraphQL surface, also apply @rules/graphql-security-checks.md. Treat SDL field coordinates
+Evaluate the API surface against @rules/api/api-security-checks.md and output findings in JSON format.
+For every GraphQL surface, also apply @rules/api/graphql-security-checks.md. Treat SDL field coordinates
 as the operation inventory and derive annotated/runtime-wired resolvers from source rather than
 trusting the contract map.
 
@@ -25,7 +25,7 @@ Two modes, same dimensions, different subject:
 | Mode | Subject | Runs as |
 |------|---------|---------|
 | `design` (default) | The API specifications, gateway design, and security design | One perspective of the parallel design review, alongside consistency / operations / risk / business / scalardb |
-| `code` | The implemented source tree | Stage 7 of the quality gate (@rules/ai-code-quality-gate.md), delegated from `/architect:verify-implementation` |
+| `code` | The implemented source tree | Stage 7 of the quality gate (@rules/delivery/ai-code-quality-gate.md), delegated from `/architect:verify-implementation` |
 
 **The two modes are not redundant, and passing one does not imply the other.** A project can hold a
 correct Zero-Trust design and ship a controller that trusts a path parameter. Design mode asks
@@ -41,7 +41,7 @@ critical; missing executable query-cost limits on an exposed surface are major.
 
 For every ScalarDB-backed surface, read `api-style-decisions.json` and validate the structured
 `graphql_provider`, `pinned_product`, `pinned_release`, `contracted_edition`, and `rationale` fields
-against @rules/api-style-selection.md. A `graphql_provider` of `scalardb-native` is a **critical**
+against @rules/api/api-style-selection.md. A `graphql_provider` of `scalardb-native` is a **critical**
 finding: the toolkit does not use ScalarDB's native GraphQL interface.
 
 ### 1. Authorization and Tenant Isolation (weight: 0.40)
@@ -144,7 +144,7 @@ Mode: <design|code>. In design mode, judge whether the control is DECIDED and lo
 judge whether it is IMPLEMENTED at the point the design named — read the handler bodies; do not infer
 a check from a method name or an annotation you have not seen on that method.
 
-Evaluate only this dimension, per rules/api-security-checks.md:
+Evaluate only this dimension, per rules/api/api-security-checks.md:
 - Object-level authorization (API1/BOLA): per operation taking a resource identifier, is an ownership
   predicate evaluated against a verified token claim, before read-back and before mutation? A check
   against a client-supplied value is not a check.
@@ -161,7 +161,7 @@ Evaluate only this dimension, per rules/api-security-checks.md:
   compensations dropping the scoping their forward step applied; 2PC participant operations reachable
   without the coordinator's authorization context.
 
-Severity per rules/api-security-checks.md. Cross-tenant access and a missing object-level check on a
+Severity per rules/api/api-security-checks.md. Cross-tenant access and a missing object-level check on a
 state-changing operation are critical. Every finding must state the concrete failure scenario: the
 request a caller would send and what they would get back. A finding that cannot state one is info.
 
@@ -208,7 +208,7 @@ Read all of the following files using the Read tool:
 Mode: <design|code>. In code mode, read the DTOs and mappers themselves — a field list in a design
 document is not evidence about the code.
 
-Evaluate only this dimension, per rules/api-security-checks.md:
+Evaluate only this dimension, per rules/api/api-security-checks.md:
 - Mass assignment (API3 write side): request DTO that IS the domain object or the persistence entity;
   a mapper copying fields wholesale or reflectively; any mapper-writable field the request schema does
   not declare. Critical when a privileged field (role, status, price, tenantId) is reachable.
@@ -269,7 +269,7 @@ Read all of the following files using the Read tool:
 Mode: <design|code>. In code mode, a limit declared in a design document but absent from configuration
 is a finding, not a pass.
 
-Evaluate only this dimension, per rules/api-security-checks.md:
+Evaluate only this dimension, per rules/api/api-security-checks.md:
 - Resource consumption (API4): page-size maximum present and not caller-overridable — an unbounded
   limit reaching a ScalarDB Scan is major; request payload size limits; rate limits actually configured
   and keyed to the right subject (per-account where the threat is per-account); a timeout on every

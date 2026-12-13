@@ -60,7 +60,7 @@ Produce two deliverables:
   `architect` plugin's ScalarDB pipeline.
 - **Ground ScalarDB/ScalarDL capability claims.** When fitness rationale asserts what ScalarDB /
   ScalarDB Analytics / ScalarDB Saga / ScalarDL can or cannot do, verify it against the
-  version-pinned OKF knowledge bundle (@rules/okf-knowledge-bundle.md) and cite the concept's
+  version-pinned OKF knowledge bundle (@rules/knowledge/okf-knowledge-bundle.md) and cite the concept's
   `resource` URL.
 - **Stop condition**: the runtime view plus at least one of {critical-path, deployment} view exist,
   all nodes trace to ids, and all five standing technologies carry a fitness + decision + rationale.
@@ -82,7 +82,7 @@ Produce two deliverables:
 2. **Synthesize diagrams** — build the runtime/container, critical-path, and deployment/scaling views.
    Apply `@rules/product/architecture-and-tech-fitness.md` (Part 1). Tag tiers; mark differentiators
    and failure-mode defaults; record `TBD`s. In the runtime and deployment views, a Scalar product
-   the architecture places is drawn with its icon (`@rules/scalar-product-icons.md`).
+   the architecture places is drawn with its icon (`@rules/reports/scalar-product-icons.md`).
 3. **Assess technology fitness** — run the standing checklist (Kong, ScalarDB, ScalarDB Analytics,
    ScalarDB Saga, ScalarDL) against the artifacts; cite signals; decide Adopt/Conditional/Reject with rationale and
    architecture placement. Apply the rule (Part 2). Add project-relevant extras only when a signal
@@ -91,7 +91,7 @@ Produce two deliverables:
 5. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `ARCH-`/`TECH-` nodes to `work/traceability.json` with Upstream
    `CTX-`/`API-`/`ENT-`/`NFR-`/`CON-`/`SCP-` references.
 6. **Record** — write both files; append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md). If ScalarDB/
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md). If ScalarDB/
    ScalarDB Saga/ScalarDL is Adopt, note the handoff to the architect plugin.
 
 ## Handoff
@@ -102,7 +102,7 @@ A ScalarDB / ScalarDB Saga / ScalarDL **Adopt** bridges to the **architect** plu
 
 ## Output
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 `reports/03_domain/architecture.md` (Mermaid diagrams + trace mapping) and

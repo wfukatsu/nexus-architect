@@ -1,7 +1,7 @@
 # Effort Estimation Guide
 
 How the toolkit arrives at an effort figure, how it measures what delivery really took, and how the
-second corrects the first. The binding rules are `rules/effort-estimation.md`; this guide explains
+second corrects the first. The binding rules are `rules/delivery/effort-estimation.md`; this guide explains
 them with a worked example. Effort here means **people's working hours** — not the agent's run
 cost (`/architect:estimate-token-cost`), not infrastructure cost (`/architect:estimate-cost`).
 

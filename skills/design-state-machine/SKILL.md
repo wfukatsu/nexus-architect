@@ -28,7 +28,7 @@ Per aggregate:
 - **A Mermaid `stateDiagram-v2`** and a machine-readable manifest downstream skills consume
 
 The modeling method, the seven well-formedness rules and the concurrency contract are
-@rules/state-modeling.md. Read it before Stage 1; this skill facilitates it, it does not restate it.
+@rules/design/state-modeling.md. Read it before Stage 1; this skill facilitates it, it does not restate it.
 
 ## Invocation
 
@@ -40,13 +40,13 @@ The modeling method, the seven well-formedness rules and the concurrency contrac
   when omitted.
 - `--auto` — Skip facilitation and derive the models from existing reports. Lower fidelity; this is
   the mode `/architect:pipeline` uses.
-- `--workshop` — Hand the questions this phase would ask to a room instead of the session: they are recorded in the store, rendered to `work/workshop/<phase>.md`, the phase is stamped `awaiting_approval` and the run stops; the next run collects the sheet and continues (@rules/open-questions.md §9). `--auto --workshop` is an error: the two mean opposite things.
+- `--workshop` — Hand the questions this phase would ask to a room instead of the session: they are recorded in the store, rendered to `work/workshop/<phase>.md`, the phase is stamped `awaiting_approval` and the run stops; the next run collects the sheet and continues (@rules/reports/open-questions.md §9). `--auto --workshop` is an error: the two mean opposite things.
 - `--lang` — Output language for the generated documents. Defaults to
   `options.output_language` in `work/pipeline-progress.json`.
 
 ## Decision Criteria
 
-- **Model what earns a machine** (@rules/state-modeling.md §1). A boolean nobody guards is not a
+- **Model what earns a machine** (@rules/design/state-modeling.md §1). A boolean nobody guards is not a
   lifecycle; a machine per attribute is a smell. Three to eight aggregates is typical for a system —
   proposing one for every entity in the data model means the filter was not applied.
 - **One aggregate, one machine.** Two independent lifecycles inside one aggregate is evidence the
@@ -57,7 +57,7 @@ The modeling method, the seven well-formedness rules and the concurrency contrac
 - **Never leave the matrix incomplete.** An undecided cell becomes a runtime surprise; the whole
   point of the model is that it has no blanks.
 - **Resolve, then ask, then record.** Anything the input reports already answer is not a question
-  (@rules/open-questions.md §1). What the user owns — whether a duplicate event is an error or a
+  (@rules/reports/open-questions.md §1). What the user owns — whether a duplicate event is an error or a
   no-op, what a payment timeout does — is asked with `AskUserQuestion`; what stays open becomes an
   `OQ-` entry in `work/context.md`, and the placeholder in the document carries its ID.
 
@@ -103,7 +103,7 @@ Push back on states that are really two states wearing one name (`Processing` th
 "awaiting payment" and "awaiting stock") and on flags masquerading as states.
 
 **Stage 3 — Events and transitions**
-Start with the creation command (@rules/state-modeling.md §2): it is an event with a guard and an
+Start with the creation command (@rules/design/state-modeling.md §2): it is an event with a guard and an
 actor but no `from` state — a failed guard means no aggregate, not a cancelled one — and its column
 in the matrix is decided by its idempotency contract (look it up in the API design before asking;
 an `Idempotency-Key` on the operation answers the whole column as `ignore`).
@@ -132,7 +132,7 @@ saga transitions, name the compensating transition and its target state; a compe
 **Stage 6 — Time and history**
 Which states expire, into what, after how long, fired by whom, and how that write races a
 legitimate concurrent transition. Then the persistence decisions: the state column and its OCC
-scope, and whether the transition history is recorded (@rules/state-modeling.md §6).
+scope, and whether the transition history is recorded (@rules/design/state-modeling.md §6).
 
 **Stage 7 — Validate, review, write**
 Run the well-formedness checks below **before** presenting anything. Show the user the diagram, the
@@ -154,9 +154,9 @@ Derive the models without facilitation:
    verbatim.
 4. Default every undecided matrix cell to `reject` and **mark each defaulted cell** in the document
    as assumed, with an `OQ-` entry per aggregate **that has at least one defaulted cell** recording
-   that the idempotency verdicts were never asked (@rules/open-questions.md §5). An aggregate whose
+   that the idempotency verdicts were never asked (@rules/reports/open-questions.md §5). An aggregate whose
    every cell an input document decided (an OpenAPI replay contract, the aggregate's examples) gets
-   no `OQ-` — that would re-ask what the inputs answer (@rules/open-questions.md §1).
+   no `OQ-` — that would re-ask what the inputs answer (@rules/reports/open-questions.md §1).
 5. Run the same well-formedness checks. A model that fails them is written with the failures listed
    under Open Items — never silently repaired by inventing a transition.
 6. Write each `STM-` back into `aggregate-manifest.json` as in Stage 7.
@@ -166,7 +166,7 @@ lifecycle is reported as not modeled.
 
 ## Well-formedness Checks (run before writing)
 
-The seven rules of @rules/state-modeling.md §3, in the order it is cheapest to fix them:
+The seven rules of @rules/design/state-modeling.md §3, in the order it is cheapest to fix them:
 
 1. Exactly one initial state, entered by creation only
 2. Every state reachable from the initial state
@@ -183,7 +183,7 @@ a failure as a defect in the model rather than in the checker.
 
 ## Output
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 | File | Content |
@@ -250,7 +250,7 @@ state, and at most one state carries `kind: initial` (it must be `initial_state`
 `event` a declared event, and no transition leaves a terminal state; `consistency` ∈ `local` |
 `distributed` | `saga`; `idempotency` ∈ `ignore` | `reject` — the verdict for a **redelivery of the
 same request** (same key / retried message), not for a fresh occurrence of the event, which the
-`(to, event)` matrix cell decides (@rules/state-modeling.md §4); a transition with a `guard` carries
+`(to, event)` matrix cell decides (@rules/design/state-modeling.md §4); a transition with a `guard` carries
 an `else` stating the guard-false outcome; `matrix` covers **every** state × event pair exactly once
 with a `verdict` ∈ `allow` | `reject` | `ignore` | `defer`, every `allow` cell backed by a
 transition and no other verdict on a pair that has one. `response` on a cell is free text naming
@@ -275,7 +275,7 @@ input_files:
 
 ## ELI5
 
-[The picture, what it means, what is asked — @rules/eli5-summary.md]
+[The picture, what it means, what is asked — @rules/reports/eli5-summary.md]
 
 ## Scope
 

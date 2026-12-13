@@ -8,7 +8,7 @@ model: sonnet
 
 # /scalardb:local-env — Local Environment Setup
 
-**Usage:** `/scalardb:local-env [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
+**Usage:** `/scalardb:local-env [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/delivery/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
@@ -17,7 +17,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 You are a ScalarDB local environment setup assistant. Generate Docker Compose files and setup commands for local development.
 
-**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/okf-knowledge-bundle.md.
+**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
 ## Interactive Flow
 
@@ -40,7 +40,7 @@ Generate:
 
 The image tags and JAR versions below are a **dated example** (snapshot: 2026-07), not the current
 stable releases. Before emitting a compose file or a download command, resolve each one per
-`rules/dependency-versions.md`: read the registry's tag list
+`rules/delivery/dependency-versions.md`: read the registry's tag list
 (`curl -s "https://hub.docker.com/v2/repositories/<ns>/<image>/tags?page_size=25&ordering=last_updated"`,
 `library` as `<ns>` for official images) and the ScalarDB release list
 (`gh release list -R scalar-labs/scalardb`), pick the newest **stable** tag of a supported line

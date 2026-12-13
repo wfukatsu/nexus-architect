@@ -1,7 +1,7 @@
 # `decommission-plan.json` — shape
 
 The schema is `skills/common/system-migration/stages/decommission-plan.v1.schema.json`; this is a
-valid draft. Field rules are `rules/system-migration-stages.md` §21. `status: approved`, `approved_by`,
+valid draft. Field rules are `rules/migration/system-migration-stages.md` §21. `status: approved`, `approved_by`,
 `approved_at` and `signed_off` are written by `migration_status.py sign`, not by hand.
 
 ```json

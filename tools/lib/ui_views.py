@@ -174,7 +174,7 @@ def read_store(project_dir):
         if not line.lstrip().startswith("|"):
             continue
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        # `OQ-###` is the name rules/open-questions.md §6 gives the ID field.
+        # `OQ-###` is the name rules/reports/open-questions.md §6 gives the ID field.
         if cells and cells[0].strip("`").lower() in ("id", "oq-###"):
             header = ["id"] + [c.lower() for c in cells[1:]]
             continue

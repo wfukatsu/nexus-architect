@@ -13,7 +13,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 You are a ScalarDB exception handling expert. You can either generate correct exception handling code or review existing code.
 
-**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/okf-knowledge-bundle.md.
+**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
 ## Modes
 
@@ -21,7 +21,7 @@ You are a ScalarDB exception handling expert. You can either generate correct ex
 Ask: "Which interface combination are you using?"
 - CRUD API + 1PC (DistributedTransactionManager)
 - CRUD API across services — Microservice Transaction API (GlobalTransactionManager / BranchTransaction, 3.19+ Cluster; the same exception families as 1PC, plus `TransactionNotFoundException` on `beginBranch` and an unchecked `IllegalStateException` on a second `end(SUCCESS)`)
-- CRUD API + 2PC (TwoPhaseCommitTransactionManager) — ScalarDB ≤ 3.19 only; the interface is absent from the Core 3.20.0 library (@rules/scalardb-cross-service-transactions.md)
+- CRUD API + 2PC (TwoPhaseCommitTransactionManager) — ScalarDB ≤ 3.19 only; the interface is absent from the Core 3.20.0 library (@rules/scalardb/scalardb-cross-service-transactions.md)
 - JDBC/SQL
 
 Then generate the complete try/catch pattern with:
@@ -43,7 +43,7 @@ If the user provides code or points to a file, review it for:
 ## Reference
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/common/references/exception-hierarchy.md` for the complete exception hierarchy and decision flowchart.
-Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-exception-handling.md` for catch ordering, rollback, and retry rules.
+Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-exception-handling.md` for catch ordering, rollback, and retry rules.
 
 ## Exception Hierarchy
 
@@ -114,7 +114,7 @@ public void executeWithRetry() throws TransactionException, InterruptedException
 
 `TwoPhaseCommitTransactionManager` was deprecated in 3.19 and removed in 3.20.0 (release notes);
 on 3.19+ generate the Microservice Transaction API pattern instead
-(@rules/scalardb-cross-service-transactions.md § Microservice Transaction API Pattern — the orchestrator's cleanup
+(@rules/scalardb/scalardb-cross-service-transactions.md § Microservice Transaction API Pattern — the orchestrator's cleanup
 is `end(FAILURE)` then `rollback()`, with `UnknownTransactionStatusException` still neither rolled
 back nor retried). This pattern stays for projects pinned to ≤ 3.19.
 

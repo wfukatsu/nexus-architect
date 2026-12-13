@@ -2,7 +2,7 @@
 
 Used by `/infra:design`. Copy the structure; write the content in the project's
 `options.output_language`. Every output file starts with the frontmatter block below
-(@rules/output-conventions.md).
+(@rules/reports/output-conventions.md).
 
 ```yaml
 ---
@@ -28,7 +28,7 @@ input_files:
 
 ## ELI5 — the short version
 
-<!-- Required — a standalone run has no options.eli5, so the default `technical` applies — @rules/eli5-summary.md §3:
+<!-- Required — a standalone run has no options.eli5, so the default `technical` applies — @rules/reports/eli5-summary.md §3:
      one everyday analogy for what this design does, "What it means for you" (3–5 bullets),
      "What you are asked to decide" (one bullet per open ADR / question, or "Nothing"). -->
 
@@ -113,7 +113,7 @@ Either attach `templates/infra/env-matrix.md` as a separate document or expand i
 
 (Each section carries a diagram, the chosen technology, its version, and the bundle document
 that grounds it. A Scalar product in a diagram is drawn with its icon, per
-`rules/scalar-product-icons.md`.)
+`rules/reports/scalar-product-icons.md`.)
 
 ## 5. Apply flow and promotion path
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # PreToolUse hook on Bash: a push, a PR/MR creation or a PR/MR merge does not leave a pipeline
-# project whose quality gate verdict is FAIL (rules/ai-code-quality-gate.md § Verdict).
+# project whose quality gate verdict is FAIL (rules/delivery/ai-code-quality-gate.md § Verdict).
 #
 # "A FAIL blocks the handoff" was the wording of two skills and nothing else. This makes it a
 # check: in hook mode a blocked command exits 2, so the call is refused and the reason is fed back.
@@ -138,7 +138,7 @@ def refusal(project, directory=None):
              "  item: %s, run at: %s" % (card.get("item", "not recorded"), card.get("run_at", "not recorded"))]
     if blocking:
         lines.append("  blocking: %s" % ", ".join(blocking[:20]))
-    lines += ["  A failing item is not pushed, opened as a PR/MR or merged (rules/ai-code-quality-gate.md).",
+    lines += ["  A failing item is not pushed, opened as a PR/MR or merged (rules/delivery/ai-code-quality-gate.md).",
               "  Fix the blocking findings and run the gate again; the verdict file is rewritten by the gate,",
               "  not edited by hand. If this verdict belongs to another item, run the gate for this one."]
     return "\n".join(lines)

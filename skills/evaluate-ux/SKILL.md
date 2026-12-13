@@ -16,7 +16,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 A UX evaluation of the existing UI that a migration decision can rest on, and that a second run on
 the same UI would reproduce:
 
-1. **Findings** — each one a defect from the vocabulary of @rules/ux-evaluation.md §5, on the axis
+1. **Findings** — each one a defect from the vocabulary of @rules/design/ux-evaluation.md §5, on the axis
    that owns it, citing a screen, action, input, component, feature or token, a criterion, a
    calibrated severity and a concrete recommendation.
 2. **Five axis scores and the UXI** — Heuristics, Accessibility, Efficiency, Consistency,
@@ -27,7 +27,7 @@ the same UI would reproduce:
 
 ## Decision Criteria
 
-- **Measure, do not estimate** (@rules/ux-evaluation.md §1). Every count, ratio and contrast value
+- **Measure, do not estimate** (@rules/design/ux-evaluation.md §1). Every count, ratio and contrast value
   comes from `tools/lib/ui_metrics.py`; findings quote it as `metrics.<path>` with its value.
 - **One defect, one finding, on the axis that owns it** (§2, §5). A redundant e-mail field is one
   `redundant-input` on E — not also an H8, an H6 and an H4.
@@ -59,7 +59,7 @@ the same UI would reproduce:
 |---------------|----------|-------------|
 | `--base-url=<url>` | Optional | A running instance (`http://localhost:8080`). Adds runtime evidence per screen route (Step 4) |
 | `--storage-state=<path>` | Optional | A Playwright storage-state file holding an authenticated session. Repeatable; write `<role>=<path>` to capture role-guarded screens with that role's session (`--storage-state=admin=work/ux-evaluation/runtime/admin.json`). Credentials are never asked for or written into a report |
-| `--confirm-versions` / `--no-confirm-versions` | Optional | Whether to confirm the resolved Playwright / axe-core versions before installing them for the runtime pass (@rules/dependency-versions.md §4) |
+| `--confirm-versions` / `--no-confirm-versions` | Optional | Whether to confirm the resolved Playwright / axe-core versions before installing them for the runtime pass (@rules/delivery/dependency-versions.md §4) |
 | `--auto` | Optional | Ask nothing: every task is a primary task, carried-forward Open Questions stay open, and runtime capture runs only if `--base-url` is given. `/architect:pipeline` invokes it this way, static only |
 
 ## Execution
@@ -86,7 +86,7 @@ Stamp `evaluate-ux` `in_progress` with `"plugin": "architect"` and `started_at` 
 3. Read the actor matrix and, when they exist, the product personas and journeys (read-only; never
    write under `reports/01_ux/`).
 4. Read the Open Questions store (`work/context.md` § Open Questions) and pick up every `deferred` /
-   `unasked` entry whose impact names this skill or the UX of a screen (@rules/open-questions.md §7).
+   `unasked` entry whose impact names this skill or the UX of a screen (@rules/reports/open-questions.md §7).
 
 ### Step 2: Compute the metrics
 
@@ -99,7 +99,7 @@ axis score.
 
 ### Step 3: Primary tasks and carried-forward questions
 
-In one `AskUserQuestion` batch (at most four questions, @rules/open-questions.md §3):
+In one `AskUserQuestion` batch (at most four questions, @rules/reports/open-questions.md §3):
 
 - **Which tasks are primary** — `multiSelect: true`, up to four candidate tasks from
   `metrics.tasks`, ranked by `steps`, then by `required_inputs`; "Other" names different ones. No
@@ -117,7 +117,7 @@ Skip this step without `--base-url`, and always under `/architect:pipeline`.
 
 1. **Driver.** Prefer the Playwright MCP tools when the session has them; otherwise install
    `playwright` and `@axe-core/playwright` into `work/ux-evaluation/runtime/` with versions looked
-   up per @rules/dependency-versions.md (confirmed per `--confirm-versions`) and run a script there.
+   up per @rules/delivery/dependency-versions.md (confirmed per `--confirm-versions`) and run a script there.
    With the MCP there is no axe-core: its accessibility snapshot and the checks below take its place,
    and the method statement says so. If its screenshot tool cannot write under the project, take the
    screenshot through its run-code tool (`page.screenshot({ path })`); results that tool returns are
@@ -168,7 +168,7 @@ Skip this step without `--base-url`, and always under `/architect:pipeline`.
 ### Step 5: Spawn five axis evaluators
 
 In a **single message**, issue five `Agent()` calls (`subagent_type: "general-purpose"`, `model: "sonnet"`), one
-per axis of @rules/ux-evaluation.md §2. Each prompt carries:
+per axis of @rules/design/ux-evaluation.md §2. Each prompt carries:
 
 - the paths of the inventory, the token file, `work/ux-evaluation/metrics.json`, the baseline if any,
   and the runtime evidence files if any;
@@ -282,7 +282,7 @@ Then run:
 python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/ux_evaluation.py" <project_dir>
 ```
 
-It asserts the ten rules of @rules/ux-evaluation.md §6 — among them that every finding's defect and
+It asserts the ten rules of @rules/design/ux-evaluation.md §6 — among them that every finding's defect and
 criterion belong to its axis, that locations exist and agree with the metrics, that no two findings
 share a defect and a subject and every measured defect is filed, that `routed` is complete, that every score stays within its cap and its severity bound, that the UXI is the
 formula's value and that the metrics are exactly what `ui_metrics.py` computes now. Fix the
@@ -290,7 +290,7 @@ evaluation until it exits 0.
 
 ### Step 8: Write the report
 
-`reports/02_evaluation/ux-evaluation.md` — frontmatter per @rules/output-conventions.md
+`reports/02_evaluation/ux-evaluation.md` — frontmatter per @rules/reports/output-conventions.md
 (`phase: "Phase 2: Evaluation"`, `skill: evaluate-ux`, `input_files` naming the inventory, the token
 file and the evaluation JSON). No `#` heading — the frontmatter title is the title; sections start at
 `##`. Written in the configured `output_language`, with the English section name in parentheses in

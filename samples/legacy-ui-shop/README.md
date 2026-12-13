@@ -82,7 +82,7 @@ and EL, the way a long-lived application accumulates them.
 
 ## Version decisions
 
-Resolved on 2026-09-11 per `rules/dependency-versions.md`. Nothing was recalled from memory.
+Resolved on 2026-09-11 per `rules/delivery/dependency-versions.md`. Nothing was recalled from memory.
 
 | Dependency | Chosen | Latest stable | Released | Source | Why this one | Rejected |
 |------------|--------|---------------|----------|--------|--------------|----------|

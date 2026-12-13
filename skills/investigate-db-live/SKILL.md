@@ -45,7 +45,7 @@ This skill opens a connection to a real database, so it runs only when explicitl
   semantics, granularity and timestamps. Do not infer a rate, trend or an index deletion
   recommendation from one snapshot or counters with unknown resets.
 
-Read @rules/database-investigation.md and @skills/common/database-investigation/contract.md,
+Read @rules/migration/database-investigation.md and @skills/common/database-investigation/contract.md,
 then only the selected adapter's `reference.md`, `adapter.json` and driver requirements in that
 common directory.
 
@@ -87,7 +87,7 @@ tests may set `allow_local_plaintext: true`. No arbitrary driver options/modules
    scope and bounded collection. Review the adapter's query list and capability notes.
 2. **Prepare the driver.** In an isolated Python environment install only the selected adapter's
    requirements if missing. Before introducing/updating a version pin, follow
-   @rules/dependency-versions.md: verify registry/compatibility, preserve existing decisions and
+   @rules/delivery/dependency-versions.md: verify registry/compatibility, preserve existing decisions and
    follow confirmation options. Read the adapter reference for the tested combination; do not
    promise all historical versions.
 3. **Collect** from the output project directory:
@@ -113,7 +113,7 @@ tests may set `allow_local_plaintext: true`. No arbitrary driver options/modules
 
 ## Outputs and Completion
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 `reports/01_analysis/database-investigation/<target-id>/live/<run-id>/` contains the four helper

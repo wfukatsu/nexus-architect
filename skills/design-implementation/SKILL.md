@@ -32,8 +32,8 @@ Generate detailed, coding-ready implementation specifications from design docume
 
 This is the specification that closes the gap between the API contract and the domain: it says which
 class serves which REST `operationId` or GraphQL field coordinate, and what happens between the wire
-and the aggregate. Governed by @rules/api-contract-fidelity.md and
-@rules/graphql-contract-fidelity.md.
+and the aggregate. Governed by @rules/api/api-contract-fidelity.md and
+@rules/api/graphql-contract-fidelity.md.
 
 Specify, per REST `operationId` or GraphQL `<parentType>.<fieldName>` in
 `reports/03_design/api-specifications/`:
@@ -41,13 +41,13 @@ Specify, per REST `operationId` or GraphQL `<parentType>.<fieldName>` in
 | Element | Content |
 |---------|---------|
 | Handler | The controller class and method that serves this operation, 1:1. REST names from `operationId`; GraphQL binds by field coordinate |
-| Request DTO | Class name from the `components/schemas` key, even when it collides with a domain simple name — the collision is resolved by package and import, never by re-styling the DTO (`MoneyDto`), which breaks the contract binding @rules/api-contract-fidelity.md relies on. **Never the domain object and never the persistence entity** — binding a request body straight onto an entity is the mass-assignment defect |
+| Request DTO | Class name from the `components/schemas` key, even when it collides with a domain simple name — the collision is resolved by package and import, never by re-styling the DTO (`MoneyDto`), which breaks the contract binding @rules/api/api-contract-fidelity.md relies on. **Never the domain object and never the persistence entity** — binding a request body straight onto an entity is the mass-assignment defect |
 | Validation | The Bean Validation constraints derived from the schema: `minLength` -> `@Size`, `pattern` -> `@Pattern`, `enum` -> an enum type, `required` -> `@NotNull`. Derived, not hand-chosen; the request DTO is `@Valid` at the handler boundary. A `required` scalar is a **boxed** type (`Integer`, `Long`) — `@NotNull` on a primitive can never fire, and the constraint is silently dropped |
 | Mapper | The explicit DTO <-> domain mapping, listing exactly the fields the schema declares. Under `clean` the row names two halves with two owners: `Request` -> `InputData` in `api/` (`generate-api-code`), domain -> `OutputData` in the interactor or a `usecase/` assembler (`generate-scalardb-code`) |
 | Response DTO | Class name from the schema key, carrying exactly the schema's properties — this is what stops an internal field leaking when the domain model later grows |
 | Application service | The method the handler delegates to, and **the transaction boundary**: which operations open a transaction, which join one, which are read-only. This must match the transaction placement recorded in `operation-contracts.md` |
 | Authorization | Where the operation's declared authorization rule is enforced — the role/scope check and the object-level ownership predicate. An operation with an ownership predicate needs the check named here, not assumed |
-| Idempotency | For operations carrying an `Idempotency-Key` obligation: where the key is read, where the record is stored, and the requirement that the record and the business write share **one** transaction (@rules/api-error-standard.md §5) |
+| Idempotency | For operations carrying an `Idempotency-Key` obligation: where the key is read, where the record is stored, and the requirement that the record and the business write share **one** transaction (@rules/api/api-error-standard.md §5) |
 
 The layering is directional and the direction is part of the specification: controller -> application
 service -> domain -> repository (under `--layering=clean`: controller -> use case boundary ->
@@ -82,7 +82,7 @@ the first run's summary names the transitional state rather than reporting a fin
 | What the handler passes in | request DTO mapped to domain values / a command | `PlaceOrderInputData` — an immutable record in `usecase/`, built by the controller's mapper |
 | What comes back | a domain value or result object the controller maps to the response DTO | `PlaceOrderOutputData`, handed to the **output boundary** `PlaceOrderOutputBoundary`; `PlaceOrderPresenter` in `…/api/presenter/` implements it and produces the view model — the response DTO |
 | Wire package | `…/api/` (controllers, DTOs, mappers, exception handler) | `…/api/` unchanged, plus `…/api/presenter/`; the response DTO doubles as the view model |
-| Repository port | `domain/…/<Root>Repository` | **unchanged** — Clean Architecture's *gateway* is this same domain-owned interface. The toolkit keeps the DDD name because the aggregate manifest, the Fakes (@rules/tdd-workflow.md §4) and the coverage / mutation thresholds are keyed on it |
+| Repository port | `domain/…/<Root>Repository` | **unchanged** — Clean Architecture's *gateway* is this same domain-owned interface. The toolkit keeps the DDD name because the aggregate manifest, the Fakes (@rules/delivery/tdd-workflow.md §4) and the coverage / mutation thresholds are keyed on it |
 | Transaction boundary | the application service opens it and passes it down | the interactor opens it and passes it down — same rule, same place |
 | Dependency rule | controller -> application service -> domain -> repository; no reverse edge | controller -> input boundary; interactor -> domain, repository ports, output boundary; presenter <- output boundary. The interactor never imports `api/` or `infrastructure/`; the controller never imports an interactor class, only its boundary; the presenter never imports a domain type |
 | Cross-service outbound port | `domain/port/<X>Port` + Fake | unchanged |
@@ -146,7 +146,7 @@ Name such cases in the specification instead of discovering them in the contract
 
 ## Testability Constraints (specify them — the generators and ArchUnit enforce them)
 
-The specifications decide whether the code can be written test-first (@rules/tdd-workflow.md §4).
+The specifications decide whether the code can be written test-first (@rules/delivery/tdd-workflow.md §4).
 State, in `repository-interfaces-spec.md` and `domain-services-spec.md`:
 
 - every repository interface is a **port** the domain owns, with an in-memory Fake named next to it
@@ -170,7 +170,7 @@ pull in opposite directions and every code generator otherwise invents its own b
   infrastructure implementations wrap ScalarDB's checked exceptions in one project-wide
   **unchecked wrapper** carrying the original as its cause; the application layer's retry
   template unwraps the cause and performs the *only* conflict/condition/permanent classification
-  in the project (@rules/scalardb-exception-handling.md catch-order rules apply there, once).
+  in the project (@rules/scalardb/scalardb-exception-handling.md catch-order rules apply there, once).
 - A project may instead declare `throws TransactionException` on the interfaces — but that is a
   recorded decision in the spec, not a per-service improvisation. Either way, `TxContext` (or an
   equivalent wrapper) keeps transaction objects out of interface signatures, and conditional
@@ -180,10 +180,10 @@ pull in opposite directions and every code generator otherwise invents its own b
 
 `exception-mapping-spec.md` covers two mappings, not one:
 
-1. **Internal** — infrastructure exceptions to domain exceptions, per @rules/scalardb-exception-handling.md
+1. **Internal** — infrastructure exceptions to domain exceptions, per @rules/scalardb/scalardb-exception-handling.md
    (catch order, rollback, retry policy).
 2. **External** — domain and infrastructure exceptions to RFC 9457 Problem Details responses, per
-   @rules/api-error-standard.md §3. Every row of that table is covered, and
+   @rules/api/api-error-standard.md §3. Every row of that table is covered, and
    `UnknownTransactionStatusException` gets its own branch per §3.1 — it is neither a plain 500 nor a
    blanket 503, and folding it into a generic handler is a blocker-severity defect downstream.
 
@@ -211,10 +211,10 @@ skill; the hooks are inert there.
 - Every operation's transaction boundary matches its placement in `operation-contracts.md`
 - Under `layering_style: clean`, every `operationId` has exactly one input boundary and one interactor, and every interactor that returns data names its output boundary and presenter
 - Every operation's authorization enforcement point is named
-- Every ScalarDB exception in @rules/api-error-standard.md §3 has a mapped response, with §3.1 handled separately
+- Every ScalarDB exception in @rules/api/api-error-standard.md §3 has a mapped response, with §3.1 handled separately
 - All entities and aggregates in the design documents are covered
 - Interfaces are described at an abstraction level independent of implementation technology
-- When using ScalarDB, comply with @rules/scalardb-coding-patterns.md
+- When using ScalarDB, comply with @rules/scalardb/scalardb-coding-patterns.md
 
 ## Prerequisites
 
@@ -227,11 +227,11 @@ skill; the hooks are inert there.
 | reports/03_design/api-specifications/graphql/resolver-contracts.md | Required when GraphQL is selected | /architect:design-graphql |
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — the domain layer skeleton: root, interior entities, value objects, factory, specifications, one repository interface per aggregate |
 | reports/02_evaluation/ | Recommended | integrate-evaluations |
-| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-implementation`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
+| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-implementation`, @rules/knowledge/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

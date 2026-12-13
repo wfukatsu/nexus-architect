@@ -194,7 +194,7 @@ def check_tools():
 
 def check_ship_tools(env=None, versions=None):
     """Whether this machine can run the local half of Claude Ship (`/ship`, `/steward`) — a
-    warning at most: the hosted half and every delivery gate work without it (rules/claude-ship.md)."""
+    warning at most: the hosted half and every delivery gate work without it (rules/delivery/claude-ship.md)."""
     try:
         import claude_ship as S
     except Exception as exc:

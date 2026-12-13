@@ -1,7 +1,7 @@
 # ScalarDB Transaction Tests
 
 Executable evidence for the ScalarDB transaction rules this repository ships. Every claim in
-`rules/scalardb-*.md` about how a transaction behaves is asserted here against a **real ScalarDB
+`rules/scalardb/*.md` about how a transaction behaves is asserted here against a **real ScalarDB
 engine** — not described, not reviewed, executed.
 
 ```bash
@@ -12,7 +12,7 @@ SQLite storage runs in-process, so there is nothing to start and nothing to clea
 
 ## Why this exists
 
-`rules/ai-code-quality-gate.md` defines an eight-stage gate. Stages 1–3 and 8 — build, unit,
+`rules/delivery/ai-code-quality-gate.md` defines an eight-stage gate. Stages 1–3 and 8 — build, unit,
 contract, conformance review — all passed on an implementation whose `cancel` operation could not
 commit at all. Four rules in this repository were wrong or missing until these tests ran:
 

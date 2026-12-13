@@ -4,7 +4,7 @@ Standard SQL interface via ScalarDB Cluster with JDBC driver.
 
 > **Versions in this file are a dated example** (snapshot: 2026-07), not the current stable
 > release. Before emitting a `build.gradle`, resolve each pin per
-> `rules/dependency-versions.md` — the ScalarDB line, Java, and the logging/CLI libraries all
+> `rules/delivery/dependency-versions.md` — the ScalarDB line, Java, and the logging/CLI libraries all
 > move independently of this document.
 
 ## build.gradle
@@ -323,7 +323,7 @@ java -jar scalardb-cluster-schema-loader-<VERSION>-all.jar \
 ## Handling SQLException error code 301 (UnknownTransactionStatusException)
 
 Error code `301` means the commit may have succeeded **or** failed — the client cannot
-tell. Per `rules/scalardb-exception-handling.md` the transaction must NOT be rolled back
+tell. Per `rules/scalardb/scalardb-exception-handling.md` the transaction must NOT be rolled back
 (rollback after a successful commit corrupts state) and must NOT be blindly retried
 (retry after a successful commit causes duplicate writes).
 
@@ -331,7 +331,7 @@ The catch blocks above re-throw on 301 without rolling back. **Caller-side respo
 
 - The JDBC interface does not expose the underlying `txId`, so
   `DistributedTransactionManager.getState(txId)` cannot be used to verify status from
-  client code (a known JDBC limitation; see `rules/scalardb-cross-service-transactions.md`).
+  client code (a known JDBC limitation; see `rules/scalardb/scalardb-cross-service-transactions.md`).
 - The caller must implement **idempotency** (e.g., a unique business key on inserts,
   upsert semantics on updates) so that a retry after a possibly-committed transaction
   does not double-apply the effect.

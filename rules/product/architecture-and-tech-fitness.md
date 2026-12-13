@@ -91,7 +91,7 @@ The standing checklist (assess all five every run):
 - **Conditional-when**: a triggering process has a step on an **external API** whose readiness is not
   yet established — idempotency mechanism, what a duplicate request does, a compensating operation
   and its deadline, a way to query a timed-out call's outcome. The condition names that assessment
-  (`rules/scalardb-saga-patterns.md` § External Participants), which `/architect:define-requirements`
+  (`rules/scalardb/scalardb-saga-patterns.md` § External Participants), which `/architect:define-requirements`
   collects and `/architect:design-scalardb` decides; a provider with no idempotency key and no
   compensation can still be a saga step, but only with a disposition the architect records.
 - **Note**: not implied by a ScalarDB Adopt. The two answer different questions — ScalarDB for

@@ -13,7 +13,7 @@
 #   --bundle=scalardb  (default)  ScalarDB / ScalarDL / ScalarDB Saga docs.
 #                                 git submodule knowledge/okf-scalardb-scalardl, else a shallow
 #                                 clone cache. Has a live remote; `update` fetches.
-#                                 Resolution order: rules/okf-knowledge-bundle.md
+#                                 Resolution order: rules/knowledge/okf-knowledge-bundle.md
 #
 #   --bundle=k8s-tf               Kubernetes / Terraform / GitOps platform docs.
 #                                 VENDORED into knowledge/okf-k8s-tf — its origin repository was
@@ -22,7 +22,7 @@
 #                                 (tools/refresh-okf-k8s-tf.py) into knowledge/okf-k8s-tf-upstream/
 #                                 and reports which documents await re-verification. It never
 #                                 rewrites the bundle — revising is /architect:revise-knowledge.
-#                                 Resolution order: rules/okf-k8s-tf-bundle.md
+#                                 Resolution order: rules/knowledge/okf-k8s-tf-bundle.md
 #                                 See knowledge/OKF-K8S-TF-PROVENANCE.md for why.
 #
 # Prints the resolved bundle root on success; exits 1 when the bundle cannot be obtained.

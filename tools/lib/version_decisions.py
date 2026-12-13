@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """`work/version-decisions.json`: the versions a project pinned, written one entry at a time.
 
-rules/dependency-versions.md §3 has every skill that pins a dependency mirror the decision into
+rules/delivery/dependency-versions.md §3 has every skill that pins a dependency mirror the decision into
 this file, so the skills after it reuse the answer instead of resolving it again. The file is
 shared: `design-scalardb` writes the ScalarDB pin, the code generators add theirs. Writing it by
 hand means reading it, merging and writing it back, and a skill that could not do one of those

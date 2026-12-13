@@ -21,7 +21,7 @@ how much, and what people still spend their hours on** — per activity (require
 implementation, test, review, integration and release) and per bounded context — as three cases,
 with every row labelled *assumed* or *measured on this team*.
 
-Read @rules/effort-estimation.md §4 first.
+Read @rules/delivery/effort-estimation.md §4 first.
 
 ## Decision Criteria
 
@@ -79,7 +79,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

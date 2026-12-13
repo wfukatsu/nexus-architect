@@ -2,7 +2,7 @@
 
 `reports/03_design/sql-migration/sql-migration-manifest.json` is the canonical record of how each
 inventoried statement moves to ScalarDB — the Markdown views are its projection — so the rules of
-@rules/sql-migration.md are checked here rather than trusted to prose. Every rule below guards a
+@rules/migration/sql-migration.md are checked here rather than trusted to prose. Every rule below guards a
 mistake that reads fine: a statement nobody decided, an ERROR statement routed to ScalarDB SQL,
 ScalarDB SQL chosen for an edition without it, dynamic SQL routed on the converter's word for one
 rendering, application-side work that drops the semantics the converter flagged, a statement kept
@@ -102,7 +102,7 @@ APP_PATTERNS = ("read", "rmw", "conditional_write", "id_generation", "app_clock"
 KEY_SOURCES = ("design-scalardb", "investigation", "source_ddl", "user")
 VERIFICATION_STATUSES = ("pending", "verified", "failed", "skipped")
 VERIFICATION_METHODS = ("golden", "difftest", "unit")
-# Which route each method can prove (@rules/sql-migration.md §7). `golden` runs the generated application-side
+# Which route each method can prove (@rules/migration/sql-migration.md §7). `golden` runs the generated application-side
 # query class; `difftest` compares a plan or ScalarDB SQL against the source, and a user's own differential run
 # covers native_jdbc; `unit` is the application's own test and the only method for a native_jdbc statement besides
 # difftest — it names the JUnit XML that shows the test ran (`test_results`). A method no tool or skill step
@@ -282,7 +282,7 @@ def _validate_verification(sid, entry, errors, proofs=True):
         if method not in VERIFICATION_METHODS:
             errors.append("%s: verification.method must be one of %s" % (sid, "/".join(VERIFICATION_METHODS)))
         elif route not in METHOD_ROUTES[method]:
-            errors.append("%s: method %s cannot verify route %s; allowed: %s (@rules/sql-migration.md §7)"
+            errors.append("%s: method %s cannot verify route %s; allowed: %s (@rules/migration/sql-migration.md §7)"
                           % (sid, method, route, "/".join(sorted(METHOD_ROUTES[method]))))
         if status == "verified" and route in NOT_MIGRATED:
             errors.append("%s: a statement on route %s is not migrated and cannot be verified" % (sid, route))
@@ -455,7 +455,7 @@ def _validate_evidence(project_dir, statements, errors):
 
 def validate_sql_migration_manifest(manifest, project_dir=None, inventory=None, schema=None, traceability=None,
                                     modules=None, proofs=True):
-    """Violations of @rules/sql-migration.md. `inventory` / `schema` / `traceability` are the parsed
+    """Violations of @rules/migration/sql-migration.md. `inventory` / `schema` / `traceability` are the parsed
     side files; a check that needs one is skipped when it is None. `modules` is the set of generated-module
     fingerprints a verified state may be bound to (None: no module is generated yet, so none can be checked)."""
     if not isinstance(manifest, dict):

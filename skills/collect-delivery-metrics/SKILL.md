@@ -20,7 +20,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 repository — who did it, how long it took, how large it was, what was estimated, and whether an
 agent took part — and the user knows how much of that history is usable and why the rest is not.
 
-Read @rules/effort-estimation.md §5 for what each field means and what it cannot say.
+Read @rules/delivery/effort-estimation.md §5 for what each field means and what it cannot say.
 
 ## Decision Criteria
 

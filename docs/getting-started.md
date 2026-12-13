@@ -133,7 +133,7 @@ rerun too. If you are writing your own tooling against these files, read
 ```
 
 Before a transformation-plan step touches a module, pin what it does today — the step is gated on
-this suite before and after (`rules/tdd-workflow.md` §5):
+this suite before and after (`rules/delivery/tdd-workflow.md` §5):
 
 ```bash
 /architect:generate-characterization-tests ./path/to/legacy-project --module=order
@@ -247,7 +247,7 @@ from the design manifests instead of from cases someone agreed to. Map the rules
 /architect:verify-implementation --gate
 ```
 
-What the gate's stage 2 and stage 4 now hold the scaffold to (`rules/ai-code-quality-gate.md`
+What the gate's stage 2 and stage 4 now hold the scaffold to (`rules/delivery/ai-code-quality-gate.md`
 §Test quality):
 
 - every aggregate invariant has a jqwik property that ran
@@ -262,7 +262,7 @@ scenario and every invariant a property test (`tools/lib/example_chain.py`); eac
 
 The scaffold is not written test-first: tests and code come out of one generation pass. The gate
 records its test-first sequence as `not-applicable` with that reason, and the mutation score is the
-evidence that the tests can fail at all (`rules/tdd-workflow.md` §5). Test-first code comes from the
+evidence that the tests can fail at all (`rules/delivery/tdd-workflow.md` §5). Test-first code comes from the
 delivery path below.
 
 Every command runs from a clean build state — an UP-TO-DATE Gradle task that exits 0 having run
@@ -305,7 +305,7 @@ Several people on one Epic: each Issue is claimed as it starts (the tracker's as
 Issues in their own worktrees under `--worktree-root`, and `--integration-branch=<name>` collects
 the Epic's merges behind one final approval (`skills/common/backlog-claims.md`).
 
-**Claude Ship on the pull requests** (GitHub only, on by default — `rules/claude-ship.md`). Run
+**Claude Ship on the pull requests** (GitHub only, on by default — `rules/delivery/claude-ship.md`). Run
 `/architect:setup-ship` once per repository: it writes `REVIEW.md` (what Code Review checks, from
 your API contract, error standard and tenancy model) and `.claude/skills/steward/SKILL.md` (house
 rules for PR Steward), and — only with `--approvals`, after a cost question — an observe-mode
@@ -330,7 +330,7 @@ are expected to act on the pull requests those agents open under your GitHub acc
 
 Prerequisites: `gh` or `glab` authenticated for the target project.
 
-**This path is test-driven** (`rules/tdd-workflow.md`). `export-backlog` emits one
+**This path is test-driven** (`rules/delivery/tdd-workflow.md`). `export-backlog` emits one
 `walking-skeleton` Issue per new service and orders it first; `implement-backlog` writes every
 behavioural unit as a `test:` commit that is seen failing, then the `feat:` commit that makes it
 pass, then a `refactor:` commit that edits no test — with the item's Gherkin scenarios (or its
@@ -363,7 +363,7 @@ Unset means interactive runs ask and `--auto` runs adopt.
 The same initialization asks which reports open with a plain-language **ELI5 section** —
 `options.eli5`: `technical` (the reports written for engineers; the default, also when unset),
 `all` or `off`. The frontmatter hook enforces it and the consolidated report gathers every
-section into its executive summary (`rules/eli5-summary.md`).
+section into its executive summary (`rules/reports/eli5-summary.md`).
 
 ## Checking Output
 

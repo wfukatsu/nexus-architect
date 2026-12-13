@@ -3,7 +3,7 @@
 A legacy system with almost no tests, its rearchitected replacement, and a migration project that
 compares the two — with faults seeded into the replacement and a ground truth saying what each one
 has to produce. It is the regression sample for the system-migration skills
-(`rules/system-migration.md`): it shows that a clean target passes, that every seeded fault is
+(`rules/migration/system-migration.md`): it shows that a clean target passes, that every seeded fault is
 reported, and that the usual ways of hiding a fault do not work.
 
 | Path | What it is |

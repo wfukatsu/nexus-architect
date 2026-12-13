@@ -65,7 +65,7 @@ final class Rows {
 
     // ---- saga_log (tenant_id, (saga_id, step)) ----------------------------
 
-    /** The composite clustering key is ONE {@code Key} (rules/scalardb-crud-patterns.md). */
+    /** The composite clustering key is ONE {@code Key} (rules/scalardb/scalardb-crud-patterns.md). */
     private static Key sagaStepKey(String sagaId, String step) {
         return Key.newBuilder().addText("saga_id", sagaId).addText("step", step).build();
     }

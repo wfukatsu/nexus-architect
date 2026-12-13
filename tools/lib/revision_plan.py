@@ -21,7 +21,7 @@ the synthesis does not hold; each item's class, the field its class requires, an
 every question id present in `work/context.md` § Open Questions; an `external` item never
 `closed`; a `decision` item `closed` only when each of its questions is `answered`; and a
 question whose Impact opens with `design-forking:` never listed in `delegated`
-(rules/open-questions.md §5).
+(rules/reports/open-questions.md §5).
 
 A round is judged before it is re-reviewed (#384), so a `closed` item also carries:
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Executable check of coexistence verification
-(@rules/system-migration-stages.md §19, /architect:verify-coexistence).
+(@rules/migration/system-migration-stages.md §19, /architect:verify-coexistence).
 
 Seven scenarios for the migration sample's first wave — a call from old to new, an order in flight
 at the cutover, an event delivered twice, events out of order, a read after a write, a dependency
@@ -334,7 +334,7 @@ def main():
               S.shape_errors("coexistence_verification", example)[:3])
         with open(os.path.join(SKILL, "reference", "coexistence-report.md"), encoding="utf-8") as handle:
             check("the report template opens with an ELI5 section", "\n## ELI5\n" in handle.read())
-        with open(os.path.join(REPO, "rules", "system-migration-stages.md"), encoding="utf-8") as handle:
+        with open(os.path.join(REPO, "rules", "migration", "system-migration-stages.md"), encoding="utf-8") as handle:
             rule = handle.read()
         check("the rule names the artifact, the categories, the kinds and the verdicts",
               "`coexistence-verification.json`" in rule and all("`%s`" % c in rule for c in X.REQUIRED)

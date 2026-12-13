@@ -29,5 +29,5 @@ schema_version: 1
 
 - この決定の集約側の実体は `design-aggregate` が後から採番する AGG-002（StockItem）と AGG-003（Reservation）であり、両ノードの `upstream` がこの ADR を指す（ADR が集約を指すのではない — 採番順序の都合）。
 
-- `rules/aggregate-design.md` §4 の第 3 ケース（`local` + `also_writes`）を適用する。二集約・一トランザクションの唯一の例外であり、`scalardb-transaction.md` TX-002 に記録する。
+- `rules/design/aggregate-design.md` §4 の第 3 ケース（`local` + `also_writes`）を適用する。二集約・一トランザクションの唯一の例外であり、`scalardb-transaction.md` TX-002 に記録する。
 - `design-scalardb` は StockItem と Reservation を同一パーティションキー（productId）に置く。

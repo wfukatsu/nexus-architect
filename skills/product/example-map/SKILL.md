@@ -36,7 +36,7 @@ Read it before the first session; this skill facilitates it, it does not restate
 | Argument/Flag | Required | Description |
 |---------------|----------|-------------|
 | `--feature=<FEAT>` | Optional | Map this feature only (`FEAT-` id). Defaults to every Must and Should feature in `feature-list.md`, in priority order, selected interactively |
-| `--auto` | Optional | Harvest rules and examples from the artifacts without a session; every rule with no harvestable example becomes an `OQ-` recorded `unasked` (@rules/open-questions.md §5) |
+| `--auto` | Optional | Harvest rules and examples from the artifacts without a session; every rule with no harvestable example becomes an `OQ-` recorded `unasked` (@rules/reports/open-questions.md §5) |
 | `--lang` | Optional | Override output language |
 
 ## Decision Criteria
@@ -49,7 +49,7 @@ Read it before the first session; this skill facilitates it, it does not restate
 - **Concrete, not schematic.** `20 EUR credit, 25 EUR order, rejected: insufficient-credit` — an
   example a domain expert can call wrong.
 - **Harvest before asking.** Rules the mocks, the scope, the data model and the domain stories
-  already state are presented as candidates, never asked from scratch (@rules/open-questions.md
+  already state are presented as candidates, never asked from scratch (@rules/reports/open-questions.md
   §1). Questions already in `work/context.md` are re-asked under their existing `OQ-`.
 - **Size is a verdict.** More than roughly 6–8 rules, or a session that overruns, means the
   feature is too big; the map says so and names the seam, and `define-features` /
@@ -95,7 +95,7 @@ Read it before the first session; this skill facilitates it, it does not restate
    every example names a rule, every rule has both kinds of example or cites its `OQ-`, every ID
    is in the graph.
 9. **Record** — append decisions to `work/context.md`; update the Open Questions store in place
-   (@rules/open-questions.md §6–7).
+   (@rules/reports/open-questions.md §6–7).
 
 ## Output
 
@@ -173,7 +173,7 @@ edited from this skill.]
 | Resource | Purpose |
 |----------|---------|
 | `@rules/product/example-mapping.md` | The four cards, harvesting sources, the session, discipline, ID convention |
-| `@rules/open-questions.md` | Asking, recording and re-asking what the session could not settle |
+| `@rules/reports/open-questions.md` | Asking, recording and re-asking what the session could not settle |
 
 ## Related Skills
 

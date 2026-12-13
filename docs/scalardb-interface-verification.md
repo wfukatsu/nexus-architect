@@ -68,6 +68,6 @@ SCALARDB_VERSION=<x.y.z> op run --env-file license.env -- ./run.sh
 `./run.sh` runs the shared and separated patterns; `./run.sh all` adds the TLS one. The run writes
 `<version>-shared.md`, `<version>-separated.md` and `<version>-separated-tls.md` into
 `docs/scalardb-interface-verification/`. A `FAILED` row means the behaviour changed on that version:
-change the probe's claim and the rule that cites it together (`rules/scalardb-postgres-frontend-patterns.md`,
-`rules/scalardb-cross-service-transactions.md`), then add the version's row to the table above and to
+change the probe's claim and the rule that cites it together (`rules/scalardb/scalardb-postgres-frontend-patterns.md`,
+`rules/scalardb/scalardb-cross-service-transactions.md`), then add the version's row to the table above and to
 the Japanese page. Details: `samples/scalardb-interface-patterns/README.md`.

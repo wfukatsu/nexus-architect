@@ -19,7 +19,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 The contracts say what has to hold; the adapters let one scenario run on both systems. This skill
 writes the cases that connect them and runs them — `reports/10_migration/migration-verification.json`
-(@rules/system-migration-verification.md §13):
+(@rules/migration/system-migration-verification.md §13):
 
 - **A case** (`VRF-`) names the contracts it serves, a scenario file in canonical terms, the two
   adapters, and the rules of its comparison: which fields are identifiers each system mints, which
@@ -131,7 +131,7 @@ A project without the registry (`/architect:init-output` never ran) gets none fr
    - `not_observed` — say what could not be shown and on which side. It stays not observed unless
      the adapter can be made to show it.
    - `mismatch` — report the path, both values and the contract. Do not add a rule. When the
-     difference looks intended, raise it as a question (`@rules/open-questions.md`) for the
+     difference looks intended, raise it as a question (`@rules/reports/open-questions.md`) for the
      contract's owner.
 6. **Statement-level results.** Where `/architect:verify-sql-migration` has run, cite its report in
    the summary; do not re-run or restate it.

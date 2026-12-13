@@ -69,7 +69,7 @@ Ordering コンテキスト（CTX-001）の中核集約。「顧客が何をい�
 | ship | | Warehouse operator | status is Confirmed かつ全行が引当済み | — | OrderShipped | local | — |
 | deliver | | Carrier webhook | status is Shipped | — | OrderDelivered | local | — |
 
-本集約に `also_writes` を持つコマンドはない。Order は常に単独で 1 トランザクションを構成する（@rules/aggregate-design.md §4 の第 1 ケースには該当しない）。
+本集約に `also_writes` を持つコマンドはない。Order は常に単独で 1 トランザクションを構成する（@rules/design/aggregate-design.md §4 の第 1 ケースには該当しない）。
 
 **Saga コマンド（ADR-003）。** `confirm` と `cancel` は注文確定 Saga の最終ステップであり、トランザクションの所有者は Ordering だが、その契機は他コンテキストのイベントである:
 
@@ -152,7 +152,7 @@ classDiagram
     OrderLine --> ProductSnapshot
 ```
 
-`customerId` と `paymentId` は他集約の ID を型とする属性であり、クラスへの関連線は引かない（@rules/aggregate-design.md §6）。
+`customerId` と `paymentId` は他集約の ID を型とする属性であり、クラスへの関連線は引かない（@rules/design/aggregate-design.md §6）。
 
 ## Lifecycle
 
@@ -160,7 +160,7 @@ classDiagram
 
 ## Open Items
 
-- なし。整形式チェック（@rules/aggregate-design.md §3 の 7 規則）は全て通過し、既定値で埋めた一貫性クラスはない。
+- なし。整形式チェック（@rules/design/aggregate-design.md §3 の 7 規則）は全て通過し、既定値で埋めた一貫性クラスはない。
 - 分割出荷が要件化された場合は Shipment を別集約に切り出し、`ship` / `deliver` と `CanBeShipped` を移す（Scope 参照）。
 
 ## Traceability

@@ -147,7 +147,7 @@ Agent(subagent_type="general-purpose",
   prompt="Generate Spring Boot + ScalarDB code based on the following design specification:
     - Entities: {entities}
     - Repositories: {repositories}
-    Refer to @rules/scalardb-coding-patterns.md",
+    Refer to @rules/scalardb/scalardb-coding-patterns.md",
   description="ScalarDB code generation")
 ```
 

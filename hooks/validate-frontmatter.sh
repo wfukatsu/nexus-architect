@@ -96,7 +96,7 @@ except yaml.YAMLError as e:
       return 1
     fi
 
-    # A report written for engineers opens with a plain-language section (rules/eli5-summary.md).
+    # A report written for engineers opens with a plain-language section (rules/reports/eli5-summary.md).
     # Which reports, and whether at all, is options.eli5 of the project's progress file and the
     # skill list in tools/lib/report_audience.py — the hook decides nothing on its own.
     PROGRESS_FILE=$(progress_file_for "$FILE_PATH") || return 0
@@ -126,7 +126,7 @@ except Exception:
 if (report_audience.eli5_required(front, options, report)
         and not report_audience.has_eli5_section(body)):
     print("options.eli5 = %s and skill %s writes a technical report, so the document must open "
-          "with a `## ELI5` section right after its title — see rules/eli5-summary.md"
+          "with a `## ELI5` section right after its title — see rules/reports/eli5-summary.md"
           % (report_audience.eli5_mode(options), front.get("skill")))
     sys.exit(1)
 PY

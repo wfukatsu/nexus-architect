@@ -49,7 +49,7 @@ and `generate-contract-tests` enforces with ArchUnit.
 
 ## Contract Constraints (binding)
 
-@rules/api-contract-fidelity.md §5 governs every file this skill writes. Restated because it is the
+@rules/api/api-contract-fidelity.md §5 governs every file this skill writes. Restated because it is the
 whole point of the skill:
 
 1. **Generate only what the specification declares** — no endpoint, parameter, field, header, or
@@ -67,12 +67,12 @@ whole point of the skill:
 
 **When the specification is missing something, stop — do not fill it in.** An operation with no
 declared authorization, an inline anonymous schema, an undeclared status code: report it as a
-contract-quality finding and ask per @rules/open-questions.md. Generating a plausible guess is how
+contract-quality finding and ask per @rules/reports/open-questions.md. Generating a plausible guess is how
 the contract silently stops being the contract.
 
 ## Error Handling
 
-The `@RestControllerAdvice` covers every row of @rules/api-error-standard.md §3, and
+The `@RestControllerAdvice` covers every row of @rules/api/api-error-standard.md §3, and
 `UnknownTransactionStatusException` gets **its own branch** — never the generic 500 handler. The
 commit may have succeeded, so it is 503 with `Retry-After` when the operation is idempotency-key
 protected and 500 with no retry hint otherwise, both carrying the transaction ID as an extension
@@ -84,7 +84,7 @@ names, internal hosts, or fields the data classification marks confidential. The
 detail goes to the log, joined by `trace_id`.
 
 Where an operation declares an `Idempotency-Key` obligation, generate the key handling with the
-idempotency record written **inside the business transaction** (@rules/api-error-standard.md §5) —
+idempotency record written **inside the business transaction** (@rules/api/api-error-standard.md §5) —
 a record committed separately reintroduces the duplicate the key exists to prevent.
 
 ## The Build Must Accept What Was Generated
@@ -107,14 +107,14 @@ nothing until method security is switched on. Generate the enabling configuratio
 the security review finds an operation whose declared authorization exists only as an annotation.
 
 Run the compile before writing the contract map, and report the command and its exit code in the run
-summary — the same evidence standard the quality gate applies (@rules/ai-code-quality-gate.md).
+summary — the same evidence standard the quality gate applies (@rules/delivery/ai-code-quality-gate.md).
 
 ## Dependency Versions
 
-Any build file this skill touches pins versions, so follow @rules/dependency-versions.md: resolve
+Any build file this skill touches pins versions, so follow @rules/delivery/dependency-versions.md: resolve
 Spring Boot, Java, the validation implementation, and the OpenAPI tooling from their registries,
 choose stable mutually compatible releases, and never copy the illustrative numbers out of
-@rules/spring-boot-integration.md. Reuse `work/version-decisions.json` when its entries are fresh
+@rules/scalardb/spring-boot-integration.md. Reuse `work/version-decisions.json` when its entries are fresh
 rather than re-resolving and drifting. Confirm per `--confirm-versions` / `--no-confirm-versions` /
 `options.confirm_versions`.
 
@@ -123,7 +123,7 @@ rather than re-resolving and drifting. Confirm per `--confirm-versions` / `--no-
 `generate-scalardb-code` emits the outbound ports a service needs (`domain/port/InventoryPort`,
 `PaymentPort`, …) and their Fakes; this skill emits their **adapters** under
 `infrastructure/client/`, each bound to the *called* service's OpenAPI contract by `operationId`
-exactly as the inbound controllers are (@rules/api-contract-fidelity.md), with the Problem Details
+exactly as the inbound controllers are (@rules/api/api-contract-fidelity.md), with the Problem Details
 of the callee mapped to the port's declared outcomes, timeouts from `operation-contracts.md`, and
 the idempotency key forwarded where the callee requires one, the callee's `security` scheme
 honoured (the service-to-service credential flow comes from `security-design.md`; when it is absent,
@@ -131,7 +131,7 @@ send no credential, invent no flow, and raise the Open Question), and the per-op
 budget of `operation-contracts.md` applied as stated — none for transaction participants, whose
 budget belongs to the transaction mechanism. The Fake stays the test double; the adapter replaces it
 at runtime through Spring wiring, never by editing the application service. Every port method ends
-up in the map's `outbound.calls` or `outbound.unbound` (@rules/api-contract-fidelity.md §4): when
+up in the map's `outbound.calls` or `outbound.unbound` (@rules/api/api-contract-fidelity.md §4): when
 the callee declares a `required` property the port cannot supply, the method is `unbound`, throws
 naming its Open Question, and is reported — never fed an invented value. Test each adapter against
 the callee contract with `MockRestServiceServer` (request shape, Problem Details → port outcome,
@@ -163,7 +163,7 @@ skill; the hooks are inert there.
 
 1. **Resolve the contract set and the output root.** `--out`, else `generated/{service}/`. Read every
    specification file and the operation contracts; build the operation inventory.
-2. **Check the contract is generatable.** Apply @rules/api-contract-fidelity.md §3 to every operation
+2. **Check the contract is generatable.** Apply @rules/api/api-contract-fidelity.md §3 to every operation
    before writing anything. Report every miss; ask about the ones that block generation. Do not
    proceed on a guess.
 3. **Generate DTOs and validation** from `components/schemas`, one class per named schema.
@@ -180,7 +180,7 @@ skill; the hooks are inert there.
 6. **Generate the exception handler and the problem type constants** from the registry.
 7. **Enumerate every route that already exists in the target tree** — not only the ones generated —
    and classify each as a mapped operation or a `scope.out_of_scope_handlers` entry
-   (@rules/api-contract-fidelity.md §4). A brownfield tree contains controllers that predate the
+   (@rules/api/api-contract-fidelity.md §4). A brownfield tree contains controllers that predate the
    contract; reporting an empty `handlers_without_spec_operation` because only the generated package
    was scanned is a map that passes its own check while hiding real endpoints.
 8. **Compile, then start.** Run the project's build target and report the exit code; then load the
@@ -189,7 +189,7 @@ skill; the hooks are inert there.
    from memory — Boot 4 moved Jackson to the `tools.jackson` namespace and renamed the
    `spring.jackson.*` keys, and a Boot 2/3 key makes a compiling application fail to start.
 9. **Write the contract map** — `reports/06_implementation/api-contract-map.{md,json}` per
-   @rules/api-contract-fidelity.md §4, with the declared scope and both `unmapped` arrays populated
+   @rules/api/api-contract-fidelity.md §4, with the declared scope and both `unmapped` arrays populated
    from what actually happened, never emptied for appearance.
 10. **Report.** Operations generated, operations skipped and why, routes found out of scope,
     contract-quality findings, the compile result, and the version decision table.

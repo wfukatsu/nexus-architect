@@ -25,16 +25,16 @@ that were actually run and their results.
 | Situation | Do this |
 |-----------|---------|
 | No design exists | Run a short design pass first — at minimum the ownership split, target clouds and target environments. Do not start writing without them |
-| The repository and the bundle disagree | **Follow the repository** and report the difference. The bundle is a snapshot of specific commits (@rules/okf-k8s-tf-bundle.md §4) |
+| The repository and the bundle disagree | **Follow the repository** and report the difference. The bundle is a snapshot of specific commits (@rules/knowledge/okf-k8s-tf-bundle.md §4) |
 | The write target is owned by something else | Stop. Never hand-edit a Terraform-managed resource, never touch an Argo CD-managed resource from CI [architecture/platform-architecture.md] |
-| A version must be written | Look it up; never recall it, and never copy it from an example in this repository (@rules/dependency-versions.md) |
+| A version must be written | Look it up; never recall it, and never copy it from an example in this repository (@rules/delivery/dependency-versions.md) |
 | The work hits hard ground (complex migration, state surgery, CRD upgrade) | Do not push through. Say so and suggest `/model opus` |
 
 ## Prerequisites
 
 | File | Required/Recommended | Source |
 |------|---------------------|--------|
-| `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/okf-k8s-tf-bundle.md) |
+| `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/knowledge/okf-k8s-tf-bundle.md) |
 | The agreed design document | **Required** | /infra:design, or the user |
 | The target repository | **Required** | Read its real structure before writing |
 
@@ -44,14 +44,14 @@ arrive already settled. **Do not re-ask them.**
 The freshness list names the bundle documents past `stale_after` or awaiting re-verification
 (from `tools/update-okf-bundle.sh status --bundle=k8s-tf` when invoked directly). A version, API
 version, flag or chart value taken from a listed document is resolved from its registry or
-official page rather than copied (@rules/dependency-versions.md), and the implementation notes
+official page rather than copied (@rules/delivery/dependency-versions.md), and the implementation notes
 say the document awaits re-verification and why.
 
 ## Step 0 — Confirm the target and the environment before writing anything
 
 Nothing is written until the target is settled. In interactive use the user confirms each item.
 Under `--auto` the items must arrive as explicit arguments: a missing one stops the skill, and the
-question is recorded as an open question with status `unasked` (rules/open-questions.md §5). Under
+question is recorded as an open question with status `unasked` (rules/reports/open-questions.md §5). Under
 `--auto` the skill never guesses a repository, path, environment or cloud.
 
 | Item | Source | Interactive | Under `--auto` |

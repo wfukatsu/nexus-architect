@@ -1,7 +1,7 @@
 # `migration-waves.json` — shape
 
 The schema is `skills/common/system-migration/stages/migration-waves.v1.schema.json`; this is a
-valid example, cut to one wave. Field rules are `rules/system-migration-stages.md` §16. The artifact has
+valid example, cut to one wave. Field rules are `rules/migration/system-migration-stages.md` §16. The artifact has
 its own `schema_version` and is not listed in the manifest.
 
 ```json

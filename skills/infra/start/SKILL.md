@@ -17,7 +17,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 **Usage:** `/infra:start [target] [--env=<env>] [--cloud=<cloud>]`
 
 Ground every infrastructure decision in the OKF `okf-k8s-tf` bundle
-(@rules/okf-k8s-tf-bundle.md) rather than in model memory, and hand the real work to the skill
+(@rules/knowledge/okf-k8s-tf-bundle.md) rather than in model memory, and hand the real work to the skill
 that is sized for it.
 
 ## Desired Outcome
@@ -66,7 +66,7 @@ request whose whole point is the triage itself. Answer those here.
 
 Run `${CLAUDE_PLUGIN_ROOT}/tools/update-okf-bundle.sh status --bundle=k8s-tf` and take the
 resolved path as `$OKF`. The resolution order, where its upstream comes from, and what to do when
-it cannot be found are all in @rules/okf-k8s-tf-bundle.md §1.
+it cannot be found are all in @rules/knowledge/okf-k8s-tf-bundle.md §1.
 
 **If the bundle cannot be resolved, do not answer from memory.** It is the primary source for
 this skill, not a convenience.
@@ -84,7 +84,7 @@ The same `status` output ends with the **freshness list**, in two parts:
 Carry both parts forward unchanged as the freshness list. A listed document is still citable,
 as dated evidence: every claim resting on it says it awaits re-verification and why, and when the
 claim matters, check the locally held page (`knowledge/okf-k8s-tf-upstream/pages/`) or the
-official source (@rules/okf-k8s-tf-bundle.md §1, §6). Revising the document is not this skill's
+official source (@rules/knowledge/okf-k8s-tf-bundle.md §1, §6). Revising the document is not this skill's
 job — tell the user `/architect:revise-knowledge` does it.
 
 ## Step 3 — Fix the environment
@@ -121,14 +121,14 @@ cloud, target path, `$OKF` and the freshness list.
 These bind the mode skills too.
 
 1. **Cite the bundle for anything it covers.** Never write from memory. Attach
-   `[foundation/terraform.md]`-style sources to each claim (@rules/okf-k8s-tf-bundle.md §7). A
+   `[foundation/terraform.md]`-style sources to each claim (@rules/knowledge/okf-k8s-tf-bundle.md §7). A
    claim resting on a document on the freshness list says the document awaits re-verification,
    and why.
 2. **Say "outside the bundle's scope" when it is.** Then WebFetch official documentation, or
    leave it as an open question. Do not assert.
 3. **Keep fact, guidance and open question separate.** The bundle itself distinguishes observed
    implementation / design guidance / open question; the output preserves the same three tiers
-   (@rules/okf-k8s-tf-bundle.md §4).
+   (@rules/knowledge/okf-k8s-tf-bundle.md §4).
 4. **Multi-cloud is the default.** Pass every conclusion through the portability boundary in
    @rules/infra/multi-cloud.md before writing it.
 5. **There are four environments.** Differences stay in overlay and values as **value
@@ -139,7 +139,7 @@ These bind the mode skills too.
    something a review missed [architecture/platform-architecture.md].
 7. **Pin versions.** Terraform, providers, charts, images and CI templates never reference a
    moving target (`main`, `latest`, a floating tag). Resolve the version rather than recalling it
-   (@rules/dependency-versions.md).
+   (@rules/delivery/dependency-versions.md).
 8. **No secrets in deliverables.** Never propose putting plaintext secrets in tfvars, values, a
    plan artifact, CI logs or Git.
 9. Write deliverables in the project's `options.output_language`; code identifiers stay English.
@@ -164,7 +164,7 @@ The user's choice wins. Otherwise resolve `$OUT` in this order:
 - Review rounds are numbered from the existing files; round 2 and later open with a
   reconciliation against the previous round (resolved / still open / new).
 - Anything written under `reports/` must carry YAML frontmatter and valid Mermaid — the
-  repository's hooks enforce both (@rules/output-conventions.md).
+  repository's hooks enforce both (@rules/reports/output-conventions.md).
 - **Never write deliverables into `${CLAUDE_PLUGIN_ROOT}`.** The plugin is replaced on update and
   the deliverable would be lost.
 

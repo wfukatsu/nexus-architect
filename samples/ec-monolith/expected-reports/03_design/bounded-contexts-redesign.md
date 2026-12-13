@@ -128,5 +128,5 @@ CTX-004 Catalog（Product）、CTX-005 Identity（User）、CTX-006 Notification
 | `OrderService.placeOrder()` が在庫・決済・メール・ポイントを同期呼び出し（D1） | Ordering は `OrderPlaced` を発行するだけ。以降は Saga | ADR-001, ADR-003, ADR-004 |
 | `order` ↔ `inventory` の相互 import（D4） | イベント経由の Customer/Supplier。Ordering は在庫数量を持たない | ADR-001 |
 | `InventoryService.reserve(productId, quantity)` が数量のみ加算 | StockItem + Reservation を同一トランザクションで書く | ADR-002 |
-| `Order` が `User` エンティティを直接参照 | `customerId` による識別子参照 | rules/aggregate-design.md §3 |
+| `Order` が `User` エンティティを直接参照 | `customerId` による識別子参照 | rules/design/aggregate-design.md §3 |
 | メール送信・ポイント付与が `placeOrder()` 内 | Notification / Identity が Conformist で追従 | ADR-004 |

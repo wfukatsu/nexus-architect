@@ -32,7 +32,7 @@ re-deriving any numbers by hand.
 
 ## Inputs
 
-Written automatically by the hook (@rules/token-pricing.md); never edited manually:
+Written automatically by the hook (@rules/delivery/token-pricing.md); never edited manually:
 
 | File | Content |
 |------|---------|
@@ -63,7 +63,7 @@ One script does the whole job: `${CLAUDE_PLUGIN_ROOT}/tools/token-cost-report.sh
 | `… --session=ID` | `--session=ID` | Print one session — cost, models, phases, and its transcript log (`ID` may be a prefix; `--log-tail=N` trims the log) |
 | `… --since=7d` | `--since=7d` | Limit timeline / sessions / events to a window (`24h`, `7d`, `30d`, `2026-07-01`, `all`) |
 | `… --breakdown=tokens` | `--breakdown=tokens` | What the per-model in/out/cache-read/cache-write columns hold. The live dashboard defaults to `cost` (money, in `$`); the static / `--md` report defaults to `tokens`, where the columns break down the token total that table already carries. Either default is overridden by passing the flag, and `b` toggles it live |
-| `… --md` | `--md` | Also write `reports/05_estimate/token-cost-actuals.md` (frontmatter per @rules/output-conventions.md) |
+| `… --md` | `--md` | Also write `reports/05_estimate/token-cost-actuals.md` (frontmatter per @rules/reports/output-conventions.md) |
 | `… --json` | `--json` | Emit the aggregate as JSON for further processing |
 | `… --lang=ja` | `--lang=ja` | Force display language (default: `options.output_language`, else `en`) |
 | `… --currency=jpy --fx=155` | same | Show money in JPY at the given rate |

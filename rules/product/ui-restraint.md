@@ -34,7 +34,7 @@ pipeline *chooses*, never what the product's brand already *is*.
 **design-system (build mode)** — the choices are made here, so most smells are prevented here.
 
 - **Color**: neutrals + one accent. The accent traces to `POS-`; with no brand evidence it is asked
-  (@rules/open-questions.md) and, unanswered, stays a restrained neutral-first palette with the
+  (@rules/reports/open-questions.md) and, unanswered, stays a restrained neutral-first palette with the
   accent `TBD` — not a fallback to #4 or #8. No gradient token without a recorded reason.
 - **Type**: a system font stack is a legitimate choice. A named typeface carries a reason. A
   monospace family is a token only for code and copyable identifiers.

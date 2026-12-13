@@ -53,7 +53,7 @@ def check(label, condition, detail=""):
         print("  [FAIL] %s%s" % (label, (" — %s" % detail) if detail else ""))
 
 
-# The defect of @rules/ux-evaluation.md §5 each planted UX category must be filed as. The
+# The defect of @rules/design/ux-evaluation.md §5 each planted UX category must be filed as. The
 # vocabulary fixes the axis and the criterion, so matching on it is matching on both.
 UX_DEFECT = {
     "unlabeled-input": "unlabeled-input",

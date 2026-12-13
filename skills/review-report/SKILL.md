@@ -79,7 +79,7 @@ Flag any sections that appear to be in the wrong language (heuristic: detect maj
 - All `<table>` elements must have a `<thead>` row
 - No TODO / placeholder text (e.g. "[TBD]", "PLACEHOLDER", "TODO") should appear in the final output.
   A `TBD` that carries its question ID (`TBD (OQ-012)`) and is explained in the Open Questions section
-  is **intentional**, not a placeholder (@rules/open-questions.md) — a bare `TBD` with no `OQ-` ID is
+  is **intentional**, not a placeholder (@rules/reports/open-questions.md) — a bare `TBD` with no `OQ-` ID is
   still a defect
 
 ---

@@ -72,7 +72,7 @@ uncalibrated effort signal: a current model follows the plain sentence and over-
 one (claude.dev/blog/unhobbling-agent-harnesses, read 2026-12-11; the same article's other
 anti-patterns — scripted reasoning, verification rituals, mandatory delegation — are the reason a
 skill gives a goal and a completion check rather than "think step by step" or "double-check").
-`tools/docs_consistency.test.py` checks the wording in every SKILL.md, every top-level rule and
+`tools/docs_consistency.test.py` checks the wording in every SKILL.md, every rule outside `rules/product/` and `rules/infra/` and
 every sub-agent prompt, including a prompt written inside an `Agent(` code fence. Other code
 fences and the output templates a skill fills in are not instructions and are exempt; severity
 labels such as `CRITICAL` and table cells such as `NOT SUPPORTED` are data.
@@ -174,7 +174,7 @@ an `if` rule matches one tool's calls) and is inert outside a pipeline project: 
 enabled per user and `reports/` is a common directory name (issue #60). In hook mode a failure
 exits 2 (feeds the error back for self-correction); the same scripts exit 1 when run from the CLI
 with file-path arguments. Besides the frontmatter it checks the plain-language `## ELI5` section
-of `rules/eli5-summary.md`: required when `options.eli5` of the project's progress file (default
+of `rules/reports/eli5-summary.md`: required when `options.eli5` of the project's progress file (default
 `technical`) and the skill list in `tools/lib/report_audience.py` say so, never on an ADR
 (`decided_at`) or a document declaring `eli5: false`. `record_token_usage.py` runs after Write/Edit/Agent in the background
 (`async`) and, waiting, at Stop/SubagentStop — `claude -p` kills a background hook at teardown, and

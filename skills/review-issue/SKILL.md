@@ -44,7 +44,7 @@ tracked repository). It never edits nexus-architect itself.
 - **Blocker vs non-blocker** — `[B]` blocks the PR/MR and triggers auto-fix. `[S]` (important) and
   `[Q]` (question) are recorded but do not block; surface them in the PR/MR description.
 - **The quality gate is a blocker source, not an advisory** — a FAIL verdict from
-  @rules/ai-code-quality-gate.md, and every `critical` finding from the API-security and conformance
+  @rules/delivery/ai-code-quality-gate.md, and every `critical` finding from the API-security and conformance
   stages, are `[B]` by definition. A gate FAIL cannot be argued down to `[S]` in the prose review.
 - **Convergence** — Stop the fix loop on zero blockers, on reaching `--max-fix-rounds` (default 3),
   or on no-progress (same blocker signature persists across two rounds, or the set oscillates).
@@ -129,12 +129,12 @@ and expensive to assume, so re-run it whenever the branch has moved since.
 Its result is **input to the review, not a parallel opinion**: every blocking `VER-` and `ASEC-`
 finding enters Step 3 as a `[B]`, and a gate verdict of FAIL means the Issue cannot reach Mergeable
 however clean the prose review looks. This is the check that catches what reading cannot — code that
-is plausible and does not do what the design said (@rules/ai-code-quality-gate.md).
+is plausible and does not do what the design said (@rules/delivery/ai-code-quality-gate.md).
 
 A CONDITIONAL verdict is carried into the review as `[S]` findings plus the recorded acceptance
 decision, so the human approving the PR/MR sees what was accepted rather than only what passed. The
 roll-up that produces the verdict, including `not-configured` and `skipped-by-user` stages, is
-@rules/ai-code-quality-gate.md § Verdict roll-up.
+@rules/delivery/ai-code-quality-gate.md § Verdict roll-up.
 
 ### Step 3 — Generate the review
 Write `reports/backlog/reviews/review-<issue>-round<R>.md` (required frontmatter, output language;
@@ -161,7 +161,7 @@ Group entries by category and keep the top recurring rules near the top. The fil
 `shared-hash` / `shared-update` (@skills/common/backlog-claims.md § Shared files) because another run
 may be reviewing at the same time. It is local-only, so it is written on a real run and only shown on
 `--dry-run`. A lesson that generalizes beyond this backlog — a contract, data-model or transaction
-rule any project would want — is proposed to the learned-rules store as well (@rules/learned-rules.md
+rule any project would want — is proposed to the learned-rules store as well (@rules/knowledge/learned-rules.md
 §2, `finding=` the Issue, `phase=review-issue`), so the design skills of the next project read it. When
 a blocker fix in Step 4 also establishes a cross-cutting decision, record that in
 `shared-context/decisions.md` as well (the same shared-file write).
@@ -174,7 +174,7 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    implementation work, the tier `/architect:implement-backlog` uses for it) with: the blocker
    description and location, the affected files, `coding-standards.md`, the relevant sibling
    contracts, and the project knowledge base (`review-knowledge.md`) so the fix does not re-introduce
-   a known anti-pattern. Instruct it to **reproduce before fixing** (@rules/tdd-workflow.md §2 —
+   a known anti-pattern. Instruct it to **reproduce before fixing** (@rules/delivery/tdd-workflow.md §2 —
    a defect is a test that was missing): first a `test: reproduce <blocker-id> (#<iid>)` commit
    whose body names the test and shows it failing, then the minimal correct `fix: … (#<iid>)`
    commit that turns it green, **on the working branch in the checkout of Step 1** (its path and
@@ -246,7 +246,7 @@ If the verdict has `[B]` blockers and `--no-fix` is not set (and the verdict is 
    `/architect:merge-issue` performs the merge after approval.
 7. **Claude Ship hand-off (GitHub, on by default).** Run `python3
    "${CLAUDE_PLUGIN_ROOT}/tools/lib/claude_ship.py" <project_dir> status [no_ship=true] format=json`
-   (`no_ship=true` when `--no-ship` was typed) and follow @rules/claude-ship.md § 4. With `local`
+   (`no_ship=true` when `--no-ship` was typed) and follow @rules/delivery/claude-ship.md § 4. With `local`
    true, read the PR (`… pr <number> format=json`); unless PR Steward is already watching it, print
    the hand-off — the checkout that has the branch (the Issue's worktree when its claim records
    one) and the line the user types there, `/steward <number>`, which watches checks, conflicts
@@ -262,7 +262,7 @@ PR/MRs — report what would happen, including the gate that would ask.
 ## Acceptance Criteria
 
 - Every behavioural blocker the fix loop resolved has a reproduction test committed before its fix,
-  named in the Step 4 comment; blockers fixed without one carry the reason (@rules/tdd-workflow.md).
+  named in the Step 4 comment; blockers fixed without one carry the reason (@rules/delivery/tdd-workflow.md).
 
 - The review covers the Issue **and** its Sub-Epic, Epic, and related Issues; cross-item conflicts
   are reported (and fixed when they are blockers).

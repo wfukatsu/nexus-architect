@@ -24,7 +24,7 @@ asserts, was tested) and no probe id. It is a list to read, not a failure: a cla
 hand on a release has no probe by design, and the list is where the next probe comes from.
 
 Which sample a citation belongs to: an id written `O:<id>` is the OIDC sample's; in
-`rules/scalardb-access-control.md` a bare id is the access-control sample's; in the other rules a
+`rules/scalardb/scalardb-access-control.md` a bare id is the access-control sample's; in the other rules a
 bare id belongs to the sample whose directory was named last above it in the file. Any bare word of
 that shape in these rules (a letter A to I and one or two digits) is read as a citation, so a word
 such as a product name is written in backticks.
@@ -43,11 +43,11 @@ SAMPLES = {
 }
 # rule file -> the sample a bare id belongs to before any sample directory is named in the file
 RULES = {
-    "rules/scalardb-access-control.md": "access",
-    "rules/scalardb-postgres-frontend-patterns.md": None,
-    "rules/scalardb-cross-service-transactions.md": None,
+    "rules/scalardb/scalardb-access-control.md": "access",
+    "rules/scalardb/scalardb-postgres-frontend-patterns.md": None,
+    "rules/scalardb/scalardb-cross-service-transactions.md": None,
 }
-FIXED_DEFAULT = {"rules/scalardb-access-control.md"}
+FIXED_DEFAULT = {"rules/scalardb/scalardb-access-control.md"}
 
 ID = r"[A-I]\d{1,2}"
 TOKEN = re.compile(r"(?<![\w.:`-])(O:)?(%s)(?:\s*(?:…|–|-)\s*(?:O:)?(%s))?(?![\w.-])" % (ID, ID))

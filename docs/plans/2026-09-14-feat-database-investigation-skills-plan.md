@@ -79,7 +79,7 @@ skills/common/database-investigation/
     adapters/     # 製品別Python実装
   tests/          # 共通契約テスト、3製品の入力・期待結果
 templates/database-investigation/  # 調査報告・ER図のテンプレート
-rules/database-investigation.md
+rules/migration/database-investigation.md
 ```
 
 共通基盤は製品名の分岐を持たず、registry の明示登録からアダプタを選択する。入力資料や接続プロファイルに指定された任意のPythonモジュールはロードしない。

@@ -1,7 +1,7 @@
 # `coexistence-verification.json` — shape
 
 The schema is `skills/common/system-migration/stages/coexistence-verification.v1.schema.json`;
-this is a valid example (four of a wave's scenarios). Field rules are `rules/system-migration-stages.md`
+this is a valid example (four of a wave's scenarios). Field rules are `rules/migration/system-migration-stages.md`
 §19. `runs` is filled by `migration_coexistence.py record`, not by hand.
 
 ```json

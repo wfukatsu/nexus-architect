@@ -33,7 +33,7 @@ caller act on *this* object" — and that second question is the single most com
 |---------|---------|
 | Ownership predicate | What makes an object the caller's — the field, the claim it is compared to, and where the comparison happens |
 | Enforcement point | Which layer evaluates it. A predicate the design leaves to "the service" is a predicate nobody implements |
-| Existence disclosure | Whether an unauthorized caller may learn the object exists. Where existence is confidential the contracted response is **404, not 403** (@rules/api-error-standard.md §4) |
+| Existence disclosure | Whether an unauthorized caller may learn the object exists. Where existence is confidential the contracted response is **404, not 403** (@rules/api/api-error-standard.md §4) |
 | Function-level rules | Which roles reach which operations (OWASP API5, BFLA) — administrative operations enumerated explicitly rather than assumed unreachable |
 
 Every rule here binds an `operationId` in `reports/03_design/api-specifications/operation-contracts.md`.
@@ -46,7 +46,7 @@ For a multi-tenant system, state the isolation model concretely enough to verify
 - Where `tenant_id` (or equivalent) originates — which token claim, never a request body or query parameter
 - How it reaches the data layer, and whether it is part of the **partition key** for ScalarDB tables
   (a statement about what a ScalarDB release or edition supports — authentication, authorization,
-  TLS, encryption — is checked against the pinned bundle per `rules/okf-knowledge-bundle.md` at
+  TLS, encryption — is checked against the pinned bundle per `rules/knowledge/okf-knowledge-bundle.md` at
   the plugin root, and marked unverified when the bundle could not be read)
 - Whether any scan, index lookup, or analytics query can cross a tenant boundary, and what prevents it
 - What happens to the isolation guarantee under 2PC, saga compensation, and batch/administrative paths
@@ -56,7 +56,7 @@ A tenant identifier the client can influence is a defect regardless of what chec
 ## OWASP API Security Top 10 Mapping
 
 The design records how each risk is addressed, so the code-time review has a design baseline to check
-against rather than a blank page. Detail in @rules/api-security-checks.md.
+against rather than a blank page. Detail in @rules/api/api-security-checks.md.
 
 | Risk | What the design must state |
 |------|----------------------------|
@@ -90,7 +90,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|

@@ -28,7 +28,7 @@ assessment, every wave with its runbook, rehearsals and coexistence state, recon
 lag, replay and shadow runs. Each figure names its evidence; whatever is stale is listed as stale.
 
 **The end of the legacy system**: `reports/10_migration/decommission-plan.json`
-(@rules/system-migration-stages.md §21) with the operational assurance of the target — SLO, disaster
+(@rules/migration/system-migration-stages.md §21) with the operational assurance of the target — SLO, disaster
 recovery, security, acceptance — and per legacy system its consumers and how they were looked
 for, retention, archive and restore test, access revocation, rollback decision, risks and steps;
 then the gate, and a named person's sign-off.
@@ -47,7 +47,7 @@ out by its owner, after the sign-off, outside this toolkit.
   What nobody measured is `unknown`, and unknown blocks.
 - **An archive nobody restored is not a backup.** Kept data needs a restore test that passed.
 - **Decisions belong to people.** Retention, the rollback decision (keep the system until a date,
-  or waive it), accepted risks and the sign-off are asked (@rules/open-questions.md), with the
+  or waive it), accepted risks and the sign-off are asked (@rules/reports/open-questions.md), with the
   person's role recorded. Under `--auto` they are recorded `unasked`, and the system stays `draft`.
 - **The gate decides, the sign-off follows.** `sign` is run only on the user's answer, only when
   nothing blocks. A sign-off covers the plan as it stood; if the plan, its assurance, its evidence

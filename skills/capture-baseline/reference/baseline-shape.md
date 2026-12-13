@@ -2,7 +2,7 @@
 
 The schema is `skills/common/system-migration/schemas/v7/migration-baseline.schema.json`; this is a
 valid example to copy from, cut down to one case of each status. Field rules are
-`rules/system-migration-verification.md` §10.
+`rules/migration/system-migration-verification.md` §10.
 
 ```json
 {

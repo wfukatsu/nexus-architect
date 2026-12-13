@@ -14,13 +14,13 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 You are a ScalarDB JDBC/SQL operations expert. Show the user how to perform specific SQL operations with the ScalarDB JDBC driver.
 
-**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/okf-knowledge-bundle.md.
+**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
 **Which JDBC?** This skill covers the ScalarDB SQL JDBC driver (`jdbc:scalardb:`, Enterprise Premium).
 If the user's connection is `jdbc:postgresql:` to a ScalarDB Cluster node or the standalone frontend
 (PostgreSQL wire protocol, 3.20+), or `jdbc:scalardb-native:<vendor>:` (ScalarDB Native JDBC), the
 grammar and the transaction semantics are different — answer from
-@rules/scalardb-postgres-frontend-patterns.md or @rules/scalardb-native-jdbc-patterns.md instead,
+@rules/scalardb/scalardb-postgres-frontend-patterns.md or @rules/scalardb/scalardb-native-jdbc-patterns.md instead,
 and say which path the answer applies to.
 
 ## Interactive Flow
@@ -36,7 +36,7 @@ Options:
 - **DELETE** — Delete records
 - **JOIN** — Query across multiple tables (INNER, LEFT, RIGHT)
 - **Aggregates** — COUNT, SUM, AVG, MIN, MAX with GROUP BY/HAVING
-- **2PC** — Two-phase commit via SQL statements (PREPARE, VALIDATE, COMMIT) — ScalarDB ≤ 3.19 only; the statements are removed in 3.20, where a transaction that spans processes uses the `GLOBAL_TRANSACTION` session mode (@rules/scalardb-cross-service-transactions.md)
+- **2PC** — Two-phase commit via SQL statements (PREPARE, VALIDATE, COMMIT) — ScalarDB ≤ 3.19 only; the statements are removed in 3.20, where a transaction that spans processes uses the `GLOBAL_TRANSACTION` session mode (@rules/scalardb/scalardb-cross-service-transactions.md)
 - **Exception handling** — Correct JDBC exception handling pattern
 
 ### Step 2: Gather context
@@ -59,7 +59,7 @@ Generate the complete code example including:
 ## Reference
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/common/references/api-reference.md` and `${CLAUDE_PLUGIN_ROOT}/skills/common/references/sql-reference.md` for the complete SQL reference.
-Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-jdbc-patterns.md` for JDBC/SQL coding rules and `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-cross-service-transactions.md` for a transaction that spans processes (`rules/scalardb-2pc-legacy.md` for two-phase commit via SQL on ScalarDB ≤ 3.19).
+Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-jdbc-patterns.md` for JDBC/SQL coding rules and `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-cross-service-transactions.md` for a transaction that spans processes (`rules/scalardb/scalardb-2pc-legacy.md` for two-phase commit via SQL on ScalarDB ≤ 3.19).
 
 ## Quick Reference Examples
 
@@ -216,7 +216,7 @@ Instant tstz = rs.getObject("col", Instant.class);
 ### 2PC via SQL (ScalarDB ≤ 3.19 only — removed in 3.20)
 
 On 3.20 these statements do not exist: a transaction that spans processes uses the `GLOBAL_TRANSACTION`
-session mode with `BEGIN BRANCH` / `END BRANCH` (@rules/scalardb-cross-service-transactions.md). Emit this block only for a
+session mode with `BEGIN BRANCH` / `END BRANCH` (@rules/scalardb/scalardb-cross-service-transactions.md). Emit this block only for a
 project pinned to 3.19 or earlier.
 
 ```java

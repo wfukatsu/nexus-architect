@@ -289,7 +289,7 @@ def convert_markdown(reports: Path, rel: Path, known: dict[str, str],
     description = " · ".join(desc_bits) or rel.as_posix()
     rewrite = LinkRewriter(reports, rel, known)
     # A page is served at a route of its own, so a diagram image named by a path relative to
-    # the report (rules/scalar-product-icons.md) is embedded rather than re-based.
+    # the report (rules/reports/scalar-product-icons.md) is embedded rather than re-based.
     body = scalar_icons.inline_markdown(
         body, str((reports / rel).parent),
         lambda src: print(f"sync_reports: {rel.as_posix()}: diagram image not found, "

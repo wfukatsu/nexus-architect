@@ -189,7 +189,7 @@ partition all 140.
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions before deep design; hands off to `/architect:define-requirements` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |
-| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract tests / acceptance tests / characterization tests / IaC / docs), verification and the eight-stage quality gate, infrastructure / security / ScalarDB access control / observability / DR design, cost estimation, SQL migration to ScalarDB (design / generation / verification), effort estimation and estimate-variance analysis (`rules/effort-estimation.md`) — see [Code Generation & Delivery](#code-generation--delivery) | 43 |
+| **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract tests / acceptance tests / characterization tests / IaC / docs), verification and the eight-stage quality gate, infrastructure / security / ScalarDB access control / observability / DR design, cost estimation, SQL migration to ScalarDB (design / generation / verification), effort estimation and estimate-variance analysis (`rules/delivery/effort-estimation.md`) — see [Code Generation & Delivery](#code-generation--delivery) | 43 |
 | **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items; writes merge-bound code into the project's real source tree and stops at every human gate; on GitHub the pull requests get Claude Ship (`setup-ship`, on by default, `options.claude_ship: false` turns it off) | 8 |
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion — see [Database Migration Guide](docs/database-migration.md) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice — see [ScalarDB Development Guide](docs/scalardb-development.md) | 11 |
@@ -241,7 +241,7 @@ investigate -> analyze -> evaluate -> redesign -> implement -> review -> report
 
 Before a transformation-plan step touches a module, `/architect:generate-characterization-tests`
 pins its current behaviour in golden-master tests recorded from the running system; the step is
-gated on that suite before and after (`rules/tdd-workflow.md` §5).
+gated on that suite before and after (`rules/delivery/tdd-workflow.md` §5).
 
 Before a system with few tests or none is migrated, `/architect:discover-behaviors` catalogs what it
 does — every way in, the behaviors behind each, what is known by a run and what only by reading —
@@ -256,7 +256,7 @@ observations, telling a mismatch from an approved change, a blocked run and a va
 not show. `/architect:assess-migration-readiness` measures coverage against a versioned denominator
 and runs the deterministic readiness gate over the evidence. `/architect:migrate-system` is the entry
 point: it runs the six in dependency order, resumes an interrupted run, reruns what an upstream change
-made stale, and stops at each human gate (`rules/system-migration.md`).
+made stale, and stops at each human gate (`rules/migration/system-migration.md`).
 `/architect:design-migration-bridge` designs how the two systems coexist: seams, bridges, and waves
 in which every piece of shared state has exactly one writer. `/architect:design-data-migration` designs how the data
 moves and how the two sides are reconciled at one logical point. `/architect:design-cutover` writes each wave's
@@ -325,7 +325,7 @@ chain and says when the project has no example map; without one, the scenarios c
 design manifests rather than from examples anyone agreed to, so map them first with
 `/architect:define-requirements` or `/product:example-map`. The scaffold is not test-first — tests
 and code come out of one pass, and the gate names the mutation score as its evidence instead
-(`rules/tdd-workflow.md` §5). Path B is the test-first one.
+(`rules/delivery/tdd-workflow.md` §5). Path B is the test-first one.
 
 **B. Delivery — merge-bound code in the project's real source tree.**
 
@@ -338,14 +338,14 @@ and code come out of one pass, and the gate names the mutation score as its evid
 
 `implement-backlog` resolves the source root (never `generated/`, verified not git-ignored), commits
 to a working branch, and runs `generate-docs` as Step 5b so code and docs land in the same PR/MR.
-The path is test-driven end to end (`rules/tdd-workflow.md`): a `walking-skeleton` Issue first,
+The path is test-driven end to end (`rules/delivery/tdd-workflow.md`): a `walking-skeleton` Issue first,
 every unit as a `test:` → `feat:` → `refactor:` commit series with its Gherkin scenarios as the
 outer loop, Fakes behind every port, blockers fixed from a reproduction test, and the gate
 reporting the sequence per unit from the branch log.
 `deliver-backlog` stops at the human gates; it never merges without approval (or `--yes-merge`).
 
 On GitHub the pull requests this path opens get **Claude Ship** — Code Review, PR Steward and
-Claude Approvals — on by default (`rules/claude-ship.md`). `/architect:setup-ship` writes the
+Claude Approvals — on by default (`rules/delivery/claude-ship.md`). `/architect:setup-ship` writes the
 `REVIEW.md` and steward house rules those services read, from the project's design;
 `review-issue` then tells you when typing `/steward <number>` will have Claude watch the PR,
 the approval gate shows Code Review's open findings, and `merge-issue` will not merge over an
@@ -386,7 +386,7 @@ product's icon, in the style that sits beside the cloud's own icons (AWS, Azure,
 OCI). The set is vendored at `templates/scalar-cloud-icons/` with its draw.io libraries and
 standard diagrams; `tools/lib/scalar_icons.py install` copies a style into the project, and the
 HTML report and the docs site embed the images
-([`rules/scalar-product-icons.md`](rules/scalar-product-icons.md)).
+([`rules/reports/scalar-product-icons.md`](rules/reports/scalar-product-icons.md)).
 
 **C. Frontend** — `/product:generate-frontend` (offered by `/product:start` after the UI mocks) emits
 a runnable React + Storybook scaffold under `generated/frontend/`.
@@ -445,7 +445,7 @@ what waits on whom. The dialogue phases (`define-requirements`, `design-aggregat
 `design-state-machine`, `/product:define-scope`, `/product:validate-assumptions`) take
 `--workshop`: the questions go to a sheet under `work/workshop/` that several people answer and
 sign, the phase waits as `awaiting_approval`, and the next run collects the answers into the store
-(a row answered meanwhile is kept, not overwritten) and the audit log (`rules/open-questions.md` §9).
+(a row answered meanwhile is kept, not overwritten) and the audit log (`rules/reports/open-questions.md` §9).
 
 What the reviews keep finding becomes rules the next design reads: `review-synthesizer` proposes
 a learned rule from each recurring finding, a person accepts or rejects it (`/architect:start`
@@ -454,7 +454,7 @@ asks — at the start of a run for everything still proposed, and after its own 
 `design-aggregate`, `design-microservices`, `design-api`, `design-scalardb` / `design-data-layer`
 and `design-implementation` read the accepted rules for their phase and cite them in the
 decisions they shape. The store is `work/learned-rules.json`, or one file shared across
-projects through `options.learned_rules_path` (`rules/learned-rules.md`; `--no-learnings` turns
+projects through `options.learned_rules_path` (`rules/knowledge/learned-rules.md`; `--no-learnings` turns
 the proposals off).
 
 Several people can deliver one Epic at once: `/architect:deliver-backlog` claims each Issue as it
@@ -548,7 +548,7 @@ Whether the resolved set is confirmed with you is your choice:
 
 Unset means interactive runs ask and `--auto` runs adopt. Some cases always ask: a failed lookup, a
 brand-new major as the only option, an EOL current pin, no compatible set, or a licensed/private
-registry. See [`rules/dependency-versions.md`](rules/dependency-versions.md).
+registry. See [`rules/delivery/dependency-versions.md`](rules/delivery/dependency-versions.md).
 
 ## ScalarDB / ScalarDL / ScalarDB Saga Knowledge Bundle
 
@@ -569,7 +569,7 @@ tools/update-okf-bundle.sh update    # pull the newest bundle from remote
 tools/update-okf-bundle.sh status    # resolved path, local/remote commits, bundled versions
 ```
 
-Skills follow the protocol in [`rules/okf-knowledge-bundle.md`](rules/okf-knowledge-bundle.md):
+Skills follow the protocol in [`rules/knowledge/okf-knowledge-bundle.md`](rules/knowledge/okf-knowledge-bundle.md):
 pin the project's product, version, and edition first; answer only from that release's docs; cite
 the canonical `resource` URL; never mix versions. When the submodule is absent, the script falls
 back to a shallow clone under `~/.cache/nexus-architect/`, then skills fall back to the online
@@ -602,7 +602,7 @@ prose is judgement, so it is a skill run on demand — `/architect:revise-knowle
 first, re-verifies each pending document against the fresh pages, and never rewrites the observed
 tier from public sources.
 
-Skills follow [`rules/okf-k8s-tf-bundle.md`](rules/okf-k8s-tf-bundle.md): fix the environment and
+Skills follow [`rules/knowledge/okf-k8s-tf-bundle.md`](rules/knowledge/okf-k8s-tf-bundle.md): fix the environment and
 cloud before reading anything; keep the bundle's three tiers apart in the output — observed
 implementation (fact), design guidance (recommendation with a source), open question (unresolved);
 cite the document behind each claim; and respect `stale_after`, whose horizon is shorter for
@@ -621,7 +621,7 @@ document decides, what it means for the reader, and what they are asked to decid
 body below it is unchanged. `options.eli5` in `work/pipeline-progress.json` selects `technical`
 (default), `all` or `off`; the frontmatter hook rejects a technical report that lacks the section,
 and the consolidated HTML report gathers every section into its executive summary
-(`rules/eli5-summary.md`).
+(`rules/reports/eli5-summary.md`).
 
 ## Output Language
 

@@ -1,7 +1,7 @@
 """Which reports open with an ELI5 section, and when.
 
 One list, read by three consumers so they cannot drift: `hooks/validate-frontmatter.sh` (rejects a
-technical report that lacks the section), `rules/eli5-summary.md` (names this module instead of
+technical report that lacks the section), `rules/reports/eli5-summary.md` (names this module instead of
 copying the list) and `tools/docs_consistency.test.py` (every name here is a registered skill).
 
 A report is "technical" when the `skill:` in its frontmatter is one of TECHNICAL_REPORT_SKILLS —
@@ -48,7 +48,7 @@ def eli5_required(frontmatter, options, path=None):
     """Whether this Markdown report has to open with a `## ELI5` section.
 
     Exempt whatever the mode: an Architecture Decision Record (its frontmatter carries
-    `decided_at` — the shape of rules/architecture-decision-records.md §2), anything under an
+    `decided_at` — the shape of rules/design/architecture-decision-records.md §2), anything under an
     `adr/` directory (the ADR index is a table view with the standard frontmatter), a document
     declaring `eli5: false` (a technical skill's non-prose output — an environment matrix), and a
     document with no `skill:` key.

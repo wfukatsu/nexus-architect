@@ -16,7 +16,7 @@ Unified entry point for all database-to-ScalarDB migrations. Asks the user which
 
 **Knowledge grounding**: the delegated workflows must verify ScalarDB capabilities (supported
 databases, data types, transaction guarantees, edition-gated features) against the version-pinned
-OKF knowledge bundle per @rules/okf-knowledge-bundle.md — pin the target ScalarDB version first
+OKF knowledge bundle per @rules/knowledge/okf-knowledge-bundle.md — pin the target ScalarDB version first
 and cite the concept's `resource` URL, not memory.
 
 **Application SQL**: this router migrates schemas, stored procedures and triggers. The SQL the application

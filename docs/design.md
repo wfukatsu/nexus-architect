@@ -124,7 +124,7 @@ they are understood as *by-design*, not accidental omissions:
 | **Transaction-consistency per business process** (Strong/ACID · Eventual/Saga · Local Tx) | define-requirements Step 3 | The spine of `data-transaction-requirements.md`. Product emits no *binding* per-process classification, but `map-domains` now seeds a coarse per-`CTX-` `Strong`/`Eventual`/`TBD` hint; architect confirms/overrides it and makes the binding ACID/Saga/Local-Tx call. |
 | **Physical DB inventory** (engines, versions, volumes) | define-requirements Step 3 | Product `data-model.md` is a logical ER only. |
 | **Actor / role / permission matrix** | `/architect:analyze` | Product personas are JTBD segments; system roles/permissions are derived downstream. |
-| **Numeric NFR targets not yet decided** | define-requirements (TBD → the Open Questions store) | Product records `TBD`s in `work/context.md` § Open Questions with their `OQ-` IDs. That file is **the** store for both plugins, so nothing is "carried across": architect **re-asks the ones it needs** in its Step 2 elicitation and updates each entry in place under its existing ID, then renders `reports/00_requirements/open-questions.md` as a view of it (@rules/open-questions.md §6–7). An answer recorded there is therefore visible to a later product rerun — which is the point of not keeping two files. |
+| **Numeric NFR targets not yet decided** | define-requirements (TBD → the Open Questions store) | Product records `TBD`s in `work/context.md` § Open Questions with their `OQ-` IDs. That file is **the** store for both plugins, so nothing is "carried across": architect **re-asks the ones it needs** in its Step 2 elicitation and updates each entry in place under its existing ID, then renders `reports/00_requirements/open-questions.md` as a view of it (@rules/reports/open-questions.md §6–7). An answer recorded there is therefore visible to a later product rerun — which is the point of not keeping two files. |
 
 ### 1.5 Cross-Plugin Traceability Write-Back
 
@@ -158,7 +158,7 @@ Rules:
    which finds no `NFR-` and mints `NFR-001`; when the product pipeline is later resumed,
    `define-nfr` mints `NFR-001` too, and the graph carries one ID with two meanings. Read the
    graph, take the highest existing number for the prefix, and continue from there — the same
-   rule the Open Questions store follows for `OQ-` (@rules/open-questions.md §6).
+   rule the Open Questions store follows for `OQ-` (@rules/reports/open-questions.md §6).
 5. **Upsert, never duplicate.** Before a skill writes a node, it looks the entity up in the graph:
    a node with the same `skill` and the same `title` is that entity on a rerun. The skill reuses
    that node's `id`, updates its `title`, `source_file` and `upstream` in place, and mints a new ID

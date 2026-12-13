@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract test for Claude Ship: tools/lib/claude_ship.py, rules/claude-ship.md and the skills
+"""Contract test for Claude Ship: tools/lib/claude_ship.py, rules/delivery/claude-ship.md and the skills
 that use them.
 
 Usage: python3 tools/lib/claude_ship.test.py     (exit 1 on failure)
@@ -296,12 +296,12 @@ def main():
         shutil.rmtree(root, ignore_errors=True)
 
     print("the rule and the skills")
-    rule = read("rules/claude-ship.md")
+    rule = read("rules/delivery/claude-ship.md")
     review, deliver, merge = (read(os.path.relpath(skill_paths.skill_file(n, "architect", ROOT), ROOT))
                              for n in ("review-issue", "deliver-backlog", "merge-issue"))
     setup = read("skills/setup-ship/SKILL.md")
     for name, text in (("review-issue", review), ("deliver-backlog", deliver), ("merge-issue", merge)):
-        check("%s reads the tool and cites the rule" % name, "claude_ship.py" in text and "@rules/claude-ship.md" in text)
+        check("%s reads the tool and cites the rule" % name, "claude_ship.py" in text and "@rules/delivery/claude-ship.md" in text)
         check("%s takes --no-ship" % name, "--no-ship" in text.split("---", 2)[1])
     check("review-issue hands off to /steward and never starts it",
           "/steward <number>" in review and "Never start `/ship` or `/steward` yourself" in review)

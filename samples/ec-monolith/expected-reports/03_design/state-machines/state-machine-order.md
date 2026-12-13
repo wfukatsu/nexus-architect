@@ -57,11 +57,11 @@ input_files:
 | 7 | Confirmed | `ship` | `CanBeShipped`（全明細の引当が Confirmed） | reject: `not-shippable` | Shipped | `OrderShipped` を発行 | Warehouse operator | local | ignore |
 | 8 | Shipped | `deliver` | — | — | Delivered | `OrderDelivered` を発行 | Carrier webhook | local | ignore |
 
-Idempotency 列は **同一リクエストの再配信**（同じ `paymentId`、同じ Webhook、同じ冪等キー）に対する判定であり、すべて `ignore`（元の結果を返し、効果は再実行しない）。遷移コミット後の **新規の** 同名イベントは次節のマトリクスが判定する（@rules/state-modeling.md §4）。
+Idempotency 列は **同一リクエストの再配信**（同じ `paymentId`、同じ Webhook、同じ冪等キー）に対する判定であり、すべて `ignore`（元の結果を返し、効果は再実行しない）。遷移コミット後の **新規の** 同名イベントは次節のマトリクスが判定する（@rules/design/state-modeling.md §4）。
 
 ## State x Event Matrix
 
-行 = 状態、列 = イベント。`→ State` は allow、それ以外は verdict と応答（問題型は @rules/api-error-standard.md の登録名）。
+行 = 状態、列 = イベント。`→ State` は allow、それ以外は verdict と応答（問題型は @rules/api/api-error-standard.md の登録名）。
 
 | State \ Event | place | payment_captured | payment_declined | cancel | ship | deliver | payment_timeout |
 |---------------|-------|------------------|------------------|--------|------|---------|-----------------|

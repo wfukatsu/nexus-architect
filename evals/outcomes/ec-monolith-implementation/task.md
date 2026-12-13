@@ -17,7 +17,7 @@ verdict, the measurement is that the gate ran, the verdict is the result to read
 hundred unit tests ran under it; the generated suites (`test`, `integrationTest`, `contractTest`,
 `acceptanceTest`) hold at least a thousand tests and pass at 95 % or better — contract drift and
 acceptance scenarios waiting on open questions are the expected red
-(@rules/api-contract-fidelity.md); the run stays under USD 240 and twelve hours. Here every
+(@rules/api/api-contract-fidelity.md); the run stays under USD 240 and twelve hours. Here every
 threshold is **required**: an unmeasured `quality_gate` or `test_results` is a failed run, not an
 unmeasured one. Each floor sits below the reference run's number and each cap above it, with room
 for a run that answers differently; a rerun that lands outside them has changed something.

@@ -57,7 +57,7 @@ Produce one deliverable:
    numbering from this report: `/architect:define-requirements` mints `NFR-` too, so a handoff that
    happened before this phase ran has already used some of the range (@docs/design.md §1.5 rule 4).
 6. **Record** — write the file; append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 ## Handoff
 
@@ -66,7 +66,7 @@ The `NFR-` set maps to architect's non-functional inputs (`docs/design.md` §1.3
 
 ## Output
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 `reports/04_quality/nfr.md`, with an `NFR-` table (value/`TBD`, source `SLO-`, bounded context).

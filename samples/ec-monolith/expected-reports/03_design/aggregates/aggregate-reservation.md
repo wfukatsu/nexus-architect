@@ -21,7 +21,7 @@ StockItem（AGG-002）と分けた理由と、それでも同一トランザク�
 | StockItem の内部エンティティ | 却下。1 商品の全引当が 1 集約に載り、人気商品で集約が肥大化して OCC 競合が集中する |
 | Ordering 側に置く | 却下。StockItem の INV-2（reserved = 引当合計）をコンテキスト跨ぎでしか検証できなくなる |
 | 引当行を持たず注文 ID の冪等テーブルだけ置く | 却下。解放時に数量をもう一度伝える必要があり、再配信で二重解放する |
-| **別集約、`also_writes` で同一トランザクション**（採用） | 集約は小さく保ちつつ、カウンタと行の整合は ACID で守る（@rules/aggregate-design.md §4 第 1 ケース） |
+| **別集約、`also_writes` で同一トランザクション**（採用） | 集約は小さく保ちつつ、カウンタと行の整合は ACID で守る（@rules/design/aggregate-design.md §4 第 1 ケース） |
 
 ## Boundary
 
@@ -112,7 +112,7 @@ classDiagram
 
 ## Lifecycle
 
-Pending → Confirmed → Committed、および Pending / Confirmed → Released という遷移を持ち、4 コマンド全てがルートの `status` に対するガードを持つ。よって状態機械に値する（@rules/state-modeling.md §1）。ただし本サンプルの `design-state-machine` は現時点で STM-001（Order）のみを書いており、Reservation の `STM-` は未割当（Open Items 参照）。
+Pending → Confirmed → Committed、および Pending / Confirmed → Released という遷移を持ち、4 コマンド全てがルートの `status` に対するガードを持つ。よって状態機械に値する（@rules/design/state-modeling.md §1）。ただし本サンプルの `design-state-machine` は現時点で STM-001（Order）のみを書いており、Reservation の `STM-` は未割当（Open Items 参照）。
 
 ## Open Items
 

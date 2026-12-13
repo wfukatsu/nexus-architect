@@ -2,7 +2,7 @@
 
 Read by `design-aggregate` Stage 6 and auto-mode step 5 before writing
 `reports/03_design/aggregates/aggregate-{aggregate}.md`. The body starts at `##` — the frontmatter
-`title` is the document's H1 (`rules/output-conventions.md` § Document Structure). Document content
+`title` is the document's H1 (`rules/reports/output-conventions.md` § Document Structure). Document content
 is in the configured output language; frontmatter keys and every identifier stay English.
 
 ```markdown
@@ -96,7 +96,7 @@ classDiagram
 
 ## Lifecycle
 
-[Whether the root has a lifecycle worth a machine and why (@rules/state-modeling.md §1). The
+[Whether the root has a lifecycle worth a machine and why (@rules/design/state-modeling.md §1). The
 `STM-` itself is written back here and into the manifest's `state_machine` by
 `design-state-machine`, which runs after this skill.]
 

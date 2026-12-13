@@ -5,7 +5,7 @@ ScalarDB Cluster のアクセス制御が実際にどう動くかを、動作中
 `samples/scalardb-oidc-access-control/`（検証 69 件: OIDC のトークンとクレーム、PostgreSQL 接続、
 アクセス制御を有効にしたサービス間トランザクションと分離構成）によるもので、このページはその要約です。
 `docs/scalardb-access-control-verification/` 配下のファイルは、サンプルが実行のたびに書き出す記録です。
-ここから導いた設計規則は `rules/scalardb-access-control.md`、OIDC でエンドユーザーごとに絞り込む実装方法は
+ここから導いた設計規則は `rules/scalardb/scalardb-access-control.md`、OIDC でエンドユーザーごとに絞り込む実装方法は
 `docs/scalardb-oidc-access-control_ja.md` にあります。
 
 English: [scalardb-access-control-verification.md](scalardb-access-control-verification.md).

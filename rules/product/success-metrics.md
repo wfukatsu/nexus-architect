@@ -38,7 +38,7 @@ For each metric record: **definition**, **measurement method/source**, **target 
 engagement by harming retention or support load). A target with no credible source is asked before
 it is deferred — offer plausible target bands as options so the real figure arrives through free
 text — and is marked `TBD` in Open Questions only if it stays unanswered, never invented
-(@rules/open-questions.md).
+(@rules/reports/open-questions.md).
 
 ## ID convention
 

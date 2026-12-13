@@ -14,7 +14,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 Constraint claims (version-specific limits, config keys, edition-gated features) are verified
 against the project's pinned ScalarDB release in the OKF knowledge bundle
-(@rules/okf-knowledge-bundle.md), not against memory. Cite the concept's `resource` URL as
+(@rules/knowledge/okf-knowledge-bundle.md), not against memory. Cite the concept's `resource` URL as
 evidence when a finding depends on documented behavior.
 
 ## Review Dimensions
@@ -43,7 +43,7 @@ evidence when a finding depends on documented behavior.
 - Compliance with the constraints of the release the project pinned
 - Whether edition-gated features are within the project's contracted edition (SQL/JDBC are
   Enterprise **Premium**; Analytics is an Enterprise **Option**; ABAC is an Enterprise Premium
-  Option and in Public Preview) — see @rules/scalardb-edition-profiles.md
+  Option and in Public Preview) — see @rules/scalardb/scalardb-edition-profiles.md
 - Whether the pinned version line is still under maintenance support
 
 ## Execution
@@ -126,12 +126,12 @@ Evaluate only the Cross-Service Transaction Mechanism dimension:
 - Where a saga step calls an external API, does the Participant Readiness table state the provider's
   idempotency mechanism, duplicate response, compensation deadline against the saga horizon, outcome
   query and evidence URL, and does every gap carry a disposition? (An unassessed external participant
-  is a blocker — @rules/scalardb-saga-patterns.md § External Participants)
+  is a blocker — @rules/scalardb/scalardb-saga-patterns.md § External Participants)
 - Where the PostgreSQL wire protocol or a standalone frontend is an access path, does any invariant
   rely on `UNIQUE` / `CHECK` / `REFERENCES` being enforced, or on `FOR UPDATE` locking? (It is not —
-  @rules/scalardb-postgres-frontend-patterns.md)
+  @rules/scalardb/scalardb-postgres-frontend-patterns.md)
 - Where ScalarDB Native JDBC is used, do every ScalarDB application and the driver pin the same
-  isolation level, and are the refused statement shapes absent? (@rules/scalardb-native-jdbc-patterns.md)
+  isolation level, and are the refused statement shapes absent? (@rules/scalardb/scalardb-native-jdbc-patterns.md)
 
 Score 1-5: 5=Exemplary (mechanism chosen and justified per transaction, simplest viable option
 used), 4=Good, 3=Acceptable, 2=Concerning, 1=Critical (wide hand-written 2PC scope, or no

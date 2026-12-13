@@ -30,8 +30,8 @@ decisions in version-pinned documentation rather than model memory.
 
 | `--bundle=` | Covers | Obtained by | Rule |
 |-------------|--------|-------------|------|
-| `scalardb` (default) | ScalarDB / ScalarDL / ScalarDB Saga | git submodule `knowledge/okf-scalardb-scalardl`, else a shallow clone cache. **Has a remote** | @rules/okf-knowledge-bundle.md |
-| `k8s-tf` | Kubernetes / Terraform / Helm / Kustomize / Argo CD / GitLab CI / Vault / Prometheus / Kyverno | **Vendored** at `knowledge/okf-k8s-tf`. Its origin repository was deleted; its **upstream is the public documentation it cites**, collected into `knowledge/okf-k8s-tf-upstream/` | @rules/okf-k8s-tf-bundle.md |
+| `scalardb` (default) | ScalarDB / ScalarDL / ScalarDB Saga | git submodule `knowledge/okf-scalardb-scalardl`, else a shallow clone cache. **Has a remote** | @rules/knowledge/okf-knowledge-bundle.md |
+| `k8s-tf` | Kubernetes / Terraform / Helm / Kustomize / Argo CD / GitLab CI / Vault / Prometheus / Kyverno | **Vendored** at `knowledge/okf-k8s-tf`. Its origin repository was deleted; its **upstream is the public documentation it cites**, collected into `knowledge/okf-k8s-tf-upstream/` | @rules/knowledge/okf-k8s-tf-bundle.md |
 
 That difference is the one thing to get right when reporting: `--latest` on `k8s-tf` does **not**
 rewrite the bundle. It collects the public upstream — the text of every cited official page, held

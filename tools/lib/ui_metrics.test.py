@@ -2,8 +2,8 @@
 """Contract test for tools/lib/ui_metrics.py — the numbers `/architect:evaluate-ux` may cite.
 
 The metrics are the half of a UX evaluation that must not be judgement: contrast ratios, the
-navigation graph (@rules/ui-analysis.md §6), input burden, token fragmentation, and the per-axis
-caps of @rules/ux-evaluation.md §2. Each check pins one of them against the shared fixture, whose
+navigation graph (@rules/design/ui-analysis.md §6), input burden, token fragmentation, and the per-axis
+caps of @rules/design/ux-evaluation.md §2. Each check pins one of them against the shared fixture, whose
 defects are planted so that every metric has something to find.
 
 Run: python3 tools/lib/ui_metrics.test.py
@@ -75,7 +75,7 @@ check("a rule enforced on both sides is not client-only, a client-only one is",
 check("a redundant input is listed", cart["redundant_inputs"] == ["email"])
 check("a missing lang is flagged", m["per_screen"]["UIS-001"]["lang_missing"] is True)
 
-print("navigation — @rules/ui-analysis.md §6")
+print("navigation — @rules/design/ui-analysis.md §6")
 nav = m["navigation"]
 check("entry screens", nav["entry"] == ["UIS-001"], nav["entry"])
 check("depth is the shortest path from an entry",
@@ -131,7 +131,7 @@ check("a component duplicate", con["components_with_duplicates"] == ["UIC-003"])
 check("accessibility summary", m["accessibility"]["violating_screens"] == ["UIS-001", "UIS-003"]
       and m["accessibility"]["screens_with_violations"] == 2)
 
-print("caps — @rules/ux-evaluation.md §2")
+print("caps — @rules/design/ux-evaluation.md §2")
 check("the fixture's caps", m["caps"] == ui_fixture.EXPECTED_CAPS, m["caps"])
 clean = json.loads(json.dumps(m))
 for sid in clean["per_screen"]:

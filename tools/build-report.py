@@ -589,7 +589,7 @@ def load_manifest_ranks(path=PRODUCT_MANIFEST):
 
 
 # The first header cell of the Open Questions store: `ID`, or the field name
-# rules/open-questions.md §6 gives it.
+# rules/reports/open-questions.md §6 gives it.
 OQ_ID_HEADERS = ("id", "oq-###")
 
 SEVERITIES = ("critical", "major", "minor", "info")
@@ -684,7 +684,7 @@ class ReportBuilder:
         body_protected = shift_headings(body_protected, delta=2)
         body_html = markdown.markdown(
             body_protected, extensions=MD_EXTENSIONS, output_format="html5")
-        # A Mermaid image node (rules/scalar-product-icons.md) names its icon by a path
+        # A Mermaid image node (rules/reports/scalar-product-icons.md) names its icon by a path
         # relative to the document. The HTML report is one self-contained file, so the image
         # is embedded there; the Markdown twin keeps a path, re-based onto its own directory.
         doc_dir = os.path.dirname(path)
@@ -715,7 +715,7 @@ class ReportBuilder:
         # lists them, the architect summary ignores them.
         hits = TBD_PATTERN.findall(re.sub(r"`[^`\n]*`", "", body_protected))
         tbd_asm = sum(1 for kind, _ in hits if kind)
-        # The plain-language section (rules/eli5-summary.md), kept for the executive summary's
+        # The plain-language section (rules/reports/eli5-summary.md), kept for the executive summary's
         # digest; a document without one contributes nothing there.
         eli5_md = report_audience.extract_eli5(body)
         eli5_html = (markdown.markdown(rewrite_links(eli5_md), extensions=MD_EXTENSIONS,
@@ -968,7 +968,7 @@ class ReportBuilder:
     def open_question_rows(self):
         """Latest row per OQ- id from the one store, work/context.md § Open Questions,
         header-driven so both the 4-column and the 8-column table shapes parse
-        (rules/open-questions.md §6). Any `| ID | …` line starts a new table — and so
+        (rules/reports/open-questions.md §6). Any `| ID | …` line starts a new table — and so
         does `| OQ-### | …`, the rule's own name for that field, which a store seeded
         from the field list carries. `None` when the store does not exist."""
         path = self.path("work", "context.md")

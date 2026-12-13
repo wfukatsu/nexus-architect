@@ -1,7 +1,7 @@
 # `replay-shadow.json` — shape
 
 The schema is `skills/common/system-migration/stages/replay-shadow.v1.schema.json`; this is a
-valid example. Field rules are `rules/system-migration-stages.md` §20. `shadow` is optional. `runs` is
+valid example. Field rules are `rules/migration/system-migration-stages.md` §20. `shadow` is optional. `runs` is
 filled by `migration_replay.py record`, not by hand.
 
 ```json

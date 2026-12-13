@@ -25,19 +25,19 @@ Service classification:
 - **Supporting**: Cross-cutting concerns (authentication, notifications, etc.)
 
 For each cross-service transaction in the target architecture, name the mechanism it uses rather
-than defaulting to "Saga/2PC" (@rules/scalardb-cross-service-transactions.md):
+than defaulting to "Saga/2PC" (@rules/scalardb/scalardb-cross-service-transactions.md):
 
 | Mechanism | Topology |
 |-----------|----------|
 | One-phase commit | Shared-cluster pattern — every service uses one ScalarDB Cluster instance. The toolkit's default unless a requirement calls for separate clusters; the ScalarDB guide ranks neither pattern |
 | Microservice Transaction API (ScalarDB 3.19+; SQL on 3.20+) | Separated clusters with a Transaction Coordinator node driving 2PC underneath; application code stays one-phase and is the same as the row above — only configuration differs |
 | Application-driven 2PC (ScalarDB ≤ 3.19 only; removed in 3.20) | Pre-3.19, Core-only, or Spring Data JDBC, as an ADR-recorded deviation with a migration path. Keep to 2-3 services (toolkit policy) |
-| ScalarDB Saga (3.20 GA) | Eventual consistency with compensations or TCC — see @rules/scalardb-saga-patterns.md |
+| ScalarDB Saga (3.20 GA) | Eventual consistency with compensations or TCC — see @rules/scalardb/scalardb-saga-patterns.md |
 
 On the legacy path the mechanism is not a free choice. A flow the existing system runs as one
 local transaction, answering in the same request, is designed with a one-phase mechanism (the
 first two rows) and the same synchronous answer. A saga for it, asynchronous acceptance, or any
-other change to what the caller observes is a design-forking question (@rules/open-questions.md
+other change to what the caller observes is a design-forking question (@rules/reports/open-questions.md
 §5): where it can be asked, ask it; where it cannot, record it `unasked` with `design-forking:`,
 design the row that keeps the existing behaviour, and name the alternative as not taken. The first
 unattended run on the `ec-monolith` sample chose a saga and `202` acceptance for a flow that was
@@ -46,7 +46,7 @@ one transaction, and failed its reviews on that choice (#365).
 The choice drives the deployment view (one Cluster instance vs several, plus the Coordinator table
 owner, plus a saga server if used), so make it here and carry it into `/architect:design-scalardb`.
 On a re-run where `design-scalardb` has already run and decided it, confirm or override that
-decision here with a recorded reason — the ADR is still this skill's (@rules/architecture-decision-records.md
+decision here with a recorded reason — the ADR is still this skill's (@rules/design/architecture-decision-records.md
 §1, "the skill that decides first writes the record"; when the record does not exist yet, write
 it and say in its Context where the decision was actually taken).
 
@@ -62,7 +62,7 @@ the map). Do one of two things with it:
 - record it: an ADR for the new relationship with its relationship type, and a row under a
   `## Differences from the Context Map` heading in `target-architecture.md` naming the edge, the
   ADR and what `redesign` has to add. The map itself is not edited from here
-  (@rules/architecture-decision-records.md §4). Name every such row in the reply, so the
+  (@rules/design/architecture-decision-records.md §4). Name every such row in the reply, so the
   orchestrator can pass it to the phases that read the map.
 
 With no difference, write the heading with "None." under it: a reviewer then knows it was checked.
@@ -92,7 +92,7 @@ target architecture — whichever runs second completes the catalog.
 | reports/03_design/domain-event-catalog.json | Optional | /architect:design-aggregate — the events whose consumer side this skill completes |
 | reports/03_domain/architecture.md | Optional | /product:design-architecture — when present, treat its `ARCH-` runtime/deployment views as the **candidate architecture to refine** (confirm or override each element with a recorded reason), not as something to re-derive from scratch (@docs/design.md §1.3) |
 | reports/03_domain/tech-stack-fitness.md | Optional | /product:design-architecture — Adopt/Conditional/Reject verdicts inform platform-technology placement |
-| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-microservices`, @rules/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
+| `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-microservices`, @rules/knowledge/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 
 ## Output
 
@@ -105,7 +105,7 @@ target architecture — whichever runs second completes the catalog.
 
 A system configuration diagram that shows a Scalar product — ScalarDB Cluster, ScalarDB Saga,
 ScalarDB Analytics, ScalarDL Ledger / Auditor, Scalar Envoy, Scalar Manager — draws it with the
-product's icon, in the style of the cloud the diagram depicts: @rules/scalar-product-icons.md.
+product's icon, in the style of the cloud the diagram depicts: @rules/reports/scalar-product-icons.md.
 
 ## Completion Criteria
 
@@ -123,12 +123,12 @@ product's icon, in the style of the cloud the diagram depicts: @rules/scalar-pro
 6. `work/pipeline-progress.json` stamped — `in_progress` with `plugin: "architect"` before the work,
    `completed` with `outputs` and `summary` after (@skills/common/progress-registry.md)
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Architecture Decision Records
 
 The decisions this skill makes that a later phase depends on — the service split and its granularity, the cross-service transaction mechanism named above, and synchronous versus event-driven integration per edge — are each recorded as
-`reports/03_design/adr/adr-NNN-<slug>.md` under @rules/architecture-decision-records.md: allocate
+`reports/03_design/adr/adr-NNN-<slug>.md` under @rules/design/architecture-decision-records.md: allocate
 `ADR-` as `max + 1` over `work/traceability.json` and the directory (`redesign` registers the
 prefix; this skill appends), cite what drove the decision in `upstream` — typically `CTX-` / `ARCH-` / `NFR-` nodes, or `reports/` paths on the legacy path, per the rule's §2 (never
 empty), name who decided in `deciders` and — once `accepted` — who approved in `approved_by`

@@ -18,7 +18,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 The `.feature` files `generate-test-specs` writes are the agreed examples — each `Rule:` a `RULE-`,
 each `Scenario:` an `EX-` from the example map. As documents they are read once; as tests they are
-the **outer loop** of @rules/tdd-workflow.md §3: red before the first unit of an item is written,
+the **outer loop** of @rules/delivery/tdd-workflow.md §3: red before the first unit of an item is written,
 green when the item is done, and the thing that says an acceptance criterion is met rather than
 believed met. This skill makes them executable.
 
@@ -65,7 +65,7 @@ Generate, per service:
   scenario, never from running the code.
 - **One step, one meaning.** A phrase bound twice with different behaviour, or a regex so loose it
   matches unrelated steps, is a defect; use Cucumber expressions with typed parameters and the
-  ubiquitous language's nouns (@rules/tdd-workflow.md §6).
+  ubiquitous language's nouns (@rules/delivery/tdd-workflow.md §6).
 - **Red is the intended first state — and the three red cases are kept apart.** (1) *Not yet
   implemented*: the scenario's item has not landed (`backlog-manifest.json` when it exists, else the
   service has no code for it) → `@wip`, excluded from pass/fail by tag, counted, untagged by the
@@ -79,7 +79,7 @@ Generate, per service:
 - **Drive through the outermost stable seam.** `api` when the service has one — an acceptance test
   that bypasses the controller does not prove the criterion is met for a caller.
 - **Never write a version from memory** — Cucumber-JVM, the JUnit Platform suite engine and any
-  driver library are looked up per @rules/dependency-versions.md; the project's existing test
+  driver library are looked up per @rules/delivery/dependency-versions.md; the project's existing test
   stack is binding.
 
 ## Prerequisites
@@ -130,7 +130,7 @@ skill; the hooks are inert there.
    `contractTest` exclude the acceptance package (`exclude '**/acceptance/**'`), and the skill
    runs each of those tasks once to prove it — a `@Suite` class another task sweeps up fails
    that task with `NoTestsDiscoveredException` and turns a configuration defect into a red
-   gate stage (@rules/ai-code-quality-gate.md § Every test class runs under exactly one task).
+   gate stage (@rules/delivery/ai-code-quality-gate.md § Every test class runs under exactly one task).
 7. **Report** — `acceptance-test-coverage.md` as above, then run
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/example_chain.py" <project_dir>`: an error is a broken
    tag the record cannot account for, a `CHAIN-141` warning an ID the record forgot to mention; delegate step-class generation per feature
@@ -164,7 +164,7 @@ feature files, since it is the agreed example.
 - Features that belong to another service are listed as out of scope with counts, not silently
   dropped and not bound through a Fake as if the service owned them
 - The `acceptanceTest` task exists, was run, and matched scenarios
-- Every pinned version was looked up and recorded per @rules/dependency-versions.md
+- Every pinned version was looked up and recorded per @rules/delivery/dependency-versions.md
 
 ## Related Skills
 

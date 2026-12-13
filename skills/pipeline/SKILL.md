@@ -38,7 +38,7 @@ part of the automated run.
    as `options.profile` and `options.depth`; with `--no-scalardb`, record
    `options.scalardb_enabled: false` here as well (§ ScalarDB Option)
 2. Initialize output directories with `/architect:init-output`
-3. **Product handoff detection** — glob the same set `define-requirements` ingests: `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`, `reports/03_domain/`, `reports/04_quality/` and `work/traceability.json`. Keep the two sets identical — a run that stopped early (`--profile=mvp` writes only `reports/00_core/`) is still a handoff. Match **files**, not directories: `/product:init-output` creates `reports/01_ux/domain-stories/` and `reports/02_spec/ui-mocks/` empty, so a directory test passes on any initialized product project. The graph counts only when it holds a **product node** — one whose `source_file` lies under those five directories, the ownership test of @docs/design.md §7.5: the nodes `analyze-ui`, `redesign` or `define-requirements` write on a legacy project are architect's and never make it a handoff. If product artifacts exist, read `gates.validate-assumptions.verdict` first: when it is not `go`, record an `unasked` Open Question asking whether to carry the product artifacts forward under that verdict, add a `warnings` entry naming it, state the verdict in the final message, and continue (@rules/open-questions.md §5). Then run `define-requirements` first with them as inputs (the product→architect handoff, @docs/design.md §1); it auto-detects and carries product IDs forward. Otherwise run the standard greenfield/legacy entry. The run is **greenfield** on a handoff, or when there is no codebase to investigate (no `target_path`, or one with no source code) — the test `/architect:start` § Workflow Selection Criteria applies — and **legacy** otherwise; record it as `options.workflow_type` (`greenfield` / `legacy`) before the first phase starts.
+3. **Product handoff detection** — glob the same set `define-requirements` ingests: `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`, `reports/03_domain/`, `reports/04_quality/` and `work/traceability.json`. Keep the two sets identical — a run that stopped early (`--profile=mvp` writes only `reports/00_core/`) is still a handoff. Match **files**, not directories: `/product:init-output` creates `reports/01_ux/domain-stories/` and `reports/02_spec/ui-mocks/` empty, so a directory test passes on any initialized product project. The graph counts only when it holds a **product node** — one whose `source_file` lies under those five directories, the ownership test of @docs/design.md §7.5: the nodes `analyze-ui`, `redesign` or `define-requirements` write on a legacy project are architect's and never make it a handoff. If product artifacts exist, read `gates.validate-assumptions.verdict` first: when it is not `go`, record an `unasked` Open Question asking whether to carry the product artifacts forward under that verdict, add a `warnings` entry naming it, state the verdict in the final message, and continue (@rules/reports/open-questions.md §5). Then run `define-requirements` first with them as inputs (the product→architect handoff, @docs/design.md §1); it auto-detects and carries product IDs forward. Otherwise run the standard greenfield/legacy entry. The run is **greenfield** on a handoff, or when there is no codebase to investigate (no `target_path`, or one with no source code) — the test `/architect:start` § Workflow Selection Criteria applies — and **legacy** otherwise; record it as `options.workflow_type` (`greenfield` / `legacy`) before the first phase starts.
 4. Execute each phase **as a sub-agent**, never inline, and verify its output before proceeding to
    the next — see Phase Execution below for the call and for why
 5. Start the phases of a `parallel_with` group in one message, one sub-agent each, **in the
@@ -167,7 +167,7 @@ Agent(
            Invoke the skill `architect:{phase}` with the Skill tool, with these arguments:
            {arguments}, and follow it to completion.
            This is a non-interactive run and you cannot ask the user. Where the skill would ask,
-           do what @rules/open-questions.md §5 says for an unasked question: record it in the
+           do what @rules/reports/open-questions.md §5 says for an unasked question: record it in the
            store with status `unasked`, its question text and the options you would have offered,
            write `TBD (OQ-###)` at the placeholder, and continue.
            Where the skill has you spawn sub-agents of your own, pass `run_in_background: false`
@@ -269,7 +269,7 @@ declared outputs are missing, is `failed`. A reply is partial when it says the p
 "could not complete", "partial", a declared output not written, or a part left undone. Three reduced
 methods are not partial, because this skill authorizes them: the delegation fallback above, the
 budget-cap cheaper method, and `independent_reviewers: false`; so is an unasked question recorded as
-`TBD` under `rules/open-questions.md` §5. Each is complete when every declared output is written, and
+`TBD` under `rules/reports/open-questions.md` §5. Each is complete when every declared output is written, and
 its reply says what it did not delegate or left open. A method reduced for any other reason is
 partial: a reply saying the phase did the work itself because the input was small, when no call was
 refused and its prompt did not ask for less, is a `failed` phase to run again with the reply's own
@@ -288,7 +288,7 @@ the questions are in `work/context.md` § Open Questions as `unasked` when it en
 
 - `--profile=full|enterprise|poc|analysis`: Which backbone phases run — the manifest's `profiles` table (§ Profile and Depth); default `full`
 - `--depth=minimal|standard|comprehensive`: How much optional and review work runs — the manifest's `depths` table; default the profile's
-- `--no-learnings`: Record `options.learnings: false`, so `review-synthesizer` proposes no learned rules (@rules/learned-rules.md §2). Otherwise its proposals stay `proposed` — this run has nobody to accept them — and the final message lists them for `/architect:start`
+- `--no-learnings`: Record `options.learnings: false`, so `review-synthesizer` proposes no learned rules (@rules/knowledge/learned-rules.md §2). Otherwise its proposals stay `proposed` — this run has nobody to accept them — and the final message lists them for `/architect:start`
 - `--skip-{phase}`: Skip the specified phase
 - `--resume-from=<phase-name>`: Resume from the specified phase (completed phases are skipped; an `awaiting_approval` phase is left for `/architect:start`)
 - `--rerun-from=<phase-name>`: Reset all phases from the specified phase onward to "pending" and re-execute. When each reset phase is stamped `in_progress`, its declared `outputs` (not `shared_outputs`) are moved to `work/superseded/<UTC stamp>/<phase>/` by `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/supersede_outputs.py" <project_dir> <phase> stamp=<UTC stamp>` — one stamp for the run, `YYYYMMDDTHHMMSSZ` — so the outputs present afterwards are this run's; the final message names that directory. Use the tool, not `mv`: a shell move can be refused under a permission allow list, and a phase run over its earlier outputs destroys the design the rerun was meant to replace (#364). A non-zero exit stops the rerun before that phase starts: record the phase `failed` with the tool's message
@@ -297,7 +297,7 @@ the questions are in `work/context.md` § Open Questions as `unasked` when it en
 - `--analyze-only`: Execute analysis phases only — the same as `--profile=analysis`
 - `--no-scalardb`: Skip all ScalarDB-related skills, and record `options.scalardb_enabled: false` (§ ScalarDB Option)
 - `--lang=en|ja`: Set the output language (default: en). Stored in pipeline-progress.json options.output_language
-- The plain-language ELI5 section (@rules/eli5-summary.md) follows pipeline-progress.json `options.eli5`, default `technical`; there is no flag — set the option before running
+- The plain-language ELI5 section (@rules/reports/eli5-summary.md) follows pipeline-progress.json `options.eli5`, default `technical`; there is no flag — set the option before running
 
 ## ScalarDB Option
 
@@ -352,7 +352,7 @@ work/context.md structure:
 - Evaluation scores and improvement priorities
 - Important decisions made during design
 - Open Questions (`OQ-` ID, status, owner) — carried across phases; the phase that needs an answer
-  re-asks it and updates the entry in place (@rules/open-questions.md)
+  re-asks it and updates the entry in place (@rules/reports/open-questions.md)
 ```
 
 ## Progress Registry
@@ -385,11 +385,11 @@ mistaken for being done, the final message carries:
 
    The code generators (`generate-scalardb-code`, `generate-api-code`, …) are the alternative to
    row 4 for a draft under `generated/`; say that their output is not test-first
-   (@rules/tdd-workflow.md §5).
+   (@rules/delivery/tdd-workflow.md §5).
 3. **The learned rules left `proposed`** — `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py"
    <project_dir> list status=proposed` — each with its id and sentence, and that the next
    `/architect:start` on this project decides them before it designs anything
-   (@rules/learned-rules.md §3). Nothing proposed, or `options.learnings` false: one line saying so.
+   (@rules/knowledge/learned-rules.md §3). Nothing proposed, or `options.learnings` false: one line saying so.
 
 ## Revising After a Failed Gate
 
@@ -415,7 +415,7 @@ review is then visible where the run is judged: the `poc` profile's depth expect
 
 Whatever the end state, the final message lists the open questions whose Impact opens with
 `design-forking:` before the others, each with the default the run took and the phase to rerun
-from once it is answered (@rules/open-questions.md §5).
+from once it is answered (@rules/reports/open-questions.md §5).
 
 Before deciding the end state, run
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/registry_check.py" <project_dir> end`. It reads the

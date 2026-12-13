@@ -8,7 +8,7 @@ It is a different job from [Database Migration](database-migration.md), which mo
 ScalarDB. The two meet where the data moves: the data migration skill here reuses the database
 skills for schema and SQL.
 
-The rules every skill follows are three files with one section numbering: `rules/system-migration.md` (§1–§9), `rules/system-migration-verification.md` (§10–§15) and `rules/system-migration-stages.md` (§16–§21). This guide is the map;
+The rules every skill follows are three files with one section numbering: `rules/migration/system-migration.md` (§1–§9), `rules/migration/system-migration-verification.md` (§10–§15) and `rules/migration/system-migration-stages.md` (§16–§21). This guide is the map;
 the rule file is the law.
 
 ## Overview
@@ -311,7 +311,7 @@ are needed for the sample or for validation.
 
 | Need | Read |
 |---|---|
-| The rule behind a check | The section the skill cites, in `rules/system-migration.md`, `rules/system-migration-verification.md` or `rules/system-migration-stages.md` |
+| The rule behind a check | The section the skill cites, in `rules/migration/system-migration.md`, `rules/migration/system-migration-verification.md` or `rules/migration/system-migration-stages.md` |
 | Each command's inputs and flags | [Skill Reference](skill-reference.md) |
 | The shape of an artifact | `reference/*-shape.md` beside each skill |
 | What each test suite guards | [Test Suites](test-suites.md), the `migration_*` rows |

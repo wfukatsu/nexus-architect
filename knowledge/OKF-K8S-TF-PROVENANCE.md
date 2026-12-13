@@ -8,7 +8,7 @@ rather than pulled in as a git submodule the way `knowledge/okf-scalardb-scalard
 
 The bundle's origin repository was **scheduled for deletion on 2026-08-19** (already renamed to
 `okf-k8s-tf-deletion_scheduled-85532852`). A submodule pointing at a repository that is about to
-disappear resolves to nothing on the next clone. Since `@rules/okf-k8s-tf-bundle.md` treats this
+disappear resolves to nothing on the next clone. Since `@rules/knowledge/okf-k8s-tf-bundle.md` treats this
 bundle as the *primary source* for `/infra:*` — not a convenience cache — losing it would leave
 those skills with no grounds to answer from.
 
@@ -54,7 +54,7 @@ statement the bundle makes as **fact** ("対象実装") is a fact about these co
 | `aidd-infrastructure` | `ed2689dc47ade5b5ae5c0529ad39eaba403de279` |
 | `aidd-ci-templates` | `44139cad79c8d8255ef81b0109e5b10f119b1612` |
 
-This is why `@rules/okf-k8s-tf-bundle.md` requires the three-way split between *fact*,
+This is why `@rules/knowledge/okf-k8s-tf-bundle.md` requires the three-way split between *fact*,
 *design guidance* and *open question* to survive into every output: outside those two
 repositories, the bundle's "fact" tier is evidence, not authority.
 

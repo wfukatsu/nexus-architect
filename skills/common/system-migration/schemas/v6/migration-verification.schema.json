@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "nexus-architect/system-migration/v6/migration-verification.schema.json",
   "title": "Migration verification",
-  "description": "Differential verification cases: one scenario run on the legacy and the target system through their adapters, the rules its comparison follows, and the last result (@rules/system-migration.md \u00a713).",
+  "description": "Differential verification cases: one scenario run on the legacy and the target system through their adapters, the rules its comparison follows, and the last result (@rules/migration/system-migration.md \u00a713).",
   "type": "object",
   "additionalProperties": false,
   "required": [

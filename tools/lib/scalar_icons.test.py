@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Contract test for tools/lib/scalar_icons.py — the vendored Scalar icon set, its install
-into a project, and the embedding of diagram images (rules/scalar-product-icons.md).
+into a project, and the embedding of diagram images (rules/reports/scalar-product-icons.md).
 
 Usage: python3 tools/lib/scalar_icons.test.py     (exit 1 on failure)
 """
@@ -46,7 +46,7 @@ drawio = [n for _, part in S.STYLES.values()
 check("a draw.io library and a standard diagram per style", not drawio, drawio)
 
 print("The rule names the same products and styles")
-rule = read("rules/scalar-product-icons.md")
+rule = read("rules/reports/scalar-product-icons.md")
 check("every icon ID is in the rule", all("`%s`" % p in rule for p, _ in S.PRODUCTS),
       [p for p, _ in S.PRODUCTS if "`%s`" % p not in rule])
 check("every style is in the rule", all("`%s`" % s in rule for s in S.STYLES))

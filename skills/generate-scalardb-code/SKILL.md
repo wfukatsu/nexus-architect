@@ -8,7 +8,7 @@ model: opus
 
 # ScalarDB Code Generation
 
-**Usage:** `/architect:generate-scalardb-code [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
+**Usage:** `/architect:generate-scalardb-code [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/delivery/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
@@ -38,12 +38,12 @@ DTOs, mappers, Bean Validation, and the RFC 9457 exception handler — is genera
 | `…/infrastructure/client/` (HTTP / gRPC adapters implementing those outbound ports) | `/architect:generate-api-code` — it owns the HTTP surface in both directions, binding each client to the *other* service's contract; until it runs the application service is wired to the Fakes behind a `@ConditionalOnMissingBean` |
 
 Run both for a complete service. Emitting a controller here would produce a second, unbound API
-surface — the exact drift @rules/api-contract-fidelity.md exists to prevent.
+surface — the exact drift @rules/api/api-contract-fidelity.md exists to prevent.
 
 ## Knowledge Grounding
 
 Before writing any ScalarDB API call, config key, or exception handler, resolve the OKF knowledge
-bundle and pin the target ScalarDB version/edition per @rules/okf-knowledge-bundle.md. The
+bundle and pin the target ScalarDB version/edition per @rules/knowledge/okf-knowledge-bundle.md. The
 `implement`-phase concepts of that release (`api-guide.md`, `configurations.md`,
 `scalardb-samples/`) are the authority for API signatures, property names, and retryability of
 each exception; the local pattern rules below supply code shape but the pinned bundle wins on any
@@ -58,7 +58,7 @@ are dated examples. The application-driven 2PC surface (`TwoPhaseCommitTransacti
 `TwoPhaseCommitTransaction`, `getTwoPhaseCommitTransactionManager()`, and the SQL `PREPARE` / `VALIDATE`
 statements) **was deprecated in 3.19 and is removed in 3.20**: the 3.20 release notes record the removal
 from Core, the Cluster client, ScalarDB SQL, Spring Data and GraphQL, so on 3.20 it is not a deviation that
-can be recorded — the code does not compile. Cite the release notes of the version the project pins (@rules/scalardb-cross-service-transactions.md), and generate
+can be recorded — the code does not compile. Cite the release notes of the version the project pins (@rules/scalardb/scalardb-cross-service-transactions.md), and generate
 cross-service code on the Microservice Transaction API
 (`skills/common/references/code-patterns/cluster-crud-microservice-tx.md`) unless the design records
 a deviation. The check against the resolved jar still decides which annotations the compiler will
@@ -69,10 +69,10 @@ run summary. Unexplained deprecation warnings in the build output are a defect, 
 
 ## Dependency Versions
 
-`build.gradle` and the `Dockerfile` pin versions, so follow @rules/dependency-versions.md before
+`build.gradle` and the `Dockerfile` pin versions, so follow @rules/delivery/dependency-versions.md before
 writing them: resolve the current ScalarDB (edition-appropriate), Spring Boot, Java, and base-image
 versions from their registries, pick the **stable** ones that are mutually compatible, and never copy
-the illustrative numbers out of @rules/spring-boot-integration.md or
+the illustrative numbers out of @rules/scalardb/spring-boot-integration.md or
 `@skills/common/references/code-patterns/` — those are dated examples. Present the version decision
 table for confirmation per `--confirm-versions` / `--no-confirm-versions` /
 `options.confirm_versions`, and record it in `work/version-decisions.json` plus the run summary —
@@ -91,14 +91,14 @@ skill; the hooks are inert there.
 
 ## Acceptance Criteria
 
-- Fully compliant with patterns in @rules/scalardb-coding-patterns.md
-- API usage, config keys, and exception retryability verified against the pinned release's docs in the OKF bundle (@rules/okf-knowledge-bundle.md)
-- Applies configuration patterns from @rules/spring-boot-integration.md
+- Fully compliant with patterns in @rules/scalardb/scalardb-coding-patterns.md
+- API usage, config keys, and exception retryability verified against the pinned release's docs in the OKF bundle (@rules/knowledge/okf-knowledge-bundle.md)
+- Applies configuration patterns from @rules/scalardb/spring-boot-integration.md
 - Under `layering_style: clean`: every input boundary has exactly one interactor, `usecase/` imports nothing from `api/` or `infrastructure/`, no `application/` package remains after a migration, and every artifact that named it (JaCoCo, ArchUnit, component scan) was repaired
 - Proper handling of transaction exceptions (retry, rollback)
 - Entities follow immutable design; value objects are immutable
 - Domain tests import nothing from `infrastructure/`, ScalarDB or Spring; every repository port has an
-  in-memory Fake; `Clock` and id generation are injected (@rules/tdd-workflow.md §4)
+  in-memory Fake; `Clock` and id generation are injected (@rules/delivery/tdd-workflow.md §4)
 - Every `TX-` entry has an `*IT` over the in-process engine covering its happy path, OCC conflict and
   blind write, plus cross-service transaction / saga scenarios where the design uses them; `./gradlew integrationTest` was
   run, matched tests, and passed
@@ -133,21 +133,21 @@ Emit the domain layer's tests alongside it, under `generated/{service}/src/test/
   service.
 - **Build** — add `jqwik` (JUnit 5 platform engine) to `build.gradle` `testImplementation`, with
   its version **looked up** and recorded in the version decision table like every other pin
-  (@rules/dependency-versions.md); register the engine with JUnit 5 so `./gradlew test` runs the
+  (@rules/delivery/dependency-versions.md); register the engine with JUnit 5 so `./gradlew test` runs the
   properties, and set `tries` per property from the spec (default 1000) so stage 2's evidence
   records a non-zero case count. Apply the `jacoco` plugin with a `jacocoTestCoverageVerification`
   rule per package (90 % line / 80 % branch on `domain/` and `application/` — `usecase/` under
   `clean` — 70 % line elsewhere,
   exemptions by package pattern) and the `pitest` plugin (`junit5` plugin engine, `targetClasses`
   = the domain packages, threshold 80), so the quality gate's stage 2 has named tasks to run
-  (@rules/ai-code-quality-gate.md §Test quality) — both plugin versions looked up, never recalled.
+  (@rules/delivery/ai-code-quality-gate.md §Test quality) — both plugin versions looked up, never recalled.
 
 - **Fakes** — one in-memory implementation per repository interface
   `repository-interfaces-spec.md` declares, under `**/fakes/` (`InMemoryOrderRepository`): a `Map`
   keyed by the aggregate id, honouring the port's contract — not-found semantics, and the
   version/OCC check where the port declares one. Application-service (interactor) tests use these; the ScalarDB
   adapters are tested against the real engine in the integration suite. `Clock` and the id
-  generator are constructor dependencies, never called statically (@rules/tdd-workflow.md §4), so
+  generator are constructor dependencies, never called statically (@rules/delivery/tdd-workflow.md §4), so
   the Fakes and a fixed clock are all a domain or application test needs.
 
 Without an aggregate manifest, emit no property tests and say so in the run summary — a domain
@@ -156,7 +156,7 @@ that proves the generator's assumptions, not the design's.
 
 ## Integration Tests (the transaction scenarios, against a real engine)
 
-Stage 4 of the quality gate (@rules/ai-code-quality-gate.md) is the one stage nothing else can
+Stage 4 of the quality gate (@rules/delivery/ai-code-quality-gate.md) is the one stage nothing else can
 stand in for, and it is only as real as the suite behind it — so this skill emits that suite. Under
 `generated/{service}/src/test/java/**/integration/`, one `*IT` class per `TX-` entry of
 `reports/03_design/scalardb-transaction.md`, following `integration-test-specs.md` where it exists:
@@ -165,10 +165,10 @@ stand in for, and it is only as real as the suite behind it — so this skill em
 |----------|----------------------|
 | **Happy path** per `TX-` | The operation commits, and every table the design says it writes is written in that one transaction |
 | **OCC conflict** | Two concurrent writers on one record: exactly one commits, the loser fails with the contracted outcome (not a silent success), and the service's own retry absorbs a conflict that clears |
-| **Blind write** | A `Put` (or `Insert`) on a record the transaction never read fails at `commit()` with a conflict — the defect no contract test and no static review caught on this pipeline's own reference implementation (@rules/scalardb-crud-patterns.md). `Update` is *not* the same case on 3.19: it performs an implicit read and commits; the test pins both behaviours so a later release changing either is noticed |
-| **Cross-service transaction failure** (when the design uses one) | On the Microservice Transaction API: a participant branch ending `FAILURE` plus the orchestrator's rollback leaves no half-applied state, and a stale write fails at `commit()` as a conflict; on the ≤ 3.19 2PC interface: one manager per participant, a participant whose `prepare()` conflicts rolls every participant back (@rules/scalardb-cross-service-transactions.md) |
-| **Saga compensation** (when the design uses it) | A later step's failure compensates the earlier ones in reverse, and a compensation redelivered twice is idempotent (@rules/scalardb-saga-patterns.md). This covers the participant side only: the saga definition file, the service files and the saga server's deployment are not generated — list them as not generated in the run summary |
-| **Indeterminate commit** | `UnknownTransactionStatusException` is neither rolled back nor retried; the recorded outcome matches the §3.1 contract (@rules/api-error-standard.md) |
+| **Blind write** | A `Put` (or `Insert`) on a record the transaction never read fails at `commit()` with a conflict — the defect no contract test and no static review caught on this pipeline's own reference implementation (@rules/scalardb/scalardb-crud-patterns.md). `Update` is *not* the same case on 3.19: it performs an implicit read and commits; the test pins both behaviours so a later release changing either is noticed |
+| **Cross-service transaction failure** (when the design uses one) | On the Microservice Transaction API: a participant branch ending `FAILURE` plus the orchestrator's rollback leaves no half-applied state, and a stale write fails at `commit()` as a conflict; on the ≤ 3.19 2PC interface: one manager per participant, a participant whose `prepare()` conflicts rolls every participant back (@rules/scalardb/scalardb-cross-service-transactions.md) |
+| **Saga compensation** (when the design uses it) | A later step's failure compensates the earlier ones in reverse, and a compensation redelivered twice is idempotent (@rules/scalardb/scalardb-saga-patterns.md). This covers the participant side only: the saga definition file, the service files and the saga server's deployment are not generated — list them as not generated in the run summary |
+| **Indeterminate commit** | `UnknownTransactionStatusException` is neither rolled back nor retried; the recorded outcome matches the §3.1 contract (@rules/api/api-error-standard.md) |
 
 **One service, its part of each `TX-`.** A `TX-` that spans several services (Tx-1 order + inventory, a saga) is tested here for the part this service owns, with the other participants as Fakes that assert the transaction binding they were called under (same transaction id, prepare-before-commit order); the cross-service half is `verify-implementation`'s stage-4 concern once the other services exist, and the run summary says so per `TX-`.
 
@@ -182,7 +182,7 @@ shape (`ScalarDbTestBackend`, `OccConflictIT`, `MicroserviceTransactionIT`, `Sag
 task filtering `*IT` with `failOnNoMatchingTests = true`, so a filter matching nothing is a red
 build rather than a green one. The SQLite backend proves transaction semantics, not the production
 backend's performance or its storage-specific limits — say so in the run summary, and keep the
-production backend's own suite (when the project has one) as the CI integration job. The Microservice Transaction API's semantics can be proven in-process on both of its backings the way `samples/scalardb-transaction-tests` `MicroserviceTransactionIT` does (one single-phase manager for the shared-cluster shape; one coordinator with two participants for the separated-cluster shape, wired by hand because Core's `TransactionFactory` does not hand the manager out); what no in-process suite proves is the ScalarDB **Cluster** transport — the Transaction Coordinator node and its gRPC path (@rules/scalardb-cross-service-transactions.md) — and the summary names that as unproven rather than covered.
+production backend's own suite (when the project has one) as the CI integration job. The Microservice Transaction API's semantics can be proven in-process on both of its backings the way `samples/scalardb-transaction-tests` `MicroserviceTransactionIT` does (one single-phase manager for the shared-cluster shape; one coordinator with two participants for the separated-cluster shape, wired by hand because Core's `TransactionFactory` does not hand the manager out); what no in-process suite proves is the ScalarDB **Cluster** transport — the Transaction Coordinator node and its gRPC path (@rules/scalardb/scalardb-cross-service-transactions.md) — and the summary names that as unproven rather than covered.
 
 ## Finishing the Run
 
@@ -196,13 +196,13 @@ before the stamp, or the phase is `failed`.
 
 ## Output
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 | File | Content |
 |------|---------|
 | `generated/{service}/src/main/java/` | Java source code |
 | `generated/{service}/src/test/java/**/domain/` | Example and property tests per invariant, plus the value-object arbitraries |
-| `generated/{service}/src/test/java/**/fakes/` | One in-memory Fake per repository port (@rules/tdd-workflow.md §4) |
+| `generated/{service}/src/test/java/**/fakes/` | One in-memory Fake per repository port (@rules/delivery/tdd-workflow.md §4) |
 | `generated/{service}/src/test/java/**/integration/` | `*IT` per `TX-` entry — happy path, OCC conflict, blind write, cross-service transaction / saga where designed, indeterminate commit — over an in-process SQLite-backed ScalarDB; `integrationTest` task in `build.gradle` |
 | `generated/{service}/build.gradle` | Build configuration (incl. jqwik when property tests are emitted) |
 | `generated/{service}/Dockerfile` | Container definition |

@@ -22,7 +22,7 @@ EventStorming's sticky notes, and the element in this repository each becomes:
 | **Domain event** (orange) | Something that happened, in the past tense, that the business cares about — `Order Placed`, `Payment Declined` | An event in the ubiquitous language; a state-machine event or transition target; a `Domain event` on the aggregate |
 | **Command** (blue) | The intent that caused the event — `Place Order` | An activity in the domain story; a `FEAT-` command; an aggregate command |
 | **Actor** (yellow) | Who issued the command — a persona, a role, a system | A story actor; the command's actor on the aggregate and the state machine |
-| **Policy** (lilac) | "Whenever *event*, then *command*" — the automation or the rule that reacts | A guard on the state machine; a saga step; a reaction between aggregates (`rules/aggregate-design.md` §4) |
+| **Policy** (lilac) | "Whenever *event*, then *command*" — the automation or the rule that reacts | A guard on the state machine; a saga step; a reaction between aggregates (`rules/design/aggregate-design.md` §4) |
 | **Read model** (green) | The information the actor needed to decide on the command | A screen in the UI mocks; a query on the API |
 | **External system** (pink) | A system outside the boundary that emits or consumes events | A context-map relationship (ACL, Published Language) or an integration event source |
 | **Aggregate** (large yellow) | The thing the command acts on and the event is about | An aggregate candidate for `design-aggregate` |
@@ -48,7 +48,7 @@ is the format a single story session can run in under an hour. Software Design i
 ## 3. Running the session in a dialogue
 
 There is no wall and no room; the facilitation is a dialogue, one chunk at a time, with the
-candidates the artifacts already contain offered first (@rules/open-questions.md §1).
+candidates the artifacts already contain offered first (@rules/reports/open-questions.md §1).
 
 **Big Picture** (`map-domains`):
 

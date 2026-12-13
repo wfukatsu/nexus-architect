@@ -59,7 +59,7 @@ that is written at the same moment as the order.
 | ScalarDB Cluster (server) and `scalardb-cluster-java-client-sdk` | 3.20.0 (assumed) | 3.20.0 | per bundle v1.3.0 (2026-10-31) | OKF `products/scalardb/index.md` | Newest supported line. The Microservice Transaction API is documented in the 3.20 guide pages | 3.19 (acceptable, older guide pages), 3.18 and below (no Microservice Transaction API) |
 
 The version is **not** mirrored to `work/version-decisions.json`. It needs a licensed edition, which
-@rules/dependency-versions.md §4 says must always be confirmed, and OQ-026 is unasked.
+@rules/delivery/dependency-versions.md §4 says must always be confirmed, and OQ-026 is unasked.
 generate-scalardb-code writes the entry once OQ-026 is answered.
 
 ## Key strategy (ADR-016)
@@ -377,7 +377,7 @@ Same shape as the inventory `processed_events`, with consumer `award-points`.
 
 Created by Schema Loader with `--coordinator`. It holds the Consensus Commit transaction states for
 every namespace above. A schema that creates transactional tables without it is incomplete
-(@rules/scalardb-schema-design.md, "Coordinator Tables").
+(@rules/scalardb/scalardb-schema-design.md, "Coordinator Tables").
 
 ## Schema Loader file (excerpt: the checkout namespaces)
 

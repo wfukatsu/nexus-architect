@@ -8,7 +8,7 @@ model: sonnet
 
 # /scalardb:scaffold — ScalarDB Application Scaffolding
 
-**Usage:** `/scalardb:scaffold [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
+**Usage:** `/scalardb:scaffold [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/delivery/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
@@ -17,7 +17,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 You are a ScalarDB project scaffolding generator. Generate a complete starter project based on the user's choices.
 
-**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/okf-knowledge-bundle.md.
+**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
 ## Interactive Flow
 
@@ -32,7 +32,7 @@ Ask: "Which interface combination?" (or determine from context)
 
 Combinations 2, 4 and 6 exist only for a project pinned to ScalarDB 3.19 or earlier: the 3.20
 release notes remove the two-phase commit API from Core, Cluster and SQL. For a new project use 1
-(multi-storage, `multi-storage-transactions.md`), 3 or 5 (`rules/scalardb-cross-service-transactions.md`).
+(multi-storage, `multi-storage-transactions.md`), 3 or 5 (`rules/scalardb/scalardb-cross-service-transactions.md`).
 
 ### Step 2: Database Backend
 Ask: "Which database?" (for Core mode)
@@ -49,7 +49,7 @@ If the user has no preference, use the standard sample model:
 ### Step 4: Resolve dependency versions
 
 Before generating anything, resolve the versions the project will pin — ScalarDB (edition-matched),
-Java, Gradle plugins, the database image tag — per `rules/dependency-versions.md`. Look each up
+Java, Gradle plugins, the database image tag — per `rules/delivery/dependency-versions.md`. Look each up
 (`https://repo1.maven.org/maven2/com/scalar-labs/<artifact>/maven-metadata.xml`,
 `gh release list -R scalar-labs/scalardb`, Docker Hub tag API, `endoflife.date` for the Java/database
 support window), take the newest **stable** release of a supported line (never `-alpha`/`-beta`/`-rc`/
@@ -80,7 +80,7 @@ Read the appropriate code pattern file from `${CLAUDE_PLUGIN_ROOT}/skills/common
 - `core-crud-2pc.md` (ScalarDB ≤ 3.19 only)
 - `cluster-crud-1pc.md` (multi-service on combination 3: `cluster-crud-microservice-tx.md`)
 - `cluster-crud-2pc.md` (ScalarDB ≤ 3.19 only)
-- `cluster-jdbc-1pc.md` (multi-service on combination 5 has no pattern file: follow `rules/scalardb-cross-service-transactions.md` § JDBC/SQL Two-Phase Commit for the `GLOBAL_TRANSACTION` mode — the 3.20 `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` yet, so take the statements from the 3.20 release notes)
+- `cluster-jdbc-1pc.md` (multi-service on combination 5 has no pattern file: follow `rules/scalardb/scalardb-cross-service-transactions.md` § JDBC/SQL Two-Phase Commit for the `GLOBAL_TRANSACTION` mode — the 3.20 `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` yet, so take the statements from the 3.20 release notes)
 - `cluster-jdbc-2pc.md` (ScalarDB ≤ 3.19 only)
 
 These contain complete working examples to use as templates.
@@ -112,7 +112,7 @@ project-name/
 ```
 
 The test tree is not optional: a scaffold with no tests is a project that cannot be developed
-test-first from its first commit (@rules/tdd-workflow.md §4). `build.gradle` registers `test` and
+test-first from its first commit (@rules/delivery/tdd-workflow.md §4). `build.gradle` registers `test` and
 an `integrationTest` task (filter `*IT`, `failOnNoMatchingTests = true`, `sqlite-jdbc` as
 `testRuntimeOnly`) — the shape of `samples/scalardb-transaction-tests/` in this repository. For the
 SQL / JDBC combinations the integration test drives the same operations through `ScalarDbSql`

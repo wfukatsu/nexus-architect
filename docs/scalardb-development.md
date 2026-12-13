@@ -77,8 +77,8 @@ The 2PC rows above mean the **application-driven** two-phase commit interface, w
 shared-cluster pattern, or with the Microservice Transaction API and a Transaction Coordinator node
 on separated clusters (ScalarDB 3.19+; SQL on 3.20+), multi-service transactions are written
 against the 1PC combinations (#3 / #5) with identical code. Where consistency can be eventual,
-ScalarDB Saga (3.20 GA) replaces the transaction entirely. See `rules/scalardb-cross-service-transactions.md` and
-`rules/scalardb-saga-patterns.md`.
+ScalarDB Saga (3.20 GA) replaces the transaction entirely. See `rules/scalardb/scalardb-cross-service-transactions.md` and
+`rules/scalardb/scalardb-saga-patterns.md`.
 
 Beyond the six combinations, three **SQL access paths** reach ScalarDB-managed data (3.20): the
 PostgreSQL wire protocol on Cluster nodes (and its Apache-2.0 standalone twin,
@@ -100,7 +100,7 @@ Generates all files needed to start development:
 - `src/main/java/sample/Sample.java` — Service class with CRUD operations
 - `docker-compose.yml` — Local database setup
 - `README.md` — Setup and run instructions
-- `src/test/java/sample/` — the test tree, not optional (`rules/tdd-workflow.md` §4): a unit test over
+- `src/test/java/sample/` — the test tree, not optional (`rules/delivery/tdd-workflow.md` §4): a unit test over
   an `InMemorySampleRepository` Fake with a fixed `Clock`, and `SampleIT` running every operation plus
   one OCC conflict and one blind write against an in-process SQLite-backed ScalarDB
   (`./gradlew test integrationTest`, no running database needed)

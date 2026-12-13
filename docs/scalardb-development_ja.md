@@ -77,7 +77,7 @@ ScalarDB スキーマの設計をステップバイステップで案内する�
 Microservice Transaction API と Transaction Coordinator ノードによる分離クラスタ（ScalarDB 3.19+、
 SQL は 3.20+）を使えば、サービス跨ぎのトランザクションも 1PC の組み合わせ（#3 / #5）で、同一のコードで
 記述できます。結果整合で足りる場合は、ScalarDB Saga（3.20 GA）がトランザクション自体を置き換えます。
-詳細は `rules/scalardb-cross-service-transactions.md` および `rules/scalardb-saga-patterns.md` を参照。
+詳細は `rules/scalardb/scalardb-cross-service-transactions.md` および `rules/scalardb/scalardb-saga-patterns.md` を参照。
 
 6 つの組み合わせの外に、ScalarDB 管理データへ SQL で到達する **3 つのアクセスパス**があります（3.20）。
 Cluster ノードの PostgreSQL ワイヤプロトコル（および Apache-2.0 のスタンドアロン版
@@ -99,7 +99,7 @@ Cluster ノードの PostgreSQL ワイヤプロトコル（および Apache-2.0 
 - `src/main/java/sample/Sample.java` — CRUD 操作を含むサービスクラス
 - `docker-compose.yml` — ローカルデータベースのセットアップ
 - `README.md` — セットアップと実行手順
-- `src/test/java/sample/` — テストツリー。省略不可（`rules/tdd-workflow.md` §4）: `InMemorySampleRepository` Fake と固定 `Clock` 上のユニットテスト、および全操作 + OCC 競合 1 件 + blind write 1 件をインプロセスの SQLite バックエンド ScalarDB に対して実行する `SampleIT`（`./gradlew test integrationTest`、DB の起動は不要）
+- `src/test/java/sample/` — テストツリー。省略不可（`rules/delivery/tdd-workflow.md` §4）: `InMemorySampleRepository` Fake と固定 `Clock` 上のユニットテスト、および全操作 + OCC 競合 1 件 + blind write 1 件をインプロセスの SQLite バックエンド ScalarDB に対して実行する `SampleIT`（`./gradlew test integrationTest`、DB の起動は不要）
 
 **使い方:**
 ```bash

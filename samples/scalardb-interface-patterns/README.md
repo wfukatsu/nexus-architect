@@ -149,8 +149,8 @@ SCALARDB_VERSION=3.21.0 op run --env-file license.env -- ./run.sh   # try a vers
    `diff 3.20.2-separated.md 3.21.0-separated.md` in that directory.
 3. A `FAILED` row means the behaviour changed, not that the sample broke. Read the failure, decide
    what the new behaviour is, then change the claim (the test and its `@DisplayName`) **and** the
-   rule that cites it, in the same commit: `rules/scalardb-postgres-frontend-patterns.md` and
-   `rules/scalardb-cross-service-transactions.md`.
+   rule that cites it, in the same commit: `rules/scalardb/scalardb-postgres-frontend-patterns.md` and
+   `rules/scalardb/scalardb-cross-service-transactions.md`.
 4. Once the claims are right for the new version, set `scalardbVersion`, commit the result files and
    add the version's row to `docs/scalardb-interface-verification.md` and its `_ja` counterpart.
 
@@ -193,7 +193,7 @@ TLS one.
 - `openssl` for the separated-tls pattern, and the `docker` command on `PATH` for group H.
 
 Library versions are in `gradle.properties`, resolved from Maven Central per
-`rules/dependency-versions.md`. The frontend's client page lists Hibernate 6 as tested; this sample
+`rules/delivery/dependency-versions.md`. The frontend's client page lists Hibernate 6 as tested; this sample
 runs Spring Boot 4.2.0, which brings Hibernate 7, and A1, A2, A5 and D5 pass on it.
 
 ## Not in scope
@@ -214,7 +214,7 @@ runs Spring Boot 4.2.0, which brings Hibernate 7, and A1, A2, A5 and D5 pass on 
   cluster and its database.
 - **ScalarDB's Spring Data JDBC integration** (`scalardb-sql-spring-data`). The probes cover Spring
   Data on the PostgreSQL driver; the ScalarDB integration has no route into a global transaction
-  (`rules/scalardb-cross-service-transactions.md`).
+  (`rules/scalardb/scalardb-cross-service-transactions.md`).
 - **Performance.** Nothing here measures the cost of the frontend against the CRUD API.
 
 It is outside `tools/run-tests.sh` because it needs Docker, a license and network.

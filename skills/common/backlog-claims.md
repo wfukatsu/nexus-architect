@@ -91,7 +91,7 @@ it found, and nothing is written.
   stage runs, after the working-set confirmation names it. When the history cannot be read or does
   not settle it, ask the user which it is; under `--auto` do neither — keep the local claim, leave
   the Issue out of this run's working set, name it in the summary, and record the question
-  `unasked` with both options (@rules/open-questions.md §5). The file never overrules the tracker.
+  `unasked` with both options (@rules/reports/open-questions.md §5). The file never overrules the tracker.
   The re-read in the protocol above is what makes the decision current.
 - **Skip what someone else holds.** A run never starts an Issue another person holds; it says who
   holds it and moves on. `--steal` (deliver-backlog) or `steal=true` (the tool) takes it: the

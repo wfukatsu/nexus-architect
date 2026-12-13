@@ -29,9 +29,9 @@ disable-model-invocation: true
 - Do not change `.github/`, `.claude/`, `REVIEW.md`, `CLAUDE.md` or `AGENTS.md`: comment instead.
 ```
 
-Sources: the commit order and the test rule are `rules/tdd-workflow.md`; the gate stages and
+Sources: the commit order and the test rule are `rules/delivery/tdd-workflow.md`; the gate stages and
 their commands are the CI workflow `/architect:generate-infra-code` emitted
-(`rules/ai-code-quality-gate.md`), or whatever `.github/workflows/` holds; the contract bullet
+(`rules/delivery/ai-code-quality-gate.md`), or whatever `.github/workflows/` holds; the contract bullet
 applies when `reports/03_design/api-specifications/` exists; a flaky check is named only from
 the project's quarantine record, never guessed.
 

@@ -1,7 +1,7 @@
 # ScalarDB Access-Control Probes
 
 What ScalarDB Cluster's users, roles and privileges and its attribute-based access control
-actually do, asserted against a running cluster. `rules/scalardb-access-control.md` cites these
+actually do, asserted against a running cluster. `rules/scalardb/scalardb-access-control.md` cites these
 probes by id, and `/architect:design-scalardb-access-control` designs from that rule.
 
 ```bash
@@ -33,7 +33,7 @@ case from its model of ScalarDB, and the probes run the same cases on the cluste
 
 Run with `SCALARDB_VERSION=<new>` and compare the new result file with the previous one. A probe
 that fails is a finding, not a broken test: the behaviour changed. Change the claim (the test's
-display name and assertion), the sentence of `rules/scalardb-access-control.md` that cites it, and,
+display name and assertion), the sentence of `rules/scalardb/scalardb-access-control.md` that cites it, and,
 when the checker's model is affected, `tools/lib/scalardb_access_control.py` with its suite —
 together. Commit the new result file.
 

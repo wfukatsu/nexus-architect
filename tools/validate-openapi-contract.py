@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check the OpenAPI files `/architect:design-api` writes against the mechanical part of its
-Contract Verifiability checklist (rules/api-contract-fidelity.md §3). Reads only.
+Contract Verifiability checklist (rules/api/api-contract-fidelity.md §3). Reads only.
 
 `design-api` used to verify these by writing a checker of its own into the project's `work/`,
 different on every run and not runnable under a strict permission allow list (#371). This is that

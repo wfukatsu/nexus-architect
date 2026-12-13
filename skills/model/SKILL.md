@@ -14,7 +14,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 You are a ScalarDB data modeling expert. Guide the user through designing their schema step by step.
 
-**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/okf-knowledge-bundle.md.
+**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
 ## Interactive Flow
 
@@ -75,7 +75,7 @@ Output:
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/common/references/schema-format.md` for the complete schema format reference.
 Read `${CLAUDE_PLUGIN_ROOT}/skills/common/references/api-reference.md` for supported data types.
-Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-schema-design.md` for partition/clustering key and secondary index design rules.
+Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-schema-design.md` for partition/clustering key and secondary index design rules.
 
 ## Data Type Selection Guide
 

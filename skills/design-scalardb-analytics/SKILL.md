@@ -25,7 +25,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 ## Decision Criteria
 
-- Ground the design in the version-pinned OKF knowledge bundle (@rules/okf-knowledge-bundle.md): read
+- Ground the design in the version-pinned OKF knowledge bundle (@rules/knowledge/okf-knowledge-bundle.md): read
   `scalardb-analytics/` of the pinned ScalarDB release only (`design.md`, `deployment.md`,
   `deploy-scalardb-analytics-server.md`, `configurations.md`, `reference-data-source.md`,
   `run-analytical-queries.md`, `authentication-and-authorization.md`). The facts below are the 3.20
@@ -34,7 +34,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
   catalog and keeps it in a metadata database; the query engine plugin connects an engine to the
   catalog. "ScalarDB Analytics currently supports Apache Spark as its query engine" — design no other
   engine, and resolve the Spark and Scala versions from the pinned `requirements.md`
-  (@rules/dependency-versions.md).
+  (@rules/delivery/dependency-versions.md).
 - **The catalog server is a single instance.** "Currently, the ScalarDB Analytics server does not have
   a clustering feature", so its availability is a restart, not a failover: state the recovery time and
   what a query in flight does, and back up the metadata database.
@@ -52,14 +52,14 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
   Server, Databricks, Snowflake and DynamoDB (`reference-data-source.md`); a column whose type is not
   supported is left out at registration with a warning. Check every source and column type against the
   pinned page.
-- **Name the edition.** Since 3.20 there are two (@rules/scalardb-edition-profiles.md): **Community**
+- **Name the edition.** Since 3.20 there are two (@rules/scalardb/scalardb-edition-profiles.md): **Community**
   (Apache-2.0; no licence key, no usage metering; `ScalarDbAnalyticsCatalog`) and **Enterprise Option**
   (commercial, contracted separately — Enterprise Premium does not include it; licence key and metering
   required; `ScalarDbAnalyticsCatalogEnterprise`). The bundle's 3.20 pages predate the split and show the
   Enterprise Option settings only, so take the edition's settings from the current official
   `scalardb-analytics/configurations` page. Ask which edition the project uses when it is not recorded;
   the documentation names no functional difference, and what support the commercial licence adds is a
-  question for Scalar (@rules/open-questions.md).
+  question for Scalar (@rules/reports/open-questions.md).
 - **ScalarDB Analytics Labs is a different product** (a DuckDB-based CLI, a Labs release in the bundle
   under `products/scalardb-analytics-labs/`). It is out of scope here and never a substitute for the
   Spark-based product in a design.
@@ -102,7 +102,7 @@ skill; the hooks are inert there.
 |------|---------|
 | `reports/03_design/scalardb-analytics-design.md` | Components and placement, the data catalog, the queries with the tables each scans, the limits (isolation, encryption, single instance), the edition |
 
-Output language and frontmatter: @rules/output-conventions.md.
+Output language and frontmatter: @rules/reports/output-conventions.md.
 
 ## Related Skills
 

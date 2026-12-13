@@ -2,7 +2,12 @@
 
 Every rule and reference in the repository, with the condition under which to read it.
 `AGENTS.md` § Rules & References carries the short version by area; this is the full table, and
-`tools/docs_consistency.test.py` fails a top-level `rules/*.md` it does not list.
+`tools/docs_consistency.test.py` fails a rule file it does not list, at any depth outside
+`rules/product/` and `rules/infra/`.
+
+Rules sit in one folder per area: `rules/scalardb/`, `rules/api/`, `rules/migration/`,
+`rules/delivery/`, `rules/design/`, `rules/reports/` and `rules/knowledge/`, beside the two
+plugin folders `rules/product/` and `rules/infra/`. No rule sits directly under `rules/`.
 
 Read on demand when the condition applies; deliberately not imported, to keep
 session context small — do not load ScalarDB rules for non-ScalarDB work.
@@ -23,56 +28,56 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | product ↔ architect integration | docs/design.md | Touching the handoff (§1) or `adapt-change` (§7) |
 | product skill rules | rules/product/*.md (21 files) | Editing a `/product:*` skill, or `create-domain-story --mode=event-storming`; each SKILL.md names the one it needs — never load the set |
 | infra skill rules | rules/infra/*.md (environments, multi-cloud) | Editing an `/infra:*` skill, or a question on the four environments or the portability boundary |
-| Open Questions protocol | rules/open-questions.md | Any point where a skill would write `TBD`; §9 for `--workshop` |
-| Learned rules | rules/learned-rules.md | A recurring review finding, or a design skill reading its accepted rules |
+| Open Questions protocol | rules/reports/open-questions.md | Any point where a skill would write `TBD`; §9 for `--workshop` |
+| Learned rules | rules/knowledge/learned-rules.md | A recurring review finding, or a design skill reading its accepted rules |
 | Decision roles | docs/decision-roles.md | Setting an Open Question's `Role`, an ADR's `deciders` / `approved_by`, or who approves a gate |
-| Output conventions | rules/output-conventions.md | Writing or changing what a skill emits under `reports/` |
-| ELI5 summary | rules/eli5-summary.md | Writing a report for engineers — the plain-language section it opens with, and `options.eli5` |
-| Effort estimation | rules/effort-estimation.md | Estimating effort; delivery actuals and estimate variance |
-| Token pricing & usage | rules/token-pricing.md | Estimating run cost, or reading `work/token-usage.json` |
-| Dependency version selection | rules/dependency-versions.md | Writing any file that pins a version |
-| OKF bundle: Kubernetes/Terraform | rules/okf-k8s-tf-bundle.md | Any infrastructure design, implementation or review |
-| OKF bundle: ScalarDB/ScalarDL/Saga | rules/okf-knowledge-bundle.md | Any ScalarDB / ScalarDL / ScalarDB Saga decision |
-| API contract fidelity | rules/api-contract-fidelity.md | Designing an API surface, generating API code or contract tests, verifying against the contract |
-| API error standard | rules/api-error-standard.md | Error responses, exception handlers, the ScalarDB exception → HTTP mapping |
-| API security checks | rules/api-security-checks.md | Reviewing an API design or API-layer code — OWASP API Top 10 (2023), tenant isolation |
-| API style selection | rules/api-style-selection.md | Choosing REST / GraphQL (Spring for GraphQL only) / hybrid / gRPC / AsyncAPI per surface; `api-style-decisions.json` is canonical; ScalarDB's native GraphQL interface is not a choice |
-| GraphQL contract fidelity | rules/graphql-contract-fidelity.md | Designing a GraphQL schema, generating resolvers or GraphQL contract tests |
-| GraphQL security checks | rules/graphql-security-checks.md | Reviewing GraphQL design or resolvers — read after api-security-checks |
-| AI code quality gate | rules/ai-code-quality-gate.md | Gating generated or AI-written code before human review |
-| Claude Ship | rules/claude-ship.md | PR steps of backlog delivery, `setup-ship`, `options.claude_ship`, Ship on other agents |
-| TDD workflow | rules/tdd-workflow.md | Writing merge-bound code or generating a domain layer |
-| SQL migration | rules/sql-migration.md | `design-` / `implement-` / `verify-sql-migration` — one route per statement, evidence, verification states |
-| Database investigation | rules/database-investigation.md | Design-document and live catalog investigation |
-| System migration artifacts | rules/system-migration.md | Reading or writing anything under `reports/10_migration/`, or running a migration skill: the artifacts, their IDs and statuses, evidence, deviations, schema versions, the shared files and discovery (§1–§9). Read first; the two rows below continue it |
-| System migration: verification | rules/system-migration-verification.md | Capturing the baseline, writing contracts and mappings, generating adapters, differential verification, the readiness gate or the orchestrated run (§10–§15) |
-| System migration: stages | rules/system-migration-stages.md | Waves and the coexistence bridge, data migration and reconciliation, cutover and rehearsal, coexistence verification, record/replay, status and decommission (§16–§21) |
-| ScalarDB exception handling | rules/scalardb-exception-handling.md | Exception handling, retry logic |
-| ScalarDB CRUD patterns | rules/scalardb-crud-patterns.md | CRUD API operations |
-| ScalarDB JDBC patterns | rules/scalardb-jdbc-patterns.md | JDBC/SQL operations |
-| ScalarDB cross-service transactions | rules/scalardb-cross-service-transactions.md | Choosing shared cluster / Microservice Transaction API / Saga for a transaction that spans services; the Microservice Transaction API pattern |
-| ScalarDB two-phase commit interface (≤ 3.19) | rules/scalardb-2pc-legacy.md | Reading or maintaining code on the application-driven 2PC interface, removed in 3.20 |
-| ScalarDB Saga patterns | rules/scalardb-saga-patterns.md | Cross-service eventually consistent transactions |
-| ScalarDB Native JDBC | rules/scalardb-native-jdbc-patterns.md | A SQL app keeping native SQL on tables ScalarDB manages |
-| ScalarDB PostgreSQL wire protocol | rules/scalardb-postgres-frontend-patterns.md | psql / PostgreSQL drivers / BI over ScalarDB data |
-| ScalarDB config validation | rules/scalardb-config-validation.md | Configuration correctness |
-| ScalarDB schema design | rules/scalardb-schema-design.md | Schema and key design |
-| ScalarDB Java best practices | rules/scalardb-java-best-practices.md | Java coding standards for ScalarDB code: manager lifecycle, threading, JDBC connections |
-| ScalarDB coding patterns | rules/scalardb-coding-patterns.md | Index of the ScalarDB rule files with the transaction-lifecycle quick reference |
-| ScalarDB edition profiles | rules/scalardb-edition-profiles.md | Edition selection |
-| ScalarDB access control | rules/scalardb-access-control.md | ScalarDB accounts, roles, grants or row-level access (RBAC / ABAC) |
-| Evaluation frameworks | rules/evaluation-frameworks.md | MMI/DDD scoring |
-| Aggregate design | rules/aggregate-design.md | Modeling, reviewing or generating the tactical model inside a bounded context |
-| Architecture Decision Records | rules/architecture-decision-records.md | Making or reviewing a design decision a later phase depends on; the additive `ADR-` allocation |
-| Existing UI analysis | rules/ui-analysis.md | `analyze-ui`, and consuming its inventory |
-| UX evaluation | rules/ux-evaluation.md | `evaluate-ux`, and merging its score |
-| State transition modeling | rules/state-modeling.md | An object with a lifecycle — states, events, the state × event matrix |
-| Mermaid best practices | rules/mermaid-best-practices.md | Creating diagrams |
-| Scalar product icons | rules/scalar-product-icons.md | A system diagram with a Scalar product |
-| Spring Boot integration | rules/spring-boot-integration.md | Wiring ScalarDB into a Spring Boot service |
+| Output conventions | rules/reports/output-conventions.md | Writing or changing what a skill emits under `reports/` |
+| ELI5 summary | rules/reports/eli5-summary.md | Writing a report for engineers — the plain-language section it opens with, and `options.eli5` |
+| Effort estimation | rules/delivery/effort-estimation.md | Estimating effort; delivery actuals and estimate variance |
+| Token pricing & usage | rules/delivery/token-pricing.md | Estimating run cost, or reading `work/token-usage.json` |
+| Dependency version selection | rules/delivery/dependency-versions.md | Writing any file that pins a version |
+| OKF bundle: Kubernetes/Terraform | rules/knowledge/okf-k8s-tf-bundle.md | Any infrastructure design, implementation or review |
+| OKF bundle: ScalarDB/ScalarDL/Saga | rules/knowledge/okf-knowledge-bundle.md | Any ScalarDB / ScalarDL / ScalarDB Saga decision |
+| API contract fidelity | rules/api/api-contract-fidelity.md | Designing an API surface, generating API code or contract tests, verifying against the contract |
+| API error standard | rules/api/api-error-standard.md | Error responses, exception handlers, the ScalarDB exception → HTTP mapping |
+| API security checks | rules/api/api-security-checks.md | Reviewing an API design or API-layer code — OWASP API Top 10 (2023), tenant isolation |
+| API style selection | rules/api/api-style-selection.md | Choosing REST / GraphQL (Spring for GraphQL only) / hybrid / gRPC / AsyncAPI per surface; `api-style-decisions.json` is canonical; ScalarDB's native GraphQL interface is not a choice |
+| GraphQL contract fidelity | rules/api/graphql-contract-fidelity.md | Designing a GraphQL schema, generating resolvers or GraphQL contract tests |
+| GraphQL security checks | rules/api/graphql-security-checks.md | Reviewing GraphQL design or resolvers — read after api-security-checks |
+| AI code quality gate | rules/delivery/ai-code-quality-gate.md | Gating generated or AI-written code before human review |
+| Claude Ship | rules/delivery/claude-ship.md | PR steps of backlog delivery, `setup-ship`, `options.claude_ship`, Ship on other agents |
+| TDD workflow | rules/delivery/tdd-workflow.md | Writing merge-bound code or generating a domain layer |
+| SQL migration | rules/migration/sql-migration.md | `design-` / `implement-` / `verify-sql-migration` — one route per statement, evidence, verification states |
+| Database investigation | rules/migration/database-investigation.md | Design-document and live catalog investigation |
+| System migration artifacts | rules/migration/system-migration.md | Reading or writing anything under `reports/10_migration/`, or running a migration skill: the artifacts, their IDs and statuses, evidence, deviations, schema versions, the shared files and discovery (§1–§9). Read first; the two rows below continue it |
+| System migration: verification | rules/migration/system-migration-verification.md | Capturing the baseline, writing contracts and mappings, generating adapters, differential verification, the readiness gate or the orchestrated run (§10–§15) |
+| System migration: stages | rules/migration/system-migration-stages.md | Waves and the coexistence bridge, data migration and reconciliation, cutover and rehearsal, coexistence verification, record/replay, status and decommission (§16–§21) |
+| ScalarDB exception handling | rules/scalardb/scalardb-exception-handling.md | Exception handling, retry logic |
+| ScalarDB CRUD patterns | rules/scalardb/scalardb-crud-patterns.md | CRUD API operations |
+| ScalarDB JDBC patterns | rules/scalardb/scalardb-jdbc-patterns.md | JDBC/SQL operations |
+| ScalarDB cross-service transactions | rules/scalardb/scalardb-cross-service-transactions.md | Choosing shared cluster / Microservice Transaction API / Saga for a transaction that spans services; the Microservice Transaction API pattern |
+| ScalarDB two-phase commit interface (≤ 3.19) | rules/scalardb/scalardb-2pc-legacy.md | Reading or maintaining code on the application-driven 2PC interface, removed in 3.20 |
+| ScalarDB Saga patterns | rules/scalardb/scalardb-saga-patterns.md | Cross-service eventually consistent transactions |
+| ScalarDB Native JDBC | rules/scalardb/scalardb-native-jdbc-patterns.md | A SQL app keeping native SQL on tables ScalarDB manages |
+| ScalarDB PostgreSQL wire protocol | rules/scalardb/scalardb-postgres-frontend-patterns.md | psql / PostgreSQL drivers / BI over ScalarDB data |
+| ScalarDB config validation | rules/scalardb/scalardb-config-validation.md | Configuration correctness |
+| ScalarDB schema design | rules/scalardb/scalardb-schema-design.md | Schema and key design |
+| ScalarDB Java best practices | rules/scalardb/scalardb-java-best-practices.md | Java coding standards for ScalarDB code: manager lifecycle, threading, JDBC connections |
+| ScalarDB coding patterns | rules/scalardb/scalardb-coding-patterns.md | Index of the ScalarDB rule files with the transaction-lifecycle quick reference |
+| ScalarDB edition profiles | rules/scalardb/scalardb-edition-profiles.md | Edition selection |
+| ScalarDB access control | rules/scalardb/scalardb-access-control.md | ScalarDB accounts, roles, grants or row-level access (RBAC / ABAC) |
+| Evaluation frameworks | rules/design/evaluation-frameworks.md | MMI/DDD scoring |
+| Aggregate design | rules/design/aggregate-design.md | Modeling, reviewing or generating the tactical model inside a bounded context |
+| Architecture Decision Records | rules/design/architecture-decision-records.md | Making or reviewing a design decision a later phase depends on; the additive `ADR-` allocation |
+| Existing UI analysis | rules/design/ui-analysis.md | `analyze-ui`, and consuming its inventory |
+| UX evaluation | rules/design/ux-evaluation.md | `evaluate-ux`, and merging its score |
+| State transition modeling | rules/design/state-modeling.md | An object with a lifecycle — states, events, the state × event matrix |
+| Mermaid best practices | rules/reports/mermaid-best-practices.md | Creating diagrams |
+| Scalar product icons | rules/reports/scalar-product-icons.md | A system diagram with a Scalar product |
+| Spring Boot integration | rules/scalardb/spring-boot-integration.md | Wiring ScalarDB into a Spring Boot service |
 | Output structure contract | templates/output-structure.md | File dependencies |
 | Dependency manifests | skills/common/skill-dependencies.yaml, skills/product/common/skill-dependencies.yaml | Phase order, declared outputs, `model`, `id_prefix`, `conditions` — the source, not prose |
-| System migration schemas | skills/common/system-migration/schemas/v<N>/ | The JSON Schema of each migration artifact, one directory per `schema_version`; changing one is a new directory plus an upgrade step (`rules/system-migration.md` §6) |
+| System migration schemas | skills/common/system-migration/schemas/v<N>/ | The JSON Schema of each migration artifact, one directory per `schema_version`; changing one is a new directory plus an upgrade step (`rules/migration/system-migration.md` §6) |
 | Sub-agent patterns | skills/common/sub-agent-patterns.md | Spawning sub-agents |
 | Progress registry | skills/common/progress-registry.md | `pipeline-progress.json` schema and resume behavior |
 | Backlog checklist contract | skills/common/backlog-checklists.md | Ticking Epic/Sub-Epic/Issue checkboxes during backlog delivery |
@@ -93,14 +98,14 @@ What a skill's output has to satisfy, one line per rule file.
 
 All outputs are git-ignored in the project being worked on: `reports/` (analysis and design
 documents), `generated/` (code per service), `work/` (pipeline state, intermediate files). Naming
-and frontmatter: `rules/output-conventions.md`. In brief:
+and frontmatter: `rules/reports/output-conventions.md`. In brief:
 
 - **Output language** is per project — `work/pipeline-progress.json` `options.output_language`: `en` (default) or `ja`; `/architect:start` asks at initialization. It governs report prose only; frontmatter keys, Mermaid node IDs, skills and rules stay English.
-- **ELI5 section**: a report written for engineers opens with a plain-language `## ELI5` section; `options.eli5` (`technical` default / `all` / `off`), the skill list in `tools/lib/report_audience.py`, enforced by the frontmatter hook (`rules/eli5-summary.md`).
+- **ELI5 section**: a report written for engineers opens with a plain-language `## ELI5` section; `options.eli5` (`technical` default / `all` / `off`), the skill list in `tools/lib/report_audience.py`, enforced by the frontmatter hook (`rules/reports/eli5-summary.md`).
 - **Files**: kebab-case; every output carries YAML frontmatter with `schema_version`; every diagram is Mermaid (hook-validated); each step writes its file on completion (immediate output).
-- **Open Questions**: an unknown a skill cannot resolve from its inputs is **asked** — `AskUserQuestion` with derived candidate options, "Other" carrying what they cannot express — and only what the user defers, cannot answer in-session or was never asked (`--auto`) becomes a `TBD`, recorded with its `OQ-` ID, status and owner (`rules/open-questions.md`).
-- **Dependency versions**: any generated file that pins a version uses one **looked up** from its registry — never from memory or a skill example — stable, non-EOL, mutually compatible; confirmation per `--confirm-versions` / `--no-confirm-versions` / `options.confirm_versions` (unset → interactive asks, `--auto` adopts); decisions in `work/version-decisions.json` (`rules/dependency-versions.md`).
-- **ScalarDB grounding**: every ScalarDB / ScalarDL / ScalarDB Saga decision is grounded in the version-pinned bundle `knowledge/okf-scalardb-scalardl/okf/` (submodule; `tools/update-okf-bundle.sh` fetches / `update` / `status`): pin product, version and edition first, answer from that release's docs (`rules/okf-knowledge-bundle.md`). Without ScalarDB, its skills are skipped and `review-data-integrity` replaces `review-scalardb`.
-- **Infrastructure grounding**: every infrastructure decision is grounded in `knowledge/okf-k8s-tf/` (vendored in this repository, no submodule; the weekly `refresh-okf-k8s-tf.yml` workflow collects its public upstream and opens a pull request, and `/architect:revise-knowledge` revises the documents): fix environment and cloud first, keep fact / guidance / open question apart, cite the document, say "outside the bundle's scope" for `local` and anything production-specific (`rules/okf-k8s-tf-bundle.md`, `rules/infra/*.md`).
-- **API contract**: the specification under `reports/03_design/api-specifications/` is the contract; code adds nothing it does not declare, each `operationId` binds to one handler in the contract map, drift is reported, never reconciled silently (`rules/api-contract-fidelity.md`). Every non-2xx response is RFC 9457 Problem Details from the project's type registry (`rules/api-error-standard.md`).
-- **Quality gate**: generated or AI-written code passes the eight-stage gate before human review — every stage with evidence, a skipped stage recorded with its reason, a FAIL blocking the handoff (`rules/ai-code-quality-gate.md`). Merge-bound code is written test-first, `test:` → `feat:` → `refactor:` per unit (`rules/tdd-workflow.md`).
+- **Open Questions**: an unknown a skill cannot resolve from its inputs is **asked** — `AskUserQuestion` with derived candidate options, "Other" carrying what they cannot express — and only what the user defers, cannot answer in-session or was never asked (`--auto`) becomes a `TBD`, recorded with its `OQ-` ID, status and owner (`rules/reports/open-questions.md`).
+- **Dependency versions**: any generated file that pins a version uses one **looked up** from its registry — never from memory or a skill example — stable, non-EOL, mutually compatible; confirmation per `--confirm-versions` / `--no-confirm-versions` / `options.confirm_versions` (unset → interactive asks, `--auto` adopts); decisions in `work/version-decisions.json` (`rules/delivery/dependency-versions.md`).
+- **ScalarDB grounding**: every ScalarDB / ScalarDL / ScalarDB Saga decision is grounded in the version-pinned bundle `knowledge/okf-scalardb-scalardl/okf/` (submodule; `tools/update-okf-bundle.sh` fetches / `update` / `status`): pin product, version and edition first, answer from that release's docs (`rules/knowledge/okf-knowledge-bundle.md`). Without ScalarDB, its skills are skipped and `review-data-integrity` replaces `review-scalardb`.
+- **Infrastructure grounding**: every infrastructure decision is grounded in `knowledge/okf-k8s-tf/` (vendored in this repository, no submodule; the weekly `refresh-okf-k8s-tf.yml` workflow collects its public upstream and opens a pull request, and `/architect:revise-knowledge` revises the documents): fix environment and cloud first, keep fact / guidance / open question apart, cite the document, say "outside the bundle's scope" for `local` and anything production-specific (`rules/knowledge/okf-k8s-tf-bundle.md`, `rules/infra/*.md`).
+- **API contract**: the specification under `reports/03_design/api-specifications/` is the contract; code adds nothing it does not declare, each `operationId` binds to one handler in the contract map, drift is reported, never reconciled silently (`rules/api/api-contract-fidelity.md`). Every non-2xx response is RFC 9457 Problem Details from the project's type registry (`rules/api/api-error-standard.md`).
+- **Quality gate**: generated or AI-written code passes the eight-stage gate before human review — every stage with evidence, a skipped stage recorded with its reason, a FAIL blocking the handoff (`rules/delivery/ai-code-quality-gate.md`). Merge-bound code is written test-first, `test:` → `feat:` → `refactor:` per unit (`rules/delivery/tdd-workflow.md`).

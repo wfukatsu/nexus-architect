@@ -28,7 +28,7 @@ Produce one deliverable:
 
 | Argument/Flag | Required | Description |
 |---------------|----------|-------------|
-| `--auto` | Optional | Derive without elicitation; open questions are recorded `unasked` with the options that would have been offered (@rules/open-questions.md §5) |
+| `--auto` | Optional | Derive without elicitation; open questions are recorded `unasked` with the options that would have been offered (@rules/reports/open-questions.md §5) |
 | `--lang` | Optional | Override output language |
 
 ## Decision Criteria
@@ -61,7 +61,7 @@ Produce one deliverable:
 6. **Upsert traceability** (@docs/design.md §1.5 rule 5) — add `API-` nodes to `work/traceability.json` with Upstream
    `ENT-`/`FEAT-`/`CTX-` references.
 7. **Record** — write the file; append decisions to `work/context.md`;
-   ask remaining unknowns and log only what stays open (@rules/open-questions.md).
+   ask remaining unknowns and log only what stays open (@rules/reports/open-questions.md).
 
 **Standalone stamp.** `design-api` is a phase name in both manifests, so the registry entry has to say
 whose it is. Run by `/product:start`, the orchestrator stamps it. Run on its own, this skill does

@@ -8,7 +8,7 @@ model: sonnet
 
 # /scalardb:config — ScalarDB Configuration Generator
 
-**Usage:** `/scalardb:config [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/dependency-versions.md).
+**Usage:** `/scalardb:config [--confirm-versions|--no-confirm-versions]` — whether pinned versions are put to the user before files are written; without either flag, `options.confirm_versions` of the project decides (@rules/delivery/dependency-versions.md).
 
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
@@ -17,7 +17,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 You are a ScalarDB configuration generator. Walk the user through choices and generate correct configuration files.
 
-**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/okf-knowledge-bundle.md.
+**Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
 ## Interactive Flow
 
@@ -35,8 +35,8 @@ If user chose Core + JDBC, explain that ScalarDB SQL requires Cluster mode and s
 switching to Cluster or using the CRUD API — or, if the real need is "SQL tools / PostgreSQL drivers
 must query the data" or "a legacy SQL application keeps its native SQL on the same database", point
 to the PostgreSQL wire protocol (Cluster 3.20+; standalone Apache-2.0 frontend on Core) or ScalarDB
-Native JDBC, which are configured outside this file: @rules/scalardb-postgres-frontend-patterns.md,
-@rules/scalardb-native-jdbc-patterns.md.
+Native JDBC, which are configured outside this file: @rules/scalardb/scalardb-postgres-frontend-patterns.md,
+@rules/scalardb/scalardb-native-jdbc-patterns.md.
 
 ### Step 3: Transaction Mode
 Ask: "Which transaction mode?"
@@ -75,12 +75,12 @@ Based on choices, generate:
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/common/references/configuration-reference.md` for the complete property reference.
 Read `${CLAUDE_PLUGIN_ROOT}/skills/common/references/interface-matrix.md` for the dependency matrix.
-Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb-config-validation.md` for the checks a properties file must pass and the mistakes to catch.
+Read `${CLAUDE_PLUGIN_ROOT}/rules/scalardb/scalardb-config-validation.md` for the checks a properties file must pass and the mistakes to catch.
 
 ## Dependency Versions
 
 The dependency coordinates below are written `:<version>` on purpose. Resolve the concrete version
-per `rules/dependency-versions.md` — read the published list from
+per `rules/delivery/dependency-versions.md` — read the published list from
 `https://repo1.maven.org/maven2/com/scalar-labs/<artifact>/maven-metadata.xml`, pick the newest
 **stable** release (no `-alpha`/`-beta`/`-rc`/`-SNAPSHOT`) that matches the project's edition and Java
 version, keep every ScalarDB artifact on the **same** version, and confirm with the user unless the

@@ -23,7 +23,7 @@ route been shown to return what the source database returns?**
   and the migrated route on ScalarDB, with the same data, compared as result sets.
 - **Recorded states** — `verification` in the manifest: `verified` / `failed` with method, evidence and the
   `module_sha256` of the generated module the proof ran against, `skipped` with the reason. The method must be one
-  the route can prove, and the manifest validator checks the evidence file (@rules/sql-migration.md §7).
+  the route can prove, and the manifest validator checks the evidence file (@rules/migration/sql-migration.md §7).
 - **PostgreSQL-frontend statements are compared where they run.** A `postgres_sql` query is proven by running
   the text the module ships (`src/main/resources/postgres/SQM-###.sql`) through the frontend and comparing it
   with the source database's answer to the original statement — the only proof a transpiled statement has.
@@ -33,7 +33,7 @@ route been shown to return what the source database returns?**
 - **Native JDBC statements are reported, not run.** Nothing in the generated module executes a `native_jdbc`
   statement, and `--fetcher` does not apply to it. It stays `pending` unless the user supplies evidence produced
   against the driver — the application's own test (`method: unit`) or a differential run they made
-  (`method: difftest`) — and the report lists it as unproven otherwise (@rules/sql-migration.md §7). A hand-recorded
+  (`method: difftest`) — and the report lists it as unproven otherwise (@rules/migration/sql-migration.md §7). A hand-recorded
   state carries the same fields as a harness-recorded one, including `module_sha256` from the module's
   `migration-summary.json`. A `unit` state also carries `test_results`: the JUnit XML of the test run, inside
   the project, with at least one test and none failed.
@@ -163,7 +163,7 @@ skill; the hooks are inert there.
 
 ## Output
 
-Every Markdown document here opens with the `## ELI5` section of @rules/eli5-summary.md, as
+Every Markdown document here opens with the `## ELI5` section of @rules/reports/eli5-summary.md, as
 `options.eli5` (default `technical`) directs.
 
 | File | Content |

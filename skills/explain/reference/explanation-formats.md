@@ -12,7 +12,7 @@ Put the label at the start of the sentence or bullet it governs, and the citatio
 - **Fact** — `OrderService.place` begins one transaction, writes the order and the stock
   reservation, and commits (`generated/order/src/main/java/.../OrderService.java:42-71`).
 - **Concept** — An aggregate is the unit a single transaction writes, so its invariants hold
-  after every commit (`rules/aggregate-design.md` §1).
+  after every commit (`rules/design/aggregate-design.md` §1).
 - **Inference** — The stock reservation is written in the same transaction, probably to avoid
   overselling; no ADR states this.
 ```

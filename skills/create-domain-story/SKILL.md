@@ -183,7 +183,7 @@ sequenceDiagram
 - Actor names: use the configured output language for display labels, English IDs for node identifiers
 - Number each activity message to match the Main Flow numbering
 - Keep to the main flow in the primary diagram; use a separate diagram block for major exceptions if needed
-- Apply rules from @rules/mermaid-best-practices.md
+- Apply rules from @rules/reports/mermaid-best-practices.md
 
 Example structure:
 

@@ -16,7 +16,7 @@ Naming, style and refactoring suggestions are Nit at most.
 ```
 
 Source: the project's own blockers — a FAIL of `reports/09_verification/quality-gate.json`, the
-`critical` class of `rules/api-security-checks.md`, the invariants of
+`critical` class of `rules/api/api-security-checks.md`, the invariants of
 `reports/03_design/aggregates/`. Name only the classes the project's design defines.
 
 ```markdown
@@ -48,10 +48,10 @@ and the nit cap belong in this file — Code Review does not take them from an i
 Source: `claude_ship.py <project_dir> review-md facts` for the identifiers — a bullet names the
 invariant ids, the `operationId`s and the registry path it is about, never "the invariants" in
 general. One bullet per document that exists: `reports/03_design/api-specifications/`
-(`rules/api-contract-fidelity.md`), the error type registry (`rules/api-error-standard.md`), the
+(`rules/api/api-contract-fidelity.md`), the error type registry (`rules/api/api-error-standard.md`), the
 security design (`reports/08_infrastructure/security-design.md`), the
 aggregate designs, and — only when `options.scalardb_enabled` is true — the ScalarDB design
-(`rules/scalardb-exception-handling.md`). A bullet states a check a reviewer can make on a diff;
+(`rules/scalardb/scalardb-exception-handling.md`). A bullet states a check a reviewer can make on a diff;
 "follow best practices" is not one.
 
 ```markdown
