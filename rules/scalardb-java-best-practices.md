@@ -111,9 +111,11 @@ public class MyService {
 
 Add SLF4J binding in build.gradle:
 ```groovy
-runtimeOnly 'org.apache.logging.log4j:log4j-slf4j2-impl:2.20.0'
-runtimeOnly 'org.apache.logging.log4j:log4j-core:2.20.0'
+runtimeOnly "org.apache.logging.log4j:log4j-slf4j2-impl:${log4jVersion}"
+runtimeOnly "org.apache.logging.log4j:log4j-core:${log4jVersion}"
 ```
+
+Versions here and below are looked up at generation time (@rules/dependency-versions.md).
 
 ## Use picocli for CLI Applications
 
@@ -121,7 +123,7 @@ ScalarDB samples use picocli for command-line argument parsing:
 
 ```groovy
 dependencies {
-    implementation 'info.picocli:picocli:4.7.1'
+    implementation "info.picocli:picocli:${picocliVersion}"
 }
 ```
 

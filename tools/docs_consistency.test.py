@@ -1123,5 +1123,34 @@ check("samples/README.md states the number of samples it lists",
       and SAMPLES_DOC.splitlines()[2].startswith(NUMBER_WORDS[len(sample_dirs)] + " self-contained"),
       SAMPLES_DOC.splitlines()[2][:40])
 
+# Dated facts in rules (#392). A rule that copies a version or a support state goes stale without
+# anything noticing: the review found ScalarDB 3.16 still listed as supported after its maintenance
+# ended. A version comes from a lookup (rules/dependency-versions.md), a support state from the
+# bundle's `maintenance` field, and the pinned bundle commit, where a rule names it, is the
+# submodule's.
+print("Rules carry no dated fact the bundle or a registry can contradict")
+import glob as _glob
+import subprocess as _subprocess
+_rule_files = sorted(_glob.glob(os.path.join(ROOT, "rules", "**", "*.md"), recursive=True))
+_COORDINATE = re.compile(r"""['"][A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:\d+\.\d+[0-9A-Za-z.-]*['"]""")
+_SUPPORT_STATE = re.compile(r"\b\d+\.\d+\b[^.|\n]{0,40}\b(?:is|are)\s+`?(?:unmaintained|archived|supported)`?")
+_pinned, _states, _commits = [], [], set()
+for _path in _rule_files:
+    _rel = os.path.relpath(_path, ROOT)
+    for _number, _line in enumerate(read(_rel).splitlines(), 1):
+        if _COORDINATE.search(_line) and "dated example" not in _line:
+            _pinned.append("%s:%d" % (_rel, _number))
+        if _SUPPORT_STATE.search(_line) or "Current supported lines" in _line:
+            _states.append("%s:%d" % (_rel, _number))
+    _commits.update(re.findall(r"bundle commit\s+`([0-9a-f]{7,40})`", read(_rel)))
+check("no rule pins a dependency version in a build example (versions are looked up)", not _pinned, _pinned)
+check("no rule restates which product lines are supported (the bundle's maintenance field says)",
+      not _states, _states)
+_bundle = os.path.join(ROOT, "knowledge", "okf-scalardb-scalardl")
+_head = _subprocess.run(["git", "-C", _bundle, "rev-parse", "HEAD"], capture_output=True, text=True)
+if _head.returncode == 0 and os.path.exists(os.path.join(_bundle, ".git")):
+    check("a bundle commit named in a rule is the vendored bundle's HEAD",
+          bool(_commits) and all(_head.stdout.strip().startswith(c) for c in _commits), sorted(_commits))
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

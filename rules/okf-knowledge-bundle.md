@@ -56,18 +56,16 @@ Never read concept pages until all three are fixed. Decision guide:
 | **Version** | Existing project: read it from `build.gradle`/`pom.xml` (`com.scalar-labs` deps) or the Helm `image.tag`; the minor version (`3.19`) selects `products/<product>/<version>/`. New project: newest version whose `maintenance` is `supported` in `products/<product>/index.md`. Reuse/record the answer in `work/version-decisions.json` per @rules/dependency-versions.md; when pinning a dependency, use the `patch_version` from the concept frontmatter, not the directory name. |
 | **Edition** | Confirm the project's contracted edition first (see @rules/scalardb-edition-profiles.md). Each concept's frontmatter `editions` lists where it applies — never propose an Enterprise-only feature to a Community project. Note the bundle uses five edition values: `Community`, `Enterprise Standard`, `Enterprise Premium`, `Enterprise Option` (add-on: Analytics, Scalar Manager) and `Enterprise Premium Option` (add-on on Premium: ABAC). If the edition is unknown, say so and ask before proposing edition-gated features. |
 
-Current supported lines, as of bundle commit `975847d` (built 2026-12-02, bundle release v1.4.0):
-**ScalarDB 3.20 (latest), 3.19, 3.18, 3.17** — 3.16 and 3.15 are `unmaintained`, 3.14 `archived`;
-**ScalarDL 3.14 (latest), 3.13, 3.12** — 3.11 and 3.10 `unmaintained`; **ScalarDB Saga 3.20
-(latest, first GA)** — 3.19 is the `pre-release` alpha; **ScalarDB PostgreSQL Frontend 3.20**
-(`products/scalardb-postgres-frontend/`, the frontend repository's own documentation — overview,
-limitations, SQL reference, configuration, transactions, security, clients, type encoding; release 3.20.2);
-**ScalarDB Native JDBC 3.20** (`products/scalardb-native-jdbc/`, release 3.20.1 — overview, getting started,
-`reference/` for configuration, transactions, SQL support and errors, `guides/setting-up-tables.md`);
-**ScalarDB Analytics Labs 2026.11.24** (`products/scalardb-analytics-labs/`, a Labs release whose concepts are
-`draft` — a product apart from the Spark-based ScalarDB Analytics under `products/scalardb/`, never a substitute
-for it). Read the `maintenance` field in
-`products/<product>/index.md` rather than trusting this line after an update.
+Which lines of a product are supported is the `maintenance` field in `products/<product>/index.md`
+(`supported`, `unmaintained`, `archived`, `pre-release`), read at the time of the decision. No rule
+file restates it, because a bundle update would contradict the copy. What the bundle holds, by
+product directory: `scalardb` (Core, Cluster, SQL, Analytics, Data Loader), `scalardl`,
+`scalardb-saga`, `scalardb-postgres-frontend` (the frontend repository's own documentation:
+overview, limitations, SQL reference, configuration, transactions, security, clients, type
+encoding), `scalardb-native-jdbc` (overview, getting started, `reference/` for configuration,
+transactions, SQL support and errors, `guides/setting-up-tables.md`) and `scalardb-analytics-labs`
+(a Labs release whose concepts are `draft`; a product apart from the Spark-based ScalarDB Analytics
+under `products/scalardb/`, never a substitute for it).
 
 **Not in the `scalardb` product** (as of the 2026-12-02 build): the PostgreSQL frontend and Native JDBC are
 bundle products of their own — the frontend's SQL dialect, limits and `scalar.db.postgres.*` keys are cited
