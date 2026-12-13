@@ -90,6 +90,25 @@ def main():
         check("a probe no rule cites is listed", tool.uncited("interface") == ["A1", "E1"], tool.uncited("interface"))
         check("an OIDC result file is not read as the access-control sample's",
               tool.probes("access") == {"A2", "D1", "D2"} and tool.probes("oidc") == {"A6", "H5", "G1", "G2"})
+        print("observations no probe backs")
+        write(root, "rules/scalardb-access-control.md",
+              "## A heading that says measured\n\n"
+              "Measured on the sample: the superuser passes (A2).\n\n"
+              "Confirmed on the 3.20.2 release by hand: the node\nrefuses to start.\n\n"
+              "A paragraph of policy, with no observation in it.\n\n"
+              "- **One item** was measured on a\n  second line, with its probe (D1).\n"
+              "- **Another item** was observed and cites nothing.\n"
+              "  - a nested line of the same item\n\n"
+              "| Row | measured, no probe |\n| Row | measured (D2) |\n\n"
+              "```\n# measured, inside a fence\n```\n")
+        got = [(first, last) for rule, first, last, _ in tool.unbacked() if rule == "rules/scalardb-access-control.md"]
+        check("a paragraph that reports an observation and cites no probe is listed, with its lines",
+              (5, 6) in got, got)
+        check("a list item is one block: its probe on another line backs it, its neighbour is listed",
+              (12, 13) in got and not any(first in (10, 11) for first, _ in got), got)
+        check("a table row is its own block", (15, 15) in got and (16, 16) not in got, got)
+        check("a cited paragraph, plain policy, a heading and fenced code are not listed",
+              got == [(5, 6), (12, 13), (15, 15)], got)
     finally:
         tool.ROOT = real
         shutil.rmtree(root, ignore_errors=True)
@@ -103,6 +122,9 @@ def main():
     lines = run("for", "sample=oidc", "ids=H5").stdout
     check("for prints the rule lines of a probe", "rules/scalardb-cross-service-transactions.md" in lines, lines[:200])
     check("map lists every probe of a sample", "H5" in run("map", "sample=oidc").stdout)
+    listing = run("unbacked")
+    check("unbacked is a listing: it exits 0 and ends with its count",
+          listing.returncode == 0 and "cite no probe" in listing.stdout.splitlines()[-1], listing.stdout[-200:])
 
     print("%d failure(s)" % FAILURES)
     return 1 if FAILURES else 0
