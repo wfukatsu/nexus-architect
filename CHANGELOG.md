@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.92.0] - 2026-12-14
+
+The interface probes run on one cluster of two nodes, through the loss of a node, and through the loss of the Transaction Coordinator (pull request #417; closes #398).
+
+### Added
+
+- **`samples/scalardb-interface-patterns/run-k8s.sh`**: a fourth pattern, `shared-2node`. It creates a minikube profile of its own, installs the `scalar-labs/scalardb-cluster` Helm chart with two replicas and Kubernetes membership, runs every probe with the order service connected to one node and the inventory service to the other, writes `<version>-shared-2node.md`, and deletes the profile. It uses no other kube context and puts the kubeconfig's current context back. `KEEP_CLUSTER=1` leaves the profile up and `REUSE_CLUSTER=1` probes what a kept profile already runs.
+- **Group J, one cluster of two nodes (J1–J5)**: a Microservice Transaction begun through either node takes a branch through the other; a table created through one node's PostgreSQL frontend takes an `INSERT` through the other's at once; a conflict between sessions on different nodes fails the second to commit with SQLSTATE `40001`. When a node is lost abruptly, the open transactions it held fail at commit with `CommitConflictException` (`DB-CLUSTER-20001`, or `DB-CLUSTER-20000` right after the loss) and leave no row, the ones the other node held commit, and new transactions commit on the node that is left. With eight streams of commits running at the loss, every commit reported as successful is there in full and none is half applied.
+- **H2, the Transaction Coordinator lost before the commit**: the commit fails, neither service holds a row, and once the coordinator is back the same clients commit cross-service transactions again with nothing restarted.
+- Result files for ScalarDB 3.20.2 and 3.20.1 on the four patterns under `docs/scalardb-interface-verification/`: 45 probes each, 0 failed.
+
+### Changed
+
+- **`rules/scalardb/scalardb-cross-service-transactions.md`** states what the loss of a node and of the Transaction Coordinator does to a transaction, with probe ids: the caller rolls back and retries the whole transaction from `begin()`, not the commit alone.
+- **`rules/scalardb/scalardb-postgres-frontend-patterns.md`** states that the frontends of several nodes behave as one.
+- `tools/lib/probe_citations.py` and the sample's `report.py` accept probe ids of group J; a result file names the Helm chart when a run used one.
+
+### Not measured
+
+- A participant cluster or the Transaction Coordinator lost between the steps of a commit under way; more than one node on the separated patterns or for the coordinator; a graceful drain, the loss of the database, a network split; TLS with client certificates; separate database servers per service. Issue #418 holds them.
+
 ## [0.91.0] - 2026-12-13
 
 Skills and rules are grouped into folders, a status defect is fixed, and rule passages with no probe behind them are listed (pull requests #411–#415; Issues #409 and #410, and part of #398). No command name changes.
