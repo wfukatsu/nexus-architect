@@ -19,11 +19,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * H1. A commit that loses one participant cluster. The probe stops the inventory service's
- * cluster after both branches ended and before the commit, then starts it again and reads both
- * services. Separated clusters only: it stops a container of the stack `run.sh` started.
+ * H1-H2. A commit that loses one participant cluster, or the Transaction Coordinator. Each probe
+ * stops a container after both branches ended and before the commit, then starts it again and
+ * reads both services. Separated clusters only: they stop containers of the stack `run.sh` started.
  */
-@DisplayName("H. A participant cluster lost before the commit")
+@DisplayName("H. A participant cluster or the Transaction Coordinator lost before the commit")
 class InterruptedCommitIT {
 
   @BeforeAll
@@ -72,6 +72,80 @@ class InterruptedCommitIT {
         .isEqualTo(stock.isPresent());
     assertThat(order).as("the commit failed, so the order is not there").isEmpty();
     awaitCrossClusterCommit();
+  }
+
+  @Test
+  @DisplayName(
+      "H2 A commit while the Transaction Coordinator is down fails; after it is back neither"
+          + " service holds a row of the transaction, and cross-service transactions commit"
+          + " again without restarting a client or a cluster")
+  void aLostCoordinatorLeavesNoHalfAppliedState() throws Exception {
+    String container = containerOf("transaction-coordinator");
+    String orderId = Ids.next("h2-order");
+    String itemId = Ids.next("h2-item");
+    GlobalTransactionManager orderService = Cluster.ORDER.newGlobalTransactionManager();
+    GlobalTransactionManager inventoryService = Cluster.INVENTORY.newGlobalTransactionManager();
+    try {
+      GlobalTransaction global = orderService.begin();
+      BranchTransaction orderBranch = orderService.beginBranch(global.getId());
+      orderBranch.insert(MicroserviceTransactionIT.order(orderId));
+      orderBranch.end(BranchTransaction.Status.SUCCESS);
+      BranchTransaction inventoryBranch = inventoryService.beginBranch(global.getId());
+      inventoryBranch.insert(MicroserviceTransactionIT.stock(itemId, 5));
+      inventoryBranch.end(BranchTransaction.Status.SUCCESS);
+
+      docker("stop", container);
+      try {
+        assertThatThrownBy(global::commit)
+            .as("nothing can commit a global transaction but the Transaction Coordinator")
+            .isInstanceOf(Exception.class);
+      } finally {
+        docker("start", container);
+      }
+      // The clients that met the outage are the ones that go on: no new manager is made.
+      awaitCrossClusterCommit(orderService, inventoryService);
+    } finally {
+      orderService.close();
+      inventoryService.close();
+    }
+
+    assertThat(Cluster.ORDER.committed("orders", "order_id", orderId))
+        .as("the commit failed, so the order is not there")
+        .isEmpty();
+    assertThat(Cluster.INVENTORY.committed("stock", "item_id", itemId))
+        .as("nor is the stock row")
+        .isEmpty();
+  }
+
+  /** Waits up to five minutes until a cross-service transaction commits through these managers. */
+  private static void awaitCrossClusterCommit(
+      GlobalTransactionManager orderService, GlobalTransactionManager inventoryService)
+      throws InterruptedException {
+    Exception last = null;
+    for (int attempt = 0; attempt < 100; attempt++) {
+      try {
+        GlobalTransaction global = orderService.begin();
+        try {
+          BranchTransaction branch = inventoryService.beginBranch(global.getId());
+          branch.insert(MicroserviceTransactionIT.stock(Ids.next("h2-after"), 1));
+          branch.end(BranchTransaction.Status.SUCCESS);
+          global.commit();
+          return;
+        } catch (Exception e) {
+          last = e;
+          try {
+            global.rollback();
+          } catch (Exception ignored) {
+            // the transaction may already be gone
+          }
+        }
+      } catch (Exception e) {
+        last = e;
+      }
+      TimeUnit.SECONDS.sleep(3);
+    }
+    throw new IllegalStateException(
+        "no cross-cluster transaction committed within five minutes of the restart", last);
   }
 
   /**
