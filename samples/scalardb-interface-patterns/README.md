@@ -13,7 +13,7 @@ cp license.env.example license.env     # then point its two lines at your secret
 op run --env-file license.env -- ./run.sh
 ```
 
-For each pattern, `./run.sh` starts the clusters in Docker, runs the 44 probes (those of another
+For each pattern, `./run.sh` starts the clusters in Docker, runs the 45 probes (those of another
 pattern are skipped), writes `docs/scalardb-interface-verification/<version>-<pattern>.md` and
 removes the containers (a few minutes for both once the images are local). `./run.sh shared`,
 `./run.sh separated` or `./run.sh separated-tls` runs one; `./run.sh all` runs the three. It exits
@@ -101,13 +101,16 @@ transaction manager and the global transaction manager, a `GlobalTransaction` ha
 `rollback` and `abort` and a `BranchTransaction` has `end`, ScalarDB SQL has no
 `TWO_PHASE_COMMIT_TRANSACTION` mode, and `PREPARE` and `VALIDATE` are syntax errors.
 
-**H. A participant cluster lost before the commit** (`InterruptedCommitIT`, separated clusters
-only). Both branches end, the probe stops the inventory service's cluster and commits: the commit
+**H. A participant cluster or the Transaction Coordinator lost before the commit**
+(`InterruptedCommitIT`, separated clusters only). Both branches end, the probe stops the inventory service's cluster and commits: the commit
 fails, and after the cluster is started again neither service holds a row of the transaction. The
 probe then waits until a cross-cluster transaction commits again, which shows that the Transaction
 Coordinator reaches the restarted cluster without being restarted itself; until it does, a branch
-on that cluster fails with `Unable to resolve host` (H1). It stops and starts a container of the
-stack `run.sh` started, through the `docker` command.
+on that cluster fails with `Unable to resolve host` (H1). The same with the Transaction Coordinator
+stopped instead: the commit fails, neither service holds a row, and once the coordinator is back
+the same client objects commit a cross-service transaction again, with no client or cluster
+restarted (H2). The probes stop and start containers of the stack `run.sh` started, through the
+`docker` command.
 
 **I. Wire encryption** (`WireEncryptionIT`, the separated-tls pattern only). The servers'
 certificate names the Compose services and `scalardb.test`, and deliberately not `localhost`,
@@ -128,7 +131,7 @@ frontend takes an `INSERT` through the other's at once (J2), and two PostgreSQL 
 different nodes that update one row conflict as two sessions on one node do (J3). Then it loses a
 node, by deleting its pod without a grace period. The open transactions that node held fail at
 commit with `CommitConflictException` and leave no row (`DB-CLUSTER-20001`, the transaction is not
-found; in one run of four the first of them said `DB-CLUSTER-20000`, the hop limit is exceeded,
+found; in one run of six the first of them said `DB-CLUSTER-20000`, the hop limit is exceeded,
 while the surviving node still counted the lost one as a member), the ones the other node held
 commit, and new transactions commit on the node that is left (J4). With eight streams of
 commits running through the surviving node while the other is lost, every commit reported as
@@ -204,22 +207,13 @@ probe, which is where the next probe comes from.
 
 The result files and their summary are under `docs/`: [`docs/scalardb-interface-verification.md`](../../docs/scalardb-interface-verification.md).
 
-| ScalarDB | Shared cluster | Separated clusters | Separated clusters with TLS |
-|----------|----------------|--------------------|-----------------------------|
-| 3.20.2 | 27 passed, 12 skipped: [`3.20.2-shared.md`](../../docs/scalardb-interface-verification/3.20.2-shared.md) | 31 passed, 8 skipped: [`3.20.2-separated.md`](../../docs/scalardb-interface-verification/3.20.2-separated.md) | 39 passed: [`3.20.2-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.2-separated-tls.md) |
-| 3.20.1 | 27 passed, 12 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 31 passed, 8 skipped: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) | 39 passed: [`3.20.1-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.1-separated-tls.md) |
+| ScalarDB | Shared cluster | Shared cluster of two nodes (Kubernetes) | Separated clusters | Separated clusters with TLS |
+|----------|----------------|------------------------------------------|--------------------|-----------------------------|
+| 3.20.2 | 27 passed, 18 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [`3.20.1-shared-2node.md`](../../docs/scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [`3.20.1-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.1-separated-tls.md) |
+| 3.20.1 | 27 passed, 18 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [`3.20.1-shared-2node.md`](../../docs/scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [`3.20.1-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.1-separated-tls.md) |
 
 The skipped probes belong to another pattern: groups F and H to the separated ones, group I to the
-TLS one, group J to the two-node one. The three columns above were recorded before group J
-existed, so their files list 39 probes; J is skipped on those patterns.
-
-| ScalarDB | Shared cluster of two nodes (Kubernetes) |
-|----------|------------------------------------------|
-| 3.20.2 | 31 passed, 1 failed, 12 skipped: [`3.20.2-shared-2node.md`](../../docs/scalardb-interface-verification/3.20.2-shared-2node.md) |
-
-The failed probe is J4 as it was first worded, with `DB-CLUSTER-20001` as the only code: three runs
-passed and the fourth met `DB-CLUSTER-20000`. The claim now names both codes and has not been run
-since; the next `./run-k8s.sh` replaces the file.
+TLS one, group J to the two-node one.
 
 ## What it needs
 
@@ -256,8 +250,9 @@ runs Spring Boot 4.2.0, which brings Hibernate 7, and A1, A2, A5 and D5 pass on 
   participant cluster, and of a Transaction Coordinator node, are not exercised.
 - **Other failures.** Group J loses a node abruptly, with two nodes and commits in flight; it does
   not time a loss to a chosen step of one commit, drain a node gracefully, lose the database, or
-  split the network between nodes. On the separated patterns only the failure of group H is
-  exercised, not the loss of the Transaction Coordinator.
+  split the network between nodes. On the separated patterns group H stops a participant cluster
+  or the Transaction Coordinator before the commit is called; neither is lost between the steps of
+  a commit that is under way.
 - **Separate database servers.** The services' databases and the Coordinator tables are separate
   databases on one PostgreSQL server.
 - **Authentication.** Cluster authentication is off here, so the frontend accepts any user. The

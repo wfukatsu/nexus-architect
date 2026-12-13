@@ -55,7 +55,9 @@ own statement.
   without being restarted; until it does, a branch on that cluster fails with `Unable to resolve host`,
   so a caller retries the whole transaction with backoff rather than treating the first failures after a
   restart as permanent (H1 of the same sample; the delay measured is Docker's name resolution, not
-  Kubernetes').
+  Kubernetes'). The same holds when the Transaction Coordinator is the one that is down: `commit()`
+  throws, neither service holds a row, and once it is back the same client objects commit again with
+  nothing restarted (H2).
 - **A node lost from a cluster of several fails the transactions it held, and only those.** A
   transaction lives on one node, and a client connected through any node reaches it: a Microservice
   Transaction begun through one node takes a branch through another (J1 of the same sample, on one

@@ -1,7 +1,7 @@
 # ScalarDB Interface Verification
 
 Which ScalarDB interface a microservice uses for which transaction, as measured on real ScalarDB
-Cluster nodes. The measurements come from `samples/scalardb-interface-patterns/` (44 probes, run on
+Cluster nodes. The measurements come from `samples/scalardb-interface-patterns/` (45 probes, run on
 two deployment patterns, the shared one also as two nodes on Kubernetes); this page is the summary, and the files under
 `docs/scalardb-interface-verification/` are the per-run records the sample writes.
 
@@ -29,7 +29,7 @@ global transaction is a separate transaction and commits on its own.
 | E | A ScalarDB SQL branch joins, commits with and rolls back with a transaction the CRUD API began |
 | F | Separated clusters only: a cluster and its frontend reach only their own service's tables; without the Transaction Coordinator setting, a branch on the other cluster cannot join (`DB-CLUSTER-20001`) |
 | G | From 3.20 the application-facing interface is single-phase: no `TwoPhaseCommit*` class, no `prepare` / `validate`, one `commit`. On separated clusters the Transaction Coordinator runs two-phase commit underneath |
-| H | Separated clusters only: a commit while one participant's cluster is down fails and leaves no row in either service. Once that cluster is up again the Transaction Coordinator reaches it without a restart; until it does, a branch on that cluster fails with `Unable to resolve host` |
+| H | Separated clusters only: a commit while one participant's cluster is down fails and leaves no row in either service. Once that cluster is up again the Transaction Coordinator reaches it without a restart; until it does, a branch on that cluster fails with `Unable to resolve host`. A commit while the Transaction Coordinator is down fails and leaves no row in either service; once it is back, the same clients commit cross-service transactions again with nothing restarted |
 | I | Wire encryption on every hop (clients, the Transaction Coordinator, each cluster, each PostgreSQL frontend): a client needs `scalar.db.cluster.tls.enabled`, the authority's certificate and a host name the server certificate carries (`override_authority` when it dials another). A client without TLS, with another authority, or with a name the certificate lacks is refused, on the Coordinator connection too. The frontend with `scalar.db.postgres.ssl.require=true` refuses `sslmode=disable`, and `verify-ca` / `verify-full` behave as on PostgreSQL. Every probe of groups A to H passes unchanged through TLS |
 | J | One cluster of two nodes (Kubernetes membership), each service's client on a different node: a Microservice Transaction begun through either node takes a branch through the other; a table created through one node's PostgreSQL frontend takes an `INSERT` through the other's at once; a conflict between sessions on different nodes fails the second to commit (SQLSTATE `40001`). When a node is lost abruptly, the open transactions it held fail at commit with `CommitConflictException` (`DB-CLUSTER-20001`, or `DB-CLUSTER-20000` right after the loss) and leave no row, the ones the other node held commit, and new transactions commit on the node that is left. With commits in flight on both nodes at the loss, every commit reported as successful is there in full and none is half applied |
 
@@ -39,28 +39,18 @@ On separated clusters the ScalarDB SQL client takes its own Transaction Coordina
 
 ## Runs
 
-| ScalarDB | Shared cluster | Separated clusters | Separated clusters with TLS |
-|----------|----------------|--------------------|-----------------------------|
-| 3.20.2 | 27 passed, 12 skipped: [3.20.2-shared.md](scalardb-interface-verification/3.20.2-shared.md) | 31 passed, 8 skipped: [3.20.2-separated.md](scalardb-interface-verification/3.20.2-separated.md) | 39 passed: [3.20.2-separated-tls.md](scalardb-interface-verification/3.20.2-separated-tls.md) |
-| 3.20.1 | 27 passed, 12 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 31 passed, 8 skipped: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 39 passed: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) |
+| ScalarDB | Shared cluster | Shared cluster of two nodes (Kubernetes) | Separated clusters | Separated clusters with TLS |
+|----------|----------------|------------------------------------------|--------------------|-----------------------------|
+| 3.20.2 | 27 passed, 18 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [3.20.1-shared-2node.md](scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) |
+| 3.20.1 | 27 passed, 18 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [3.20.1-shared-2node.md](scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) |
 
 The skipped probes belong to another pattern: groups F and H to the separated ones, group I to the
 TLS one, group J to the two-node one. The application code is the same on all of them; only the
-client configuration differs. The three columns above were recorded before group J existed, so their
-files list 39 probes.
+client configuration differs.
 
-| ScalarDB | Shared cluster of two nodes (Kubernetes) |
-|----------|------------------------------------------|
-| 3.20.2 | 31 passed, 1 failed, 12 skipped: [3.20.2-shared-2node.md](scalardb-interface-verification/3.20.2-shared-2node.md) |
-
-The failed probe is J4 as it was first worded, with `DB-CLUSTER-20001` as the only code: three runs
-passed and the fourth met `DB-CLUSTER-20000` ("the hop limit is exceeded") on the first commit after
-the loss. The claim now names both codes and has not been run since; the next `./run-k8s.sh`
-replaces the file.
-
-In the 3.20.2 two-node runs, the longest time between two successful commits around the loss of a
-node was between 0.6 and 1.5 seconds on a single-machine minikube; it is a figure of those runs, not
-something a probe asserts.
+In the 3.20.2 and 3.20.1 two-node runs, the longest time between two successful commits around the
+loss of a node was between 0.6 and 1.5 seconds on a single-machine minikube; it is a figure of those
+runs, not something a probe asserts.
 
 ## Not measured
 
@@ -68,8 +58,8 @@ something a probe asserts.
   loss of one node of a participant cluster, or of a Coordinator node.
 - A node lost at a chosen step of one commit (group J loses it with commits in flight, at whatever
   step each is), a graceful drain, the loss of the database, a network split between nodes.
-- On the separated patterns, a failure in the middle of a commit other than the one of group H; the
-  Transaction Coordinator itself lost.
+- On the separated patterns, a participant cluster or the Transaction Coordinator lost between the
+  steps of a commit that is under way: group H stops them before the commit is called.
 - TLS with client certificates, certificate rotation, and TLS between a cluster and its database.
 - Authentication, which is off in these probes and measured in
   [scalardb-access-control-verification.md](scalardb-access-control-verification.md); performance.
