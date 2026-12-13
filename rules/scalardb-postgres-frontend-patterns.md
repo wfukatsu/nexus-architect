@@ -175,7 +175,13 @@ reaches only its own service's tables (probe F2): another service's table is `42
 | Inside a ScalarDB Cluster node, with `scalar.db.cluster.auth.enabled=true` | `auto` — a well-formed JWT is checked as an OIDC access token, anything else as the Cluster user's password | `auto`, `userpass`, `oidc_jwt`; a client can state which with the startup parameter `scalardb.auth` |
 | Standalone server | `none` — any client connects without a password, with the full access of the configured ScalarDB user | `none`, `userpass`, `oidc_jwt` (`auto` is not available); the last two need `scalar.db.transaction_manager=cluster`, TLS, no `scalar.db.username` / `scalar.db.password`, and the service user of `scalar.db.postgres.metadata_user` |
 
-`scalar.db.postgres.ssl.require` defaults to `true` with authentication and `false` without. A session's
+`scalar.db.postgres.ssl.require` defaults to `true` with authentication and `false` without, so a
+deployment without authentication that wants TLS only sets it. With `scalar.db.postgres.ssl.cert`, `.key`
+(PEM, unencrypted PKCS#8) and `ssl.require=true`, the frontend refuses `sslmode=disable`, serves
+`sslmode=verify-ca` with the authority's certificate, and under `sslmode=verify-full` the driver checks
+the host name against the certificate as it does with PostgreSQL
+(`samples/scalardb-interface-patterns/`, I7 and I8). Spring Data JPA, Spring Data JDBC and MyBatis need
+nothing beyond the `sslmode` and `sslrootcert` parameters of the JDBC URL. A session's
 login token expires (one day by default) and the session ends with `28000`; keep the connection pool's
 maximum lifetime below `scalar.db.cluster.auth.auth_token_expiration_time_minutes`.
 

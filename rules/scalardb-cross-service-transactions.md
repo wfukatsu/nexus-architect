@@ -36,6 +36,26 @@ own statement.
   cons above against your requirements, since neither pattern is the right default for every system"
   (`scalardb-cluster/deployment-patterns-for-microservices.md`). It lists, for separated clusters, more
   components to operate and a Coordinator-table database reachable from the Coordinator and every cluster.
+- **Wire encryption is set on every hop, and a hop left out fails closed.** With
+  `scalar.db.cluster.tls.enabled=true` on the clusters and the Transaction Coordinator, a client needs
+  the same key, the authority's certificate (`scalar.db.cluster.tls.ca_root_cert_path` or `_pem`) and a
+  host name the server certificate carries: set `scalar.db.cluster.tls.override_authority` when the
+  client dials another name. The client's settings cover its connection to the Coordinator too; a
+  `scalar.db.cluster.client.transaction_coordinator.tls.*` key overrides one for that connection only. The
+  certificate of each cluster must carry the name the Coordinator dials it by. Measured on
+  `samples/scalardb-interface-patterns/` (the separated-tls pattern): a client with no TLS setting, with
+  another authority, or with a name the certificate lacks is refused (I2, I3, I4); a client whose
+  Coordinator connection alone is plaintext cannot begin a global transaction (I6); a transaction over
+  two clusters commits with every hop encrypted (I5). A ScalarDB SQL (`jdbc:scalardb:`) client takes the
+  same `scalar.db.cluster.tls.*` keys. TLS between a cluster and its database is the database's own
+  setting and is not covered by these keys (`scalardb-cluster/encrypt-wire-communications.md`).
+- **A participant cluster that is down fails the commit, and nothing is half applied.** When one
+  cluster stops after its branch ended and before the commit, `commit()` throws and, once the cluster is
+  back, neither service holds a row of the transaction. The Coordinator reaches a restarted cluster again
+  without being restarted; until it does, a branch on that cluster fails with `Unable to resolve host`,
+  so a caller retries the whole transaction with backoff rather than treating the first failures after a
+  restart as permanent (H1 of the same sample; the delay measured is Docker's name resolution, not
+  Kubernetes').
 - **The Transaction Coordinator does not authenticate clients.** It "has no authentication and
   authorization configurations of its own" and forwards the client's token to the target clusters;
   `scalar.db.cluster.auth.enabled` has no effect on it. Restrict network access to it

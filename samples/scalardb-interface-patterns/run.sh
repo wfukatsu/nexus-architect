@@ -3,7 +3,7 @@
 # write docs/scalardb-interface-verification/<version>-<pattern>.md, and remove the containers.
 #
 #   op run --env-file license.env -- ./run.sh              # both patterns, the version in gradle.properties
-#   op run --env-file license.env -- ./run.sh separated    # one pattern: shared | separated
+#   op run --env-file license.env -- ./run.sh separated    # one pattern: shared | separated | separated-tls
 #   SCALARDB_VERSION=3.21.0 op run --env-file license.env -- ./run.sh
 #
 # Needs in the environment (see license.env.example): SCALARDB_LICENSE_KEY and
@@ -19,8 +19,9 @@ fi
 
 case "${1:-both}" in
   both) patterns="shared separated" ;;
-  shared | separated) patterns="$1" ;;
-  *) echo "usage: ./run.sh [shared|separated]" >&2; exit 2 ;;
+  all) patterns="shared separated separated-tls" ;;
+  shared | separated | separated-tls) patterns="$1" ;;
+  *) echo "usage: ./run.sh [shared|separated|separated-tls|all]" >&2; exit 2 ;;
 esac
 
 SCALARDB_VERSION="${SCALARDB_VERSION:-$(sed -n 's/^scalardbVersion=//p' gradle.properties)}"
@@ -61,6 +62,9 @@ for pattern in $patterns; do
   echo "== ScalarDB $SCALARDB_VERSION, $pattern pattern, $SCALARDB_CLUSTER_IMAGE"
   trap down EXIT
   compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+  if [ "$pattern" = separated-tls ]; then
+    cluster/tls/make-certs.sh
+  fi
   compose up --detach --quiet-pull
 
   if [ "$pattern" = shared ]; then
@@ -72,6 +76,11 @@ for pattern in $patterns; do
     wait_for transaction-coordinator "Transaction Coordinator node for main services started"
     export ORDER_GRPC_PORT=60063 ORDER_PG_PORT=15433 INVENTORY_GRPC_PORT=60073 INVENTORY_PG_PORT=15434
     export COORDINATOR_PORT=60065
+  fi
+  if [ "$pattern" = separated-tls ]; then
+    export PROBE_PG_SSL="sslmode=verify-ca&sslrootcert=cluster/tls/certs/ca.pem"
+  else
+    unset PROBE_PG_SSL
   fi
 
   # The probes all run (a failing one is a finding); report.py turns the results into the verdict.

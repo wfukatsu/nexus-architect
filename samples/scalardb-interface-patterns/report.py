@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the probe run's JUnit results into docs/scalardb-interface-verification/<version>-<topology>.md.
 
-    python3 report.py version=3.20.2 topology=shared|separated [image=<cluster image>]
+    python3 report.py version=3.20.2 topology=shared|separated|separated-tls [image=<cluster image>]
         [results=build/test-results/probe] [out=<directory>]
 
 Exits 1 when a probe failed or none ran, so ./run.sh fails with it.
@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOPOLOGIES = {
     "shared": "shared cluster: one ScalarDB Cluster node serves both services",
     "separated": "separated clusters: one ScalarDB Cluster per service and a Transaction Coordinator",
+    "separated-tls": "separated clusters with wire encryption (TLS) on every hop: clients, the Transaction Coordinator, each cluster and each PostgreSQL frontend",
 }
 
 
@@ -28,7 +29,7 @@ def arguments(argv):
             sys.exit("report.py takes key=value arguments, got: %s" % item)
         args[key] = value
     if "version" not in args or args.get("topology") not in TOPOLOGIES:
-        sys.exit("report.py needs version=<ScalarDB version> topology=shared|separated")
+        sys.exit("report.py needs version=<ScalarDB version> topology=shared|separated|separated-tls")
     return args
 
 
