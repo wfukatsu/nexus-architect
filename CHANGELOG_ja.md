@@ -7,6 +7,26 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.90.1] - 2026-12-13
+
+インターフェイスの検証を、通信の暗号化を有効にした構成と、コミット前に参加クラスタが停止した場合について実行しました（プルリクエスト #407、#398 の一部）。
+
+### 追加
+
+- **`samples/scalardb-interface-patterns/` に 3 つ目の構成 `separated-tls` を追加しました**。2 つのクラスタ、Transaction Coordinator、各 PostgreSQL 接続で TLS を有効にし、証明書は実行のたびに作る使い捨てです。`./run.sh separated-tls` でこの構成を、`./run.sh all` で 3 構成を実行します。
+- **区分 I、通信の暗号化（I1〜I8）**: クライアントに必要な設定と、TLS の設定がない、別の認証局を信頼している、証明書にないホスト名で接続する、のいずれのクライアントも拒否されることを確かめます。Transaction Coordinator への接続でも同じです。
+- **区分 H、コミット前に停止した参加クラスタ（H1）**: コミットは失敗し、その後どちらのサービスにも行が残らず、Transaction Coordinator は再起動なしで、起動し直したクラスタに再びつながります。
+- ScalarDB 3.20.1 と 3.20.2 の、3 構成の結果ファイルを `docs/scalardb-interface-verification/` に置きました。失敗は 0 件です。
+
+### 変更
+
+- **`rules/scalardb-cross-service-transactions.md`** に、経路ごとの通信の暗号化と、参加クラスタを失ったときの挙動を、検証番号つきで書きました。参加クラスタの再起動後、呼び出し側は間隔をあけてトランザクション全体を再試行します。
+- **`rules/scalardb-postgres-frontend-patterns.md`** に、PostgreSQL 接続の TLS の設定を実測に基づいて書きました。
+
+### 測っていないこと
+
+- クライアント証明書を使う TLS、証明書の更新、クラスタとデータベースの間の TLS、コミットが受理された後のノードの停止、Transaction Coordinator 自体の停止、複数ノードのクラスタ。#398 は開いたままです。
+
 ## [0.90.0] - 2026-12-13
 
 ルールのレビューで残っていた改善と、無人実行の不具合 2 件に対応しました（プルリクエスト #405、Issue #388・#389・#392〜#397・#399、および #398 の一部）。

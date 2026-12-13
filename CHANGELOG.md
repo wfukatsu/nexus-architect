@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.90.1] - 2026-12-13
+
+The interface probes run with wire encryption on, and through a participant cluster lost before the commit (pull request #407; part of #398).
+
+### Added
+
+- **`samples/scalardb-interface-patterns/` gains a third pattern, `separated-tls`**: both clusters, the Transaction Coordinator and each PostgreSQL frontend with TLS on, on throwaway certificates made per run. `./run.sh separated-tls` runs it and `./run.sh all` runs the three patterns.
+- **Group I, wire encryption (I1–I8)**: what a client must set, and that a client with no TLS setting, another authority or a host name the certificate lacks is refused, on the Transaction Coordinator connection too.
+- **Group H, a participant cluster lost before the commit (H1)**: the commit fails, neither service holds a row afterwards, and the Transaction Coordinator reaches the restarted cluster without a restart.
+- Result files for ScalarDB 3.20.1 and 3.20.2 on the three patterns under `docs/scalardb-interface-verification/`: 0 failed.
+
+### Changed
+
+- **`rules/scalardb-cross-service-transactions.md`** states wire encryption per hop and the lost-participant behaviour, with probe ids: a caller retries the whole transaction with backoff after a participant restarts.
+- **`rules/scalardb-postgres-frontend-patterns.md`** states the frontend's TLS settings as measured.
+
+### Not measured
+
+- TLS with client certificates, certificate rotation, TLS between a cluster and its database; a node lost after the commit was accepted; the loss of the Transaction Coordinator; more than one node per cluster. #398 stays open.
+
 ## [0.90.0] - 2026-12-13
 
 The rules review follow-ups and two defects of unattended runs (pull request #405; Issues #388, #389, #392–#397, #399, and part of #398).
