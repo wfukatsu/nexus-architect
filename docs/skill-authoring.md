@@ -214,6 +214,21 @@ does not parse is moved to `token-usage.json.bad-<stamp>`, and the new ledger ca
 naming it and starts at the end of each transcript rather than re-reading the session into the
 phase that happens to be running.
 
+## What a rule file holds
+
+A file under `rules/` holds rules: what to do, what holds, and the one reason that decides an edge
+case. How a rule was found does not go in it. The run that exposed a defect, the date something
+was confirmed, an issue number and a revision's history belong in the commit, the changelog, an
+Issue, or the result files of the sample that measures the behaviour. A claim that rests on a
+measurement carries one pointer to it: a probe id (`tools/lib/probe_citations.py` ties those to
+the samples), a version ("confirmed on the 3.20.2 release"), or a bundle path. A skill reads the
+whole rule on every run, so narration is paid for each time and hides the rule beside it.
+`tools/docs_consistency.test.py` refuses a rule line that carries an issue number in parentheses
+or a dated "confirmed / recorded / seen on" remark.
+
+A suite that guards a rule asserts the rule: a key term, a table row, a value. A check that pins a
+sentence of narration makes the narration impossible to remove, and is rewritten when found.
+
 ## Checks that own these rules
 
 `tools/docs_consistency.test.py` (frontmatter keys, description length and listing budget, the

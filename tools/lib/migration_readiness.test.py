@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Executable check of behavior coverage and the migration readiness gate
-(@rules/system-migration.md §14, /architect:assess-migration-readiness).
+(@rules/system-migration-verification.md §14, /architect:assess-migration-readiness).
 
 The order-desk project is verified against the two stand-in systems, brought to a state the gate
 accepts, and then broken one way at a time. The gate has to refuse each: a critical behavior left
@@ -423,7 +423,7 @@ def check_skill():
     for command in ('system_migration_artifacts.py" stamp . assess-migration-readiness in_progress',
                     'migration_readiness.py" denominator .', 'migration_readiness.py" gate .', 'migration_readiness.py" fingerprint .'):
         check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-    check("the skill cites the rule", "@rules/system-migration.md §14" in skill)
+    check("the skill cites the rule", "@rules/system-migration-verification.md §14" in skill)
     check("the skill names every dimension", all("`%s`" % dimension in skill for dimension in R.DIMENSIONS))
     check("the skill names every criterion", all("`%s`" % name in skill for name in R.CRITERIA))
     check("the skill does not approve thresholds", "does not approve" in skill)
@@ -435,7 +435,7 @@ def check_skill():
           M.schema_errors(example, schema))
     check("the shape names the shipped schema version",
           "schemas/v%d/migration-readiness.schema.json" % CURRENT in shape and example["schema_version"] == CURRENT)
-    with open(os.path.join(REPO, "rules", "system-migration.md"), encoding="utf-8") as handle:
+    with open(os.path.join(REPO, "rules", "system-migration-verification.md"), encoding="utf-8") as handle:
         rule = handle.read()
     check("the rule names the artifact, its prefix, the commands and every criterion",
           "`migration-readiness.json`" in rule and "`RDY-`" in rule and "migration_readiness.py gate" in rule

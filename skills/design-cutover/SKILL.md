@@ -20,7 +20,7 @@ runbook.
 
 ## Desired Outcome
 
-`reports/10_migration/cutover-runbook.json` (@rules/system-migration.md §18) and a report: for
+`reports/10_migration/cutover-runbook.json` (@rules/system-migration-stages.md §18) and a report: for
 each wave, the procedure by which the writing of its state passes from the legacy system to the
 target, rehearsed.
 

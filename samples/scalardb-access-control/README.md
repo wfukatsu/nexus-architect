@@ -37,6 +37,10 @@ display name and assertion), the sentence of `rules/scalardb-access-control.md` 
 when the checker's model is affected, `tools/lib/scalardb_access_control.py` with its suite —
 together. Commit the new result file.
 
+A failed run's result file ends with **Rule lines to revisit**: the lines of the rule files that
+cite each failed probe, from `tools/lib/probe_citations.py`. The same tool lists which probe backs
+which rule line (`map`), and its suite fails when a rule cites a probe this sample no longer runs.
+
 ## Not measured
 
 One node (so nothing about how fast a revoke reaches another node beyond the cache setting); OIDC

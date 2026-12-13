@@ -111,9 +111,11 @@ public class MyService {
 
 Add SLF4J binding in build.gradle:
 ```groovy
-runtimeOnly 'org.apache.logging.log4j:log4j-slf4j2-impl:2.20.0'
-runtimeOnly 'org.apache.logging.log4j:log4j-core:2.20.0'
+runtimeOnly "org.apache.logging.log4j:log4j-slf4j2-impl:${log4jVersion}"
+runtimeOnly "org.apache.logging.log4j:log4j-core:${log4jVersion}"
 ```
+
+Versions here and below are looked up at generation time (@rules/dependency-versions.md).
 
 ## Use picocli for CLI Applications
 
@@ -121,7 +123,7 @@ ScalarDB samples use picocli for command-line argument parsing:
 
 ```groovy
 dependencies {
-    implementation 'info.picocli:picocli:4.7.1'
+    implementation "info.picocli:picocli:${picocliVersion}"
 }
 ```
 
@@ -160,73 +162,14 @@ if (!result.isNull("name")) {
 String orderId = UUID.randomUUID().toString();
 ```
 
-ScalarDB also recommends UUID v4 format for custom transaction IDs.
+A transaction ID the application specifies itself has to be unique throughout the system; the API
+guide gives UUID v4 as the example (`api-guide.md` § Begin or start a transaction, in the bundle).
 
 ## JDBC-Specific Best Practices
 
-### Use a Connection Helper Method
-
-Centralize `DriverManager.getConnection()` + `setAutoCommit(false)` in a helper:
-
-```java
-private static final String JDBC_URL = "jdbc:scalardb:scalardb-sql.properties";
-
-private Connection getConnection() throws SQLException {
-    Connection conn = DriverManager.getConnection(JDBC_URL);
-    conn.setAutoCommit(false);
-    return conn;
-}
-```
-
-### Get a New Connection Per Transaction
-
-JDBC connections should not be shared across threads. Get a new connection per transaction:
-
-```java
-// CORRECT — one connection per transaction:
-public void doWork() throws SQLException {
-    try (Connection conn = getConnection()) {
-        // ... operations ...
-        conn.commit();
-    }
-}
-
-// WRONG — sharing a connection across threads:
-private Connection sharedConn; // unsafe for concurrent use
-```
-
-### Close All JDBC Resources
-
-Always use try-with-resources for Connection, PreparedStatement, and ResultSet:
-
-```java
-try (Connection conn = getConnection()) {
-    try (PreparedStatement ps = conn.prepareStatement(sql)) {
-        try (ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) { /* process */ }
-        }
-    }
-    conn.commit();
-}
-```
-
-### Use PreparedStatement, Never String Concatenation
-
-Always use parameterized queries to prevent SQL injection:
-
-```java
-// CORRECT:
-PreparedStatement ps = conn.prepareStatement("SELECT * FROM ns.tbl WHERE id = ?");
-ps.setInt(1, id);
-
-// WRONG — SQL injection risk:
-Statement stmt = conn.createStatement();
-stmt.executeQuery("SELECT * FROM ns.tbl WHERE id = " + id);
-```
-
-### Keep JDBC Transactions Short
-
-Do computation outside the transaction, same as the CRUD API.
+Autocommit off, commit on reads, rollback in catch, parameterized statements, try-with-resources
+and one connection per transaction are in @rules/scalardb-jdbc-patterns.md, which owns them. As
+with the CRUD API, do computation outside the transaction.
 
 ### JDBC Driver Class Name
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable check of the migration baseline (@rules/system-migration.md §10, /architect:capture-baseline).
+"""Executable check of the migration baseline (@rules/system-migration-verification.md §10, /architect:capture-baseline).
 
 A baseline is worth what separates it from a reading of the code: the legacy system ran, twice,
 from the same state, and what differed between the runs was looked at by a person. Each of those
@@ -496,7 +496,7 @@ def check_skill():
                     'migration_baseline.py" status . out=reports/10_migration/baseline-status.json',
                     'system_migration_artifacts.py" trace .'):
         check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-    check("the skill cites the rule", "@rules/system-migration.md §10" in skill)
+    check("the skill cites the rule", "@rules/system-migration-verification.md §10" in skill)
     check("the skill wraps the characterization skill instead of restating it",
           skill.count("/architect:generate-characterization-tests") >= 4 and "-Precord" not in skill
           and "derive_masks" not in skill)
@@ -533,8 +533,10 @@ def check_skill():
     flat = json.dumps(report)
     check("the report template uses the measurement's own field names",
           all(key in template and key in flat for key in named) and "baseline-status.json" in template)
-    with open(os.path.join(REPO, "rules", "system-migration.md"), encoding="utf-8") as handle:
-        rule = handle.read()
+    rule = ""       # the hub holds the artifact table and the IDs, the verification file §10
+    for name in ("system-migration.md", "system-migration-verification.md"):
+        with open(os.path.join(REPO, "rules", name), encoding="utf-8") as handle:
+            rule += handle.read()
     check("the rule names the baseline artifact, its prefix and both commands",
           "`migration-baseline.json`" in rule and "`BSL-`" in rule and "`MSK-`" in rule
           and "migration_baseline.py status" in rule and "migration_baseline.py promote" in rule)

@@ -61,7 +61,7 @@ ARTIFACTS = (
     Artifact("approved_deviations", "approved-deviations.json", "deviations", "DEV-", "deviation", 1),
     # Baseline cases cite evidence and are cited by nothing downstream of the graph: not nodes either.
     Artifact("migration_baseline", "migration-baseline.json", "cases", "BSL-", None, 3),
-    # Verification adapters (@rules/system-migration.md §12): how a scenario is run, not a claim about either system.
+    # Verification adapters (@rules/system-migration-verification.md §12): how a scenario is run, not a claim about either system.
     Artifact("migration_adapters", "migration-adapters.json", "adapters", "ADP-", None, 5),
     # Differential verification cases (§13): what was compared, under which rules, and what came of it.
     Artifact("migration_verification", "migration-verification.json", "cases", "VRF-", None, 6),
@@ -763,7 +763,7 @@ def _captures(project_dir, records):
 
 
 def _baseline_errors(project_dir, baseline, behaviors, evidence, question_ids):
-    """What makes a baseline case an observation (@rules/system-migration.md §10): the legacy system
+    """What makes a baseline case an observation (@rules/system-migration-verification.md §10): the legacy system
     ran, twice, from a reset state; whatever differed between the runs is a field a person agreed to
     ignore; and a case that falls short says `unstable` or `blocked` instead."""
     errors = []

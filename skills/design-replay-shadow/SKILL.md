@@ -18,7 +18,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 ## Desired Outcome
 
 Written scenarios cover what someone thought of. Real sequences cover the rest. This skill
-produces `reports/10_migration/replay-shadow.json` (@rules/system-migration.md §20) and a report:
+produces `reports/10_migration/replay-shadow.json` (@rules/system-migration-stages.md §20) and a report:
 
 - **Production** — the databases, topics and outbound endpoints that exist, so that the design
   can be checked against them.

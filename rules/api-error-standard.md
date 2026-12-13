@@ -111,10 +111,9 @@ server-side. Neither rolls the transaction back.
 
 Read the ID with **`TransactionException#getTransactionId()`** — the accessor the 3.19 docs use
 (`scalardb-sql/sql-api-guide.md`). The pinned 3.19 bundle does not document
-`getUnknownTransactionId()` at all, so this file makes no claim about its status; an earlier
-revision asserted it was `@Deprecated` as part of a 3.19 deprecation of the application-driven 2PC
-surface; the 2PC interface **is** deprecated as of 3.19 and removed in 3.20 per the release notes, but that says nothing
-about this accessor (@rules/scalardb-cross-service-transactions.md). If you need `getUnknownTransactionId()` on any release, verify it
+`getUnknownTransactionId()` at all, so this file makes no claim about its status: the removal of
+the 2PC interface in 3.20 (@rules/scalardb-cross-service-transactions.md) says nothing about this
+accessor. If you need `getUnknownTransactionId()` on any release, verify it
 against that release's javadoc before generating the handler (@rules/okf-knowledge-bundle.md) — both
 accessors compile and pass tests, so only the version check catches the wrong choice.
 

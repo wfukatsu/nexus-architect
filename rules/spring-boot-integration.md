@@ -9,11 +9,16 @@
 
 ```groovy
 dependencies {
-    implementation 'com.scalar-labs:scalardb:3.19.0'
-    implementation 'com.scalar-labs:scalardb-sql-spring-data:3.19.0'  // Enterprise
-    implementation 'org.springframework.boot:spring-boot-starter:3.2.0'
+    implementation "com.scalar-labs:scalardb:${scalardbVersion}"
+    implementation "com.scalar-labs:scalardb-sql-spring-data:${scalardbVersion}"  // Enterprise
+    implementation "org.springframework.boot:spring-boot-starter:${springBootVersion}"
 }
 ```
+
+The versions are looked up, never copied from a rule (@rules/dependency-versions.md): the ScalarDB
+line is the project's pinned one, and what that line supports is in the bundle
+(@rules/okf-knowledge-bundle.md). From 3.20 the two-phase-commit entry points of
+`scalardb-sql-spring-data` are gone (@rules/scalardb-cross-service-transactions.md).
 
 ## ScalarDB Property Configuration
 

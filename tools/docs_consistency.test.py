@@ -1123,5 +1123,136 @@ check("samples/README.md states the number of samples it lists",
       and SAMPLES_DOC.splitlines()[2].startswith(NUMBER_WORDS[len(sample_dirs)] + " self-contained"),
       SAMPLES_DOC.splitlines()[2][:40])
 
+# Dated facts in rules (#392). A rule that copies a version or a support state goes stale without
+# anything noticing: the review found ScalarDB 3.16 still listed as supported after its maintenance
+# ended. A version comes from a lookup (rules/dependency-versions.md), a support state from the
+# bundle's `maintenance` field, and the pinned bundle commit, where a rule names it, is the
+# submodule's.
+print("Rules carry no dated fact the bundle or a registry can contradict")
+import glob as _glob
+import subprocess as _subprocess
+_rule_files = sorted(_glob.glob(os.path.join(ROOT, "rules", "**", "*.md"), recursive=True))
+_COORDINATE = re.compile(r"""['"][A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:\d+\.\d+[0-9A-Za-z.-]*['"]""")
+_SUPPORT_STATE = re.compile(r"\b\d+\.\d+\b[^.|\n]{0,40}\b(?:is|are)\s+`?(?:unmaintained|archived|supported)`?")
+_pinned, _states, _commits = [], [], set()
+for _path in _rule_files:
+    _rel = os.path.relpath(_path, ROOT)
+    for _number, _line in enumerate(read(_rel).splitlines(), 1):
+        if _COORDINATE.search(_line) and "dated example" not in _line:
+            _pinned.append("%s:%d" % (_rel, _number))
+        if _SUPPORT_STATE.search(_line) or "Current supported lines" in _line:
+            _states.append("%s:%d" % (_rel, _number))
+    _commits.update(re.findall(r"bundle commit\s+`([0-9a-f]{7,40})`", read(_rel)))
+check("no rule pins a dependency version in a build example (versions are looked up)", not _pinned, _pinned)
+check("no rule restates which product lines are supported (the bundle's maintenance field says)",
+      not _states, _states)
+_bundle = os.path.join(ROOT, "knowledge", "okf-scalardb-scalardl")
+_head = _subprocess.run(["git", "-C", _bundle, "rev-parse", "HEAD"], capture_output=True, text=True)
+if _head.returncode == 0 and os.path.exists(os.path.join(_bundle, ".git")):
+    check("a bundle commit named in a rule is the vendored bundle's HEAD",
+          bool(_commits) and all(_head.stdout.strip().startswith(c) for c in _commits), sorted(_commits))
+
+# Rules against the manifests and the skill tree (#396). The rules review found, by reading both
+# sides, rule files naming ID prefixes no skill mints, skills that do not exist, an index listing
+# 8 of 14 rule files, and an ID section that omitted fourteen prefixes its own later sections mint.
+print("Rules agree with the manifests and the skill tree")
+_MANIFEST_PREFIXES = set()
+for _manifest in ("skills/common/skill-dependencies.yaml", "skills/product/common/skill-dependencies.yaml"):
+    for _match in re.finditer(r"id_prefix:\s*\[([^\]]*)\]", read(_manifest)):
+        _MANIFEST_PREFIXES.update(x.strip() for x in _match.group(1).split(",") if x.strip())
+# IDs minted outside a pipeline phase, each with the rule file that defines it. A prefix a rule
+# mentions that is neither a manifest `id_prefix` nor listed here fails: add it here, with its
+# owner, only when a skill or tool really mints it.
+_MIGRATION = ("BHV- BCT- MAP- EVD- DEV- BSL- MSK- ADP- VRF- RDY- STG- TXG- SEAM- WAV- DME- CUT- REH- "
+              "INV- CXS- CXR- SEQ- RPL- DCM- RSK- CHAR-").split()
+_OFF_MANIFEST = dict({prefix: "rules/system-migration.md" for prefix in _MIGRATION}, **{
+    "OQ-": "rules/open-questions.md", "VER-": "rules/ai-code-quality-gate.md",
+    "ASEC-": "rules/api-security-checks.md", "SQM-": "rules/sql-migration.md",
+    "EST-": "rules/effort-estimation.md", "IADR-": "rules/architecture-decision-records.md",
+    "LR-": "rules/learned-rules.md"})
+_NOT_AN_ID = {"ORA-"}   # Oracle error codes
+_ID_MENTION = re.compile(r"`([A-Z][A-Z0-9]{1,5}-)(?:[0-9nN<{x]|`)")
+_unknown = {}
+for _path in _rule_files:
+    _rel = os.path.relpath(_path, ROOT)
+    for _prefix in set(_ID_MENTION.findall(read(_rel))) - _MANIFEST_PREFIXES - set(_OFF_MANIFEST) - _NOT_AN_ID:
+        _unknown.setdefault(_prefix, []).append(_rel)
+check("every ID prefix a rule names is a manifest id_prefix or a listed off-manifest one", not _unknown, _unknown)
+check("every off-manifest prefix is named by the rule file listed as defining it",
+      all("`%s" % prefix in read(owner) for prefix, owner in _OFF_MANIFEST.items()),
+      [p for p, o in _OFF_MANIFEST.items() if "`%s" % p not in read(o)])
+check("no off-manifest prefix collides with a manifest one", not (set(_OFF_MANIFEST) & _MANIFEST_PREFIXES),
+      sorted(set(_OFF_MANIFEST) & _MANIFEST_PREFIXES))
+_migration_ids = read("rules/system-migration.md").split("## 2. IDs", 1)[1].split("\n## 3. ", 1)[0]
+check("system-migration §2 lists every prefix the migration rule mints",
+      all("`%s`" % prefix in _migration_ids for prefix in _MIGRATION),
+      [p for p in _MIGRATION if "`%s`" % p not in _migration_ids])
+_unresolved = {}
+for _path in _rule_files:
+    _rel = os.path.relpath(_path, ROOT)
+    for _name in set(re.findall(r"(?<![\w/:-])/?((?:architect|product|scalardb|infra|example-skills):[a-z][a-z0-9-]*)", read(_rel))):
+        if "/" + _name not in CMDS and _name != "architect:design-reviewer":
+            _unresolved.setdefault(_name, []).append(_rel)
+check("every plugin:skill name in a rule is a registered skill (or the one plugin agent)", not _unresolved, _unresolved)
+_scalardb_index = read("rules/scalardb-coding-patterns.md")
+check("rules/scalardb-coding-patterns.md lists every rules/scalardb-*.md",
+      all(os.path.basename(p) in _scalardb_index for p in _rule_files
+          if os.path.basename(p).startswith("scalardb-") and not p.endswith("scalardb-coding-patterns.md")),
+      [os.path.basename(p) for p in _rule_files if os.path.basename(p).startswith("scalardb-")
+       and os.path.basename(p) not in _scalardb_index and not p.endswith("scalardb-coding-patterns.md")])
+
+# Rule size and section citations (#395). `rules/system-migration.md` had grown to 650 lines that
+# every migration skill read whole; it is now three files that keep one section numbering, so a
+# citation has to name the file that holds its section.
+print("Rule files stay readable, and a cited section exists in the file named")
+RULE_LINE_CEILING = 500     # the ceiling a SKILL.md has
+_too_long = ["%s (%d)" % (os.path.relpath(p, ROOT), len(read(os.path.relpath(p, ROOT)).splitlines()))
+             for p in _rule_files if len(read(os.path.relpath(p, ROOT)).splitlines()) > RULE_LINE_CEILING]
+check("no rule file is over %d lines" % RULE_LINE_CEILING, not _too_long, _too_long)
+_numbered = {}
+for _path in _rule_files:
+    _rel = os.path.relpath(_path, ROOT)
+    _sections = set(re.findall(r"^## (\d+)\. ", read(_rel), re.M))
+    if _sections:
+        _numbered[_rel] = _sections
+_CITED = re.compile(r"(rules/[A-Za-z0-9_/-]+\.md)`?\s*§+\s?(\d+)")
+_dangling = []
+for _base in ("skills", "rules", "docs", "tools", "hooks", ".claude", "evals"):
+    for _dirpath, _dirnames, _filenames in os.walk(os.path.join(ROOT, _base)):
+        _dirnames[:] = [d for d in _dirnames if d not in ("results", "node_modules", "fixtures", "__pycache__")]
+        for _filename in _filenames:
+            if not _filename.endswith((".md", ".py", ".sh")):
+                continue
+            _file = os.path.relpath(os.path.join(_dirpath, _filename), ROOT)
+            try:
+                _text = read(_file)
+            except UnicodeDecodeError:
+                continue
+            for _match in _CITED.finditer(_text):
+                _rule, _section = _match.group(1), _match.group(2)
+                if _rule in _numbered and _section not in _numbered[_rule]:
+                    _dangling.append("%s cites %s §%s" % (_file, _rule, _section))
+check("every `rules/<file>.md §N` citation names a numbered section that file has", not _dangling, _dangling[:12])
+check("the three migration rule files share one numbering, 1 to 21 with no gap or repeat",
+      sorted(int(n) for f in ("rules/system-migration.md", "rules/system-migration-verification.md",
+                              "rules/system-migration-stages.md") for n in _numbered.get(f, ())) == list(range(1, 22)))
+
+# Narration in rules (#393). A rule file holds the rule and at most one pointer to what backs it;
+# the date it was confirmed, the run that exposed it and the issue that tracked it live elsewhere
+# (docs/skill-authoring.md § What a rule file holds).
+print("Rules hold rules, not how they were found")
+_DATED_REMARK = re.compile(
+    r"\b(?:confirmed|recorded|seen|verified|observed|measured|found)\b[^.\n|]{0,60}\b20\d{2}-\d{2}-\d{2}\b")
+_ISSUE_REF = re.compile(r"\(#\d{2,5}\)")
+_narration = []
+for _path in _rule_files:
+    _rel = os.path.relpath(_path, ROOT)
+    for _number, _line in enumerate(read(_rel).splitlines(), 1):
+        if _DATED_REMARK.search(_line) or _ISSUE_REF.search(_line):
+            _narration.append("%s:%d" % (_rel, _number))
+check("no rule line carries an issue number or a dated confirmed/recorded/seen remark", not _narration, _narration)
+check("the authoring guide states what a rule file holds",
+      "## What a rule file holds" in read("docs/skill-authoring.md"))
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

@@ -19,7 +19,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 The contracts say what has to hold; the adapters let one scenario run on both systems. This skill
 writes the cases that connect them and runs them — `reports/10_migration/migration-verification.json`
-(@rules/system-migration.md §13):
+(@rules/system-migration-verification.md §13):
 
 - **A case** (`VRF-`) names the contracts it serves, a scenario file in canonical terms, the two
   adapters, and the rules of its comparison: which fields are identifiers each system mints, which

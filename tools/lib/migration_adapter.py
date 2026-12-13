@@ -3,7 +3,7 @@
 
 A legacy system and its replacement have different APIs and different schemas, so they cannot be
 compared until both are driven through the same vocabulary. `migration-adapters.json`
-(@rules/system-migration.md §12) holds that vocabulary — the `canonical` actions, state entities,
+(@rules/system-migration-verification.md §12) holds that vocabulary — the `canonical` actions, state entities,
 effects and error classes — and one adapter per system binding it to calls and projections. This
 module is the runtime that interprets an adapter, and the check of what an adapter may say.
 
@@ -150,7 +150,7 @@ def _is_loopback(url):
 
 
 def spec_errors(document, documents=None):
-    """Violations of @rules/system-migration.md §12 in a schema-valid `migration-adapters.json`."""
+    """Violations of @rules/system-migration-verification.md §12 in a schema-valid `migration-adapters.json`."""
     errors = []
     canonical = document["canonical"]
     actions = {action["name"]: action for action in canonical["actions"]}

@@ -41,6 +41,26 @@ review phases under `/architect:pipeline`). Pass `run_in_background: false` on e
 orchestrators say so in the prompt they give a phase, which is why the patterns below do not
 repeat it.
 
+### A skill that splits its own work
+
+A generation skill run for several services may give each service to a sub-agent, though no step
+tells it to. That is the same case, and no orchestrator is there to say so: a headless
+`/architect:generate-scalardb-code` for three services ended with exit code 0 while two of its
+sub-agents were still writing, and they ended with it (#388). So a skill that emits code or tests
+per service follows three rules, which it restates under **Finishing the Run**:
+
+1. Work through the services one after another in its own turn, or start one sub-agent per
+   service with `run_in_background: false` and the skill's own `model`, and wait for all of them.
+   The turn does not end while a sub-agent it started is running, and its last message never
+   promises work that is still to come.
+2. What was generated is built before the phase is stamped: the compile and test commands the
+   skill names, per service, with their result in the run summary. A build that could not be run
+   (a command the session is refused, no JDK) is said in the final message in those words and
+   recorded as a `warnings` entry on the phase; the phase is then `completed` with that warning,
+   never left `in_progress`. A build that ran and failed is fixed, or the phase is `failed`.
+3. Before the final message, `python3 ${CLAUDE_PLUGIN_ROOT}/tools/lib/registry_check.py <project>`
+   reports nothing for the skill's own entry, and that entry is not `in_progress`.
+
 ## Read-only reviewers
 
 A sub-agent whose job is to judge and report back gets no tool that writes. The architect plugin

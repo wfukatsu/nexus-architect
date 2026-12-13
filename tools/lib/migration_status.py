@@ -8,7 +8,7 @@ reconciliation and its lag, replay and shadow runs, operational assurance — an
 picture. Every figure names the evidence it rests on, and whatever is stale is listed as stale.
 The same inputs and the same `now=` give the same output, byte for byte.
 
-`decommission-plan.json` (@rules/system-migration.md §21) says how a legacy system is retired:
+`decommission-plan.json` (@rules/system-migration-stages.md §21) says how a legacy system is retired:
 its consumers and how they were looked for, retention, archive and restore, access revocation,
 the rollback decision, risks, and the steps — every one carried out by a person. `gate` lists
 what blocks a system:
@@ -153,7 +153,7 @@ def _evidence_ids(system, plan):
 
 
 def spec_errors(document, documents, stage_documents=None, project_dir=None):
-    """Violations of @rules/system-migration.md §21 in a schema-valid `decommission-plan.json`."""
+    """Violations of @rules/system-migration-stages.md §21 in a schema-valid `decommission-plan.json`."""
     errors = []
     context = _context(documents, stage_documents or {})
     if artifacts.duplicates([system["id"] for system in document["systems"]]):

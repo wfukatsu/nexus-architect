@@ -39,7 +39,7 @@ The database name a client connects with is the **ScalarDB namespace**.
 
 | Form | Where it runs | Edition / licence | Security | Use |
 |------|---------------|-------------------|----------|-----|
-| **Inside ScalarDB Cluster nodes** (recommended) | Each node listens when `scalar.db.postgres.enabled=true`; port `scalar.db.postgres.port` (default `5432`) | ScalarDB Cluster 3.20+, **Enterprise Premium** (the release notes say only Enterprise; Premium is Scalar's answer, recorded 2026-12-12 — a project on Standard does not have it) | Cluster users, privileges, encryption and ABAC apply. With authentication on, login is by password or OIDC token in the password field; `scalar.db.postgres.auth` restricts to `userpass` or `oidc_jwt`; **TLS is required by default when authentication is enabled** | Production access for SQL tools and non-Java clients |
+| **Inside ScalarDB Cluster nodes** (recommended) | Each node listens when `scalar.db.postgres.enabled=true`; port `scalar.db.postgres.port` (default `5432`) | ScalarDB Cluster 3.20+, **Enterprise Premium** (the release notes say only Enterprise; Premium is per Scalar, so a project on Standard does not have it) | Cluster users, privileges, encryption and ABAC apply. With authentication on, login is by password or OIDC token in the password field; `scalar.db.postgres.auth` restricts to `userpass` or `oidc_jwt`; **TLS is required by default when authentication is enabled** | Production access for SQL tools and non-Java clients |
 | **Standalone `scalardb-postgres-frontend`** | `java -jar scalardb-postgres-frontend.jar scalardb.properties 15432` (Java 17+; engine artifact `com.scalar-labs:scalardb-postgres-frontend-engine`; container built from `server/src/docker`) | Apache-2.0. In front of ScalarDB Cluster it works but is **not recommended for production** (one extra network hop per ScalarDB call); on ScalarDB Core there is **no authentication and no TLS** | None on Core: whoever reaches the port has the configured ScalarDB user's full access. Bind `scalar.db.postgres.listen_address=127.0.0.1` or keep it on a trusted network | Development, evaluation, Community-edition projects on a trusted network |
 
 Config keys named upstream: `scalar.db.postgres.enabled`, `scalar.db.postgres.port`,
@@ -146,7 +146,7 @@ fully honour emits a `NOTICE`; a short list of results differ silently.
 The frontend's pages describe a statement or a `BEGIN ... COMMIT` block as one ScalarDB transaction and
 name no way for a PostgreSQL session to join a global transaction (`BEGIN BRANCH`, a Transaction
 Coordinator); `pg_prepared_xacts` is empty because there are "no two-phase transactions". **A wire session
-cannot take part in a transaction that spans services** in 3.20 (confirmed against the 3.20.2 release, 2026-12-12): it runs
+cannot take part in a transaction that spans services** in 3.20 (confirmed on the 3.20.2 release): it runs
 ordinary one-cluster transactions only. A cross-service transaction goes through a ScalarDB client — the
 CRUD API, or ScalarDB SQL's `GLOBAL_TRANSACTION` mode with the ScalarDB JDBC driver
 (@rules/scalardb-cross-service-transactions.md) — never through a PostgreSQL driver.

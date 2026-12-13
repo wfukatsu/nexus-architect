@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable check of migration waves and the coexistence bridge (@rules/system-migration.md §16,
+"""Executable check of migration waves and the coexistence bridge (@rules/system-migration-stages.md §16,
 /architect:design-migration-bridge), and of the stage-artifact mechanism they are the first user of.
 
 A three-wave design for the migration sample is validated, then broken one rule at a time: no
@@ -251,7 +251,7 @@ def main():
         for command in ('system_migration_artifacts.py" stamp . design-migration-bridge in_progress', 'migration_waves.py" check .',
                         'migration_waves.py" plan .'):
             check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-        check("the skill cites the rule", "@rules/system-migration.md\n§16" in skill or "@rules/system-migration.md §16" in skill)
+        check("the skill cites the rule", "@rules/system-migration-stages.md\n§16" in skill or "@rules/system-migration-stages.md §16" in skill)
         check("the skill does not approve a wave", "This skill does not approve" in skill)
         check("the skill keeps the bridge apart from the adapters", "is never an adapter reused" in skill)
         with open(os.path.join(SKILL, "reference", "waves-shape.md"), encoding="utf-8") as handle:
@@ -262,7 +262,7 @@ def main():
         check("the shape names the shipped schema file", "stages/migration-waves.v%d.schema.json" % S.BY_NAME["migration_waves"].version in shape)
         with open(os.path.join(SKILL, "reference", "waves-report.md"), encoding="utf-8") as handle:
             check("the report template opens with an ELI5 section", "\n## ELI5\n" in handle.read())
-        with open(os.path.join(REPO, "rules", "system-migration.md"), encoding="utf-8") as handle:
+        with open(os.path.join(REPO, "rules", "system-migration-stages.md"), encoding="utf-8") as handle:
             rule = handle.read()
         check("the rule names the artifact, its ids and the commands",
               "`migration-waves.json`" in rule and all("`%s-`" % p in rule for p in ("STG", "TXG", "SEAM", "WAV"))

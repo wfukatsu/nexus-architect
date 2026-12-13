@@ -6,9 +6,9 @@ Reference snapshot for **ScalarDB 3.20** from the OKF knowledge bundle (bundle v
 Apache-2.0 products released beside it — ScalarDB Saga 3.20 GA (`products/scalardb-saga/3.20/`),
 ScalarDB Native JDBC 3.20 (`products/scalardb-native-jdbc/3.20/`) and
 scalardb-postgres-frontend 3.20 (`products/scalardb-postgres-frontend/3.20/`), as of bundle commit
-`975847d`. The feature table below is the 3.19 `features.md` layout; the
-3.20 `features.md` adds no row for the PostgreSQL wire protocol, which is why that row cites the
-release notes.
+`975847d`. The feature table below follows the 3.20 `features.md`, whose rows are those of the 3.19
+page; it has no row for the PostgreSQL wire protocol, which is why that row cites the release
+notes.
 
 This file is a digest and it drifts. Before an edition-gated feature reaches a deliverable, verify it
 against the project's own pinned release per @rules/okf-knowledge-bundle.md — the concept's
@@ -44,9 +44,10 @@ The documentation names no functional difference beyond licence and metering; wh
 licence adds in support is a question for Scalar. A design names the edition it uses. ScalarDB Analytics
 Labs (`products/scalardb-analytics-labs/`) is a separate Labs product and is neither.
 
-## Feature Availability (3.19)
+## Feature Availability (3.20)
 
-Source: `products/scalardb/3.19/features.md`.
+Source: `products/scalardb/3.20/features.md`. A cell marked `3.19+` or `≤ 3.19` says where the
+3.19 line differs.
 
 | Feature | Community (Core) | Enterprise Standard | Enterprise Premium | Analytics (Enterprise Option) |
 |---------|:----------------:|:-------------------:|:------------------:|:-----------------------------:|
@@ -66,7 +67,7 @@ Source: `products/scalardb/3.19/features.md`.
 | Analytical queries over ScalarDB-managed sources | – | – | – | Yes (3.14+) |
 | Analytical queries over non-ScalarDB-managed sources | – | – | – | Yes (3.15+) |
 | Microservice Transaction API + Transaction Coordinator (separated clusters) | – | Yes (3.19+) | Yes (3.19+) | – |
-| **PostgreSQL wire protocol on Cluster nodes** (`scalar.db.postgres.enabled`) | – | – | ✅ 3.20+ — Premium per Scalar (recorded 2026-12-12); the release notes say only Enterprise | – |
+| **PostgreSQL wire protocol on Cluster nodes** (`scalar.db.postgres.enabled`) | – | – | ✅ 3.20+ — Premium per Scalar; the release notes say only Enterprise | – |
 
 **Public Preview** features (ABAC, vector search, remote replication — 3.20 `features.md`) are not a
 general-availability commitment: flag the preview status whenever one enters a design. ABAC also

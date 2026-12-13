@@ -228,6 +228,13 @@ call, no assignment, chain, pipe or redirection; a refusal is of that command li
 again alone; pass the rule to every sub-agent), and `/architect:pipeline`'s phase prompt says the
 same about the tools a skill names.
 
+**What inside a quoted pattern is refused (measured 2026-12-13, six one-command sessions, #389).**
+Under `Bash(grep *)`, `grep -n -E "foo|bar" f.md`, `grep -n "^#" f.md` and
+`grep -n -E "^#{2,4} " f.md` ran. `` grep -n "`a_b`" f.md `` was refused, and so was the full
+pattern of the original report in double quotes; the same pattern in single quotes ran. It is the
+backtick inside double quotes, which the shell would run as a command substitution, and not the
+`|` or the `#`. The rule file now says so and names the Grep tool for such a pattern.
+
 | | reference (`bypassPermissions`) | run 1 (list) | run 2 (wider list) | run 3 (wider list + rule) |
 |---|---|---|---|---|
 | Thresholds | PASS 9/9 | FAIL 8/9 | FAIL 7/9 | **PASS 9/9** |

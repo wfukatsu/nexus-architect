@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Executable check of the data migration design, the change applier and the reconciliation
-(@rules/system-migration.md §17, /architect:design-data-migration).
+(@rules/system-migration-stages.md §17, /architect:design-data-migration).
 
 The design for the migration sample is validated, a change stream is applied to an empty target
 store and reconciled against a source export, and then the stream and the stores are damaged the
@@ -352,7 +352,7 @@ def main():
         for command in ('system_migration_artifacts.py" stamp . design-data-migration in_progress', 'migration_reconcile.py" check .',
                         'migration_reconcile.py" apply .', 'migration_reconcile.py" reconcile .'):
             check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-        check("the skill cites the rule", "§17" in skill and "@rules/system-migration.md" in skill)
+        check("the skill cites the rule", "§17" in skill and "@rules/system-migration-stages.md" in skill)
         check("the skill reuses the database migration skills by name",
               all(name in skill for name in ("/architect:migrate-database", "/architect:design-sql-migration", "/architect:investigate-db-design")))
         check("the skill says the applier is not the production pipeline", "not the production pipeline" in skill)
@@ -363,7 +363,7 @@ def main():
               S.shape_errors("data_migration", example)[:3])
         with open(os.path.join(SKILL, "reference", "data-migration-report.md"), encoding="utf-8") as handle:
             check("the report template opens with an ELI5 section", "\n## ELI5\n" in handle.read())
-        with open(os.path.join(REPO, "rules", "system-migration.md"), encoding="utf-8") as handle:
+        with open(os.path.join(REPO, "rules", "system-migration-stages.md"), encoding="utf-8") as handle:
             rule = handle.read()
         check("the rule names the artifact, the verdicts and the commands",
               "`data-migration.json`" in rule and all("`%s`" % v in rule for v in ("matched", "mismatch", "inconclusive"))

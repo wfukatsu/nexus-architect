@@ -129,6 +129,10 @@ A probe that starts to fail for a good reason is the point of the exercise. C2 i
 a version in which the frontend learns to join a global transaction, or starts to refuse
 `BEGIN BRANCH`, changes the pattern table at the top of this page.
 
+A failed run's result file ends with **Rule lines to revisit**: the lines of the rule files that
+cite each failed probe, from `tools/lib/probe_citations.py`. The same tool lists which probe backs
+which rule line (`map`), and its suite fails when a rule cites a probe this sample no longer runs.
+
 ## Results so far
 
 The result files and their summary are under `docs/`: [`docs/scalardb-interface-verification.md`](../../docs/scalardb-interface-verification.md).
@@ -163,10 +167,15 @@ runs Spring Boot 4.2.0, which brings Hibernate 7, and A1, A2, A5 and D5 pass on 
 
 - **More than one node per cluster, or per coordinator.** Every cluster and the Transaction
   Coordinator run as one standalone node, so membership, routing between nodes and failover are
-  not exercised. Neither is a failure in the middle of a commit.
+  not exercised. The only membership type a cluster has is `KUBERNETES`
+  (`scalardb-cluster/scalardb-cluster-configurations.md` in the bundle), so a second node needs a
+  Kubernetes cluster and is outside what Docker Compose can start. Neither is a failure in the
+  middle of a commit exercised.
 - **Separate database servers.** The services' databases and the Coordinator tables are separate
   databases on one PostgreSQL server.
-- **Authentication and TLS.** Cluster authentication is off, so the frontend accepts any user.
+- **Authentication and TLS.** Cluster authentication is off here, so the frontend accepts any user.
+  The same patterns with authentication, authorization and OIDC on are
+  `samples/scalardb-oidc-access-control/` (its groups E to H); TLS is exercised by neither.
 - **ScalarDB's Spring Data JDBC integration** (`scalardb-sql-spring-data`). The probes cover Spring
   Data on the PostgreSQL driver; the ScalarDB integration has no route into a global transaction
   (`rules/scalardb-cross-service-transactions.md`).

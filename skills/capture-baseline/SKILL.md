@@ -40,7 +40,7 @@ the catalog's scenarios and adds what a migration needs beyond a refactoring net
   repeat are counted apart, and when the legacy system could not be run at all the skill reports
   that there is no observed baseline.
 
-Everything is written under `reports/10_migration/` (@rules/system-migration.md §10).
+Everything is written under `reports/10_migration/` (@rules/system-migration-verification.md §10).
 
 ## Decision Criteria
 

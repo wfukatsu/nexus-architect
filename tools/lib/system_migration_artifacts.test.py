@@ -149,7 +149,7 @@ def check_prefix_audit():
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
         # The rule itself and the migration skills, which cite it, are the prefixes' legitimate users.
-        if os.path.abspath(path) == own_rule or "rules/system-migration.md" in text:
+        if os.path.abspath(path).startswith(own_rule[:-len(".md")]) or "rules/system-migration" in text:
             continue
         if True:
             for prefix in re.findall(r"`([A-Z][A-Z0-9]*-)(?:[0-9#<N.…]|`)", text):

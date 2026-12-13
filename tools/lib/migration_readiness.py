@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Behavior coverage and the migration readiness gate.
 
-`migration-readiness.json` (@rules/system-migration.md §14) holds three things: the denominator
+`migration-readiness.json` (@rules/system-migration-verification.md §14) holds three things: the denominator
 coverage is counted against, the thresholds a named person approved, and every run of the gate.
 
 The denominator is derived from the other artifacts, never typed in, and is versioned: a derivation
@@ -173,7 +173,7 @@ def record_denominator(project_dir, now=None):
 # --- what an artifact may say ------------------------------------------------------------------
 
 def spec_errors(document, documents):
-    """Violations of @rules/system-migration.md §14 in a schema-valid `migration-readiness.json`."""
+    """Violations of @rules/system-migration-verification.md §14 in a schema-valid `migration-readiness.json`."""
     errors = []
     file = artifacts.BY_NAME[READINESS].file
     behaviors = {b["id"] for b in documents.get("behavior_catalog", {}).get("behaviors", [])}

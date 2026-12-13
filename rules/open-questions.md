@@ -91,7 +91,7 @@ the user reading the report — can answer it directly instead of rediscovering 
 **A design-forking question is not answered by assuming.** Most unasked questions are cheap to
 revisit: the answer changes a value or a paragraph. A few decide the shape of everything written
 after them, and an unattended run that picks one spends its whole design and review budget on
-the pick before anyone hears of it (#365). These are design-forking:
+the pick before anyone hears of it. These are design-forking:
 
 - the transaction model of a flow that crosses aggregates or services — one transaction, or a
   saga with compensation;

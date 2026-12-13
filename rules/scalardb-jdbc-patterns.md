@@ -91,6 +91,19 @@ try (Connection conn = getConnection()) {
 }
 ```
 
+## One Connection per Transaction
+
+A JDBC connection is not shared across threads. Get one per transaction from a helper that turns
+autocommit off, and close it with the transaction:
+
+```java
+private Connection getConnection() throws SQLException {
+    Connection conn = DriverManager.getConnection(JDBC_URL);
+    conn.setAutoCommit(false);
+    return conn;
+}
+```
+
 ## JDBC URL Format
 
 ```

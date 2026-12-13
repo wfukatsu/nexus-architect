@@ -19,7 +19,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 A wave cannot hand a state group to the target until the target holds the same data. This skill
 designs how it gets there and how anyone would know: `reports/10_migration/data-migration.json`
-(@rules/system-migration.md §17) and a report.
+(@rules/system-migration-stages.md §17) and a report.
 
 - **Approach** — the snapshot and what marks its point (the watermark); the capture of changes
   after it, their ordering, the key that makes a redelivered change recognizable, the lag limit,

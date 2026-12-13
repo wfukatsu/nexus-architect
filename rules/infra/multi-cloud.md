@@ -77,7 +77,7 @@ open questions.
 | Audit logging | CloudTrail | (not in the bundle) | (not in the bundle) |
 | Threat detection | GuardDuty | (not in the bundle) | (not in the bundle) |
 | Fault injection | FIS | (not in the bundle; Chaos Mesh instead) | (not in the bundle; Chaos Mesh instead) |
-| Node autoprovisioning | Karpenter | (AWS-only; cluster autoscaler instead) | (AWS-only) |
+| Node autoprovisioning | Karpenter | (AWS-only; cluster autoscaler instead) | (AWS-only; the alternative is not in the bundle) |
 
 "Not in the bundle" **does not mean it does not exist** — it means the bundle did not investigate
 it. Check the official documentation when it becomes relevant, and flag it as an open question.

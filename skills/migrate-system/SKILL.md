@@ -20,7 +20,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 A legacy system with few or no tests is rearchitected, and the question is whether the target does
 what the legacy system did — or what someone approved instead. Six skills answer it between them.
 This one runs them in order over one project directory, remembers where the run stands, and stops
-where a person has to decide (@rules/system-migration.md §15).
+where a person has to decide (@rules/system-migration-verification.md §15).
 
 | # | Phase | Writes | Human gate after it |
 |---|---|---|---|

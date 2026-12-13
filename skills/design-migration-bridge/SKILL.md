@@ -18,7 +18,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 ## Desired Outcome
 
 Verification says the target does what the legacy system did. This skill designs how to get there
-while both are in service: `reports/10_migration/migration-waves.json` (@rules/system-migration.md
+while both are in service: `reports/10_migration/migration-waves.json` (@rules/system-migration-stages.md
 §16) and a report a team can plan from.
 
 - **State groups** — the pieces of state that change hands, and the key any of them can be split by.

@@ -21,7 +21,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 
 Differential verification (`/architect:verify-behavioral-equivalence`) compares each system alone.
 During a wave the two run together, and a business flow crosses the seam. This skill produces
-`reports/10_migration/coexistence-verification.json` (@rules/system-migration.md §19), the
+`reports/10_migration/coexistence-verification.json` (@rules/system-migration-stages.md §19), the
 end-to-end tests that exercise the seam, and a report:
 
 - **Invariants** — what stays true across both systems, each with a deterministic check and a

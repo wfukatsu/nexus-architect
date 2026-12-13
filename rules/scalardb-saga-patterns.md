@@ -27,7 +27,7 @@ state durable **through ScalarDB**, so it runs on any database ScalarDB supports
 message broker. The engine is Apache-2.0 (`overview.md` § License) and stores its state through
 ScalarDB Core's Consensus Commit, so it needs no ScalarDB Enterprise edition to run. **Commercial support is available, under a licence of
 its own**: ScalarDB Saga is covered by a support contract as a new licence item, not as part of an
-existing Community / Enterprise edition (Scalar's answer, recorded 2026-12-12; the bundle states only the
+existing Community / Enterprise edition (per Scalar; the bundle states only the
 Apache-2.0 licence). A design that needs supported operation records the Saga licence as a line of its
 own, and its price comes from the contract or the user — never write "no licence is involved".
 
