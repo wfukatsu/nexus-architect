@@ -267,7 +267,7 @@ def main():
         open(os.path.join(proj, "REVIEW.md"), "w").write("\n".join("[l](a%d.md)" % i for i in range(65)))
         check("65 relative links fail; http links are not counted", S.check_review(proj)[0]["status"] == "FAIL")
         policy = os.path.join(proj, ".claude", "approvals.yml")
-        tpl = re.search(r"```yaml\n(.*?)```", read("skills/setup-ship/reference/approvals-template.md"), re.S).group(1)
+        tpl = re.search(r"```yaml\n(.*?)```", read("skills/architect/backlog/setup-ship/reference/approvals-template.md"), re.S).group(1)
         open(policy, "w").write(tpl.replace("<N>", "1"))
         check("the template policy is observe mode and ok", S.check_approvals(proj)[0]["status"] == "ok", S.check_approvals(proj))
         open(policy, "w").write(tpl.replace("<N>", "1").replace("mode: observe\n", ""))
@@ -299,7 +299,7 @@ def main():
     rule = read("rules/delivery/claude-ship.md")
     review, deliver, merge = (read(os.path.relpath(skill_paths.skill_file(n, "architect", ROOT), ROOT))
                              for n in ("review-issue", "deliver-backlog", "merge-issue"))
-    setup = read("skills/setup-ship/SKILL.md")
+    setup = read("skills/architect/backlog/setup-ship/SKILL.md")
     for name, text in (("review-issue", review), ("deliver-backlog", deliver), ("merge-issue", merge)):
         check("%s reads the tool and cites the rule" % name, "claude_ship.py" in text and "@rules/delivery/claude-ship.md" in text)
         check("%s takes --no-ship" % name, "--no-ship" in text.split("---", 2)[1])
@@ -331,17 +331,17 @@ def main():
     check("setup-ship writes the policy only under --approvals, after the cost question",
           "Without `--approvals` it is never proposed" in setup and "bills from the moment" in setup)
     check("setup-ship takes no remote action", "does not commit, push, open a pull request" in setup)
-    tpl_text = read("skills/setup-ship/reference/approvals-template.md")
+    tpl_text = read("skills/architect/backlog/setup-ship/reference/approvals-template.md")
     tpl = re.search(r"```yaml\n(.*?)```", tpl_text, re.S).group(1)
     check("the policy template: observe, Claude comments, authors excluded, no approval by Claude",
           "mode: observe" in tpl and "claude: approves" not in tpl and tpl.count('"!pr/authors"') == 2
           and "bots" not in tpl and "bot:" not in tpl)
-    st = re.search(r"```markdown\n(.*?)```", read("skills/setup-ship/reference/steward-template.md"), re.S).group(1)
+    st = re.search(r"```markdown\n(.*?)```", read("skills/architect/backlog/setup-ship/reference/steward-template.md"), re.S).group(1)
     check("the steward template carries the fixed frontmatter",
           all(S.frontmatter(st).get(k) == v for k, v in S.STEWARD_FRONTMATTER.items()))
     check("registry documents the option and its default",
           "| `claude_ship` | `true` \\| `false` |" in read("skills/common/progress-registry.md"))
-    check("init-output fills the default", "`claude_ship` to `true`" in read("skills/init-output/SKILL.md"))
+    check("init-output fills the default", "`claude_ship` to `true`" in read("skills/architect/entry/init-output/SKILL.md"))
 
     print("this repository's own files")
     own = S.check_files(ROOT)

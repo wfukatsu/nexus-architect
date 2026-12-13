@@ -75,6 +75,26 @@ def main():
     check("the registered commands are the listing's non-nested rows",
           sum(len(v) for v in reg.values()) == sum(1 for kind, _, _ in rows if kind != "nested"))
 
+    print("the repository's layout")
+    stages = {"entry", "analysis", "evaluation", "design", "review", "codegen", "migration", "backlog",
+              "estimate", "report", "util"}
+    misplaced = [rel for name, rel in reg["architect"].items()
+                 if rel.split("/")[:2] != ["skills", "architect"] or len(rel.split("/")) != 4
+                 or rel.split("/")[2] not in stages]
+    check("an architect skill sits at skills/architect/<stage>/<name>/, in a known stage", not misplaced, misplaced)
+    check("every stage folder holds a skill", {rel.split("/")[2] for rel in reg["architect"].values()} == stages)
+    for plugin in ("scalardb", "product", "infra"):
+        misplaced = [rel for name, rel in reg[plugin].items() if rel != "skills/%s/%s" % (plugin, name)]
+        check("a %s skill sits at skills/%s/<name>/" % (plugin, plugin), not misplaced, misplaced)
+    with open(os.path.join(S.ROOT, "docs", "pipeline-map.md"), encoding="utf-8") as handle:
+        page = handle.read()
+    check("docs/pipeline-map.md names every stage folder",
+          all("`skills/architect/%s/`" % stage in page for stage in stages))
+    top = sorted(os.listdir(os.path.join(S.ROOT, "skills")))
+    check("skills/ holds the four plugin folders, common/ and the review registry, nothing else",
+          [t for t in top if not t.startswith(".")] == ["architect", "common", "infra", "product",
+                                                        "review-registry.json", "scalardb"], top)
+
     root = scratch()
     try:
         print("resolution at any depth")

@@ -34,7 +34,7 @@ import system_migration_artifacts as M  # noqa: E402
 REPO = M.REPO
 SAMPLE = os.path.join(REPO, "samples", "migration-shop", "project")
 FIXTURES = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures", "stages")
-SKILL = os.path.join(REPO, "skills", "verify-coexistence")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "verify-coexistence")
 SCRATCH = tempfile.mkdtemp(prefix="migration-coexistence-")
 FAILURES = 0
 CHECKS = 0

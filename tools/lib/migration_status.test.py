@@ -40,7 +40,7 @@ import system_migration_artifacts as M  # noqa: E402
 
 REPO = M.REPO
 FIXTURES = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures", "stages")
-SKILL = os.path.join(REPO, "skills", "plan-decommission")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "plan-decommission")
 SCRATCH = tempfile.mkdtemp(prefix="migration-status-")
 NOW = "2026-12-13T09:00:00Z"
 FAILURES = 0

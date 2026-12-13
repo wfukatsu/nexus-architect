@@ -7,7 +7,8 @@ relying on one after an upgrade.
 
 ## Anatomy of a skill
 
-Each skill is a single self-contained `skills/<name>/SKILL.md` with YAML frontmatter and a body in
+Each skill is a single self-contained `SKILL.md` in its own directory under `skills/<plugin>/`
+(`docs/pipeline-map.md` § Where a Skill Lives), with YAML frontmatter and a body in
 the house structure: Desired Outcome → Decision Criteria → Prerequisites table → steps. The body
 references shared knowledge via `@rules/...`, `@templates/...`, `@skills/common/...` and `@docs/...`
 paths. That notation is this repository's, not Claude Code's: `@` imports work in CLAUDE.md only, so
@@ -60,7 +61,7 @@ needs — a file template, a display format, a long code example — goes in a `
 it that the step says to read. What must not be skipped (the order of steps, stop conditions,
 exception rules) stays in the body. The test enforces the ceiling. `design-aggregate` was the one
 exemption until its manifest shape, catalog shape and document template moved to
-`skills/design-aggregate/reference/`, which is the pattern to follow: the step that writes a file
+`skills/architect/design/design-aggregate/reference/`, which is the pattern to follow: the step that writes a file
 names the reference file that gives its shape, and the judgment rules the validator cannot check
 stay in the body.
 
@@ -80,9 +81,12 @@ labels such as `CRITICAL` and table cells such as `NOT SUPPORTED` are data.
 ### Registration
 
 `.claude-plugin/marketplace.json` lists the skill directories each plugin ships. Adding a skill is
-two edits: create `skills/<name>/SKILL.md` **and** register its path in the plugin's `skills` array.
+two edits: create the skill's directory with its `SKILL.md` under the plugin's folder (an architect
+skill inside its stage folder) **and** register that path in the plugin's `skills` array. The last
+directory names the command; the folders above it are not commands, and nothing resolves a skill
+by a path pattern: tools and other runtimes ask `tools/lib/skill_paths.py`, which reads the array.
 An unregistered SKILL.md will not surface as a slash command. The one deliberate exception is the
-ten migration sub-skills nested under `skills/migrate-{oracle,mysql,postgresql}/`: the parent router
+ten migration sub-skills nested under `skills/architect/migration/migrate-{oracle,mysql,postgresql}/`: the parent router
 reads them by `${CLAUDE_PLUGIN_ROOT}/skills/...` path, so leaving them unregistered is intentional
 there and a bug anywhere else.
 
@@ -97,7 +101,7 @@ follow, and `skills/common/subagent-model.test.py` enforces both:
 - **Every sub-agent call names its `model`**, the calling skill's own tier unless it says otherwise
   (`skills/common/sub-agent-patterns.md` § Always pass `model`).
 - **`/architect:pipeline` runs every phase as a sub-agent on the manifest's `model`**, never inline
-  (`skills/pipeline/SKILL.md` § Phase Execution). The price is that a phase cannot ask the user:
+  (`skills/architect/entry/pipeline/SKILL.md` § Phase Execution). The price is that a phase cannot ask the user:
   what it would have asked is recorded `unasked` in the Open Questions store. Phase calls pass
   `run_in_background: false` and tell the phase to do the same for its own sub-agents: a
   non-interactive run otherwise launches parallel calls in the background and loses the ones still

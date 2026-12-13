@@ -31,7 +31,7 @@ import system_migration_artifacts as M  # noqa: E402
 REPO = M.REPO
 SAMPLE = os.path.join(REPO, "samples", "migration-shop", "project")  # its migration/ is a project's reports/10_migration/
 FIXTURE = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures", "stages", "migration-waves.json")
-SKILL = os.path.join(REPO, "skills", "design-migration-bridge")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "design-migration-bridge")
 SCRATCH = tempfile.mkdtemp(prefix="migration-waves-")
 FAILURES = 0
 CHECKS = 0

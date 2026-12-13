@@ -34,7 +34,7 @@ import system_migration_artifacts as M  # noqa: E402
 
 REPO = M.REPO
 FIXTURES = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures")
-SKILL = os.path.join(REPO, "skills", "verify-behavioral-equivalence")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "verify-behavioral-equivalence")
 CURRENT = M.schema_versions()[-1]
 TOKEN = "tok-" + "7d1f2c9a8b4e"
 NOW = "2026-12-11T12:00:00Z"

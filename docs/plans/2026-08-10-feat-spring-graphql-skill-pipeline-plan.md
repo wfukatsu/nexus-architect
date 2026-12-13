@@ -217,7 +217,7 @@ hybrid は condition evaluator が `api_style_graphql` と `api_style_rest` の�
 
 ### Claude/Codex compatibility
 
-- `skills/design-graphql/SKILL.md` と `skills/generate-graphql-code/SKILL.md` を正規配置する。
+- `skills/architect/design/design-graphql/SKILL.md` と `skills/architect/codegen/generate-graphql-code/SKILL.md` を正規配置する。
 - architect plugin の command discovery／metadata を既存方式に従って更新する。
 - `CLAUDE.md`、`README.md`、`docs/skill-reference.md`、`docs/skill-reference_ja.md`、`AGENTS.md` の model recommendation と command list を更新する。
 - Claude 固有 frontmatter と Codex mapping を保持する。
@@ -434,12 +434,12 @@ hybrid では同じ business operation の REST と GraphQL が authorization、
 
 ### Internal
 
-- `skills/design-api/SKILL.md`
-- `skills/design-implementation/SKILL.md`
-- `skills/generate-api-code/SKILL.md`
-- `skills/generate-contract-tests/SKILL.md`
-- `skills/review-api-security/SKILL.md`
-- `skills/verify-implementation/SKILL.md`
+- `skills/architect/design/design-api/SKILL.md`
+- `skills/architect/design/design-implementation/SKILL.md`
+- `skills/architect/codegen/generate-api-code/SKILL.md`
+- `skills/architect/codegen/generate-contract-tests/SKILL.md`
+- `skills/architect/review/review-api-security/SKILL.md`
+- `skills/architect/codegen/verify-implementation/SKILL.md`
 - `skills/common/skill-dependencies.yaml`
 - `rules/api/api-contract-fidelity.md`
 - `rules/api/api-error-standard.md`

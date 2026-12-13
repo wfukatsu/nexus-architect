@@ -209,7 +209,7 @@ has its own users, and a branch is authorized by the cluster it runs on (H1 … 
 ## 6. From a Design to a Verified Cluster
 
 1. Write `work/scalardb-access-control.json` with `auth.oidc` and one `token_profiles` entry per
-   kind of caller (`skills/design-scalardb-access-control/reference/design-schema.md`).
+   kind of caller (`skills/architect/design/design-scalardb-access-control/reference/design-schema.md`).
 2. `scalardb_access_control.py <project> check` refuses a claim the node would refuse, an OIDC
    user without a profile, a profile without a case it is denied, and a case whose expected
    outcome the claim does not produce.

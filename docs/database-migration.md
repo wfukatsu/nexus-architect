@@ -282,9 +282,9 @@ pip install python-dotenv pymysql cryptography 'psycopg[binary]' oracledb
 ### Python Extractors
 
 Each database has a dedicated Python extractor script:
-- `skills/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py`
-- `skills/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py`
-- `skills/migrate-postgresql/analyze-postgresql-schema/scripts/postgresql_db_extractor.py`
+- `skills/architect/migration/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py`
+- `skills/architect/migration/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py`
+- `skills/architect/migration/migrate-postgresql/analyze-postgresql-schema/scripts/postgresql_db_extractor.py`
 
 ### Subagent Templates
 

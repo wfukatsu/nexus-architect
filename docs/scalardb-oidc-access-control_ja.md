@@ -205,7 +205,7 @@ Connection session = DriverManager.getConnection("jdbc:postgresql://<host>:5432/
 ## 6. 設計から、検証済みのクラスタまで
 
 1. `work/scalardb-access-control.json` に `auth.oidc` と、呼び出し元の種類ごとの `token_profiles` を書きます
-   （`skills/design-scalardb-access-control/reference/design-schema.md`）。
+   （`skills/architect/design/design-scalardb-access-control/reference/design-schema.md`）。
 2. `scalardb_access_control.py <project> check` は、ノードが拒否するクレーム、プロファイルのない OIDC ユーザー、
    拒否されるケースのないプロファイル、クレームから導かれる結果と期待が食い違うケースを拒否します。
 3. `sql`・`claims`・`properties` が、文、トークンのクレーム、ノードの設定を書き出します。

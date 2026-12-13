@@ -14,6 +14,7 @@ skill is removed or renamed.
 
 | Where | What changes |
 |-------|--------------|
+| The skill's directory | `skills/architect/<stage>/<name>/` (the stage folders are in `docs/pipeline-map.md` § Where a Skill Lives), `skills/scalardb/<name>/`, `skills/product/<name>/` or `skills/infra/<name>/`. `tools/lib/skill_paths.test.py` fails any other place. Move a skill with `git mv` |
 | `.claude-plugin/marketplace.json` | The directory in the plugin's `skills` array. The ten nested migration sub-skills are the one deliberate exception |
 | `skills/common/skill-dependencies.yaml` or `skills/product/common/skill-dependencies.yaml` | Only when the skill is a pipeline phase: its entry with `model`, `outputs`, dependencies |
 | `tools/lib/pipeline_status_data.py` `EXTENSION_PHASES`, and `DOC_EXTENSION_TIER` in its test | Only for an architect skill of the manual extension tier. The skill then also carries a `## Progress Registry` section |

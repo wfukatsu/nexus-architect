@@ -1276,12 +1276,12 @@ def derive_phase(name, spec, entry, project_dir, options, project_name,
     # it ran, so they outrank an entry still sitting at the default. Every other recorded
     # status is a statement some skill actually made, and keeps its authority.
     unstamped = recorded == "pending" and written > 0
-    # Two exceptions, both the profile's (skills/pipeline/SKILL.md § Profile and Depth):
+    # Two exceptions, both the profile's (skills/architect/entry/pipeline/SKILL.md § Profile and Depth):
     # a phase the run excludes cannot be running — a live status under an exclusion is a
     # stamp from a run with another profile, shown as skipped and reported; and a `skipped`
     # whose summary names an exclusion ("outside profile poc", "depth minimal") that no
     # longer holds is the old profile's record, not this one's, so the phase is pending again.
-    # The same goes for a cascade skip ("dependency <name> failed", skills/pipeline/SKILL.md
+    # The same goes for a cascade skip ("dependency <name> failed", skills/architect/entry/pipeline/SKILL.md
     # § Error Handling): the phase did not run and was not declined, so it is work still
     # owed — pending, blocked by the failed phase until that one is redone (#216).
     excluded_live = (recorded if recorded in LIVE_STATUSES
@@ -1556,7 +1556,7 @@ def derive_all(project_dir, plugin=None, progress=None, section="pipeline"):
         # its output "when present", and a failure that blocked them would cascade one
         # optional phase's failure through the design, every review and the report. The
         # orchestrator moves the failed phase's partial outputs aside before a dependent
-        # runs (skills/pipeline/SKILL.md § Error Handling). A required dependency blocks
+        # runs (skills/architect/entry/pipeline/SKILL.md § Error Handling). A required dependency blocks
         # until it is done, failed or not.
         state["blocked_by"] = [d for d in state["depends_on"]
                                if d in phases and phases[d]["status"] not in done

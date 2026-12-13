@@ -5,7 +5,7 @@
 
 Reads reports/00_summary/full-report.html (what tools/build-report.py wrote), work/pipeline-progress.json,
 reports/review/review-synthesis.json and the evaluation reports, and prints one JSON document: the
-five dimensions of skills/review-report/SKILL.md, each with what was measured, the findings the
+five dimensions of skills/architect/report/review-report/SKILL.md, each with what was measured, the findings the
 measurements imply (RPT-1xx … RPT-5xx, severity, location, recommendation), and the score the skill's
 own 1–5 scale assigns to those measurements; then the weighted score and the verdict the skill's
 thresholds give. The reviewing agent reads this, judges what a script cannot (whether a covered

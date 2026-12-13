@@ -24,15 +24,15 @@ Codex で利用するには、Claude Code 固有の plugin 配布、tool 名、T
 | Claude plugin 前提 | Codex は `.claude-plugin/marketplace.json` / `plugin.json` を plugin として読まないため、51 skills が `/architect:*` / `/scalardb:*` として登録されない | `README.md:3`, `.claude-plugin/marketplace.json:11` |
 | Claude CLI 前提 | `claude plugin marketplace add/install/update` は Codex では使えない | `README.md:10`, `README.md:244` |
 | slash command 前提 | `/architect:start`, `/scalardb:model` などは Codex では単なるテキスト。Codex skill として使うには `~/.codex/skills` へ移植するか、対象 `SKILL.md` を明示的に読む必要がある | `CLAUDE.md:16`, `CLAUDE.md:29` |
-| Claude tool 名 | `Read`, `Write`, `Edit`, `Bash`, `Glob/Grep`, `WebFetch`, `Task`, `AskUserQuestion`, `Skill` などの指示が多数ある。Codex では AGENTS.md のマッピングに従って置換が必要 | `CLAUDE.md:130`, `skills/investigate/SKILL.md:35` |
-| Task / Subagent 設計 | DB migration 系は Claude の `Task` サブエージェントを強く前提にしている。Codex では順次メインスレッドで実行するか、Codex 側の明示的な sub-agent 許可が必要 | `skills/migrate-mysql/SKILL.md:304`, `skills/migrate-mysql/SKILL.md:358`, `skills/migrate-database/SKILL.md:68` |
-| AskUserQuestion | Claude の質問ツール前提。Codex では番号付き選択肢をチャットで提示して、ユーザーの回答を待つ必要がある | `skills/migrate-database/SKILL.md:25`, `skills/start/SKILL.md:46` |
-| `.claude/` パス前提 | DB 設定、出力、参照 docs が `.claude/...` に固定されている箇所が多い。Codex で使うなら `.codex/` に寄せるか、互換ディレクトリとして `.claude/` を残す判断が必要 | `skills/migrate-mysql/SKILL.md:43`, `skills/review-code/SKILL.md:127`, `skills/docs/SKILL.md:28` |
-| `CLAUDE_PLUGIN_ROOT` 前提 | migration 系は `CLAUDE_PLUGIN_ROOT` と `~/.claude/plugins` 探索に依存する。Codex では通常この環境変数はない | `skills/migrate-mysql/SKILL.md:19`, `skills/migrate-mysql/SKILL.md:31` |
+| Claude tool 名 | `Read`, `Write`, `Edit`, `Bash`, `Glob/Grep`, `WebFetch`, `Task`, `AskUserQuestion`, `Skill` などの指示が多数ある。Codex では AGENTS.md のマッピングに従って置換が必要 | `CLAUDE.md:130`, `skills/architect/analysis/investigate/SKILL.md:35` |
+| Task / Subagent 設計 | DB migration 系は Claude の `Task` サブエージェントを強く前提にしている。Codex では順次メインスレッドで実行するか、Codex 側の明示的な sub-agent 許可が必要 | `skills/architect/migration/migrate-mysql/SKILL.md:304`, `skills/architect/migration/migrate-mysql/SKILL.md:358`, `skills/architect/migration/migrate-database/SKILL.md:68` |
+| AskUserQuestion | Claude の質問ツール前提。Codex では番号付き選択肢をチャットで提示して、ユーザーの回答を待つ必要がある | `skills/architect/migration/migrate-database/SKILL.md:25`, `skills/architect/entry/start/SKILL.md:46` |
+| `.claude/` パス前提 | DB 設定、出力、参照 docs が `.claude/...` に固定されている箇所が多い。Codex で使うなら `.codex/` に寄せるか、互換ディレクトリとして `.claude/` を残す判断が必要 | `skills/architect/migration/migrate-mysql/SKILL.md:43`, `skills/scalardb/review-code/SKILL.md:127`, `skills/scalardb/docs/SKILL.md:28` |
+| `CLAUDE_PLUGIN_ROOT` 前提 | migration 系は `CLAUDE_PLUGIN_ROOT` と `~/.claude/plugins` 探索に依存する。Codex では通常この環境変数はない | `skills/architect/migration/migrate-mysql/SKILL.md:19`, `skills/architect/migration/migrate-mysql/SKILL.md:31` |
 | Hooks | `PostToolUse` hook が Claude の `Write/Edit/MultiEdit` tool payload を前提にしているため、Codex の編集では自動発火しない | `hooks/validate-frontmatter.sh:2`, `hooks/validate-mermaid.sh:2` |
 | 権限設定 | `.claude/settings.local.json` の `Bash(...)`, `Read(...)` 許可ルールは Codex の sandbox/approval には反映されない | `.claude/settings.local.json:2` |
-| WebFetch | `WebFetch` 指示は Codex では web/curl/Context7 相当へ置換が必要。ネットワーク制限下では承認が必要になる場合がある | `skills/docs/SKILL.md:13` |
-| model 指定 | `model: sonnet` などの frontmatter は Claude plugin 側の指定で、Codex ではそのまま効かない | `skills/migrate-mysql/SKILL.md:5`, `skills/start/SKILL.md:5` |
+| WebFetch | `WebFetch` 指示は Codex では web/curl/Context7 相当へ置換が必要。ネットワーク制限下では承認が必要になる場合がある | `skills/scalardb/docs/SKILL.md:13` |
+| model 指定 | `model: sonnet` などの frontmatter は Claude plugin 側の指定で、Codex ではそのまま効かない | `skills/architect/migration/migrate-mysql/SKILL.md:5`, `skills/architect/entry/start/SKILL.md:5` |
 
 ## 影響が大きい領域
 
@@ -50,10 +50,10 @@ Codex で同等に使うには、各 `skills/*/SKILL.md` を Codex skill 形式�
 
 最も Claude Code 依存が強いのは以下の DB migration orchestrator です。
 
-- `skills/migrate-oracle/SKILL.md`
-- `skills/migrate-mysql/SKILL.md`
-- `skills/migrate-postgresql/SKILL.md`
-- `skills/migrate-database/SKILL.md`
+- `skills/architect/migration/migrate-oracle/SKILL.md`
+- `skills/architect/migration/migrate-mysql/SKILL.md`
+- `skills/architect/migration/migrate-postgresql/SKILL.md`
+- `skills/architect/migration/migrate-database/SKILL.md`
 
 これらは次の前提を持ちます。
 
@@ -72,8 +72,8 @@ ScalarDB 系 skill の多くは `.claude/docs/` や `.claude/rules/` を参照�
 
 例:
 
-- `skills/docs/SKILL.md:28` は `.claude/docs/` を参照
-- `skills/review-code/SKILL.md:127` は `.claude/docs/*` と `.claude/rules/*` を参照
+- `skills/scalardb/docs/SKILL.md:28` は `.claude/docs/` を参照
+- `skills/scalardb/review-code/SKILL.md:127` は `.claude/docs/*` と `.claude/rules/*` を参照
 - DB migration 系は `.claude/configuration/databases.env` と `.claude/output/` を参照
 
 Codex 対応では、参照パスをリポジトリ相対パスに統一するか、`.claude/` 互換ディレクトリを生成する必要があります。

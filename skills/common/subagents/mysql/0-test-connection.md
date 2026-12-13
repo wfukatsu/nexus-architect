@@ -10,7 +10,7 @@ Test the MySQL database connection. Execute this exact command:
 ```bash
 START_SECS=$(date +%s)
 
-python "<PLUGIN_ROOT>/skills/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py" --test --config .claude/configuration/databases.env
+python "<PLUGIN_ROOT>/skills/architect/migration/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py" --test --config .claude/configuration/databases.env
 
 END_SECS=$(date +%s)
 DURATION_SECONDS=$((END_SECS - START_SECS))

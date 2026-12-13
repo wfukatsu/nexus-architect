@@ -34,7 +34,7 @@ import system_migration_artifacts as M  # noqa: E402
 REPO = M.REPO
 SAMPLE = os.path.join(REPO, "samples", "migration-shop", "project")
 FIXTURES = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures", "stages")
-SKILL = os.path.join(REPO, "skills", "design-cutover")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "design-cutover")
 SCRATCH = tempfile.mkdtemp(prefix="migration-cutover-")
 FAILURES = 0
 CHECKS = 0

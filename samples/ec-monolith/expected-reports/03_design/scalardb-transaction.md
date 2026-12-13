@@ -57,7 +57,7 @@ input_files:
 
 - TX-002 は **二集約・一トランザクションの唯一の例外**（ADR-002、@rules/design/aggregate-design.md §4 第 3 ケース）。StockItem と Reservation を同じ `product_id` パーティションに置くことで、1 トランザクションが 1 パーティション内に閉じ、INV-2（reserved = 引当合計）をトランザクション境界で守る。`confirmReservation`（`OrderConfirmed` 消費）は Reservation 単独の書込みで TX-002 の変種として扱う。
 - TX-001 の `ship` は `CanBeShipped` を **トランザクション内で** `orders` の引当済み明細数から評価する。Reservation（Inventory 名前空間）を読みに行かない — 跨コンテキストの読み取りを持ち込まないため、`StockReserved` 消費時に `orders.reserved_lines` を加算しておく。
-- OCC 競合率目標 5% 未満（@skills/design-scalardb）。唯一超えうるのが TX-002 の人気商品で、`adjust`（倉庫）と `reserve`（注文）が同じ行を奪い合う。セール時は商品ごとの引当をキュー化して直列化する余地を残す（OQ-014）。
+- OCC 競合率目標 5% 未満（@skills/architect/design/design-scalardb）。唯一超えうるのが TX-002 の人気商品で、`adjust`（倉庫）と `reserve`（注文）が同じ行を奪い合う。セール時は商品ごとの引当をキュー化して直列化する余地を残す（OQ-014）。
 
 ## 3. Saga: 注文確定
 
@@ -84,7 +84,7 @@ input_files:
 
 ### 3.3 `payment_timeout` reaper
 
-@skills/design-scalardb の TCC / expiring-state チェックリストに従う。
+@skills/architect/design/design-scalardb の TCC / expiring-state チェックリストに従う。
 
 | 項目 | 設計 |
 |------|------|
@@ -96,7 +96,7 @@ input_files:
 
 ### 3.4 冪等テーブル（inbox）
 
-consumer ごとに 1 テーブル。行の挿入は **業務書込みと同一トランザクション**（durable start / idempotency guard）。行があれば消費済みとして ack のみ行う。`FAILED` を記録して再試行を止めることはしない — 失敗は ack せず再配信に任せ、消費済みの行だけが再実行を抑止する（@skills/design-scalardb Saga チェックリスト 5）。
+consumer ごとに 1 テーブル。行の挿入は **業務書込みと同一トランザクション**（durable start / idempotency guard）。行があれば消費済みとして ack のみ行う。`FAILED` を記録して再試行を止めることはしない — 失敗は ack せず再配信に任せ、消費済みの行だけが再実行を抑止する（@skills/architect/design/design-scalardb Saga チェックリスト 5）。
 
 | Inbox | Consumer | Key | 受けるイベント | 保持期間 |
 |-------|----------|-----|----------------|----------|

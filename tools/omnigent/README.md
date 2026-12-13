@@ -5,7 +5,7 @@ nexus-architect skills, which are otherwise packaged as Claude Code plugins. See
 repository-root [`AGENTS.md`](../../AGENTS.md) § Runtimes for the runtime mapping
 (tools, `Agent` dispatch, `AskUserQuestion` gating, hooks, pipeline sequencing).
 
-These helpers are **additive and non-invasive** — they read the existing `skills/*/SKILL.md`
+These helpers are **additive and non-invasive** — they read the existing `skills/**/SKILL.md`
 files and never modify them, the plugin manifest, or `AGENTS.md`.
 
 ## `load-skill.sh`

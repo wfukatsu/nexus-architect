@@ -37,7 +37,7 @@ suite = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(suite)
 
 REPO = M.REPO
-SKILL = os.path.join(REPO, "skills", "assess-migration-readiness")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "assess-migration-readiness")
 CURRENT = M.schema_versions()[-1]
 RUN_AT = "2026-12-11T12:00:00Z"
 NOW = "2026-12-12T12:00:00Z"

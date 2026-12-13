@@ -35,7 +35,7 @@ trees, and its consolidated report is the architect one — a project holding on
 `reports/00_core`, `01_ux`, `02_spec`, `03_domain` is a **product** project, and an
 empty tree is architect. The skills pass `--layout` explicitly rather than rely on this. Each is skipped when its directory is absent
 or holds nothing renderable. The `<h2 id>`s are the canonical section identifiers of
-`skills/report/SKILL.md` / `skills/product/report/SKILL.md` § Input Sources.
+`skills/architect/report/report/SKILL.md` / `skills/product/report/SKILL.md` § Input Sources.
 
 architect — output `reports/00_summary/full-report.html` (+ `.md`)
 
@@ -609,7 +609,7 @@ def perspective_scores(synthesis):
 
 def synthesis_gaps(synthesis):
     """The keys the executive summary reads and this synthesis does not carry in the shape
-    skills/review-synthesizer/SKILL.md § JSON Output defines. Empty when it is complete."""
+    skills/architect/review/review-synthesizer/SKILL.md § JSON Output defines. Empty when it is complete."""
     gaps = []
     if not synthesis.get("generated_at"):
         gaps.append("generated_at")
@@ -1207,7 +1207,7 @@ class ReportBuilder:
                 sys.stderr.write(
                     "build-report: warning: reports/review/review-synthesis.json lacks %s — "
                     "the executive summary shows `?` or an empty cell there "
-                    "(skills/review-synthesizer/SKILL.md § JSON Output)\n" % ", ".join(missing))
+                    "(skills/architect/review/review-synthesizer/SKILL.md § JSON Output)\n" % ", ".join(missing))
         return self.summary_section(progress, synthesis, self.open_questions())
 
     def header_meta(self, progress, target_path, now):

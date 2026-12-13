@@ -38,11 +38,11 @@ MODEL_AFTER = re.compile(r'subagent_type\s*[:=]\s*"[A-Za-z:-]+"`?,\s*`?model\s*[
 
 # Skills that run other skills' phases. Their phase call takes its model from the manifest, so the
 # placeholder is right there and wrong anywhere else.
-ORCHESTRATORS = {os.path.join("skills", "pipeline", "SKILL.md"),
-                 os.path.join("skills", "start", "SKILL.md"),
+ORCHESTRATORS = {os.path.join("skills", "architect", "entry", "pipeline", "SKILL.md"),
+                 os.path.join("skills", "architect", "entry", "start", "SKILL.md"),
                  os.path.join("skills", "product", "start", "SKILL.md")}
 # The two that also run phases inline. A tier of their own would be the tier of every inline phase.
-INTERACTIVE = ORCHESTRATORS - {os.path.join("skills", "pipeline", "SKILL.md")}
+INTERACTIVE = ORCHESTRATORS - {os.path.join("skills", "architect", "entry", "pipeline", "SKILL.md")}
 
 skills = []
 for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
@@ -122,12 +122,12 @@ for rel in sorted(ORCHESTRATORS):
           "concurrent sub-agent limit is reached, do not retry" in text)
     check("%s tells the phase to keep its own sub-agents in the foreground" % rel,
           "pass `run_in_background: false`" in text and "do not finish until they have returned" in text)
-    if rel != "skills/pipeline/SKILL.md":
+    if rel != "skills/architect/entry/pipeline/SKILL.md":
         check("%s says what to do when a phase is launched in the background" % rel,
               "may run the phase in the background anyway" in text
               and "end the turn" in text and "completion notice" in text
               and "without waiting to be asked" in text)
-    if rel == "skills/start/SKILL.md":
+    if rel == "skills/architect/entry/start/SKILL.md":
         check("%s puts a phase's questions before the phases that depend on it" % rel,
               "only then start a phase that depends on the one that" in text
               and "before\n`review-synthesizer` starts" in text)
@@ -148,13 +148,13 @@ for phase in phases:
         hint = re.search(r"^argument-hint:.*$", fh.read().split("---", 2)[1], re.M)
     if hint and "--auto" in hint.group(0):
         dialogue.add(phase)
-with open(os.path.join(ROOT, "skills", "start", "SKILL.md"), encoding="utf-8") as fh:
+with open(os.path.join(ROOT, "skills", "architect", "entry", "start", "SKILL.md"), encoding="utf-8") as fh:
     start = fh.read()
 listed = re.search(r"offers `--auto` — (.*?) — because", start, re.S)
 named = set(re.findall(r"`([a-z0-9-]+)`", listed.group(1))) if listed else set()
-check("skills/start/SKILL.md names exactly the phases whose signature offers --auto (%d)"
+check("skills/architect/entry/start/SKILL.md names exactly the phases whose signature offers --auto (%d)"
       % len(dialogue), named == dialogue, sorted(named ^ dialogue))
-check("skills/start/SKILL.md asks the user what a sub-agent phase could not",
+check("skills/architect/entry/start/SKILL.md asks the user what a sub-agent phase could not",
       "Then ask what the phase could not" in start)
 
 print("The shared pattern library")
@@ -217,7 +217,7 @@ check("no manifest output has a name a sub-agent is refused when writing", not u
 
 # Under a spending cap the orchestrator may have a phase do less than its skill describes, but not
 # quietly: the pipeline skill has to say where that is recorded.
-with open(os.path.join(ROOT, "skills", "pipeline", "SKILL.md"), encoding="utf-8") as fh:
+with open(os.path.join(ROOT, "skills", "architect", "entry", "pipeline", "SKILL.md"), encoding="utf-8") as fh:
     pipeline_text = fh.read()
 check("the pipeline says a cheaper method under a budget cap is recorded and reported",
       "short of budget" in pipeline_text and "`warnings`" in pipeline_text

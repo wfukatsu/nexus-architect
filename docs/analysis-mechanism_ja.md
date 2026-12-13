@@ -159,7 +159,7 @@ grep と違い参照はスコープ解決されるため、同名の別シンボ
   `StockKeeper#secure`）を突き止める
 - **結合度の証拠** — モジュール間参照の fan-in / fan-out が MMI 結合度軸の根拠になる
 
-これを実現している指示文（`skills/analyze/SKILL.md`）:
+これを実現している指示文（`skills/architect/analysis/analyze/SKILL.md`）:
 
 > - **Serena MCP** — Symbol relationship analysis via `find_symbol`, `find_referencing_symbols` (preferred)
 > - Cross-reference ubiquitous language with actual naming in the code
@@ -204,7 +204,7 @@ define-requirements は設計書・RFP・議事録の文章を次のロジック
 
 #### 7.3.1 処理列の詳細 — Intake から書き戻しまで
 
-実行手順（`skills/define-requirements/SKILL.md` Execution Steps）を分解すると:
+実行手順（`skills/architect/entry/define-requirements/SKILL.md` Execution Steps）を分解すると:
 
 **Step 1: Intake** — `--input` の Markdown / テキスト / PDF を全て読む。`target_path` が
 あれば Glob/Grep で技術スタック・DB 使用・外部連携も調べる。既存成果物
@@ -260,7 +260,7 @@ Microservice Transaction API の選択は設計フェーズに委ねる。アプ
 要件ノードを追記する（`FR-` ノードは `upstream: ["FEAT-…"]` を持ち、新規要件は
 `upstream` 空）。フロントマターの `input_files` に読んだ文書のパスを残す。
 
-指示文（`skills/define-requirements/SKILL.md`）:
+指示文（`skills/architect/entry/define-requirements/SKILL.md`）:
 
 > - **Never fabricate requirements.** Every requirement must be grounded in an input document, an existing artifact, or a user answer. Never guess.
 > - **Ask before writing `TBD`.** An unknown the materials do not answer is put to the user with `AskUserQuestion` — 2–4 candidate answers derived from the materials, each described by what it changes downstream, with the harness-appended "Other" carrying any answer the options cannot express.
@@ -303,7 +303,7 @@ analyze スキルが用語辞書を導く流れ。**1つの文書から抜き出
 5. **ズレ分類** — 各用語を「一致 / 別名実装（naming drift）/ 未実装（ギャップ）」に分類し、
    ドメイン-コード対応表に記録
 
-これを実現している指示文（`skills/analyze/SKILL.md`）:
+これを実現している指示文（`skills/architect/analysis/analyze/SKILL.md`）:
 
 > - **Read** — Extract domain knowledge from documentation, comments, and test cases
 > - Cross-reference ubiquitous language with actual naming in the code
@@ -386,7 +386,7 @@ severity、location、recommendation 付き JSON）を返す。視点スコア�
 次元の数は視点によって 3 つまたは 4 つである。
 
 `/architect:pipeline` のもとでは、この二重の並列に実行上の制約が 3 つかかる
-（`skills/pipeline/SKILL.md` § Phase Execution。いずれも Claude Code v2.1.294 での実測に基づく）。
+（`skills/architect/entry/pipeline/SKILL.md` § Phase Execution。いずれも Claude Code v2.1.294 での実測に基づく）。
 
 - **各フェーズは、マニフェストの `model` を指定したサブエージェントとして動く。** スキルの `model` が
   効くのは、利用者がそのコマンドを直接入力したときだけで、別のスキルから呼ばれたときには効かない。
@@ -400,7 +400,7 @@ severity、location、recommendation 付き JSON）を返す。視点スコア�
 `/architect:start` では、3 つ目の制約が成り立たない。対話セッションの Agent ツールには、
 フォアグラウンドを指定する引数がなく、フェーズはバックグラウンドで起動される（Claude Code v2.1.295 で
 実測。通しの実行 1 回で、21 件のフェーズ呼び出しがすべてそうなった）。対話セッションでは、完了の通知が
-オーケストレーターを再開させるので、結果は失われない。その代わり、`skills/start/SKILL.md` が
+オーケストレーターを再開させるので、結果は失われない。その代わり、`skills/architect/entry/start/SKILL.md` が
 次の手順を定めている。
 
 - オーケストレーターは、実行中のフェーズを利用者に伝えてターンを終え、完了の通知で再開する。
@@ -427,7 +427,7 @@ review-synthesizer は全視点の JSON を突合して統合する:
 統合結果は `review-synthesis.md` と `review-synthesis.json` の 2 つに書かれる。JSON のほうは、
 統合レポートのエグゼクティブサマリー（`tools/build-report.py`）が項目名で読む契約である。
 `generated_at`、数値の `perspective_scores`、`gate_evaluation` の `PASS` と `CONDITIONAL_PASS`、
-`findings_summary` の件数が決まった名前で入る（`skills/review-synthesizer/SKILL.md` § JSON Output）。
+`findings_summary` の件数が決まった名前で入る（`skills/architect/review/review-synthesizer/SKILL.md` § JSON Output）。
 項目が欠けていると、ビルドは警告を 1 行出し、対応する欄を `?` にする。
 
 閾値が設定ファイルに externalize されているため、**合否判定はモデルの裁量ではなく
@@ -532,10 +532,10 @@ nexus-architect の解析は、次の4点の組み合わせで成立していま
 | ファイル | 役割 |
 |----------|------|
 | `skills/common/skill-dependencies.yaml` | パイプライン依存関係の単一情報源 |
-| `skills/investigate/SKILL.md` | コードベース一次調査 |
-| `skills/analyze/SKILL.md` | ドメイン知識の構造化 |
-| `skills/evaluate-mmi/SKILL.md` / `skills/evaluate-ddd/SKILL.md` | 並列サブエージェント評価 |
-| `skills/define-requirements/SKILL.md` | 設計ドキュメントの取り込みとギャップ分析 |
+| `skills/architect/analysis/investigate/SKILL.md` | コードベース一次調査 |
+| `skills/architect/analysis/analyze/SKILL.md` | ドメイン知識の構造化 |
+| `skills/architect/evaluation/evaluate-mmi/SKILL.md` / `skills/architect/evaluation/evaluate-ddd/SKILL.md` | 並列サブエージェント評価 |
+| `skills/architect/entry/define-requirements/SKILL.md` | 設計ドキュメントの取り込みとギャップ分析 |
 | `rules/design/evaluation-frameworks.md` | MMI / DDD の採点式 |
 | `skills/common/sub-agent-patterns.md` | サブエージェント8パターン |
 | `hooks/hooks.json` | 出力検証フック |

@@ -32,7 +32,7 @@ import system_migration_artifacts as M  # noqa: E402
 REPO = M.REPO
 SAMPLE = os.path.join(REPO, "samples", "migration-shop", "project")  # its migration/ is a project's reports/10_migration/
 FIXTURES = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures", "stages")
-SKILL = os.path.join(REPO, "skills", "design-data-migration")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "design-data-migration")
 SCRATCH = tempfile.mkdtemp(prefix="migration-reconcile-")
 FAILURES = 0
 CHECKS = 0

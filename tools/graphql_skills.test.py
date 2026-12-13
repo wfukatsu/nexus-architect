@@ -131,18 +131,18 @@ def main():
     architect = next(item for item in marketplace["plugins"]
                      if item["name"] == "architect")
     check("Claude plugin exposes both skills",
-          {"./skills/design-graphql", "./skills/generate-graphql-code"}
+          {"./skills/architect/design/design-graphql", "./skills/architect/codegen/generate-graphql-code"}
           <= set(architect["skills"]))
 
     print("GraphQL design safety contract")
-    design_skill = read("skills/design-graphql/SKILL.md")
-    generator_skill = read("skills/generate-graphql-code/SKILL.md")
+    design_skill = read("skills/architect/design/design-graphql/SKILL.md")
+    generator_skill = read("skills/architect/codegen/generate-graphql-code/SKILL.md")
     selection_rule = read("rules/api/api-style-selection.md")
     contract_rule = read("rules/api/graphql-contract-fidelity.md")
     security_rule = read("rules/api/graphql-security-checks.md")
     error_rule = read("rules/api/api-error-standard.md")
-    design_api_skill = read("skills/design-api/SKILL.md")
-    security_review = read("skills/review-api-security/SKILL.md")
+    design_api_skill = read("skills/architect/design/design-api/SKILL.md")
+    security_review = read("skills/architect/review/review-api-security/SKILL.md")
 
     check("database does not select GraphQL",
           "Never select GraphQL merely because ScalarDB is selected" in design_skill

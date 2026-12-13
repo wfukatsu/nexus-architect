@@ -48,15 +48,15 @@ def section(text, start, end):
 
 
 def main():
-    deliver = read("skills/deliver-backlog/SKILL.md")
-    deliver_raw = raw("skills/deliver-backlog/SKILL.md")
-    review = read("skills/review-issue/SKILL.md")
-    review_raw = raw("skills/review-issue/SKILL.md")
-    capture_raw = raw("skills/capture-followup/SKILL.md")
-    implement = read("skills/implement-backlog/SKILL.md")
-    merge = read("skills/merge-issue/SKILL.md")
-    capture = read("skills/capture-followup/SKILL.md")
-    export = read("skills/export-backlog/SKILL.md")
+    deliver = read("skills/architect/backlog/deliver-backlog/SKILL.md")
+    deliver_raw = raw("skills/architect/backlog/deliver-backlog/SKILL.md")
+    review = read("skills/architect/backlog/review-issue/SKILL.md")
+    review_raw = raw("skills/architect/backlog/review-issue/SKILL.md")
+    capture_raw = raw("skills/architect/backlog/capture-followup/SKILL.md")
+    implement = read("skills/architect/backlog/implement-backlog/SKILL.md")
+    merge = read("skills/architect/backlog/merge-issue/SKILL.md")
+    capture = read("skills/architect/backlog/capture-followup/SKILL.md")
+    export = read("skills/architect/backlog/export-backlog/SKILL.md")
     claims = read("skills/common/backlog-claims.md")
     gate = read("rules/delivery/ai-code-quality-gate.md")
     refs = read("docs/skill-reference.md") + read("docs/skill-reference_ja.md")
@@ -86,7 +86,7 @@ def main():
           "Continue without asking only when `--yes-merge` was typed" in deliver)
     check("deliver-backlog: argument-hint carries --yes-pr",
           re.search(r"^argument-hint:.*--yes-pr", deliver_raw, re.M) is not None)
-    gates = section(raw("skills/deliver-backlog/SKILL.md"), "## Outward-facing actions and their gates", "## Execution Strategy")
+    gates = section(raw("skills/architect/backlog/deliver-backlog/SKILL.md"), "## Outward-facing actions and their gates", "## Execution Strategy")
     rows = [l for l in gates.splitlines() if l.startswith("| ")][2:]
     check("deliver-backlog: the gate table lists the push, PR, remote create and merge rows",
           any("Push the Issue" in r for r in rows) and any("Open the PR/MR" in r for r in rows)
@@ -145,7 +145,7 @@ def main():
           "## Shared files" in claims and "shared-update" in claims and "expect=" in claims)
     for name, text in (("implement-backlog", implement), ("review-issue", review), ("merge-issue", merge),
                        ("capture-followup", capture), ("export-backlog", export),
-                       ("estimate-backlog", read("skills/estimate-backlog/SKILL.md"))):
+                       ("estimate-backlog", read("skills/architect/estimate/estimate-backlog/SKILL.md"))):
         check("%s: shared files are written through shared-update, not a plain edit" % name,
               "shared-update" in text or "backlog-claims.md § Shared files" in text)
     check("implement-backlog: branch passed to the worktree is the review/merge branch",
@@ -240,7 +240,7 @@ def main():
           and "(the mirror write failed) is re-mirrored at step 3" not in rules_claims)
     check("deliver-backlog: Step 1 settles an unlabelled local claim as backlog-claims § Rules does",
           "label history" in deliver and "`unasked`" in deliver)
-    estimate = read("skills/estimate-backlog/SKILL.md")
+    estimate = read("skills/architect/estimate/estimate-backlog/SKILL.md")
     check("estimate-backlog: --auto is defined and never skips the --write-tracker gate",
           "**`--auto` answers questions" in estimate and "never skips the `--write-tracker` approval gate" in estimate)
     check("estimate-backlog: the manifest is written through shared-update",

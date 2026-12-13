@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
 print("Where it is wired")
 read = lambda p: open(os.path.join(ROOT, p), encoding="utf-8").read()
-for skill in ("skills/design-scalardb/SKILL.md", "skills/review-scalardb/SKILL.md"):
+for skill in ("skills/architect/design/design-scalardb/SKILL.md", "skills/architect/review/review-scalardb/SKILL.md"):
     check("%s runs the validator" % skill, "tools/lib/transaction_checklists.py" in read(skill))
 
 print("\n%d check(s), %d failure(s)" % (checks, len(failures)))
