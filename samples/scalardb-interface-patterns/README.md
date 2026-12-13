@@ -167,10 +167,15 @@ runs Spring Boot 4.2.0, which brings Hibernate 7, and A1, A2, A5 and D5 pass on 
 
 - **More than one node per cluster, or per coordinator.** Every cluster and the Transaction
   Coordinator run as one standalone node, so membership, routing between nodes and failover are
-  not exercised. Neither is a failure in the middle of a commit.
+  not exercised. The only membership type a cluster has is `KUBERNETES`
+  (`scalardb-cluster/scalardb-cluster-configurations.md` in the bundle), so a second node needs a
+  Kubernetes cluster and is outside what Docker Compose can start. Neither is a failure in the
+  middle of a commit exercised.
 - **Separate database servers.** The services' databases and the Coordinator tables are separate
   databases on one PostgreSQL server.
-- **Authentication and TLS.** Cluster authentication is off, so the frontend accepts any user.
+- **Authentication and TLS.** Cluster authentication is off here, so the frontend accepts any user.
+  The same patterns with authentication, authorization and OIDC on are
+  `samples/scalardb-oidc-access-control/` (its groups E to H); TLS is exercised by neither.
 - **ScalarDB's Spring Data JDBC integration** (`scalardb-sql-spring-data`). The probes cover Spring
   Data on the PostgreSQL driver; the ScalarDB integration has no route into a global transaction
   (`rules/scalardb-cross-service-transactions.md`).
