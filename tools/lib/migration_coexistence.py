@@ -5,7 +5,7 @@ against its invariants, and whether each wave is clear to cut over.
 While a wave is in progress the legacy and the target system run together: calls cross the
 boundary in both directions, events are delivered twice or out of order, a read can lag a write,
 a dependency can be down, and an operation can be in flight at the moment ownership moves. The
-verification (@rules/system-migration.md §19) names the invariants that have to hold through all
+verification (@rules/system-migration-stages.md §19) names the invariants that have to hold through all
 of it — in the states in between, not only at the end — and the scenarios that try to break them.
 
 A scenario is run in an offline, test or staging environment by a harness that writes a trace.
@@ -253,7 +253,7 @@ def readiness(document):
 
 
 def spec_errors(document, documents, stage_documents=None, project_dir=None):
-    """Violations of @rules/system-migration.md §19 in a schema-valid `coexistence-verification.json`."""
+    """Violations of @rules/system-migration-stages.md §19 in a schema-valid `coexistence-verification.json`."""
     errors = []
     stage_documents = stage_documents or {}
     waves = {wave["id"] for wave in stage_documents.get("migration_waves", {}).get("waves", [])}

@@ -9,7 +9,7 @@
 両者はデータを動かすところで接します。ここでのデータ移行スキルは、スキーマと SQL について
 データベース移行のスキルを再利用します。
 
-すべてのスキルが従う規則は `rules/system-migration.md`（§1〜§21）です。このガイドは地図で、
+すべてのスキルが従う規則は、節番号が通しの 3 ファイルです。`rules/system-migration.md`（§1〜§9）、`rules/system-migration-verification.md`（§10〜§15）、`rules/system-migration-stages.md`（§16〜§21）です。このガイドは地図で、
 規則ファイルが正本です。
 
 ## 全体像
@@ -302,7 +302,7 @@ Python 3.9 以降。ツールは標準ライブラリだけを使います。サ
 
 | 知りたいこと | 読むもの |
 |---|---|
-| ある検査の根拠となる規則 | `rules/system-migration.md` の、スキルが引用している節 |
+| ある検査の根拠となる規則 | スキルが引用している節。`rules/system-migration.md`、`rules/system-migration-verification.md`、`rules/system-migration-stages.md` のいずれかにあります |
 | 各コマンドの入力とフラグ | [スキルリファレンス](skill-reference_ja.md) |
 | 成果物の形 | 各スキルの `reference/*-shape.md` |
 | 各テストスイートが守っているもの | [Test Suites](test-suites.md) の `migration_*` の行 |

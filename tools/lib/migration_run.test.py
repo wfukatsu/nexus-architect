@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable check of the migration run state (@rules/system-migration.md §15,
+"""Executable check of the migration run state (@rules/system-migration-verification.md §15,
 /architect:migrate-system).
 
 A run is driven over the order-desk fixture with all of its artifacts in place: the scope is
@@ -399,7 +399,7 @@ def check_skill():
                     'migration_run.py" init . legacy=', 'migration_run.py" start . phase=', 'migration_run.py" complete . phase=',
                     'migration_run.py" gate . gate='):
         check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-    check("the skill cites the rule", "@rules/system-migration.md §15" in skill)
+    check("the skill cites the rule", "@rules/system-migration-verification.md §15" in skill)
     check("a gate is never recorded under --auto", "Under `--auto` no gate is recorded" in skill)
     check("the skill says the run is the offline stage", "is not production readiness" in skill)
     check("the skill reuses the existing skills by name",
@@ -408,7 +408,7 @@ def check_skill():
         gates = handle.read()
     check("the gate reference covers every gate with the phase it follows",
           all("| `%s` | `%s` |" % (gate, phase) in gates for gate, phase in RUN.GATE_PHASE.items()))
-    with open(os.path.join(REPO, "rules", "system-migration.md"), encoding="utf-8") as handle:
+    with open(os.path.join(REPO, "rules", "system-migration-verification.md"), encoding="utf-8") as handle:
         rule = handle.read()
     check("the rule names the state file, the gates and the commands",
           "`work/migration-run.json`" in rule and all("`%s`" % gate in rule for gate in RUN.GATES)

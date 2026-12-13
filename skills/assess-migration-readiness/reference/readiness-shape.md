@@ -1,7 +1,7 @@
 # `migration-readiness.json` — shape
 
 The schema is `skills/common/system-migration/schemas/v7/migration-readiness.schema.json`; this is
-a valid example. Field rules are `rules/system-migration.md` §14. The skill writes
+a valid example. Field rules are `rules/system-migration-verification.md` §14. The skill writes
 `declared_dimensions` and `thresholds`; `denominator` and `assessments` are written by
 `migration_readiness.py` and are not edited.
 

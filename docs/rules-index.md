@@ -17,6 +17,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | skill authoring | docs/skill-authoring.md | Writing or changing a SKILL.md, its frontmatter, hooks or model tier — the measurements behind the rules |
 | ScalarDB access-control verification | docs/scalardb-access-control-verification.md, docs/scalardb-access-control-verification/ | What users, privileges, roles, ABAC and OIDC tokens do, as measured per ScalarDB version; after a ScalarDB bump |
 | ScalarDB OIDC access control | docs/scalardb-oidc-access-control.md | Implementing per-end-user row narrowing with OIDC tokens: identity-provider claims, node settings, application code per interface |
+| Token usage recording | docs/token-usage-recording.md | How the token-usage hook attributes spend to phases, and the `work/token-usage.json` schema; when a ledger figure looks wrong |
 | ScalarDB interface verification | docs/scalardb-interface-verification.md, docs/scalardb-interface-verification/ | Which interface serves a service-local or a cross-service transaction, as measured per ScalarDB version on shared and separated clusters; after a ScalarDB bump |
 | contract suites | docs/test-suites.md | Changing anything a suite guards, or adding a suite |
 | product ↔ architect integration | docs/design.md | Touching the handoff (§1) or `adapt-change` (§7) |
@@ -43,7 +44,9 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | TDD workflow | rules/tdd-workflow.md | Writing merge-bound code or generating a domain layer |
 | SQL migration | rules/sql-migration.md | `design-` / `implement-` / `verify-sql-migration` — one route per statement, evidence, verification states |
 | Database investigation | rules/database-investigation.md | Design-document and live catalog investigation |
-| System migration artifacts | rules/system-migration.md | Reading or writing anything under `reports/10_migration/`, or running a migration skill — the artifacts, their IDs and statuses, evidence, the baseline, contracts and mappings, verification, readiness and the stage artifacts |
+| System migration artifacts | rules/system-migration.md | Reading or writing anything under `reports/10_migration/`, or running a migration skill: the artifacts, their IDs and statuses, evidence, deviations, schema versions, the shared files and discovery (§1–§9). Read first; the two rows below continue it |
+| System migration: verification | rules/system-migration-verification.md | Capturing the baseline, writing contracts and mappings, generating adapters, differential verification, the readiness gate or the orchestrated run (§10–§15) |
+| System migration: stages | rules/system-migration-stages.md | Waves and the coexistence bridge, data migration and reconciliation, cutover and rehearsal, coexistence verification, record/replay, status and decommission (§16–§21) |
 | ScalarDB exception handling | rules/scalardb-exception-handling.md | Exception handling, retry logic |
 | ScalarDB CRUD patterns | rules/scalardb-crud-patterns.md | CRUD API operations |
 | ScalarDB JDBC patterns | rules/scalardb-jdbc-patterns.md | JDBC/SQL operations |

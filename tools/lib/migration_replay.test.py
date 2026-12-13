@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Executable check of the record/replay and shadow testing design
-(@rules/system-migration.md §20, /architect:design-replay-shadow).
+(@rules/system-migration-stages.md §20, /architect:design-replay-shadow).
 
 A sanitized sequence captured from the migration sample's order flow is replayed and passes; a
 shadow window passes. Then: the replay loses, changes, adds or re-causes an event; it starts from
@@ -340,7 +340,7 @@ def main():
                 text = handle.read()
             problems += [e for e in R.sanitization_errors(text, []) if "not JSON" not in e]
         check("the files this feature commits hold no credential, real address or card number", problems == [], problems)
-        with open(os.path.join(REPO, "rules", "system-migration.md"), encoding="utf-8") as handle:
+        with open(os.path.join(REPO, "rules", "system-migration-stages.md"), encoding="utf-8") as handle:
             rule = handle.read()
         check("the rule names the artifact, the verdicts and the isolation terms",
               "`replay-shadow.json`" in rule and all("`%s`" % v in rule for v in ("passed", "failed", "inconclusive", "deny")) and "migration_replay.py record" in rule)

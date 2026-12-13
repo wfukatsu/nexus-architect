@@ -28,7 +28,7 @@ assessment, every wave with its runbook, rehearsals and coexistence state, recon
 lag, replay and shadow runs. Each figure names its evidence; whatever is stale is listed as stale.
 
 **The end of the legacy system**: `reports/10_migration/decommission-plan.json`
-(@rules/system-migration.md §21) with the operational assurance of the target — SLO, disaster
+(@rules/system-migration-stages.md §21) with the operational assurance of the target — SLO, disaster
 recovery, security, acceptance — and per legacy system its consumers and how they were looked
 for, retention, archive and restore test, access revocation, rollback decision, risks and steps;
 then the gate, and a named person's sign-off.

@@ -2,7 +2,7 @@
 """Data migration: what `data-migration.json` may say, an idempotent applier for a change stream,
 and reconciliation of the two sides at one logical point.
 
-`data-migration.json` (@rules/system-migration.md §17) describes how data moves: a consistent
+`data-migration.json` (@rules/system-migration-stages.md §17) describes how data moves: a consistent
 snapshot, the changes after it, and per entity the identity mapping and the transformation of every
 field. This module checks that description and runs it on files, so that a design can be exercised
 before any real data moves:
@@ -50,7 +50,7 @@ class TransformError(Exception):
 
 
 def spec_errors(document, documents, stage_documents=None, project_dir=None):
-    """Violations of @rules/system-migration.md §17 in a schema-valid `data-migration.json`."""
+    """Violations of @rules/system-migration-stages.md §17 in a schema-valid `data-migration.json`."""
     errors = []
     changes = document["approach"]["changes"]
     if changes["method"] != "none":

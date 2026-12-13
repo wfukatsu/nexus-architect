@@ -21,7 +21,7 @@ After discovery and the baseline, the project knows what the legacy system does.
 say what the new system has to do, and those are different questions: some of what the old system
 does is wanted, some is a defect nobody fixed, some is unused, and some nobody has decided. This
 skill writes the answer down in two artifacts under `reports/10_migration/`
-(@rules/system-migration.md §11):
+(@rules/system-migration-verification.md §11):
 
 - **Behavioral contracts** (`BCT-`) — one statement per obligation of the target system, in
   given / when / then form with its side effects and how outcomes are compared, written so the same

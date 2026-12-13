@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable check of behavioral contracts and mappings (@rules/system-migration.md §11,
+"""Executable check of behavioral contracts and mappings (@rules/system-migration-verification.md §11,
 /architect:define-behavioral-contracts).
 
 A mapping fails quietly from both ends: a legacy behavior nothing moves is dropped without anyone
@@ -403,7 +403,7 @@ def check_skill():
                     'behavior_contracts.py" links . out=reports/10_migration/mapping-links.json',
                     'system_migration_artifacts.py" trace .'):
         check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-    check("the skill cites the rule", "@rules/system-migration.md §11" in skill)
+    check("the skill cites the rule", "@rules/system-migration-verification.md §11" in skill)
     mapping = M.load_schema(MAPPINGS, CURRENT)["$defs"]["mapping"]["properties"]
     check("the skill names every disposition the schema allows",
           all("`%s`" % value in skill for value in mapping["disposition"]["enum"]))
@@ -440,7 +440,7 @@ def check_skill():
     check("the report template uses the measurement's own field names",
           all(key in template and key in flat for key in named) and "mapping-links.json" in template,
           [key for key in named if key not in template or key not in flat])
-    with open(os.path.join(REPO, "rules", "system-migration.md"), encoding="utf-8") as handle:
+    with open(os.path.join(REPO, "rules", "system-migration-verification.md"), encoding="utf-8") as handle:
         rule = handle.read()
     check("the rule names both commands and every disposition",
           "behavior_contracts.py links" in rule and "behavior_contracts.py revise" in rule

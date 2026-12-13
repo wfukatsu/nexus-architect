@@ -1201,5 +1201,41 @@ check("rules/scalardb-coding-patterns.md lists every rules/scalardb-*.md",
       [os.path.basename(p) for p in _rule_files if os.path.basename(p).startswith("scalardb-")
        and os.path.basename(p) not in _scalardb_index and not p.endswith("scalardb-coding-patterns.md")])
 
+# Rule size and section citations (#395). `rules/system-migration.md` had grown to 650 lines that
+# every migration skill read whole; it is now three files that keep one section numbering, so a
+# citation has to name the file that holds its section.
+print("Rule files stay readable, and a cited section exists in the file named")
+RULE_LINE_CEILING = 500     # the ceiling a SKILL.md has
+_too_long = ["%s (%d)" % (os.path.relpath(p, ROOT), len(read(os.path.relpath(p, ROOT)).splitlines()))
+             for p in _rule_files if len(read(os.path.relpath(p, ROOT)).splitlines()) > RULE_LINE_CEILING]
+check("no rule file is over %d lines" % RULE_LINE_CEILING, not _too_long, _too_long)
+_numbered = {}
+for _path in _rule_files:
+    _rel = os.path.relpath(_path, ROOT)
+    _sections = set(re.findall(r"^## (\d+)\. ", read(_rel), re.M))
+    if _sections:
+        _numbered[_rel] = _sections
+_CITED = re.compile(r"(rules/[A-Za-z0-9_/-]+\.md)`?\s*§+\s?(\d+)")
+_dangling = []
+for _base in ("skills", "rules", "docs", "tools", "hooks", ".claude", "evals"):
+    for _dirpath, _dirnames, _filenames in os.walk(os.path.join(ROOT, _base)):
+        _dirnames[:] = [d for d in _dirnames if d not in ("results", "node_modules", "fixtures", "__pycache__")]
+        for _filename in _filenames:
+            if not _filename.endswith((".md", ".py", ".sh")):
+                continue
+            _file = os.path.relpath(os.path.join(_dirpath, _filename), ROOT)
+            try:
+                _text = read(_file)
+            except UnicodeDecodeError:
+                continue
+            for _match in _CITED.finditer(_text):
+                _rule, _section = _match.group(1), _match.group(2)
+                if _rule in _numbered and _section not in _numbered[_rule]:
+                    _dangling.append("%s cites %s §%s" % (_file, _rule, _section))
+check("every `rules/<file>.md §N` citation names a numbered section that file has", not _dangling, _dangling[:12])
+check("the three migration rule files share one numbering, 1 to 21 with no gap or repeat",
+      sorted(int(n) for f in ("rules/system-migration.md", "rules/system-migration-verification.md",
+                              "rules/system-migration-stages.md") for n in _numbered.get(f, ())) == list(range(1, 22)))
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

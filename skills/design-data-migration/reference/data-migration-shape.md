@@ -1,7 +1,7 @@
 # `data-migration.json` — shape
 
 The schema is `skills/common/system-migration/stages/data-migration.v1.schema.json`; this is a
-valid example with two entities. Field rules are `rules/system-migration.md` §17. The artifact has
+valid example with two entities. Field rules are `rules/system-migration-stages.md` §17. The artifact has
 its own `schema_version` and is not listed in the manifest.
 
 ```json

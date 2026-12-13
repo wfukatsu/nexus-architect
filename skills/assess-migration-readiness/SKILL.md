@@ -18,7 +18,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 ## Desired Outcome
 
 Verification produces results case by case. This skill says what they add up to — and what they do
-not. It maintains `reports/10_migration/migration-readiness.json` (@rules/system-migration.md §14):
+not. It maintains `reports/10_migration/migration-readiness.json` (@rules/system-migration-verification.md §14):
 
 - **The denominator** — every item coverage is counted against, derived from the artifacts and
   versioned. Eleven dimensions: `entry`, `rule`, `decision`, `state`, `data`, `transaction`,

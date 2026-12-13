@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Executable check of differential verification (@rules/system-migration.md §13,
+"""Executable check of differential verification (@rules/system-migration-verification.md §13,
 /architect:verify-behavioral-equivalence).
 
 The two stand-in systems of the adapter suite are started, and the cases of the fixture's
@@ -609,7 +609,7 @@ def check_skill():
     for command in ('system_migration_artifacts.py" stamp . verify-behavioral-equivalence in_progress',
                     'system_migration_artifacts.py" validate .', 'migration_diff.py" run .', 'migration_diff.py" status .'):
         check("the skill runs `%s`" % command.replace('"', ""), command in skill)
-    check("the skill cites the rule", "@rules/system-migration.md §13" in skill)
+    check("the skill cites the rule", "@rules/system-migration-verification.md §13" in skill)
     schema = M.load_schema("migration_verification", CURRENT)
     check("the skill names every verdict the schema allows",
           all("`%s`" % verdict in skill for verdict in schema["$defs"]["run"]["properties"]["verdict"]["enum"]))
@@ -624,7 +624,7 @@ def check_skill():
           M.schema_errors(example, schema))
     check("the shape names the shipped schema version",
           "schemas/v%d/migration-verification.schema.json" % CURRENT in shape and example["schema_version"] == CURRENT)
-    with open(os.path.join(REPO, "rules", "system-migration.md"), encoding="utf-8") as handle:
+    with open(os.path.join(REPO, "rules", "system-migration-verification.md"), encoding="utf-8") as handle:
         rule = handle.read()
     check("the rule names the artifact, its prefix and the commands",
           "`migration-verification.json`" in rule and "`VRF-`" in rule and "migration_diff.py run" in rule

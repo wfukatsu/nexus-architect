@@ -20,7 +20,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 The behavioral contracts say what has to hold in both systems. The systems cannot be asked the
 same question yet: one takes a form post and keeps single-letter statuses in one table, the other
 takes JSON and keeps words in three. This skill writes what stands between a contract and each
-system — `reports/10_migration/migration-adapters.json` (@rules/system-migration.md §12):
+system — `reports/10_migration/migration-adapters.json` (@rules/system-migration-verification.md §12):
 
 - **The canonical model** — the actions a scenario can take, the state entities and effects it can
   observe, and the error classes it can meet, each named once in business terms and tied to the
