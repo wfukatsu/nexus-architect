@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.90.0] - 2026-12-13
+
+The rules review follow-ups and two defects of unattended runs (pull request #405; Issues #388, #389, #392–#397, #399, and part of #398).
+
+### Added
+
+- **`tools/lib/probe_citations.py`** ties each probe id a rule cites to the verification sample that runs it (`check`, `map`, `for`, `uncited`). Its suite fails when a rule cites a probe the committed result files do not list, and each sample's report ends a failed run with the rule lines to revisit.
+- **`docs/token-usage-recording.md`**: how the token-usage hook attributes spend to phases, and the ledger schema, moved out of `rules/token-pricing.md`.
+- **`docs/skill-authoring.md` § What a rule file holds**: a rule file holds the rule and at most one pointer to what backs it.
+- **Checks in `tools/docs_consistency.test.py`**: no pinned version or restated support state in a rule; the bundle commit a rule names is the vendored one; ID prefixes, `plugin:skill` names and the ScalarDB rule index agree with the manifests and the skill tree; no rule file is over 500 lines; a cited `rules/<file>.md §N` exists; no rule line carries an issue number or a dated remark.
+
+### Changed
+
+- **`rules/system-migration.md` is three files on one section numbering**: the hub keeps §1–§9, `rules/system-migration-verification.md` holds §10–§15 and `rules/system-migration-stages.md` holds §16–§21. Section numbers are unchanged; a citation of §10–§21 now names the new file. Every citation in this repository was updated; a document outside it that cites `rules/system-migration.md §10` or later needs the new file name.
+- **The scope rule follows `define-scope`**: MoSCoW bands first, RICE within a band; Kano is input from `research-landscape`, not a step.
+- **Rules lose their narration**: dated confirmations, an incident passage, issue numbers and the per-version schema changelog are cut to the rule plus one pointer. Guidance written out twice (JDBC basics, the exception lifecycle, enforcement in the aggregate root, the environment table, ADR allocation) has one owner and pointers.
+- **Build examples in rules use looked-up version placeholders**, and the supported-lines list of `rules/okf-knowledge-bundle.md` is replaced by where to read it.
+
+### Fixed
+
+- **Code-generation skills no longer end with their own sub-agents still running** (#388). `generate-scalardb-code`, `generate-api-code`, `generate-graphql-code` and `generate-contract-tests` generate per service in the foreground, build what they wrote before stamping the phase, and never leave it `in_progress`. Not yet exercised by a paid run.
+- **The headless shell rule names what is refused** (#389): a backtick or `$(` inside double quotes, measured; a quoted `|` or `#` is allowed.
+- Four corrections in rules: the product report path, the GCP node-autoprovisioning cell, the source of the UUID advice, the edition feature table re-based on 3.20.
+
+### Not done
+
+- #398 stays open: a commit interrupted between branches (a probe is written, unrun, and attached to the issue), TLS, and a two-node cluster, which needs Kubernetes because that is the only membership type.
+
 ## [0.89.0] - 2026-12-13
 
 OIDC access tokens in the ScalarDB access-control design, measured on real clusters (pull request #403).
