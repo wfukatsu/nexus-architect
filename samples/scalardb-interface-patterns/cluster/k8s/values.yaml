@@ -1,0 +1,30 @@
+# Values for the scalar-labs/scalardb-cluster chart: the shared-cluster pattern on two nodes, for
+# ./run-k8s.sh. The image tag and the chart version follow SCALARDB_VERSION; the license comes from
+# the Secret scalardb-license, which run-k8s.sh builds from the environment.
+scalardbCluster:
+  replicaCount: 2
+  secretName: scalardb-license
+  scalardbClusterNodeProperties: |
+    # The database that stores ScalarDB's data
+    scalar.db.storage=jdbc
+    scalar.db.contact_points=jdbc:postgresql://backend:5432/scalardb
+    scalar.db.username=postgres
+    scalar.db.password=postgres
+    scalar.db.cross_partition_scan.enabled=true
+    scalar.db.cross_partition_scan.filtering.enabled=true
+    scalar.db.cross_partition_scan.ordering.enabled=true
+
+    # Membership through the Kubernetes API: the nodes are the addresses of the headless Service.
+    # The chart sets the two environment variables.
+    scalar.db.cluster.membership.type=KUBERNETES
+    scalar.db.cluster.membership.kubernetes.endpoint.namespace_name=${env:SCALAR_DB_CLUSTER_MEMBERSHIP_KUBERNETES_ENDPOINT_NAMESPACE_NAME}
+    scalar.db.cluster.membership.kubernetes.endpoint.name=${env:SCALAR_DB_CLUSTER_MEMBERSHIP_KUBERNETES_ENDPOINT_NAME}
+
+    # ScalarDB SQL and the PostgreSQL frontend, as on the Compose patterns
+    scalar.db.sql.enabled=true
+    scalar.db.postgres.enabled=true
+    scalar.db.postgres.port=5432
+
+    # License: taken from the environment, never written here
+    scalar.db.cluster.node.licensing.license_key=${env:SCALARDB_LICENSE_KEY}
+    scalar.db.cluster.node.licensing.license_check_cert_pem=${env:SCALARDB_LICENSE_CHECK_CERT_PEM}

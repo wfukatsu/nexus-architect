@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Turn the probe run's JUnit results into docs/scalardb-interface-verification/<version>-<topology>.md.
 
-    python3 report.py version=3.20.2 topology=shared|separated|separated-tls [image=<cluster image>]
+    python3 report.py version=3.20.2 topology=shared|separated|separated-tls|shared-2node
+        [image=<cluster image>] [chart=<Helm chart and version>]
         [results=build/test-results/probe] [out=<directory>]
 
 Exits 1 when a probe failed or none ran, so ./run.sh fails with it.
@@ -17,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOPOLOGIES = {
     "shared": "shared cluster: one ScalarDB Cluster node serves both services",
     "separated": "separated clusters: one ScalarDB Cluster per service and a Transaction Coordinator",
+    "shared-2node": "shared cluster of two nodes on Kubernetes: one ScalarDB Cluster, the order service connected to one node and the inventory service to the other",
     "separated-tls": "separated clusters with wire encryption (TLS) on every hop: clients, the Transaction Coordinator, each cluster and each PostgreSQL frontend",
 }
 
@@ -29,7 +31,7 @@ def arguments(argv):
             sys.exit("report.py takes key=value arguments, got: %s" % item)
         args[key] = value
     if "version" not in args or args.get("topology") not in TOPOLOGIES:
-        sys.exit("report.py needs version=<ScalarDB version> topology=shared|separated|separated-tls")
+        sys.exit("report.py needs version=<ScalarDB version> topology=%s" % "|".join(TOPOLOGIES))
     return args
 
 
@@ -79,7 +81,7 @@ def cell(text):
 
 def rule_lines(names):
     """The rule lines that cite the failed probes, from tools/lib/probe_citations.py when it is there."""
-    ids = sorted({m.group(1) for m in (re.match(r"([A-I]\d{1,2})\b", name.strip()) for name in names) if m})
+    ids = sorted({m.group(1) for m in (re.match(r"([A-J]\d{1,2})\b", name.strip()) for name in names) if m})
     tool = os.path.join(HERE, "..", "..", "tools", "lib", "probe_citations.py")
     if not ids or not os.path.exists(tool):
         return []
@@ -96,16 +98,17 @@ def render(args, groups):
     lines = [
         "# Interface probes: ScalarDB %s, %s pattern" % (args["version"], args["topology"]),
         "",
-        "Written by `./run.sh` (`report.py`); do not edit by hand. Each row is one probe: the claim",
+        "Written by `./run.sh` or `./run-k8s.sh` (`report.py`); do not edit by hand. Each row is one probe: the claim",
         "is what the test asserts against a running ScalarDB Cluster, so `passed` means the claim",
         "holds on this version and `FAILED` means the behaviour is no longer what the claim says.",
-        "`SKIPPED` marks a probe that belongs to the other deployment pattern.",
+        "`SKIPPED` marks a probe that belongs to another deployment pattern.",
         "",
         "| | |",
         "|---|---|",
         "| Deployment pattern | %s |" % TOPOLOGIES[args["topology"]],
         "| ScalarDB (Cluster nodes and client libraries) | %s |" % args["version"],
         "| Cluster image | `%s` |" % args.get("image", "not recorded"),
+    ] + (["| Helm chart | `%s` |" % args["chart"]] if args.get("chart") else []) + [
         "| Spring Boot | %s |" % props.get("springBootVersion", "?"),
         "| MyBatis Spring Boot starter | %s |" % props.get("mybatisSpringBootVersion", "?"),
         "| PostgreSQL JDBC driver | %s |" % props.get("postgresqlDriverVersion", "?"),

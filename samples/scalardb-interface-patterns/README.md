@@ -4,19 +4,29 @@ Executable evidence for one design question: **which ScalarDB interface does a m
 for which transaction?** Every claim below is a test that runs against real ScalarDB Cluster
 nodes, with the PostgreSQL frontend, ScalarDB SQL and the Microservice Transaction API all enabled,
 on **both deployment patterns**: one cluster shared by the services, and one cluster per service
-with a Transaction Coordinator, the latter also with wire encryption (TLS) on every hop. The probes
-are the same code on all of them; only the client configuration differs.
+with a Transaction Coordinator, the latter also with wire encryption (TLS) on every hop. The shared
+cluster also runs as two nodes on Kubernetes, where the probes lose a node. The probes are the same
+code on all of them; only the client configuration differs.
 
 ```bash
 cp license.env.example license.env     # then point its two lines at your secret manager
 op run --env-file license.env -- ./run.sh
 ```
 
-For each pattern, `./run.sh` starts the clusters in Docker, runs the 39 probes (those of another
+For each pattern, `./run.sh` starts the clusters in Docker, runs the 44 probes (those of another
 pattern are skipped), writes `docs/scalardb-interface-verification/<version>-<pattern>.md` and
 removes the containers (a few minutes for both once the images are local). `./run.sh shared`,
 `./run.sh separated` or `./run.sh separated-tls` runs one; `./run.sh all` runs the three. It exits
 non-zero when a probe fails.
+
+```bash
+op run --env-file license.env -- ./run-k8s.sh   # the shared cluster as two nodes, on Kubernetes
+```
+
+`./run-k8s.sh` is the fourth pattern, `shared-2node`: it creates a minikube profile of its own,
+installs the `scalar-labs/scalardb-cluster` Helm chart with two replicas, runs the same probes with
+the order service connected to one node and the inventory service to the other, writes
+`<version>-shared-2node.md` and deletes the profile (about ten minutes).
 
 ## The pattern the probes establish
 
@@ -110,7 +120,31 @@ frontend with `scalar.db.postgres.ssl.require=true` refuses `sslmode=disable` an
 `sslmode=verify-ca` (I7); `verify-full` checks the host name and another authority is refused
 (I8). On this pattern groups A to H run through TLS as well, unchanged.
 
+**J. One cluster of two nodes** (`MultiNodeIT`, the two-node pattern only). On this pattern every
+probe of groups A to E and G already crosses the two nodes, because the two services' clients reach
+different nodes. Group J states what holds between the nodes: a Microservice Transaction begun
+through either node takes a branch through the other (J1), a table created through one node's
+frontend takes an `INSERT` through the other's at once (J2), and two PostgreSQL sessions on
+different nodes that update one row conflict as two sessions on one node do (J3). Then it loses a
+node, by deleting its pod without a grace period. The open transactions that node held fail at
+commit with `CommitConflictException` and leave no row (`DB-CLUSTER-20001`, the transaction is not
+found; in one run of four the first of them said `DB-CLUSTER-20000`, the hop limit is exceeded,
+while the surviving node still counted the lost one as a member), the ones the other node held
+commit, and new transactions commit on the node that is left (J4). With eight streams of
+commits running through the surviving node while the other is lost, every commit reported as
+successful is there in full, none is half applied, and commits go on (J5). The probes use `kubectl`
+against the profile `run-k8s.sh` created, and wait for the Deployment's replacement node before the
+next probe.
+
 ## The deployment patterns
+
+The two-node pattern is the shared one on Kubernetes: `cluster/k8s/values.yaml` sets
+`replicaCount: 2` and, in the node properties, `scalar.db.cluster.membership.type=KUBERNETES` in
+place of `standalone_mode`; the chart supplies the headless Service the nodes find each other
+through and the Role that lets them read it. Clients are configured as on the shared pattern
+(`indirect:` contact points); `run-k8s.sh` forwards one node's ports to 60053 and 15432 and the
+other's to 60054 and 15433, where a load balancer would stand in a real deployment. The license
+reaches the nodes as a Secret that `run-k8s.sh` builds from the environment through standard input.
 
 The separated-tls pattern is the separated one with these additions: each node and the Transaction
 Coordinator set `scalar.db.cluster.tls.enabled`, the authority's certificate, and their certificate
@@ -143,8 +177,10 @@ the client libraries both follow it.
 SCALARDB_VERSION=3.21.0 op run --env-file license.env -- ./run.sh   # try a version once
 ```
 
-1. Run it (`./run.sh all` for the TLS pattern too). `3.21.0-shared.md` and `3.21.0-separated.md` are written under
-   `docs/scalardb-interface-verification/` whether the probes pass or not.
+1. Run it (`./run.sh all` for the TLS pattern too, `./run-k8s.sh` for the two-node one, which
+   needs a `scalar-labs/scalardb-cluster` chart of that application version). `3.21.0-shared.md`
+   and `3.21.0-separated.md` are written under `docs/scalardb-interface-verification/` whether the
+   probes pass or not.
 2. Compare each with the previous version's file:
    `diff 3.20.2-separated.md 3.21.0-separated.md` in that directory.
 3. A `FAILED` row means the behaviour changed, not that the sample broke. Read the failure, decide
@@ -174,7 +210,16 @@ The result files and their summary are under `docs/`: [`docs/scalardb-interface-
 | 3.20.1 | 27 passed, 12 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 31 passed, 8 skipped: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) | 39 passed: [`3.20.1-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.1-separated-tls.md) |
 
 The skipped probes belong to another pattern: groups F and H to the separated ones, group I to the
-TLS one.
+TLS one, group J to the two-node one. The three columns above were recorded before group J
+existed, so their files list 39 probes; J is skipped on those patterns.
+
+| ScalarDB | Shared cluster of two nodes (Kubernetes) |
+|----------|------------------------------------------|
+| 3.20.2 | 31 passed, 1 failed, 12 skipped: [`3.20.2-shared-2node.md`](../../docs/scalardb-interface-verification/3.20.2-shared-2node.md) |
+
+The failed probe is J4 as it was first worded, with `DB-CLUSTER-20001` as the only code: three runs
+passed and the fourth met `DB-CLUSTER-20000`. The claim now names both codes and has not been run
+since; the next `./run-k8s.sh` replaces the file.
 
 ## What it needs
 
@@ -191,6 +236,11 @@ TLS one.
 - Loopback ports 60053 and 15432 for the shared pattern; 60063, 15433, 60073, 15434 and 60065 for
   the separated ones. `KEEP_CLUSTER=1` leaves the last pattern's containers up for `psql`.
 - `openssl` for the separated-tls pattern, and the `docker` command on `PATH` for group H.
+- For `run-k8s.sh`: `minikube`, `kubectl` and `helm`, about 5 GB of memory for the profile, and
+  loopback ports 60053, 15432, 60054 and 15433. It uses only the kube context of its own profile
+  (`PROBE_KUBE_PROFILE`, default `nx-scalardb-probes`), puts your kubeconfig's current context back
+  when it ends, and copies the node image from the local Docker when it is there. `KEEP_CLUSTER=1`
+  leaves the profile up, and `REUSE_CLUSTER=1` probes what a kept profile already runs.
 
 Library versions are in `gradle.properties`, resolved from Maven Central per
 `rules/delivery/dependency-versions.md`. The frontend's client page lists Hibernate 6 as tested; this sample
@@ -198,13 +248,16 @@ runs Spring Boot 4.2.0, which brings Hibernate 7, and A1, A2, A5 and D5 pass on 
 
 ## Not in scope
 
-- **More than one node per cluster, or per coordinator.** Every cluster and the Transaction
-  Coordinator run as one standalone node, so membership, routing between nodes and failover are
-  not exercised. The only membership type a cluster has is `KUBERNETES`
+- **More than one node per cluster on the separated patterns, or per coordinator.** The only
+  membership type a cluster has is `KUBERNETES`
   (`scalardb-cluster/scalardb-cluster-configurations.md` in the bundle), so a second node needs a
-  Kubernetes cluster and is outside what Docker Compose can start. Of failures in the middle of a
-  commit, only the one of group H is exercised: not a node lost after the commit was accepted, and
-  not the loss of the Transaction Coordinator.
+  Kubernetes cluster; `run-k8s.sh` starts one for the shared pattern only. The separated clusters
+  and the Transaction Coordinator run as one standalone node each, so the loss of one node of a
+  participant cluster, and of a Transaction Coordinator node, are not exercised.
+- **Other failures.** Group J loses a node abruptly, with two nodes and commits in flight; it does
+  not time a loss to a chosen step of one commit, drain a node gracefully, lose the database, or
+  split the network between nodes. On the separated patterns only the failure of group H is
+  exercised, not the loss of the Transaction Coordinator.
 - **Separate database servers.** The services' databases and the Coordinator tables are separate
   databases on one PostgreSQL server.
 - **Authentication.** Cluster authentication is off here, so the frontend accepts any user. The

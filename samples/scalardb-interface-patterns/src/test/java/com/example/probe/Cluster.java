@@ -17,8 +17,9 @@ import java.util.Properties;
 /**
  * Where each service's ScalarDB Cluster is, the clients that reach it, and the tables the probes
  * share. The probes never name a topology: on the shared-cluster pattern both services resolve to
- * the same node, and on the separated-cluster pattern each resolves to its own cluster and the
- * clients route transaction control to the Transaction Coordinator. ./run.sh sets the environment.
+ * the same node, on the two-node pattern to two nodes of one cluster, and on the separated-cluster
+ * pattern each resolves to its own cluster and the clients route transaction control to the
+ * Transaction Coordinator. ./run.sh and ./run-k8s.sh set the environment.
  */
 final class Cluster {
 
@@ -27,6 +28,8 @@ final class Cluster {
 
   private static final String HOST = env("SCALARDB_HOST", "localhost");
   static final boolean SEPARATED = env("PROBE_TOPOLOGY", "shared").startsWith("separated");
+  /** One cluster of two nodes on Kubernetes: each service's ports lead to a different node. */
+  static final boolean TWO_NODES = env("PROBE_TOPOLOGY", "shared").equals("shared-2node");
   /** Wire encryption on every hop: the separated-tls pattern. */
   static final boolean TLS = env("PROBE_TOPOLOGY", "shared").endsWith("-tls");
   /** The authority that signed the servers' certificate, and one that signed nothing. */
@@ -72,8 +75,17 @@ final class Cluster {
 
     /** A PostgreSQL-driver connection with the given ssl parameters, for the wire-encryption probes. */
     Connection postgres(String sslParameters) throws SQLException {
+      return postgres(namespace, sslParameters);
+    }
+
+    /** A connection to this service's frontend with another namespace as the database. */
+    Connection postgresOn(String database) throws SQLException {
+      return postgres(database, "sslmode=disable");
+    }
+
+    private Connection postgres(String database, String sslParameters) throws SQLException {
       return DriverManager.getConnection(
-          "jdbc:postgresql://" + HOST + ":" + pgPort + "/" + namespace + "?" + sslParameters,
+          "jdbc:postgresql://" + HOST + ":" + pgPort + "/" + database + "?" + sslParameters,
           "probe",
           "unused");
     }
