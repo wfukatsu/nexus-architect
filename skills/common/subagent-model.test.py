@@ -221,6 +221,21 @@ check("the pipeline says a cheaper method under a budget cap is recorded and rep
       "short of budget" in pipeline_text and "`warnings`" in pipeline_text
       and "final message to the user" in pipeline_text and "Never drop a phase" in pipeline_text)
 
+# A skill that emits code per service may split the work across sub-agents on its own. Headless,
+# a background sub-agent dies with the caller's turn and the run still exits 0 (#388), so each
+# such skill says to stay in the foreground and to build what it wrote before stamping the phase.
+for name in ("generate-scalardb-code", "generate-api-code", "generate-graphql-code", "generate-contract-tests"):
+    with open(os.path.join(ROOT, "skills", name, "SKILL.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    section = text.split("## Finishing the Run", 1)[1].split("\n## ", 1)[0] if "## Finishing the Run" in text else ""
+    check("%s waits for its per-service sub-agents and builds before the stamp" % name,
+          "`run_in_background: false`" in section and "./gradlew" in section
+          and "never leave it `in_progress`" in section and "`warnings`" in section, section[:80])
+with open(os.path.join(ROOT, "skills", "common", "sub-agent-patterns.md"), encoding="utf-8") as fh:
+    patterns_text = fh.read()
+check("the pattern library states the rule for a skill that splits its own work",
+      "### A skill that splits its own work" in patterns_text and "registry_check.py" in patterns_text)
+
 print()
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

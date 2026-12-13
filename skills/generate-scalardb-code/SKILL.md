@@ -184,6 +184,16 @@ build rather than a green one. The SQLite backend proves transaction semantics, 
 backend's performance or its storage-specific limits — say so in the run summary, and keep the
 production backend's own suite (when the project has one) as the CI integration job. The Microservice Transaction API's semantics can be proven in-process on both of its backings the way `samples/scalardb-transaction-tests` `MicroserviceTransactionIT` does (one single-phase manager for the shared-cluster shape; one coordinator with two participants for the separated-cluster shape, wired by hand because Core's `TransactionFactory` does not hand the manager out); what no in-process suite proves is the ScalarDB **Cluster** transport — the Transaction Coordinator node and its gRPC path (@rules/scalardb-cross-service-transactions.md) — and the summary names that as unproven rather than covered.
 
+## Finishing the Run
+
+For several services, generate them one after another in this turn, or one sub-agent per service
+with `run_in_background: false` and this skill's `model`, and wait for every one: the turn does not
+end while one is running (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
+Then, per service, run `./gradlew compileJava compileTestJava test integrationTest` and put the result in the run summary. If the session cannot run it,
+say so in the final message, record it as a `warnings` entry on the phase and stamp the phase
+`completed` with that warning; never leave it `in_progress`. A build that ran and failed is fixed
+before the stamp, or the phase is `failed`.
+
 ## Output
 
 Output language and frontmatter: @rules/output-conventions.md.
