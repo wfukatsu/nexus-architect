@@ -123,10 +123,9 @@ Infrastructure decisions are not in this log: `/infra:design` records them as `I
 Five skills write into one directory, so the rules are the ones `work/traceability.json` and the
 Open Questions store already follow:
 
-- **Allocate `ADR-` as `max + 1` over the graph.** Read every `ADR-` node in
-  `work/traceability.json` (and every file in the directory), take the highest number, continue.
-  Never number from your own report, and never re-mint a number: a record that was deleted or
-  moved leaves its `ADR-` node in the graph, which is what keeps the next allocation above it.
+- **Allocate `ADR-` as `max + 1` over the graph** (@docs/design.md §1.5 rule 4), reading every
+  file in the directory as well as the `ADR-` nodes. What is particular to a record: one that was
+  deleted or moved leaves its node in the graph, which is what keeps the next allocation above it.
 - **Append one node per record** to `work/traceability.json`:
   ```json
   { "id": "ADR-003", "type": "decision", "title": "…", "skill": "redesign",

@@ -131,14 +131,11 @@ available, read it and report the difference between it and the bundle first.
 
 ## 5. Environment coverage is uneven — say so
 
-| Environment | Bundle coverage | Required posture |
-|-------------|-----------------|------------------|
-| `local` | **Not covered at all** | Say "outside the bundle's scope". Answer from official documentation or general principle, and do not assert |
-| `test` | Observed implementation (a documented procedure or CI `kubectl apply`, applied directly) | Citable as fact |
-| `staging` | Observed implementation (Argo CD app-of-apps, GitOps) | Citable as fact |
-| `production` | **No observed implementation** — only design guidance | Say "the investigated repositories contain no production implementation", then present production as staging plus approval, protection and sync windows, and record the apply path as an open question |
-
-Detail, and the four things the bundle does say about production: @rules/infra/environments.md §0.
+The bundle observed `test` and `staging` implementations, has nothing on `local`, and holds only
+design guidance for `production`. The table of what that means per environment, the posture each
+one requires and the four things the bundle does say about production are
+@rules/infra/environments.md §0, which owns them; an output that states an environment's setup as
+fact cites that table.
 
 ## 6. Freshness
 

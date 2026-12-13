@@ -24,43 +24,11 @@ This file is a consolidated index for ScalarDB coding patterns. Each topic is co
 
 ## Quick Reference
 
-### Transaction Lifecycle (CRUD API)
+Each rule is written out, with its code, in the file named beside it:
 
-```java
-DistributedTransaction tx = manager.begin();
-try {
-    // CRUD operations
-    tx.commit();
-} catch (CommitConflictException | CrudConflictException e) {
-    tx.rollback();
-    // retry
-} catch (UnknownTransactionStatusException e) {
-    // do not roll back — the status is unknown
-} catch (TransactionException e) {
-    tx.rollback();
-}
-```
-
-### Transaction Lifecycle (JDBC)
-
-```java
-connection.setAutoCommit(false);
-try {
-    // SQL operations
-    connection.commit();
-} catch (SQLException e) {
-    if (e.getErrorCode() == 301) {
-        // UnknownTransactionStatusException — do not roll back
-    } else {
-        connection.rollback();
-    }
-}
-```
-
-### Key Rules
-
-- Always catch `*ConflictException` **before** its parent `*Exception`
-- Always call `commit()` even for read-only transactions
-- Never rollback on `UnknownTransactionStatusException`
+- Begin, operate, `commit()`; catch `*ConflictException` **before** its parent `*Exception`, roll back
+  and retry; never roll back on `UnknownTransactionStatusException` (JDBC: error code 301);
+  `commit()` a read-only transaction too — @rules/scalardb-exception-handling.md
+- JDBC: `setAutoCommit(false)` first, then the same lifecycle — @rules/scalardb-jdbc-patterns.md
 - Use builder pattern (`Get.newBuilder()...`) — never deprecated constructors
 - Use `Insert`/`Upsert`/`Update` — never deprecated `Put`

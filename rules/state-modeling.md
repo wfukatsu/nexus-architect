@@ -196,6 +196,5 @@ stateDiagram-v2
 | `generate-scalardb-code` / `generate-api-code` | Guards enforced server-side in exactly one place — the aggregate — never in a controller and never only in the UI |
 | `review-consistency` / `review-risk` | The seven rules of §3, and whether the design documents still agree with the model |
 
-**Enforcement lives in the domain.** A state machine documented in a report and enforced in a
-controller is enforced nowhere: the second caller — a batch job, another service, a support script —
-bypasses it. The aggregate rejects its own illegal transitions.
+**Enforcement lives in the root** (@rules/aggregate-design.md, which says why): the aggregate
+rejects its own illegal transitions, and a guard in a controller alone is not enforcement.
