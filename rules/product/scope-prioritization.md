@@ -1,7 +1,9 @@
 # Rules: Scope & Prioritization (define-scope)
 
-Reference for `/product:define-scope`. Recommended order: Discovery → Kano → RICE → MoSCoW →
-In/Out-of-Scope boundary.
+Reference for `/product:define-scope`. Order, the one the skill follows: discovery → MoSCoW bands →
+RICE scores within the Should and Could bands → In/Out-of-Scope boundary. Kano is not a step: where
+`/product:research-landscape` has already classified features, its categories inform the band (a
+must-be feature is a Must), and where it has not, scope is decided without it.
 
 ## MoSCoW
 
