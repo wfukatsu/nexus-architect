@@ -7,6 +7,66 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.91.0] - 2026-12-13
+
+スキルとルールをフォルダに分け、状況表示の不具合を直し、検証の裏付けがないルールの記述を一覧できるようにしました（プルリクエスト #411〜#415、Issue #409 と #410、#398 の一部）。コマンド名は変わりません。
+
+### 変更
+
+- **ルールのファイルを、分野ごとのフォルダに移しました**。`rules/<名前>.md` は `rules/<分野>/<名前>.md` になります。ファイル名は変えていません。このリポジトリの外からルールのファイルを参照している場合は、新しいパスに直してください。
+
+  | フォルダ | ルール |
+  |----------|--------|
+  | `rules/scalardb/` | `scalardb-*.md` の 14 本と `spring-boot-integration.md` |
+  | `rules/api/` | `api-contract-fidelity.md`、`api-error-standard.md`、`api-security-checks.md`、`api-style-selection.md`、`graphql-contract-fidelity.md`、`graphql-security-checks.md` |
+  | `rules/migration/` | `sql-migration.md`、`system-migration.md`、`system-migration-stages.md`、`system-migration-verification.md`、`database-investigation.md` |
+  | `rules/delivery/` | `ai-code-quality-gate.md`、`tdd-workflow.md`、`dependency-versions.md`、`claude-ship.md`、`effort-estimation.md`、`token-pricing.md` |
+  | `rules/design/` | `aggregate-design.md`、`state-modeling.md`、`architecture-decision-records.md`、`evaluation-frameworks.md`、`ui-analysis.md`、`ux-evaluation.md` |
+  | `rules/reports/` | `output-conventions.md`、`eli5-summary.md`、`open-questions.md`、`mermaid-best-practices.md`、`scalar-product-icons.md` |
+  | `rules/knowledge/` | `okf-knowledge-bundle.md`、`okf-k8s-tf-bundle.md`、`learned-rules.md` |
+
+  `rules/product/` と `rules/infra/` はそのままです。
+
+- **スキルのディレクトリを、プラグインごとのフォルダに移しました**。`skills/<名前>/` は、architect の 96 スキルでは `skills/architect/<段階>/<名前>/`、scalardb の 11 スキルでは `skills/scalardb/<名前>/` になります。`/architect:<名前>` と `/scalardb:<名前>` の入力はこれまでどおりです。SKILL.md をパスで読んでいる場合は、新しいパスに直すか、下記の `skill_paths.py` に問い合わせてください。
+
+  | フォルダ | スキル |
+  |----------|--------|
+  | `skills/architect/entry/` | `start`、`pipeline`、`init-output`、`define-requirements` |
+  | `skills/architect/analysis/` | `investigate`、`investigate-security`、`investigate-db-design`、`investigate-db-live`、`analyze`、`analyze-data-model`、`analyze-ui` |
+  | `skills/architect/evaluation/` | `evaluate-mmi`、`evaluate-ddd`、`evaluate-ux`、`integrate-evaluations` |
+  | `skills/architect/design/` | `redesign`、`map-domains`、`create-domain-story`、`select-scalardb-edition` と、移行を扱わない `design-*` |
+  | `skills/architect/review/` | 設計レビューの 7 つの観点、`review-synthesizer`、`revise-design` |
+  | `skills/architect/codegen/` | `generate-*`（`generate-migration-adapters` を除く）、`verify-implementation` |
+  | `skills/architect/migration/` | `migrate-database`、`migrate-oracle`、`migrate-mysql`、`migrate-postgresql` とその配下のサブスキル、3 つの `*-sql-migration`、`discover-behaviors` から `plan-decommission` までのシステム移行スキル |
+  | `skills/architect/backlog/` | `deliver-backlog`、`export-backlog`、`implement-backlog`、`review-issue`、`merge-issue`、`capture-followup`、`setup-ship`、`report-backlog-status` |
+  | `skills/architect/estimate/` | `estimate-cost`、`estimate-effort`、`estimate-backlog`、`estimate-ai-effort`、`estimate-token-cost`、`report-token-cost`、`collect-delivery-metrics`、`analyze-estimate-variance` |
+  | `skills/architect/report/` | `report`、`review-report`、`report-status`、`render-mermaid`、`explain` |
+  | `skills/architect/util/` | `doctor`、`update-knowledge`、`revise-knowledge` |
+  | `skills/scalardb/` | `model`、`config`、`scaffold`、`error-handler`、`crud-ops`、`jdbc-ops`、`local-env`、`docs`、`build-app`、`review-code`、`migrate` |
+
+  `skills/product/`、`skills/infra/`、`skills/common/` はそのままです。
+
+- **`tools/omnigent/load-skill.sh` は、パスの規則ではなく `.claude-plugin/marketplace.json` からコマンドのスキルを探します**。`python3` が必要になりました。別のリポジトリに取り込んだコピーには、`tools/lib/skill_paths.py` と `marketplace.json` も一緒に置いてください。
+- **`AGENTS.md` の「Runtimes」、`README.md`、`docs/codex-usage.md`、`docs/skill-authoring.md`、`docs/rules-index.md`、スキル追加のチェックリスト**を新しい配置に合わせました。`docs/pipeline-map.md` に「Where a Skill Lives」の節を加えました。
+- **CI は、スキルのフォルダをすべて検証します**。`claude plugin validate skills --strict` は `skills/` の 1 階層下しか読まないため、移動後は何も読まなくなるところでした。`tools/validate-skill-folders.sh` が同じ検証をフォルダごとに行い、product と infra のスキルも対象に入りました。
+- `samples/ec-monolith` を入力にする成果評価の 2 つのタスクは、入力の指紋を更新しました。サンプルの README と期待レポートが、移動したパスを引いているためです。入力のソースファイルは変えていません。参照スコアカードは、前の指紋で記録したものです。
+
+### 追加
+
+- **`tools/lib/skill_paths.py`**: コマンドのスキルがどこにあるかを `marketplace.json` から答えます。`resolve <plugin> <name>` は SKILL.md のパスを、`list` はすべての SKILL.md とそのプラグインを、`commands` はすべての `plugin:name` を出力します。ツール、テスト、ほかのランタイムは、パスを組み立てずにこれに問い合わせます。
+- **`python3 tools/lib/probe_citations.py unbacked`**: 検証に基づく ScalarDB の 3 つのルールのうち、挙動を確かめたと書きながら検証番号を引いていない箇所を一覧します。一覧を出すだけで、終了コードは 0 です。現時点で 7 か所あります。
+- **検査**: `rules/` のフォルダに入っていないルール、`docs/rules-index.md` に名前のないルールのフォルダ、決められた段階のフォルダにない architect のスキル、`skills/` の直下に置かれた想定外のものは、いずれもテストが失敗します。`tools/lib/skill_paths.test.py` を新設しました。
+
+### 修正
+
+- **両方のパイプラインを実行したプロジェクトで、状況ダッシュボードと `report-status` が、存在しないフェーズを 4 つ表示していた不具合を直しました**。両方にあるフェーズ名（`map-domains`、`design-api`、`create-domain-story`、`report`）について、後から実行したパイプラインの記録は `<plugin>:<phase>` という名前で保存されます。これを正しく読んだあと、定義にないフェーズとしてもう一度並べていました（`tools/lib/pipeline_status_data.py`）。
+
+### 確かめていないこと
+
+- 移動後に、マーケットプレイスからインストールしたプラグイン。確かめたのは、`marketplace.json` の 140 コマンドと、Claude Code 2.1.346 がプラグインごとに登録するコマンドが移動の前後で同じこと、architect と scalardb のスキルを 1 つずつ実行できたことです。
+- 新しい配置での、Codex と Omnigent の実際のセッション。
+- 複数ノードのクラスタ。このために #398 は開いたままです。
+
 ## [0.90.1] - 2026-12-13
 
 インターフェイスの検証を、通信の暗号化を有効にした構成と、コミット前に参加クラスタが停止した場合について実行しました（プルリクエスト #407、#398 の一部）。

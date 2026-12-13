@@ -7,6 +7,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.91.0] - 2026-12-13
+
+Skills and rules are grouped into folders, a status defect is fixed, and rule passages with no probe behind them are listed (pull requests #411–#415; Issues #409 and #410, and part of #398). No command name changes.
+
+### Changed
+
+- **Rule files moved into one folder per area.** A path of the form `rules/<name>.md` is now `rules/<area>/<name>.md`; file names are unchanged. Anything outside this repository that links to a rule file needs the new path.
+
+  | Folder | Rules |
+  |--------|-------|
+  | `rules/scalardb/` | the 14 `scalardb-*.md` and `spring-boot-integration.md` |
+  | `rules/api/` | `api-contract-fidelity.md`, `api-error-standard.md`, `api-security-checks.md`, `api-style-selection.md`, `graphql-contract-fidelity.md`, `graphql-security-checks.md` |
+  | `rules/migration/` | `sql-migration.md`, `system-migration.md`, `system-migration-stages.md`, `system-migration-verification.md`, `database-investigation.md` |
+  | `rules/delivery/` | `ai-code-quality-gate.md`, `tdd-workflow.md`, `dependency-versions.md`, `claude-ship.md`, `effort-estimation.md`, `token-pricing.md` |
+  | `rules/design/` | `aggregate-design.md`, `state-modeling.md`, `architecture-decision-records.md`, `evaluation-frameworks.md`, `ui-analysis.md`, `ux-evaluation.md` |
+  | `rules/reports/` | `output-conventions.md`, `eli5-summary.md`, `open-questions.md`, `mermaid-best-practices.md`, `scalar-product-icons.md` |
+  | `rules/knowledge/` | `okf-knowledge-bundle.md`, `okf-k8s-tf-bundle.md`, `learned-rules.md` |
+
+  `rules/product/` and `rules/infra/` are as they were.
+
+- **Skill directories moved under their plugin.** `skills/<name>/` is now `skills/architect/<stage>/<name>/` for the 96 architect skills and `skills/scalardb/<name>/` for the 11 scalardb skills. `/architect:<name>` and `/scalardb:<name>` are typed as before. Anything that reads a SKILL.md by path needs the new path, or asks the resolver below.
+
+  | Folder | Skills |
+  |--------|--------|
+  | `skills/architect/entry/` | `start`, `pipeline`, `init-output`, `define-requirements` |
+  | `skills/architect/analysis/` | `investigate`, `investigate-security`, `investigate-db-design`, `investigate-db-live`, `analyze`, `analyze-data-model`, `analyze-ui` |
+  | `skills/architect/evaluation/` | `evaluate-mmi`, `evaluate-ddd`, `evaluate-ux`, `integrate-evaluations` |
+  | `skills/architect/design/` | `redesign`, `map-domains`, `create-domain-story`, `select-scalardb-edition`, and the `design-*` skills that are not about a migration |
+  | `skills/architect/review/` | the seven design-review perspectives, `review-synthesizer`, `revise-design` |
+  | `skills/architect/codegen/` | `generate-*` (except `generate-migration-adapters`), `verify-implementation` |
+  | `skills/architect/migration/` | `migrate-database`, `migrate-oracle`, `migrate-mysql`, `migrate-postgresql` with their nested sub-skills, the three `*-sql-migration` skills, and the system-migration skills from `discover-behaviors` to `plan-decommission` |
+  | `skills/architect/backlog/` | `deliver-backlog`, `export-backlog`, `implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `setup-ship`, `report-backlog-status` |
+  | `skills/architect/estimate/` | `estimate-cost`, `estimate-effort`, `estimate-backlog`, `estimate-ai-effort`, `estimate-token-cost`, `report-token-cost`, `collect-delivery-metrics`, `analyze-estimate-variance` |
+  | `skills/architect/report/` | `report`, `review-report`, `report-status`, `render-mermaid`, `explain` |
+  | `skills/architect/util/` | `doctor`, `update-knowledge`, `revise-knowledge` |
+  | `skills/scalardb/` | `model`, `config`, `scaffold`, `error-handler`, `crud-ops`, `jdbc-ops`, `local-env`, `docs`, `build-app`, `review-code`, `migrate` |
+
+  `skills/product/`, `skills/infra/` and `skills/common/` are as they were.
+
+- **`tools/omnigent/load-skill.sh` resolves a command through `.claude-plugin/marketplace.json`** instead of a path pattern. It now needs `python3`, and a copy vendored into another repository needs `tools/lib/skill_paths.py` and the manifest beside it.
+- **`AGENTS.md` § Runtimes, `README.md`, `docs/codex-usage.md`, `docs/skill-authoring.md`, `docs/rules-index.md` and the add-skill checklist** describe the layout; `docs/pipeline-map.md` gains § Where a Skill Lives.
+- **CI validates every folder of skills.** `claude plugin validate skills --strict` reads one level under `skills/` only and would have read nothing after the move; `tools/validate-skill-folders.sh` runs the same check per folder, which now also covers the product and infra skills.
+- The two outcome-eval tasks on `samples/ec-monolith` pin a new input fingerprint, because the sample's README and expected reports cite the moved paths. No source file of the input changed; the reference scorecards were recorded on the previous fingerprint.
+
+### Added
+
+- **`tools/lib/skill_paths.py`**: where a command's skill lives, read from the manifest. `resolve <plugin> <name>` prints the SKILL.md path, `list` every SKILL.md with its plugin, `commands` every `plugin:name`. Tools, suites and other runtimes ask it rather than build a path.
+- **`python3 tools/lib/probe_citations.py unbacked`** lists the passages of the three probe-backed ScalarDB rules that report an observation (measured, confirmed, observed) and cite no probe. It is a listing and exits 0; it shows seven passages today.
+- **Checks**: a rule file outside a folder of `rules/`, a rule folder `docs/rules-index.md` does not name, an architect skill outside a known stage folder, and anything unexpected directly under `skills/` each fail a suite. `tools/lib/skill_paths.test.py` is new.
+
+### Fixed
+
+- **The status dashboard and `report-status` no longer show four phases that do not exist** in a project both pipelines have run on. The second pipeline's entries for the shared phase names (`map-domains`, `design-api`, `create-domain-story`, `report`), stored as `<plugin>:<phase>`, were read correctly and then listed again as unmanifested phases (`tools/lib/pipeline_status_data.py`).
+
+### Not verified
+
+- A plugin installed from the marketplace after the move, as opposed to loaded with `--plugin-dir`: the 140 commands were compared in `marketplace.json` and as Claude Code 2.1.346 registers them from each staged plugin, and one architect and one scalardb skill were run headless.
+- Codex and Omnigent in a real session on the new layout.
+- A cluster of more than one node; #398 stays open for it.
+
 ## [0.90.1] - 2026-12-13
 
 The interface probes run with wire encryption on, and through a participant cluster lost before the commit (pull request #407; part of #398).
