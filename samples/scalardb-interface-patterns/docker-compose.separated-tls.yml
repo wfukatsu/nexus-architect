@@ -1,0 +1,59 @@
+# The separated-cluster pattern with wire encryption on every hop: clients to each cluster and to
+# the Transaction Coordinator, the Coordinator to each cluster, and each PostgreSQL frontend, for
+# ./run.sh. The certificates are made by ./run.sh under cluster/tls/certs (not committed).
+# SCALARDB_VERSION, SCALARDB_LICENSE_KEY and SCALARDB_LICENSE_CHECK_CERT_PEM come from the caller.
+name: scalardb-interface-patterns-separated-tls
+
+x-cluster-node: &cluster-node
+  image: ${SCALARDB_CLUSTER_IMAGE:-ghcr.io/scalar-labs/scalardb-cluster-node-byol-premium}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
+  depends_on:
+    backend:
+      condition: service_healthy
+  environment:
+    SCALARDB_LICENSE_KEY: ${SCALARDB_LICENSE_KEY:?set SCALARDB_LICENSE_KEY}
+    SCALARDB_LICENSE_CHECK_CERT_PEM: ${SCALARDB_LICENSE_CHECK_CERT_PEM:?set SCALARDB_LICENSE_CHECK_CERT_PEM}
+
+services:
+  backend:
+    image: postgres:17
+    command: ["postgres", "-c", "max_connections=300"]
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./cluster/separated/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "psql -U postgres -d coordinator_db -c 'select 1'"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  order-cluster:
+    <<: *cluster-node
+    volumes:
+      - ./cluster/tls/order-cluster.properties:/scalardb-cluster/node/scalardb-cluster-node.properties:ro
+      - ./cluster/tls/certs:/tls:ro
+    ports:
+      - "127.0.0.1:60063:60053"
+      - "127.0.0.1:15433:5432"
+
+  inventory-cluster:
+    <<: *cluster-node
+    volumes:
+      - ./cluster/tls/inventory-cluster.properties:/scalardb-cluster/node/scalardb-cluster-node.properties:ro
+      - ./cluster/tls/certs:/tls:ro
+    ports:
+      - "127.0.0.1:60073:60053"
+      - "127.0.0.1:15434:5432"
+
+  transaction-coordinator:
+    image: ${SCALARDB_COORDINATOR_IMAGE:-ghcr.io/scalar-labs/scalardb-transaction-coordinator-node}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
+    # Published for linux/amd64 only as of 3.20.2; an arm64 host runs it under emulation.
+    platform: linux/amd64
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - ./cluster/tls/transaction-coordinator.properties:/scalardb-cluster/transaction-coordinator/scalardb-transaction-coordinator-node.properties:ro
+      - ./cluster/tls/certs:/tls:ro
+    ports:
+      - "127.0.0.1:60065:60055"

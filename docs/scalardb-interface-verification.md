@@ -29,6 +29,8 @@ global transaction is a separate transaction and commits on its own.
 | E | A ScalarDB SQL branch joins, commits with and rolls back with a transaction the CRUD API began |
 | F | Separated clusters only: a cluster and its frontend reach only their own service's tables; without the Transaction Coordinator setting, a branch on the other cluster cannot join (`DB-CLUSTER-20001`) |
 | G | From 3.20 the application-facing interface is single-phase: no `TwoPhaseCommit*` class, no `prepare` / `validate`, one `commit`. On separated clusters the Transaction Coordinator runs two-phase commit underneath |
+| H | Separated clusters only: a commit while one participant's cluster is down fails and leaves no row in either service. Once that cluster is up again the Transaction Coordinator reaches it without a restart; until it does, a branch on that cluster fails with `Unable to resolve host` |
+| I | Wire encryption on every hop (clients, the Transaction Coordinator, each cluster, each PostgreSQL frontend): a client needs `scalar.db.cluster.tls.enabled`, the authority's certificate and a host name the server certificate carries (`override_authority` when it dials another). A client without TLS, with another authority, or with a name the certificate lacks is refused, on the Coordinator connection too. The frontend with `scalar.db.postgres.ssl.require=true` refuses `sslmode=disable`, and `verify-ca` / `verify-full` behave as on PostgreSQL. Every probe of groups A to H passes unchanged through TLS |
 
 On separated clusters the ScalarDB SQL client takes its own Transaction Coordinator keys,
 `scalar.db.sql.cluster_mode.transaction_coordinator.*`, not the CRUD client's
@@ -36,19 +38,24 @@ On separated clusters the ScalarDB SQL client takes its own Transaction Coordina
 
 ## Runs
 
-| ScalarDB | Shared cluster | Separated clusters |
-|----------|----------------|--------------------|
-| 3.20.2 | 27 passed, 3 skipped: [3.20.2-shared.md](scalardb-interface-verification/3.20.2-shared.md) | 30 passed: [3.20.2-separated.md](scalardb-interface-verification/3.20.2-separated.md) |
-| 3.20.1 | 27 passed, 3 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 30 passed: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) |
+| ScalarDB | Shared cluster | Separated clusters | Separated clusters with TLS |
+|----------|----------------|--------------------|-----------------------------|
+| 3.20.2 | 27 passed, 12 skipped: [3.20.2-shared.md](scalardb-interface-verification/3.20.2-shared.md) | 31 passed, 8 skipped: [3.20.2-separated.md](scalardb-interface-verification/3.20.2-separated.md) | 39 passed: [3.20.2-separated-tls.md](scalardb-interface-verification/3.20.2-separated-tls.md) |
+| 3.20.1 | 27 passed, 12 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 31 passed, 8 skipped: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 39 passed: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) |
 
-The three skipped probes are group F, which belongs to the separated pattern. The application code
-is the same on both patterns; only the client configuration differs.
+The skipped probes belong to another pattern: groups F and H to the separated ones, group I to the
+TLS one. The application code is the same on all three; only the client configuration differs.
 
 ## Not measured
 
 - More than one node per cluster or per Transaction Coordinator: membership, routing, failover.
-- A failure in the middle of a commit.
-- Authentication and TLS, which are off in the probes; performance.
+- A failure in the middle of a commit other than the one of group H: a node lost after the commit
+  was accepted, or the Transaction Coordinator itself lost.
+- TLS with client certificates, certificate rotation, and TLS between a cluster and its database.
+- Authentication, which is off in these probes and measured in
+  [scalardb-access-control-verification.md](scalardb-access-control-verification.md); performance.
+- How long the Transaction Coordinator takes to reach a restarted cluster under Kubernetes: the
+  probe measures Docker's name resolution.
 - Separate database servers per service: the probes use separate databases on one PostgreSQL server.
 
 ## Running it again
@@ -58,7 +65,8 @@ cd samples/scalardb-interface-patterns
 SCALARDB_VERSION=<x.y.z> op run --env-file license.env -- ./run.sh
 ```
 
-The run writes `<version>-shared.md` and `<version>-separated.md` into
+`./run.sh` runs the shared and separated patterns; `./run.sh all` adds the TLS one. The run writes
+`<version>-shared.md`, `<version>-separated.md` and `<version>-separated-tls.md` into
 `docs/scalardb-interface-verification/`. A `FAILED` row means the behaviour changed on that version:
 change the probe's claim and the rule that cites it together (`rules/scalardb-postgres-frontend-patterns.md`,
 `rules/scalardb-cross-service-transactions.md`), then add the version's row to the table above and to

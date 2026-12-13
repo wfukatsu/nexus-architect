@@ -4,18 +4,19 @@ Executable evidence for one design question: **which ScalarDB interface does a m
 for which transaction?** Every claim below is a test that runs against real ScalarDB Cluster
 nodes, with the PostgreSQL frontend, ScalarDB SQL and the Microservice Transaction API all enabled,
 on **both deployment patterns**: one cluster shared by the services, and one cluster per service
-with a Transaction Coordinator. The probes are the same code on both; only the client
-configuration differs.
+with a Transaction Coordinator, the latter also with wire encryption (TLS) on every hop. The probes
+are the same code on all of them; only the client configuration differs.
 
 ```bash
 cp license.env.example license.env     # then point its two lines at your secret manager
 op run --env-file license.env -- ./run.sh
 ```
 
-For each pattern, `./run.sh` starts the clusters in Docker, runs the 30 probes, writes
-`docs/scalardb-interface-verification/<version>-<pattern>.md` and removes the containers (a few minutes for both once the
-images are local). `./run.sh shared` or `./run.sh separated` runs one. It exits non-zero when a
-probe fails.
+For each pattern, `./run.sh` starts the clusters in Docker, runs the 39 probes (those of another
+pattern are skipped), writes `docs/scalardb-interface-verification/<version>-<pattern>.md` and
+removes the containers (a few minutes for both once the images are local). `./run.sh shared`,
+`./run.sh separated` or `./run.sh separated-tls` runs one; `./run.sh all` runs the three. It exits
+non-zero when a probe fails.
 
 ## The pattern the probes establish
 
@@ -25,8 +26,8 @@ probe fails.
 | Spans services | The Microservice Transaction API in **every** participating service: `GlobalTransactionManager`, one `BranchTransaction` per service, one `commit()`. | B1–B2, F3 |
 | Spans services, and a participant wants SQL | ScalarDB's own JDBC driver (`jdbc:scalardb:`) in `GLOBAL_TRANSACTION` mode: `BEGIN BRANCH '<id>'` … `END BRANCH WITH SUCCESS`. It joins a transaction that the CRUD API began. | E1–E4 |
 
-The table holds on both deployment patterns: every probe in groups A to E and G passes unchanged
-on the shared cluster and on separated clusters.
+The table holds on both deployment patterns, and with TLS on: every probe in groups A to E and G
+passes unchanged on the shared cluster, on separated clusters and on separated clusters with TLS.
 
 **The application never drives two-phase commit.** From 3.20 the interface it programs against has
 one `commit()`: `prepare` and `validate` are gone from the libraries and from ScalarDB SQL (G1–G4).
@@ -90,7 +91,35 @@ transaction manager and the global transaction manager, a `GlobalTransaction` ha
 `rollback` and `abort` and a `BranchTransaction` has `end`, ScalarDB SQL has no
 `TWO_PHASE_COMMIT_TRANSACTION` mode, and `PREPARE` and `VALIDATE` are syntax errors.
 
-## The two deployment patterns
+**H. A participant cluster lost before the commit** (`InterruptedCommitIT`, separated clusters
+only). Both branches end, the probe stops the inventory service's cluster and commits: the commit
+fails, and after the cluster is started again neither service holds a row of the transaction. The
+probe then waits until a cross-cluster transaction commits again, which shows that the Transaction
+Coordinator reaches the restarted cluster without being restarted itself; until it does, a branch
+on that cluster fails with `Unable to resolve host` (H1). It stops and starts a container of the
+stack `run.sh` started, through the `docker` command.
+
+**I. Wire encryption** (`WireEncryptionIT`, the separated-tls pattern only). The servers'
+certificate names the Compose services and `scalardb.test`, and deliberately not `localhost`,
+which is what the probes dial. A client with `scalar.db.cluster.tls.enabled`, the authority's
+certificate and `override_authority=scalardb.test` uses the cluster (I1); one with no TLS setting
+(I2), with another authority's certificate (I3) or without the override (I4) does not. Two
+clusters' branches commit with every hop encrypted (I5), and a client whose connection to the
+Transaction Coordinator alone is plaintext cannot begin a global transaction (I6). The PostgreSQL
+frontend with `scalar.db.postgres.ssl.require=true` refuses `sslmode=disable` and serves
+`sslmode=verify-ca` (I7); `verify-full` checks the host name and another authority is refused
+(I8). On this pattern groups A to H run through TLS as well, unchanged.
+
+## The deployment patterns
+
+The separated-tls pattern is the separated one with these additions: each node and the Transaction
+Coordinator set `scalar.db.cluster.tls.enabled`, the authority's certificate, and their certificate
+chain and key (`scalar.db.cluster.node.tls.*`, `scalar.db.cluster.transaction_coordinator.tls.*`);
+each frontend sets `scalar.db.postgres.ssl.cert`, `.key` and `.require`; every gRPC client sets
+`scalar.db.cluster.tls.enabled`, `.ca_root_cert_path` and `.override_authority` (the same keys on a
+`jdbc:scalardb:` URL); the PostgreSQL driver sets `sslmode` and `sslrootcert`. The files are
+`docker-compose.separated-tls.yml` and `cluster/tls/`; `cluster/tls/make-certs.sh` makes throwaway
+certificates on every run, and they are not committed.
 
 | | Shared cluster | Separated clusters |
 |---|---|---|
@@ -114,7 +143,7 @@ the client libraries both follow it.
 SCALARDB_VERSION=3.21.0 op run --env-file license.env -- ./run.sh   # try a version once
 ```
 
-1. Run it. `3.21.0-shared.md` and `3.21.0-separated.md` are written under
+1. Run it (`./run.sh all` for the TLS pattern too). `3.21.0-shared.md` and `3.21.0-separated.md` are written under
    `docs/scalardb-interface-verification/` whether the probes pass or not.
 2. Compare each with the previous version's file:
    `diff 3.20.2-separated.md 3.21.0-separated.md` in that directory.
@@ -137,12 +166,13 @@ which rule line (`map`), and its suite fails when a rule cites a probe this samp
 
 The result files and their summary are under `docs/`: [`docs/scalardb-interface-verification.md`](../../docs/scalardb-interface-verification.md).
 
-| ScalarDB | Shared cluster | Separated clusters |
-|----------|----------------|--------------------|
-| 3.20.2 | 27 passed, 3 skipped: [`3.20.2-shared.md`](../../docs/scalardb-interface-verification/3.20.2-shared.md) | 30 passed: [`3.20.2-separated.md`](../../docs/scalardb-interface-verification/3.20.2-separated.md) |
-| 3.20.1 | 27 passed, 3 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 30 passed: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) |
+| ScalarDB | Shared cluster | Separated clusters | Separated clusters with TLS |
+|----------|----------------|--------------------|-----------------------------|
+| 3.20.2 | 27 passed, 12 skipped: [`3.20.2-shared.md`](../../docs/scalardb-interface-verification/3.20.2-shared.md) | 31 passed, 8 skipped: [`3.20.2-separated.md`](../../docs/scalardb-interface-verification/3.20.2-separated.md) | 39 passed: [`3.20.2-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.2-separated-tls.md) |
+| 3.20.1 | 27 passed, 12 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 31 passed, 8 skipped: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) | 39 passed: [`3.20.1-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.1-separated-tls.md) |
 
-The three skipped probes are group F, which belongs to the separated pattern.
+The skipped probes belong to another pattern: groups F and H to the separated ones, group I to the
+TLS one.
 
 ## What it needs
 
@@ -157,7 +187,8 @@ The three skipped probes are group F, which belongs to the separated pattern.
   `ghcr.io/scalar-labs/scalardb-transaction-coordinator-node`, which needs no license and is
   published for linux/amd64 only as of 3.20.2 (an arm64 host runs it under emulation).
 - Loopback ports 60053 and 15432 for the shared pattern; 60063, 15433, 60073, 15434 and 60065 for
-  the separated one. `KEEP_CLUSTER=1` leaves the last pattern's containers up for `psql`.
+  the separated ones. `KEEP_CLUSTER=1` leaves the last pattern's containers up for `psql`.
+- `openssl` for the separated-tls pattern, and the `docker` command on `PATH` for group H.
 
 Library versions are in `gradle.properties`, resolved from Maven Central per
 `rules/dependency-versions.md`. The frontend's client page lists Hibernate 6 as tested; this sample
@@ -169,13 +200,16 @@ runs Spring Boot 4.2.0, which brings Hibernate 7, and A1, A2, A5 and D5 pass on 
   Coordinator run as one standalone node, so membership, routing between nodes and failover are
   not exercised. The only membership type a cluster has is `KUBERNETES`
   (`scalardb-cluster/scalardb-cluster-configurations.md` in the bundle), so a second node needs a
-  Kubernetes cluster and is outside what Docker Compose can start. Neither is a failure in the
-  middle of a commit exercised.
+  Kubernetes cluster and is outside what Docker Compose can start. Of failures in the middle of a
+  commit, only the one of group H is exercised: not a node lost after the commit was accepted, and
+  not the loss of the Transaction Coordinator.
 - **Separate database servers.** The services' databases and the Coordinator tables are separate
   databases on one PostgreSQL server.
-- **Authentication and TLS.** Cluster authentication is off here, so the frontend accepts any user.
-  The same patterns with authentication, authorization and OIDC on are
-  `samples/scalardb-oidc-access-control/` (its groups E to H); TLS is exercised by neither.
+- **Authentication.** Cluster authentication is off here, so the frontend accepts any user. The
+  same patterns with authentication, authorization and OIDC on are
+  `samples/scalardb-oidc-access-control/` (its groups E to H), which runs without TLS.
+- **TLS beyond server certificates.** No client certificates, no rotation, and no TLS between a
+  cluster and its database.
 - **ScalarDB's Spring Data JDBC integration** (`scalardb-sql-spring-data`). The probes cover Spring
   Data on the PostgreSQL driver; the ScalarDB integration has no route into a global transaction
   (`rules/scalardb-cross-service-transactions.md`).

@@ -26,7 +26,14 @@ final class Cluster {
   static final String INVENTORY_NS = "inventory_svc";
 
   private static final String HOST = env("SCALARDB_HOST", "localhost");
-  static final boolean SEPARATED = "separated".equals(env("PROBE_TOPOLOGY", "shared"));
+  static final boolean SEPARATED = env("PROBE_TOPOLOGY", "shared").startsWith("separated");
+  /** Wire encryption on every hop: the separated-tls pattern. */
+  static final boolean TLS = env("PROBE_TOPOLOGY", "shared").endsWith("-tls");
+  /** The authority that signed the servers' certificate, and one that signed nothing. */
+  static final String CA_PATH = env("PROBE_CA_PATH", "cluster/tls/certs/ca.pem");
+  static final String OTHER_CA_PATH = env("PROBE_OTHER_CA_PATH", "cluster/tls/certs/other-ca.pem");
+  /** A name the servers' certificate carries; the probes dial localhost, which it does not. */
+  static final String AUTHORITY = "scalardb.test";
   private static final String COORDINATOR_PORT = env("COORDINATOR_PORT", "60065");
 
   static final Service ORDER =
@@ -60,8 +67,13 @@ final class Cluster {
 
     /** A PostgreSQL-driver connection to this service's frontend; the database is its namespace. */
     Connection postgres() throws SQLException {
+      return postgres(TLS ? "sslmode=verify-ca&sslrootcert=" + CA_PATH : "sslmode=disable");
+    }
+
+    /** A PostgreSQL-driver connection with the given ssl parameters, for the wire-encryption probes. */
+    Connection postgres(String sslParameters) throws SQLException {
       return DriverManager.getConnection(
-          "jdbc:postgresql://" + HOST + ":" + pgPort + "/" + namespace + "?sslmode=disable",
+          "jdbc:postgresql://" + HOST + ":" + pgPort + "/" + namespace + "?" + sslParameters,
           "probe",
           "unused");
     }
@@ -81,10 +93,27 @@ final class Cluster {
             .append("&scalar.db.sql.cluster_mode.transaction_coordinator.contact_port=")
             .append(COORDINATOR_PORT);
       }
+      if (TLS) {
+        url.append("&scalar.db.cluster.tls.enabled=true")
+            .append("&scalar.db.cluster.tls.ca_root_cert_path=").append(CA_PATH)
+            .append("&scalar.db.cluster.tls.override_authority=").append(AUTHORITY);
+      }
       return DriverManager.getConnection(url.toString());
     }
 
     private Properties clientProperties(boolean throughCoordinator) {
+      Properties p = plainClientProperties(throughCoordinator);
+      if (TLS) {
+        // Applied to the connection to the cluster and to the Transaction Coordinator alike.
+        p.setProperty("scalar.db.cluster.tls.enabled", "true");
+        p.setProperty("scalar.db.cluster.tls.ca_root_cert_path", CA_PATH);
+        p.setProperty("scalar.db.cluster.tls.override_authority", AUTHORITY);
+      }
+      return p;
+    }
+
+    /** The client settings with no wire-encryption setting at all, for the probes to vary. */
+    Properties plainClientProperties(boolean throughCoordinator) {
       Properties p = new Properties();
       p.setProperty("scalar.db.transaction_manager", "cluster");
       p.setProperty("scalar.db.contact_points", "indirect:" + HOST);
