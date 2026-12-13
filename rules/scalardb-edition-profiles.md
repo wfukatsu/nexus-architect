@@ -67,7 +67,7 @@ Source: `products/scalardb/3.20/features.md`. A cell marked `3.19+` or `≤ 3.19
 | Analytical queries over ScalarDB-managed sources | – | – | – | Yes (3.14+) |
 | Analytical queries over non-ScalarDB-managed sources | – | – | – | Yes (3.15+) |
 | Microservice Transaction API + Transaction Coordinator (separated clusters) | – | Yes (3.19+) | Yes (3.19+) | – |
-| **PostgreSQL wire protocol on Cluster nodes** (`scalar.db.postgres.enabled`) | – | – | ✅ 3.20+ — Premium per Scalar (recorded 2026-12-12); the release notes say only Enterprise | – |
+| **PostgreSQL wire protocol on Cluster nodes** (`scalar.db.postgres.enabled`) | – | – | ✅ 3.20+ — Premium per Scalar; the release notes say only Enterprise | – |
 
 **Public Preview** features (ABAC, vector search, remote replication — 3.20 `features.md`) are not a
 general-availability commitment: flag the preview status whenever one enters a design. ABAC also

@@ -119,19 +119,12 @@ highest is current.
 - A newer artifact is refused. It is never read as if the fields this toolkit does not know were absent.
 - Changing a schema means a new `v<N>/` directory with every artifact's file and one upgrade step per
   artifact from the previous version. A released version's files are not edited.
-- An upgrade step never invents what the older version did not record. Version 2 added the inventory,
-  the scope, a risk per behavior and evidence provenance; a version 1 project arrives with an empty
-  inventory, an unknown-scope entry saying so, `risk.level: unrated` and `provenance.origin: unrecorded`,
-  and the gap measurement reports it as having no known denominator. Version 3 added the migration
-  baseline as a seventh artifact and changed none of the six; an older project has no baseline, and
-  none is made up for it. Version 4 added contract revisions and fingerprints, mapping dispositions,
-  the target inventory and a deviation's owner. A version 3 contract arrives at revision 1 with its
-  verification taken to apply to it as written; a disposition is read off the relation and the
-  deviations the mapping already cited; the target inventory arrives empty with a note; and an
-  approved deviation's owner is whoever decided it — the only person version 3 recorded. Version 5
-  added the migration adapters as an eighth artifact and changed none of the seven. Version 6
-  added the verification cases as a ninth, and an optional `ordered` on a canonical effect. Version 7
-  added the readiness artifact as a tenth, and `readiness_gate` as a kind of evidence.
+- An upgrade step never invents what the older version did not record: a field the older version
+  lacked arrives empty or marked (`unrated`, `unrecorded`, an unknown-scope entry that says so), an
+  artifact it lacked is absent and none is made up, and the measurements report the gap. What each
+  version added and what its step fills in are the `UPGRADES` steps of
+  `tools/lib/system_migration_artifacts.py` and the `schemas/v<N>/` directories, which no rule
+  restates.
 
 ## 7. Production
 

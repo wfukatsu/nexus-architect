@@ -141,8 +141,7 @@ matching class is a green task and an ungated build.
 pattern and `test` excludes those packages — otherwise one suite is counted twice across stages
 and a class meant for one task fails under another: a JUnit Platform `@Suite` class swept up by
 `contractTest` or `integrationTest` ends in `NoTestsDiscoveredException`, a red stage for a build
-configuration defect, not for the code under test (seen on the 2026-11-15 ec-monolith run, which
-ran 806 contract tests twice and failed stages 3 and 4 on the acceptance suite's selector).
+configuration defect, not for the code under test.
 
 ## Test quality: coverage and mutation score
 

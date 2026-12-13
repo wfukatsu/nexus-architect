@@ -1237,5 +1237,22 @@ check("the three migration rule files share one numbering, 1 to 21 with no gap o
       sorted(int(n) for f in ("rules/system-migration.md", "rules/system-migration-verification.md",
                               "rules/system-migration-stages.md") for n in _numbered.get(f, ())) == list(range(1, 22)))
 
+# Narration in rules (#393). A rule file holds the rule and at most one pointer to what backs it;
+# the date it was confirmed, the run that exposed it and the issue that tracked it live elsewhere
+# (docs/skill-authoring.md § What a rule file holds).
+print("Rules hold rules, not how they were found")
+_DATED_REMARK = re.compile(
+    r"\b(?:confirmed|recorded|seen|verified|observed|measured|found)\b[^.\n|]{0,60}\b20\d{2}-\d{2}-\d{2}\b")
+_ISSUE_REF = re.compile(r"\(#\d{2,5}\)")
+_narration = []
+for _path in _rule_files:
+    _rel = os.path.relpath(_path, ROOT)
+    for _number, _line in enumerate(read(_rel).splitlines(), 1):
+        if _DATED_REMARK.search(_line) or _ISSUE_REF.search(_line):
+            _narration.append("%s:%d" % (_rel, _number))
+check("no rule line carries an issue number or a dated confirmed/recorded/seen remark", not _narration, _narration)
+check("the authoring guide states what a rule file holds",
+      "## What a rule file holds" in read("docs/skill-authoring.md"))
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

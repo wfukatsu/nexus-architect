@@ -53,20 +53,20 @@ own statement.
 - **Remote replication**: "You cannot use the two-phase commit interface if this feature is enabled"
   (`scalardb-cluster/remote-replication.md`). That includes the separated-cluster pattern: **a cluster with
   remote replication cannot be a transaction participant** — the node refuses to start with both, because a
-  participant's writes would not be replicated (confirmed against the 3.20.2 release, 2026-12-12; the page does not spell it out). A system
+  participant's writes would not be replicated (confirmed on the 3.20.2 release; the page does not spell it out). A system
   that needs remote replication uses the shared-cluster pattern or ScalarDB Saga for its cross-service
   transactions.
 - **Client languages**: the Microservice Transaction API is documented for the Java client SDK
   (`scalardb-cluster/api-guide.md`). The .NET client SDK pages and the gRPC, Go and Python guides do not
   mention it; the only non-Java microservice sample is a shared-cluster one. **The .NET client SDK does not
-  offer it** (latest release 3.19.0; confirmed against the 3.20.2 release, 2026-12-12), and no other client is documented. A non-Java service
+  offer it** (latest release 3.19.0; confirmed on the 3.20.2 release), and no other client is documented. A non-Java service
   takes part through the shared-cluster pattern, or sits behind a Java service that runs the branch.
 - **SQL**: available in 3.20, and the documentation lags. The release notes add global transactions to ScalarDB SQL on Cluster
   (`GLOBAL_TRANSACTION` mode, `BEGIN BRANCH` / `END BRANCH`, `scalar.db.sql.enabled=true` on the
   Coordinator); the pattern guide still says the Microservice Transaction API "is supported only in the
   CRUD interface. The SQL interface and the Spring Data JDBC interface do not support [it] yet", and
   `scalardb-sql/grammar.md` does not list `BEGIN BRANCH` (the status codes do). The release notes are right
-  (confirmed against the 3.20.2 release, 2026-12-12): the `GLOBAL_TRANSACTION` mode is in ScalarDB SQL and its JDBC driver, **through
+  (confirmed on the 3.20.2 release): the `GLOBAL_TRANSACTION` mode is in ScalarDB SQL and its JDBC driver, **through
   ScalarDB Cluster only** — direct mode refuses it — and **Spring Data JDBC has no route**. Until the
   grammar page catches up, take the statement forms from the release notes and the `DB-SQL` status codes,
   and prove a design on them with a test against the pinned release.
