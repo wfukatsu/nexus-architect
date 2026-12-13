@@ -63,6 +63,10 @@ display name and assertion), the sentences of `rules/scalardb-access-control.md`
 that cite it, `docs/scalardb-oidc-access-control.md`, and, when the checker's model is affected,
 `tools/lib/scalardb_access_control.py` with its suite, together. Commit the new result files.
 
+A failed run's result file ends with **Rule lines to revisit**: the lines of the rule files that
+cite each failed probe, from `tools/lib/probe_citations.py`. The same tool lists which probe backs
+which rule line (`map`), and its suite fails when a rule cites a probe this sample no longer runs.
+
 ## Not measured
 
 Wire encryption (off here, required in production); more than one node per cluster; signing-key

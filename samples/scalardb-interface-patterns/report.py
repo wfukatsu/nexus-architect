@@ -75,6 +75,18 @@ def cell(text):
     return " ".join(text.split()).replace("|", "\\|")
 
 
+
+def rule_lines(names):
+    """The rule lines that cite the failed probes, from tools/lib/probe_citations.py when it is there."""
+    ids = sorted({m.group(1) for m in (re.match(r"([A-I]\d{1,2})\b", name.strip()) for name in names) if m})
+    tool = os.path.join(HERE, "..", "..", "tools", "lib", "probe_citations.py")
+    if not ids or not os.path.exists(tool):
+        return []
+    import subprocess
+    done = subprocess.run([sys.executable, tool, "for", "sample=interface", "ids=" + ",".join(ids)],
+                          capture_output=True, text=True)
+    return [line for line in done.stdout.splitlines() if line.strip()]
+
 def render(args, groups):
     props = gradle_properties()
     cases = [case for _, group in groups for case in group]
@@ -111,6 +123,11 @@ def render(args, groups):
         lines += ["## Failures", ""]
         for case_name, _, detail in failed:
             lines += ["- **%s**: %s" % (cell(case_name), cell(detail)[:600]), ""]
+        revisit = rule_lines([case[0] for case in failed])
+        if revisit:
+            lines += ["", "## Rule lines to revisit", "",
+                      "Each failed probe backs these lines; change the claim and the line together.", ""]
+            lines += ["- `%s`" % line for line in revisit]
     return "\n".join(lines).rstrip() + "\n", cases, failed
 
 

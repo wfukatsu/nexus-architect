@@ -129,6 +129,10 @@ A probe that starts to fail for a good reason is the point of the exercise. C2 i
 a version in which the frontend learns to join a global transaction, or starts to refuse
 `BEGIN BRANCH`, changes the pattern table at the top of this page.
 
+A failed run's result file ends with **Rule lines to revisit**: the lines of the rule files that
+cite each failed probe, from `tools/lib/probe_citations.py`. The same tool lists which probe backs
+which rule line (`map`), and its suite fails when a rule cites a probe this sample no longer runs.
+
 ## Results so far
 
 The result files and their summary are under `docs/`: [`docs/scalardb-interface-verification.md`](../../docs/scalardb-interface-verification.md).
