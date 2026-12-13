@@ -16,9 +16,9 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 EXTRACTORS = {
-    "mysql": "skills/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py",
-    "postgresql": "skills/migrate-postgresql/analyze-postgresql-schema/scripts/postgresql_db_extractor.py",
-    "oracle": "skills/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py",
+    "mysql": "skills/architect/migration/migrate-mysql/analyze-mysql-schema/scripts/mysql_db_extractor.py",
+    "postgresql": "skills/architect/migration/migrate-postgresql/analyze-postgresql-schema/scripts/postgresql_db_extractor.py",
+    "oracle": "skills/architect/migration/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py",
 }
 CALLS = []          # (driver, connect kwargs)
 STATEMENTS = []     # (driver, sql)

@@ -173,5 +173,5 @@ still a stop; the orchestrator collects the open PR/MRs and asks for the approva
 ## Gates
 
 Which outward-facing action needs which confirmation is the table in
-`skills/deliver-backlog/SKILL.md` § Outward-facing actions and their gates; the claim and shared-file
+`skills/architect/backlog/deliver-backlog/SKILL.md` § Outward-facing actions and their gates; the claim and shared-file
 writes above are local or are the tracker writes that table lists.

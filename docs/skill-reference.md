@@ -273,7 +273,7 @@ Two things this block does **not** list. The terminal commands (`report-status`,
 `tools/nexus-status.sh` / `tools/token-cost-report.sh` — `--live`/`--watch[=SEC]`, `--plugin`,
 `--width`, `--color`/`--no-color`, `--glyphs`, `--debug`, and for the cost report `--currency`,
 `--fx`, `--top`, `--log-tail`; run the tool with `--help` for the current set, which is where they
-are defined. And skills nested under a migration router (`skills/migrate-oracle/…`) are read by
+are defined. And skills nested under a migration router (`skills/architect/migration/migrate-oracle/…`) are read by
 path by their router, so they are not slash commands and have no signature here.
 
 ```text

@@ -132,7 +132,7 @@ compensations in reverse; whether that is safe depends on facts only the provide
 states. **Assess every external participant before the saga is designed**, in
 `reports/03_design/scalardb-transaction.md` § Saga Participant Readiness, one row per (step,
 participant) with these columns — the template and vocabulary are
-`skills/design-scalardb/reference/saga-participant-readiness.md`:
+`skills/architect/design/design-scalardb/reference/saga-participant-readiness.md`:
 
 | Fact | Why it decides the design |
 |------|---------------------------|

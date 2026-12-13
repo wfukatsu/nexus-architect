@@ -21,7 +21,7 @@ The same measurement has a second consequence. A skill's own `model` takes effec
 user types its command; invoked by another skill in the same turn it runs on the invoking skill's
 model. An orchestrator that ran its phases inline would therefore run all of them on its own tier.
 `/architect:pipeline` instead starts each phase in a sub-agent with the manifest's `model` on the
-call, and that sub-agent invokes the phase's skill (`skills/pipeline/SKILL.md` § Phase Execution).
+call, and that sub-agent invokes the phase's skill (`skills/architect/entry/pipeline/SKILL.md` § Phase Execution).
 Measured on v2.1.294: a `sonnet` orchestrator, a phase sub-agent called with `model: "opus"`
 invoking a skill whose frontmatter said `haiku`, and that skill's own sub-agent called with
 `model: "haiku"` ran on sonnet, opus and haiku respectively.

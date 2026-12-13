@@ -66,7 +66,7 @@ Codex標準 `quick_validate.py` はClaude互換の `model` / `user_invocable` �
 
 | 要件 | 実装・検証 |
 |---|---|
-| 2つの入口 | `skills/investigate-db-design/`、`skills/investigate-db-live/`、marketplace登録 |
+| 2つの入口 | `skills/architect/analysis/investigate-db-design/`、`skills/architect/analysis/investigate-db-live/`、marketplace登録 |
 | 共通契約 | `skills/common/database-investigation/inventory.schema.json`、意味上の証拠/範囲検証 |
 | アダプタ拡張 | 宣言registry＋製品モジュール。第4アダプタを一時配置してcore変更なしでロード/解析するテスト |
 | DDLの製品差 | 引用識別子、複合キー、複数ファイルALTER、Oracleブロック、PostgreSQL dollar quote、MySQL DELIMITER |

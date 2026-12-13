@@ -101,7 +101,7 @@ phases:
   evaluate-ux:
     category: evaluation
     # Without analyze-ui's inventory there is nothing to evaluate: the pipeline records this phase
-    # skipped with that reason (skills/pipeline/SKILL.md step 7) rather than scoring a UI it never read.
+    # skipped with that reason (skills/architect/entry/pipeline/SKILL.md step 7) rather than scoring a UI it never read.
     depends_on: [analyze-ui, analyze]
     optional: true
     evidence_gated: true
@@ -179,7 +179,7 @@ phases:
     # carry no product upstream unless a CTX-/ENT-/FEAT- node happens to exist (docs/design.md §1.5).
     id_prefix: [STM-]
     # design-aggregate is optional; an optional dependency that never ran does not block
-    # (tools/lib/pipeline_status_data.py, skills/pipeline/SKILL.md step 7) — it only orders.
+    # (tools/lib/pipeline_status_data.py, skills/architect/entry/pipeline/SKILL.md step 7) — it only orders.
     # create-domain-story likewise: its rejected paths are lifecycle evidence when it ran.
     depends_on: [redesign, design-aggregate, create-domain-story]
     optional: true
@@ -239,7 +239,7 @@ phases:
     # design-scalardb / design-data-layer write the transaction placement the contract carries.
     # Both are conditional, so the one whose condition fails is satisfied; under a profile that
     # runs neither (`poc`) both are outside it and design-api writes the contract without
-    # transaction placement (skills/design-api/SKILL.md § Prerequisites).
+    # transaction placement (skills/architect/design/design-api/SKILL.md § Prerequisites).
     depends_on: [design-microservices, create-domain-story, design-aggregate, design-state-machine,
                  design-scalardb, design-data-layer]
     outputs:
@@ -394,7 +394,7 @@ profiles:
 # Depths: how much of the optional and review work a run does. `--depth` overrides the profile's
 # default. `optional_phases` governs the phases marked `evidence_gated: true` above — `none` skips
 # them (summary "depth minimal"), `evidence` runs each when the inputs show something to model
-# (skills/pipeline/SKILL.md step 7), `all` runs each over every candidate it finds, with no
+# (skills/architect/entry/pipeline/SKILL.md step 7), `all` runs each over every candidate it finds, with no
 # narrowing. `review_perspectives` are the review phases that feed review-synthesizer; a listed
 # perspective whose conditions do not hold is still skipped by its conditions. With
 # `independent_reviewers: false` a perspective scores its dimensions itself instead of spawning

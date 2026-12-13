@@ -215,7 +215,7 @@ def check_real_manifests():
         marketplace = json.load(fh)
     architect = next(p for p in marketplace["plugins"] if p["name"] == "architect")
     check("Claude marketplace discovers both GraphQL skills",
-          {"./skills/design-graphql", "./skills/generate-graphql-code"}
+          {"./skills/architect/design/design-graphql", "./skills/architect/codegen/generate-graphql-code"}
           <= set(architect["skills"]), architect["skills"])
 
 
@@ -1034,7 +1034,7 @@ def check_hostile_inputs(root):
 
 def check_profiles(root):
     """The `profiles` / `depths` tables of the architect manifest, and the dashboard's reading
-    of a project's `options.profile` / `options.depth` (skills/pipeline/SKILL.md § Profile and
+    of a project's `options.profile` / `options.depth` (skills/architect/entry/pipeline/SKILL.md § Profile and
     Depth)."""
     print("profiles and depths")
     manifest = P.load_phase_manifest("architect")
@@ -1105,7 +1105,7 @@ def check_profiles(root):
           and not {"design-scalardb", "design-data-layer"} & set(profiles["poc"]["phases"])
           and profiles["poc"]["depth"] == "minimal")
     # Issue #211: a profile that synthesizes a reduced review must say so. The final message
-    # names the perspectives the synthesizer scored (skills/pipeline/SKILL.md § Run End State),
+    # names the perspectives the synthesizer scored (skills/architect/entry/pipeline/SKILL.md § Run End State),
     # so the depth must list them: poc synthesizes two of the seven standard perspectives.
     poc_perspectives = P._as_list(depths[profiles["poc"]["depth"]]["review_perspectives"])
     standard_perspectives = P._as_list(depths["standard"]["review_perspectives"])

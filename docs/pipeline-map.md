@@ -37,6 +37,33 @@ Which phases `/architect:pipeline` runs is the manifest's — narrowed by its `p
 tables (`--profile`, `--depth`); which the dashboard files under Code Generation is
 `CODEGEN_PHASES` in `tools/lib/pipeline_status_data.py`.
 
+## Where a Skill Lives
+
+The command name is the skill's last directory; the folders above it group the skills and are not
+commands. `.claude-plugin/marketplace.json` registers each directory, and tools and other runtimes
+resolve a command through it (`python3 tools/lib/skill_paths.py resolve <plugin> <name>`), never by
+a path pattern. `tools/lib/skill_paths.test.py` holds the layout below.
+
+| Folder | Skills |
+|--------|--------|
+| `skills/architect/entry/` | `start`, `pipeline`, `init-output`, `define-requirements` |
+| `skills/architect/analysis/` | `investigate*`, `analyze`, `analyze-data-model`, `analyze-ui` |
+| `skills/architect/evaluation/` | `evaluate-*`, `integrate-evaluations` |
+| `skills/architect/design/` | `redesign`, `map-domains`, `create-domain-story`, `select-scalardb-edition`, and the `design-*` skills that are not about a migration |
+| `skills/architect/review/` | the design-review perspectives, `review-synthesizer`, `revise-design` |
+| `skills/architect/codegen/` | `generate-*` (except the migration adapters), `verify-implementation` |
+| `skills/architect/migration/` | `migrate-*` with their nested sub-skills, the three `*-sql-migration` skills, and the system-migration skills from `discover-behaviors` to `plan-decommission` |
+| `skills/architect/backlog/` | Backlog Delivery: `deliver-backlog`, `export-backlog`, `implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `setup-ship`, `report-backlog-status` |
+| `skills/architect/estimate/` | `estimate-*`, `report-token-cost`, `collect-delivery-metrics`, `analyze-estimate-variance` |
+| `skills/architect/report/` | `report`, `review-report`, `report-status`, `render-mermaid`, `explain` |
+| `skills/architect/util/` | `doctor`, `update-knowledge`, `revise-knowledge` |
+| `skills/scalardb/` | the 11 scalardb skills |
+| `skills/product/`, `skills/infra/` | the product and infra skills, with `skills/product/common/` beside them |
+| `skills/common/` | what several skills share: the architect manifest, references, sub-agent prompts, schemas. Not a skill folder |
+
+The folders are for people finding a skill; they are not the groups of the Command Reference
+table above, which follows how a skill is run (core pipeline, extension tier, utility).
+
 ## Pipeline Dependencies
 
 ```

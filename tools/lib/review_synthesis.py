@@ -12,7 +12,7 @@ mapping by hand (#364). This is that script, in the repository, needing no write
     python3 tools/lib/review_synthesis.py <project_dir> [format=text|json]
 
 Checked:
-  - the contract keys of skills/review-synthesizer/SKILL.md § JSON Output: `verdict` one of the
+  - the contract keys of skills/architect/review/review-synthesizer/SKILL.md § JSON Output: `verdict` one of the
     three, `aggregate_score` and every `perspective_scores` value a number, `gate_evaluation`
     with `PASS` and `CONDITIONAL_PASS` each holding `met` and `violations`, `findings_summary`
     with its counts and every priority and severity key;

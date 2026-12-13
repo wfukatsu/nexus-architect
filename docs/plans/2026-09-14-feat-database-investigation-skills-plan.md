@@ -23,8 +23,8 @@ Oracle、PostgreSQL、MySQL の既存データベースを、設計資料と実D
 
 | 対象 | 現状 | 今回への示唆 |
 |---|---|---|
-| `skills/investigate/SKILL.md` | コードベース、技術スタック、技術負債、DDD準備状況の調査 | DB単体の入力・成果物を持つ入口が必要 |
-| `skills/analyze-data-model/SKILL.md` | エンティティ・関連・正規化・インデックス・ER図を分析 | 共通調査結果の後続利用先とする |
+| `skills/architect/analysis/investigate/SKILL.md` | コードベース、技術スタック、技術負債、DDD準備状況の調査 | DB単体の入力・成果物を持つ入口が必要 |
+| `skills/architect/analysis/analyze-data-model/SKILL.md` | エンティティ・関連・正規化・インデックス・ER図を分析 | 共通調査結果の後続利用先とする |
 | `skills/migrate-{oracle,postgresql,mysql}/analyze-*-schema/` | 製品別の抽出スクリプト、スキル、レポート書式がある | 取得項目とSQLの参考にするが、共通契約は新設する |
 | Oracle抽出器 `execute_sqlplus` | SQL*Plus経由、接続文字列をコマンド引数に渡す | 新経路は認証情報をargvへ載せない接続方式を設計する |
 | PostgreSQL抽出器 `execute_psql` | psql経由、区切り文字による出力解析、一部の不存在エラーを空配列化 | 型・改行・区切り文字の保持、取得状態の区別が必要 |
@@ -63,8 +63,8 @@ Oracle、PostgreSQL、MySQL の既存データベースを、設計資料と実D
 配置案（ファイル名は実装時に既存命名と調整可能）：
 
 ```text
-skills/investigate-db-design/SKILL.md
-skills/investigate-db-live/SKILL.md
+skills/architect/analysis/investigate-db-design/SKILL.md
+skills/architect/analysis/investigate-db-live/SKILL.md
 skills/common/database-investigation/
   contract.md
   inventory.schema.json

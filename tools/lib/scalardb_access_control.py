@@ -8,7 +8,7 @@
     scalardb_access_control.py <project> properties [file=<design.json>]
 
 The design is `work/scalardb-access-control.json` of the project, written by
-/architect:design-scalardb-access-control (shape: skills/design-scalardb-access-control/
+/architect:design-scalardb-access-control (shape: skills/architect/design/design-scalardb-access-control/
 reference/design-schema.md; rules: rules/scalardb/scalardb-access-control.md).
 
 check   every rule of the design that can be decided from the file; exit 1 on an error, 0 otherwise

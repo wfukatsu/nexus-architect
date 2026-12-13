@@ -10,7 +10,7 @@ Test the Oracle database connection. Execute this exact command:
 ```bash
 START_SECS=$(date +%s)
 
-python "<PLUGIN_ROOT>/skills/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py" --test --config .claude/configuration/databases.env
+python "<PLUGIN_ROOT>/skills/architect/migration/migrate-oracle/analyze-oracle-schema/scripts/oracle_db_extractor.py" --test --config .claude/configuration/databases.env
 
 END_SECS=$(date +%s)
 DURATION_SECONDS=$((END_SECS - START_SECS))

@@ -30,7 +30,7 @@ import system_migration_artifacts as M  # noqa: E402
 REPO = M.REPO
 FIXTURES = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures")
 SAMPLE = os.path.join(REPO, "samples", "legacy-order-desk")
-SKILL = os.path.join(REPO, "skills", "discover-behaviors")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "discover-behaviors")
 FAILURES = 0
 CHECKS = 0
 SCRATCH = tempfile.mkdtemp(prefix="behavior-discovery-")

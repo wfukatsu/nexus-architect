@@ -97,11 +97,12 @@ pip install -r requirements.txt
 Open Codex at the repository root. `AGENTS.md` § Runtimes tells Codex how to translate Claude Code conventions (Codex reads the file whole only up to its `project_doc_max_bytes`, 32 KiB by default; the file is kept under that, see [Codex Usage](docs/codex-usage.md)):
 
 - `/product:<name>` -> `skills/product/<name>/SKILL.md` (product skills are nested under `skills/product/`)
-- `/architect:<name>` -> `skills/<name>/SKILL.md`
-- `/scalardb:<name>` -> `skills/<name>/SKILL.md`
+- `/architect:<name>` -> `skills/architect/<stage>/<name>/SKILL.md` (the stage folders are listed in [Pipeline Map](docs/pipeline-map.md#where-a-skill-lives))
+- `/scalardb:<name>` -> `skills/scalardb/<name>/SKILL.md`
+- any command: `python3 tools/lib/skill_paths.py resolve <plugin> <name>` prints the file `.claude-plugin/marketplace.json` registers
 - `CLAUDE_PLUGIN_ROOT` -> the repository root
 - `.claude/docs/*` -> `skills/common/references/*`
-- `.claude/rules/*` -> `rules/*` (product rules are nested under `rules/product/*`)
+- `.claude/rules/*` -> `rules/<area>/*` (one folder per area; product rules are under `rules/product/*`)
 - `${CLAUDE_PLUGIN_ROOT}/subagents/*` -> `skills/common/subagents/*`
 
 Then invoke the same command text in chat:
@@ -413,8 +414,8 @@ explained too. It is read-only and can be run at any point.
   ("I'm new to DDD"), the level is taken from it.
 - **Grounded.** Every statement is labelled Fact, Concept or Inference and cited as `path:line`.
   A pattern is named only when its signals are present. It is explained as the repository rule
-  that governs it states it (`skills/explain/reference/pattern-catalog.md`, kept honest by
-  `skills/explain/pattern-catalog.test.py`).
+  that governs it states it (`skills/architect/report/explain/reference/pattern-catalog.md`, kept honest by
+  `skills/architect/report/explain/pattern-catalog.test.py`).
 - **Saved on request.** `--save` writes `reports/explanations/{target}-{focus}.md` with the usual
   frontmatter. The architect report (`/architect:report`) leaves that directory out. The product
   report and the documentation site include it, under *Other*.

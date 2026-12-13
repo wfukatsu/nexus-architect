@@ -33,15 +33,19 @@ Claude Code exposes slash commands such as `/product:start`, `/architect:start`,
 In Codex, use the same command text in chat. Codex maps it through `AGENTS.md` § Runtimes:
 
 - `/product:start` reads `skills/product/start/SKILL.md` (product skills are nested under `skills/product/`)
-- `/architect:start ./path/to/project` reads `skills/start/SKILL.md`
-- `/architect:pipeline ./path/to/project` reads `skills/pipeline/SKILL.md`
-- `/scalardb:model` reads `skills/model/SKILL.md`
-- `/scalardb:review-code ./path/to/app` reads `skills/review-code/SKILL.md`
+- `/architect:start ./path/to/project` reads `skills/architect/entry/start/SKILL.md`
+- `/architect:pipeline ./path/to/project` reads `skills/architect/entry/pipeline/SKILL.md`
+- `/scalardb:model` reads `skills/scalardb/model/SKILL.md`
+- `/scalardb:review-code ./path/to/app` reads `skills/scalardb/review-code/SKILL.md`
+
+An architect skill sits in the folder of its stage (`skills/architect/<stage>/<name>/`), so its path
+is not derivable from its name alone. `python3 tools/lib/skill_paths.py resolve architect <name>`
+prints the file `.claude-plugin/marketplace.json` registers; `commands` lists every command.
 
 You can also ask directly, for example:
 
 ```text
-Use skills/design-microservices/SKILL.md to design the target architecture for ./target-app.
+Use skills/architect/design/design-microservices/SKILL.md to design the target architecture for ./target-app.
 ```
 
 ## Compatibility Rules
@@ -74,7 +78,7 @@ work/         pipeline state and intermediate context
 
 Some database migration skills intentionally use `.claude/configuration/databases.env` and `.claude/output/`. These are compatibility paths and can remain in place so Claude Code and Codex can share the same migration configuration.
 
-When a skill refers to installed Claude reference docs under `.claude/docs/` or `.claude/rules/`, Codex uses the repository copies in `skills/common/references/` and `rules/`.
+When a skill refers to installed Claude reference docs under `.claude/docs/` or `.claude/rules/`, Codex uses the repository copies in `skills/common/references/` and the area folders of `rules/` (`docs/rules-index.md`).
 
 When a migration skill refers to subagent prompt templates under `${CLAUDE_PLUGIN_ROOT}/subagents/<db>/` or `${CLAUDE_PLUGIN_ROOT}/skills/common/subagents/<db>/`, Codex uses `skills/common/subagents/<db>/`.
 

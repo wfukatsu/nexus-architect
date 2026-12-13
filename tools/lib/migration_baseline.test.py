@@ -30,7 +30,7 @@ import system_migration_artifacts as M  # noqa: E402
 
 REPO = M.REPO
 FIXTURES = os.path.join(REPO, "skills", "common", "system-migration", "tests", "fixtures")
-SKILL = os.path.join(REPO, "skills", "capture-baseline")
+SKILL = os.path.join(REPO, "skills", "architect", "migration", "capture-baseline")
 CURRENT = M.schema_versions()[-1]
 FAILURES = 0
 CHECKS = 0

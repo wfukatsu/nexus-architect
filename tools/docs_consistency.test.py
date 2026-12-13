@@ -812,8 +812,8 @@ def section(doc, heading):
     return doc[start:end if end > 0 else len(doc)]
 
 
-pipeline_doc = read("skills/pipeline/SKILL.md")
-start_doc = read("skills/start/SKILL.md")
+pipeline_doc = read("skills/architect/entry/pipeline/SKILL.md")
+start_doc = read("skills/architect/entry/start/SKILL.md")
 registry_doc = read("skills/common/progress-registry.md")
 scalardb_option = section(pipeline_doc, "ScalarDB Option")
 end_state = section(pipeline_doc, "Run End State")
@@ -821,7 +821,7 @@ end_state = section(pipeline_doc, "Run End State")
 check("pipeline writes options.scalardb_enabled from --no-scalardb, and never leaves it absent",
       "options.scalardb_enabled" in scalardb_option and "`--no-scalardb`" in scalardb_option
       and "`false`" in scalardb_option and "absent" in scalardb_option,
-      "## ScalarDB Option of skills/pipeline/SKILL.md")
+      "## ScalarDB Option of skills/architect/entry/pipeline/SKILL.md")
 check("start records options.scalardb_enabled where it decides the ScalarDB usage",
       "options.scalardb_enabled" in section(start_doc, "ScalarDB Usage Decision"))
 check("the registry names the orchestrators that write options.scalardb_enabled",
@@ -829,7 +829,7 @@ check("the registry names the orchestrators that write options.scalardb_enabled"
       and "/architect:start` § ScalarDB Usage Decision" in registry_doc)
 # Outside an orchestrator the decision is recorded by the skill that makes it (#303); nothing
 # reads an absent value as true any more.
-requirements_doc = read("skills/define-requirements/SKILL.md")
+requirements_doc = read("skills/architect/entry/define-requirements/SKILL.md")
 check("define-requirements records the applicability result in the report's frontmatter and the option",
       "scalardb_enabled: true|false" in requirements_doc and "options.scalardb_enabled" in requirements_doc)
 for skill, value in (("design-scalardb", "true"), ("design-data-layer", "false")):
@@ -869,7 +869,7 @@ product_files = [os.path.relpath(p, ROOT) for p in
                  __import__("glob").glob(os.path.join(ROOT, "skills/product/**/SKILL.md"), recursive=True)]
 product_files += [os.path.relpath(p, ROOT) for p in
                   __import__("glob").glob(os.path.join(ROOT, "rules/product/*.md"))]
-product_files += ["docs/design.md", "skills/define-requirements/SKILL.md"]
+product_files += ["docs/design.md", "skills/architect/entry/define-requirements/SKILL.md"]
 appending = []
 for rel in product_files:
     for n, line in enumerate(read(rel).splitlines(), 1):
@@ -986,10 +986,10 @@ check("the rule gives the auth defaults of both forms, the edition, and that a s
 check("the frontend rule names the pinned bundle commit and patch",
       "`975847d`" in pg_rule and "`patch_version` 3.20.2" in pg_rule)
 check("migrate-postgresql points to the SQL migration and the wire protocol",
-      "design-sql-migration --source=postgres" in read("skills/migrate-postgresql/SKILL.md")
-      and "postgres_sql" in read("skills/migrate-postgresql/SKILL.md"))
+      "design-sql-migration --source=postgres" in read("skills/architect/migration/migrate-postgresql/SKILL.md")
+      and "postgres_sql" in read("skills/architect/migration/migrate-postgresql/SKILL.md"))
 check("postgres_sql is the interactive default only for a PostgreSQL source",
-      "On an Oracle or MySQL source the default is the other way round" in read("skills/design-sql-migration/SKILL.md"))
+      "On an Oracle or MySQL source the default is the other way round" in read("skills/architect/migration/design-sql-migration/SKILL.md"))
 
 print("Saga guidance follows ScalarDB Saga, not a hand-written orchestrator")
 saga_rule = read("rules/scalardb/scalardb-saga-patterns.md")
@@ -1001,15 +1001,15 @@ check("the saga rule states the lack of isolation, what the engine provides and 
                                    "No skill\ngenerates the saga definition file"))
       and "No edition or licence is involved" not in saga_rule
       and "under a licence of\nits own" in saga_rule and "unconfirmed" not in saga_rule)
-design_scalardb = read("skills/design-scalardb/SKILL.md")
+design_scalardb = read("skills/architect/design/design-scalardb/SKILL.md")
 check("design-scalardb designs the engine's settings and keeps hand-written orchestration as a deviation",
       "ADR-recorded deviation and must design them itself" in design_scalardb
       and "**Recovery strategy and pivot**" in design_scalardb and "**Isolation**" in design_scalardb)
 check("generate-scalardb-code says the saga definition and server deployment are not generated",
-      "are not generated" in read("skills/generate-scalardb-code/SKILL.md"))
+      "are not generated" in read("skills/architect/codegen/generate-scalardb-code/SKILL.md"))
 
 print("ScalarDB Analytics guidance follows the product documentation")
-analytics = read("skills/design-scalardb-analytics/SKILL.md")
+analytics = read("skills/architect/design/design-scalardb-analytics/SKILL.md")
 check("the analytics skill states the engine, the single instance, the Core read path and READ_COMMITTED",
       all(t in analytics for t in ("currently supports Apache Spark as its query engine",
                                    "does not have\n  a clustering feature", "not through ScalarDB Cluster",
@@ -1020,9 +1020,9 @@ check("the analytics skill designs no timeline consistency and names the two edi
       and "ScalarDB Analytics Labs is a different product" in analytics
       and "| Usage metering" in read("rules/scalardb/scalardb-edition-profiles.md"))
 check("requirements, infrastructure and cost read the analytics decision",
-      "analytics candidate" in read("skills/define-requirements/SKILL.md")
-      and "scalardb-analytics-design.md" in read("skills/design-infrastructure/SKILL.md")
-      and "scalardb-analytics-design.md" in read("skills/estimate-cost/SKILL.md"))
+      "analytics candidate" in read("skills/architect/entry/define-requirements/SKILL.md")
+      and "scalardb-analytics-design.md" in read("skills/architect/design/design-infrastructure/SKILL.md")
+      and "scalardb-analytics-design.md" in read("skills/architect/estimate/estimate-cost/SKILL.md"))
 sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
 import pipeline_status_data as _psd
 tiers = {}
@@ -1098,10 +1098,10 @@ check("progress-registry.md states the namespaced key for a shared name already 
       "`<plugin>:<phase>`" in registry_doc and 'phases["architect:design-api"]' in registry_doc
       and "leave that entry exactly as it is" in registry_doc)
 unpointed = [path for path, key in (
-    ("skills/pipeline/SKILL.md", 'phases["architect:<phase>"]'),
-    ("skills/start/SKILL.md", 'phases["architect:<phase>"]'),
-    ("skills/init-output/SKILL.md", 'phases["architect:<phase>"]'),
-    ("skills/report/SKILL.md", 'phases["architect:report"]'),
+    ("skills/architect/entry/pipeline/SKILL.md", 'phases["architect:<phase>"]'),
+    ("skills/architect/entry/start/SKILL.md", 'phases["architect:<phase>"]'),
+    ("skills/architect/entry/init-output/SKILL.md", 'phases["architect:<phase>"]'),
+    ("skills/architect/report/report/SKILL.md", 'phases["architect:report"]'),
     ("skills/product/start/SKILL.md", 'phases["product:<phase>"]'),
     ("skills/product/init-output/SKILL.md", 'phases["product:<phase>"]'),
     ("skills/product/report/SKILL.md", 'phases["product:report"]'),
@@ -1115,7 +1115,7 @@ check("every skill that stamps a shared phase name names its namespaced key", no
 # is told to write the per-item file the hook reads, under the same name.
 check("the gate rule and verify-implementation name the per-item verdict file the hook reads",
       "quality-gate-<id>.json" in read("rules/delivery/ai-code-quality-gate.md")
-      and "quality-gate-<item>.json" in read("skills/verify-implementation/SKILL.md")
+      and "quality-gate-<item>.json" in read("skills/architect/codegen/verify-implementation/SKILL.md")
       and '"quality-gate-%s.json"' in read("hooks/block-on-gate-fail.sh"))
 
 # samples/README.md is the index of the sample projects; two of them were added without a row and

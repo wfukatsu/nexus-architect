@@ -178,7 +178,7 @@ phase the profile lists after the gate before that verdict is `go`; on `no-go`, 
 Keep these sub-agents in the foreground where the Agent tool lets you — `run_in_background: false`
 on every call, the calls of a parallel group included: the next step needs the result, a
 non-interactive run stops background work ten minutes after the turn ends, and a phase whose own
-sub-agents went to the background returns with nothing written (@skills/pipeline/SKILL.md § Phase
+sub-agents went to the background returns with nothing written (@skills/architect/entry/pipeline/SKILL.md § Phase
 Execution has the measurements). Start at most three phases of a parallel group at a time: Claude
 Code runs 20 sub-agents at once, counting the ones each phase spawns, and refuses the calls beyond
 that.

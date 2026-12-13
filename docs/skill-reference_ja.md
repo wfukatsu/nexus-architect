@@ -273,7 +273,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 `tools/token-cost-report.sh` にそのまま渡します — `--live`/`--watch[=SEC]`、`--plugin`、`--width`、
 `--color`/`--no-color`、`--glyphs`、`--debug`、コストレポートではさらに `--currency`、`--fx`、
 `--top`、`--log-tail`。定義元はツール側なので、最新の一覧は `--help` で確認してください。もう1つは
-移行ルーター配下のネストされたスキル（`skills/migrate-oracle/…`）で、ルーターがパス参照で読むため
+移行ルーター配下のネストされたスキル（`skills/architect/migration/migrate-oracle/…`）で、ルーターがパス参照で読むため
 スラッシュコマンドではなく、ここにシグネチャはありません。
 
 ```text

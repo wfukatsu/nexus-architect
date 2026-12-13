@@ -10,7 +10,7 @@ Test the PostgreSQL database connection. Execute this exact command:
 ```bash
 START_SECS=$(date +%s)
 
-python "<PLUGIN_ROOT>/skills/migrate-postgresql/analyze-postgresql-schema/scripts/postgresql_db_extractor.py" --test --config .claude/configuration/databases.env
+python "<PLUGIN_ROOT>/skills/architect/migration/migrate-postgresql/analyze-postgresql-schema/scripts/postgresql_db_extractor.py" --test --config .claude/configuration/databases.env
 
 END_SECS=$(date +%s)
 DURATION_SECONDS=$((END_SECS - START_SECS))

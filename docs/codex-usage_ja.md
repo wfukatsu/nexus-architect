@@ -33,15 +33,15 @@ Claude Code では `/product:start`、`/architect:start`、`/scalardb:model` の
 Codex では同じコマンド文字列をチャットで依頼してください。Codex は `AGENTS.md` § Runtimes の規則に従って対応する `SKILL.md` を読みます。
 
 - `/product:start` -> `skills/product/start/SKILL.md`（product スキルは `skills/product/` 配下にネストされています）
-- `/architect:start ./path/to/project` -> `skills/start/SKILL.md`
-- `/architect:pipeline ./path/to/project` -> `skills/pipeline/SKILL.md`
-- `/scalardb:model` -> `skills/model/SKILL.md`
-- `/scalardb:review-code ./path/to/app` -> `skills/review-code/SKILL.md`
+- `/architect:start ./path/to/project` -> `skills/architect/entry/start/SKILL.md`
+- `/architect:pipeline ./path/to/project` -> `skills/architect/entry/pipeline/SKILL.md`
+- `/scalardb:model` -> `skills/scalardb/model/SKILL.md`
+- `/scalardb:review-code ./path/to/app` -> `skills/scalardb/review-code/SKILL.md`
 
 次のようにファイルを直接指定しても構いません。
 
 ```text
-skills/design-microservices/SKILL.md を使って ./target-app の目標アーキテクチャを設計してください。
+skills/architect/design/design-microservices/SKILL.md を使って ./target-app の目標アーキテクチャを設計してください。
 ```
 
 ## 互換ルール

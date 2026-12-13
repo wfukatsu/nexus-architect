@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Contract test for `domain_event_catalog.py` — the Published Language rules stated in
-`skills/design-aggregate/SKILL.md` § Domain Event Catalog, each with a well-formed case and the
+`skills/architect/design/design-aggregate/SKILL.md` § Domain Event Catalog, each with a well-formed case and the
 defect it rejects. Exit 1 on any failure."""
 
 import copy

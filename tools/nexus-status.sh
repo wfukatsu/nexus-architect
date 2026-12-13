@@ -17,7 +17,7 @@
 #
 # Input:
 #   work/pipeline-progress.json             pipeline view: the phase registry
-#   skills/*/skill-dependencies.yaml        pipeline view: phase order + declared outputs
+#   skills/{common,product/common}/skill-dependencies.yaml   pipeline view: phase order + declared outputs
 #   work/token-usage.json / .jsonl          pipeline view: per-phase cost + heartbeat
 #   reports/backlog/backlog-manifest.json   backlog view: the node tree + impl.status
 #   reports/backlog/followup-queue.md       backlog view: queued follow-ups
