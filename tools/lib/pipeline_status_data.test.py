@@ -899,6 +899,30 @@ def check_shared_phase_names(root):
           (prod["design-api"], arch["report"]))
     check("a namespaced entry is not ambiguous: no shared-name drift",
           arch["design-api"]["drift"] != "shared-name" and prod["report"]["drift"] != "shared-name")
+    # The namespaced keys are entries of phases the trees already show, not extra phases
+    # (#409): both orders of arrival, both views.
+    names = ("map-domains", "design-api", "create-domain-story", "report")
+    for first, second in (("product", "architect"), ("architect", "product")):
+        order = os.path.join(root, "shared-order-" + first)
+        registry = {}
+        for name in names:
+            registry[name] = {"status": "completed", "plugin": first}
+            registry["%s:%s" % (second, name)] = {"status": "completed"}
+        registry["hand-written"] = {"status": "completed"}
+        registry["other:report"] = {"status": "completed"}
+        write(os.path.join(order, "work", "pipeline-progress.json"), json.dumps({
+            "project_name": "demo", "options": {"scalardb_enabled": False}, "phases": registry}))
+        for view in (first, second):
+            data = P.derive_all(order, plugin=view)
+            stray = sorted(n for n in data["phases"] if P.split_registry_key(n)[0])
+            check("%s first, %s view: no namespaced key is listed as a phase" % (first, view),
+                  not stray, stray)
+            check("%s first, %s view: the four shared phases are completed" % (first, view),
+                  all(data["phases"][n]["status"] == "completed" for n in names),
+                  [(n, data["phases"][n]["status"]) for n in names])
+            check("%s first, %s view: a key no manifest explains is still shown" % (first, view),
+                  "hand-written" in data["phases"] and "other:report" in data["phases"],
+                  sorted(data["phases"]))
     check("split_registry_key reads only a pipeline prefix as a namespace",
           (P.split_registry_key("architect:report"), P.split_registry_key("report"),
            P.split_registry_key("other:report"), P.split_registry_key("product:"))

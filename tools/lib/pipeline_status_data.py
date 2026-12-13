@@ -1531,7 +1531,14 @@ def derive_all(project_dir, plugin=None, progress=None, section="pipeline"):
     for other in PLUGINS:
         if other != plugin:
             foreign |= set(load_phase_manifest(other))
+    manifest_names = set(load_phase_manifest(plugin))
     for name, entry in entries.items():
+        # `<plugin>:<phase>` under a name a manifest defines is the second pipeline's entry
+        # for a shared phase (#349): ours was read through own_entry above, the other
+        # pipeline's is on its own tab. Neither is an unmanifested leftover (#409).
+        prefix, bare = split_registry_key(name)
+        if prefix and (bare in foreign or bare in manifest_names):
+            continue
         if name not in phases and name not in foreign:
             phases[name] = derive_phase(name, {"category": "other", "tier": "other"},
                                         entry, project_dir, effective, project_name,
