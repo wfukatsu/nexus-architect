@@ -162,7 +162,8 @@ if (!result.isNull("name")) {
 String orderId = UUID.randomUUID().toString();
 ```
 
-ScalarDB also recommends UUID v4 format for custom transaction IDs.
+A transaction ID the application specifies itself has to be unique throughout the system; the API
+guide gives UUID v4 as the example (`api-guide.md` § Begin or start a transaction, in the bundle).
 
 ## JDBC-Specific Best Practices
 
