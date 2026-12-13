@@ -20,30 +20,35 @@ repository root.
 ```bash
 bash tools/omnigent/load-skill.sh <plugin>:<name>   # architect:investigate, scalardb:model, product:define-vision
 bash tools/omnigent/load-skill.sh /<plugin>:<name>  # the slash-command form; one leading `/` is dropped
-bash tools/omnigent/load-skill.sh <name>            # bare name → architect (flat) namespace
+bash tools/omnigent/load-skill.sh <name>            # bare name → the architect and scalardb namespace
 bash tools/omnigent/load-skill.sh --list            # enumerate every skill across all four plugins
 bash tools/omnigent/load-skill.sh --help            # usage
 ```
 
-### Resolution rules (filesystem-only)
+### Resolution rules
 
-| Input                | Resolves to                       |
-|----------------------|-----------------------------------|
-| `architect:<name>`   | `skills/<name>/SKILL.md`          |
-| `scalardb:<name>`    | `skills/<name>/SKILL.md`          |
-| `product:<name>`     | `skills/product/<name>/SKILL.md`  |
-| `infra:<name>`       | `skills/infra/<name>/SKILL.md`    |
-| `<name>` (no prefix) | `skills/<name>/SKILL.md`          |
+A command resolves to the directory `.claude-plugin/marketplace.json` registers for it, read
+through `tools/lib/skill_paths.py` (which needs `python3`). No path pattern is assumed, so a skill
+may sit at any depth under `skills/`.
 
-`architect` and `scalardb` share the flat `skills/` directory, so both prefixes resolve
-flat skills identically. Nested migration sub-skills are reachable via a `parent/child`
-name, e.g. `architect:migrate-oracle/migrate-oracle-to-scalardb`.
+| Input                | Resolves to                                                          |
+|----------------------|----------------------------------------------------------------------|
+| `product:<name>`     | the product plugin's skill of that name                              |
+| `infra:<name>`       | the infra plugin's skill of that name                                |
+| `architect:<name>`   | the architect plugin's skill, or the scalardb plugin's when it has none |
+| `scalardb:<name>`    | the scalardb plugin's skill, or the architect plugin's when it has none |
+| `<name>` (no prefix) | the same namespace as `architect:<name>`                             |
+
+`architect` and `scalardb` are one namespace for the loader, as they were when the two shared one
+directory. Nested migration sub-skills are reachable via a `parent/child` name, e.g.
+`architect:migrate-oracle/migrate-oracle-to-scalardb`: the parent resolves through the registry
+and the child is read by path under it.
 
 The repository root is the script's own location (`<root>/tools/omnigent/`) when that root
 holds `skills/` — so a copy vendored inside another repository resolves its own skills — and
 `git rev-parse --show-toplevel` only when it does not, so the loader works from **any** current
-directory. It
-resolves purely by filesystem and never reads `.claude-plugin/marketplace.json`.
+directory. A vendored copy carries `tools/lib/skill_paths.py` and `.claude-plugin/marketplace.json`
+with it.
 
 ### Exit status
 
@@ -53,8 +58,8 @@ resolves purely by filesystem and never reads `.claude-plugin/marketplace.json`.
 
 ## `load-skill.test.sh`
 
-Self-contained test suite. Discovers the real skill set from the filesystem (no hardcoded
-counts) and exits non-zero on any failure.
+Self-contained test suite. Discovers the real skill set from the registry (no hardcoded
+names or counts) and exits non-zero on any failure.
 
 ```bash
 bash tools/omnigent/load-skill.test.sh

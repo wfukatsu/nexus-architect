@@ -20,6 +20,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import skill_paths  # noqa: E402
 
 failures = 0
 checks = 0
@@ -633,9 +635,12 @@ check("every @-path a SKILL.md cites exists", not dangling, dangling)
 
 print("Rules index is complete")
 
-rules = sorted(f for f in os.listdir(os.path.join(ROOT, "rules")) if f.endswith(".md"))
-missing = [r for r in rules if "rules/" + r not in RULES_INDEX]
-check("every top-level rules/*.md is listed in docs/rules-index.md", not missing, missing)
+# Every rule outside the product and infra plugins' own folders, at any depth: a rule moved into
+# a folder is still a rule the index has to name.
+rules = [r for r in skill_paths.rule_files(ROOT) if not r.startswith(("rules/product/", "rules/infra/"))]
+missing = [r for r in rules if r not in RULES_INDEX]
+check("every rule outside rules/product/ and rules/infra/ is listed in docs/rules-index.md",
+      rules and not missing, missing)
 
 # The ELI5 skill list (tools/lib/report_audience.py) names registered skills only; `infra-<name>`
 # is the `skill:` value the infra templates carry for skills/infra/<name>.
@@ -665,7 +670,7 @@ import subprocess as _sp
 prose = [f for f in _sp.run(["git", "ls-files", "skills"], cwd=ROOT, capture_output=True,
                             text=True).stdout.split()
          if f.endswith("/SKILL.md") or f.startswith("skills/common/subagents/")]
-prose += sorted("rules/" + f for f in os.listdir(os.path.join(ROOT, "rules")) if f.endswith(".md"))
+prose += [r for r in skill_paths.rule_files(ROOT) if not r.startswith(("rules/product/", "rules/infra/"))]
 SHOUT = re.compile(r"\b(?:MUST|NEVER|ALWAYS|EVERY|EXACTLY|IMPORTANT|MANDATORY)\b|\b[Dd][Oo] NOT\b"
                    r"|\b(?:Evaluate|Return|Read|Use|Report) ONLY\b")
 shouted = []
@@ -823,7 +828,7 @@ requirements_doc = read("skills/define-requirements/SKILL.md")
 check("define-requirements records the applicability result in the report's frontmatter and the option",
       "scalardb_enabled: true|false" in requirements_doc and "options.scalardb_enabled" in requirements_doc)
 for skill, value in (("design-scalardb", "true"), ("design-data-layer", "false")):
-    standalone = section(read("skills/%s/SKILL.md" % skill), "Standalone Run")
+    standalone = section(read(os.path.relpath(skill_paths.skill_file(skill, "architect", ROOT), ROOT)), "Standalone Run")
     check("%s run on its own records %s and does not overwrite the opposite decision" % (skill, value),
           "record `%s`" % value in standalone and "Do not overwrite" in standalone, skill)
 check("no skill says an absent options.scalardb_enabled is read as true",
@@ -1017,8 +1022,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
 import pipeline_status_data as _psd
 tiers = {}
 for phase, spec in _psd.EXTENSION_PHASES.items():
-    skill = os.path.join(ROOT, "skills", phase, "SKILL.md")
-    if os.path.exists(skill):
+    skill = skill_paths.skill_file(phase, "architect", ROOT)
+    if skill:
         declared = re.search(r"^model:\s*(\S+)", open(skill, encoding="utf-8").read(), re.M)
         if declared and declared.group(1) != spec.get("model"):
             tiers[phase] = (spec.get("model"), declared.group(1))
@@ -1062,7 +1067,7 @@ check("no document says 2PC is deprecated in 3.19 without saying it is removed i
 narrow, stale_key = [], []
 for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
     rel = os.path.relpath(dirpath, ROOT)
-    if not rel.startswith("skills/migrate-"):
+    if not any(part.startswith("migrate-") for part in rel.split(os.sep)[1:]):
         continue
     for name in files:
         if not name.endswith(".md"):

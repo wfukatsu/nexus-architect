@@ -15,7 +15,9 @@ DEFAULT = ["review-consistency", "review-scalardb", "review-api-security",
 
 
 def section(root, skill):
-    text = open(os.path.join(root, "skills", skill, "SKILL.md"), encoding="utf-8").read()
+    sys.path.insert(0, os.path.join(root, "tools", "lib"))
+    import skill_paths
+    text = open(skill_paths.skill_file(skill, "architect", root), encoding="utf-8").read()
     start = re.search(r"^### 1\. ", text, re.M)
     end = re.search(r"^## ", text[start.start():], re.M)
     return text[start.start():start.start() + end.start()].rstrip()

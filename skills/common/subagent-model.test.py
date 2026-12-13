@@ -17,6 +17,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import skill_paths  # noqa: E402
 failures = 0
 checks = 0
 
@@ -142,7 +144,7 @@ with open(os.path.join(ROOT, "skills", "common", "skill-dependencies.yaml"), enc
     phases = re.findall(r"^  ([a-z0-9-]+):\s*$", block, re.M)
 dialogue = set()
 for phase in phases:
-    with open(os.path.join(ROOT, "skills", phase, "SKILL.md"), encoding="utf-8") as fh:
+    with open(skill_paths.skill_file(phase, "architect", ROOT), encoding="utf-8") as fh:
         hint = re.search(r"^argument-hint:.*$", fh.read().split("---", 2)[1], re.M)
     if hint and "--auto" in hint.group(0):
         dialogue.add(phase)
@@ -225,7 +227,7 @@ check("the pipeline says a cheaper method under a budget cap is recorded and rep
 # a background sub-agent dies with the caller's turn and the run still exits 0 (#388), so each
 # such skill says to stay in the foreground and to build what it wrote before stamping the phase.
 for name in ("generate-scalardb-code", "generate-api-code", "generate-graphql-code", "generate-contract-tests"):
-    with open(os.path.join(ROOT, "skills", name, "SKILL.md"), encoding="utf-8") as fh:
+    with open(skill_paths.skill_file(name, "architect", ROOT), encoding="utf-8") as fh:
         text = fh.read()
     section = text.split("## Finishing the Run", 1)[1].split("\n## ", 1)[0] if "## Finishing the Run" in text else ""
     check("%s waits for its per-service sub-agents and builds before the stamp" % name,

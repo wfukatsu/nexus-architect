@@ -60,7 +60,7 @@ session() {  # session <name> <model> <prompt> [claude options...]
       --output-format json --max-budget-usd "$CAP" "$@" < /dev/null \
       > "$OUT/session-$name.json" 2> "$OUT/session-$name.err") || echo "session $name exited non-zero" >&2
 }
-skill_model() { sed -n 's/^model: *//p' "$ROOT/skills/$1/SKILL.md" | head -1; }
+skill_model() { sed -n 's/^model: *//p' "$(python3 "$ROOT/tools/lib/skill_paths.py" resolve architect "$1")" | head -1; }
 
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; t0=$(date +%s)
 echo "review-recall $CONFIG -> $OUT (cap USD $CAP per session)"

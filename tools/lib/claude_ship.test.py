@@ -17,6 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import claude_ship as S  # noqa: E402
 import doctor as D  # noqa: E402
+import skill_paths  # noqa: E402
 
 FAILURES = 0
 
@@ -296,7 +297,8 @@ def main():
 
     print("the rule and the skills")
     rule = read("rules/claude-ship.md")
-    review, deliver, merge = (read("skills/%s/SKILL.md" % n) for n in ("review-issue", "deliver-backlog", "merge-issue"))
+    review, deliver, merge = (read(os.path.relpath(skill_paths.skill_file(n, "architect", ROOT), ROOT))
+                             for n in ("review-issue", "deliver-backlog", "merge-issue"))
     setup = read("skills/setup-ship/SKILL.md")
     for name, text in (("review-issue", review), ("deliver-backlog", deliver), ("merge-issue", merge)):
         check("%s reads the tool and cites the rule" % name, "claude_ship.py" in text and "@rules/claude-ship.md" in text)

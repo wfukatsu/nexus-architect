@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import migration_readiness as R  # noqa: E402
 import migration_run as RUN  # noqa: E402
+import skill_paths  # noqa: E402
 import system_migration_artifacts as M  # noqa: E402
 
 REPO = M.REPO
@@ -385,10 +386,11 @@ def check_skill():
     with open(os.path.join(REPO, ".claude-plugin", "marketplace.json"), encoding="utf-8") as handle:
         marketplace = handle.read()
     for phase in RUN.PHASES:
-        with open(os.path.join(REPO, "skills", phase["name"], "SKILL.md"), encoding="utf-8") as handle:
-            frontmatter = handle.read().split("---", 2)[1]
+        registered = skill_paths.skill_file(phase["name"], "architect", REPO)
+        with open(registered or os.devnull, encoding="utf-8") as handle:
+            frontmatter = (handle.read().split("---", 2) + ["", ""])[1]
         check("%s is a registered skill, and the run names the model it declares" % phase["name"],
-              '"./skills/%s"' % phase["name"] in marketplace and re.search(r"^model:\s*%s\s*$" % phase["model"], frontmatter, re.M))
+              registered and re.search(r"^model:\s*%s\s*$" % phase["model"], frontmatter, re.M))
         check("  its dependencies come before it", all(ORDER.index(dep) < ORDER.index(phase["name"]) for dep in phase["depends_on"]))
         check("  its inputs are what its dependencies write",
               set(phase["inputs"]) <= {o for dep in ORDER[:ORDER.index(phase["name"])] for o in RUN.BY_NAME[dep]["outputs"]})

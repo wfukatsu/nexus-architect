@@ -125,12 +125,22 @@ PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__
 PLUGINS = ("architect", "product", "infra")
 
 
+def _skill_paths():
+    """tools/lib/skill_paths.py, wherever this module was loaded from."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import skill_paths
+    return skill_paths
+
+
 def plugin_of(project_dir, phase):
     """The pipeline a phase's event belongs to when the caller did not say (#381).
 
     The registry first: the plugins stamped on the entries `<phase>` and `<plugin>:<phase>`. A
-    phase the registry does not hold is looked up among the skills (`skills/<phase>/` is
-    architect, `skills/product/<phase>/`, `skills/infra/<phase>/`). Returns the one plugin, None
+    phase the registry does not hold is looked up among the registered skills
+    (`.claude-plugin/marketplace.json`; a scalardb skill counts as architect, as it did when the
+    two shared one directory). Returns the one plugin, None
     when nothing names the phase (an Epic or Issue id), and raises ValueError when two do — four
     phase names exist in both manifests, and an event for one of them has to say which."""
     found = set()
@@ -147,10 +157,8 @@ def plugin_of(project_dir, phase):
             elif name == phase and isinstance(entry, dict) and entry.get("plugin") in PLUGINS:
                 found.add(entry["plugin"])
     if not found and re.fullmatch(r"[a-z0-9][a-z0-9-]*", phase or ""):
-        for plugin, folder in (("architect", ("skills", phase)), ("product", ("skills", "product", phase)),
-                               ("infra", ("skills", "infra", phase))):
-            if os.path.isfile(os.path.join(PLUGIN_ROOT, *folder, "SKILL.md")):
-                found.add(plugin)
+        for plugin in _skill_paths().plugins_of(phase, PLUGIN_ROOT):
+            found.add("architect" if plugin == "scalardb" else plugin)
     if len(found) > 1:
         raise ValueError("phase %r belongs to %s: pass plugin=<one of them>" % (
             phase, " and ".join(sorted(found))))
