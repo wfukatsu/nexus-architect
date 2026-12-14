@@ -33,6 +33,7 @@ global transaction is a separate transaction and commits on its own.
 | I | Wire encryption on every hop (clients, the Transaction Coordinator, each cluster, each PostgreSQL frontend): a client needs `scalar.db.cluster.tls.enabled`, the authority's certificate and a host name the server certificate carries (`override_authority` when it dials another). A client without TLS, with another authority, or with a name the certificate lacks is refused, on the Coordinator connection too. The frontend with `scalar.db.postgres.ssl.require=true` refuses `sslmode=disable`, and `verify-ca` / `verify-full` behave as on PostgreSQL. Every probe of groups A to H passes unchanged through TLS. No server asks for a client certificate (the nodes, the Coordinator and the frontends), and 3.20 has no setting for one. A certificate replaced on disk is not presented until the process restarts; nodes on the old and the new certificate of one authority work together |
 | J | One cluster of two nodes (Kubernetes membership), each service's client on a different node: a Microservice Transaction begun through either node takes a branch through the other; a table created through one node's PostgreSQL frontend takes an `INSERT` through the other's at once; a conflict between sessions on different nodes fails the second to commit (SQLSTATE `40001`). When a node is lost abruptly, the open transactions it held fail at commit with `CommitConflictException` (`DB-CLUSTER-20001`, or `DB-CLUSTER-20000` right after the loss) and leave no row, the ones the other node held commit, and new transactions commit on the node that is left. With commits in flight on both nodes at the loss, every commit reported as successful is there in full and none is half applied. A node asked to stop (a drain) gives its open transactions no time: five seconds on, still shutting down, they fail as after a loss; commits through the other node go on within ten seconds. When the database server crashes and restarts, no node restarts, commits resume within a minute, and the transactions that fail do so with a plain `CommitException` (`DB-CORE-30036`), not a conflict. While the nodes cannot reach each other for 45 seconds, no commit fails and every stream waits until the network is back |
 | K | Separated clusters with a database server per service: each service's rows are on its own server and the Coordinator table on a third. A participant's server lost after both prepared does not stop the commit. The Coordinator table's server lost while the commit state is written gives `UnknownTransactionStatusException` and an aborted transaction; lost after, `commit()` returns success and both rows are read without it. With the other service's server down a service-local transaction commits; with the Coordinator table's server down it does not (SQLSTATE `40003`, `DB-CORE-40003`) |
+| L | Separated clusters of two nodes each and a Transaction Coordinator of two (Kubernetes): cross-service transactions commit whichever nodes hold them. With eight streams of them running, one node of a participant cluster, or one Coordinator node, is lost: every commit reported as successful is there in full, none is half applied, and the commits go on (the longest time between two successful commits was 0.5 to 1.2 seconds in two runs). The few transactions that failed, none to five per run, failed at commit with `CommitConflictException` (`DB-CORE-20031`) and left no row |
 
 On separated clusters the ScalarDB SQL client takes its own Transaction Coordinator keys,
 `scalar.db.sql.cluster_mode.transaction_coordinator.*`, not the CRUD client's
@@ -40,10 +41,10 @@ On separated clusters the ScalarDB SQL client takes its own Transaction Coordina
 
 ## Runs
 
-| ScalarDB | Shared cluster | Shared cluster of two nodes (Kubernetes) | Separated clusters | Separated clusters with TLS | Separated clusters, a database server each |
-|---|---|---|---|---|---|
-| 3.20.2 | 27 passed, 37 skipped: [3.20.2-shared.md](scalardb-interface-verification/3.20.2-shared.md) | 36 passed, 28 skipped: [3.20.2-shared-2node.md](scalardb-interface-verification/3.20.2-shared-2node.md) | 36 passed, 28 skipped: [3.20.2-separated.md](scalardb-interface-verification/3.20.2-separated.md) | 46 passed, 18 skipped: [3.20.2-separated-tls.md](scalardb-interface-verification/3.20.2-separated-tls.md) | 42 passed, 22 skipped: [3.20.2-separated-dbs.md](scalardb-interface-verification/3.20.2-separated-dbs.md) |
-| 3.20.1 | 27 passed, 18 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [3.20.1-shared-2node.md](scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) | not run |
+| ScalarDB | Shared cluster | Shared cluster of two nodes (Kubernetes) | Separated clusters | Separated clusters with TLS | Separated clusters, a database server each | Separated clusters of two nodes each (Kubernetes) |
+|---|---|---|---|---|---|---|
+| 3.20.2 | 27 passed, 37 skipped: [3.20.2-shared.md](scalardb-interface-verification/3.20.2-shared.md) | 36 passed, 28 skipped: [3.20.2-shared-2node.md](scalardb-interface-verification/3.20.2-shared-2node.md) | 36 passed, 28 skipped: [3.20.2-separated.md](scalardb-interface-verification/3.20.2-separated.md) | 46 passed, 18 skipped: [3.20.2-separated-tls.md](scalardb-interface-verification/3.20.2-separated-tls.md) | 42 passed, 22 skipped: [3.20.2-separated-dbs.md](scalardb-interface-verification/3.20.2-separated-dbs.md) | 33 passed, 31 skipped: [3.20.2-separated-2node.md](scalardb-interface-verification/3.20.2-separated-2node.md) |
+| 3.20.1 | 27 passed, 18 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [3.20.1-shared-2node.md](scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) | not run | not run |
 
 The skipped probes belong to another pattern: groups F and H to the separated ones, group I to the
 TLS one, group J to the two-node one, group K to the one with a database server per service, and
@@ -61,11 +62,8 @@ runs, not something a probe asserts.
 
 ## Not measured
 
-- More than one node per cluster on the separated patterns, or per Transaction Coordinator: the
-  loss of one node of a participant cluster, or of a Coordinator node. `./run-k8s.sh
-  separated-2node` and group L are written for it and have not been run: the attempts ended before
-  any probe, first on the database's connection limit, then on the memory and the disk of the
-  machine.
+- On separated clusters of two nodes each, anything but the abrupt loss of one node: a drain, a
+  database crash, a network split, and the loss of both nodes of a cluster or of the Coordinator.
 - A node of several lost at a chosen step of one commit: group H does it with one node per cluster,
   group J loses a node with commits in flight, at whatever step each is.
 - A drain, a database crash and a network split on anything but the shared cluster of two nodes,
@@ -88,7 +86,8 @@ SCALARDB_VERSION=<x.y.z> op run --env-file license.env -- ./run.sh
 a database server per service, `PROBE_STACK=hibernate6 ./run.sh shared` runs the shared one on
 Hibernate 6, and `./run-k8s.sh` runs the two-node one on a minikube profile of its own. The run
 writes `<version>-shared.md`, `<version>-separated.md`, `<version>-separated-tls.md`,
-`<version>-separated-dbs.md`, `<version>-shared-hibernate6.md` and `<version>-shared-2node.md` into `docs/scalardb-interface-verification/`. A `FAILED` row means the behaviour changed on that version:
+`<version>-separated-dbs.md`, `<version>-shared-hibernate6.md` and `<version>-shared-2node.md` into
+`docs/scalardb-interface-verification/`; `./run-k8s.sh separated-2node` adds `<version>-separated-2node.md`. A `FAILED` row means the behaviour changed on that version:
 change the probe's claim and the rule that cites it together (`rules/scalardb/scalardb-postgres-frontend-patterns.md`,
 `rules/scalardb/scalardb-cross-service-transactions.md`), then add the version's row to the table above and to
 the Japanese page. Details: `samples/scalardb-interface-patterns/README.md`.

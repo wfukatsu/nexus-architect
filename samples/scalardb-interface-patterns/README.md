@@ -32,12 +32,10 @@ the `scalar-labs/scalardb-cluster` Helm chart with two replicas, runs the same p
 order service connected to one node and the inventory service to the other, writes
 `<version>-shared-2node.md` and deletes the profile (about twenty-five minutes).
 `./run-k8s.sh separated-2node` deploys the separated pattern the same way, with two nodes per
-cluster and two Transaction Coordinator nodes, for group L. **Group L has not been run.** On the
-machine these results come from, an 8 GB Docker shared with other containers, the profile's six
-JVMs (two of them emulated on an arm64 host) ran short of memory, and the nodes restarted until
-the Kubernetes API stopped answering; later attempts ended on the machine's disk. The clusters'
-nodes and the Coordinator's did start once; no probe has run against them, and nothing below rests
-on them.
+cluster and two Transaction Coordinator nodes, for group L, and writes
+`<version>-separated-2node.md` (about twenty minutes). Its six JVMs, two of them emulated on an
+arm64 host, need the profile's 6 GB to themselves: beside other containers on an 8 GB Docker the
+nodes restarted until the Kubernetes API stopped answering.
 
 ## The pattern the probes establish
 
@@ -202,11 +200,14 @@ Coordinator table's server down it does not: the frontend answers SQLSTATE `4000
 row is not there afterwards (K6). On this pattern groups A to H run unchanged.
 
 **L. Separated clusters of two nodes each, and a Transaction Coordinator of two**
-(`SeparatedMultiNodeIT`, the separated-2node pattern only; not yet run). Cross-service transactions
-commit whichever nodes hold them (L1); with eight streams of them running, one node of a
-participant cluster (L2) or one Transaction Coordinator node (L3) is lost, and the probe asserts
-that every commit reported as successful is there in full, none is half applied, and the commits
-go on. Until a run records them, read these as what the probes will check, not as findings.
+(`SeparatedMultiNodeIT`, the separated-2node pattern only). Cross-service transactions commit
+whichever nodes hold them (L1). With eight streams of them running, one node of a participant
+cluster (L2) or one Transaction Coordinator node (L3) is lost, by deleting its pod without a grace
+period: every commit reported as successful is there in full, none is half applied, and the
+commits go on. In two runs the longest time between two successful commits was 0.5 to 1.2 seconds,
+and none to five transactions of a few thousand failed, each at commit with
+`CommitConflictException` (`DB-CORE-20031`, the transaction is not found), leaving no row. On this
+pattern groups A to G run unchanged; groups H and K, which stop Compose containers, are skipped.
 
 ## The deployment patterns
 
@@ -281,10 +282,10 @@ probe, which is where the next probe comes from.
 
 The result files and their summary are under `docs/`: [`docs/scalardb-interface-verification.md`](../../docs/scalardb-interface-verification.md).
 
-| ScalarDB | Shared cluster | Shared cluster of two nodes (Kubernetes) | Separated clusters | Separated clusters with TLS | Separated clusters, a database server each |
-|---|---|---|---|---|---|
-| 3.20.2 | 27 passed, 37 skipped: [`3.20.2-shared.md`](../../docs/scalardb-interface-verification/3.20.2-shared.md) | 36 passed, 28 skipped: [`3.20.2-shared-2node.md`](../../docs/scalardb-interface-verification/3.20.2-shared-2node.md) | 36 passed, 28 skipped: [`3.20.2-separated.md`](../../docs/scalardb-interface-verification/3.20.2-separated.md) | 46 passed, 18 skipped: [`3.20.2-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.2-separated-tls.md) | 42 passed, 22 skipped: [`3.20.2-separated-dbs.md`](../../docs/scalardb-interface-verification/3.20.2-separated-dbs.md) |
-| 3.20.1 | 27 passed, 18 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [`3.20.1-shared-2node.md`](../../docs/scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [`3.20.1-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.1-separated-tls.md) | not run |
+| ScalarDB | Shared cluster | Shared cluster of two nodes (Kubernetes) | Separated clusters | Separated clusters with TLS | Separated clusters, a database server each | Separated clusters of two nodes each (Kubernetes) |
+|---|---|---|---|---|---|---|
+| 3.20.2 | 27 passed, 37 skipped: [`3.20.2-shared.md`](../../docs/scalardb-interface-verification/3.20.2-shared.md) | 36 passed, 28 skipped: [`3.20.2-shared-2node.md`](../../docs/scalardb-interface-verification/3.20.2-shared-2node.md) | 36 passed, 28 skipped: [`3.20.2-separated.md`](../../docs/scalardb-interface-verification/3.20.2-separated.md) | 46 passed, 18 skipped: [`3.20.2-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.2-separated-tls.md) | 42 passed, 22 skipped: [`3.20.2-separated-dbs.md`](../../docs/scalardb-interface-verification/3.20.2-separated-dbs.md) | 33 passed, 31 skipped: [`3.20.2-separated-2node.md`](../../docs/scalardb-interface-verification/3.20.2-separated-2node.md) |
+| 3.20.1 | 27 passed, 18 skipped: [`3.20.1-shared.md`](../../docs/scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [`3.20.1-shared-2node.md`](../../docs/scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [`3.20.1-separated.md`](../../docs/scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [`3.20.1-separated-tls.md`](../../docs/scalardb-interface-verification/3.20.1-separated-tls.md) | not run | not run |
 
 The skipped probes belong to another pattern: groups F and H to the separated ones, group I to the
 TLS one, group J to the two-node one, group K to the one with a database server per service, and
@@ -310,7 +311,7 @@ probes. On Hibernate 6 the shared pattern gives 27 passed and 37 skipped on 3.20
   last pattern's containers up for `psql`.
 - `openssl` for the separated-tls pattern, and the `docker` command on `PATH` for groups H, I and K.
 - For `run-k8s.sh`: `minikube`, `kubectl` and `helm`, 5 GB of memory for the profile (6 GB for
-  `separated-2node`, which was not enough beside other containers on an 8 GB Docker), and
+  `separated-2node`, with little else running in Docker), and
   loopback ports 60053, 15432, 60054 and 15433 (for `separated-2node` those of the separated
   patterns). It uses only the kube context of its own profile
   (`PROBE_KUBE_PROFILE`, default `nx-scalardb-probes`), puts your kubeconfig's current context back
@@ -329,9 +330,9 @@ starter (`hibernate6SpringBootVersion` and `hibernate6MybatisSpringBootVersion` 
 - **More than one node per cluster on the separated patterns, or per coordinator.** The only
   membership type a cluster has is `KUBERNETES`
   (`scalardb-cluster/scalardb-cluster-configurations.md` in the bundle), so a second node needs a
-  Kubernetes cluster. `./run-k8s.sh separated-2node` and group L are written for it and have not
-  been run (see the top of this page), so the loss of one node of a participant cluster, and of a
-  Transaction Coordinator node, are not measured. There is no Helm chart for the Transaction
+  Kubernetes cluster: `./run-k8s.sh separated-2node`. Group L loses one node abruptly there; a
+  drain, a database crash and a network split are measured on the shared cluster only, and the
+  loss of both nodes of a cluster or of the Coordinator on neither. There is no Helm chart for the Transaction
   Coordinator in the `scalar-labs` repository as of 3.20.2; `cluster/k8s-separated/` deploys it
   with a Deployment of its own.
 - **Other failures.** Group J's drain, database crash and network split are on the shared cluster

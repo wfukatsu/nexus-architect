@@ -106,6 +106,13 @@ own statement.
   the nodes that are left (J4). With commits in flight on both nodes at the loss, every commit reported
   as successful is there in full and none is half applied (J5). So the caller's handling is the one for any conflict: roll back and retry
   the whole transaction from `begin()`, which then lands on a live node; do not retry the commit alone.
+- **The same holds on separated clusters, and for the Transaction Coordinator.** With two nodes per
+  participant cluster and two Transaction Coordinator nodes, cross-service transactions commit
+  whichever nodes hold them (L1). When one node of a participant cluster is lost (L2), or one
+  Coordinator node (L3), every commit reported as successful is there in full, none is half applied,
+  and commits go on; the transactions that fail do so at `commit()` with `CommitConflictException`
+  (`DB-CORE-20031`) and leave no row. Run the Transaction Coordinator as more than one node, as any
+  cluster: the retry of the whole transaction covers the loss of one.
 - **A drained node drops its open transactions as a lost one does.** A node asked to stop, as a
   rollout or a node drain asks it, does not wait for the transactions it holds: five seconds into its
   shutdown they fail at `commit()` with `CommitConflictException` (`DB-CLUSTER-20001` or
