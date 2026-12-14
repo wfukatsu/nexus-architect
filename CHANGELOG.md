@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all four plugins (`product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.93.0] - 2026-12-14
+
+The interface probes now cover what issue #418 listed as not measured: a loss inside a commit, separated clusters of two nodes each, client certificates, a database server per service, Hibernate 6, and a drain, a database crash and a network split on two nodes (pull requests #421 and #422; closes #418 and #420).
+
+### Added
+
+- **H3–H6, a loss at a chosen step of one commit** (`samples/scalardb-interface-patterns/`, separated patterns): a participant's cluster lost after both prepared does not stop the commit, and its row is committed by the first read after it is back. The Transaction Coordinator lost before or after it wrote the commit state gives `UnknownTransactionStatusException`, and the clusters settle the transaction without it.
+- **Group K and the pattern `separated-dbs`** (`./run.sh separated-dbs`, part of `./run.sh all`): a PostgreSQL server per service and a third for the Coordinator table. Nothing commits while the Coordinator table's server is down, a service's own transaction included (SQLSTATE `40003`, `DB-CORE-40003`).
+- **J6–J9 on the shared cluster of two nodes**: a drained node drops its open transactions as a lost one does; when the database server crashes, commits resume by themselves and the ones that fail do so with a plain `CommitException` (`DB-CORE-30036`); while the nodes cannot reach each other for 45 seconds no commit fails and every caller waits.
+- **Group L and `./run-k8s.sh separated-2node`**: separated clusters of two nodes each and two Transaction Coordinator nodes on Kubernetes (`cluster/k8s-separated/`). Losing one node of a participant cluster or of the Coordinator leaves nothing half applied, and commits go on.
+- **I9 and I10**: no server asks for a client certificate, and a certificate replaced on disk is presented only after a restart.
+- **`PROBE_STACK=hibernate6`**: runs the probes on Spring Boot 3.5 and Hibernate 6 in place of Spring Boot 4.2 and Hibernate 7.
+- `PROBE_TESTS` for `run-k8s.sh` runs only the probe classes that match it.
+- Result files for ScalarDB 3.20.2 on seven runs under `docs/scalardb-interface-verification/`: 64 probes each, 0 failed.
+- `tools/docs_consistency.test.py` checks that a row of a verification table links to its own version's record files.
+
+### Changed
+
+- **`rules/scalardb/scalardb-cross-service-transactions.md`** states, with probe ids, what each of these failures does and how the caller handles it: a rolling update costs retries, not data; a database outage fails commits with an exception that is not a conflict, so a retry that catches only conflicts misses it; a transaction that must not hang needs a deadline on the caller's side; the Coordinator table's database needs the availability of the whole system; there is no mutual TLS, and a renewed certificate needs a restart.
+- The Compose files keep a node's local ports below its listening ports (`net.ipv4.ip_local_port_range`), after a node once failed to bind its port on a restart.
+
+### Fixed
+
+- The 3.20.2 row of the results tables in `docs/scalardb-interface-verification.md`, its `_ja` page and the sample's README linked to the 3.20.1 record files.
+
+### Not measured
+
+- A drain, a database crash and a network split on the separated patterns; a split longer than 45 seconds; the loss of both nodes of a cluster or of the Coordinator; TLS between a cluster and its database. The new probes were run on 3.20.2 only: the 3.20.1 files hold the earlier 45.
+
 ## [0.92.0] - 2026-12-14
 
 The interface probes run on one cluster of two nodes, through the loss of a node, and through the loss of the Transaction Coordinator (pull request #417; closes #398).
