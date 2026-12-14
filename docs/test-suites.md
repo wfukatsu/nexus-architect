@@ -107,7 +107,9 @@ Data JPA, Spring Data JDBC and MyBatis through the PostgreSQL frontend, the Micr
 across two services, what happens where the two meet, ScalarDB SQL's `GLOBAL_TRANSACTION` mode, and the absence of the
 application-driven two-phase commit interface from the pinned libraries — once
 on a shared cluster and once on separated clusters behind a Transaction Coordinator, with the same test
-code. It starts the Cluster nodes in Docker and needs a license, so it is outside the CLI suite too. Each
+code. On the variants of those patterns it also loses things on purpose: a cluster, the Coordinator or a
+database server at a chosen step of a commit, and on Kubernetes a node of two (lost or drained), the
+database and the network between nodes. It starts the Cluster nodes in Docker and needs a license, so it is outside the CLI suite too. Each
 run writes `docs/scalardb-interface-verification/<version>-<pattern>.md`; after a ScalarDB bump, run it with `SCALARDB_VERSION=<new>` and compare the two
 files before changing a rule.
 

@@ -224,6 +224,15 @@ through and the Role that lets them read it. Clients are configured as on the sh
 other's to 60054 and 15433, where a load balancer would stand in a real deployment. The license
 reaches the nodes as a Secret that `run-k8s.sh` builds from the environment through standard input.
 
+The separated-2node pattern is the separated one on Kubernetes (`cluster/k8s-separated/`): the
+chart is installed twice, once per service's cluster with `replicaCount: 2` and Kubernetes
+membership, and the Transaction Coordinator, which has no chart, runs as a Deployment of two pods
+with a ServiceAccount, a Role on `endpoints` and a headless Service for its own membership
+(`scalar.db.cluster.membership.type=KUBERNETES`). The Coordinator reaches each cluster through
+its Service (`indirect:` contact points). All of them use one PostgreSQL, which is started
+with `max_connections=1000`: each cluster node holds 130 connections to it. `run-k8s.sh` forwards
+one pod of each to the loopback ports of the separated patterns.
+
 The separated-tls pattern is the separated one with these additions: each node and the Transaction
 Coordinator set `scalar.db.cluster.tls.enabled`, the authority's certificate, and their certificate
 chain and key (`scalar.db.cluster.node.tls.*`, `scalar.db.cluster.transaction_coordinator.tls.*`);
@@ -255,10 +264,10 @@ the client libraries both follow it.
 SCALARDB_VERSION=3.21.0 op run --env-file license.env -- ./run.sh   # try a version once
 ```
 
-1. Run it (`./run.sh all` for the TLS pattern too, `./run-k8s.sh` for the two-node one, which
-   needs a `scalar-labs/scalardb-cluster` chart of that application version). `3.21.0-shared.md`
-   and `3.21.0-separated.md` are written under `docs/scalardb-interface-verification/` whether the
-   probes pass or not.
+1. Run it (`./run.sh all` for the TLS and separated-dbs patterns too, `./run-k8s.sh` and
+   `./run-k8s.sh separated-2node` for the two-node ones, which need a `scalar-labs/scalardb-cluster`
+   chart of that application version). `3.21.0-shared.md`, `3.21.0-separated.md` and the others
+   are written under `docs/scalardb-interface-verification/` whether the probes pass or not.
 2. Compare each with the previous version's file:
    `diff 3.20.2-separated.md 3.21.0-separated.md` in that directory.
 3. A `FAILED` row means the behaviour changed, not that the sample broke. Read the failure, decide
