@@ -1,4 +1,6 @@
-# The database behind the two-node cluster of ./run-k8s.sh: one PostgreSQL, no persistence.
+# The database behind the two-node cluster of ./run-k8s.sh: one PostgreSQL. Its data is on a volume
+# that lasts as long as the pod, so the probe that stops the server finds its data when the
+# container starts again; nothing outlives the profile.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,11 +22,15 @@ spec:
             - {name: POSTGRES_DB, value: scalardb}
           ports:
             - containerPort: 5432
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
           readinessProbe:
             exec:
               command: ["psql", "-U", "postgres", "-d", "scalardb", "-c", "select 1"]
             periodSeconds: 2
             failureThreshold: 30
+      volumes:
+        - {name: data, emptyDir: {}}
 ---
 apiVersion: v1
 kind: Service

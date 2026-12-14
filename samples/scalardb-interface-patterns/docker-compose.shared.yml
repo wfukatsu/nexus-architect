@@ -15,6 +15,11 @@ services:
       retries: 30
 
   scalardb-cluster:
+    # A node binds 60053 and 60054 after it has opened connections of its own, and Linux hands out
+    # local ports up to 60999 by default: now and then a node failed to start with "Failed to bind
+    # to address 0.0.0.0:60054". Local ports stop below the ones the node listens on.
+    sysctls:
+      net.ipv4.ip_local_port_range: "32768 60000"
     image: ${SCALARDB_CLUSTER_IMAGE:-ghcr.io/scalar-labs/scalardb-cluster-node-byol-premium}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
     depends_on:
       backend:

@@ -1,0 +1,80 @@
+# The separated-cluster pattern with a database server per service and a third for the Coordinator
+# tables, for ./run.sh. The probes of group K lose one of the three.
+# SCALARDB_VERSION, SCALARDB_LICENSE_KEY and SCALARDB_LICENSE_CHECK_CERT_PEM come from the caller.
+name: scalardb-interface-patterns-separated-dbs
+
+x-database: &database
+  image: postgres:17
+  command: ["postgres", "-c", "max_connections=300"]
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U postgres"]
+    interval: 2s
+    timeout: 3s
+    retries: 30
+
+x-cluster-node: &cluster-node
+  # A node binds 60053 to 60055 after it has opened connections of its own, and Linux hands out
+  # local ports up to 60999 by default: now and then a node failed to start with "Failed to bind to
+  # address 0.0.0.0:60054". Local ports stop below the ones the nodes listen on.
+  sysctls:
+    net.ipv4.ip_local_port_range: "32768 60000"
+  image: ${SCALARDB_CLUSTER_IMAGE:-ghcr.io/scalar-labs/scalardb-cluster-node-byol-premium}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
+  environment:
+    SCALARDB_LICENSE_KEY: ${SCALARDB_LICENSE_KEY:?set SCALARDB_LICENSE_KEY}
+    SCALARDB_LICENSE_CHECK_CERT_PEM: ${SCALARDB_LICENSE_CHECK_CERT_PEM:?set SCALARDB_LICENSE_CHECK_CERT_PEM}
+
+services:
+  # The ports are for groups H and K only: a probe holds a commit at a chosen step by locking a
+  # table, and reads the transaction metadata, on the server itself.
+  order-db:
+    <<: *database
+    environment: {POSTGRES_PASSWORD: postgres, POSTGRES_DB: order_db}
+    ports:
+      - "127.0.0.1:15436:5432"
+
+  inventory-db:
+    <<: *database
+    environment: {POSTGRES_PASSWORD: postgres, POSTGRES_DB: inventory_db}
+    ports:
+      - "127.0.0.1:15437:5432"
+
+  coordinator-db:
+    <<: *database
+    environment: {POSTGRES_PASSWORD: postgres, POSTGRES_DB: coordinator_db}
+    ports:
+      - "127.0.0.1:15438:5432"
+
+  order-cluster:
+    <<: *cluster-node
+    depends_on:
+      order-db: {condition: service_healthy}
+      coordinator-db: {condition: service_healthy}
+    volumes:
+      - ./cluster/separated-dbs/order-cluster.properties:/scalardb-cluster/node/scalardb-cluster-node.properties:ro
+    ports:
+      - "127.0.0.1:60063:60053"
+      - "127.0.0.1:15433:5432"
+
+  inventory-cluster:
+    <<: *cluster-node
+    depends_on:
+      inventory-db: {condition: service_healthy}
+      coordinator-db: {condition: service_healthy}
+    volumes:
+      - ./cluster/separated-dbs/inventory-cluster.properties:/scalardb-cluster/node/scalardb-cluster-node.properties:ro
+    ports:
+      - "127.0.0.1:60073:60053"
+      - "127.0.0.1:15434:5432"
+
+  transaction-coordinator:
+    image: ${SCALARDB_COORDINATOR_IMAGE:-ghcr.io/scalar-labs/scalardb-transaction-coordinator-node}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
+    # Published for linux/amd64 only as of 3.20.2; an arm64 host runs it under emulation.
+    platform: linux/amd64
+    sysctls:
+      net.ipv4.ip_local_port_range: "32768 60000"
+    depends_on:
+      coordinator-db: {condition: service_healthy}
+    volumes:
+      - ./cluster/separated-dbs/transaction-coordinator.properties:/scalardb-cluster/transaction-coordinator/scalardb-transaction-coordinator-node.properties:ro
+    ports:
+      - "127.0.0.1:60065:60055"

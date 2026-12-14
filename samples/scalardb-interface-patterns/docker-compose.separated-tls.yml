@@ -5,6 +5,11 @@
 name: scalardb-interface-patterns-separated-tls
 
 x-cluster-node: &cluster-node
+  # A node binds 60053 to 60055 after it has opened connections of its own, and Linux hands out
+  # local ports up to 60999 by default: now and then a node failed to start with "Failed to bind to
+  # address 0.0.0.0:60054". Local ports stop below the ones the nodes listen on.
+  sysctls:
+    net.ipv4.ip_local_port_range: "32768 60000"
   image: ${SCALARDB_CLUSTER_IMAGE:-ghcr.io/scalar-labs/scalardb-cluster-node-byol-premium}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
   depends_on:
     backend:
@@ -26,6 +31,9 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    # For group H only: a probe holds a commit at a chosen step by locking a table here.
+    ports:
+      - "127.0.0.1:15435:5432"
 
   order-cluster:
     <<: *cluster-node
@@ -49,6 +57,8 @@ services:
     image: ${SCALARDB_COORDINATOR_IMAGE:-ghcr.io/scalar-labs/scalardb-transaction-coordinator-node}:${SCALARDB_VERSION:?set SCALARDB_VERSION}
     # Published for linux/amd64 only as of 3.20.2; an arm64 host runs it under emulation.
     platform: linux/amd64
+    sysctls:
+      net.ipv4.ip_local_port_range: "32768 60000"
     depends_on:
       backend:
         condition: service_healthy

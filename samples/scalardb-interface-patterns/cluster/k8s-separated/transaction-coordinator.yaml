@@ -1,0 +1,107 @@
+# The Transaction Coordinator as two nodes, for ./run-k8s.sh separated-2node. There is no Helm chart
+# for it as of 3.20.2, so this is the whole deployment: the properties, the headless Service its
+# nodes find each other through, the Role that lets them read that Service's endpoints (what the
+# scalardb-cluster chart grants a cluster's nodes), and a Service for clients. The image tag is
+# set by run-k8s.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: transaction-coordinator-properties
+data:
+  scalardb-transaction-coordinator-node.properties: |
+    # The Transaction Coordinator: drives two-phase commit across the two clusters. Not licensed.
+    # Two Coordinator nodes that find each other through the Kubernetes API
+    scalar.db.cluster.membership.type=KUBERNETES
+    scalar.db.cluster.membership.kubernetes.endpoint.namespace_name=default
+    scalar.db.cluster.membership.kubernetes.endpoint.name=transaction-coordinator-headless
+
+    scalar.db.cluster.transaction_coordinator.clusters=order-cluster,inventory-cluster
+    scalar.db.cluster.transaction_coordinator.clusters.order-cluster.contact_points=indirect:order-cluster-scalardb-cluster-endpoint
+    scalar.db.cluster.transaction_coordinator.clusters.order-cluster.contact_port=60053
+    scalar.db.cluster.transaction_coordinator.clusters.inventory-cluster.contact_points=indirect:inventory-cluster-scalardb-cluster-endpoint
+    scalar.db.cluster.transaction_coordinator.clusters.inventory-cluster.contact_port=60053
+
+    # The storage that holds the Coordinator tables
+    scalar.db.storage=jdbc
+    scalar.db.contact_points=jdbc:postgresql://backend:5432/coordinator_db
+    scalar.db.username=postgres
+    scalar.db.password=postgres
+    scalar.db.jdbc.connection_pool.max_total=25
+    scalar.db.jdbc.table_metadata.connection_pool.max_total=5
+
+    # Global transactions for ScalarDB SQL (3.20+)
+    scalar.db.sql.enabled=true
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: transaction-coordinator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: transaction-coordinator
+rules:
+  - apiGroups: [""]
+    resources: ["endpoints"]
+    verbs: ["get", "watch", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: transaction-coordinator
+subjects:
+  - {kind: ServiceAccount, name: transaction-coordinator}
+roleRef:
+  {kind: Role, name: transaction-coordinator, apiGroup: rbac.authorization.k8s.io}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: transaction-coordinator-headless
+spec:
+  clusterIP: None
+  selector: {app: transaction-coordinator}
+  ports:
+    - {name: transaction-coordinator, port: 60055, targetPort: 60055}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: transaction-coordinator
+spec:
+  selector: {app: transaction-coordinator}
+  ports:
+    - {name: transaction-coordinator, port: 60055, targetPort: 60055}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transaction-coordinator
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: transaction-coordinator}
+  template:
+    metadata:
+      labels: {app: transaction-coordinator}
+    spec:
+      serviceAccountName: transaction-coordinator
+      terminationGracePeriodSeconds: 90
+      containers:
+        - name: transaction-coordinator
+          image: ghcr.io/scalar-labs/scalardb-transaction-coordinator-node:SCALARDB_VERSION
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 60055
+          startupProbe:
+            tcpSocket: {port: 60055}
+            periodSeconds: 5
+            failureThreshold: 120
+          volumeMounts:
+            - name: properties
+              mountPath: /scalardb-cluster/transaction-coordinator/scalardb-transaction-coordinator-node.properties
+              subPath: scalardb-transaction-coordinator-node.properties
+      volumes:
+        - name: properties
+          configMap: {name: transaction-coordinator-properties}

@@ -35,11 +35,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 
 /**
- * J1-J5. One ScalarDB Cluster of two nodes, with membership through the Kubernetes API. The order
+ * J1-J9. One ScalarDB Cluster of two nodes, with membership through the Kubernetes API. The order
  * service's client reaches one node and the inventory service's client the other, so every probe
- * of the other groups already crosses the two; these state what holds between the nodes and when
- * one of them is lost. Two-node pattern only: J4 and J5 delete a pod of the cluster `run-k8s.sh`
- * started.
+ * of the other groups already crosses the two; these state what holds between the nodes, and when
+ * one of them is lost (J4, J5) or drained (J6, J7), when the database server crashes (J8) and when
+ * the nodes cannot reach each other (J9). Two-node pattern only: they delete a pod of the cluster
+ * `run-k8s.sh` started, stop its database and add packet rules to its minikube node.
  */
 @DisplayName("J. One cluster of two nodes")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -275,6 +276,256 @@ class MultiNodeIT {
     assertAllOrNothing(rows, outcomes);
   }
 
+  @Test
+  @Order(6)
+  @DisplayName(
+      "J6 A node asked to stop, as a rollout or a drain asks it, gives its open transactions no"
+          + " time: five seconds on, while the node is still shutting down, they fail at commit"
+          + " with CommitConflictException (DB-CLUSTER-20001 or 20000) and leave no row, as"
+          + " after a loss")
+  void openTransactionsOnADrainedNodeFail() throws Exception {
+    Map<String, String> rows = new LinkedHashMap<>();
+    Map<String, Outcome> outcomes = new LinkedHashMap<>();
+    DistributedTransactionManager manager = Cluster.ORDER.newTransactionManager();
+    try {
+      List<DistributedTransaction> open = new ArrayList<>();
+      for (int i = 0; i < 16; i++) {
+        String orderId = Ids.next("j6-order");
+        String itemId = Ids.next("j6-item");
+        DistributedTransaction tx = manager.begin();
+        tx.insert(MicroserviceTransactionIT.order(orderId));
+        tx.insert(MicroserviceTransactionIT.stock(itemId, 1));
+        open.add(tx);
+        rows.put(orderId, itemId);
+      }
+
+      String drained = Kube.drainTheOtherNode();
+      TimeUnit.SECONDS.sleep(5);
+      List<String> orderIds = new ArrayList<>(rows.keySet());
+      for (int i = 0; i < open.size(); i++) {
+        try {
+          open.get(i).commit();
+          outcomes.put(orderIds.get(i), Outcome.COMMITTED);
+        } catch (Exception e) {
+          outcomes.put(orderIds.get(i), Outcome.FAILED);
+          assertThat(e)
+              .as("the node that stays answers for the one that held the transaction")
+              .isInstanceOf(CommitConflictException.class)
+              .hasMessageMatching("(?s).*DB-CLUSTER-2000[01].*");
+        }
+      }
+      assertThat(Kube.exists(drained))
+          .as("the drained node was still shutting down when the commits were sent")
+          .isTrue();
+      System.out.println(
+          "J6 outcomes of the sixteen open transactions: " + count(outcomes)
+              + "; the drained node was gone " + Kube.secondsUntilGone(drained) + " s later");
+      assertThat(outcomes.values())
+          .as("sixteen transactions spread over two nodes: some were on each")
+          .contains(Outcome.COMMITTED, Outcome.FAILED);
+    } finally {
+      manager.close();
+      Kube.awaitTwoNodes();
+    }
+    awaitBothNodes();
+    assertAllOrNothing(rows, outcomes);
+  }
+
+  @Test
+  @Order(7)
+  @DisplayName(
+      "J7 Eight streams of commits through one node while the other is drained: the commits go"
+          + " on without a gap of ten seconds, the transactions that fail say DB-CLUSTER-20001"
+          + " or 20000 and leave no row, and no transaction is half applied")
+  void commitsInFlightWhenANodeIsDrained() throws Exception {
+    Disturbed streams;
+    try {
+      streams = streams("j7", Kube::drainTheOtherNode, 100);
+    } finally {
+      Kube.awaitTwoNodes();
+    }
+    System.out.println("J7 streams: " + streams.summary());
+    awaitBothNodes();
+    assertThat(streams.failures)
+        .as("what the failed transactions said")
+        .allSatisfy(failure -> assertThat(failure).containsPattern("DB-CLUSTER-2000[01]"));
+    assertThat(streams.outcomes.values()).as("no commit of unknown status").doesNotContain(Outcome.UNKNOWN);
+    assertThat(streams.committedAfter()).as("commits after the drain began").isPositive();
+    assertThat(streams.longestGapMillis()).as("longest time between two successful commits, ms").isLessThan(10_000);
+    assertAllOrNothing(streams.rows, streams.outcomes);
+  }
+
+  @Test
+  @Order(8)
+  @DisplayName(
+      "J8 When the database server crashes and starts again, no node restarts, the commits go on"
+          + " within a minute, a transaction caught by the crash fails or succeeds late, and"
+          + " no transaction is half applied")
+  void commitsInFlightWhenTheDatabaseIsLost() throws Exception {
+    int restartsBefore = Kube.nodeRestarts();
+    Disturbed streams;
+    try {
+      streams = streams("j8", Kube::loseTheDatabase, 60);
+    } finally {
+      Kube.awaitTheDatabase();
+    }
+    System.out.println("J8 streams: " + streams.summary());
+    awaitBothNodes();
+    assertThat(Kube.nodeRestarts()).as("restarts of the two nodes' containers").isEqualTo(restartsBefore);
+    assertThat(streams.committedAfter()).as("commits after the crash").isPositive();
+    assertThat(streams.longestGapMillis()).as("longest time between two successful commits, ms").isLessThan(60_000);
+    assertAllOrNothing(streams.rows, streams.outcomes);
+  }
+
+  @Test
+  @Order(9)
+  @DisplayName(
+      "J9 While the two nodes cannot reach each other for 45 seconds and Kubernetes still lists"
+          + " both, no commit fails: all eight streams come to wait, for more than 30 seconds,"
+          + " and go on when the network is back, with nothing lost or half applied")
+  void commitsInFlightWhenTheNodesAreSplit() throws Exception {
+    Disturbed streams;
+    try {
+      streams =
+          streams(
+              "j9",
+              () -> {
+                Kube.splitTheNodes();
+                TimeUnit.SECONDS.sleep(45);
+                Kube.healTheNodes();
+              },
+              45);
+    } finally {
+      try {
+        Kube.healTheNodes();
+      } catch (AssertionError alreadyHealed) {
+        // the rule is gone
+      }
+    }
+    System.out.println("J9 streams: " + streams.summary());
+    awaitBothNodes();
+    assertThat(streams.outcomes.values())
+        .as("every transaction of the streams")
+        .containsOnly(Outcome.COMMITTED);
+    assertThat(streams.longestGapMillis()).as("longest time between two successful commits, ms").isGreaterThan(30_000);
+    assertThat(streams.committedAfter()).as("commits after the network was back").isPositive();
+    assertAllOrNothing(streams.rows, streams.outcomes);
+  }
+
+  /** Eight streams of commits through the order service's node, and what happened to each. */
+  private static final class Disturbed {
+    final Map<String, String> rows = new LinkedHashMap<>();
+    final Map<String, Outcome> outcomes = new LinkedHashMap<>();
+    final List<long[]> commits = new ArrayList<>(); // {began, ended, outcome ordinal}
+    /** What each failed transaction said: the exception and the first line of its message. */
+    final Set<String> failures = ConcurrentHashMap.newKeySet();
+    long disturbedAt;
+    long doneAt;
+
+    long longestGapMillis() {
+      long longestGap = 0;
+      long last = 0;
+      for (long[] commit : commits) {
+        if (commit[2] == Outcome.COMMITTED.ordinal()) {
+          if (last != 0) {
+            longestGap = Math.max(longestGap, commit[1] - last);
+          }
+          last = commit[1];
+        }
+      }
+      return TimeUnit.NANOSECONDS.toMillis(longestGap);
+    }
+
+    long committedAfter() {
+      return commits.stream()
+          .filter(commit -> commit[0] > doneAt && commit[2] == Outcome.COMMITTED.ordinal())
+          .count();
+    }
+
+    String summary() {
+      long longestGap = 0;
+      long last = 0;
+      long slowest = 0;
+      for (long[] commit : commits) {
+        slowest = Math.max(slowest, commit[1] - commit[0]);
+        if (commit[2] == Outcome.COMMITTED.ordinal()) {
+          if (last != 0) {
+            longestGap = Math.max(longestGap, commit[1] - last);
+          }
+          last = commit[1];
+        }
+      }
+      Map<Outcome, Long> before = new EnumMap<>(Outcome.class);
+      Map<Outcome, Long> during = new EnumMap<>(Outcome.class);
+      Map<Outcome, Long> after = new EnumMap<>(Outcome.class);
+      for (long[] commit : commits) {
+        Map<Outcome, Long> bucket = commit[1] < disturbedAt ? before : commit[0] > doneAt ? after : during;
+        bucket.merge(Outcome.values()[(int) commit[2]], 1L, Long::sum);
+      }
+      return "before " + before + ", around the disturbance " + during + ", after " + after
+          + "; longest time between two successful commits " + TimeUnit.NANOSECONDS.toMillis(longestGap)
+          + " ms; slowest transaction " + TimeUnit.NANOSECONDS.toMillis(slowest) + " ms";
+    }
+  }
+
+  private interface Disturbance {
+    void run() throws Exception;
+  }
+
+  /**
+   * Runs eight streams of two-row transactions through the order service's node, causes the
+   * disturbance three seconds in, and keeps the streams running for the given seconds after it.
+   */
+  private static Disturbed streams(String tag, Disturbance disturbance, int secondsAfter) throws Exception {
+    Disturbed result = new Disturbed();
+    AtomicBoolean stop = new AtomicBoolean();
+    DistributedTransactionManager manager = Cluster.ORDER.newTransactionManager();
+    Runnable stream =
+        () -> {
+          while (!stop.get()) {
+            String orderId = Ids.next(tag + "-order");
+            String itemId = Ids.next(tag + "-item");
+            Outcome outcome = Outcome.FAILED;
+            long began = System.nanoTime();
+            try {
+              DistributedTransaction tx = manager.begin();
+              tx.insert(MicroserviceTransactionIT.order(orderId));
+              tx.insert(MicroserviceTransactionIT.stock(itemId, 1));
+              outcome = commit(tx, result.failures);
+            } catch (Exception e) {
+              result.failures.add("before commit: " + e.getClass().getSimpleName() + ": "
+                  + String.valueOf(e.getMessage()).split("\\R")[0]);
+            }
+            synchronized (result) {
+              result.rows.put(orderId, itemId);
+              result.outcomes.put(orderId, outcome);
+              result.commits.add(new long[] {began, System.nanoTime(), outcome.ordinal()});
+            }
+            pause(5);
+          }
+        };
+    List<Thread> writers = new ArrayList<>();
+    for (int i = 0; i < 8; i++) {
+      writers.add(new Thread(stream));
+    }
+    try {
+      writers.forEach(Thread::start);
+      TimeUnit.SECONDS.sleep(3);
+      result.disturbedAt = System.nanoTime();
+      disturbance.run();
+      result.doneAt = System.nanoTime();
+      TimeUnit.SECONDS.sleep(secondsAfter);
+    } finally {
+      stop.set(true);
+      for (Thread writer : writers) {
+        writer.join(TimeUnit.MINUTES.toMillis(3));
+      }
+      manager.close();
+    }
+    result.failures.forEach(failure -> FAILURES.add(tag + " " + failure.replaceAll("Transaction ID: .*", "")));
+    return result;
+  }
+
   private static Map<Outcome, Long> count(Map<String, Outcome> outcomes) {
     Map<Outcome, Long> counts = new EnumMap<>(Outcome.class);
     outcomes.values().forEach(outcome -> counts.merge(outcome, 1L, Long::sum));
@@ -282,13 +533,17 @@ class MultiNodeIT {
   }
 
   private static Outcome commit(DistributedTransaction tx) {
+    return commit(tx, FAILURES);
+  }
+
+  private static Outcome commit(DistributedTransaction tx, Set<String> failures) {
     try {
       tx.commit();
       return Outcome.COMMITTED;
     } catch (UnknownTransactionStatusException e) {
       return Outcome.UNKNOWN;
     } catch (Exception e) {
-      FAILURES.add(e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).split("\\R")[0]);
+      failures.add(e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).split("\\R")[0]);
       try {
         tx.rollback();
       } catch (Exception ignored) {

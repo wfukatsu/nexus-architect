@@ -30,6 +30,10 @@ final class Cluster {
   static final boolean SEPARATED = env("PROBE_TOPOLOGY", "shared").startsWith("separated");
   /** One cluster of two nodes on Kubernetes: each service's ports lead to a different node. */
   static final boolean TWO_NODES = env("PROBE_TOPOLOGY", "shared").equals("shared-2node");
+  /** On Kubernetes, two nodes per cluster: the shared-2node and separated-2node patterns. */
+  static final boolean KUBERNETES = env("PROBE_TOPOLOGY", "shared").endsWith("-2node");
+  /** A database server per service and one for the Coordinator tables: the separated-dbs pattern. */
+  static final boolean SEPARATE_DATABASES = env("PROBE_TOPOLOGY", "shared").equals("separated-dbs");
   /** Wire encryption on every hop: the separated-tls pattern. */
   static final boolean TLS = env("PROBE_TOPOLOGY", "shared").endsWith("-tls");
   /** The authority that signed the servers' certificate, and one that signed nothing. */
@@ -37,7 +41,7 @@ final class Cluster {
   static final String OTHER_CA_PATH = env("PROBE_OTHER_CA_PATH", "cluster/tls/certs/other-ca.pem");
   /** A name the servers' certificate carries; the probes dial localhost, which it does not. */
   static final String AUTHORITY = "scalardb.test";
-  private static final String COORDINATOR_PORT = env("COORDINATOR_PORT", "60065");
+  static final String COORDINATOR_PORT = env("COORDINATOR_PORT", "60065");
 
   static final Service ORDER =
       new Service(
@@ -66,6 +70,16 @@ final class Cluster {
       this.namespace = namespace;
       this.grpcPort = grpcPort;
       this.pgPort = pgPort;
+    }
+
+    /** The loopback port of this service's cluster node, for a probe that dials it itself. */
+    String grpcPort() {
+      return grpcPort;
+    }
+
+    /** The loopback port of this service's PostgreSQL frontend. */
+    String pgPort() {
+      return pgPort;
     }
 
     /** A PostgreSQL-driver connection to this service's frontend; the database is its namespace. */
@@ -166,7 +180,25 @@ final class Cluster {
 
     /** Reads one row in its own CRUD transaction: what a ScalarDB client sees as committed. */
     Optional<Result> committed(String table, String keyColumn, String key) throws Exception {
-      DistributedTransactionManager manager = newTransactionManager();
+      return committed(newTransactionManager(), table, keyColumn, key);
+    }
+
+    /**
+     * The same read by a client with no Transaction Coordinator setting, as a service-local client
+     * has: this service's cluster answers alone, whether the Coordinator is up or not.
+     */
+    Optional<Result> committedByTheClusterAlone(String table, String keyColumn, String key)
+        throws Exception {
+      return committed(
+          TransactionFactory.create(clientProperties(false)).getTransactionManager(),
+          table,
+          keyColumn,
+          key);
+    }
+
+    private Optional<Result> committed(
+        DistributedTransactionManager manager, String table, String keyColumn, String key)
+        throws Exception {
       try {
         DistributedTransaction tx = manager.beginReadOnly();
         try {
