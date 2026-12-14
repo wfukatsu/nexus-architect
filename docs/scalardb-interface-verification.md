@@ -41,7 +41,7 @@ On separated clusters the ScalarDB SQL client takes its own Transaction Coordina
 
 | ScalarDB | Shared cluster | Shared cluster of two nodes (Kubernetes) | Separated clusters | Separated clusters with TLS |
 |----------|----------------|------------------------------------------|--------------------|-----------------------------|
-| 3.20.2 | 27 passed, 18 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [3.20.1-shared-2node.md](scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) |
+| 3.20.2 | 27 passed, 18 skipped: [3.20.2-shared.md](scalardb-interface-verification/3.20.2-shared.md) | 32 passed, 13 skipped: [3.20.2-shared-2node.md](scalardb-interface-verification/3.20.2-shared-2node.md) | 32 passed, 13 skipped: [3.20.2-separated.md](scalardb-interface-verification/3.20.2-separated.md) | 40 passed, 5 skipped: [3.20.2-separated-tls.md](scalardb-interface-verification/3.20.2-separated-tls.md) |
 | 3.20.1 | 27 passed, 18 skipped: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 32 passed, 13 skipped: [3.20.1-shared-2node.md](scalardb-interface-verification/3.20.1-shared-2node.md) | 32 passed, 13 skipped: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 40 passed, 5 skipped: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) |
 
 The skipped probes belong to another pattern: groups F and H to the separated ones, group I to the

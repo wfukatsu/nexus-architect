@@ -41,7 +41,7 @@ English: [scalardb-interface-verification.md](scalardb-interface-verification.md
 
 | ScalarDB | 共有構成（1 クラスタ） | 共有構成の 2 ノード（Kubernetes） | 分離構成（サービスごとのクラスタ + Coordinator） | 分離構成 + TLS |
 |----------|----------------|------------------|--------------------|-----------------------------|
-| 3.20.2 | 27 件通過、18 件は対象外: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 32 件通過、13 件は対象外: [3.20.1-shared-2node.md](scalardb-interface-verification/3.20.1-shared-2node.md) | 32 件通過、13 件は対象外: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 40 件通過、5 件は対象外: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) |
+| 3.20.2 | 27 件通過、18 件は対象外: [3.20.2-shared.md](scalardb-interface-verification/3.20.2-shared.md) | 32 件通過、13 件は対象外: [3.20.2-shared-2node.md](scalardb-interface-verification/3.20.2-shared-2node.md) | 32 件通過、13 件は対象外: [3.20.2-separated.md](scalardb-interface-verification/3.20.2-separated.md) | 40 件通過、5 件は対象外: [3.20.2-separated-tls.md](scalardb-interface-verification/3.20.2-separated-tls.md) |
 | 3.20.1 | 27 件通過、18 件は対象外: [3.20.1-shared.md](scalardb-interface-verification/3.20.1-shared.md) | 32 件通過、13 件は対象外: [3.20.1-shared-2node.md](scalardb-interface-verification/3.20.1-shared-2node.md) | 32 件通過、13 件は対象外: [3.20.1-separated.md](scalardb-interface-verification/3.20.1-separated.md) | 40 件通過、5 件は対象外: [3.20.1-separated-tls.md](scalardb-interface-verification/3.20.1-separated-tls.md) |
 
 対象外の検証は、別の構成に固有のものです。区分 F と H は分離構成、区分 I は TLS の構成、区分 J は 2 ノードの構成に属します。
