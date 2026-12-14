@@ -1264,5 +1264,32 @@ check("no rule line carries an issue number or a dated confirmed/recorded/seen r
 check("the authoring guide states what a rule file holds",
       "## What a rule file holds" in read("docs/skill-authoring.md"))
 
+# Verification tables (#420). A results table has one row per ScalarDB version, and each cell links
+# to the record of that version's run; a row copied from the one below kept the other version's links.
+print("A verification table's row links to its own version's records")
+_VERSION_ROW = re.compile(r"^\|\s*(\d+\.\d+\.\d+)\s*\|")
+_RECORD_LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]*?(\d+\.\d+\.\d+)(?:-[a-z0-9-]+)?\.md)\)")
+_other_version, _other_text = [], []
+_tables = sorted(_glob.glob(os.path.join(ROOT, "docs", "*-verification*.md"))
+                 + _glob.glob(os.path.join(ROOT, "samples", "*", "README.md")))
+_version_rows = 0
+for _path in _tables:
+    _rel = os.path.relpath(_path, ROOT)
+    for _number, _line in enumerate(read(_rel).splitlines(), 1):
+        _row = _VERSION_ROW.match(_line)
+        if not _row:
+            continue
+        for _text, _target, _version in _RECORD_LINK.findall(_line):
+            _version_rows += 1
+            if _version != _row.group(1):
+                _other_version.append("%s:%d row %s links to %s" % (_rel, _number, _row.group(1), _target))
+            if _text.strip("`") != os.path.basename(_target):
+                _other_text.append("%s:%d [%s] leads to %s" % (_rel, _number, _text, _target))
+            if not os.path.exists(os.path.join(os.path.dirname(_path), _target)):
+                _other_version.append("%s:%d links to %s, which does not exist" % (_rel, _number, _target))
+check("the verification tables have version rows with record links to check", _version_rows > 0)
+check("a version's row links only to that version's record files, and they exist", not _other_version, _other_version)
+check("a record link's text is the name of the file it leads to", not _other_text, _other_text)
+
 print("%d check(s), %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)
