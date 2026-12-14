@@ -23,7 +23,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | ScalarDB access-control verification | docs/scalardb-access-control-verification.md, docs/scalardb-access-control-verification/ | What users, privileges, roles, ABAC and OIDC tokens do, as measured per ScalarDB version; after a ScalarDB bump |
 | ScalarDB OIDC access control | docs/scalardb-oidc-access-control.md | Implementing per-end-user row narrowing with OIDC tokens: identity-provider claims, node settings, application code per interface |
 | Token usage recording | docs/token-usage-recording.md | How the token-usage hook attributes spend to phases, and the `work/token-usage.json` schema; when a ledger figure looks wrong |
-| ScalarDB interface verification | docs/scalardb-interface-verification.md, docs/scalardb-interface-verification/ | Which interface serves a service-local or a cross-service transaction, as measured per ScalarDB version on shared and separated clusters; after a ScalarDB bump |
+| ScalarDB interface verification | docs/scalardb-interface-verification.md, docs/scalardb-interface-verification/ | Which interface serves a service-local or a cross-service transaction, as measured per ScalarDB version on shared and separated clusters, with what a lost node, Coordinator or database does to a commit; after a ScalarDB bump, or when deciding failure handling |
 | contract suites | docs/test-suites.md | Changing anything a suite guards, or adding a suite |
 | product ↔ architect integration | docs/design.md | Touching the handoff (§1) or `adapt-change` (§7) |
 | product skill rules | rules/product/*.md (21 files) | Editing a `/product:*` skill, or `create-domain-story --mode=event-storming`; each SKILL.md names the one it needs — never load the set |
