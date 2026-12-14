@@ -10,17 +10,27 @@ import com.scalar.db.api.DistributedTransactionManager;
 import com.scalar.db.api.GlobalTransaction;
 import com.scalar.db.api.GlobalTransactionManager;
 import com.scalar.db.service.TransactionFactory;
+import java.io.InputStream;
+import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * I1-I8. Wire encryption (TLS) on every hop of the separated-cluster pattern: what a client must
- * set, and what a node, the Transaction Coordinator and the PostgreSQL frontend refuse. The
+ * I1-I10. Wire encryption (TLS) on every hop of the separated-cluster pattern: what a client must
+ * set, what a node, the Transaction Coordinator and the PostgreSQL frontend refuse, that none of
+ * them asks for a client certificate, and when a replaced server certificate takes effect. The
  * servers' certificate names the Compose services and scalardb.test, not localhost, which is what
  * the probes dial. Runs on the separated-tls pattern only; there every other probe of this sample
  * runs through TLS as well.
@@ -165,5 +175,82 @@ class WireEncryptionIT {
                     .postgres("sslmode=verify-ca&sslrootcert=" + Cluster.OTHER_CA_PATH)
                     .close())
         .isInstanceOf(java.sql.SQLException.class);
+  }
+
+  @Test
+  @DisplayName("I9 No server asks a client for a certificate: neither cluster's node, nor the"
+      + " Transaction Coordinator, nor a PostgreSQL frontend sends a certificate request in the"
+      + " TLS handshake")
+  void noServerAsksForAClientCertificate() throws Exception {
+    assertThat(Tls.grpc(Cluster.ORDER.grpcPort()).askedForClientCertificate())
+        .as("the order service's node")
+        .isFalse();
+    assertThat(Tls.grpc(Cluster.INVENTORY.grpcPort()).askedForClientCertificate())
+        .as("the inventory service's node")
+        .isFalse();
+    assertThat(Tls.grpc(Cluster.COORDINATOR_PORT).askedForClientCertificate())
+        .as("the Transaction Coordinator")
+        .isFalse();
+    assertThat(Tls.postgres(Cluster.ORDER.pgPort()).askedForClientCertificate())
+        .as("the order service's PostgreSQL frontend")
+        .isFalse();
+    assertThat(Tls.postgres(Cluster.INVENTORY.pgPort()).askedForClientCertificate())
+        .as("the inventory service's PostgreSQL frontend")
+        .isFalse();
+  }
+
+  @Test
+  @DisplayName("I10 A node, its PostgreSQL frontend and the Transaction Coordinator go on"
+      + " presenting the certificate they started with after the certificate and key files are"
+      + " replaced, and present the new one after a restart; a restarted server and one that"
+      + " was not restarted commit a transaction together")
+  void aReplacedCertificateIsPresentedAfterARestart() throws Exception {
+    Path certs = Path.of(Cluster.CA_PATH).getParent();
+    BigInteger started = Tls.grpc(Cluster.INVENTORY.grpcPort()).serverCertificate().getSerialNumber();
+    BigInteger renewed = serialOf(certs.resolve("rotated").resolve("server.pem"));
+    assertThat(renewed).as("the renewed certificate is another certificate").isNotEqualTo(started);
+
+    // What a renewal does: the same authority and names, new files at the paths the servers read.
+    for (String file : new String[] {"server.pem", "server-key.pem"}) {
+      Files.copy(certs.resolve("rotated").resolve(file), certs.resolve(file), StandardCopyOption.REPLACE_EXISTING);
+    }
+    for (int second = 0; second < 30; second += 5) {
+      TimeUnit.SECONDS.sleep(5);
+      assertThat(presented())
+          .as("%d seconds after the files were replaced, every server presents the old one", second + 5)
+          .containsOnly(started);
+    }
+
+    InterruptedCommitIT.docker("restart", InterruptedCommitIT.containerOf("inventory-cluster"));
+    InterruptedCommitIT.docker("restart", InterruptedCommitIT.containerOf("transaction-coordinator"));
+    // Passes once both restarted servers work, through TLS, with the order service's node.
+    InterruptedCommitIT.awaitCrossClusterCommit();
+    assertThat(Tls.grpc(Cluster.INVENTORY.grpcPort()).serverCertificate().getSerialNumber())
+        .as("the restarted node presents the renewed certificate")
+        .isEqualTo(renewed);
+    assertThat(Tls.postgres(Cluster.INVENTORY.pgPort()).serverCertificate().getSerialNumber())
+        .as("and so does its PostgreSQL frontend")
+        .isEqualTo(renewed);
+    assertThat(Tls.grpc(Cluster.COORDINATOR_PORT).serverCertificate().getSerialNumber())
+        .as("and the restarted Transaction Coordinator")
+        .isEqualTo(renewed);
+    assertThat(Tls.grpc(Cluster.ORDER.grpcPort()).serverCertificate().getSerialNumber())
+        .as("the node that was not restarted still presents the one it started with")
+        .isEqualTo(started);
+  }
+
+  /** The certificates the inventory node, its frontend and the Transaction Coordinator present. */
+  private static List<BigInteger> presented() throws Exception {
+    return List.of(
+        Tls.grpc(Cluster.INVENTORY.grpcPort()).serverCertificate().getSerialNumber(),
+        Tls.postgres(Cluster.INVENTORY.pgPort()).serverCertificate().getSerialNumber(),
+        Tls.grpc(Cluster.COORDINATOR_PORT).serverCertificate().getSerialNumber());
+  }
+
+  private static BigInteger serialOf(Path certificate) throws Exception {
+    try (InputStream in = Files.newInputStream(certificate)) {
+      return ((X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(in))
+          .getSerialNumber();
+    }
   }
 }

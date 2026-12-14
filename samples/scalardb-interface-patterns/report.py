@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Turn the probe run's JUnit results into docs/scalardb-interface-verification/<version>-<topology>.md.
 
-    python3 report.py version=3.20.2 topology=shared|separated|separated-tls|shared-2node
-        [image=<cluster image>] [chart=<Helm chart and version>]
+    python3 report.py version=3.20.2 topology=shared|separated|separated-tls|separated-dbs|shared-2node|separated-2node
+        [image=<cluster image>] [chart=<Helm chart and version>] [stack=hibernate6]
         [results=build/test-results/probe] [out=<directory>]
 
 Exits 1 when a probe failed or none ran, so ./run.sh fails with it.
@@ -19,6 +19,8 @@ TOPOLOGIES = {
     "shared": "shared cluster: one ScalarDB Cluster node serves both services",
     "separated": "separated clusters: one ScalarDB Cluster per service and a Transaction Coordinator",
     "shared-2node": "shared cluster of two nodes on Kubernetes: one ScalarDB Cluster, the order service connected to one node and the inventory service to the other",
+    "separated-dbs": "separated clusters with a database server per service and a third for the Coordinator tables",
+    "separated-2node": "separated clusters of two nodes each on Kubernetes, with a Transaction Coordinator of two nodes: each client connected to one node of what it uses",
     "separated-tls": "separated clusters with wire encryption (TLS) on every hop: clients, the Transaction Coordinator, each cluster and each PostgreSQL frontend",
 }
 
@@ -36,8 +38,11 @@ def arguments(argv):
 
 
 def gradle_properties():
+    """The library versions the run resolved (written by the probe task), or the ones pinned."""
     values = {}
-    with open(os.path.join(HERE, "gradle.properties"), encoding="utf-8") as handle:
+    resolved = os.path.join(HERE, "build", "probe-stack.properties")
+    with open(resolved if os.path.exists(resolved) else os.path.join(HERE, "gradle.properties"),
+              encoding="utf-8") as handle:
         for line in handle:
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
@@ -81,7 +86,7 @@ def cell(text):
 
 def rule_lines(names):
     """The rule lines that cite the failed probes, from tools/lib/probe_citations.py when it is there."""
-    ids = sorted({m.group(1) for m in (re.match(r"([A-J]\d{1,2})\b", name.strip()) for name in names) if m})
+    ids = sorted({m.group(1) for m in (re.match(r"([A-L]\d{1,2})\b", name.strip()) for name in names) if m})
     tool = os.path.join(HERE, "..", "..", "tools", "lib", "probe_citations.py")
     if not ids or not os.path.exists(tool):
         return []
@@ -96,7 +101,8 @@ def render(args, groups):
     failed = [case for case in cases if case[1] == "FAILED"]
     skipped = [case for case in cases if case[1] == "SKIPPED"]
     lines = [
-        "# Interface probes: ScalarDB %s, %s pattern" % (args["version"], args["topology"]),
+        "# Interface probes: ScalarDB %s, %s pattern%s"
+        % (args["version"], args["topology"], ", %s stack" % args["stack"] if args.get("stack") else ""),
         "",
         "Written by `./run.sh` or `./run-k8s.sh` (`report.py`); do not edit by hand. Each row is one probe: the claim",
         "is what the test asserts against a running ScalarDB Cluster, so `passed` means the claim",
@@ -110,6 +116,7 @@ def render(args, groups):
         "| Cluster image | `%s` |" % args.get("image", "not recorded"),
     ] + (["| Helm chart | `%s` |" % args["chart"]] if args.get("chart") else []) + [
         "| Spring Boot | %s |" % props.get("springBootVersion", "?"),
+        "| Hibernate ORM | %s |" % props.get("hibernateVersion", "?"),
         "| MyBatis Spring Boot starter | %s |" % props.get("mybatisSpringBootVersion", "?"),
         "| PostgreSQL JDBC driver | %s |" % props.get("postgresqlDriverVersion", "?"),
         "| Run on | %s |" % datetime.date.today().isoformat(),
@@ -142,7 +149,7 @@ def main():
     text, cases, failed = render(args, groups)
     if not cases:
         sys.exit("No probe results under %s: nothing ran." % directory)
-    name = "%s-%s.md" % (args["version"], args["topology"])
+    name = "%s-%s%s.md" % (args["version"], args["topology"], "-" + args["stack"] if args.get("stack") else "")
     out = args.get("out", os.path.join(HERE, "..", "..", "docs", "scalardb-interface-verification"))
     target = os.path.join(os.path.abspath(out), name)
     os.makedirs(os.path.dirname(target), exist_ok=True)

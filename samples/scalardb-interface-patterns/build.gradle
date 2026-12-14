@@ -16,13 +16,21 @@ repositories {
 def scalardb = providers.environmentVariable('SCALARDB_VERSION')
         .orElse(providers.gradleProperty('scalardbVersion')).get()
 
+// PROBE_STACK=hibernate6 runs the probes on the Spring Boot line that brings Hibernate 6.
+def stack = providers.environmentVariable('PROBE_STACK').getOrElse('')
+if (!(stack in ['', 'hibernate6'])) {
+    throw new GradleException("PROBE_STACK is '${stack}': leave it unset or set it to hibernate6")
+}
+def springBoot = stack == 'hibernate6' ? hibernate6SpringBootVersion : springBootVersion
+def mybatisSpringBoot = stack == 'hibernate6' ? hibernate6MybatisSpringBootVersion : mybatisSpringBootVersion
+
 dependencies {
-    testImplementation platform("org.springframework.boot:spring-boot-dependencies:${springBootVersion}")
+    testImplementation platform("org.springframework.boot:spring-boot-dependencies:${springBoot}")
 
     // The service-local side: PostgreSQL's own driver and the usual Spring persistence stacks.
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jdbc'
-    testImplementation "org.mybatis.spring.boot:mybatis-spring-boot-starter:${mybatisSpringBootVersion}"
+    testImplementation "org.mybatis.spring.boot:mybatis-spring-boot-starter:${mybatisSpringBoot}"
     testImplementation "org.postgresql:postgresql:${postgresqlDriverVersion}"
 
     // The cross-service side: the Microservice Transaction API over the Cluster client SDK,
@@ -46,6 +54,20 @@ tasks.register('probe', Test) {
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     systemProperty 'scalardb.version', scalardb
+    // What the run resolved, for report.py: the versions on the classpath, not the ones asked for.
+    doFirst {
+        def resolved = configurations.testRuntimeClasspath.resolvedConfiguration.resolvedArtifacts
+                .collectEntries { [(it.moduleVersion.id.group + ':' + it.moduleVersion.id.name): it.moduleVersion.id.version] }
+        def lines = [
+                "springBootVersion=${resolved['org.springframework.boot:spring-boot']}",
+                "mybatisSpringBootVersion=${resolved['org.mybatis.spring.boot:mybatis-spring-boot-starter']}",
+                "postgresqlDriverVersion=${resolved['org.postgresql:postgresql']}",
+                "hibernateVersion=${resolved['org.hibernate.orm:hibernate-core']}",
+        ]
+        def out = layout.buildDirectory.file('probe-stack.properties').get().asFile
+        out.parentFile.mkdirs()
+        out.text = lines.join('\n') + '\n'
+    }
     // A probe that fails is a finding, not a broken build: run them all, then report.
     ignoreFailures = true
     outputs.upToDateWhen { false }

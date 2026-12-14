@@ -1,0 +1,52 @@
+# The database behind ./run-k8s.sh separated-2node: one PostgreSQL holding a database per service
+# and one for the Coordinator tables, as on the Compose pattern. No persistence.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-init
+data:
+  create-databases.sql: |
+    CREATE DATABASE order_db;
+    CREATE DATABASE inventory_db;
+    CREATE DATABASE coordinator_db;
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: backend}
+  template:
+    metadata:
+      labels: {app: backend}
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          args: ["-c", "max_connections=1000"]
+          env:
+            - {name: POSTGRES_PASSWORD, value: postgres}
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - {name: init, mountPath: /docker-entrypoint-initdb.d}
+          readinessProbe:
+            exec:
+              command: ["psql", "-U", "postgres", "-d", "coordinator_db", "-c", "select 1"]
+            periodSeconds: 2
+            failureThreshold: 30
+      volumes:
+        - name: init
+          configMap: {name: backend-init}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+spec:
+  selector: {app: backend}
+  ports:
+    - port: 5432
+      targetPort: 5432

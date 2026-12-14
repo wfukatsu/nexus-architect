@@ -49,6 +49,16 @@ own statement.
   two clusters commits with every hop encrypted (I5). A ScalarDB SQL (`jdbc:scalardb:`) client takes the
   same `scalar.db.cluster.tls.*` keys. TLS between a cluster and its database is the database's own
   setting and is not covered by these keys (`scalardb-cluster/encrypt-wire-communications.md`).
+- **There is no mutual TLS, and a renewed certificate needs a restart.** The configuration reference
+  has no key for a client certificate or for requiring one
+  (`scalardb-cluster/scalardb-cluster-configurations.md`), and on the same pattern no server sends a
+  certificate request in the handshake: not a cluster node, not the Transaction Coordinator, not a
+  PostgreSQL frontend (I9). Identify callers with authentication, and restrict who reaches the ports at
+  the network. A node, its frontend and the Coordinator go on presenting the certificate they started
+  with after the certificate and key files are replaced, and present the new one after a restart; a
+  restarted server and one not yet restarted work together while both certificates come from the same
+  authority (I10). So a renewal, by cert-manager or by hand, is followed by a rolling restart before the
+  old certificate expires.
 - **A participant cluster that is down fails the commit, and nothing is half applied.** When one
   cluster stops after its branch ended and before the commit, `commit()` throws and, once the cluster is
   back, neither service holds a row of the transaction. The Coordinator reaches a restarted cluster again
@@ -58,6 +68,35 @@ own statement.
   Kubernetes'). The same holds when the Transaction Coordinator is the one that is down: `commit()`
   throws, neither service holds a row, and once it is back the same client objects commit again with
   nothing restarted (H2).
+- **Once both clusters have prepared, the loss of a participant does not stop the commit.** The
+  Transaction Coordinator writes the commit state to the Coordinator table itself and then has each
+  cluster commit its records, one cluster after the other. A participant's cluster killed after both
+  prepared, before or after the commit state is written, does not change the outcome: `commit()` returns
+  success (after about 30 seconds in the runs, the time the Coordinator spends on the cluster that is
+  gone), the other service's row is there at once, and the lost cluster's record stays prepared in its
+  database until the first read after the cluster is back, which commits it (H3, H5). The same when it
+  is the participant's database server that is lost: success, and the row on the first read after the
+  server is back (K2 of the same sample, on a database server per service). A design must not read a
+  slow `commit()` as a failed one, and a reader of the other service's data may meet the row later than
+  the caller met its success.
+- **The Transaction Coordinator lost inside the commit leaves the caller with
+  `UnknownTransactionStatusException`, and the clusters settle the transaction without it.** Lost before
+  its write of the commit state reached the database: the records stay prepared, a read of either fails
+  with `CrudConflictException` (`DB-CORE-20017`, this record needs to be recovered) until the transaction
+  expires, 15 seconds in the runs, and then the cluster that reads aborts it: neither service holds a row
+  (H4). Lost after the commit state is written: the first read of each prepared record commits it, with
+  the Coordinator still down (H6). Either way the two services agree, and the caller does not know which
+  way it went: make the use case idempotent, or read the outcome back by key, before retrying; retry a
+  read that fails with `DB-CORE-20017` instead of treating the row as absent.
+- **Every commit depends on the server that holds the Coordinator table.** With a database server per
+  service and a third for the Coordinator table, each server holds its own service's rows only (K1), and
+  a service's own transactions commit while the other service's server is down (K5). With the Coordinator
+  table's server down nothing commits, service-local transactions included: the PostgreSQL frontend
+  answers SQLSTATE `40003` (`DB-CORE-40003`, the coordinator status is unknown) after about 150 seconds
+  in the runs, and the row is not there afterwards (K6). That server lost while a commit state is being
+  written gives `UnknownTransactionStatusException` and, once it is back, an aborted transaction (K3);
+  lost after the state is written, `commit()` returns success and both rows are read without it (K4).
+  Give that database the availability the whole system needs, not that of one service.
 - **A node lost from a cluster of several fails the transactions it held, and only those.** A
   transaction lives on one node, and a client connected through any node reaches it: a Microservice
   Transaction begun through one node takes a branch through another (J1 of the same sample, on one
@@ -67,6 +106,24 @@ own statement.
   the nodes that are left (J4). With commits in flight on both nodes at the loss, every commit reported
   as successful is there in full and none is half applied (J5). So the caller's handling is the one for any conflict: roll back and retry
   the whole transaction from `begin()`, which then lands on a live node; do not retry the commit alone.
+- **A drained node drops its open transactions as a lost one does.** A node asked to stop, as a
+  rollout or a node drain asks it, does not wait for the transactions it holds: five seconds into its
+  shutdown they fail at `commit()` with `CommitConflictException` (`DB-CLUSTER-20001` or
+  `DB-CLUSTER-20000`) and leave no row (J6). Commits through the other node go on without a pause of
+  ten seconds, and the few transactions that fail say the same and leave no row (J7). A rolling
+  update therefore costs retries, not data: the retry of the whole transaction above covers it, and a
+  grace period does not replace it.
+- **A database outage fails commits with a plain `CommitException`.** When the database server under
+  a cluster crashes and starts again, no node restarts and commits resume by themselves within a
+  minute; a transaction caught by the crash either succeeds late or fails, and none is half applied
+  (J8). The failures seen were `CommitException` with `DB-CORE-30036`, an I/O error while preparing
+  records, which is not a conflict exception: a retry that catches only the conflict exceptions lets
+  it through. Retry it as a transient failure, from `begin()`.
+- **Nodes that cannot reach each other make callers wait.** While two nodes of a cluster were cut off
+  from each other for 45 seconds and Kubernetes still listed both, no commit failed and none was half
+  applied: every stream of transactions through one node came to wait until the network was back
+  (J9). Nothing in the cluster ends the wait, so set a deadline on the caller's side for a
+  transaction that must not hang, and treat its expiry as an unknown outcome.
 - **The Transaction Coordinator does not authenticate clients.** It "has no authentication and
   authorization configurations of its own" and forwards the client's token to the target clusters;
   `scalar.db.cluster.auth.enabled` has no effect on it. Restrict network access to it
@@ -242,7 +299,7 @@ scalar.db.cluster.transaction_coordinator.standalone_mode.enabled=true   # singl
 The Coordinator table's database must be reachable from the Coordinator **and from every
 cluster**: an instance that meets a record left by an unfinished transaction looks the state up
 there to recover it. Request routing within a cluster is the Cluster SDK's job (gRPC connection,
-or session affinity behind an L7 balancer, or `direct-kubernetes`).
+or session affinity behind a layer-7 balancer, or `direct-kubernetes`).
 
 ## The Removed Two-Phase Commit Interface (Option 3)
 

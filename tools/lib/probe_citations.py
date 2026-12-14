@@ -26,7 +26,7 @@ hand on a release has no probe by design, and the list is where the next probe c
 Which sample a citation belongs to: an id written `O:<id>` is the OIDC sample's; in
 `rules/scalardb/scalardb-access-control.md` a bare id is the access-control sample's; in the other rules a
 bare id belongs to the sample whose directory was named last above it in the file. Any bare word of
-that shape in these rules (a letter A to I and one or two digits) is read as a citation, so a word
+that shape in these rules (a letter A to L and one or two digits) is read as a citation, so a word
 such as a product name is written in backticks.
 """
 import glob
@@ -49,7 +49,7 @@ RULES = {
 }
 FIXED_DEFAULT = {"rules/scalardb/scalardb-access-control.md"}
 
-ID = r"[A-J]\d{1,2}"
+ID = r"[A-L]\d{1,2}"
 TOKEN = re.compile(r"(?<![\w.:`-])(O:)?(%s)(?:\s*(?:…|–|-)\s*(?:O:)?(%s))?(?![\w.-])" % (ID, ID))
 ROW = re.compile(r"^\|\s*(%s)\s*\|" % ID, re.M)
 SAMPLE_DIR = re.compile(r"samples/(scalardb-[a-z-]+)/")

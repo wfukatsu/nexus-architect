@@ -1,0 +1,44 @@
+# Values for the scalar-labs/scalardb-cluster chart, release order-cluster: the order service's own
+# ScalarDB Cluster as two nodes, for ./run-k8s.sh separated-2node. The properties are those of
+# cluster/separated/order-cluster.properties with Kubernetes membership in place of standalone mode.
+scalardbCluster:
+  replicaCount: 2
+  secretName: scalardb-license
+  scalardbClusterNodeProperties: |
+    scalar.db.storage=multi-storage
+    scalar.db.multi_storage.storages=own,coordinatordb
+
+    scalar.db.multi_storage.storages.own.storage=jdbc
+    scalar.db.multi_storage.storages.own.contact_points=jdbc:postgresql://backend:5432/order_db
+    scalar.db.multi_storage.storages.own.username=postgres
+    scalar.db.multi_storage.storages.own.password=postgres
+
+    scalar.db.multi_storage.storages.coordinatordb.storage=jdbc
+    scalar.db.multi_storage.storages.coordinatordb.contact_points=jdbc:postgresql://backend:5432/coordinator_db
+    scalar.db.multi_storage.storages.coordinatordb.username=postgres
+    scalar.db.multi_storage.storages.coordinatordb.password=postgres
+    scalar.db.multi_storage.storages.coordinatordb.jdbc.connection_pool.max_total=25
+    scalar.db.multi_storage.storages.coordinatordb.jdbc.table_metadata.connection_pool.max_total=5
+
+    scalar.db.multi_storage.namespace_mapping=coordinator:coordinatordb
+    scalar.db.multi_storage.default_storage=own
+
+    scalar.db.cross_partition_scan.enabled=true
+    scalar.db.cross_partition_scan.filtering.enabled=true
+    scalar.db.cross_partition_scan.ordering.enabled=true
+
+    # Two nodes that find each other through the Kubernetes API (the chart sets the two environment
+    # variables), and that the Transaction Coordinator may drive
+    scalar.db.cluster.membership.type=KUBERNETES
+    scalar.db.cluster.membership.kubernetes.endpoint.namespace_name=${env:SCALAR_DB_CLUSTER_MEMBERSHIP_KUBERNETES_ENDPOINT_NAMESPACE_NAME}
+    scalar.db.cluster.membership.kubernetes.endpoint.name=${env:SCALAR_DB_CLUSTER_MEMBERSHIP_KUBERNETES_ENDPOINT_NAME}
+    scalar.db.cluster.node.transaction_participant.enabled=true
+    scalar.db.cluster.id=order-cluster
+
+    scalar.db.sql.enabled=true
+    scalar.db.postgres.enabled=true
+    scalar.db.postgres.port=5432
+
+    # License: taken from the environment, never written here
+    scalar.db.cluster.node.licensing.license_key=${env:SCALARDB_LICENSE_KEY}
+    scalar.db.cluster.node.licensing.license_check_cert_pem=${env:SCALARDB_LICENSE_CHECK_CERT_PEM}
