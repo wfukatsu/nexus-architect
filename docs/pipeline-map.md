@@ -125,6 +125,13 @@ of its own inside the tier: `design-sql-migration` decides one route per invento
 `implement-sql-migration` generates the migration module behind an offline gate, and
 `verify-sql-migration` proves the routes on data.
 
+The code and test steps of that order are dependencies, not a habit, so they are not run side by
+side (#429). `generate-api-code` writes mappers, controllers and outbound adapters over types the
+domain generator emits: in the 2026-11-15 `ec-monolith-implementation` run (`layering_style: ddd`)
+12 of its 46 `api/` files import 45 types of `domain/`, and 10 of its 12 adapters import 25.
+`generate-graphql-code` extends the `api-contract-map.json` that `generate-api-code` writes, and
+both test skills read that map.
+
 **Product → architect handoff.** Both pipelines run in the same project directory. Detect the
 handoff by globbing for **files** under `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`,
 `reports/03_domain/`, `reports/04_quality/` and `work/traceability.json` (`/product:init-output`
