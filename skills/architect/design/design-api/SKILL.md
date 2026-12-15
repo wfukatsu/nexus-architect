@@ -112,68 +112,8 @@ These are not style preferences: each one is what makes a specific downstream ch
 constraints; `generate-contract-tests` uses the examples as fixtures; `verify-implementation` cannot
 report a status-code break the contract never declared.
 
-## Several Services
-
-With three or more services to specify, the contract is too long to write as one stream: on a
-five-service sample this phase took 19.7 minutes for 89,800 output tokens (#431). Split it, in
-this order, because what the services share is decided once and before any of them is written.
-With one or two services, or where sub-agents are not available, write the files one after
-another in this turn, in the same order.
-
-1. **Decide what is shared, in this skill's own turn.** Write `api-style-decisions.json` and its
-   view; the project-wide conventions (versioning, pagination, sorting, filtering); the complete
-   problem type registry, `problem-types.md`; and the operation inventory — every `operationId`
-   with its service, allocated here so that it is unique project-wide, its transaction placement,
-   and each call one service makes to another. Then write one service's OpenAPI file yourself,
-   whole: the service that uses the most shared schemas. It is the exemplar the others copy the
-   shared `components` from (the Problem schema, money and identifier types, the pagination
-   envelope, the security schemes).
-2. **One sub-agent per remaining service**, the calls in one message and at most five at a time:
-
-   ```
-   Agent(
-     subagent_type: "general-purpose",
-     model: "opus",
-     run_in_background: false,
-     description: "design-api: <service> contract",
-     prompt: """
-   Write exactly one file: reports/03_design/api-specifications/openapi/<service>.yaml.
-
-   Read first:
-   - ${CLAUDE_PLUGIN_ROOT}/skills/architect/design/design-api/SKILL.md, the sections Decision
-     Criteria and Contract Verifiability: every operation you write passes that checklist
-   - reports/03_design/api-specifications/openapi/<exemplar>.yaml: copy each shared schema and
-     security scheme you use from it unchanged, under the same name
-   - reports/03_design/api-specifications/problem-types.md: use registered types only
-   - <the design inputs of this service: its section of target-architecture.md, the transaction
-     design, the aggregate and state-machine manifests>
-
-   Your operations, with the operationId each must carry and its transaction placement:
-   <the inventory rows of this service>
-
-   Write no other file: no ADR, no registry entry, no traceability node, no Open Question row.
-   Return, as your final message:
-   1. one operation-contracts row per operation (operationId, authorization rule, idempotency
-      obligation, timeout and retry budget, transaction placement, traced requirement IDs);
-   2. every problem type you needed and the registry lacks, with the operation that needs it;
-   3. every operation of another service you call, with the request and response you assumed;
-   4. every question you could not settle from the inputs. Do not write a permissive default.
-   """
-   )
-   ```
-
-3. **Join, in this skill's own turn.** Register the problem types that were asked for and
-   correct the files that need them; check each assumed call against the callee's file and
-   correct the side that departs from the inventory; write `operation-contracts.md` from the
-   returned rows, then the gateway design, the ADRs, the graph nodes and the Open Questions —
-   asked or recorded here, since a sub-agent cannot ask. Run the validators of § Output over the
-   whole set. Each `note: schema '<name>' is declared with … different definitions` is a shared
-   schema that drifted or two schemas that need two names: make them one, or name them apart.
-
-The rules of @skills/common/sub-agent-patterns.md § A skill that splits its own work hold: the
-turn does not end while a sub-agent is running, and the final message promises nothing still to
-come. A call that is refused, or a sub-agent that returns without its file, leaves that service
-to this turn: write it after the others have returned, and name it in the run summary.
+Write the contracts in this skill's own turn, also with many services. Giving each service's file to
+a sub-agent was measured on a five-service system and made the phase no faster (#431).
 
 ## Open Questions
 

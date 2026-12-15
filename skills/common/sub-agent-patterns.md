@@ -61,13 +61,16 @@ per service follows three rules, which it restates under **Finishing the Run**:
 3. Before the final message, `python3 ${CLAUDE_PLUGIN_ROOT}/tools/lib/registry_check.py <project>`
    reports nothing for the skill's own entry, and that entry is not `in_progress`.
 
-A design skill that writes one file per service splits the same way, with one more rule: what the
-parts share is written first, in the skill's own turn, and a sub-agent writes exactly one file.
-`/architect:design-api` § Several Services is the pattern — the shared decisions and one exemplar
-file, then one sub-agent per remaining service returning its rows and its open points, then the
-join, where the skill writes every shared file (the registry entry, the graph, the ADRs, the Open
-Questions) itself. Those files have no lock and their IDs are allocated as max + 1, so a second
-writer loses an update or duplicates an ID.
+Split only where the files are most of the phase's time. `/architect:design-api` was split this way
+once, one sub-agent per service: on a five-service system (2026-12-15, one run) the four parallel
+files took 4.6 of 24.6 minutes, against 19.8 for the phase unsplit in the reference run, and its
+output tokens about doubled. Reading, deciding what the services share and joining the results were
+the other 20 minutes, so the split was removed (#431).
+
+Where a split is worth it, a sub-agent writes only its own files. The shared ones — the registry
+entry, the graph, the ADRs, the Open Questions — are written by the skill itself after the join:
+they have no lock and their IDs are allocated as max + 1, so a second writer loses an update or
+duplicates an ID.
 
 ## Read-only reviewers
 
