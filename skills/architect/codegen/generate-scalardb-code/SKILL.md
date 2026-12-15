@@ -134,8 +134,12 @@ Emit the domain layer's tests alongside it, under `generated/{service}/src/test/
 - **Build** — add `jqwik` (JUnit 5 platform engine) to `build.gradle` `testImplementation`, with
   its version **looked up** and recorded in the version decision table like every other pin
   (@rules/delivery/dependency-versions.md); register the engine with JUnit 5 so `./gradlew test` runs the
-  properties, and set `tries` per property from the spec (default 1000) so stage 2's evidence
-  records a non-zero case count. Apply the `jacoco` plugin with a `jacocoTestCoverageVerification`
+  properties, and set the spec's tries (default 1000) as `jqwik.tries.default` in
+  `src/test/resources/junit-platform.properties`, with `tries` on a `@Property` only where the
+  spec gives that invariant its own number, so stage 2's evidence records a non-zero case count.
+  Have the `test` task forward `-PpropertyTries=<n>` as the system property `jqwik.tries.default`:
+  the inner loop runs the class under change at a reduced count, and the run before the stamp
+  passes no override (@rules/delivery/tdd-workflow.md §6). Apply the `jacoco` plugin with a `jacocoTestCoverageVerification`
   rule per package (90 % line / 80 % branch on `domain/` and `application/` — `usecase/` under
   `clean` — 70 % line elsewhere,
   exemptions by package pattern) and the `pitest` plugin (`junit5` plugin engine, `targetClasses`
@@ -189,7 +193,10 @@ production backend's own suite (when the project has one) as the CI integration 
 For several services, generate them one after another in this turn, or one sub-agent per service
 with `run_in_background: false` and this skill's `model`, and wait for every one: the turn does not
 end while one is running (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
-Then, per service, run `./gradlew compileJava compileTestJava test integrationTest` and put the result in the run summary. If the session cannot run it,
+Then, per service, run `./gradlew compileJava compileTestJava test integrationTest` with no `-PpropertyTries` and put the result in the run summary.
+Run it, and every build before it, through `python3 "${CLAUDE_PLUGIN_ROOT}/tools/gradle-summary.py" <service_dir> limit=<seconds> -- <gradle arguments>`,
+which stops a build at its limit and prints the failing tests in place of the log; a full run that reaches its limit is reported as the
+runtime-budget finding of @rules/delivery/tdd-workflow.md §6, never waited on in the background. If the session cannot run it,
 say so in the final message, record it as a `warnings` entry on the phase and stamp the phase
 `completed` with that warning; never leave it `in_progress`. A build that ran and failed is fixed
 before the stamp, or the phase is `failed`.
