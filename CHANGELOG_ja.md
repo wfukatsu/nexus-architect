@@ -7,6 +7,32 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.94.0] - 2026-12-15
+
+どんな作業も1つのコマンドから始められるようになりました。`/nexus:start` が作業の目的と領域ごとの深さを選択式で確認し、計画を提示して承認を得たうえで、ほかのプラグインのスキルを順に実行します（プルリクエスト #425）。
+
+### 追加
+
+- **5つ目のプラグイン `nexus` と `/nexus:start`**（`skills/nexus/start/`）。選択式の3ラウンドで進みます。1つ目は目的（新規システム、既存システムの評価・改善、既存システムの移行、インフラ。ScalarDB アプリケーションは自由入力で指定）、2つ目は起点または移行対象、どこまで進めるか、深掘り領域（ドメインモデル、データとトランザクション、UI と UX、セキュリティ、インフラと運用、見積り、網羅的なレビュー）、3つ目は計画の承認です。計画を承認するまで何も実行しません。インストールは `claude plugin install nexus@nexus-architect --scope user` です。
+- **ワークフロー計画 `work/workflow-plan.json`**: ステージの順序、各コマンドと誰が起動するか、任意フェーズごとの判断とその理由、人が判断するゲート、参照実行が記録されている場合はその費用を持ちます。`/nexus:start` をもう一度入力すると、承認済みの計画を質問なしで続きから進めます。`--replan` で範囲を決め直せ、済んだステップの状態は保たれます。
+- **`skills/common/workflow-goals.json`**: 目的、起点、終点、深掘り領域と、その組み合わせから作られるステージをデータとして持ちます。ステージの追加や、スキルを別のステージへ移す変更は、このファイルの編集で行います。
+- **`tools/lib/workflow_plan.py`**（`options`、`build`、`show`、`approve`、`next`、`mark`、`validate`）が回答から計画を作り、その状態を保ちます。`tools/lib/workflow_plan.test.py` が、データをスキルの登録簿と architect のマニフェストに照らして検査します。
+- **[ワークフロー入口ガイド](docs/workflow-entry_ja.md)**（[English](docs/workflow-entry.md)）: 各質問とその効果、自分で入力するコマンド、再開、フラグ、参考費用を説明します。
+
+### 変更
+
+- **`/architect:start` と `/product:start` が承認済みの計画を読みます。** 計画があれば、プロファイル、深度、言語、任意フェーズの判断を計画から取り、あらためて質問しません。計画がなければ従来どおりに動きます。
+- `/nexus:start` から始めたアーキテクチャ実行のプロファイルと深度は、回答から導きます。現状評価のみは `analysis`、PoC は `poc` と `minimal`、網羅的なレビューは `enterprise` と `comprehensive`、それ以外は `full` と `standard` です。選択した深掘り領域は深度にかかわらず任意フェーズを実行し、除外した領域は飛ばします。
+- ツールキットは5プラグイン・141コマンドになりました。`AGENTS.md`、`README.md`、`docs/pipeline-map.md`、両言語のスキルカタログ、入門ガイドと Codex ガイド、`/architect:doctor`、Omnigent のローダー、`tools/eval-plugin.sh` をこれに合わせています。
+- `evals/evals.test.py` は、モデルが呼び出せるスキルを持つプラグインにだけトリガー評価のケースを求めます。`skills/common/subagent-model.test.py` は、計画を実行するスキルがステップ自身のモデルを指定することを認めます。
+
+### 補足
+
+- `/nexus:start` はコマンドを入力したときに動きます。自然文の依頼は、これまでどおり `/architect:start`、`/product:start`、`/infra:start` に届きます。
+- 入力したときにだけ動くスキル（`/architect:migrate-system`、カットオーバー設計、`generate-api-code`、`verify-implementation` など）は、コマンドとして提示されます。それを入力し、終わったら `/nexus:start` を入力すると続きから進みます。
+- `/architect:pipeline` は計画を読まず、コアパイプラインの無人実行のままです。
+- テストスイートは通過しています。Claude Code 上で `/nexus:start` を対話実行する計測はまだ行っていません。
+
 ## [0.93.0] - 2026-12-14
 
 Issue #418 に「測っていない」と書いてあった項目を、インターフェイスの検証で測れるようにしました。コミットの途中での停止、各クラスタを 2 ノードにした分離構成、クライアント証明書、サービスごとのデータベースサーバー、Hibernate 6、2 ノード構成での計画的な切り離し・データベースの異常終了・ネットワークの分断です（プルリクエスト #421、#422。#418 と #420 をクローズ）。
