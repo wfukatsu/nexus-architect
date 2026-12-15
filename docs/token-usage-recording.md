@@ -86,7 +86,7 @@ exact causal decomposition.
   "timing_totals": { "…": "phases + pending, the same fields as a phase's timing" },
   "_pending": { "by_model": {}, "timing": { "…": "not yet attributed" } },
   "_progress": { "completed_seen": ["…"] },
-  "_transcripts": { "<path>": { "offset": 0, "recent_ids": ["…"], "last_ts": 0.0,
+  "_transcripts": { "<path>": { "offset": 0, "recent_ids": ["…"], "timing_offset": 0, "timing_ids": ["…"], "last_ts": 0.0,
     "open_tools": { "<tool_use_id>": ["Bash:build", 0.0] },
     "timing": { "model_s": 0.0, "tool_s": 0.0, "agent_wait_s": 0.0, "turns": 0, "output_tokens": 0 },
     "label": "what the caller said the sub-agent was for", "attributed_to": "investigate" } }
@@ -104,7 +104,12 @@ tokens come from and attributed by the same rules:
 | `turns` | API responses, one per `message.id` |
 | `slow_calls` | tool calls of 120 seconds or more, the 20 longest, as tool and seconds |
 
-A gap that ends at a person's prompt is nobody working and is counted nowhere. `timing_totals` is
+A gap that ends at a person's prompt is nobody working and is counted nowhere. The timing pass
+reads each transcript from its own `timing_offset`, not from `offset`: every enabled plugin loads
+a copy of the hook and one copy acts per tool call, so a copy from a release that kept no timing
+can move `offset` past lines nobody timed. Measured on the first run after the split shipped — an
+installed 0.94.0 copy beside the staged one put 31.0 minutes of a session's 35.9 minutes of
+sub-agent waiting on the model. `timing_totals` is
 absent when no line carried a timestamp. Under `_transcripts`, `timing`, `label` (the
 `description` of the `Agent` call, from the `.meta.json` Claude Code writes beside a sub-agent's
 transcript) and `attributed_to` say what one transcript spent: for a parallel batch, whose phases

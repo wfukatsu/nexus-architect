@@ -455,11 +455,15 @@ def parse_new_timing(text, tstate):
     so every gap that ends at an assistant line is generation — counting only the gap to the
     first line of a response leaves out the time a long tool call took to write. `tstate` keeps
     the last timestamp and the tool calls still open, so a gap or a call that spans two firings
-    is measured once.
+    is measured once. Turns and output tokens are counted here too, one per message.id, so the
+    record of a transcript's time does not depend on the token pass having read the same bytes.
     """
     timing = zero_timing()
+    timing["output_tokens"] = 0
     last = tstate.get("last_ts")
     open_tools = tstate.setdefault("open_tools", {})
+    seen = set(tstate.get("timing_ids", []))
+    new_ids = []
     for line in text.splitlines():
         line = line.strip()
         if not line:
@@ -479,6 +483,13 @@ def parse_new_timing(text, tstate):
         gap = (ts - last) if last is not None and ts > last else 0.0
         if kind == "assistant":
             timing["model_s"] += gap
+            message = obj.get("message") or {}
+            mid = message.get("id") or obj.get("uuid")
+            if mid and mid not in seen:
+                seen.add(mid)
+                new_ids.append(mid)
+                timing["turns"] += 1
+                timing["output_tokens"] += int((message.get("usage") or {}).get("output_tokens") or 0)
             for b in blocks:
                 if b.get("type") == "tool_use" and b.get("id"):
                     open_tools[b["id"]] = [tool_label(b.get("name") or "unknown", b.get("input")), ts]
@@ -504,6 +515,8 @@ def parse_new_timing(text, tstate):
             last = ts
     if last is not None:
         tstate["last_ts"] = last
+    if new_ids:
+        tstate["timing_ids"] = (tstate.get("timing_ids", []) + new_ids)[-RECENT_IDS_KEEP:]
     while len(open_tools) > OPEN_TOOLS_KEEP:
         open_tools.pop(next(iter(open_tools)))
     for k in ("model_s", "tool_s", "agent_wait_s"):
@@ -667,7 +680,8 @@ def main():
                     "the previous ledger did not parse and was moved to %s; usage before %s is "
                     "only in that file" % (os.path.basename(quarantined), ledger["created_at"])]
                 for path in transcript_files(transcript, ev.get("agent_transcript_path")):
-                    ledger["_transcripts"][path] = {"offset": complete_length(path), "recent_ids": []}
+                    ledger["_transcripts"][path] = {"offset": complete_length(path), "recent_ids": [],
+                                                    "timing_offset": complete_length(path)}
 
         # --- read the new transcript bytes (offset and recent ids keyed by transcript path) ---
         # The session transcript and the sub-agent transcripts beside it (transcript_files).
@@ -682,8 +696,9 @@ def main():
             if size < tstate.get("offset", 0):  # rotated/truncated -> restart
                 tstate["offset"] = 0
                 tstate["recent_ids"] = []
-                tstate.pop("last_ts", None)
-                tstate.pop("open_tools", None)
+            if size < tstate.get("timing_offset", 0):
+                for key in ("timing_offset", "last_ts", "open_tools", "timing_ids"):
+                    tstate.pop(key, None)
             # Bytes, and only up to the last newline: a final line still being written is left
             # for the next firing instead of being skipped for good as unparseable (#219).
             with open(path, "rb") as f:
@@ -699,15 +714,22 @@ def main():
                 tstate["recent_ids"] = (tstate.get("recent_ids", []) + new_ids)[-RECENT_IDS_KEEP:]
             # The time between the same lines, kept per transcript as well: a sub-agent's file
             # is one member of a parallel batch, which the phase bucket alone cannot tell apart.
-            spent = parse_new_timing(new_text, tstate)
-            spent["turns"] = len(new_ids)
+            # Read from this pass's own offset, not the token pass's. Every enabled plugin loads a
+            # copy of this hook and one copy acts per tool call; a copy from a release that kept
+            # no timing moves `offset` on without measuring, and a pass that followed `offset`
+            # would lose those lines and then charge the hole to the model (#427).
+            with open(path, "rb") as f:
+                f.seek(tstate.get("timing_offset", 0))
+                timed = f.read()
+            timed = timed[:timed.rfind(b"\n") + 1]
+            tstate["timing_offset"] = tstate.get("timing_offset", 0) + len(timed)
+            spent = parse_new_timing(timed.decode("utf-8", errors="replace"), tstate)
             if not timing_is_zero(spent):
                 add_timing(timing_delta, spent)
                 own = tstate.setdefault("timing", {k: 0 for k in TIMING_KEYS})
                 for k in TIMING_KEYS:
                     own[k] = round(own.get(k, 0) + spent[k], 3)
-                own["output_tokens"] = own.get("output_tokens", 0) + sum(
-                    u.get("output_tokens", 0) for u in found.values())
+                own["output_tokens"] = own.get("output_tokens", 0) + spent["output_tokens"]
                 if path != transcript and "label" not in tstate:
                     label = agent_label(path)
                     if label:
