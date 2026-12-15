@@ -21,6 +21,9 @@ Over `reports/03_design/api-specifications/openapi/*.yaml`:
 A registry row no example uses is printed as a `note:` and does not fail the check: a type a
 component outside these files returns (a gateway's rate limit) is a legitimate row, and the skill
 decides whether each one is that or a leftover.
+A schema name that two files declare with different definitions is a `note:` as well: two
+services may each own a different `Summary`, and a shared `Money` that drifted between them is the
+defect, which the skill tells apart.
 The checklist items that need judgement — constraints, nullability, the replay-branch
 authorization, placement against the transaction design — stay with the skill.
 
@@ -28,6 +31,7 @@ Exit 0 = clean, 1 = findings (one line each on stderr), 2 = cannot run (no OpenA
 PyYAML, a file that is not YAML).
 """
 import glob
+import json
 import os
 import re
 import sys
@@ -154,6 +158,20 @@ def check(root, docs, registry):
                     out.append("%s: no success example" % label)
                 if any_error and not error_example:
                     out.append("%s: no error example" % label)
+    # One name, two shapes: a schema several services declare under the same name is read as
+    # the same thing by whoever generates a client from one file and a server from another.
+    shapes = {}
+    for name in sorted(docs):
+        doc = docs[name]
+        schemas = (doc.get("components") or {}).get("schemas") if isinstance(doc, dict) else None
+        for schema_name, schema in (schemas or {}).items() if isinstance(schemas, dict) else []:
+            shapes.setdefault(schema_name, {}).setdefault(
+                json.dumps(schema, sort_keys=True, default=str), []).append(name)
+    for schema_name in sorted(shapes):
+        if len(shapes[schema_name]) > 1:
+            groups = sorted(", ".join(files) for files in shapes[schema_name].values())
+            notes.append("schema '%s' is declared with %d different definitions: %s"
+                         % (schema_name, len(groups), " | ".join(groups)))
     if registry is None:
         out.append("%s: missing, so problem types were not checked" % REGISTRY_MD)
     else:
