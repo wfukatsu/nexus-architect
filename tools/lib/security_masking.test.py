@@ -53,7 +53,18 @@ leak_samples = [
     ("JWT", "token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk",
      "JSON Web Token"),
     ("Bearer token", "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345", "Bearer Token"),
+    # A line of code quoted inside a JSON string escapes its quotes (#440).
+    ("escaped password", r'{"evidence": "password = \"s3cr3tPassw0rd\";"}', "Hardcoded Secret / Password Assignment"),
+    ("escaped JSON key", r'{"evidence": "{\"db_password\": \"s3cr3tPassw0rd\"}"}', "Hardcoded Secret / Password Assignment"),
+    ("escaped twice", r'"password = \\\"s3cr3tPassw0rd\\\""', "Hardcoded Secret / Password Assignment"),
+    ("escaped AWS secret", r'"aws_secret_access_key = \"wJalrXUtnFEMI/K7MDENG/bPxRfiCYzzzzzzzzzz\""', "AWS Secret Access Key"),
+    ("escaped bearer", r'"Authorization: \"Bearer abcdefghijklmnopqrstuvwxyz012345\""', "Bearer Token"),
 ]
+
+for label, text in (("placeholder", r'"password = \"<password>\""'), ("variable", r'"password = \"${DB_PASSWORD}\""'),
+                    ("placeholder word", r'"password = \"changeme\""'), ("short value", r'"password = \"abcdefg\""')):
+    check("escaped quotes around a %s pass" % label, not security_masking.scan_text(text),
+          security_masking.scan_text(text))
 
 # Token forms, full-width separators and Japanese key names (issue #338). The prefixes are
 # concatenated so that this file does not itself carry a literal token shape that push protection
