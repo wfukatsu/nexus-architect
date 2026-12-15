@@ -571,6 +571,32 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a sub-agent's transcript keeps its own share, its label and the bucket it went to",
           own["timing"]["model_s"] == 7.0 and own["timing"]["output_tokens"] == 9
           and own["label"] == "review-risk phase" and own["attributed_to"] == "investigate", own)
+    # Another copy of the hook, from a release that kept no timing, may be the one that acts on
+    # a tool call: it moves `offset` on and measures nothing. The time is still read whole.
+    mixed = os.path.join(tmp, "mixed")
+    os.makedirs(os.path.join(mixed, "work"))
+    with open(os.path.join(mixed, "work", "pipeline-progress.json"), "w") as fh:
+        json.dump({"phases": {"investigate": {"status": "in_progress", "plugin": "architect"}}}, fh)
+    mixed_transcript = os.path.join(tmp, "mixed.jsonl")
+    mixed_ctx = {"cwd": mixed, "transcript_path": mixed_transcript, "session_id": "mx"}
+    mixed_ledger = os.path.join(mixed, "work", "token-usage.json")
+    with open(mixed_transcript, "w") as fh:
+        fh.write("".join(lines[:5]))
+    fire("record_token_usage.py", "toolu_MX1", ("python3",), mixed_ctx)
+    with open(mixed_transcript, "a") as fh:
+        fh.write("".join(lines[5:7]))                       # the Read result and the Agent result
+    with open(mixed_ledger, encoding="utf-8") as fh:
+        ledger = json.load(fh)
+    ledger["_transcripts"][mixed_transcript]["offset"] = os.path.getsize(mixed_transcript)
+    with open(mixed_ledger, "w", encoding="utf-8") as fh:   # what the older copy leaves behind
+        json.dump(ledger, fh)
+    with open(mixed_transcript, "a") as fh:
+        fh.write("".join(lines[7:]))
+    fire("record_token_usage.py", "toolu_MX2", ("python3",), mixed_ctx)
+    with open(mixed_ledger, encoding="utf-8") as fh:
+        spent = json.load(fh)["phases"]["investigate"]["timing"]
+    check("lines an older copy of the hook consumed are still timed, and a wait is not charged to the model",
+          (spent["model_s"], spent["tool_s"], spent["agent_wait_s"], spent["turns"]) == (41.0, 151.0, 300.0, 4), spent)
     with open(os.path.join(proj, "work", "token-usage.json"), encoding="utf-8") as fh:
         check("a transcript without timestamps records no timing, and nothing fails",
               "timing_totals" not in json.load(fh))
