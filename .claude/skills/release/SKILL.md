@@ -39,5 +39,5 @@ the pull requests it releases are merged: the release commit touches three files
    as the notes.
 9. Report the release URL. The plugins installed on this machine still run the previous version;
    updating them is `claude plugin marketplace update nexus-architect` followed by
-   `claude plugin update <name>@nexus-architect` for each of the four — `/reload-plugins` alone
+   `claude plugin update <name>@nexus-architect` for each of the five — `/reload-plugins` alone
    re-reads the cache and fetches nothing.
