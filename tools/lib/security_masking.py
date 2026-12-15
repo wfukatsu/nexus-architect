@@ -65,6 +65,13 @@ def _mixed(val: str) -> bool:
     return any(c.isascii() and c.isalpha() for c in val) and any(c.isascii() and c.isdigit() for c in val)
 
 
+def _quoted(val: str) -> str:
+    """The value without the backslash that escapes its closing quote, or "" when what is left is
+    shorter than the pattern's minimum."""
+    val = val.rstrip("\\")
+    return val if len(val) >= 8 else ""
+
+
 PATTERNS = [
     {
         "name": "AWS Access Key ID",
@@ -73,7 +80,7 @@ PATTERNS = [
     },
     {
         "name": "AWS Secret Access Key",
-        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])aws[_-]?secret[_-]?access[_-]?key[\"']?\s*" + _SEP + r"\s*[\"']?([A-Za-z0-9/+=]{40})(?![A-Za-z0-9/+=])"),
+        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])aws[_-]?secret[_-]?access[_-]?key\\*[\"']?\s*" + _SEP + r"\s*\\*[\"']?([A-Za-z0-9/+=]{40})(?![A-Za-z0-9/+=])"),
         "extract": lambda m: m.group(1),
     },
     {
@@ -134,7 +141,7 @@ PATTERNS = [
     },
     {
         "name": "Bearer Token",
-        "regex": re.compile(r"(?i)\bauthorization[\"']?\s*" + _SEP + r"\s*[\"']?bearer\s+([A-Za-z0-9._~+/=-]{20,})"),
+        "regex": re.compile(r"(?i)\bauthorization\\*[\"']?\s*" + _SEP + r"\s*\\*[\"']?bearer\s+([A-Za-z0-9._~+/=-]{20,})"),
         "extract": lambda m: m.group(1),
     },
     {
@@ -142,9 +149,10 @@ PATTERNS = [
         # anchored on a non-alphanumeric rather than \b, which does not hold after `_`
         # (MYSQL_PASSWORD), and the key may carry its own closing quote (JSON). The value is ASCII:
         # a quoted Japanese phrase after a Japanese key (`トークン: "有効期限は三十日"`) is prose.
+        # The quotes may be escaped: a JSON review quotes a source line as `password = \"…\"`.
         "name": "Hardcoded Secret / Password Assignment",
-        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])" + _SECRET_KEY + r"[\"']?\s*" + _SEP + r"\s*[\"']((?:(?![\"'])[\x21-\x7e]){8,})[\"']"),
-        "extract": lambda m: m.group(1),
+        "regex": re.compile(r"(?i)(?<![A-Za-z0-9])" + _SECRET_KEY + r"\\*[\"']?\s*" + _SEP + r"\s*\\*[\"']((?:(?![\"'])[\x21-\x7e]){8,})[\"']"),
+        "extract": lambda m: _quoted(m.group(1)),
     },
     {
         # An unquoted value: YAML `password: s3cr3t…`, an env line, `Password=…;` in a connection
