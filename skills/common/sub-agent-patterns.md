@@ -61,6 +61,14 @@ per service follows three rules, which it restates under **Finishing the Run**:
 3. Before the final message, `python3 ${CLAUDE_PLUGIN_ROOT}/tools/lib/registry_check.py <project>`
    reports nothing for the skill's own entry, and that entry is not `in_progress`.
 
+A design skill that writes one file per service splits the same way, with one more rule: what the
+parts share is written first, in the skill's own turn, and a sub-agent writes exactly one file.
+`/architect:design-api` § Several Services is the pattern — the shared decisions and one exemplar
+file, then one sub-agent per remaining service returning its rows and its open points, then the
+join, where the skill writes every shared file (the registry entry, the graph, the ADRs, the Open
+Questions) itself. Those files have no lock and their IDs are allocated as max + 1, so a second
+writer loses an update or duplicates an ID.
+
 ## Read-only reviewers
 
 A sub-agent whose job is to judge and report back gets no tool that writes. The architect plugin

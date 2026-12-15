@@ -118,6 +118,22 @@ def main():
         r = run(registry=REGISTRY + "| 2 | `rate-limited` | Too many | 429 |\n")
         check("a registry row no example uses is a note and does not fail",
               r.returncode == 0 and "note: problem-types.md: 'rate-limited'" in r.stdout, r.stdout + r.stderr)
+        def other(change=None):
+            doc = copy.deepcopy(GOOD)
+            doc["paths"]["/orders"]["post"]["operationId"] = "placeOtherOrder"
+            if change:
+                change(doc["components"]["schemas"])
+            return doc
+
+        r = run(second=other())
+        check("a schema two services declare identically is not remarked on",
+              r.returncode == 0 and "different definitions" not in r.stdout, r.stdout + r.stderr)
+        drifted = sorted(GOOD["components"]["schemas"])[0]
+        r = run(second=other(lambda schemas: schemas.update({drifted: {"type": "string", "maxLength": 3}})))
+        check("a schema name with two definitions is a note naming the files, and does not fail",
+              r.returncode == 0 and ("note: schema '%s' is declared with 2 different definitions: "
+                                     "order-service.yaml | other-service.yaml" % drifted) in r.stdout,
+              r.stdout + r.stderr)
         before = sorted(os.listdir(root))
         check("the tool writes nothing", sorted(os.listdir(root)) == before and not os.path.exists(
             os.path.join(root, "work")))
