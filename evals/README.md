@@ -162,6 +162,7 @@ The graders are `tools/lib/outcome_graders.py`, one per question a reader of the
 | `phase_completion` | `work/pipeline-progress.json` | phases by status, the profile, warnings |
 | `cost` | `work/token-usage.json` | USD total and per phase (the hook records them) |
 | `duration` | the registry's stamps | wall clock from the first `started_at` to the last `completed_at`, phase time summed |
+| `time_split` | `work/token-usage.json` | where the time went, as the recorder measured it during the run: model generation (`model_s`), tool execution (`tool_s`, by tool in `tool_s_by_tool`), waiting on sub-agents (`agent_wait_s`), `turns`, `output_tokens`, tool calls of 120 s or more (`slow_calls`), the same per phase bucket (`per_phase`) and per transcript (`per_transcript`, which tells the members of a parallel batch apart). Not measured on a ledger written before the recorder kept timing |
 | `human_effort` | `work/audit/events.jsonl` | questions asked / answered / deferred, gates rejected, phases revised — the review rounds |
 | `orchestration` | `work/token-usage.jsonl`, `work/audit/events.jsonl` | how the run was driven: the most phases in progress at once (`max_concurrent_phases`), completed phases with no tokens on their manifest model (`model_mismatches`), phases started before a required dependency completed (`dependency_violations`) |
 

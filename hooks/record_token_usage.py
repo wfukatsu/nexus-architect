@@ -25,6 +25,14 @@ tab could claim. Every other name is recorded bare, as before.
 A `revising` phase is attributed like an `in_progress` one (the rework is spending);
 an `awaiting_approval` phase is not (nothing runs while a human decides).
 
+The same transcript lines carry timestamps, and the recorder splits the time between them the
+same way it splits the tokens (`timing` on each phase bucket, `timing_totals` on the ledger): a
+gap that ends at an assistant line is the model generating (`model_s`), a gap that ends at a tool
+result is that tool running (`tool_s`, by tool in `tool_s_by_tool`), and a gap that ends at the
+result of an `Agent` call is the caller waiting for a sub-agent (`agent_wait_s`), whose own
+transcript is counted where it ran. A gap that ends at a person's prompt is nobody working and is
+counted nowhere. The outcome scorecard reads these as its `time_split` metric.
+
 Artifacts (all under work/, git-ignored):
   - token-usage.json   aggregated per-phase / per-model usage + USD cost
   - token-usage.jsonl  append-only record of this hook's firings
@@ -48,6 +56,7 @@ Design rules:
 
 import sys
 import os
+import re
 import json
 import time
 import errno
@@ -63,6 +72,13 @@ USAGE_KEYS = (
 )
 
 RECENT_IDS_KEEP = 200  # message ids remembered per transcript to dedupe across chunk boundaries
+TIMING_KEYS = ("model_s", "tool_s", "agent_wait_s", "turns")
+AGENT_TOOLS = ("Agent", "Task")  # a call whose time is a sub-agent's, counted in its own transcript
+OPEN_TOOLS_KEEP = 200   # tool calls awaiting their result, remembered per transcript across firings
+SLOW_CALL_S = 120       # a tool call at least this long is listed in `slow_calls`
+SLOW_CALLS_KEEP = 20    # the longest calls kept per bucket
+BASH_BUILD = re.compile(r"(?:^|[\s/;&|(])(?:gradlew?|mvnw?|npm|pnpm|yarn|make|cargo|go|dotnet)(?:\s|$)")
+BASH_SCRIPT = re.compile(r"(?:^|[\s/;&|(])(?:python3?|node|ruby|perl|bash|sh)(?:\s|$)")
 TURN_END_EVENTS = ("Stop", "SubagentStop")
 
 
@@ -187,6 +203,16 @@ def recompute(ledger, pricing):
     ledger["pending_cost_usd"] = pend_cost
     ledger["totals"] = totals
     ledger["total_cost_usd"] = round(grand + pend_cost, 4)
+    timing_totals = zero_timing()
+    for phase in ledger.get("phases", {}).values():
+        if isinstance(phase.get("timing"), dict):
+            add_timing(timing_totals, phase["timing"])
+    if isinstance(ledger.get("_pending", {}).get("timing"), dict):
+        add_timing(timing_totals, ledger["_pending"]["timing"])
+    # Turns alone are not a measurement of time: a transcript whose lines carry no timestamp
+    # yields no totals, and the scorecard then reports the split as not measured.
+    if any(timing_totals.get(k) for k in ("model_s", "tool_s", "agent_wait_s")):
+        ledger["timing_totals"] = timing_totals
 
 
 # Phase names both plugins' manifests define. One registry serves both pipelines and
@@ -373,6 +399,126 @@ def parse_new_usage(text, recent_ids):
     return per_model, new_ids
 
 
+def zero_timing():
+    return {"model_s": 0.0, "tool_s": 0.0, "agent_wait_s": 0.0, "turns": 0,
+            "tool_s_by_tool": {}, "slow_calls": []}
+
+
+def add_timing(dst, src):
+    """Add one timing record into another; the slow calls keep the longest SLOW_CALLS_KEEP."""
+    for k in TIMING_KEYS:
+        dst[k] = round(dst.get(k, 0) + src.get(k, 0), 3)
+    by_tool = dst.setdefault("tool_s_by_tool", {})
+    for tool, seconds in (src.get("tool_s_by_tool") or {}).items():
+        by_tool[tool] = round(by_tool.get(tool, 0) + seconds, 3)
+    slow = (dst.get("slow_calls") or []) + list(src.get("slow_calls") or [])
+    dst["slow_calls"] = sorted(slow, key=lambda c: -c.get("seconds", 0))[:SLOW_CALLS_KEEP]
+
+
+def timing_is_zero(t):
+    return not t or all(not t.get(k) for k in TIMING_KEYS)
+
+
+def tool_label(name, tool_input):
+    """`Bash:build`, `Bash:script` or `Bash:other` for a shell call; the tool's name otherwise.
+
+    The command itself is never recorded: a ledger is a file people share, and a command line
+    can carry a path or a token nobody meant to publish.
+    """
+    if name != "Bash":
+        return name
+    command = (tool_input or {}).get("command") or ""
+    if BASH_BUILD.search(command):
+        return "Bash:build"
+    if BASH_SCRIPT.search(command):
+        return "Bash:script"
+    return "Bash:other"
+
+
+def line_epoch(obj):
+    value = obj.get("timestamp")
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+
+
+def parse_new_timing(text, tstate):
+    """Split the time between newly appended transcript lines into model, tool and waiting.
+
+    One API response is several lines with one message.id, each stamped when its block finished,
+    so every gap that ends at an assistant line is generation — counting only the gap to the
+    first line of a response leaves out the time a long tool call took to write. `tstate` keeps
+    the last timestamp and the tool calls still open, so a gap or a call that spans two firings
+    is measured once.
+    """
+    timing = zero_timing()
+    last = tstate.get("last_ts")
+    open_tools = tstate.setdefault("open_tools", {})
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception:
+            continue
+        kind = obj.get("type")
+        if kind not in ("assistant", "user"):
+            continue
+        ts = line_epoch(obj)
+        if ts is None:
+            continue
+        content = (obj.get("message") or {}).get("content")
+        blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
+        gap = (ts - last) if last is not None and ts > last else 0.0
+        if kind == "assistant":
+            timing["model_s"] += gap
+            for b in blocks:
+                if b.get("type") == "tool_use" and b.get("id"):
+                    open_tools[b["id"]] = [tool_label(b.get("name") or "unknown", b.get("input")), ts]
+        else:
+            results = [open_tools.pop(b.get("tool_use_id"))
+                       for b in blocks
+                       if b.get("type") == "tool_result" and b.get("tool_use_id") in open_tools]
+            if results:
+                labels = [label for label, _ in results]
+                if any(label in AGENT_TOOLS for label in labels):
+                    timing["agent_wait_s"] += gap
+                else:
+                    timing["tool_s"] += gap
+                    by_tool = timing["tool_s_by_tool"]
+                    by_tool[labels[0]] = by_tool.get(labels[0], 0.0) + gap
+                for label, started in results:
+                    seconds = ts - started
+                    if label not in AGENT_TOOLS and seconds >= SLOW_CALL_S:
+                        timing["slow_calls"].append({"tool": label, "seconds": round(seconds)})
+            # A user line with no tool result is a person's prompt or a note from the harness:
+            # the time before it is nobody working, and is counted nowhere.
+        if last is None or ts > last:
+            last = ts
+    if last is not None:
+        tstate["last_ts"] = last
+    while len(open_tools) > OPEN_TOOLS_KEEP:
+        open_tools.pop(next(iter(open_tools)))
+    for k in ("model_s", "tool_s", "agent_wait_s"):
+        timing[k] = round(timing[k], 3)
+    timing["tool_s_by_tool"] = {k: round(v, 3) for k, v in timing["tool_s_by_tool"].items()}
+    return timing
+
+
+def agent_label(path):
+    """What the caller said a sub-agent was for, from the `.meta.json` beside its transcript."""
+    meta = load_json(os.path.splitext(path)[0] + ".meta.json")
+    label = meta.get("description") if isinstance(meta, dict) else None
+    return label[:120] if isinstance(label, str) and label else None
+
+
 def merge_by_model(dst_by_model, src_by_model, pricing):
     """Merge raw-model-keyed or family-keyed usage into a family-keyed dict."""
     for model, usage in src_by_model.items():
@@ -526,6 +672,8 @@ def main():
         # --- read the new transcript bytes (offset and recent ids keyed by transcript path) ---
         # The session transcript and the sub-agent transcripts beside it (transcript_files).
         per_model = {}
+        timing_delta = zero_timing()
+        touched = []
         for path in transcript_files(transcript, ev.get("agent_transcript_path")):
             tstate = ledger.setdefault("_transcripts", {}).setdefault(
                 path, {"offset": 0, "recent_ids": []}
@@ -534,6 +682,8 @@ def main():
             if size < tstate.get("offset", 0):  # rotated/truncated -> restart
                 tstate["offset"] = 0
                 tstate["recent_ids"] = []
+                tstate.pop("last_ts", None)
+                tstate.pop("open_tools", None)
             # Bytes, and only up to the last newline: a final line still being written is left
             # for the next firing instead of being skipped for good as unparseable (#219).
             with open(path, "rb") as f:
@@ -547,6 +697,22 @@ def main():
                 add_usage(per_model.setdefault(model, zero_usage()), usage)
             if new_ids:
                 tstate["recent_ids"] = (tstate.get("recent_ids", []) + new_ids)[-RECENT_IDS_KEEP:]
+            # The time between the same lines, kept per transcript as well: a sub-agent's file
+            # is one member of a parallel batch, which the phase bucket alone cannot tell apart.
+            spent = parse_new_timing(new_text, tstate)
+            spent["turns"] = len(new_ids)
+            if not timing_is_zero(spent):
+                add_timing(timing_delta, spent)
+                own = tstate.setdefault("timing", {k: 0 for k in TIMING_KEYS})
+                for k in TIMING_KEYS:
+                    own[k] = round(own.get(k, 0) + spent[k], 3)
+                own["output_tokens"] = own.get("output_tokens", 0) + sum(
+                    u.get("output_tokens", 0) for u in found.values())
+                if path != transcript and "label" not in tstate:
+                    label = agent_label(path)
+                    if label:
+                        tstate["label"] = label
+                touched.append(tstate)
 
         # --- decide attribution ---
         project, in_progress, completed, progress_data = read_progress(progress_path)
@@ -566,6 +732,17 @@ def main():
         merge_by_model(delta, per_model, pricing)
 
         pending = ledger.setdefault("_pending", {"by_model": {}})["by_model"]
+        pending_timing = ledger["_pending"].get("timing") or zero_timing()
+
+        def give_timing(entry):
+            spent = entry.setdefault("timing", zero_timing())
+            add_timing(spent, pending_timing)
+            add_timing(spent, timing_delta)
+
+        def keep_timing_pending():
+            add_timing(pending_timing, timing_delta)
+            if not timing_is_zero(pending_timing):
+                ledger["_pending"]["timing"] = pending_timing
 
         target = None
         if newly_completed:
@@ -580,6 +757,7 @@ def main():
             )
             merge_by_model(entry["by_model"], pending, pricing)
             merge_by_model(entry["by_model"], delta, pricing)
+            give_timing(entry)
             flushed_pending = bool(pending)
             ledger["_pending"] = {"by_model": {}}
         elif hook_event in TURN_END_EVENTS and progress_data is None and os.path.exists(progress_path):
@@ -587,6 +765,7 @@ def main():
             # not "nothing attributable": keep the spend pending, so the next firing, which
             # can read the registry, gives it to the phase that was running.
             merge_by_model(pending, delta, pricing)
+            keep_timing_pending()
         elif hook_event in TURN_END_EVENTS:
             # Turn ended with nothing attributable: pending + delta is permanent
             # non-pipeline work.
@@ -596,11 +775,21 @@ def main():
                 )
                 merge_by_model(entry["by_model"], pending, pricing)
                 merge_by_model(entry["by_model"], delta, pricing)
+                give_timing(entry)
                 flushed_pending = bool(pending)
                 ledger["_pending"] = {"by_model": {}}
                 target = "_unassigned"
+            else:
+                keep_timing_pending()
         else:
             merge_by_model(pending, delta, pricing)
+            keep_timing_pending()
+
+        # Which bucket a transcript's time went to, the first time it is known: with the label,
+        # it names one member of a parallel batch.
+        if target:
+            for tstate in touched:
+                tstate.setdefault("attributed_to", target)
 
         recompute(ledger, pricing)
         ledger["updated_at"] = now_iso()

@@ -17,6 +17,9 @@ toolkit on the same brief are scored by the same yardstick (evals/README.md § O
   phase_completion      work/pipeline-progress.json: phases by status
   cost                  work/token-usage.json: USD total and per phase
   duration              wall-clock from the first started_at to the last completed_at
+  time_split            work/token-usage.json: the run's time as model generation, tool execution
+                        and waiting on sub-agents, with turns and output tokens, per phase and
+                        per transcript (the recorder measures it while the run is under way)
   human_effort          the audit log: questions asked / answered / deferred, gates rejected,
                         phases revised — the review rounds a run cost its people
   orchestration         how the run was driven, from what it recorded while running: the most
@@ -79,7 +82,8 @@ RULE_KEYS = ("min", "max", "in", "equals", "required")
 COMPARE_FIELDS = ("requirement_coverage.value", "open_questions.total", "open_questions.unasked",
                   "adrs.records", "adrs.errors", "report_validity.failures", "quality_gate.verdict",
                   "test_results.pass_rate", "phase_completion.failed", "cost.total_usd",
-                  "duration.wall_clock_s", "human_effort.review_rounds",
+                  "duration.wall_clock_s", "time_split.model_s", "time_split.tool_s",
+                  "time_split.output_tokens", "human_effort.review_rounds",
                   "orchestration.max_concurrent_phases", "orchestration.model_mismatches",
                   "orchestration.dependency_violations")
 
@@ -281,6 +285,50 @@ def duration(project):
             "phase_time_s": sum(per_phase.values()), "per_phase_s": per_phase}
 
 
+def time_split(project):
+    """Where the run's time went, from what the recorder wrote into the token ledger.
+
+    The transcripts themselves are not read here: they sit under the home directory of the
+    machine that ran, and a scorecard is graded again elsewhere. A ledger written before the
+    recorder measured time, or by a run without the hook, is not measured.
+    """
+    ledger = _load_json(os.path.join(project, LEDGER))
+    if not isinstance(ledger, dict):
+        return {"measured": False, "reason": "no %s" % LEDGER}
+    totals = ledger.get("timing_totals")
+    if not isinstance(totals, dict):
+        return {"measured": False, "reason": "%s records no timing" % LEDGER}
+    per_phase = {}
+    for name, phase in (ledger.get("phases") or {}).items():
+        timing = phase.get("timing") if isinstance(phase, dict) else None
+        if isinstance(timing, dict):
+            per_phase[name] = {"model_s": round(timing.get("model_s") or 0),
+                               "tool_s": round(timing.get("tool_s") or 0),
+                               "turns": timing.get("turns") or 0,
+                               "output_tokens": (phase.get("usage") or {}).get("output_tokens")}
+    transcripts = []
+    for state in (ledger.get("_transcripts") or {}).values():
+        timing = state.get("timing") if isinstance(state, dict) else None
+        if isinstance(timing, dict):
+            transcripts.append({"label": state.get("label"), "phase": state.get("attributed_to"),
+                                "model_s": round(timing.get("model_s") or 0),
+                                "tool_s": round(timing.get("tool_s") or 0),
+                                "turns": timing.get("turns") or 0,
+                                "output_tokens": timing.get("output_tokens") or 0})
+    transcripts.sort(key=lambda t: -(t["model_s"] + t["tool_s"]))
+    model_s, tool_s = totals.get("model_s") or 0, totals.get("tool_s") or 0
+    worked = model_s + tool_s
+    return {"measured": True, "model_s": round(model_s), "tool_s": round(tool_s),
+            "agent_wait_s": round(totals.get("agent_wait_s") or 0),
+            "model_share": round(model_s / worked, 4) if worked else None,
+            "turns": totals.get("turns") or 0,
+            "output_tokens": (ledger.get("totals") or {}).get("output_tokens"),
+            "tool_s_by_tool": {k: round(v) for k, v in sorted((totals.get("tool_s_by_tool") or {}).items(),
+                                                              key=lambda kv: -kv[1])},
+            "slow_calls": totals.get("slow_calls") or [],
+            "per_phase": per_phase, "per_transcript": transcripts}
+
+
 def human_effort(project):
     import audit_log as A
     events = A.read_events(project)
@@ -400,6 +448,7 @@ def orchestration(project):
 
 
 GRADERS.append(orchestration)
+GRADERS.append(time_split)
 
 
 def scorecard(project):
@@ -581,6 +630,10 @@ def render_text(card, result=None):
         (" (profile %s)" % x["profile"]) if x.get("profile") else ""))
     show("cost", lambda x: "USD %s" % x["total_usd"])
     show("duration", lambda x: "%ss wall clock, %ss in phases" % (x["wall_clock_s"], x["phase_time_s"]))
+    show("time_split", lambda x: "%ss model, %ss tools, %ss waiting on sub-agents; %s turns, %s output tokens%s" % (
+        x["model_s"], x["tool_s"], x["agent_wait_s"], x["turns"], x["output_tokens"],
+        ("; %d tool call(s) of %ds or more" % (len(x["slow_calls"]), min(c["seconds"] for c in x["slow_calls"])))
+        if x["slow_calls"] else ""))
     show("human_effort", lambda x: "%d asked / %d answered / %d deferred, %d review rounds" % (
         x["questions_asked"], x["questions_answered"], x["questions_deferred"], x["review_rounds"]))
     if result is not None:
