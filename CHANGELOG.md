@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.94.0] - 2026-12-15
+
+One command now begins any kind of work: `/nexus:start` asks by selection what the work is for and how deep each area goes, shows the plan for approval, and runs the other plugins' skills in order (pull request #425).
+
+### Added
+
+- **A fifth plugin, `nexus`, with `/nexus:start`** (`skills/nexus/start/`). Three rounds of selection: the goal (a new system, an existing system to assess or improve, an existing system to migrate, infrastructure; a ScalarDB application can be typed); where it starts or what is migrated, how far it goes, and the focus areas (domain model, data and transactions, UI and UX, security, infrastructure and operations, estimates, exhaustive review); then the plan, for approval. Nothing runs before the plan is approved. Install it with `claude plugin install nexus@nexus-architect --scope user`.
+- **The workflow plan, `work/workflow-plan.json`**: the ordered stages, every command with who starts it, the decision for each optional phase with its reason, the gates where a person decides, and the cost of a reference run where one is recorded. Typing `/nexus:start` again continues an approved plan without repeating a question; `--replan` rescopes it and keeps the status of the steps already done.
+- **`skills/common/workflow-goals.json`**: goals, starting points, end points, focus areas and the stages each combination becomes, as data. Adding a stage or moving a skill between stages is an edit to this file.
+- **`tools/lib/workflow_plan.py`** (`options`, `build`, `show`, `approve`, `next`, `mark`, `validate`) builds the plan from the answers and keeps its state, and `tools/lib/workflow_plan.test.py` holds the data to the skill registry and the architect manifest.
+- **[Workflow Entry Guide](docs/workflow-entry.md)** ([日本語](docs/workflow-entry_ja.md)): each question and what it changes, the commands you type yourself, resuming, flags and the reference cost.
+
+### Changed
+
+- **`/architect:start` and `/product:start` read an approved plan.** With one on file they take the profile, depth, language and optional-phase decisions from it and do not ask them again. Without a plan they behave as before.
+- The profile and depth of an architecture run started from `/nexus:start` are derived from the answers: assessment only is `analysis`, a proof of concept is `poc` at `minimal`, exhaustive review is `enterprise` at `comprehensive`, anything else `full` at `standard`. A selected focus area runs its optional phases whatever the depth says; an excluded one skips them.
+- The toolkit is five plugins and 141 commands: `AGENTS.md`, `README.md`, `docs/pipeline-map.md`, both skill catalogues, the getting-started and Codex guides, `/architect:doctor`, the Omnigent loader and `tools/eval-plugin.sh` say so.
+- `evals/evals.test.py` asks for a trigger case only from a plugin that has a skill the model can invoke; `skills/common/subagent-model.test.py` allows the plan runner to name a step's own model.
+
+### Notes
+
+- `/nexus:start` runs when its command is typed. A request in plain words still reaches `/architect:start`, `/product:start` or `/infra:start`.
+- A skill that runs only when typed — `/architect:migrate-system`, the cutover designs, `generate-api-code`, `verify-implementation` and others — is handed to you as a command; type it, then type `/nexus:start` to continue.
+- `/architect:pipeline` does not read the plan and stays the unattended run of the core pipeline.
+- The suites pass; an interactive run of `/nexus:start` in Claude Code has not been measured yet.
+
 ## [0.93.0] - 2026-12-14
 
 The interface probes now cover what issue #418 listed as not measured: a loss inside a commit, separated clusters of two nodes each, client certificates, a database server per service, Hibernate 6, and a drain, a database crash and a network split on two nodes (pull requests #421 and #422; closes #418 and #420).
