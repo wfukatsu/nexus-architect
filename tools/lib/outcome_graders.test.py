@@ -224,6 +224,36 @@ def main():
         du = m["duration"]
         check("duration: wall clock from first start to last end, phase time summed over stamped phases",
               du["wall_clock_s"] == 1500 and du["phase_time_s"] == 1500 and "report" not in du["per_phase_s"], du)
+        ts = m["time_split"]
+        check("time split: a ledger the recorder wrote no timing into is not measured, and says so",
+              ts["measured"] is False and "no timing" in ts["reason"], ts)
+        timed = os.path.join(root, "timed")
+        write(os.path.join(timed, "work", "token-usage.json"), json.dumps({
+            "totals": {"output_tokens": 900},
+            "timing_totals": {"model_s": 300.4, "tool_s": 100.2, "agent_wait_s": 50, "turns": 12,
+                              "tool_s_by_tool": {"Read": 0.2, "Bash:build": 100},
+                              "slow_calls": [{"tool": "Bash:build", "seconds": 130}]},
+            "phases": {"design-api+design-scalardb": {"usage": {"output_tokens": 800},
+                                                      "timing": {"model_s": 280, "tool_s": 100, "turns": 10}},
+                       "report": {"usage": {"output_tokens": 100}}},
+            "_transcripts": {"/x/a.jsonl": {"offset": 1},
+                             "/x/s/subagents/agent-1.jsonl": {"label": "design-api", "attributed_to":
+                                 "design-api+design-scalardb", "timing": {"model_s": 200, "tool_s": 90,
+                                                                           "turns": 7, "output_tokens": 600}}}}))
+        ts = G.time_split(timed)
+        check("time split: model, tool and waiting seconds, the model's share, turns and output tokens",
+              (ts["model_s"], ts["tool_s"], ts["agent_wait_s"], ts["turns"], ts["output_tokens"]) == (300, 100, 50, 12, 900)
+              and ts["model_share"] == 0.7499, ts)
+        check("time split: per phase for the phases that carry timing, tools by time spent, long calls listed",
+              ts["per_phase"] == {"design-api+design-scalardb": {"model_s": 280, "tool_s": 100, "turns": 10,
+                                                                "output_tokens": 800}}
+              and list(ts["tool_s_by_tool"]) == ["Bash:build", "Read"]
+              and ts["slow_calls"] == [{"tool": "Bash:build", "seconds": 130}], ts)
+        check("time split: each transcript that has timing is one row, naming the member of a parallel batch",
+              ts["per_transcript"] == [{"label": "design-api", "phase": "design-api+design-scalardb",
+                                        "model_s": 200, "tool_s": 90, "turns": 7, "output_tokens": 600}], ts)
+        check("time split: a threshold reads its fields like any other metric",
+              G.evaluate({"metrics": {"time_split": ts}}, {"time_split.tool_s": {"max": 60}})["verdict"] == "FAIL")
         he = m["human_effort"]
         check("human effort: questions, gates and revisions counted into review rounds",
               he["questions_asked"] == 2 and he["questions_answered"] == 1 and he["questions_deferred"] == 1
@@ -267,7 +297,7 @@ def main():
               and any("in must be a list" in p for p in problems) and any("no comparison" in p for p in problems), problems)
         text = G.render_text(card, result)
         check("the text scorecard names every metric and the verdict",
-              all(n in text for n in ("requirement_coverage", "human_effort", "thresholds: FAIL")), text)
+              all(n in text for n in ("requirement_coverage", "human_effort", "time_split", "thresholds: FAIL")), text)
 
         print("fingerprint and compare")
         fp = G.fingerprint(proj)
