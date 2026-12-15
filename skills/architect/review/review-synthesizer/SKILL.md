@@ -155,6 +155,14 @@ Headings: ELI5 (the plain-language section of `rules/reports/eli5-summary.md` at
 (each missing design with the command that writes it; omitted when there is none) -> P0 Blockers -> P1 Must Fix
 -> P2 Should Fix -> P3 Consider
 
+The file opens with YAML frontmatter (@rules/reports/output-conventions.md): `title`,
+`schema_version`, `phase`, `skill: review-synthesizer`, `generated_at`, `input_files`, and `verdict`. After writing
+it, check it and fix what is reported; the hooks do not see a file that a script wrote (#437):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-reports.py" <project_dir> reports/review/review-synthesis.md reports/review/review-synthesis.json
+```
+
 ## Step 5: Revision Propagation Check
 
 When a finding is resolved by revising a design document, the retracted claim tends to survive in

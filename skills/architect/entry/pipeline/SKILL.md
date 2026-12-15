@@ -179,6 +179,9 @@ Agent(
            a permission allow list can match it. A refused shell call means that command line
            was refused, not that the shell is unavailable: run the tool again on its own before
            reporting it as not run.
+           Before you reply, run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-reports.py" {project_dir}
+           <path> …` with the files you wrote under `reports/`, and fix what it reports: the
+           output hooks do not see a file that a shell command or a script wrote.
            Do not write this phase's entry in work/pipeline-progress.json — the orchestrator does.
            Reply with: the files you wrote, a two-line summary of what the phase concluded, and
            the `OQ-` IDs you recorded. If the phase could not complete, say so and why."
@@ -279,6 +282,12 @@ a non-zero exit is a declared output missing, and the phase is `failed` (#359). 
 only their existence: a declared output counts for this run only when its mtime (for a directory, its
 newest file) is at or after the phase's `started_at`. A sub-agent that returns without writing them is
 `failed`, not `completed` on files an earlier run left behind.
+
+When a phase returns — a parallel group, when all of it has — also run
+`python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-reports.py" <project_dir> since=<started_at>`, with the
+earliest `started_at` of the group: the hooks check only what Write and Edit wrote (#437). On a
+non-zero exit, have the phase that owns each file fix it, once, giving it the tool's output. A
+`SECURITY MASKING` error that remains makes the phase `failed`; any other goes to `warnings`.
 
 The cost of this is that no phase can ask the user anything, which is what an automated run means:
 the questions are in `work/context.md` § Open Questions as `unasked` when it ends, and
