@@ -1,7 +1,8 @@
 # Nexus Architect
 
-System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as four plugins with 140 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
+System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 141 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
+- **nexus** (1 skills) — The one entry point: `/nexus:start` asks what the work is for and how deep each area goes, shows the plan for approval, then runs the other four plugins' skills in order
 - **product** (29 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
 - **architect** (96 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
 - **scalardb** (11 skills) — ScalarDB application development toolkit
@@ -20,6 +21,7 @@ claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
 claude plugin install infra@nexus-architect --scope user
+claude plugin install nexus@nexus-architect --scope user
 ```
 
 After installation, commands are available as `/product:skill-name`, `/architect:skill-name`, `/scalardb:skill-name`, and `/infra:skill-name`. Install only the plugins you use: each one adds its skills to the session's listing.
@@ -31,6 +33,7 @@ claude plugin update product@nexus-architect
 claude plugin update architect@nexus-architect
 claude plugin update scalardb@nexus-architect
 claude plugin update infra@nexus-architect
+claude plugin update nexus@nexus-architect
 ```
 
 ### Manual Installation
@@ -47,6 +50,7 @@ claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
 claude plugin install infra@nexus-architect --scope user
+claude plugin install nexus@nexus-architect --scope user
 ```
 
 ### Verify Installation
@@ -54,6 +58,7 @@ claude plugin install infra@nexus-architect --scope user
 In a Claude Code session, type any command to confirm:
 
 ```bash
+/nexus:start
 /product:start
 /architect:start
 /scalardb:model
@@ -108,6 +113,7 @@ Open Codex at the repository root. `AGENTS.md` § Runtimes tells Codex how to tr
 Then invoke the same command text in chat:
 
 ```bash
+/nexus:start ./path/to/target
 /product:start
 /architect:start ./path/to/target
 /architect:pipeline ./path/to/target
@@ -177,16 +183,17 @@ Claude Code continues to use the plugin metadata and slash commands unchanged, a
 
 ## Commands
 
-**140 slash commands across four plugins.** The full catalogue — every command with its model, its
+**141 slash commands across five plugins.** The full catalogue — every command with its model, its
 prerequisites and its complete flag signature — lives in one place:
 
 > **[docs/skill-reference.md](docs/skill-reference.md)** · [日本語](docs/skill-reference_ja.md)
 
 It is the single source of truth; this table is the map of which group does what, and the counts
-partition all 140.
+partition all 141.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
+| **Workflow Entry** `/nexus:*` | `/nexus:start` | The one entry point: asks by selection what the work is for, how far it goes and which areas go deep, shows the plan for approval, then runs the entry points and skills below in the plan's order | 1 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions before deep design; hands off to `/architect:define-requirements` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |
@@ -274,6 +281,19 @@ Design new systems from requirements through ScalarDB architecture to deployment
 ```
 requirements -> domain modeling -> ScalarDB design -> infra -> deploy
 ```
+
+### One Entry Point
+
+`/nexus:start` begins any of the workflows above. It asks, by selection, what the work is for (a
+new system, an existing system to assess, improve or migrate, infrastructure), where it starts,
+how far it goes, and which areas to go deep on (domain model, data and transactions, UI and UX,
+security, infrastructure and operations, estimates, exhaustive review). It then shows the plan —
+the stages in order, every command and who starts it, the gates where a person decides, a
+reference-run cost where one exists — and runs nothing until you approve it. The plan is
+`work/workflow-plan.json`; typing `/nexus:start` again continues it. Steps whose skill runs only
+when typed are handed to you as commands. The profile and depth below are derived from your
+answers, so you do not choose them yourself. See the
+[Workflow Entry Guide](docs/workflow-entry.md).
 
 ### Profiles and Depth
 
@@ -675,6 +695,7 @@ work/             # Pipeline state and intermediate files
 | [Report Documentation Site](docs/docs-site.md) | Browsing a project's `reports/` as a local site |
 | [Database Migration](docs/database-migration.md) | Migration guide (Oracle/MySQL/PostgreSQL) |
 | [System Migration](docs/system-migration.md) | Evidence-driven migration of a legacy system to its replacement: the offline stage, waves, data, cutover, coexistence, replay, status and decommission |
+| [Workflow Entry](docs/workflow-entry.md) | `/nexus:start`: the three rounds of selection, how answers become stages, commands you type yourself, resuming and rescoping |
 | [Codex Usage](docs/codex-usage.md) | Using the same skills from Codex |
 | [Skill Authoring](docs/skill-authoring.md) | Writing and changing skills: frontmatter, size, hooks, where `model` takes effect — the measurements behind `AGENTS.md` |
 | [Pipeline Map](docs/pipeline-map.md) | What each command group does, phase order, the extension tier, the product → architect handoff and the infra boundary |
@@ -693,6 +714,7 @@ Japanese translations:
 [Report Documentation Site (日本語)](docs/docs-site_ja.md) |
 [Database Migration (日本語)](docs/database-migration_ja.md) |
 [System Migration (日本語)](docs/system-migration_ja.md) |
+[Workflow Entry (日本語)](docs/workflow-entry_ja.md) |
 [Codex Usage (日本語)](docs/codex-usage_ja.md) |
 [Changelog (日本語)](CHANGELOG_ja.md)
 

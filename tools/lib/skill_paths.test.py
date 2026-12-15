@@ -55,7 +55,7 @@ def scratch():
 def main():
     print("the repository's registry")
     reg = S.registry()
-    check("the four plugins are registered", set(reg) == set(S.PLUGINS), sorted(reg))
+    check("the five plugins are registered", set(reg) == set(S.PLUGINS), sorted(reg))
     missing = [(p, n) for p, skills in reg.items() for n, rel in skills.items()
                if not os.path.isfile(os.path.join(S.ROOT, rel, "SKILL.md"))]
     check("every registered directory holds a SKILL.md", not missing, missing)
@@ -83,7 +83,7 @@ def main():
                  or rel.split("/")[2] not in stages]
     check("an architect skill sits at skills/architect/<stage>/<name>/, in a known stage", not misplaced, misplaced)
     check("every stage folder holds a skill", {rel.split("/")[2] for rel in reg["architect"].values()} == stages)
-    for plugin in ("scalardb", "product", "infra"):
+    for plugin in ("scalardb", "product", "infra", "nexus"):
         misplaced = [rel for name, rel in reg[plugin].items() if rel != "skills/%s/%s" % (plugin, name)]
         check("a %s skill sits at skills/%s/<name>/" % (plugin, plugin), not misplaced, misplaced)
     with open(os.path.join(S.ROOT, "docs", "pipeline-map.md"), encoding="utf-8") as handle:
@@ -91,8 +91,8 @@ def main():
     check("docs/pipeline-map.md names every stage folder",
           all("`skills/architect/%s/`" % stage in page for stage in stages))
     top = sorted(os.listdir(os.path.join(S.ROOT, "skills")))
-    check("skills/ holds the four plugin folders, common/ and the review registry, nothing else",
-          [t for t in top if not t.startswith(".")] == ["architect", "common", "infra", "product",
+    check("skills/ holds the five plugin folders, common/ and the review registry, nothing else",
+          [t for t in top if not t.startswith(".")] == ["architect", "common", "infra", "nexus", "product",
                                                         "review-registry.json", "scalardb"], top)
 
     root = scratch()

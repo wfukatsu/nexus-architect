@@ -46,7 +46,7 @@ jobs:
       # ever be seen. The manifest pass does not read the skills, and the component pass reads one
       # level under a directory named `skills` and nothing deeper (measured on 2.1.346), so
       # tools/validate-skill-folders.sh copies each folder of registered skills to such a directory
-      # and validates it there: all four plugins, at any depth. The pass is narrow: it rejects a
+      # and validates it there: all five plugins, at any depth. The pass is narrow: it rejects a
       # SKILL.md with no frontmatter block but not an unknown key; frontmatter keys are
       # tools/docs_consistency.test.py's. Neither call needs a credential. The version is pinned so
       # that a release tightening a check fails the pull request that bumps it, not an unrelated one.

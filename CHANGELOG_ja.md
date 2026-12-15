@@ -5,7 +5,7 @@ Nexus Architect の主な変更点を記録します。
 書式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に基づき、
 バージョニングは [セマンティック バージョニング](https://semver.org/lang/ja/) に従います。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
-4 つのプラグイン（`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
+5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
 ## [0.93.0] - 2026-12-14
 

@@ -43,6 +43,10 @@ ORCHESTRATORS = {os.path.join("skills", "architect", "entry", "pipeline", "SKILL
                  os.path.join("skills", "product", "start", "SKILL.md")}
 # The two that also run phases inline. A tier of their own would be the tier of every inline phase.
 INTERACTIVE = ORCHESTRATORS - {os.path.join("skills", "architect", "entry", "pipeline", "SKILL.md")}
+# The entry point that runs the steps of a workflow plan. A step is another skill, so its call takes
+# the model the plan read from that skill's own frontmatter (tools/lib/workflow_plan.py): the
+# placeholder `{step_model}`, right there and wrong anywhere else.
+PLAN_RUNNERS = {os.path.join("skills", "nexus", "start", "SKILL.md")}
 
 skills = []
 for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
@@ -51,7 +55,7 @@ for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
 
 print("Sub-agent calls in skills")
 
-missing, wrong, calls, phase_calls = [], [], 0, {}
+missing, wrong, calls, phase_calls, step_calls = [], [], 0, {}, {}
 for path in sorted(skills):
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
@@ -67,6 +71,8 @@ for path in sorted(skills):
             missing.append("%s:%d" % (rel, line))
         elif found.group(1) == "{phase_model}" and rel in ORCHESTRATORS:
             phase_calls.setdefault(rel, []).append(line)
+        elif found.group(1) == "{step_model}" and rel in PLAN_RUNNERS:
+            step_calls.setdefault(rel, []).append(line)
         elif not tier or found.group(1) != tier.group(1):
             wrong.append("%s:%d names %s, the skill is %s" % (
                 rel, line, found.group(1), tier.group(1) if tier else "undeclared"))
@@ -135,6 +141,20 @@ for rel in sorted(ORCHESTRATORS):
         check("%s declares `model: inherit`, so inline phases run on the session's model" % rel,
               re.search(r"^model:\s*inherit\s*$", text.split("---", 2)[1], re.M))
 
+for rel in sorted(PLAN_RUNNERS):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        text = fh.read()
+    check("%s runs a plan's steps as sub-agents on the step's own model" % rel,
+          rel in step_calls and "is the step's `model` in the plan" in text)
+    check("%s passes run_in_background: false on the step call" % rel,
+          re.search(r"model: \"\{step_model\}\",\n\s*run_in_background: false,", text))
+    check("%s tells the step it cannot ask the user, and where an unasked question goes" % rel,
+          "You cannot ask the user" in text and "open-questions.md" in text and "`unasked`" in text)
+    check("%s declares `model: inherit`, so inline steps run on the session's model" % rel,
+          re.search(r"^model:\s*inherit\s*$", text.split("---", 2)[1], re.M))
+    check("%s hands over a step only the user can start, and does not act it out" % rel,
+          "do not read that skill's file and act it out" in text)
+
 # Which architect phases are dialogue-driven is read off their signatures, and the orchestrator
 # names them: a phase added with `--auto` and not listed would silently run where it cannot ask.
 with open(os.path.join(ROOT, "skills", "common", "skill-dependencies.yaml"), encoding="utf-8") as fh:
@@ -168,7 +188,7 @@ check("every pattern passes {phase_model} (found %d)" % len(starts), starts and 
 
 # A plugin agent type (`<plugin>:<agent>`) a skill spawns has to be one that plugin registers, or
 # the call fails at run time; and the reviewer agent exists to be unable to write, so its `tools`
-# stay read-only. The file sits outside a root `agents/` directory because the four plugins share
+# stay read-only. The file sits outside a root `agents/` directory because the five plugins share
 # one source root and each would scan the default directory (sub-agent-patterns.md § Read-only
 # reviewers).
 import json

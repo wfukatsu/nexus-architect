@@ -1,28 +1,29 @@
 # AGENTS.md
 
-The one entry document for every runtime that drives this repository: Claude Code (as four
+The one entry document for every runtime that drives this repository: Claude Code (as five
 plugins with slash commands), Codex (reading this file at the repository root) and Omnigent (a
 generic orchestrator, through `tools/omnigent/load-skill.sh`). All three run the same
 `skills/**/SKILL.md` files; only the translation in § Runtimes differs.
 
 ## What This Is
 
-A four-plugin system-architecture toolkit:
+A five-plugin system-architecture toolkit:
 
+- **nexus** — the one entry point: `/nexus:start` asks by selection what the work is for and how deep each area goes, has the plan approved, then runs the other plugins' skills in order
 - **product** — product direction: a validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect
 - **architect** — system architecture for legacy refactoring, greenfield design and consulting deliverables
 - **scalardb** — ScalarDB application development toolkit
 - **infra** — multi-cloud (AWS / Azure / GCP) × four-environment (local / test / staging / production) infrastructure: design, implementation and review of Terraform / Kubernetes / GitOps, grounded in the vendored OKF `okf-k8s-tf` bundle
 
-Commands are `/product:<name>`, `/architect:<name>`, `/scalardb:<name>`, `/infra:<name>`. Entry
-points: `/product:start` (product direction), `/architect:start` (interactive analysis/design),
+Commands are `/nexus:start`, `/product:<name>`, `/architect:<name>`, `/scalardb:<name>`,
+`/infra:<name>`. Entry points: `/nexus:start` (any goal, chosen by selection), `/product:start` (product direction), `/architect:start` (interactive analysis/design),
 `/architect:pipeline` (automated), `/infra:start` (infrastructure). Every command with its model,
 prerequisites and flags is `docs/skill-reference.md` (`_ja` for Japanese); what each group does and
 how the pipelines connect is `docs/pipeline-map.md`. Both are read on demand, never imported here.
 
 ## Runtimes
 
-**Claude Code** installs the four plugins from `.claude-plugin/marketplace.json`; a registered
+**Claude Code** installs the five plugins from `.claude-plugin/marketplace.json`; a registered
 skill is a slash command, `hooks/hooks.json` fires automatically, and a skill's `model` /
 `allowed-tools` apply as `docs/skill-authoring.md` measures. `CLAUDE.md` is a stub holding `@AGENTS.md`, so
 this file is read once on every version; edit this file, never the stub.
@@ -41,7 +42,7 @@ tools/omnigent/load-skill.sh architect:investigate`; `--list` enumerates; see
 `SKILL.md`: `python3 tools/lib/skill_paths.py resolve <plugin> <name>` prints it. `/architect:<name>`
 → `skills/architect/<stage>/<name>/`, `/scalardb:<name>` → `skills/scalardb/<name>/` (a bare `<name>`
 is one of these two), `/product:<name>` → `skills/product/<name>/`, `/infra:<name>` →
-`skills/infra/<name>/` (prefix required). The migration routers read nested sub-skills by path
+`skills/infra/<name>/`, `/nexus:<name>` → `skills/nexus/<name>/` (prefix required). The migration routers read nested sub-skills by path
 (`skills/architect/migration/migrate-oracle/migrate-oracle-to-scalardb/SKILL.md`); they are not commands. A skill
 that does not exist is reported as unavailable, with the closest documented fallback. Outputs
 go to `reports/`, `generated/` and `work/` of the project being worked on; `${CLAUDE_PLUGIN_ROOT}`
@@ -80,11 +81,11 @@ skill instruction files (each registered as a command, plus the ten nested migra
 There is no build step. The authoring rules, with the measurements behind them, are
 `docs/skill-authoring.md`. In brief:
 
-- **Packaging.** `.claude-plugin/marketplace.json` defines the four plugins, each with its version, and lists the skill directories it ships. Adding a skill is `skills/<plugin>/…/<name>/SKILL.md` (an architect skill inside its stage folder, `docs/pipeline-map.md` § Where a Skill Lives) **and** its path in the plugin's `skills` array, then the counts and lists that name it — the checklist is `.claude/skills/add-skill/SKILL.md` (`/add-skill` under Claude Code). Only the migration sub-skills stay unregistered, by design.
+- **Packaging.** `.claude-plugin/marketplace.json` defines the five plugins, each with its version, and lists the skill directories it ships. Adding a skill is `skills/<plugin>/…/<name>/SKILL.md` (an architect skill inside its stage folder, `docs/pipeline-map.md` § Where a Skill Lives) **and** its path in the plugin's `skills` array, then the counts and lists that name it — the checklist is `.claude/skills/add-skill/SKILL.md` (`/add-skill` under Claude Code). Only the migration sub-skills stay unregistered, by design.
 - **Anatomy.** One self-contained `SKILL.md` per skill, under 500 lines (a step's template or long example goes in `reference/` beside it), with frontmatter `description` (≤ 300 characters, no flags), `argument-hint` when it takes arguments (restated in the body), `model`, and where needed `disable-model-invocation` / `allowed-tools`. No `name` key, no key Claude Code does not document. Body: Desired Outcome → Decision Criteria → Prerequisites → steps, opening with the `Shared files:` line when it cites `@rules/…`-style paths. English only; `output_language` governs generated reports, never the skills.
 - **Hooks** (`hooks/hooks.json`; fire automatically under Claude Code, never bypass). `block-on-gate-fail.sh` before a Bash `git push`, PR/MR create or merge, refusing it while the pipeline project's `quality-gate.json` says FAIL; `validate-mermaid.sh` on every Write/Edit of Markdown; `validate-frontmatter.sh` (frontmatter/ELI5) and `validate-security-masking.sh` (secrets) on `reports/**` inside a pipeline project (one with `work/pipeline-progress.json` above the file); `record_token_usage.py` after Write/Edit/Agent and at Stop/SubagentStop, appending to `work/token-usage.json` (`rules/delivery/token-pricing.md`) and the `PHASE_*` events of `work/audit/events.jsonl` (`skills/common/progress-registry.md` § Audit Log; skills append the gate, question, decision and PR events through `tools/lib/audit_log.py`). Every enabled plugin loads its own copy, so `hooks/claim.sh` lets one copy per `tool_use_id` act — keep that guard in any hook you add. Hook mode exits 2 (fed back for self-correction); CLI mode with file arguments exits 1.
 - **Tests.** No unit-test framework; each suite is an executable contract that exits 1 on failure. `bash tools/run-tests.sh` runs them all (`-v` streams, a substring selects); it discovers any `*.test.py` / `*.test.sh`. Run it before calling a change done and show its summary line — a commit or pull request says how it was verified, or that it was not; under Claude Code a Stop hook (`.claude/hooks/contracts-on-stop.sh`) runs it when sources changed. The SQL migration suites print SKIP without `sqlglot` — put a venv with `requirements.txt` on `PATH`, since CI fails where a local run skips. `.github/workflows/contracts.yml` runs the same on every push and pull request, then `claude plugin validate . --strict` and `tools/validate-skill-folders.sh` (the same check over every folder of skills) on a pinned version (which do not catch unknown frontmatter keys — the suites own those). What each suite guards is `docs/test-suites.md`; a new suite gets its row in the same commit, or `tools/docs_consistency.test.py` fails. Behavioural evals (`evals/`, `tools/eval-plugin.sh <plugin>`) cost money and run on demand when a `description` changes; outcome evals (`tools/eval-outcomes.sh run|grade`) score what a run produced. Not in the runner: `samples/scalardb-transaction-tests/` (`./gradlew integrationTest`, after a ScalarDB bump). The weekly `refresh-okf-k8s-tf.yml` workflow is not a gate: it collects the k8s-tf bundle's public upstream and opens a pull request; revising the documents is `/architect:revise-knowledge`.
-- **Release.** Git-flow by hand, all four plugins on one version number. The steps are `.claude/skills/release/SKILL.md` (`/release` under Claude Code; other runtimes open the file and follow it).
+- **Release.** Git-flow by hand, all five plugins on one version number. The steps are `.claude/skills/release/SKILL.md` (`/release` under Claude Code; other runtimes open the file and follow it).
 
 ## Pipelines
 
@@ -112,6 +113,10 @@ regrouping a skill. What holds everywhere:
   `generated/`, and stops at every human gate. `/infra:implement` does the same for the real
   infrastructure repository.
 - **The infra plugin is outside both pipelines** — no manifest, not a phase, not on the dashboard.
+- **`/nexus:start` is above the pipelines, not a third one.** It writes `work/workflow-plan.json`
+  (`tools/lib/workflow_plan.py` over `skills/common/workflow-goals.json`) and starts each stage's own
+  skill; the two `start` skills read an approved plan in place of their scoping questions. A skill
+  that runs only when typed is handed to the user as a command.
 
 ## Model Assignment
 

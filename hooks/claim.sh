@@ -2,9 +2,9 @@
 # Sourced by the hook scripts. claim_once <script> <tool_use_id> succeeds for exactly one caller
 # per tool call.
 #
-# The four plugins share one source root, so each enabled plugin loads its own copy of
-# hooks/hooks.json and Claude Code keeps a plugin's copy of a handler separate: with all four
-# enabled, one Write runs every hook four times and the model reads the same error four times.
+# The five plugins share one source root, so each enabled plugin loads its own copy of
+# hooks/hooks.json and Claude Code keeps a plugin's copy of a handler separate: with all five
+# enabled, one Write runs every hook five times and the model reads the same error five times.
 # The copies run in parallel; mkdir is atomic, so the first to create the marker does the work
 # and the rest stand down. Anything that prevents claiming (no id, no writable temp directory)
 # means "run" — a duplicate report is better than a skipped validation.

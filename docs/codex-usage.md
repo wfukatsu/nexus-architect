@@ -28,10 +28,11 @@ npm install -g @mermaid-js/mermaid-cli
 
 ## How To Invoke Skills
 
-Claude Code exposes slash commands such as `/product:start`, `/architect:start`, and `/scalardb:model`.
+Claude Code exposes slash commands such as `/nexus:start`, `/product:start`, `/architect:start`, and `/scalardb:model`.
 
 In Codex, use the same command text in chat. Codex maps it through `AGENTS.md` § Runtimes:
 
+- `/nexus:start ./path/to/project` reads `skills/nexus/start/SKILL.md` — the one entry point; its selections become numbered lists ([Workflow Entry Guide](workflow-entry.md))
 - `/product:start` reads `skills/product/start/SKILL.md` (product skills are nested under `skills/product/`)
 - `/architect:start ./path/to/project` reads `skills/architect/entry/start/SKILL.md`
 - `/architect:pipeline ./path/to/project` reads `skills/architect/entry/pipeline/SKILL.md`
@@ -117,6 +118,7 @@ claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
 claude plugin install infra@nexus-architect --scope user
+claude plugin install nexus@nexus-architect --scope user
 ```
 
 After installation, use `/product:*`, `/architect:*`, `/scalardb:*` and `/infra:*` commands as documented in `README.md`.

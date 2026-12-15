@@ -57,7 +57,7 @@ for case in cases:
     check(not re.search(r"^plugins:", head or "", re.M), f"{rel}/prompt.md sets `plugins`")
 
     # The prompt is a user's request: it must not name the command it is meant to reach.
-    check(not re.search(r"/(architect|scalardb|product|infra):", body),
+    check(not re.search(r"/(architect|scalardb|product|infra|nexus):", body),
           f"{rel}/prompt.md names a slash command")
 
     graders = sorted((case / "graders").glob("*.md"))
@@ -78,7 +78,16 @@ for case in cases:
                 check(skill in registered,
                       f"{grader.relative_to(ROOT)}: {plugin} registers no skill named {skill}")
 
-check(covered == set(OWNED), f"no case for: {sorted(set(OWNED) - covered)}")
+# A trigger case asks whether the model reaches a skill from a request. A plugin whose every skill
+# carries `disable-model-invocation: true` (nexus: its one entry point is typed) has nothing a
+# request can reach, so it needs no case — and gets one the day a skill of it becomes invocable.
+def model_invocable(skill):
+    head, _ = frontmatter(ROOT / skill / "SKILL.md")
+    return not re.search(r"^disable-model-invocation:\s*true\s*$", head or "", re.M)
+
+
+REACHABLE = {plugin for plugin, skills in OWNED.items() if any(model_invocable(s) for s in skills)}
+check(REACHABLE <= covered, f"no case for: {sorted(REACHABLE - covered)}")
 
 # The outcome tasks (evals/README.md § Outcome evals): each names an input that exists, at least one
 # command that is a slash command of a registered plugin, and thresholds over metrics the graders
@@ -102,7 +111,7 @@ for task in tasks:
               f"{rel}/task.json input_sha256 is not the input's fingerprint ({actual[:12]}): run "
               f"`python3 tools/lib/outcome_graders.py fingerprint {spec['input']}` and update it")
     commands = spec.get("commands") or []
-    check(commands and all(re.match(r"^/(architect|product|scalardb|infra):[a-z0-9-]+", c) for c in commands),
+    check(commands and all(re.match(r"^/(architect|product|scalardb|infra|nexus):[a-z0-9-]+", c) for c in commands),
           f"{rel}/task.json commands must be slash commands of a plugin: {commands}")
     for c in commands:
         plugin, skill = re.match(r"^/([a-z]+):([a-z0-9-]+)", c).groups()

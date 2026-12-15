@@ -1,14 +1,25 @@
 # Nexus Architect Skill Reference
 
-Skills are invoked by plugin namespace: `/product:skill-name` (product direction),
-`/architect:skill-name` (system architecture), `/scalardb:skill-name` (ScalarDB development), and
-`/infra:skill-name` (multi-cloud infrastructure). The architect skills are catalogued first,
-followed by ScalarDB Development, Database Migration, Multi-Cloud Infrastructure, and Product
-Direction.
+Skills are invoked by plugin namespace: `/nexus:start` (the one entry point),
+`/product:skill-name` (product direction), `/architect:skill-name` (system architecture),
+`/scalardb:skill-name` (ScalarDB development), and `/infra:skill-name` (multi-cloud
+infrastructure). The entry point comes first, then the architect skills, followed by ScalarDB
+Development, Database Migration, Multi-Cloud Infrastructure, and Product Direction.
 
 For the inputs you should prepare before running each pipeline, see the
 [product Input Requirements](product-input-requirements.md) and
 [architect Input Requirements](architect-input-requirements.md) guides.
+
+## Workflow Entry
+
+One command for every kind of work. It asks by selection what the work is for, how far it goes
+and which areas go deep, shows the plan (`work/workflow-plan.json`) for approval, and then runs
+the skills below in the plan's order. The goals, end points and focus areas are data:
+`skills/common/workflow-goals.json`. See the [Workflow Entry Guide](workflow-entry.md).
+
+| Command | Model | Description |
+|---------|-------|-------------|
+| `/nexus:start` | inherit | Entry point for the whole toolkit: three rounds of selection (goal; where it starts, how far it goes, focus areas; plan approval), then the product, architect, infra and scalardb skills the plan names, in order. Resumes an approved plan without asking again (--goal, --until, --focus, --replan). Typed by the user; a step whose skill is user-typed is handed over as a command |
 
 ## Orchestration
 
@@ -277,6 +288,9 @@ are defined. And skills nested under a migration router (`skills/architect/migra
 path by their router, so they are not slash commands and have no signature here.
 
 ```text
+# Workflow entry
+/nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
+
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
 /architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--revise[=<rounds>]] [--delegate=<name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]

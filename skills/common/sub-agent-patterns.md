@@ -73,7 +73,7 @@ the agent spawned from inside a `general-purpose` sub-agent listed Read, Grep an
 tools and could not create a file.
 
 The `model` on the call still decides the tier; the agent file names none. The file lives outside
-a root `agents/` directory on purpose: the four plugins share one source root, and a default
+a root `agents/` directory on purpose: the five plugins share one source root, and a default
 `agents/` directory would be scanned by every plugin that does not list its own. Where the type is
 not registered — a runtime without plugin agents, or the plugin enabled under another name — the
 call fails naming the type, and the skill repeats it with `general-purpose` and the same prompt,

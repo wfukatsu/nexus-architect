@@ -100,6 +100,10 @@ ROWS
   section infra
 
   echo
+  echo "## nexus namespace — invoke as nexus:<name>"
+  section nexus
+
+  echo
   echo "## Nested sub-skills — read by PATH, not as a slash command"
   echo "## (migration routers delegate to these; load via architect:<parent>/<child>)"
   section nested
@@ -222,9 +226,9 @@ for _part in "${_name_parts[@]}"; do
 done
 
 case "$plugin" in
-  architect|scalardb|product|infra) ;;
+  architect|scalardb|product|infra|nexus) ;;
   *)
-    err "unknown plugin '$plugin' (expected: architect, scalardb, product, or infra)"
+    err "unknown plugin '$plugin' (expected: architect, scalardb, product, infra, or nexus)"
     exit 2
     ;;
 esac

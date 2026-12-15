@@ -55,6 +55,14 @@
 | `claude_ship` | `true` \| `false` | Whether the delivery skills use Claude Ship on the project's GitHub pull requests — the `/steward` hand-off after `review-issue` opens one, the Code Review / Approvals / PR Steward state at the approval gate and in the merge preflight (@rules/delivery/claude-ship.md). Absent → `true`. Written only by `/architect:setup-ship --off` / `--on` or by hand; `--no-ship` turns it off for one run. It changes no gate, and has no effect on GitLab projects |
 | `quality_gate` | object, optional | Project overrides for the stage-2 test-quality thresholds of @rules/delivery/ai-code-quality-gate.md §Test quality — e.g. `{ "coverage": { "domain": { "line": 90, "branch": 80 }, "other": { "line": 70 } }, "mutation": { "threshold": 80 } }`. Absent → the rule's defaults; a build-file rule wins over both |
 
+## Workflow Plan
+
+`work/workflow-plan.json` is not part of this registry. `/nexus:start` writes it through
+`tools/lib/workflow_plan.py` — the goal, the end point, the focus areas and the ordered stages, with
+the status of each step — and `/architect:start` and `/product:start` read an approved one for
+the profile, depth, language and optional-phase decisions they then record under `options` here.
+The plan says which skills run and in what order; this registry still says where each phase is.
+
 ## Gates
 
 `gates` is a top-level map owned by the pipeline whose gate it is. Today it has one entry,

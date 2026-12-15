@@ -1,5 +1,5 @@
 ---
-description: Cut a release of the four plugins — release branch, version bump, both changelogs, merge, tag, GitHub release. Run only when the user asks for a release.
+description: Cut a release of the five plugins — release branch, version bump, both changelogs, merge, tag, GitHub release. Run only when the user asks for a release.
 argument-hint: '[x.y.z]'
 disable-model-invocation: true
 ---
@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 **Usage:** `/release [x.y.z]`
 
-All four plugins ship under one version number. A release is its own pull request, opened after
+All five plugins ship under one version number. A release is its own pull request, opened after
 the pull requests it releases are merged: the release commit touches three files and nothing else.
 
 ## Before starting
@@ -21,7 +21,7 @@ the pull requests it releases are merged: the release commit touches three files
 ## Steps
 
 1. `git switch -c release/x.y.z` from an up-to-date `main`.
-2. Set `version` on all four plugins in `.claude-plugin/marketplace.json`, and `metadata.version`
+2. Set `version` on all five plugins in `.claude-plugin/marketplace.json`, and `metadata.version`
    to the same number — five values, kept equal by `tools/docs_consistency.test.py`.
 3. Add the `## [x.y.z] - YYYY-MM-DD` section at the top of `CHANGELOG.md` and of `CHANGELOG_ja.md`:
    one opening sentence naming the pull requests, then Keep a Changelog headings. The two files
@@ -39,5 +39,5 @@ the pull requests it releases are merged: the release commit touches three files
    as the notes.
 9. Report the release URL. The plugins installed on this machine still run the previous version;
    updating them is `claude plugin marketplace update nexus-architect` followed by
-   `claude plugin update <name>@nexus-architect` for each of the four — `/reload-plugins` alone
+   `claude plugin update <name>@nexus-architect` for each of the five — `/reload-plugins` alone
    re-reads the cache and fetches nothing.

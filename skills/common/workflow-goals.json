@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "_comment": [
+    "What /nexus:start can be asked for, as data. A goal is a purpose the user picks; `starts`,",
+    "`targets` and `untils` are the choices that scope it; `stages` is the ordered work it becomes.",
+    "A stage is in the plan when every key of its `when` matches the answers (a list is any-of;",
+    "`until_at_least` compares positions in the goal's `untils`; `focus` names a selected focus",
+    "area; `scalardb` is the project's ScalarDB decision). A step with a `when` is filtered the same",
+    "way. Whether a step is invoked by the orchestrator or typed by the user is not written here:",
+    "tools/lib/workflow_plan.py reads `disable-model-invocation` from the skill itself.",
+    "tools/lib/workflow_plan.test.py holds this file to the registry and to the architect manifest."
+  ],
+  "goals": {
+    "new-system": {
+      "label": "Build a new system",
+      "description": "Design a system that does not exist yet, from a product idea or from requirements, as far as the design, the implementation specs or generated code.",
+      "starts": {
+        "requirements": {
+          "label": "From requirements",
+          "description": "Requirements or documents exist; fix the baseline and design from it."
+        },
+        "product-idea": {
+          "label": "From a product idea",
+          "description": "Start with product direction — vision, scope, validation, UI mocks, features — then hand over to architecture.",
+          "requires_plugin": "product"
+        },
+        "poc": {
+          "label": "Proof of concept",
+          "description": "The shortest path to a target architecture and an API contract, with two review perspectives and no optional phase."
+        }
+      },
+      "untils": {
+        "design": {
+          "label": "Design",
+          "description": "Architecture, data layer and API contract, reviewed, with the consolidated report."
+        },
+        "implementation-spec": {
+          "label": "Implementation specs",
+          "description": "The design, then coding-ready specs and the test specifications."
+        },
+        "code": {
+          "label": "Generated code",
+          "description": "The specs, then generated services, tests and documentation under generated/."
+        }
+      },
+      "stages": [
+        {"stage": "product-direction", "when": {"start": ["product-idea"]}},
+        {"stage": "architecture"},
+        {"stage": "focus-design", "when": {"focus": ["security", "operations"]}},
+        {"stage": "implementation-spec", "when": {"until_at_least": "implementation-spec"}},
+        {"stage": "code-generation", "when": {"until_at_least": "code"}},
+        {"stage": "estimation", "when": {"focus": ["estimation"]}}
+      ]
+    },
+    "improve-system": {
+      "label": "Assess or improve an existing system",
+      "description": "Investigate an existing codebase, score it, and — when asked — redesign it into services.",
+      "requires": "codebase",
+      "untils": {
+        "assessment": {
+          "label": "Assessment only",
+          "description": "The current state, its modularity and DDD scores and the improvement plan; no redesign."
+        },
+        "design": {
+          "label": "Redesign",
+          "description": "The assessment, then the target architecture, data layer and API contract, reviewed."
+        },
+        "implementation-spec": {
+          "label": "Implementation specs",
+          "description": "The redesign, then coding-ready specs and the test specifications."
+        }
+      },
+      "stages": [
+        {"stage": "architecture"},
+        {"stage": "security-assessment", "when": {"focus": ["security"]}},
+        {"stage": "focus-design", "when": {"focus": ["security", "operations"], "until_at_least": "design"}},
+        {"stage": "implementation-spec", "when": {"until_at_least": "implementation-spec"}},
+        {"stage": "estimation", "when": {"focus": ["estimation"]}}
+      ]
+    },
+    "migrate-system": {
+      "label": "Migrate an existing system",
+      "description": "Move an existing system, its database or its SQL to a new architecture or to ScalarDB, with evidence that the target behaves as the legacy system did.",
+      "requires": "codebase",
+      "targets": {
+        "system": {
+          "label": "The whole system",
+          "description": "Rearchitect the application and prove behavioral equivalence between legacy and target."
+        },
+        "database": {
+          "label": "Database to ScalarDB",
+          "description": "Schema, stored procedures and triggers of an Oracle, MySQL or PostgreSQL database."
+        },
+        "application-sql": {
+          "label": "Application SQL",
+          "description": "The statements the application runs — mappers, JDBC, native queries — one route per statement."
+        }
+      },
+      "untils": {
+        "design": {
+          "label": "Migration design",
+          "description": "The target design and the migration documents; nothing is executed against either system."
+        },
+        "verification": {
+          "label": "Equivalence verification",
+          "description": "The design, then baseline capture, contracts and differential verification up to the readiness gate."
+        },
+        "cutover-plan": {
+          "label": "Cutover plan",
+          "description": "Verification, then the coexistence bridge, data movement and each wave's cutover runbook."
+        }
+      },
+      "stages": [
+        {"stage": "database-investigation", "when": {"target": ["database", "application-sql"]}},
+        {"stage": "architecture", "when": {"target": ["system"]}},
+        {"stage": "database-migration", "when": {"target": ["database"]}},
+        {"stage": "sql-migration", "when": {"target": ["application-sql"]}},
+        {"stage": "security-assessment", "when": {"focus": ["security"]}},
+        {"stage": "focus-design", "when": {"focus": ["security", "operations"], "target": ["system"]}},
+        {"stage": "behavioral-verification", "when": {"target": ["system"], "until_at_least": "verification"}},
+        {"stage": "cutover", "when": {"target": ["system"], "until_at_least": "cutover-plan"}},
+        {"stage": "estimation", "when": {"focus": ["estimation"]}}
+      ]
+    },
+    "infrastructure": {
+      "label": "Set up infrastructure",
+      "description": "Design, implement or review Terraform, Kubernetes and GitOps across clouds and environments.",
+      "requires_plugin": "infra",
+      "stages": [
+        {"stage": "infrastructure"}
+      ]
+    },
+    "scalardb-app": {
+      "label": "Build a ScalarDB application",
+      "description": "Go from a domain description to a running ScalarDB application: schema, configuration, code.",
+      "requires_plugin": "scalardb",
+      "offered": "other",
+      "stages": [
+        {"stage": "scalardb-application"}
+      ]
+    }
+  },
+  "stages": {
+    "product-direction": {
+      "label": "Product direction",
+      "description": "Vision, scope and the validation gate, then personas, UI mocks, features, domains, SLA and NFR.",
+      "steps": [{"skill": "product:start", "takes_plan": true}],
+      "gates": ["validate-assumptions (go / no-go, the business sponsor's)"]
+    },
+    "architecture": {
+      "label": "Architecture core pipeline",
+      "description": "Requirements or investigation, evaluation, redesign, data layer and API design, the design review and the consolidated report — narrowed to the plan's profile and depth.",
+      "steps": [{"skill": "architect:start", "takes_plan": true}],
+      "gates": ["open questions of each phase", "review-synthesizer verdict (a FAIL is put to the user before the report)"],
+      "reference_run": {"greenfield": "greenfield-brief", "legacy": "ec-monolith-legacy"}
+    },
+    "security-assessment": {
+      "label": "Security assessment of the existing system",
+      "description": "OWASP Top 10, access control and zero-trust readiness of the code as it is.",
+      "steps": [{"skill": "architect:investigate-security"}]
+    },
+    "focus-design": {
+      "label": "Non-functional design",
+      "description": "The design documents of the focus areas the core pipeline does not write.",
+      "steps": [
+        {"skill": "architect:design-security", "when": {"focus": ["security"]}},
+        {"skill": "architect:design-scalardb-access-control", "when": {"focus": ["security"], "scalardb": [true]}},
+        {"skill": "architect:design-infrastructure", "when": {"focus": ["operations"]}},
+        {"skill": "architect:design-observability", "when": {"focus": ["operations"]}},
+        {"skill": "architect:design-disaster-recovery", "when": {"focus": ["operations"]}}
+      ]
+    },
+    "implementation-spec": {
+      "label": "Implementation and test specifications",
+      "description": "Coding-ready specs per service, then the Gherkin scenarios and the test specifications derived from the example maps.",
+      "steps": [
+        {"skill": "architect:design-implementation"},
+        {"skill": "architect:generate-test-specs"}
+      ]
+    },
+    "code-generation": {
+      "label": "Code generation",
+      "description": "Services, contract and acceptance tests, infrastructure scaffolding and documentation under generated/, then verification against the design.",
+      "steps": [
+        {"skill": "architect:generate-scalardb-code", "when": {"scalardb": [true]}},
+        {"skill": "architect:generate-api-code"},
+        {"skill": "architect:generate-contract-tests"},
+        {"skill": "architect:generate-acceptance-tests"},
+        {"skill": "architect:generate-infra-code", "when": {"focus": ["operations"]}},
+        {"skill": "architect:generate-docs"},
+        {"skill": "architect:verify-implementation"}
+      ],
+      "gates": ["dependency version table, when options.confirm_versions is true"],
+      "reference_run": {"greenfield": "ec-monolith-implementation", "legacy": "ec-monolith-implementation"}
+    },
+    "database-investigation": {
+      "label": "Database design investigation",
+      "description": "The existing database's design from its DDL and design documents, as evidence for the migration.",
+      "steps": [{"skill": "architect:investigate-db-design"}]
+    },
+    "database-migration": {
+      "label": "Database migration to ScalarDB",
+      "description": "Schema analysis, migration documents, stored procedures and triggers converted to Java.",
+      "steps": [{"skill": "architect:migrate-database"}],
+      "gates": ["database connection details, asked by the migration skill"]
+    },
+    "sql-migration": {
+      "label": "Application SQL migration",
+      "description": "One route per inventoried statement, then — from verification on — the migration module and its proof on data.",
+      "steps": [
+        {"skill": "architect:design-sql-migration"},
+        {"skill": "architect:implement-sql-migration", "when": {"until_at_least": "verification"}},
+        {"skill": "architect:verify-sql-migration", "when": {"until_at_least": "verification"}}
+      ]
+    },
+    "behavioral-verification": {
+      "label": "Behavioral equivalence verification",
+      "description": "Behavior discovery, baseline capture, contracts, adapters, differential verification and the readiness gate.",
+      "steps": [{"skill": "architect:migrate-system"}],
+      "gates": ["catalog_review", "contract_approval", "adapter_review", "readiness_decision"]
+    },
+    "cutover": {
+      "label": "Coexistence and cutover planning",
+      "description": "The coexistence bridge and migration waves, the movement of data and its reconciliation, and each wave's cutover runbook.",
+      "steps": [
+        {"skill": "architect:design-migration-bridge"},
+        {"skill": "architect:design-data-migration"},
+        {"skill": "architect:design-cutover"}
+      ]
+    },
+    "estimation": {
+      "label": "Effort and cost estimates",
+      "description": "Delivery effort from whatever the project has reached, and cloud, licensing and operating cost.",
+      "steps": [
+        {"skill": "architect:estimate-effort"},
+        {"skill": "architect:estimate-cost", "when": {"until_at_least": "design"}}
+      ]
+    },
+    "infrastructure": {
+      "label": "Multi-cloud infrastructure",
+      "description": "Triage of bundle, environment and cloud, then design, implementation or review.",
+      "steps": [{"skill": "infra:start"}],
+      "gates": ["agreement on the design before any implementation"]
+    },
+    "scalardb-application": {
+      "label": "ScalarDB application",
+      "description": "Schema, configuration and application code from a domain description.",
+      "steps": [{"skill": "scalardb:build-app"}]
+    }
+  },
+  "focus_areas": {
+    "domain-model": {
+      "group": "design",
+      "label": "Domain model",
+      "description": "Domain stories, aggregates with their invariants, and state transition models for every candidate.",
+      "optional_phases": ["create-domain-story", "design-aggregate", "design-state-machine"]
+    },
+    "data-transactions": {
+      "group": "design",
+      "label": "Data and transactions",
+      "description": "The existing data model analyzed in full, feeding the schema and transaction boundaries.",
+      "optional_phases": ["analyze-data-model"]
+    },
+    "ui-ux": {
+      "group": "design",
+      "label": "UI and UX",
+      "description": "Every screen inventoried and the UX evaluated; applies where the system has a presentation layer.",
+      "optional_phases": ["analyze-ui", "evaluate-ux"]
+    },
+    "security": {
+      "group": "non-functional",
+      "label": "Security",
+      "description": "The existing system's security posture, then authentication, authorization, secrets and tenant isolation designed."
+    },
+    "operations": {
+      "group": "non-functional",
+      "label": "Infrastructure and operations",
+      "description": "Logical infrastructure, SLIs and SLOs with monitoring, and disaster recovery designed."
+    },
+    "estimation": {
+      "group": "non-functional",
+      "label": "Estimates",
+      "description": "Delivery effort in hours and person-days, and cloud, licensing and operating cost."
+    },
+    "review-coverage": {
+      "group": "non-functional",
+      "label": "Exhaustive review",
+      "description": "Comprehensive depth: every optional phase over every candidate and every review perspective with independent reviewers, for regulated or high-assurance work.",
+      "depth": "comprehensive"
+    }
+  }
+}

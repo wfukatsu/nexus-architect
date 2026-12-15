@@ -21,7 +21,7 @@ repository root.
 bash tools/omnigent/load-skill.sh <plugin>:<name>   # architect:investigate, scalardb:model, product:define-vision
 bash tools/omnigent/load-skill.sh /<plugin>:<name>  # the slash-command form; one leading `/` is dropped
 bash tools/omnigent/load-skill.sh <name>            # bare name → the architect and scalardb namespace
-bash tools/omnigent/load-skill.sh --list            # enumerate every skill across all four plugins
+bash tools/omnigent/load-skill.sh --list            # enumerate every skill across all five plugins
 bash tools/omnigent/load-skill.sh --help            # usage
 ```
 
