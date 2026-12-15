@@ -496,6 +496,85 @@ with tempfile.TemporaryDirectory() as tmp:
         ledger = json.load(fh)
     check("... and counts what comes after", ledger["totals"]["output_tokens"] == 3, ledger["totals"])
 
+    # Where the time went, from the timestamps on the same lines: a gap that ends at an
+    # assistant line is the model, one that ends at a tool result is that tool, one that ends at
+    # the result of an Agent call is waiting on a sub-agent, and one that ends at a prompt is
+    # nobody working.
+    def stamped(kind, second, blocks, mid=None, out=0):
+        message = {"content": blocks}
+        if kind == "assistant":
+            message.update({"id": mid, "model": "claude-opus-5-5", "usage": {"output_tokens": out}})
+        return json.dumps({"type": kind, "timestamp": "2026-01-01T00:%02d:%02dZ" % divmod(second, 60),
+                           "message": message}) + "\n"
+
+    def use(tool_id, name, command=None):
+        return {"type": "tool_use", "id": tool_id, "name": name,
+                "input": {"command": command} if command else {}}
+
+    def result(tool_id):
+        return {"type": "tool_result", "tool_use_id": tool_id}
+
+    lines = [
+        stamped("user", 0, "run it"),
+        stamped("assistant", 10, [{"type": "text", "text": "x"}], "t1", 5),
+        stamped("assistant", 30, [use("b1", "Bash", "./gradlew test")], "t1", 5),  # same response: still the model
+        stamped("user", 180, [result("b1")]),                                      # 150 s of build
+        stamped("assistant", 185, [use("a1", "Agent"), use("r1", "Read")], "t2", 5),
+        stamped("user", 186, [result("r1")]),                                      # 1 s of Read
+        stamped("user", 486, [result("a1")]),                                      # 300 s waiting
+        stamped("assistant", 490, [{"type": "text", "text": "done"}], "t3", 5),
+        stamped("user", 3000, "next"),                                             # idle: counted nowhere
+        stamped("assistant", 3002, [use("p1", "Bash", "python3 tools/x.py")], "t4", 5),
+    ]
+    state = {}
+    whole = recorder.parse_new_timing("".join(lines), dict(state))
+    check("model, tool and waiting time are told apart, and an idle gap is counted nowhere",
+          (whole["model_s"], whole["tool_s"], whole["agent_wait_s"]) == (41.0, 151.0, 300.0), whole)
+    check("tool time is kept by tool, a shell call by what it ran",
+          whole["tool_s_by_tool"] == {"Bash:build": 150.0, "Read": 1.0}, whole["tool_s_by_tool"])
+    check("a call of two minutes or more is listed without its command, a sub-agent wait is not",
+          whole["slow_calls"] == [{"tool": "Bash:build", "seconds": 150}], whole["slow_calls"])
+    halves = recorder.zero_timing()
+    for part in ("".join(lines[:3]), "".join(lines[3:6]), "".join(lines[6:])):
+        recorder.add_timing(halves, recorder.parse_new_timing(part, state))
+    check("a gap and a call that span two firings are measured once",
+          all(halves[k] == whole[k] for k in ("model_s", "tool_s", "agent_wait_s", "slow_calls")), halves)
+    check("a call still waiting for its result is remembered for the next firing",
+          list(state["open_tools"]) == ["p1"] and state["open_tools"]["p1"][0] == "Bash:script", state)
+
+    timed = os.path.join(tmp, "timed")
+    os.makedirs(os.path.join(timed, "work"))
+    with open(os.path.join(timed, "work", "pipeline-progress.json"), "w") as fh:
+        json.dump({"phases": {"investigate": {"status": "in_progress", "plugin": "architect"}}}, fh)
+    timed_transcript = os.path.join(tmp, "timed.jsonl")
+    with open(timed_transcript, "w") as fh:
+        fh.write("".join(lines[:4]))
+    os.makedirs(os.path.join(tmp, "timed-session", "subagents"))
+    timed_agent = os.path.join(tmp, "timed-session", "subagents", "agent-b1.jsonl")
+    with open(timed_agent, "w") as fh:
+        fh.write(stamped("user", 0, "go") + stamped("assistant", 7, [{"type": "text", "text": "x"}], "s1", 9))
+    with open(os.path.join(tmp, "timed-session", "subagents", "agent-b1.meta.json"), "w") as fh:
+        json.dump({"description": "review-risk phase"}, fh)
+    timed_ctx = {"cwd": timed, "transcript_path": timed_transcript, "session_id": "tm",
+                 "agent_transcript_path": timed_agent}
+    fire("record_token_usage.py", "toolu_TM1", ("python3",), timed_ctx)
+    with open(timed_transcript, "a") as fh:
+        fh.write("".join(lines[4:]))
+    fire("record_token_usage.py", "toolu_TM2", ("python3",), timed_ctx)
+    with open(os.path.join(timed, "work", "token-usage.json"), encoding="utf-8") as fh:
+        ledger = json.load(fh)
+    spent = ledger["phases"]["investigate"]["timing"]
+    check("the ledger carries the split on the phase that was running, and in its totals",
+          (spent["model_s"], spent["tool_s"], spent["agent_wait_s"], spent["turns"]) == (48.0, 151.0, 300.0, 5)
+          and ledger["timing_totals"]["model_s"] == 48.0, spent)
+    own = ledger["_transcripts"][timed_agent]
+    check("a sub-agent's transcript keeps its own share, its label and the bucket it went to",
+          own["timing"]["model_s"] == 7.0 and own["timing"]["output_tokens"] == 9
+          and own["label"] == "review-risk phase" and own["attributed_to"] == "investigate", own)
+    with open(os.path.join(proj, "work", "token-usage.json"), encoding="utf-8") as fh:
+        check("a transcript without timestamps records no timing, and nothing fails",
+              "timing_totals" not in json.load(fh))
+
     # A registry caught mid-save at Stop is not "nothing attributable": the spend stays pending
     # and goes to the running phase on the next firing that can read the registry.
     torn = os.path.join(tmp, "torn")

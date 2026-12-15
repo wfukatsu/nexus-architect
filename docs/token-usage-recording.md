@@ -72,7 +72,10 @@ exact causal decomposition.
         "cache_read_input_tokens": 0, "cache_creation_5m": 0, "cache_creation_1h": 0,
         "web_search_requests": 0 } },
       "usage": { "…": "sum over by_model" },
-      "cost_usd": 0.0
+      "cost_usd": 0.0,
+      "timing": { "model_s": 0.0, "tool_s": 0.0, "agent_wait_s": 0.0, "turns": 0,
+        "tool_s_by_tool": { "Bash:build": 0.0, "Read": 0.0 },
+        "slow_calls": [ { "tool": "Bash:build", "seconds": 150 } ] }
     },
     "_unassigned": { "…": "non-pipeline work recorded in the same repo" }
   },
@@ -80,11 +83,34 @@ exact causal decomposition.
   "pending_cost_usd": 0.0,
   "totals": { "…": "phases + pending" },
   "total_cost_usd": 0.0,
-  "_pending": { "by_model": {} },
+  "timing_totals": { "…": "phases + pending, the same fields as a phase's timing" },
+  "_pending": { "by_model": {}, "timing": { "…": "not yet attributed" } },
   "_progress": { "completed_seen": ["…"] },
-  "_transcripts": { "<path>": { "offset": 0, "recent_ids": ["…"] } }
+  "_transcripts": { "<path>": { "offset": 0, "recent_ids": ["…"], "last_ts": 0.0,
+    "open_tools": { "<tool_use_id>": ["Bash:build", 0.0] },
+    "timing": { "model_s": 0.0, "tool_s": 0.0, "agent_wait_s": 0.0, "turns": 0, "output_tokens": 0 },
+    "label": "what the caller said the sub-agent was for", "attributed_to": "investigate" } }
 }
 ```
+
+`timing` is where the time went, read from the timestamps on the same transcript lines the
+tokens come from and attributed by the same rules:
+
+| Field | What it counts |
+|-------|----------------|
+| `model_s` | every gap that ends at an assistant line. One API response is several lines with one `message.id`, each stamped when its block finished, so all of them count: the gap to the first line alone leaves out the time a long tool call took to write |
+| `tool_s` | every gap that ends at a tool result, and by tool in `tool_s_by_tool`. A shell call is `Bash:build` (Gradle, Maven, npm and the like), `Bash:script` (an interpreter) or `Bash:other`; the command itself is never recorded |
+| `agent_wait_s` | every gap that ends at the result of an `Agent` call: the caller waiting. The sub-agent's own time is counted in its own transcript, so this is not added to the other two |
+| `turns` | API responses, one per `message.id` |
+| `slow_calls` | tool calls of 120 seconds or more, the 20 longest, as tool and seconds |
+
+A gap that ends at a person's prompt is nobody working and is counted nowhere. `timing_totals` is
+absent when no line carried a timestamp. Under `_transcripts`, `timing`, `label` (the
+`description` of the `Agent` call, from the `.meta.json` Claude Code writes beside a sub-agent's
+transcript) and `attributed_to` say what one transcript spent: for a parallel batch, whose phases
+share one bucket, that is the figure per member. The transcript is Claude Code's own format and
+not a documented one; a line the recorder cannot read is skipped, and the outcome scorecard's
+`time_split` metric reports "not measured" when the ledger holds no timing.
 
 Keys starting with `_` are internal bookkeeping; everything else is the reportable
 ledger. Parallel phases appear as joined keys (e.g.

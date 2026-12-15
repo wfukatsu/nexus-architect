@@ -274,7 +274,8 @@ another's (§Where the gate runs).
 
 `invariants` appears on the unit stage only when an aggregate manifest exists; `uncovered` is the
 work list for `generate-scalardb-code`, and `tries_per_property` is what makes "the property ran"
-a checkable claim. `coverage` and `mutation` carry the thresholds in force and the survivors by
+a checkable claim. It is read from the run the gate itself made, with no `-PpropertyTries`
+override: the reduced count of the inner loop (@rules/delivery/tdd-workflow.md §6) is never the evidence. `coverage` and `mutation` carry the thresholds in force and the survivors by
 line (§Test quality); `test_first` is the record @rules/delivery/tdd-workflow.md §6 asks for, reported and
 never thresholded.
 

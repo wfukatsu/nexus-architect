@@ -131,6 +131,9 @@ skill; the hooks are inert there.
    runs each of those tasks once to prove it — a `@Suite` class another task sweeps up fails
    that task with `NoTestsDiscoveredException` and turns a configuration defect into a red
    gate stage (@rules/delivery/ai-code-quality-gate.md § Every test class runs under exactly one task).
+   Run each build through `python3 "${CLAUDE_PLUGIN_ROOT}/tools/gradle-summary.py" <service_dir> limit=<seconds> -- <gradle arguments>`,
+   which stops a build at its limit and prints the failing scenarios in place of the log
+   (@rules/delivery/tdd-workflow.md §6).
 7. **Report** — `acceptance-test-coverage.md` as above, then run
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/example_chain.py" <project_dir>`: an error is a broken
    tag the record cannot account for, a `CHAIN-141` warning an ID the record forgot to mention; delegate step-class generation per feature
