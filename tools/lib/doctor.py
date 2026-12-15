@@ -5,11 +5,11 @@
 
 Checks, each `ok`, `warn` or `FAIL` with one line of detail:
 
-  repository   marketplace.json parses, the four plugins share one version, every registered
+  repository   marketplace.json parses, the five plugins share one version, every registered
                skill directory holds a SKILL.md, hooks.json parses and names scripts that exist
                and run, hooks/claim.sh is present and every hook script invokes it
   tools        bash, git, python3 present; gh, glab, claude, rtk reported when absent (warn)
-  install      the four plugins in ~/.claude/plugins/installed_plugins.json, their installed
+  install      the five plugins in ~/.claude/plugins/installed_plugins.json, their installed
                version against the checkout's (below), each enabled in ~/.claude/settings.json
                `enabledPlugins`, the installed copy's hooks.json naming the same scripts as the
                checkout's with every script present
@@ -43,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-PLUGINS = ("product", "architect", "scalardb", "infra")
+PLUGINS = ("product", "architect", "scalardb", "infra", "nexus")
 REQUIRED_TOOLS = ("bash", "git", "python3")
 OPTIONAL_TOOLS = ("gh", "glab", "claude", "rtk")
 
@@ -67,7 +67,7 @@ def check_repository(root):
         return [finding("repository", "FAIL", "marketplace.json", str(exc))], None
     plugins = {p.get("name"): p for p in market.get("plugins", []) if isinstance(p, dict)}
     missing = [p for p in PLUGINS if p not in plugins]
-    out.append(finding("repository", "FAIL" if missing else "ok", "four plugins registered",
+    out.append(finding("repository", "FAIL" if missing else "ok", "five plugins registered",
                        "missing %s" % missing if missing else ", ".join(PLUGINS)))
     versions = {plugins[p].get("version") for p in PLUGINS if p in plugins}
     out.append(finding("repository", "ok" if len(versions) == 1 else "FAIL", "one version across the plugins",
@@ -105,13 +105,13 @@ def check_repository(root):
         except OSError:
             unguarded.append(name)
     out.append(finding("repository", "FAIL" if unguarded else "ok", "every hook script invokes claim.sh",
-                       "unguarded: %s — four plugins load each hook, so one copy per tool call must act"
+                       "unguarded: %s — five plugins load each hook, so one copy per tool call must act"
                        % unguarded if unguarded else "all guarded"))
     return out, next(iter(versions)) if len(versions) == 1 else None
 
 
 def is_checkout(path):
-    """A checkout of this marketplace: `.claude-plugin/marketplace.json` naming it, with the four plugins."""
+    """A checkout of this marketplace: `.claude-plugin/marketplace.json` naming it, with the five plugins."""
     try:
         market = _load_json(os.path.join(path, ".claude-plugin", "marketplace.json"))
     except (OSError, ValueError, TypeError):

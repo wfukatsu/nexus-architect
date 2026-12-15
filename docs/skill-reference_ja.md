@@ -1,14 +1,24 @@
 # Nexus Architect スキルリファレンス
 
-スキルはプラグインの名前空間で呼び出します：`/product:skill-name`（プロダクトの方向性）、
-`/architect:skill-name`（システムアーキテクチャ）、`/scalardb:skill-name`（ScalarDB 開発）、
-`/infra:skill-name`（マルチクラウド インフラ）。
-本書では architect スキルを最初にまとめ、続いて ScalarDB 開発、データベース移行、
+スキルはプラグインの名前空間で呼び出します：`/nexus:start`（全体の入口）、
+`/product:skill-name`（プロダクトの方向性）、`/architect:skill-name`（システムアーキテクチャ）、
+`/scalardb:skill-name`（ScalarDB 開発）、`/infra:skill-name`（マルチクラウド インフラ）。
+本書では入口を最初に、次に architect スキルをまとめ、続いて ScalarDB 開発、データベース移行、
 マルチクラウド インフラ、プロダクトの方向性の順に掲載します。
 
 各パイプラインの実行前に用意すべきインプットは、
 [product インプット要件ガイド](product-input-requirements_ja.md) と
 [architect インプット要件ガイド](architect-input-requirements_ja.md) を参照してください。
+
+## ワークフローの入口
+
+どの種類の作業もこの1コマンドから始められます。作業の目的、どこまで進めるか、どの領域を深掘りするかを
+選択式で確認し、計画（`work/workflow-plan.json`）を提示して承認を得てから、以下のスキルを計画の順に
+実行します。目的・終点・深掘り領域の定義はデータです：`skills/common/workflow-goals.json`。
+
+| コマンド | モデル | 説明 |
+|---------|-------|------|
+| `/nexus:start` | inherit | ツールキット全体の入口：選択式の3ラウンド（目的／起点・終点・深掘り領域／計画の承認）のあと、計画が挙げる product・architect・infra・scalardb のスキルを順に実行する。承認済みの計画は質問を繰り返さずに再開する（--goal、--until、--focus、--replan）。ユーザーが入力して起動する。ユーザー入力でしか起動できないスキルのステップは、コマンドを提示して引き継ぐ |
 
 ## オーケストレーション
 
@@ -277,6 +287,9 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 スラッシュコマンドではなく、ここにシグネチャはありません。
 
 ```text
+# Workflow entry
+/nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
+
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
 /architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--revise[=<rounds>]] [--delegate=<name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]

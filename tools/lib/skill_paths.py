@@ -23,7 +23,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PLUGINS = ("architect", "scalardb", "product", "infra")
+PLUGINS = ("architect", "scalardb", "product", "infra", "nexus")
 FLAT = ("architect", "scalardb")
 
 

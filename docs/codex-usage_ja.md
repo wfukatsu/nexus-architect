@@ -108,7 +108,7 @@ claude plugin marketplace add wfukatsu/nexus-architect
 claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
-claude plugin install infra@nexus-architect --scope user
+claude plugin install infra@nexus-architect --scope user claude plugin install nexus@nexus-architect --scope user
 ```
 
 インストール後は、`README.md` に記載された `/product:*`、`/architect:*`、`/scalardb:*`、`/infra:*` のコマンドを利用できます。

@@ -267,6 +267,30 @@
         "./skills/infra/implement",
         "./skills/infra/review"
       ]
+    },
+    {
+      "name": "nexus",
+      "strict": false,
+      "description": "The one entry point of the nexus-architect toolkit. Asks by selection what the work is for (a new system, an existing system to assess, improve or migrate, infrastructure), how far it goes and which areas go deep, shows the resulting plan with its stages, gates and reference cost for approval, then runs the product, architect, infra and scalardb skills it names in order.",
+      "version": "0.93.0",
+      "author": {
+        "name": "Wataru Fukatsu",
+        "url": "https://github.com/wfukatsu"
+      },
+      "homepage": "https://github.com/wfukatsu/nexus-architect",
+      "tags": [
+        "entry-point",
+        "workflow",
+        "orchestration",
+        "scoping",
+        "greenfield",
+        "legacy-modernization",
+        "migration"
+      ],
+      "source": "./",
+      "skills": [
+        "./skills/nexus/start"
+      ]
     }
   ]
 }

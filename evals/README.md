@@ -28,7 +28,7 @@ whether a skill is chosen.
 ## Why a runner, not `claude plugin eval .`
 
 `claude plugin eval` loads a plugin from a directory holding `.claude-plugin/plugin.json`. This
-repository has none: the four plugins are entries in `marketplace.json` that share one source
+repository has none: the five plugins are entries in `marketplace.json` that share one source
 directory and differ in their `skills` list. Measured on v2.1.294:
 
 - pointed at the repository, the eval loads one plugin named `nexus-architect` with the 101 skills

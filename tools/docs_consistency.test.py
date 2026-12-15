@@ -382,6 +382,8 @@ arch = {os.path.basename(d) for d in REG["architect"]}
 utility = arch - core - ext - backlog - migration - orchestration
 
 expected = {
+    # The entry point over the other four plugins: a plugin of its own, so a group of its own.
+    "Workflow Entry": len(REG["nexus"]),
     "Product Direction": len(REG["product"]),
     "Orchestration & setup": len(orchestration),
     "Core pipeline": len(core & arch),
@@ -470,9 +472,9 @@ check("AGENTS.md points at the per-suite reference", "docs/test-suites.md" in EN
 
 # --------------------------------------------------------- tier enumeration
 
-# One release number: the four plugins and the marketplace's own metadata.version (#220 — it sat
+# One release number: the five plugins and the marketplace's own metadata.version (#220 — it sat
 # at 1.0.0 while the plugins moved on, so nothing said which was meant).
-check("the four plugins and metadata.version carry one version",
+check("the five plugins and metadata.version carry one version",
       len(set(_VERSIONS.values())) == 1
       and _MARKET.get("metadata", {}).get("version") in set(_VERSIONS.values()),
       (_MARKET.get("metadata", {}).get("version"), _VERSIONS))

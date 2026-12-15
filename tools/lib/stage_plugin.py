@@ -3,7 +3,7 @@
 
     stage_plugin.py <marketplace.json> <plugin> <stage_dir>
 
-The four plugins are marketplace entries that share one source root; `claude --plugin-dir` and
+The five plugins are marketplace entries that share one source root; `claude --plugin-dir` and
 `claude plugin eval` want a directory with .claude-plugin/plugin.json. This writes that file from
 the plugin's marketplace entry — name, version, description, `skills` and, when the entry has
 them, `agents` — and removes the SKILL.md of every skill another plugin owns: plugin.json's

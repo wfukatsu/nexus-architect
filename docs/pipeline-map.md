@@ -8,6 +8,7 @@ it, which `tools/docs_consistency.test.py` holds to the registry and to `EXTENSI
 
 ## Workflows
 
+- **One entry for all of them**: `/nexus:start` — goal → scope and focus areas → approved plan → the workflows below, in the plan's order
 - **Product direction**: vision → metrics / revenue → scope → validate → personas → UI/features/data → domains/API → SLA/NFR → architecture → review/report (handoff to `/architect:define-requirements`)
 - **Legacy refactoring**: investigate → analyze → evaluate → redesign → implement
 - **Greenfield design**: requirements → domain modeling → ScalarDB design → infra → deploy
@@ -16,13 +17,14 @@ it, which `tools/docs_consistency.test.py` holds to the registry and to `EXTENSI
 
 ## Command Reference
 
-**140 slash commands across four plugins.** The catalogue — every command with its model,
+**141 slash commands across five plugins.** The catalogue — every command with its model,
 prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
 demand. This table maps *which group does what*; the counts
-partition all 140.
+partition all 141.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
+| **Workflow Entry** `/nexus:*` | `/nexus:start` | The one entry point: asks by selection what the work is for (a new system, an existing system to assess, improve or migrate, infrastructure), how far it goes and which areas go deep; writes `work/workflow-plan.json` from `skills/common/workflow-goals.json` (`tools/lib/workflow_plan.py`), has it approved, then runs the entry points and skills below in the plan's order | 1 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |
@@ -59,6 +61,7 @@ a path pattern. `tools/lib/skill_paths.test.py` holds the layout below.
 | `skills/architect/util/` | `doctor`, `update-knowledge`, `revise-knowledge` |
 | `skills/scalardb/` | the 11 scalardb skills |
 | `skills/product/`, `skills/infra/` | the product and infra skills, with `skills/product/common/` beside them |
+| `skills/nexus/` | `start`, the entry point over the other four plugins |
 | `skills/common/` | what several skills share: the architect manifest, references, sub-agent prompts, schemas. Not a skill folder |
 
 The folders are for people finding a skill; they are not the groups of the Command Reference
@@ -139,6 +142,15 @@ additive** (`skills/common/progress-registry.md` § One Registry, Two Pipelines)
 
 `/product:adapt-change` walks the shared graph; it **reports** architect nodes in its blast radius
 and stops, never re-running an architect skill (`docs/design.md` §7.5).
+
+**`/nexus:start` sits above the pipelines, not in them.** It has no manifest and is not a phase:
+it writes `work/workflow-plan.json` — the goal, the end point, the focus areas and the ordered
+stages — and starts each stage's own entry point or skill. `/architect:start` and
+`/product:start` read an approved plan for the profile, depth, language and optional-phase
+decisions they would otherwise ask; `/architect:pipeline` does not read it and stays core-only.
+The extension-tier skills a plan names are run by `/nexus:start`, one at a time, each stamping
+its own registry entry as it does when typed. A skill that runs only when typed
+(`disable-model-invocation`) is handed to the user as a command, never acted out.
 
 **The infra plugin is outside all of this** — no manifest, not a phase, not on the dashboard. It
 overlaps three architect skills on purpose:

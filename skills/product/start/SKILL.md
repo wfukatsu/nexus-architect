@@ -34,6 +34,14 @@ Ask, in the same batch, which reports open with the plain-language **ELI5 sectio
 @rules/reports/eli5-summary.md — the technical ones (data model, domain map, SLA, NFR, architecture; the
 default), every report, or none — and record it as `options.eli5` (`technical` / `all` / `off`).
 
+## Workflow Plan
+
+When `work/workflow-plan.json` exists, has `approved_at` set and carries a `product` block,
+`/nexus:start` has already settled the scope (`tools/lib/workflow_plan.py`): take `language` as
+`options.output_language` unless the registry holds one, and `product.profile` as the profile,
+without asking either. Flags on the command line still win. A plan that is absent, not approved
+or without a `product` block changes nothing here.
+
 ## Workflow Selection
 
 - Pick a profile (or honor `--profile`): `mvp` (vision + scope + validate — the smallest useful

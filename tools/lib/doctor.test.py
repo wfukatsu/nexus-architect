@@ -83,7 +83,7 @@ def main():
         r = by_check(repo)
         check("a missing plugin, split versions, a skill without SKILL.md, a hook script that does not exist "
               "and no claim.sh are failures",
-              r["four plugins registered"]["status"] == "FAIL" and r["one version across the plugins"]["status"] == "FAIL"
+              r["five plugins registered"]["status"] == "FAIL" and r["one version across the plugins"]["status"] == "FAIL"
               and r["every registered skill has a SKILL.md"]["status"] == "FAIL"
               and r["hooks.json names scripts that exist"]["status"] == "FAIL"
               and r["hooks/claim.sh present (the once-per-tool-call guard)"]["status"] == "FAIL" and version is None, r)

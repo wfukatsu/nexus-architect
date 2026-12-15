@@ -6,7 +6,7 @@ Two things here are otherwise only observable in a live session:
 * what hooks.json asks Claude Code for — matchers that name tools that still exist, the
   frontmatter validator filtered to reports/ by `if` (one handler per tool: an `if` rule matches
   one tool's calls), the recorder in the background after a tool call and waiting at Stop;
-* that the copies of a hook the four plugins each register do the work once per tool call.
+* that the copies of a hook the five plugins each register do the work once per tool call.
 
 It also holds the frontmatter validator to pipeline projects (issue #60): inert where there is no
 work/pipeline-progress.json at or above the file, while the Mermaid validator acts anywhere.

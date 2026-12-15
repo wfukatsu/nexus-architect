@@ -1,5 +1,5 @@
 ---
-description: Checklist for adding, renaming, moving or removing a skill of the four plugins — every count, list and catalogue that names it. Use when a change adds or removes a skills/**/SKILL.md.
+description: Checklist for adding, renaming, moving or removing a skill of the five plugins — every count, list and catalogue that names it. Use when a change adds or removes a skills/**/SKILL.md.
 argument-hint: '[plugin:name]'
 ---
 
@@ -14,7 +14,7 @@ skill is removed or renamed.
 
 | Where | What changes |
 |-------|--------------|
-| The skill's directory | `skills/architect/<stage>/<name>/` (the stage folders are in `docs/pipeline-map.md` § Where a Skill Lives), `skills/scalardb/<name>/`, `skills/product/<name>/` or `skills/infra/<name>/`. `tools/lib/skill_paths.test.py` fails any other place. Move a skill with `git mv` |
+| The skill's directory | `skills/architect/<stage>/<name>/` (the stage folders are in `docs/pipeline-map.md` § Where a Skill Lives), `skills/scalardb/<name>/`, `skills/product/<name>/`, `skills/infra/<name>/` or `skills/nexus/<name>/`. `tools/lib/skill_paths.test.py` fails any other place. Move a skill with `git mv` |
 | `.claude-plugin/marketplace.json` | The directory in the plugin's `skills` array. The ten nested migration sub-skills are the one deliberate exception |
 | `skills/common/skill-dependencies.yaml` or `skills/product/common/skill-dependencies.yaml` | Only when the skill is a pipeline phase: its entry with `model`, `outputs`, dependencies |
 | `tools/lib/pipeline_status_data.py` `EXTENSION_PHASES`, and `DOC_EXTENSION_TIER` in its test | Only for an architect skill of the manual extension tier. The skill then also carries a `## Progress Registry` section |
@@ -24,6 +24,7 @@ skill is removed or renamed.
 | `docs/skill-reference.md` and `docs/skill-reference_ja.md` | The table row (same position in both) and the signature block, flags spelled as the SKILL.md spells them |
 | `docs/ddd-coverage.md` and `_ja` | Only when the skill implements a DDD or TDD technique |
 | `tools/lib/report_audience.py` | Only when the skill writes a report for engineers that opens with `## ELI5` |
+| `skills/common/workflow-goals.json` | Only when `/nexus:start` should run the skill as a step of a goal: the step in its stage, and a focus area's `optional_phases` for a new evidence-gated manifest phase (`tools/lib/workflow_plan.test.py` fails until every one is claimed) |
 | `evals/` | A trigger eval when the skill is model-invocable and its `description` competes with a neighbour's |
 
 A `--word` anywhere in a skill is read by the flag check as a command flag that must belong to a

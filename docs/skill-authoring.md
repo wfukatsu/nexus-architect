@@ -158,7 +158,7 @@ way): `claude plugin details` lists the agent under architect and under none of 
 plugins. The review skills still say to repeat the call with `general-purpose` when the type is
 not registered, for runtimes without plugin agents.
 
-An agent file goes anywhere but a root `agents/` directory. The four plugins share one source
+An agent file goes anywhere but a root `agents/` directory. The five plugins share one source
 root, and a plugin entry that lists no `agents` scans the default directory, so a file there would
 register once per plugin. `skills/common/subagent-model.test.py` checks that every plugin agent
 type a skill spawns is registered, that a reviewer's tools are read-only and that no root
@@ -166,7 +166,7 @@ type a skill spawns is registered, that a reviewer's tools are read-only and tha
 
 ## Hooks: one copy per enabled plugin
 
-`hooks/hooks.json` is loaded by every enabled plugin, because the four plugins share one source
+`hooks/hooks.json` is loaded by every enabled plugin, because the five plugins share one source
 root, and Claude Code keeps a plugin's copy of a handler separate: unguarded, one Write ran each
 hook four times and the model read the same error four times. `hooks/claim.sh` (and its Python half
 in `record_token_usage.py`) lets exactly one copy per `tool_use_id` do the work. Keep that guard in

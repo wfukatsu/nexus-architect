@@ -22,7 +22,7 @@ tools/doctor.sh
 
 ### Quick Onboarding Guide by Objective
 
-With 140 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
+With 141 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
 
 ```mermaid
 flowchart TD
@@ -37,8 +37,13 @@ flowchart TD
     Handoff --> Architect
 ```
 
+Not sure which one? Type `/nexus:start`. It asks what the work is for, how far it should go and
+which areas to go deep on — all by selection — shows the resulting plan with its stages, gates and
+a reference cost, and after your approval runs the commands below in order.
+
 | Goal | Recommended Command | Key Deliverables & Purpose |
 | :--- | :--- | :--- |
+| **Any of the goals below, chosen by selection** | `/nexus:start` | An approved workflow plan (`work/workflow-plan.json`), then the stages it names |
 | **New Product Direction** | `/product:start` | Product vision, personas, user journeys, logical data model, and SLA/NFR |
 | **Legacy Codebase Analysis** | `/architect:start <path>` | Code investigation, technical debt assessment, DDD bounded contexts, target architecture |
 | **Unattended Batch Run** | `/architect:pipeline <path>` | Runs all phases (investigation to reviews) unattended with sub-agents |

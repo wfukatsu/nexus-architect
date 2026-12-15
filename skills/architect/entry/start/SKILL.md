@@ -38,6 +38,27 @@ In the same batch, ask which reports open with the plain-language **ELI5 section
 record it as `options.eli5` (`technical` / `all` / `off`). The frontmatter hook enforces the
 answer on every report write.
 
+## Workflow Plan
+
+`/nexus:start` settles the scope before this skill runs and records it in
+`work/workflow-plan.json` (`tools/lib/workflow_plan.py`). When that file exists, has `approved_at`
+set and carries an `architect` block, the user has already answered what the sections below would
+ask, so take the answers from it and ask none of them again:
+
+- `language` → `options.output_language`, unless the registry already holds one. The two other
+  preferences of Language Selection take their defaults (`confirm_versions: true`,
+  `eli5: technical`) unless the registry holds a value.
+- `architect.profile`, `architect.depth` and `architect.workflow_type` → `options.profile`,
+  `options.depth` and `options.workflow_type`. Flags on the command line still win.
+- `architect.optional_phases.<phase>.decision` settles the UI Analysis, Domain Story, Aggregate
+  Design and State Transition Model options: `run` runs the phase over every candidate without
+  asking, `skip` records it `skipped` with summary `workflow plan: <reason>`, and `evidence`
+  decides from the evidence as @skills/architect/entry/pipeline/SKILL.md step 7 does — say in one
+  line what was decided and why. When the evidence contradicts a `run` (the UI area selected, no
+  presentation layer found), skip the phase and say so; the caller rebuilds its plan.
+
+A plan that is absent, not approved or without an `architect` block changes nothing here.
+
 ## Profile and Depth
 
 How much of the pipeline this run executes is a decision, not a default: the manifest's `profiles`

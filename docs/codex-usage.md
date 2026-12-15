@@ -117,6 +117,7 @@ claude plugin install product@nexus-architect --scope user
 claude plugin install architect@nexus-architect --scope user
 claude plugin install scalardb@nexus-architect --scope user
 claude plugin install infra@nexus-architect --scope user
+claude plugin install nexus@nexus-architect --scope user
 ```
 
 After installation, use `/product:*`, `/architect:*`, `/scalardb:*` and `/infra:*` commands as documented in `README.md`.
