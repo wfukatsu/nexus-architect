@@ -78,6 +78,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | Output structure contract | templates/output-structure.md | File dependencies |
 | Dependency manifests | skills/common/skill-dependencies.yaml, skills/product/common/skill-dependencies.yaml | Phase order, declared outputs, `model`, `id_prefix`, `conditions` — the source, not prose |
 | System migration schemas | skills/common/system-migration/schemas/v<N>/ | The JSON Schema of each migration artifact, one directory per `schema_version`; changing one is a new directory plus an upgrade step (`rules/migration/system-migration.md` §6) |
+| Workflow goals | skills/common/workflow-goals.json | What `/nexus:start` offers and the stages each answer becomes; read through `tools/lib/workflow_plan.py`, changed when a skill joins or leaves a stage |
 | Sub-agent patterns | skills/common/sub-agent-patterns.md | Spawning sub-agents |
 | Progress registry | skills/common/progress-registry.md | `pipeline-progress.json` schema and resume behavior |
 | Backlog checklist contract | skills/common/backlog-checklists.md | Ticking Epic/Sub-Epic/Issue checkboxes during backlog delivery |

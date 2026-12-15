@@ -58,6 +58,7 @@ claude plugin install nexus@nexus-architect --scope user
 In a Claude Code session, type any command to confirm:
 
 ```bash
+/nexus:start
 /product:start
 /architect:start
 /scalardb:model
@@ -112,6 +113,7 @@ Open Codex at the repository root. `AGENTS.md` § Runtimes tells Codex how to tr
 Then invoke the same command text in chat:
 
 ```bash
+/nexus:start ./path/to/target
 /product:start
 /architect:start ./path/to/target
 /architect:pipeline ./path/to/target
@@ -279,6 +281,19 @@ Design new systems from requirements through ScalarDB architecture to deployment
 ```
 requirements -> domain modeling -> ScalarDB design -> infra -> deploy
 ```
+
+### One Entry Point
+
+`/nexus:start` begins any of the workflows above. It asks, by selection, what the work is for (a
+new system, an existing system to assess, improve or migrate, infrastructure), where it starts,
+how far it goes, and which areas to go deep on (domain model, data and transactions, UI and UX,
+security, infrastructure and operations, estimates, exhaustive review). It then shows the plan —
+the stages in order, every command and who starts it, the gates where a person decides, a
+reference-run cost where one exists — and runs nothing until you approve it. The plan is
+`work/workflow-plan.json`; typing `/nexus:start` again continues it. Steps whose skill runs only
+when typed are handed to you as commands. The profile and depth below are derived from your
+answers, so you do not choose them yourself. See the
+[Workflow Entry Guide](docs/workflow-entry.md).
 
 ### Profiles and Depth
 
@@ -680,6 +695,7 @@ work/             # Pipeline state and intermediate files
 | [Report Documentation Site](docs/docs-site.md) | Browsing a project's `reports/` as a local site |
 | [Database Migration](docs/database-migration.md) | Migration guide (Oracle/MySQL/PostgreSQL) |
 | [System Migration](docs/system-migration.md) | Evidence-driven migration of a legacy system to its replacement: the offline stage, waves, data, cutover, coexistence, replay, status and decommission |
+| [Workflow Entry](docs/workflow-entry.md) | `/nexus:start`: the three rounds of selection, how answers become stages, commands you type yourself, resuming and rescoping |
 | [Codex Usage](docs/codex-usage.md) | Using the same skills from Codex |
 | [Skill Authoring](docs/skill-authoring.md) | Writing and changing skills: frontmatter, size, hooks, where `model` takes effect — the measurements behind `AGENTS.md` |
 | [Pipeline Map](docs/pipeline-map.md) | What each command group does, phase order, the extension tier, the product → architect handoff and the infra boundary |
@@ -698,6 +714,7 @@ Japanese translations:
 [Report Documentation Site (日本語)](docs/docs-site_ja.md) |
 [Database Migration (日本語)](docs/database-migration_ja.md) |
 [System Migration (日本語)](docs/system-migration_ja.md) |
+[Workflow Entry (日本語)](docs/workflow-entry_ja.md) |
 [Codex Usage (日本語)](docs/codex-usage_ja.md) |
 [Changelog (日本語)](CHANGELOG_ja.md)
 

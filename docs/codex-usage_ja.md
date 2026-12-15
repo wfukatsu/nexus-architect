@@ -28,11 +28,12 @@ npm install -g @mermaid-js/mermaid-cli
 
 ## スキルの呼び出し方
 
-Claude Code では `/product:start`、`/architect:start`、`/scalardb:model` のような slash command が使えます。
+Claude Code では `/nexus:start`、`/product:start`、`/architect:start`、`/scalardb:model` のような slash command が使えます。
 
 Codex では同じコマンド文字列をチャットで依頼してください。Codex は `AGENTS.md` § Runtimes の規則に従って対応する `SKILL.md` を読みます。
 
 - `/product:start` -> `skills/product/start/SKILL.md`（product スキルは `skills/product/` 配下にネストされています）
+- `/nexus:start ./path/to/project` -> `skills/nexus/start/SKILL.md`（全体の入口。選択肢は番号つきリストで提示されます。[ワークフロー入口ガイド](workflow-entry_ja.md)）
 - `/architect:start ./path/to/project` -> `skills/architect/entry/start/SKILL.md`
 - `/architect:pipeline ./path/to/project` -> `skills/architect/entry/pipeline/SKILL.md`
 - `/scalardb:model` -> `skills/scalardb/model/SKILL.md`

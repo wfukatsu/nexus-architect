@@ -15,7 +15,7 @@ For the inputs you should prepare before running each pipeline, see the
 One command for every kind of work. It asks by selection what the work is for, how far it goes
 and which areas go deep, shows the plan (`work/workflow-plan.json`) for approval, and then runs
 the skills below in the plan's order. The goals, end points and focus areas are data:
-`skills/common/workflow-goals.json`.
+`skills/common/workflow-goals.json`. See the [Workflow Entry Guide](workflow-entry.md).
 
 | Command | Model | Description |
 |---------|-------|-------------|

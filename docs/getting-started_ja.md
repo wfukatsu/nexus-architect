@@ -27,6 +27,8 @@ Nexus Architect には多数のスキル（141コマンド）が用意されて�
 ```mermaid
 flowchart TD
     Start(["あなたの目的は？"]) --> Choice{"やりたいこと"}
+    Start -->|"迷う、または複数にまたがる"| Nexus["/nexus:start<br/>選択式で決めて計画を承認"]
+    Nexus -.->|"計画が挙げるものを実行"| Choice
     Choice -->|"新規プロダクトの企画・要件定義"| Product["/product:start<br/>ビジョン〜SLA/NFR策定"]
     Choice -->|"既存コードの分析・リファクタリング"| Architect["/architect:start [path]<br/>レガシー分析・サービス分割設計"]
     Choice -->|"データベースをScalarDBへ移行"| Migrate["/architect:migrate-database<br/>スキーマ抽出・DDL/DML変換"]
@@ -39,7 +41,8 @@ flowchart TD
 
 どれを選ぶか迷う場合は `/nexus:start` を入力してください。作業の目的、どこまで進めるか、どの領域を
 深掘りするかを選択式で確認し、ステージ・判断ゲート・参考費用を含む計画を提示します。承認後、以下の
-コマンドを計画の順に実行します。
+コマンドを計画の順に実行します。各質問の内容と効果は
+[ワークフロー入口ガイド](workflow-entry_ja.md) を参照してください。
 
 | あなたの目的 | 推奨コマンド | 主な成果物・内容 |
 | :--- | :--- | :--- |

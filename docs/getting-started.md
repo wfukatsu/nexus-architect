@@ -27,6 +27,8 @@ With 141 registered commands, Nexus Architect covers the full architecture lifec
 ```mermaid
 flowchart TD
     Start(["What is your primary goal?"]) --> Choice{"Objective"}
+    Start -->|"Not sure, or several of these"| Nexus["/nexus:start<br/>Choose by selection, approve the plan"]
+    Nexus -.->|"runs the ones the plan names"| Choice
     Choice -->|"Plan a new product from scratch"| Product["/product:start<br/>Vision through SLA/NFR"]
     Choice -->|"Refactor or analyze legacy code"| Architect["/architect:start [path]<br/>Investigation & bounded contexts"]
     Choice -->|"Migrate database to ScalarDB"| Migrate["/architect:migrate-database<br/>Schema extraction & SQL conversion"]
@@ -39,7 +41,8 @@ flowchart TD
 
 Not sure which one? Type `/nexus:start`. It asks what the work is for, how far it should go and
 which areas to go deep on — all by selection — shows the resulting plan with its stages, gates and
-a reference cost, and after your approval runs the commands below in order.
+a reference cost, and after your approval runs the commands below in order. The
+[Workflow Entry Guide](workflow-entry.md) describes each question and what it changes.
 
 | Goal | Recommended Command | Key Deliverables & Purpose |
 | :--- | :--- | :--- |

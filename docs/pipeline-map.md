@@ -150,7 +150,8 @@ stages — and starts each stage's own entry point or skill. `/architect:start` 
 decisions they would otherwise ask; `/architect:pipeline` does not read it and stays core-only.
 The extension-tier skills a plan names are run by `/nexus:start`, one at a time, each stamping
 its own registry entry as it does when typed. A skill that runs only when typed
-(`disable-model-invocation`) is handed to the user as a command, never acted out.
+(`disable-model-invocation`) is handed to the user as a command, never acted out. The user-facing
+description is `docs/workflow-entry.md` (`_ja` for Japanese).
 
 **The infra plugin is outside all of this** — no manifest, not a phase, not on the dashboard. It
 overlaps three architect skills on purpose:
