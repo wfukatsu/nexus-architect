@@ -102,6 +102,8 @@ skill; the hooks are inert there.
 - Every `TX-` entry has an `*IT` over the in-process engine covering its happy path, OCC conflict and
   blind write, plus cross-service transaction / saga scenarios where the design uses them; `./gradlew integrationTest` was
   run, matched tests, and passed
+- `jacocoTestCoverageVerification` passes over the data of `test` and `integrationTest`, at the
+  thresholds of @rules/delivery/ai-code-quality-gate.md §Test quality
 - Every pinned version was looked up (not recalled), is a stable release, and is recorded in the
   version decision table — with the user's confirmation when that is the configured mode
 
@@ -141,8 +143,10 @@ Emit the domain layer's tests alongside it, under `generated/{service}/src/test/
   the inner loop runs the class under change at a reduced count, and the run before the stamp
   passes no override (@rules/delivery/tdd-workflow.md §6). Apply the `jacoco` plugin with a `jacocoTestCoverageVerification`
   rule per package (90 % line / 80 % branch on `domain/` and `application/` — `usecase/` under
-  `clean` — 70 % line elsewhere,
-  exemptions by package pattern) and the `pitest` plugin (`junit5` plugin engine, `targetClasses`
+  `clean` — 70 % line elsewhere). It depends on `test` and `integrationTest` and reads the execution
+  data of both: with the unit data alone, every adapter the `*IT` classes cover counts as 0 %.
+  Exclude by package pattern only configuration, DTO records and mappers without logic, never an
+  adapter, and list the exclusions in the run summary. Also apply the `pitest` plugin (`junit5` plugin engine, `targetClasses`
   = the domain packages, threshold 80), so the quality gate's stage 2 has named tasks to run
   (@rules/delivery/ai-code-quality-gate.md §Test quality) — both plugin versions looked up, never recalled.
 
@@ -193,7 +197,10 @@ production backend's own suite (when the project has one) as the CI integration 
 For several services, generate them one after another in this turn, or one sub-agent per service
 with `run_in_background: false` and this skill's `model`, and wait for every one: the turn does not
 end while one is running (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
-Then, per service, run `./gradlew compileJava compileTestJava test integrationTest` with no `-PpropertyTries` and put the result in the run summary.
+Then, per service, run `./gradlew compileJava compileTestJava test integrationTest jacocoTestCoverageVerification` with no `-PpropertyTries` and put the result in the run summary.
+A package below its coverage threshold is a failed build: find the uncovered lines and branches in
+the JaCoCo report and test the behaviour they hold, most often a rejected value or a guarded
+transition no example reaches. Neither the threshold nor the exclusions move to make it pass.
 Run it, and every build before it, through `python3 "${CLAUDE_PLUGIN_ROOT}/tools/gradle-summary.py" <service_dir> limit=<seconds> -- <gradle arguments>`,
 which stops a build at its limit and prints the failing tests in place of the log; a full run that reaches its limit is reported as the
 runtime-budget finding of @rules/delivery/tdd-workflow.md §6, never waited on in the background. If the session cannot run it,
