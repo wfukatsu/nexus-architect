@@ -253,6 +253,27 @@ for name in ("generate-scalardb-code", "generate-api-code", "generate-graphql-co
     check("%s waits for its per-service sub-agents and builds before the stamp" % name,
           "`run_in_background: false`" in section and "./gradlew" in section
           and "never leave it `in_progress`" in section and "`warnings`" in section, section[:80])
+# generate-scalardb-code writes one service through a sub-agent per group of contexts (#428). The call
+# is in its reference file, which the loop over SKILL.md files above does not read.
+CODEGEN = os.path.dirname(skill_paths.skill_file("generate-scalardb-code", "architect", ROOT))
+with open(os.path.join(CODEGEN, "SKILL.md"), encoding="utf-8") as fh:
+    codegen = fh.read()
+with open(os.path.join(CODEGEN, "reference", "context-split.md"), encoding="utf-8") as fh:
+    split_text = fh.read()
+tier = re.search(r"^model:\s*(\w+)", codegen.split("---", 2)[1], re.M).group(1)
+called = [m.group(1) for m in MODEL_AFTER.finditer(split_text)]
+check("the context split starts its sub-agents on the skill's own tier", called == [tier], called)
+check("the context split keeps them in the foreground", "run_in_background: false," in split_text)
+check("the context split is in the skill, with when not to use it",
+      "reference/context-split.md" in codegen and "Generate in one turn, without copies, in every other case" in codegen)
+check("a context's sub-agent writes in its copy and returns what it may not write",
+      "Work only in {copy}" in split_text and "Write nothing under reports/ or work/" in split_text
+      and "cannot ask the user" in split_text)
+check("the context split says to write the plugin root out, which a reference file does not expand",
+      "write out the absolute path" in split_text)
+check("the context split joins before the full build and cleans up",
+      -1 < split_text.find("context-split.py\" prepare") < split_text.find("context-split.py\" join")
+      < split_text.find("context-split.py\" clean") < split_text.find("Run the full build"))
 with open(os.path.join(ROOT, "skills", "common", "sub-agent-patterns.md"), encoding="utf-8") as fh:
     patterns_text = fh.read()
 check("the pattern library states the rule for a skill that splits its own work",

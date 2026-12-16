@@ -65,7 +65,15 @@ Split only where the files are most of the phase's time. `/architect:design-api`
 once, one sub-agent per service: on a five-service system (2026-12-15, one run) the four parallel
 files took 4.6 of 24.6 minutes, against 19.8 for the phase unsplit in the reference run, and its
 output tokens about doubled. Reading, deciding what the services share and joining the results were
-the other 20 minutes, so the split was removed (#431).
+the other 20 minutes, so the split was removed (#431). `/architect:generate-scalardb-code` is the
+opposite case: in the one run it was read from (2026-11-15, one service, six contexts) about 47 of
+77.9 minutes were steady file writing, and 60% of the code belonged to one context each. It
+therefore writes such a service in groups of contexts (#428); what that saves is an estimate, 11 to
+21 minutes, until a run measures it.
+
+Sub-agents that also build need a directory each, because Gradle locks a project and compiles
+whatever is in it. `tools/context-split.py` copies the service per group and joins only the packages
+the group owns.
 
 Where a split is worth it, a sub-agent writes only its own files. The shared ones — the registry
 entry, the graph, the ADRs, the Open Questions — are written by the skill itself after the join:

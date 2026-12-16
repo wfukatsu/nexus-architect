@@ -188,6 +188,19 @@ build rather than a green one. The SQLite backend proves transaction semantics, 
 backend's performance or its storage-specific limits — say so in the run summary, and keep the
 production backend's own suite (when the project has one) as the CI integration job. The Microservice Transaction API's semantics can be proven in-process on both of its backings the way `samples/scalardb-transaction-tests` `MicroserviceTransactionIT` does (one single-phase manager for the shared-cluster shape; one coordinator with two participants for the separated-cluster shape, wired by hand because Core's `TransactionFactory` does not hand the manager out); what no in-process suite proves is the ScalarDB **Cluster** transport — the Transaction Coordinator node and its gRPC path (@rules/scalardb/scalardb-cross-service-transactions.md) — and the summary names that as unproven rather than covered.
 
+## A Service with Several Contexts
+
+Writing the files is most of this skill's time, and in a modular monolith most files belong to one
+context. When **one service holds three or more bounded contexts** and none of their packages has
+code yet, write it in groups side by side: the shared code first, then up to four sub-agents
+(`model: "opus"`, `run_in_background: false`), each in its own copy of the service, then one join
+and one full build. Follow `reference/context-split.md` beside this file; it has the steps, the
+prompt and what a sub-agent must hand back instead of writing.
+
+Generate in one turn, without copies, in every other case: fewer contexts, code that already exists
+(a regeneration or a `layering_style` switch edits across contexts), a run for several services
+(split by service, below, never both ways at once), or a runtime without sub-agents.
+
 ## Finishing the Run
 
 For several services, generate them one after another in this turn, or one sub-agent per service
@@ -209,12 +222,13 @@ Output language and frontmatter: @rules/reports/output-conventions.md.
 |------|---------|
 | `generated/{service}/src/main/java/` | Java source code |
 | `generated/{service}/src/test/java/**/domain/` | Example and property tests per invariant, plus the value-object arbitraries |
+| `work/codegen-split/{service}/` | Temporary, only while a service is written in groups: one copy per group, removed after the join |
 | `generated/{service}/src/test/java/**/fakes/` | One in-memory Fake per repository port (@rules/delivery/tdd-workflow.md §4) |
 | `generated/{service}/src/test/java/**/integration/` | `*IT` per `TX-` entry — happy path, OCC conflict, blind write, cross-service transaction / saga where designed, indeterminate commit — over an in-process SQLite-backed ScalarDB; `integrationTest` task in `build.gradle` |
 | `generated/{service}/build.gradle` | Build configuration (incl. jqwik when property tests are emitted) |
 | `generated/{service}/Dockerfile` | Container definition |
 | `generated/{service}/scalardb.properties` | ScalarDB configuration |
-| `reports/06_implementation/scalardb-code-generation-summary.md` | Run summary: the version decision table, the `TX-` → `*IT` map with what each proves and what stays unproven (cross-service, Cluster), spec contradictions resolved and the Open Questions raised, deprecations, simplifications |
+| `reports/06_implementation/scalardb-code-generation-summary.md` | Run summary: the version decision table, the `TX-` → `*IT` map with what each proves and what stays unproven (cross-service, Cluster), spec contradictions resolved and the Open Questions raised, deprecations, simplifications, and the groups when the service was written in groups |
 
 ## Related Skills
 
