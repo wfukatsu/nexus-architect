@@ -61,11 +61,18 @@ per service follows three rules, which it restates under **Finishing the Run**:
 3. Before the final message, `python3 ${CLAUDE_PLUGIN_ROOT}/tools/lib/registry_check.py <project>`
    reports nothing for the skill's own entry, and that entry is not `in_progress`.
 
-Split only where the files are most of the phase's time. `/architect:design-api` was split this way
-once, one sub-agent per service: on a five-service system (2026-12-15, one run) the four parallel
-files took 4.6 of 24.6 minutes, against 19.8 for the phase unsplit in the reference run, and its
-output tokens about doubled. Reading, deciding what the services share and joining the results were
+Split only where a measurement shows it is faster: two splits were built, measured and dropped.
+`/architect:design-api` was split this way once, one sub-agent per service: on a five-service
+system (2026-12-15, one run) the four parallel files took 4.6 of 24.6 minutes, against 19.8 for the
+phase unsplit in the reference run, and its output tokens about doubled. Reading, deciding what the services share and joining the results were
 the other 20 minutes, so the split was removed (#431).
+
+`/architect:generate-scalardb-code` looked like the better case, since most of its time is file
+writing. One service with six contexts was written by four parallel sub-agents, each in its own copy
+(2026-12-16, one run each way from the same design): 66.6 minutes and USD 53.01, against 52.9
+minutes and USD 22.37 unsplit. The sub-agents together wrote almost twice as much code, so an
+estimate that assumes the same output in parallel is too optimistic. It was not merged (#428; the
+code and the numbers are in #444).
 
 Where a split is worth it, a sub-agent writes only its own files. The shared ones — the registry
 entry, the graph, the ADRs, the Open Questions — are written by the skill itself after the join:
