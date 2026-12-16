@@ -56,6 +56,9 @@ Glob for all available design documents:
 
 Record the full list of found file paths — these will be passed to sub-agents.
 
+Before the reviewers start, discard what an earlier run saved for this perspective, as its own shell
+call: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> risk begin`.
+
 ### Step 2: Spawn Four Parallel Dimension Reviewers
 
 In a **single message**, issue all four Agent() calls simultaneously so they run in parallel:
@@ -247,13 +250,23 @@ Return only this JSON (no markdown fences, no explanation):
 
 ### Step 3: Merge and Write Output
 
-After all four Tasks complete, compute the weighted score and write output:
+After all four Tasks complete, write the report with the assembler. It copies the findings as the
+reviewers worded them and computes the score; do not write them out again
+(@skills/common/sub-agent-patterns.md § Writing a Review From Its Reviewers' Results: the fields,
+and what to do for a dimension it names as missing):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> risk write summary='<2-3 sentences>'
+```
+
+The score and the shape it writes, which are also yours to follow where that section has you write
+the file yourself:
 
 ```
 weighted_score = round(0.30 × scoreA + 0.30 × scoreB + 0.25 × scoreC + 0.15 × scoreD, 2)
 ```
 
-Write `reports/review/individual/review-risk.json`:
+`reports/review/individual/review-risk.json`:
 ```json
 {
   "perspective": "risk",

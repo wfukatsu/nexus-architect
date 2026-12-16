@@ -184,6 +184,9 @@ of `rules/reports/eli5-summary.md`: required when `options.eli5` of the project'
 call that runs `tools/lib/phase_stamp.py`, in the background (`async`) and, waiting, at Stop/SubagentStop — `claude -p` kills a background hook at teardown, and
 the turn-end firing is the one that flushes the pending bucket.
 
+`record_review_dimension.py` runs at the `SubagentStop` of `architect:design-reviewer` and saves the
+dimension it returned under `work/review-dimensions/`, for `tools/lib/review_assemble.py`.
+
 `block-on-gate-fail.sh` is the one `PreToolUse` hook. It runs before every Bash call and stands down
 before parsing anything unless the event mentions a push or a PR/MR; then it refuses `git push` (not
 `--dry-run`), `gh pr create|merge`, `glab mr create|merge` and the `gh api` / `glab api` calls that

@@ -115,6 +115,29 @@ An orchestrator keeps the load under the limit in the first place: phases that f
 few at a time (`/architect:pipeline` § Phase Execution), and a skill that re-runs the review
 perspectives issues two of them, waits, then the next two.
 
+## Writing a Review From Its Reviewers' Results
+
+A design-review skill spawns one reviewer per dimension, and each returns its findings as JSON.
+Writing them out again took the skill up to two minutes and reworded every finding: in one run 168
+of 168 had changed and 44 had lost a third of their text or more, while no score had (#457). So a
+script copies them:
+
+1. `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> <perspective> begin`
+   before the reviewers start. Under Claude Code the `SubagentStop` hook then saves each reply to
+   `work/review-dimensions/`.
+2. `… <perspective> write summary='…'` after they returned. Read the replies first: what is yours to
+   decide is given by finding id, with a reason, and each field may be repeated —
+   `drop='<id>:<reason>'` for a finding that another of this perspective already states or that does
+   not hold, `severity='<id>:<level>:<reason>'` where the skill's own rules set the severity,
+   `self_scored='<dimension>'` for one you scored. Single quotes keep `$` and backticks literal.
+3. It exits 1 and writes nothing when it has no usable result for a dimension, naming it. Write that
+   dimension's JSON, in the shape its prompt gives, to `work/review-dimensions/<dimension>.json` and
+   run `write` again. This is the case for a reviewer that ran as `general-purpose` and for a
+   dimension you scored yourself.
+4. When it names every dimension — a runtime without hooks, or a run whose prompt told you to score
+   them all yourself — write the report file yourself instead, in the shape the skill shows.
+5. A file it wrote but reports a problem in is corrected with Edit, as is anything the skill adds to it.
+
 ## Pattern 1: Codebase Exploration
 
 Used for surveying the structure of large codebases.

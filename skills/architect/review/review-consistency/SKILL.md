@@ -51,7 +51,7 @@ since the checks below read them, not only their Markdown projections:
 
 Record the full list of found file paths — these will be passed to sub-agents. Record the output
 of every validator run below as well: it goes into the `<VALIDATOR_OUTPUT>` block of the Task
-prompts and into the `validators` object of the result (Step 3). Every "unless the model's Open
+prompts (the assembler records it in the result, Step 3). Every "unless the model's Open
 Items already records it with an owner" clause below applies uniformly — a violation the owning
 artifact already tracks with an owner is a **minor** finding, never a major one.
 
@@ -91,6 +91,9 @@ an `OQ-` is checked against the store); every `type: decision` node carries the 
 `upstream` and its report paths in `sources` (rule §4); and a decision a design document states in
 prose — a relationship pattern, a partition key, a reclassified context — has its record, unless
 the document's Open Items already records the missing ADR with an owner.
+
+Before the reviewers start, discard what an earlier run saved for this perspective, as its own shell
+call: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> consistency begin`.
 
 ### Step 2: Spawn Three Parallel Dimension Reviewers
 
@@ -272,13 +275,27 @@ Return only this JSON (no markdown fences, no explanation):
 
 ### Step 3: Merge and Write Output
 
-After all three Tasks complete, compute the weighted score and write output:
+After all three Tasks complete, write the report with the assembler. It copies the findings as the
+reviewers worded them and computes the score; do not write them out again
+(@skills/common/sub-agent-patterns.md § Writing a Review From Its Reviewers' Results: the fields,
+and what to do for a dimension it names as missing):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> consistency write summary='<2-3 sentences>'
+```
+
+The assembler also runs the validators of Step 1 again and records them under `validators`. The
+severity rule of Step 1 (a violation already tracked with an owner is minor) is applied with
+`severity=`.
+
+The score and the shape it writes, which are also yours to follow where that section has you write
+the file yourself:
 
 ```
 weighted_score = round(0.35 × scoreA + 0.35 × scoreB + 0.30 × scoreC, 2)
 ```
 
-Write `reports/review/individual/review-consistency.json`:
+`reports/review/individual/review-consistency.json`:
 ```json
 {
   "perspective": "consistency",

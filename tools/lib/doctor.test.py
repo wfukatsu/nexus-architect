@@ -128,6 +128,7 @@ def main():
               inst["hooks registered (architect 0.59.0)"]["status"] == "warn"
               and "record_token_usage.py" in inst["hooks registered (architect 0.59.0)"]["detail"], inst["hooks registered (architect 0.59.0)"])
         write(os.path.join(install_dir, "hooks", "record_token_usage.py"), "#!/usr/bin/env python3\n")
+        write(os.path.join(install_dir, "hooks", "record_review_dimension.py"), "#!/usr/bin/env python3\n")
         inst = by_check(Dr.check_install("0.60.0", home, ROOT, "argument"))
         check("every script present: hooks registered is ok",
               inst["hooks registered (architect 0.59.0)"]["status"] == "ok", inst["hooks registered (architect 0.59.0)"])
