@@ -172,6 +172,8 @@ Agent(
            on each and do not finish until they have returned and the phase's outputs are written.
            If a call is refused because the concurrent sub-agent limit is reached, do not retry:
            do that part yourself and say in the output which parts were not delegated.
+           If you have an advisor tool, consult it at most once, after the outputs are written and
+           before you reply. Tell every sub-agent you spawn not to consult it.
            Before you reply, run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/validate-reports.py" {project_dir}
            <path> …` with the files you wrote under `reports/`, and fix what it reports: the
            output hooks do not see a file that a shell command or a script wrote.

@@ -51,6 +51,14 @@ Record the full list of found file paths — these will be passed to all sub-age
 In a **single message**, issue all four Agent() calls simultaneously so they run in parallel.
 Each evaluator scores all identified modules on its specific axis.
 
+The four evaluators are the method at every input size: a small codebase or a short module list is
+not a reason to score the axes in this context instead. Each axis is scored without sight of the
+other three, and the MMI is compared with other runs; a self-scored axis is not the same
+measurement (#463). Score an axis here only when its Agent() call was refused (the concurrent
+sub-agent limit) or the caller's prompt said to do less — and then name that axis under
+`self_scored_layers` in the frontmatter of both reports, with the reason under the overview's
+Summary, and say so in the reply. With all four delegated, write `self_scored_layers: []`.
+
 **Task A — Cohesion Axis**
 ```
 Agent(
@@ -256,6 +264,7 @@ skill: evaluate-mmi
 generated_at: "<ISO-8601>"
 input_files:
   - reports/01_analysis/
+self_scored_layers: []
 ---
 
 # MMI Per-Module Evaluation
@@ -290,6 +299,7 @@ skill: evaluate-mmi
 generated_at: "<ISO-8601>"
 input_files:
   - reports/01_analysis/
+self_scored_layers: []
 ---
 
 # MMI Evaluation Overview
