@@ -90,3 +90,4 @@
 
 - `delivery/gitlab-cicd.md`: 変更なし（再確認のみ）。出典 `gitlab-dind`（Docker-in-Docker）の更新は、`config.toml` の例の token を `TOKEN` から `"<runner_authentication_token>"` に改めただけで、privileged mode が container の security mechanism を弱めるという警告、image の version 固定、TLS の記述は維持されている。出典 `gitlab-yaml`（CI/CD YAML syntax）の更新は、255 文字を超える `workflow:name` の切り詰めの GA（GitLab 19.8）、job の `timeout` が runner の上限を超える場合は runner の上限が使われること、`timeout` が CI/CD variable に対応しないことの追記で、本書が触れていない機能であり設計指針に影響なし。
 - `delivery/argocd.md`: 変更なし（再確認のみ）。PR #438 の後の収集で、出典 `argocd-declarative`（Declarative Setup）の更新を検出した。resource の除外を使う場面の説明 1 文の言い換えで、意味は変わらない。宣言的管理と AppProject による制限の記述は引き続き支持される。
+- `architecture/technology-stack.md`: 確認事項の表の「最新 stable」を 2026-12-16 時点の公開 release に更新（`knowledge/okf-k8s-tf-upstream/REPORT.md`）。差の区分（major / minor）は変わらない。対象実装の記述、`verified`、`stale_after`（2026-12-28）は動かしていない。出典が非公開のため、再確認の完了はリポジトリ所有者の判断を待つ。
