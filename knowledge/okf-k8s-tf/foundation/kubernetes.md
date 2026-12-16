@@ -5,9 +5,9 @@ description: managed Kubernetes 上で安全で可用性のあるワークロー
 resource: "https://kubernetes.io/docs/home/"
 tags: [kubernetes, workloads, networking, security, operations]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:official-document-cross-check", at: "2026-09-28T00:00:00+09:00" }
+verified: { by: "process:official-document-cross-check", at: "2026-12-16T00:00:00+09:00" }
 status: stable
-stale_after: 2026-12-28
+stale_after: 2027-02-28
 sources:
   - { id: k8s-workloads, resource: "https://kubernetes.io/docs/concepts/workloads/", title: Workloads, author: "team:kubernetes" }
   - { id: k8s-prod, resource: "https://kubernetes.io/docs/setup/production-environment/", title: Production environment, author: "team:kubernetes" }
@@ -78,5 +78,5 @@ Kubernetes の security は Develop、Distribute、Deploy、Runtime の lifecycl
 
 # 確認事項
 
-- 対象実装の基準は Kubernetes 1.35 系で、version はクラスターごとに異なる。2026-09-28 時点の最新 stable は 1.37.1（minor 2 つ差）。Kubernetes project は直近 3 minor の release branch を保守するため、1.35 は保守対象の最古の系統であり、EOL は 2027-02-28（endoflife.date）。[k8s-version-skew]
+- 対象実装の基準は Kubernetes 1.35 系で、version はクラスターごとに異なる。2026-12-16 時点の最新 stable は 1.37.4（minor 2 つ差）。Kubernetes project は直近 3 minor の release branch を保守するため、1.35 は保守対象の最古の系統であり、EOL は 2027-02-28（endoflife.date）。本書の `stale_after` はこの日に合わせている。[k8s-version-skew]
   - EKS、AKS、GKE それぞれの 1.35 標準サポート終了日と、1.36/1.37 への upgrade 計画（kubectl、Provider、add-on、CRD/chart の互換を含む）を決める。
