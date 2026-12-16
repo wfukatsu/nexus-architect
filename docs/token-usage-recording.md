@@ -7,8 +7,8 @@ usage, and prices are `skills/common/references/model-pricing.json`.
 ## What the hook does
 
 The `record_token_usage.py` hook (wired in `hooks/hooks.json` as `PostToolUse` on
-`Write|Edit|Agent`, plus `Stop` and `SubagentStop`) runs during
-execution:
+`Write|Edit|Agent` and on the Bash call that runs `tools/lib/phase_stamp.py`, plus `Stop` and
+`SubagentStop`) runs during execution:
 
 1. **Activates only inside an initialized project** (`work/pipeline-progress.json` must
    exist — created by `/architect:init-output`). It stays inert everywhere else.

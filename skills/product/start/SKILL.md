@@ -75,7 +75,8 @@ or without a `product` block changes nothing here.
 3. Execute implemented skills in dependency order, updating `work/pipeline-progress.json`
    **twice per phase** — `status: "in_progress"` with `plugin: "product"` and `started_at`
    *before* invoking the skill, then `completed` (or `failed`) with `completed_at`,
-   `outputs` and `summary` after it returns (@skills/common/progress-registry.md). The
+   `outputs` and `summary` after it returns (@skills/common/progress-registry.md), written with
+   `tools/lib/phase_stamp.py` (§ The Stamp Command there) rather than by editing the file. The
    pre-write is what makes `/product:report-status` show the phase as running and what
    attributes its tokens to it; `plugin` is what keeps that attribution off the architect
    pipeline's phase of the same name, since both pipelines write this one file — add to it,

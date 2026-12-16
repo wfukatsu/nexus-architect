@@ -242,7 +242,8 @@ rather than leaving the omission silent.
    `plugin: "architect"` and `started_at` *before* invoking the skill, then `completed` /
    `failed` with `completed_at`, `outputs` and `summary` after it returns — or
    `awaiting_approval` when it returned questions, until they are answered (see Phase Execution)
-   (@skills/common/progress-registry.md). The pre-write is what makes
+   (@skills/common/progress-registry.md), written with `tools/lib/phase_stamp.py` (§ The Stamp
+   Command there) rather than by editing the file. The pre-write is what makes
    `/architect:report-status` show the phase as running and what attributes its token cost
    to it; `plugin` is what keeps that attribution off the product pipeline's phase of the
    same name. On the handoff path this file already holds product's phases — add to it,

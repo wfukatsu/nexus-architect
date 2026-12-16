@@ -124,6 +124,32 @@ therefore writes twice:
 A skill invoked on its own does the same for its own phase. Long phases may refresh
 `note` and `updated_at` between steps; nothing depends on it, and it is never required.
 
+## The Stamp Command
+
+An orchestrator writes its stamps with one command instead of editing the JSON (#455: 61 edits in
+one run, each one generated text). One call ends the phases that returned and starts the next:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/phase_stamp.py" <project_dir> plugin=architect \
+  completed evaluate-mmi outputs=reports/02_evaluation/mmi-overview.md summary='MMI 55%: needs improvement' \
+  failed evaluate-ddd summary='no domain layer report' \
+  in_progress integrate-evaluations
+```
+
+A group is a status, the phases it applies to (several names may share `in_progress` or
+`skipped`), and the fields `outputs=` (comma separated), `summary=` and `note=`. `completed` needs
+`outputs=` and `summary=`; `failed` and `skipped` need `summary=`. `warning=` and `error=` append to
+the registry's lists. The command sets the times, names the `plugin`, leaves every other entry and
+key alone, and uses `<plugin>:<phase>` where the rule below asks for it. It writes nothing and says
+why when an output does not exist, a phase is not the pipeline's (exit 2), or a shared name has no
+`plugin`. It checks that outputs exist, not that this run wrote them: that check stays the
+orchestrator's.
+
+`hooks/hooks.json` runs the token-usage hook after this command, as after an Edit. A stamp written by
+any other shell command is seen only at the next firing, and the tokens in between are charged to
+the wrong phase — so where the command is refused, edit the file with the Edit tool. `options`,
+`gates` and `resume_point` are written with Edit; the command does not touch them.
+
 ## One Registry, Two Pipelines
 
 `work/pipeline-progress.json` is **shared** by the product and architect pipelines — a
@@ -216,7 +242,7 @@ happened and who did it. Writer: `tools/lib/audit_log.py` (library and command l
 
 | Event | Written by | When |
 |-------|------------|------|
-| `PHASE_STARTED` / `PHASE_COMPLETED` / `PHASE_FAILED` / `PHASE_SKIPPED` / `PHASE_AWAITING_APPROVAL` / `PHASE_REVISING` | `hooks/record_token_usage.py` under Claude Code (`source: hook`); on a runtime without hooks (Codex, Omnigent) the orchestrator itself, right after each registry stamp, with the command below (`source: skill`) — the hook reads a Claude Code payload from stdin and does nothing when run by hand | A phase's `status` changed to that value since the hook last fired (its first firing on a project baselines and emits nothing). `ts` is the registry's stamp for that status — `started_at`, `completed_at`, or `updated_at` for the human-gate statuses — not the hook's clock, which dates an event only when the entry carries no stamp; a phase that went from `pending` past `in_progress` between two firings gets its `PHASE_STARTED` reconstructed from `started_at`. The hook fires on Write / Edit / Agent / Stop, so a stamp written through a shell command (a `stamp` tool, a script) is observed at the next firing, not when it is written — an orchestrator that wants the event live writes the stamp with Write or Edit |
+| `PHASE_STARTED` / `PHASE_COMPLETED` / `PHASE_FAILED` / `PHASE_SKIPPED` / `PHASE_AWAITING_APPROVAL` / `PHASE_REVISING` | `hooks/record_token_usage.py` under Claude Code (`source: hook`); on a runtime without hooks (Codex, Omnigent) the orchestrator itself, right after each registry stamp, with the command below (`source: skill`) — the hook reads a Claude Code payload from stdin and does nothing when run by hand | A phase's `status` changed to that value since the hook last fired (its first firing on a project baselines and emits nothing). `ts` is the registry's stamp for that status — `started_at`, `completed_at`, or `updated_at` for the human-gate statuses — not the hook's clock, which dates an event only when the entry carries no stamp; a phase that went from `pending` past `in_progress` between two firings gets its `PHASE_STARTED` reconstructed from `started_at`. The hook fires on Write / Edit / Agent / Stop and after the stamp command (§ The Stamp Command); a stamp written by another shell command is observed at the next firing, not when it is written |
 | `GATE_APPROVED` / `GATE_REJECTED` / `GATE_SKIPPED` | `deliver-backlog` (stage c), `merge-issue` (Step 2), `capture-followup` (Step 3), `/product:validate-assumptions` (the go / no-go) | The user approved or rejected at the gate; `GATE_SKIPPED` when the flag that names that action (`--yes-pr`, `--yes-merge`, `--yes-issues`; `--auto` for a plan confirmation) pre-authorised it, with the flag in `detail` — and when `/product:start --auto` proceeded on a computed `go` without the business sponsor being asked (`detail="--auto: sponsor not asked"`), so the log never reads as an approval |
 | `QUESTION_ASKED` / `QUESTION_ANSWERED` / `QUESTION_DEFERRED` | Every skill that asks, per `rules/reports/open-questions.md` §6; `tools/lib/workshop_sheet.py` (`render` → `QUESTION_ASKED` naming the sheet, `collect` → `QUESTION_ANSWERED` with the signer as actor, §9) | A question was put to the user (`ref` = its `OQ-`), answered, or left `deferred` / `unasked` / `external` |
 | `ADR_RECORDED` | The five skills that write ADRs (`redesign`, `design-microservices`, `design-scalardb`, `design-data-layer`, `design-api`), per `rules/design/architecture-decision-records.md` §4 | A record was appended (`ref` = its `ADR-`) |
