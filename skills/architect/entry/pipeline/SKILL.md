@@ -240,7 +240,19 @@ issued together spawn three or four reviewers each — 27 in all — and on v2.1
 calls were refused ("Concurrent subagent limit reached … Do not retry"); four reviews then scored
 some dimensions themselves instead of independently. Three phases and their sub-agents stay under
 the limit: issue the first three calls in one message, wait for all three, then issue the next
-three. The evaluation group is three phases and is unaffected. A phase that is refused a call
+three. The evaluation group is three phases and is unaffected.
+
+The review perspectives go out in these two batches, whatever order the manifest lists them in:
+
+1. `review-risk`, `review-api-security`, `review-consistency`
+2. `review-scalardb` or `review-data-integrity`, `review-operations`, `review-business`
+
+A batch lasts as long as its slowest phase, so the three slow ones belong together: in one
+measured run they took 452, 385 and 320 s against at most 203 s for the others, and that run, with
+them split between the batches, waited for a slow one twice (#457). A perspective the depth, a condition or the user left out
+leaves its batch smaller; when no more than three are left in all, they go out together.
+
+A phase that is refused a call
 anyway issues it again once its other calls return (@skills/common/sub-agent-patterns.md § When a
 sub-agent cannot be started); a part it still had to do itself is named in its output — record it
 under `warnings`.

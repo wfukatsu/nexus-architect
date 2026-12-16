@@ -327,7 +327,8 @@ Keep these sub-agents in the foreground where the Agent tool lets you — `run_i
 on every call, the calls of a parallel group included: the next step needs the result, a
 non-interactive run stops background work ten minutes after the turn ends, and a phase whose own
 sub-agents went to the background returns with nothing written (@skills/architect/entry/pipeline/SKILL.md § Phase
-Execution has the measurements). Start at most three phases of a parallel group at a time: Claude
+Execution has the measurements). Start at most three phases of a parallel group at a time, the
+review perspectives in the two batches that section lists: Claude
 Code runs 20 sub-agents at once, counting the ones each phase spawns, and refuses the calls beyond
 that.
 
