@@ -243,6 +243,29 @@ check("the pipeline says a cheaper method under a budget cap is recorded and rep
       "short of budget" in pipeline_text and "`warnings`" in pipeline_text
       and "final message to the user" in pipeline_text and "Never drop a phase" in pipeline_text)
 
+# A batch lasts as long as its slowest phase, so the pipeline names which perspectives go together (#457).
+section = pipeline_text.partition("The review perspectives go out in these two batches")[2].partition("A batch lasts")[0]
+batches = [re.findall(r"`(review-[a-z-]+)`", line) for line in section.splitlines() if re.match(r"\d\. ", line)]
+with open(os.path.join(ROOT, "skills", "review-registry.json"), encoding="utf-8") as fh:
+    perspectives = {p["skill"]: p["conditions"] for p in json.load(fh)["perspectives"]}
+check("the two review batches hold every perspective once",
+      len(batches) == 2 and sorted(sum(batches, [])) == sorted(perspectives), batches)
+check("the three slowest perspectives share a batch",
+      batches and set(batches[0]) == {"review-risk", "review-api-security", "review-consistency"}, batches)
+
+
+def spawned(skill):
+    with open(skill_paths.skill_file(skill, "architect", ROOT), encoding="utf-8") as fh:
+        return len(re.findall(r"^Agent\($", fh.read(), re.M))
+
+
+for condition in ("scalardb_enabled", "scalardb_disabled"):
+    for number, batch in enumerate(batches, 1):
+        running = [s for s in batch if perspectives.get(s) in ("always", condition)]
+        load = len(running) + sum(spawned(s) for s in running)
+        check("review batch %d is three phases and stays under the 20 sub-agent limit (%s)" % (number, condition),
+              len(running) == 3 and 12 <= load < 20, (running, load))
+
 # A skill that emits code per service may split the work across sub-agents on its own. Headless,
 # a background sub-agent dies with the caller's turn and the run still exits 0 (#388), so each
 # such skill says to stay in the foreground and to build what it wrote before stamping the phase.
