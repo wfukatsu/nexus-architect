@@ -107,8 +107,7 @@ case "$cmd" in
     # `/architect:*` as an installed user's do and the installed copies stay out of the measurement.
     STAGE="$(mktemp -d "${TMPDIR:-/tmp}/nexus-outcome-plugin.XXXXXX")"
     trap 'rm -rf "$STAGE"' EXIT
-    rsync -a --exclude .git --exclude knowledge --exclude samples --exclude evals \
-      --exclude node_modules --exclude reports --exclude generated --exclude work "$ROOT/" "$STAGE/"
+    "$ROOT/tools/lib/stage_tree.sh" "$ROOT" "$STAGE" /evals
     rm -f "$STAGE/.claude-plugin/marketplace.json"
     python3 "$ROOT/tools/lib/stage_plugin.py" "$ROOT/.claude-plugin/marketplace.json" architect "$STAGE"
     echo "task $task -> $PROJECT"

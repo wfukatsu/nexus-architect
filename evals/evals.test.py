@@ -173,6 +173,33 @@ invocation = re.search(r'^.*claude -p "\$command".*$', runner, re.M)
 check(invocation is not None and "< /dev/null" in invocation.group(0),
       'tools/eval-outcomes.sh: the `claude -p "$command"` call must redirect stdin from /dev/null')
 
+# The staged plugin is the repository without its top-level answer and output directories, and nothing
+# else is missing: an exclude that matched at any depth left rules/knowledge/ and rules/reports/ out of
+# every eval for three days (#445). Run over empty files with the names of the tracked ones.
+import subprocess
+import tempfile
+
+tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
+tracked = [name for name in tracked if name]
+LEFT_OUT = ("knowledge/", "samples/", "reports/", "generated/", "work/")
+for script, extra in (("tools/eval-plugin.sh", "/evals/results"), ("tools/eval-outcomes.sh", "/evals"),
+                      ("evals/review-recall/run.sh", "/evals")):
+    text = (ROOT / script).read_text(encoding="utf-8")
+    check(f'"$ROOT/tools/lib/stage_tree.sh" "$ROOT" "$STAGE" {extra}\n' in text,
+          f"{script}: must stage the tree through tools/lib/stage_tree.sh with {extra} left out")
+    with tempfile.TemporaryDirectory() as tmp:
+        source, stage = Path(tmp, "source"), Path(tmp, "stage")
+        stage.mkdir()
+        for name in tracked + ["evals/results/run/scorecard.json", "work/state.json", "reports/a.md"]:
+            path = source / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        subprocess.run([ROOT / "tools/lib/stage_tree.sh", source, stage, extra], check=True)
+        staged = {p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file()}
+        expected = {n for n in tracked if not n.startswith(LEFT_OUT + (extra[1:] + "/",))}
+        check(staged == expected, f"{script}: the stage differs from the repository: "
+              f"missing {sorted(expected - staged)[:5]}, extra {sorted(staged - expected)[:5]}")
+
 if failures:
     print(f"FAIL: {len(failures)} of {checks} checks")
     for message in failures:
