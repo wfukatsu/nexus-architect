@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-15T11:11:15Z",
+  "checked_at": "2026-12-16T09:00:44Z",
   "pages": {
     "https://argo-cd.readthedocs.io/en/stable/": {
       "title": "Argo CD - Declarative GitOps CD for Kubernetes",
@@ -34,8 +34,8 @@
       "cited_by": [
         "delivery/argocd.md"
       ],
-      "sha256": "sha256:9dae4cb030c933cf2dfbda451e09dbcaf4a0a0371b969da260ebd115e95575ce",
-      "chars": 70430,
+      "sha256": "sha256:1c96e6929fcd0575f2a4e60df9acb4bfbfb88eff750357f33bf37207687629c1",
+      "chars": 70448,
       "outline": [
         "# Declarative Setup¶",
         "## Quick Reference¶",
@@ -76,7 +76,7 @@
         "# changes to config maps",
         "### Server-Side Apply Requirement¶"
       ],
-      "changed_at": "2026-12-11T00:06:44Z"
+      "changed_at": "2026-12-16T09:00:44Z"
     },
     "https://argo-cd.readthedocs.io/en/stable/operator-manual/security/": {
       "title": "Overview - Argo CD - Declarative GitOps CD for Kubernetes",
@@ -1584,15 +1584,15 @@
       "drift_changed_at": null
     },
     "Argo CD": {
-      "latest": "3.6.6",
-      "released": "2026-12-10",
+      "latest": "3.6.7",
+      "released": "2026-12-15",
       "source": "https://github.com/argoproj/argo-cd/releases",
       "bundle_states": "",
       "cited_by": [
         "delivery/argocd.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-11T00:06:44Z",
+      "changed_at": "2026-12-16T09:00:44Z",
       "drift_changed_at": null
     },
     "Argo CD Image Updater": {
@@ -1914,11 +1914,6 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     }
   },
-  "pending": {
-    "delivery/gitlab-cicd.md": [
-      "page changed 2026-12-15: https://docs.gitlab.com/ci/docker/docker_in_docker/",
-      "page changed 2026-12-15: https://docs.gitlab.com/ci/yaml/"
-    ]
-  },
-  "pending_as_of": "2026-12-15"
+  "pending": {},
+  "pending_as_of": "2026-12-16"
 }
