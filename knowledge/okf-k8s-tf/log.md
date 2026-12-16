@@ -83,3 +83,10 @@
 - `architecture/supporting-stack.md`（同上）: 変更なし（再確認のみ）。Kubernetes 周辺の 9 行とクラウドサービスの列挙は、いずれも現行のリポジトリに存在する。日付は同じく更新。
 - 対象実装の階層は引き続き §4 の snapshot に対する記述である。snapshot 以降にリポジトリ側で増減した周辺コンポーネントは、本書の記述範囲を変えないため反映していない（snapshot の取り直しは別の判断）。
 - `architecture/technology-stack.md`: 確認事項に 1 項目を追加（基準 snapshot 以降のリポジトリ更新と、snapshot を取り直すかどうかの判断）。本書は今回の再確認対象ではなく、`verified` と `stale_after` は動かしていない。
+
+## 2026-12-16
+
+公開 upstream との照合（`/architect:revise-knowledge`、PR #438 の週次 refresh を受けて）。対象実装の記述は変更していない。
+
+- `delivery/gitlab-cicd.md`: 変更なし（再確認のみ）。出典 `gitlab-dind`（Docker-in-Docker）の更新は、`config.toml` の例の token を `TOKEN` から `"<runner_authentication_token>"` に改めただけで、privileged mode が container の security mechanism を弱めるという警告、image の version 固定、TLS の記述は維持されている。出典 `gitlab-yaml`（CI/CD YAML syntax）の更新は、255 文字を超える `workflow:name` の切り詰めの GA（GitLab 19.8）、job の `timeout` が runner の上限を超える場合は runner の上限が使われること、`timeout` が CI/CD variable に対応しないことの追記で、本書が触れていない機能であり設計指針に影響なし。
+- `delivery/argocd.md`: 変更なし（再確認のみ）。PR #438 の後の収集で、出典 `argocd-declarative`（Declarative Setup）の更新を検出した。resource の除外を使う場面の説明 1 文の言い換えで、意味は変わらない。宣言的管理と AppProject による制限の記述は引き続き支持される。

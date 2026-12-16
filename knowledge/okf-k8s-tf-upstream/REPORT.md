@@ -1,7 +1,7 @@
 ---
 title: "okf-k8s-tf upstream report"
 schema_version: 1
-generated_at: "2026-12-15T11:11:15Z"
+generated_at: "2026-12-16T09:00:44Z"
 generator: tools/refresh-okf-k8s-tf.py
 ---
 
@@ -13,29 +13,19 @@ Observed-implementation statements (対象実装) are facts about a private snap
 
 ## Awaiting re-verification
 
-Cumulative: a document leaves this list when it is re-verified
-(`/architect:revise-knowledge`, which moves its `verified.at`).
-
-| Document | Why |
-|---|---|
-| `delivery/gitlab-cicd.md` | page changed 2026-12-15: https://docs.gitlab.com/ci/docker/docker_in_docker/<br>page changed 2026-12-15: https://docs.gitlab.com/ci/yaml/ |
+None.
 
 ## Pages
 
 Checked 54 public pages.
-
-### Content changed
-
-- https://docs.gitlab.com/ci/docker/docker_in_docker/ — cited by `delivery/gitlab-cicd.md`
-- https://docs.gitlab.com/ci/yaml/ — cited by `delivery/gitlab-cicd.md`
 
 ## Releases
 
 | Technology | Bundle states | Latest stable | Released | Behind | Source |
 |---|---|---|---|---|---|
 | Alertmanager | — | 0.35.1 | 2026-11-24 | — | https://github.com/prometheus/alertmanager/releases |
-| Alloy | — | **1.23.0** | 2026-12-14 | — | https://github.com/grafana/alloy/releases |
-| Argo CD | — | 3.6.6 | 2026-12-10 | — | https://github.com/argoproj/argo-cd/releases |
+| Alloy | — | 1.23.0 | 2026-12-14 | — | https://github.com/grafana/alloy/releases |
+| Argo CD | — | 3.6.7 | 2026-12-15 | — | https://github.com/argoproj/argo-cd/releases |
 | Argo CD Image Updater | — | 1.5.1 | 2026-11-24 | — | https://github.com/argoproj-labs/argocd-image-updater/releases |
 | Beyla | — | 3.46.0 | 2026-12-02 | — | https://github.com/grafana/beyla/releases |
 | Cosign | 2.6.1 | 3.1.6 | 2026-11-25 | major | https://github.com/sigstore/cosign/releases |
@@ -49,7 +39,7 @@ Checked 54 public pages.
 | Kyverno | 1.18 | 1.20.0 | 2026-11-12 | minor | https://github.com/kyverno/kyverno/releases |
 | Loki | — | 3.7.11 | 2026-11-27 | — | https://github.com/grafana/loki/releases |
 | OpenCost | — | 1.121.5 | 2026-11-25 | — | https://github.com/opencost/opencost/releases |
-| Prometheus | — | **3.17.0** | 2026-12-11 | — | https://github.com/prometheus/prometheus/releases |
+| Prometheus | — | 3.17.0 | 2026-12-11 | — | https://github.com/prometheus/prometheus/releases |
 | Pyrra | — | 0.10.2 | 2026-09-18 | — | https://github.com/pyrra-dev/pyrra/releases |
 | Tempo | — | 3.1.2 | 2026-12-10 | — | https://github.com/grafana/tempo/releases |
 | Terraform | 1.14.8 | 1.17.3 | 2026-12-02 | minor | https://github.com/hashicorp/terraform/releases |
