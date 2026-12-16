@@ -262,6 +262,18 @@ def main():
         check("an empty document is rejected",
               any("document" in e for e in validate_state_machine_manifest(empty, root)))
 
+        # The skill validates the manifest before it writes the documents (#456), so a missing
+        # document must not hide what is wrong with the model.
+        early = copy.deepcopy(WELL_FORMED)
+        early["machines"][0]["document"] = "reports/03_design/state-machines/not-written-yet.md"
+        errors = validate_state_machine_manifest(early, root)
+        check("before its document exists, a good model reports that one line only",
+              len(errors) == 1 and ".document:" in errors[0], errors)
+        early["machines"][0]["transitions"][0]["consistency"] = "bogus"
+        errors = validate_state_machine_manifest(early, root)
+        check("... and a wrong one is still reported in full",
+              len(errors) == 2 and any("consistency must be" in e for e in errors), errors)
+
         os.remove(os.path.join(root, MANIFEST_PATH))
         manifest, errors = load_and_validate(root)
         check("a project with no manifest is not an error — the phase is optional",
@@ -273,6 +285,18 @@ def main():
         check("unreadable JSON is reported, not raised", manifest is None and errors, errors)
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+    skill = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "skills", "architect",
+                         "design", "design-state-machine", "SKILL.md")
+    with open(skill, encoding="utf-8") as handle:
+        text = handle.read()
+    order = text.partition("\n## Writing Order\n")[2].partition("\n## ")[0]
+    steps = [order.find(s) for s in ("Read every input", "`state-machine-manifest.json` only",
+                                     "Run the validator", "Write each Markdown document")]
+    check("the skill reads, writes the manifest, validates, and only then writes the documents",
+          -1 not in steps and steps == sorted(steps), steps)
+    check("both the interactive and the --auto path follow that order",
+          text.count("§ Writing Order") == 2, text.count("§ Writing Order"))
 
     print()
     print("%d check(s), %d failure(s)" % (CHECKS, FAILURES))

@@ -71,6 +71,7 @@ The modeling method, the seven well-formedness rules and the concurrency contrac
 | reports/01_analysis/data-model-analysis.md | Optional | /architect:analyze-data-model — existing status columns are the strongest evidence of an implicit machine |
 | reports/04_stories/domain-story-{domain}.md | Optional | /architect:create-domain-story — the activity sequence is a transition sequence |
 | reports/02_spec/feature-list.md | Optional | /product:define-features — `FEAT-` commands map to events |
+| reports/03_design/adr/ | Recommended when present | /architect:redesign and the later design skills — a decision on a transaction boundary or on a status fixes the consistency class or a state. Read the index, then the records that name a modeled aggregate, its commands or its transactions, **before the manifest is written** |
 | reports/03_design/scalardb-transaction.md | Optional | /architect:design-scalardb — when it already exists, its TX- entries fix the consistency class. The aggregate manifest's `consistency` is the **same** concept seen per command; when the two disagree (a `local` command that the transaction design places inside a distributed transaction), the transaction design wins for the transition, and the disagreement is written under Open Items for `review-consistency` — never silently reconciled in either direction |
 
 With none of these present, ask the user to name the aggregates and describe their lifecycle
@@ -136,7 +137,7 @@ scope, and whether the transition history is recorded (@rules/design/state-model
 
 **Stage 7 — Validate, review, write**
 Run the well-formedness checks below **before** presenting anything. Show the user the diagram, the
-matrix and any check that failed, correct together, then write the documents and the manifest.
+matrix and any check that failed, correct together, then write in the order of § Writing Order.
 When `reports/03_design/aggregates/aggregate-manifest.json` exists, **write each machine's `STM-`
 back** into its aggregate's `state_machine` field (and the aggregate document's Lifecycle
 section): the aggregate skill runs first and cannot know the id, and the aggregate validator
@@ -157,8 +158,9 @@ Derive the models without facilitation:
    that the idempotency verdicts were never asked (@rules/reports/open-questions.md §5). An aggregate whose
    every cell an input document decided (an OpenAPI replay contract, the aggregate's examples) gets
    no `OQ-` — that would re-ask what the inputs answer (@rules/reports/open-questions.md §1).
-5. Run the same well-formedness checks. A model that fails them is written with the failures listed
-   under Open Items — never silently repaired by inventing a transition.
+5. Run the same well-formedness checks and write in the order of § Writing Order. A model that
+   still fails them is written with the failures listed under Open Items — never silently repaired
+   by inventing a transition.
 6. Write each `STM-` back into `aggregate-manifest.json` as in Stage 7.
 
 Auto mode never invents a state that appears in no input. An aggregate with no evidence of a
@@ -178,8 +180,23 @@ The seven rules of @rules/design/state-modeling.md §3, in the order it is cheap
    explicitly
 
 These are also machine-checked: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/state_machine_manifest.py" <project_dir>` validates
-the emitted manifest and exits non-zero with one line per violation. Run it after writing, and treat
-a failure as a defect in the model rather than in the checker.
+the emitted manifest and exits non-zero with one line per violation. Treat a failure as a defect in
+the model rather than in the checker.
+
+## Writing Order
+
+The documents repeat what the manifest says, so a correction made after them is made twice. One run
+wrote them first and then edited two and rewrote a third, about half of everything it wrote (#456).
+
+1. Read every input of § Prerequisites that exists, the decision records included.
+2. Write `state-machine-manifest.json` only.
+3. Run the validator. On a first run it also reports one `document` line per machine, because the
+   documents do not exist yet: only those are expected here. Correct the manifest until no other
+   line is left, or until what is left is a violation to report under Open Items.
+4. Write each Markdown document from the corrected manifest, once.
+5. Write the `STM-` back, append the traceability nodes, and run the commands of § Completion
+   Criteria. A correction from here on goes into the manifest first, then into the lines of the
+   document that show it: edit those lines, do not write the document again.
 
 ## Output
 
