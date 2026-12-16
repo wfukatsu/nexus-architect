@@ -96,3 +96,8 @@
 
 - `architecture/technology-stack.md`: 中核スタックの用途と Terraform、Provider、Docker、Cosign の version は snapshot と一致した。2 点を訂正。(1) Kubernetes の version はクラスターごとに異なることを明記した。(2) Kyverno の version を特定できないとする記述を削除した。具体的な version は非公開リポジトリの情報のため記載しない。`verified` を 2026-12-16（`process:repository-inspection`）に、`stale_after` を Kubernetes 1.35 の EOL に合わせて 2027-02-28 に更新。
 - `foundation/kubernetes.md`、`security/kyverno.md`: 同じ 2 点の記述だけを訂正。両書は今回の再確認対象ではなく、`verified` と `stale_after` は動かしていない。
+
+`stale_after` 2026-12-28 の到来に先立つ、公開 upstream との照合（同日、`/architect:revise-knowledge --doc` 相当）。対象実装の記述は変更していない。
+
+- `foundation/kubernetes.md`: 設計指針は変更なし。出典 5 ページは前回の確認以降変わっておらず、controller による workload 管理（`k8s-workloads`）、RBAC・namespace の quota・ServiceAccount（`k8s-prod`）、lifecycle phase ごとの security（`k8s-security`）、component ごとの version skew と直近 3 minor（1.37、1.36、1.35）の保守（`k8s-version-skew`）の記述を支持する。確認事項の最新 stable を 1.37.4 に更新。`stale_after` は 1.35 の EOL に合わせて 2027-02-28。
+- `foundation/terraform.md`: 設計指針は変更なし。出典 6 ページは前回の確認以降変わっておらず、remote backend と locking（`tf-state`、`tf-locking`）、lock file が Provider だけを記録すること（`tf-dependency-lock`）、浅い module tree（`tf-modules`）、version の固定と `sensitive` が state から値を除去しないこと（`tf-style`）の記述を支持する。確認事項の最新 stable を 1.17.3（minor 3 つ差）に更新し、確認する release notes に 1.17 を加えた。`stale_after` は 2027-03-16。
