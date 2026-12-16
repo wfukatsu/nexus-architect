@@ -72,4 +72,4 @@ above. They are re-verified on the repository owner's instruction
 
 - `architecture/platform-architecture.md` — stale_after 2027-03-11
 - `architecture/supporting-stack.md` — stale_after 2027-03-11
-- `architecture/technology-stack.md` — stale_after 2026-12-28
+- `architecture/technology-stack.md` — stale_after 2027-02-28

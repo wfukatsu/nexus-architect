@@ -89,5 +89,5 @@ PolicyReport は現在の resource に対する評価結果であり、過去の
 - 対象実装は ClusterPolicy を使っている。Kyverno 1.20.0 は 2026-11-12 に GA となり、従来型を実行しない（CRD の削除は v1.21 の予定で、release 日は未公表）。1.19 が従来型を full support する最終系統であり、v1.20 以降へ上げる前に CEL ベースの policy type への移行を終える必要があるため、移行完了の期限と、それまで 1.19 系以前に留める判断を決める。minor version を飛ばして上げられるか、1.19 系以前の support 終了時期は、確認した公式ページに明記が無い。v1.21 の release 前に本書を再確認する（`stale_after` を 2027-03-01 に置いているのはそのため）。[kyverno-overview-1-19][kyverno-release-1-20]
 - 従来型 CRD を削除する Kyverno v1.21 の release 日と削除対象の CRD、v1.21 へ上げる前に従来型 object の export・削除が必要かを確認する。[kyverno-release-1-20]
 - v1.20 以降へ上げる際、Terraform の Kyverno module が Helm の upgrade gate（`upgrade.acknowledgeLegacyPoliciesNotEnforced`）をどう扱うか、従来型の結果が削られる前に PolicyReport の履歴を保存する必要があるかを確認する。[kyverno-release-1-20]
-- 対象実装が利用する chart/Kyverno の version（対象実装の記述からは特定できない）と、`kyverno_deprecated_api_requests_total` による従来型の利用状況を確認する。
+- 対象実装が利用する chart/Kyverno の version と、`kyverno_deprecated_api_requests_total` による従来型の利用状況を確認する。
 - PolicyReport / ClusterPolicyReport（`wgpolicyk8s.io/v1alpha2`）は Stable として継続されるが、Kyverno 1.15 以降は `openreports.io/v1alpha1` による report（alpha、controller の `--openreportsEnabled` で有効化）が代替として提供され、公式はこれを将来 `wgpolicyk8s` を deprecate して openreports.io に一本化する第一歩と位置付けている。report を読む dashboard・外部保存・CI の連携先が API group の切替に追従できるかを確認する。[kyverno-reports]
