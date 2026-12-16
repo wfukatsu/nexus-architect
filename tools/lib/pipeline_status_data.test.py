@@ -209,6 +209,11 @@ def check_real_manifests():
           arch["design-microservices"]["depends_on"])
     check("design-microservices is ordered after design-aggregate",
           order.index("design-microservices") > order.index("design-aggregate"), order)
+    # It shares the aggregate manifest and its decisions with design-state-machine: never together (#462).
+    check("design-microservices depends on design-state-machine and is ordered after it",
+          "design-state-machine" in arch["design-microservices"]["depends_on"]
+          and order.index("design-microservices") > order.index("design-state-machine"),
+          arch["design-microservices"]["depends_on"])
 
     marketplace_path = os.path.join(P.plugin_root(), ".claude-plugin", "marketplace.json")
     with open(marketplace_path, encoding="utf-8") as fh:
@@ -477,6 +482,9 @@ def check_optional_dependency(root):
           "design-aggregate" not in phases["design-state-machine"]["blocked_by"]
           and phases["design-state-machine"]["runnable"],
           phases["design-state-machine"])
+    check("a design-state-machine that never ran does not block design-microservices",
+          "design-state-machine" not in phases["design-microservices"]["blocked_by"],
+          phases["design-microservices"]["blocked_by"])
     check("the required dependency still does",
           "redesign" not in phases["design-state-machine"]["blocked_by"]
           and "design-microservices" in phases["design-scalardb"]["blocked_by"]
