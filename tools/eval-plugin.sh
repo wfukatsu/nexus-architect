@@ -28,9 +28,7 @@ esac
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/nexus-eval-$PLUGIN.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
-rsync -a --exclude .git --exclude knowledge --exclude samples --exclude 'evals/results' \
-  --exclude node_modules --exclude reports --exclude generated --exclude work \
-  "$ROOT/" "$STAGE/"
+"$ROOT/tools/lib/stage_tree.sh" "$ROOT" "$STAGE" /evals/results
 rm -f "$STAGE/.claude-plugin/marketplace.json"
 # plugin.json's `skills` adds to the default scan of skills/ rather than replacing it, so the other
 # plugins' skills have to be absent, not merely unlisted. Only the SKILL.md goes: the directories
