@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-11T00:14:54Z",
+  "checked_at": "2026-12-15T11:11:15Z",
   "pages": {
     "https://argo-cd.readthedocs.io/en/stable/": {
       "title": "Argo CD - Declarative GitOps CD for Kubernetes",
@@ -651,8 +651,8 @@
       "cited_by": [
         "delivery/gitlab-cicd.md"
       ],
-      "sha256": "sha256:a69559d41e56b27b4d12d757227c34c457ca77dc6b97145846f38483d34a6aeb",
-      "chars": 12334,
+      "sha256": "sha256:9fe26db42b376849bd585db8295100736302faf025f9be0fc6db69bdd56e4026",
+      "chars": 12412,
       "outline": [
         "# Use Docker-in-Docker",
         "## Use with Docker executor",
@@ -665,7 +665,7 @@
         "### Docker-in-Docker with TLS disabled in Kubernetes",
         "## Known issues with Docker-in-Docker"
       ],
-      "changed_at": null
+      "changed_at": "2026-12-15T11:11:15Z"
     },
     "https://docs.gitlab.com/ci/secrets/id_token_authentication/": {
       "title": "OpenID Connect (OIDC) Authentication Using ID Tokens | GitLab Docs",
@@ -698,8 +698,8 @@
       "cited_by": [
         "delivery/gitlab-cicd.md"
       ],
-      "sha256": "sha256:2aee3f07a5143c08fe399fb1e9742adc6db362f9baa52df4863ae78b28bbbfb1",
-      "chars": 212700,
+      "sha256": "sha256:0acdeee5d363bac1bbbf1380431c7b956796ee21344702bc87c32942095c83e4",
+      "chars": 213085,
       "outline": [
         "# CI/CD YAML syntax reference",
         "## Keywords",
@@ -766,7 +766,7 @@
         "### Default variables",
         "### variables:expand"
       ],
-      "changed_at": "2026-12-11T00:06:44Z"
+      "changed_at": "2026-12-15T11:11:15Z"
     },
     "https://docs.sigstore.dev/cosign/signing/overview/": {
       "title": "Overview - SigstoreExpandCollapseExpandCollapse",
@@ -1572,15 +1572,15 @@
       "drift_changed_at": null
     },
     "Alloy": {
-      "latest": "1.22.1",
-      "released": "2026-12-10",
+      "latest": "1.23.0",
+      "released": "2026-12-14",
       "source": "https://github.com/grafana/alloy/releases",
       "bundle_states": "",
       "cited_by": [
         "operations/observability.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-11T00:06:44Z",
+      "changed_at": "2026-12-15T11:11:15Z",
       "drift_changed_at": null
     },
     "Argo CD": {
@@ -1757,15 +1757,15 @@
       "drift_changed_at": null
     },
     "Prometheus": {
-      "latest": "3.16.0",
-      "released": "2026-11-05",
+      "latest": "3.17.0",
+      "released": "2026-12-11",
       "source": "https://github.com/prometheus/prometheus/releases",
       "bundle_states": "",
       "cited_by": [
         "operations/observability.md"
       ],
       "drift": "",
-      "changed_at": "2026-11-09T23:17:26Z",
+      "changed_at": "2026-12-15T11:11:15Z",
       "drift_changed_at": null
     },
     "Pyrra": {
@@ -1914,6 +1914,11 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     }
   },
-  "pending": {},
-  "pending_as_of": "2026-12-11"
+  "pending": {
+    "delivery/gitlab-cicd.md": [
+      "page changed 2026-12-15: https://docs.gitlab.com/ci/docker/docker_in_docker/",
+      "page changed 2026-12-15: https://docs.gitlab.com/ci/yaml/"
+    ]
+  },
+  "pending_as_of": "2026-12-15"
 }
