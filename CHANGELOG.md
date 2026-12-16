@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.95.0] - 2026-12-16
+
+Code generation no longer waits on a build that never returns and no longer finishes below its coverage threshold, reports written by a script are checked like the others, and a run records where its time went (pull requests #433–#436, #439, #441–#443, #446, #447, #449).
+
+### Added
+
+- **`tools/gradle-summary.py`** runs a Gradle build with a time limit (300 seconds unless `limit=` says otherwise). It stops the build at the limit, prints the failing tests in place of the log, and keeps the whole log under the service's `build/gradle-summary/`. `generate-scalardb-code`, `generate-api-code`, `generate-graphql-code`, `generate-contract-tests` and `generate-acceptance-tests` run their builds through it (#430).
+- **An inner loop and an evidence run** in `rules/delivery/tdd-workflow.md` §6: while a unit is written, only the class under change runs, with property tests at a reduced count (`-PpropertyTries`); before the phase is stamped the whole suite runs once at the specified count, and only that run is evidence for the quality gate.
+- **`tools/validate-reports.py`** runs the frontmatter, Mermaid and secret checks over the files under `reports/`, however they were written. The hooks fire only on Write and Edit, so a report that a shell command or a script wrote passed unchecked. `/architect:pipeline` runs it after each phase, and the sub-agents of `/architect:start` and `/product:start` and `review-synthesizer` run it on what they wrote. In the pipeline, a secret that remains makes the phase `failed` (#437).
+- **`timing` in `work/token-usage.json`**: model time, tool time, waiting on sub-agents, turns and the tool calls of 120 seconds or more, per phase and per transcript (`hooks/record_token_usage.py`, `docs/token-usage-recording.md`). The outcome scorecard reports it as `time_split` (#427).
+- `tools/validate-openapi-contract.py` prints a note when two files declare one schema name with different definitions.
+
+### Changed
+
+- **`/architect:generate-scalardb-code` ends with the coverage check.** The closing build includes `jacocoTestCoverageVerification`, which reads the data of both the unit and the integration tests. A package below its threshold is a failed build and is fixed by adding tests. Only configuration, DTO records and mappers without logic may be excluded, and the run summary lists them (#448).
+
+### Fixed
+
+- The secret check finds a value whose quotes are escaped, as in a JSON report that quotes `password = \"…\"` (`tools/lib/security_masking.py`).
+- The evaluation runners staged the plugin without `rules/knowledge/` and `rules/reports/`; they now share `tools/lib/stage_tree.sh`, which leaves out only the top-level folders it names (#445).
+
+### Notes
+
+- Splitting one skill's work across sub-agents was measured for `design-api` and `generate-scalardb-code` and is not in this release: neither became faster, and the code generation split cost USD 53.01 against 22.37. `skills/common/sub-agent-patterns.md` has the numbers, and `docs/pipeline-map.md` says why the code generation steps do not run side by side.
+- The suites pass. No generation run has been made with the coverage check in the closing build, so the time and cost it adds are not known; the run before it took 52.9 minutes and USD 22.37. The full pipeline has not been run with all of these changes together.
+
 ## [0.94.0] - 2026-12-15
 
 One command now begins any kind of work: `/nexus:start` asks by selection what the work is for and how deep each area goes, shows the plan for approval, and runs the other plugins' skills in order (pull request #425).
