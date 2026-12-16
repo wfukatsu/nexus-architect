@@ -257,13 +257,16 @@ class Transcripts:
                                     tokens=0, cost=0.0))
         elif kind_type == "assistant":
             mid = msg.get("id") or rec.get("uuid")
-            usage, cost = zero(), 0.0
+            usage, cost, advised = zero(), 0.0, 0
             model = msg.get("model") or ""
             # one API response can span several lines sharing a message id: price it once
             if mid and mid not in seen_ids:
                 seen_ids.add(mid)
                 usage = usage_from_transcript(msg.get("usage"))
                 cost = self.pricing.cost(usage, model) if self.pricing else 0.0
+                for asked_model, asked in advisor_usage(msg.get("usage")):
+                    advised += billed(asked)
+                    cost += self.pricing.cost(asked, asked_model) if self.pricing else 0.0
             text = clean(flatten_text(content))
             blocks = content if isinstance(content, list) else []
             thinking = clean(" ".join(str(b.get("thinking") or "") for b in blocks
@@ -273,10 +276,10 @@ class Transcripts:
 
             def emit(kind, body):
                 # the turn's cost lands on its first entry, so a turn is never counted twice
-                nonlocal usage, cost
+                nonlocal usage, cost, advised
                 out.append(dict(ts=ts, kind=kind, text=body, model=model,
-                                tokens=billed(usage), cost=cost))
-                usage, cost = zero(), 0.0
+                                tokens=billed(usage) + advised, cost=cost))
+                usage, cost, advised = zero(), 0.0, 0
 
             if thinking:
                 emit("thinking", thinking)
@@ -306,6 +309,14 @@ def usage_from_transcript(u):
     st = u.get("server_tool_use") or {}
     acc["web_search_requests"] = int(st.get("web_search_requests") or 0)
     return acc
+
+
+def advisor_usage(u):
+    """[(model, usage)] of the advisor calls in a transcript usage block, which its top level
+    leaves out (same rule as the recorder hook)."""
+    entries = (u or {}).get("iterations")
+    return [(i.get("model") or "", usage_from_transcript(i)) for i in entries
+            if isinstance(i, dict) and i.get("type") == "advisor_message"] if isinstance(entries, list) else []
 
 
 def flatten_text(content):

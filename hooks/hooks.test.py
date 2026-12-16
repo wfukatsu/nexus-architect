@@ -456,6 +456,60 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a sub-agent transcript is read from where the last firing stopped",
           ledger["totals"]["output_tokens"] == 1110, ledger["totals"])
 
+    # The advisor's tokens are only in `usage.iterations`; every line of a response repeats them (#466).
+    def advised(mid, kind, second):
+        usage = {"input_tokens": 1, "output_tokens": 100, "iterations": [
+            {"type": "message", "output_tokens": 60},
+            {"type": "advisor_message", "model": "claude-opus-5-5", "input_tokens": 1000, "output_tokens": 7},
+            {"type": "message", "output_tokens": 40}]}
+        return json.dumps({"type": "assistant", "timestamp": "2026-01-01T00:00:%02dZ" % second, "message": {
+            "id": mid, "model": "claude-sonnet-5-5", "usage": usage, "content": [{"type": kind}]}}) + "\n"
+    asked = {}
+    text = advised("a1", "server_tool_use", 5) + advised("a1", "advisor_tool_result", 35) + advised("a1", "text", 40)
+    got, _ = recorder.parse_new_usage(text, [], None, asked)
+    check("an advisor call is charged once, to the advisor's model, beside the model that asked",
+          got["claude-opus-5-5"]["input_tokens"] == 1000 and got["claude-opus-5-5"]["output_tokens"] == 7
+          and got["claude-sonnet-5-5"]["output_tokens"] == 100 and asked == {"claude-opus-5-5": 1}, (got, asked))
+    waited = recorder.parse_new_timing(text, {})
+    check("the wait for the advisor is told apart inside the model's time",
+          waited["advisor_s"] == 30.0 and waited["model_s"] == 35.0, waited)
+    advice_log = os.path.join(tmp, "advice.jsonl")
+    with open(advice_log, "w") as fh:
+        fh.write(text)
+    prices = cost_data.Pricing(pricing_path)
+    logged = cost_data.Transcripts({"_transcripts": {advice_log: {}}}, prices)
+    logged.path_for = lambda sid: advice_log
+    check("the cost report's session log prices the advisor like the recorder",
+          abs(sum(e["cost"] for e in logged.log_for("advice")) - recorder.by_model_cost(got, table)) < 1e-9)
+
+    # Whose spend a line is (#464): a session that began here counts wherever it goes, a visiting
+    # one for its visit only, and another pipeline project's lines never.
+    def ledger_of(name, *cwds):
+        home = os.path.join(tmp, name)
+        for project in (home, home + "-other"):
+            os.makedirs(os.path.join(project, "work"))
+            with open(os.path.join(project, "work", "pipeline-progress.json"), "w") as fh:
+                json.dump({"phases": {"analyze": {"status": "in_progress", "plugin": "architect"}}}, fh)
+        places = {"home": home, "other": home + "-other", "away": tmp}
+        log = os.path.join(tmp, name + ".jsonl")
+        with open(log, "w") as fh:
+            for i, where in enumerate(cwds):
+                fh.write(json.dumps({"type": "assistant", "cwd": places[where],
+                                     "timestamp": "2026-01-01T00:%02d:00Z" % i, "message": {
+                    "id": "%s%d" % (name, i), "model": "claude-opus-5-5",
+                    "usage": {"output_tokens": 10 ** i}}}) + "\n")
+        fire("record_token_usage.py", "toolu_" + name, ("python3",),
+             {"cwd": home, "transcript_path": log, "session_id": name})
+        with open(os.path.join(home, "work", "token-usage.json"), encoding="utf-8") as fh:
+            return json.load(fh)
+    visit = ledger_of("visit", "away", "away", "home", "away", "home")
+    check("a session that began elsewhere is charged for its visit only, in tokens and in time",
+          visit["totals"]["output_tokens"] == 10100 and visit.get("timing_totals", {}).get("model_s", 0) == 0, visit)
+    check("a ledger no advisor was used in says so", visit["advisor"] == {"calls": {}, "wait_s": 0.0}, visit["advisor"])
+    stay = ledger_of("stay", "home", "away", "other", "home")
+    check("a session that began in the project is charged wherever it goes, but not for another project",
+          stay["totals"]["output_tokens"] == 1011, stay["totals"])
+
     # A transcript line still being written is left for the next firing, not skipped (#219).
     line = turn("m4", "claude-opus-5-5", 1000)
     with open(agent, "a") as fh:

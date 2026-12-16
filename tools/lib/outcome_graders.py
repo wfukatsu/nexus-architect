@@ -82,7 +82,7 @@ RULE_KEYS = ("min", "max", "in", "equals", "required")
 COMPARE_FIELDS = ("requirement_coverage.value", "open_questions.total", "open_questions.unasked",
                   "adrs.records", "adrs.errors", "report_validity.failures", "quality_gate.verdict",
                   "test_results.pass_rate", "phase_completion.failed", "cost.total_usd",
-                  "duration.wall_clock_s", "time_split.model_s", "time_split.tool_s",
+                  "cost.advisor.calls", "duration.wall_clock_s", "time_split.model_s", "time_split.tool_s",
                   "time_split.output_tokens", "human_effort.review_rounds",
                   "orchestration.max_concurrent_phases", "orchestration.model_mismatches",
                   "orchestration.dependency_violations")
@@ -259,7 +259,11 @@ def cost(project):
         return {"measured": False, "reason": "no %s" % LEDGER}
     per_phase = {name: p.get("cost_usd") for name, p in (ledger.get("phases") or {}).items()
                  if isinstance(p, dict)}
+    # `advisor`: {"calls": {model: n}, "wait_s"}; empty calls say none was used, None that the
+    # ledger is from before this was recorded. It comes from the settings of whoever ran (#466).
+    advisor = ledger.get("advisor")
     return {"measured": True, "total_usd": ledger.get("total_cost_usd"),
+            "advisor": advisor if isinstance(advisor, dict) else None,
             "unassigned_usd": per_phase.get("_unassigned"), "per_phase_usd": per_phase}
 
 
@@ -595,6 +599,16 @@ def compare(a, b, expected=None):
             "not_comparable": [r["metric"] for r in rows if not r["comparable"]]}
 
 
+def _advisor_text(advisor):
+    if advisor is None:
+        return "not recorded"
+    calls = advisor.get("calls") or {}
+    if not calls:
+        return "none"
+    return "%s, %ds waiting" % (", ".join("%s %d calls" % kv for kv in sorted(calls.items())),
+                                advisor.get("wait_s") or 0)
+
+
 def render_compare(result):
     lines = ["outcome comparison", "  A: %s" % result["a"], "  B: %s" % result["b"], "",
              "  %-34s %-22s %-22s %s" % ("metric", "A", "B", "")]
@@ -628,7 +642,7 @@ def render_text(card, result=None):
     show("phase_completion", lambda x: "%d phases: %s%s" % (
         x["phases"], ", ".join("%s %d" % kv for kv in sorted(x["by_status"].items())),
         (" (profile %s)" % x["profile"]) if x.get("profile") else ""))
-    show("cost", lambda x: "USD %s" % x["total_usd"])
+    show("cost", lambda x: "USD %s; advisor: %s" % (x["total_usd"], _advisor_text(x.get("advisor"))))
     show("duration", lambda x: "%ss wall clock, %ss in phases" % (x["wall_clock_s"], x["phase_time_s"]))
     show("time_split", lambda x: "%ss model, %ss tools, %ss waiting on sub-agents; %s turns, %s output tokens%s" % (
         x["model_s"], x["tool_s"], x["agent_wait_s"], x["turns"], x["output_tokens"],
