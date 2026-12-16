@@ -115,6 +115,9 @@ Any validation error
 on a `scalardb-native` provider is a critical finding; do not downgrade it to a missing-document
 note.
 
+Before the reviewers start, discard what an earlier run saved for this perspective, as its own shell
+call: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> api-security begin`.
+
 ### Step 2: Spawn three parallel dimension reviewers
 
 In a **single message**, issue all three Agent() calls simultaneously so they run in parallel.
@@ -315,7 +318,21 @@ Return only this JSON (no markdown fences, no explanation):
 
 ### Step 3: Merge and write output
 
-After all three Tasks complete, compute the weighted score:
+After all three Tasks complete, write the report with the assembler. It copies the findings as the
+reviewers worded them and computes the score; do not write them out again
+(@skills/common/sub-agent-patterns.md § Writing a Review From Its Reviewers' Results: the fields,
+and what to do for a dimension it names as missing):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> api-security write mode=design scope='<what was examined>' missing='<absent design file>' summary='<2-3 sentences>'
+```
+
+`missing=` is repeated for each absent design file and left out when there is none; code mode passes
+`mode=code`, which changes the output path. A validator error of Step 1 that no reviewer returned is
+added to Task C's findings with Edit afterwards.
+
+The score and the shape it writes, which are also yours to follow where that section has you write
+the file yourself:
 
 ```
 weighted_score = round(0.40 × scoreA + 0.35 × scoreB + 0.25 × scoreC, 2)

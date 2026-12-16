@@ -63,6 +63,9 @@ dimension:
 `review-synthesizer` turns `missing_inputs` into the "not designed in this run" list and holds the
 verdict at `CONDITIONAL_PASS` at most while it is not empty.
 
+Before the reviewers start, discard what an earlier run saved for this perspective, as its own shell
+call: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> operations begin`.
+
 ### Step 2: Spawn Four Parallel Dimension Reviewers
 
 In a **single message**, issue all four Agent() calls simultaneously so they run in parallel:
@@ -244,7 +247,21 @@ Return only this JSON (no markdown fences, no explanation):
 
 ### Step 3: Merge and Write Output
 
-After all four Tasks complete, compute the weighted score and write output:
+After all four Tasks complete, write the report with the assembler. It copies the findings as the
+reviewers worded them and computes the score; do not write them out again
+(@skills/common/sub-agent-patterns.md § Writing a Review From Its Reviewers' Results: the fields,
+and what to do for a dimension it names as missing):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> operations write not_designed='<dimension of Step 1b>' summary='<2-3 sentences>'
+```
+
+`not_designed=` is repeated for each dimension of Step 1b without a design, and left out when every
+one was designed: the assembler flags the dimension, leaves its score out and writes its
+`missing_inputs` entry.
+
+The score and the shape it writes, which are also yours to follow where that section has you write
+the file yourself:
 
 ```
 weighted_score = round(0.30 × scoreA + 0.30 × scoreB + 0.20 × scoreC + 0.20 × scoreD, 2)
@@ -253,7 +270,7 @@ weighted_score = round(0.30 × scoreA + 0.30 × scoreB + 0.20 × scoreC + 0.20 �
 Over the designed dimensions only (Step 1b): drop each `not_designed` term and divide by the sum of
 the weights that remain.
 
-Write `reports/review/individual/review-operations.json`:
+`reports/review/individual/review-operations.json`:
 ```json
 {
   "perspective": "operations",

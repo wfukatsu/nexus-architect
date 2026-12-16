@@ -7,7 +7,12 @@
       "weight": 0.15,
       "id_prefix": "CON",
       "conditions": "always",
-      "model": "sonnet"
+      "model": "sonnet",
+      "dimensions": [
+        {"name": "Structural Coherence", "weight": 0.35},
+        {"name": "Traceability", "weight": 0.35},
+        {"name": "Terminology Consistency", "weight": 0.30}
+      ]
     },
     {
       "name": "scalardb",
@@ -15,7 +20,12 @@
       "weight": 0.25,
       "id_prefix": "SDB",
       "conditions": "scalardb_enabled",
-      "model": "sonnet"
+      "model": "sonnet",
+      "dimensions": [
+        {"name": "Cross-Service Transaction Mechanism", "weight": 0.40},
+        {"name": "OCC Contention Analysis", "weight": 0.35},
+        {"name": "Schema and API Compatibility", "weight": 0.25}
+      ]
     },
     {
       "name": "data-integrity",
@@ -23,7 +33,12 @@
       "weight": 0.25,
       "id_prefix": "DIN",
       "conditions": "scalardb_disabled",
-      "model": "sonnet"
+      "model": "sonnet",
+      "dimensions": [
+        {"name": "Transaction Safety", "weight": 0.40},
+        {"name": "Data Consistency", "weight": 0.35},
+        {"name": "Schema Design Quality", "weight": 0.25}
+      ]
     },
     {
       "name": "api-security",
@@ -31,7 +46,12 @@
       "weight": 0.22,
       "id_prefix": "ASEC",
       "conditions": "always",
-      "model": "opus"
+      "model": "opus",
+      "dimensions": [
+        {"name": "Authorization and Tenant Isolation", "weight": 0.40},
+        {"name": "Data Exposure and Input Handling", "weight": 0.35},
+        {"name": "Resource, Flow and Configuration Controls", "weight": 0.25}
+      ]
     },
     {
       "name": "operations",
@@ -39,7 +59,17 @@
       "weight": 0.20,
       "id_prefix": "OPS",
       "conditions": "always",
-      "model": "sonnet"
+      "model": "sonnet",
+      "dimensions": [
+        {"name": "Monitoring and Observability", "weight": 0.30,
+         "artifact": "reports/08_infrastructure/observability-design.md", "skill": "design-observability"},
+        {"name": "Disaster Recovery", "weight": 0.30,
+         "artifact": "reports/08_infrastructure/disaster-recovery-design.md", "skill": "design-disaster-recovery"},
+        {"name": "Security Posture", "weight": 0.20,
+         "artifact": "reports/08_infrastructure/security-design.md", "skill": "design-security"},
+        {"name": "Deployment Safety", "weight": 0.20,
+         "artifact": "reports/08_infrastructure/infrastructure-architecture.md", "skill": "design-infrastructure"}
+      ]
     },
     {
       "name": "risk",
@@ -47,7 +77,13 @@
       "weight": 0.25,
       "id_prefix": "RSK",
       "conditions": "always",
-      "model": "opus"
+      "model": "opus",
+      "dimensions": [
+        {"name": "Distributed System Risks", "weight": 0.30},
+        {"name": "Failure Mode Analysis", "weight": 0.30},
+        {"name": "Saga Design Adequacy", "weight": 0.25},
+        {"name": "Data Consistency Risks", "weight": 0.15}
+      ]
     },
     {
       "name": "business",
@@ -55,7 +91,13 @@
       "weight": 0.15,
       "id_prefix": "BIZ",
       "conditions": "always",
-      "model": "sonnet"
+      "model": "sonnet",
+      "dimensions": [
+        {"name": "Requirements Traceability", "weight": 0.35},
+        {"name": "NFR Quantification", "weight": 0.30},
+        {"name": "Stakeholder Alignment", "weight": 0.20},
+        {"name": "ROI and Feasibility", "weight": 0.15}
+      ]
     }
   ],
   "quality_gates": {

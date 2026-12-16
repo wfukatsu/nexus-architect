@@ -66,9 +66,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/transaction_checklists.py" <project_dir
 
 It reports a point missing from a saga design checklist (0–5) or a TCC / expiring-state checklist
 (1–4) of `scalardb-transaction.md`. Each violation is a `major` finding of dimension 1 in its own
-right — write it into the output in Step 3 whatever the reviewers return, because a reviewer reads
+right — it belongs in the output of Step 3 whatever the reviewers return, because a reviewer reads
 what the document says and an absent point says nothing (measured: a removed checklist row was
 found in none of eight review runs). Pass the validator's output to Task A as context.
+
+Before the reviewers start, discard what an earlier run saved for this perspective, as its own shell
+call: `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> scalardb begin`.
 
 ### Step 2: Spawn Three Parallel Dimension Reviewers
 
@@ -254,13 +257,26 @@ Return only this JSON (no markdown fences, no explanation):
 
 ### Step 3: Merge and Write Output
 
-After all three Tasks complete, compute the weighted score and write output:
+After all three Tasks complete, write the report with the assembler. It copies the findings as the
+reviewers worded them and computes the score; do not write them out again
+(@skills/common/sub-agent-patterns.md § Writing a Review From Its Reviewers' Results: the fields,
+and what to do for a dimension it names as missing):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/review_assemble.py" <project_dir> scalardb write summary='<2-3 sentences>'
+```
+
+A checklist violation of Step 1 that no reviewer returned is added to dimension 1's findings with
+Edit afterwards.
+
+The score and the shape it writes, which are also yours to follow where that section has you write
+the file yourself:
 
 ```
 weighted_score = round(0.40 × scoreA + 0.35 × scoreB + 0.25 × scoreC, 2)
 ```
 
-Write `reports/review/individual/review-scalardb.json`:
+`reports/review/individual/review-scalardb.json`:
 ```json
 {
   "perspective": "scalardb",
