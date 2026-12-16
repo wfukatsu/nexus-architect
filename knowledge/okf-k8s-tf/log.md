@@ -91,3 +91,8 @@
 - `delivery/gitlab-cicd.md`: 変更なし（再確認のみ）。出典 `gitlab-dind`（Docker-in-Docker）の更新は、`config.toml` の例の token を `TOKEN` から `"<runner_authentication_token>"` に改めただけで、privileged mode が container の security mechanism を弱めるという警告、image の version 固定、TLS の記述は維持されている。出典 `gitlab-yaml`（CI/CD YAML syntax）の更新は、255 文字を超える `workflow:name` の切り詰めの GA（GitLab 19.8）、job の `timeout` が runner の上限を超える場合は runner の上限が使われること、`timeout` が CI/CD variable に対応しないことの追記で、本書が触れていない機能であり設計指針に影響なし。
 - `delivery/argocd.md`: 変更なし（再確認のみ）。PR #438 の後の収集で、出典 `argocd-declarative`（Declarative Setup）の更新を検出した。resource の除外を使う場面の説明 1 文の言い換えで、意味は変わらない。宣言的管理と AppProject による制限の記述は引き続き支持される。
 - `architecture/technology-stack.md`: 確認事項の表の「最新 stable」を 2026-12-16 時点の公開 release に更新（`knowledge/okf-k8s-tf-upstream/REPORT.md`）。差の区分（major / minor）は変わらない。対象実装の記述、`verified`、`stale_after`（2026-12-28）は動かしていない。出典が非公開のため、再確認の完了はリポジトリ所有者の判断を待つ。
+
+リポジトリ所有者の指示による、`architecture/technology-stack.md` の再確認（同日、`/architect:revise-knowledge --doc` 相当）。所有者の権限で 2 リポジトリを読み取り専用で参照し、本書の基準 snapshot と照合した。非公開リポジトリの内容は本バンドルに転記していない。
+
+- `architecture/technology-stack.md`: 中核スタックの用途と Terraform、Provider、Docker、Cosign の version は snapshot と一致した。2 点を訂正。(1) Kubernetes の version はクラスターごとに異なることを明記した。(2) Kyverno の version を特定できないとする記述を削除した。具体的な version は非公開リポジトリの情報のため記載しない。`verified` を 2026-12-16（`process:repository-inspection`）に、`stale_after` を Kubernetes 1.35 の EOL に合わせて 2027-02-28 に更新。
+- `foundation/kubernetes.md`、`security/kyverno.md`: 同じ 2 点の記述だけを訂正。両書は今回の再確認対象ではなく、`verified` と `stale_after` は動かしていない。

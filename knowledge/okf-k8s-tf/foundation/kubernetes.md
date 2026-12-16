@@ -78,5 +78,5 @@ Kubernetes の security は Develop、Distribute、Deploy、Runtime の lifecycl
 
 # 確認事項
 
-- 対象実装は Kubernetes 1.35 系である。2026-09-28 時点の最新 stable は 1.37.1（minor 2 つ差）。Kubernetes project は直近 3 minor の release branch を保守するため、1.35 は保守対象の最古の系統であり、EOL は 2027-02-28（endoflife.date）。[k8s-version-skew]
+- 対象実装の基準は Kubernetes 1.35 系で、version はクラスターごとに異なる。2026-09-28 時点の最新 stable は 1.37.1（minor 2 つ差）。Kubernetes project は直近 3 minor の release branch を保守するため、1.35 は保守対象の最古の系統であり、EOL は 2027-02-28（endoflife.date）。[k8s-version-skew]
   - EKS、AKS、GKE それぞれの 1.35 標準サポート終了日と、1.36/1.37 への upgrade 計画（kubectl、Provider、add-on、CRD/chart の互換を含む）を決める。

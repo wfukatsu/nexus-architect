@@ -4,9 +4,9 @@ title: AIDD インフラ技術スタック
 description: 対象2リポジトリの実装から抽出した技術、役割、調査範囲。
 tags: [aidd, inventory, infrastructure, kubernetes, terraform]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:official-document-cross-check", at: "2026-09-28T00:00:00+09:00" }
+verified: { by: "process:repository-inspection", at: "2026-12-16T00:00:00+09:00" }
 status: stable
-stale_after: 2026-12-28
+stale_after: 2027-02-28
 sources:
   - id: infrastructure-repo
     resource: "https://gitlab.com/scalar-labs/ai-driven-devops/ai-devops-project-template/aidd-infrastructure"
@@ -32,7 +32,7 @@ sources:
 | 領域 | 採用技術 | リポジトリでの使われ方 | 詳細 |
 |---|---|---|---|
 | IaC | Terraform 1.14.8 | AWS、Azure、GCP、Kubernetes の環境・再利用モジュール | [Terraform](/foundation/terraform.md) |
-| オーケストレーション | Kubernetes 1.35 系 | EKS、AKS、GKE。アプリと共通ミドルウェアを実行 | [Kubernetes](/foundation/kubernetes.md) |
+| オーケストレーション | Kubernetes 1.35 系 | EKS、AKS、GKE。version はクラスターごとに異なる。アプリと共通ミドルウェアを実行 | [Kubernetes](/foundation/kubernetes.md) |
 | パッケージ | Helm | 共通ミドルウェアを `helm_release` で導入 | [Helm](/foundation/helm.md) |
 | マニフェスト差分 | Kustomize | ScalarDB の base/DB/scale overlay、Argo CD app-of-apps | [Kustomize](/foundation/kustomize.md) |
 | GitOps | Argo CD、Image Updater | staging の宣言的デプロイと同期 | [Argo CD](/delivery/argocd.md) |
@@ -80,7 +80,7 @@ Kong Gateway Operator/Konnect、Gateway API、cert-manager、trust-manager、Key
 | 対象 | 固定値 | 最新 stable | 差 | 備考 |
 |---|---:|---:|---|---|
 | Terraform | 1.14.8 | 1.17.3 | minor | [Terraform](/foundation/terraform.md) の確認事項 |
-| Kubernetes | 1.35 系 | 1.37.4 | minor | 1.35 は EOL 2027-02-28。[Kubernetes](/foundation/kubernetes.md) の確認事項 |
+| Kubernetes | 1.35 系 | 1.37.4 | minor | version はクラスターごとに異なる。1.35 は EOL 2027-02-28 で、本書の `stale_after` はこの日に合わせている。[Kubernetes](/foundation/kubernetes.md) の確認事項 |
 | Docker | 27 | 29.10.2 | major | 27 は 2025-05-03 に EOL |
 | Cosign | 2.6.1 | 3.1.6 | major | v3 で新 bundle 形式・trusted root・signing config が既定になり、v4 で旧機能は削除予定。[Docker と Cosign](/delivery/docker-cosign.md) の確認事項 |
 | AWS Provider | 5.94.1 | 6.75.0 | major | |
@@ -93,5 +93,5 @@ Kong Gateway Operator/Konnect、Gateway API、cert-manager、trust-manager、Key
 | kubectl Provider | 1.14.0 | 1.19.0 | minor | |
 
 - major 差の Provider は、各 Provider の upgrade guide で破壊的変更を確認し、Terraform 本体を含めた upgrade 順序と root module ごとの MR 単位を決める。
-- Kyverno の version はスナップショットの記述から特定できない。v1.20（2026-11-12 GA）で ClusterPolicy は実行されなくなり、CRD は v1.21 で削除予定のため、[Kyverno](/security/kyverno.md) の確認事項を先に扱う。
+- Kyverno は v1.20（2026-11-12 GA）で ClusterPolicy を実行しなくなり、CRD は v1.21 で削除予定のため、[Kyverno](/security/kyverno.md) の確認事項を先に扱う。
 - 対象実装の基準 snapshot 以降、調査対象リポジトリは更新が続いており、周辺コンポーネントに増減がある（2026-12-11 時点で確認）。[全体アーキテクチャ](/architecture/platform-architecture.md) と [周辺スタック概要](/architecture/supporting-stack.md) の記述は現行でも成立するが、他の文書の version や設定の細部は基準 snapshot のままである。対象実装を根拠に設計判断をする前に、基準 snapshot を取り直すかどうかを決める。
