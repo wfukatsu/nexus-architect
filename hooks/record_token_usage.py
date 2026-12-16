@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Nexus Architect token-usage recorder.
 
-A fail-safe Claude Code hook (PostToolUse on Write|Edit|Agent, in the background,
-plus Stop / SubagentStop, which wait). It reads the session transcript *incrementally*
+A fail-safe Claude Code hook (PostToolUse on Write|Edit|Agent, and on the Bash call that
+runs tools/lib/phase_stamp.py, in the background, plus Stop / SubagentStop, which wait). It reads the session transcript *incrementally*
 (byte-offset per transcript file), sums billed tokens per model from newly
 appended assistant turns, and attributes each delta to a pipeline phase:
 

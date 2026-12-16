@@ -75,10 +75,15 @@ part of the automated run.
    `awaiting_approval` or `revising`, which are the interactive orchestrator's: this run has
    nobody to ask, and a phase found `awaiting_approval` from an earlier interactive run is left
    as it is, not run and not skipped, and named in the final message for `/architect:start` to
-   settle. Write each stamp with the Write or Edit tool, not through a shell command: the hook
-   fires on Write / Edit / Agent / Stop, so a stamp written through Bash yields its event only
-   at the next of those. Under Claude Code each stamp becomes a `PHASE_*` event in `work/audit/events.jsonl`
-   through the token-usage hook (@skills/common/progress-registry.md § Audit Log) — do not
+   settle. Write the stamps with one command, as its own shell call, that ends the phases that
+   returned and starts the next ones (groups, fields and refusals: @skills/common/progress-registry.md
+   § The Stamp Command; single quotes keep `$` and backticks in a summary literal):
+   `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/phase_stamp.py" <project_dir> plugin=architect completed <phase> outputs=<path>,<path> summary='<text>' in_progress <phase> <phase>`.
+   Check the phases that returned (§ Phase Execution) before this call; it prints the time it
+   stamped, which is the new group's `started_at`. Where the call is refused, use the Edit tool,
+   never another script: the token-usage hook sees those two and no other write, and would charge
+   the next phase's tokens to the last one. Under Claude Code each stamp becomes a `PHASE_*` event
+   in `work/audit/events.jsonl` through the token-usage hook (@skills/common/progress-registry.md § Audit Log) — do not
    append phase events yourself there. On a runtime without hooks (Codex, Omnigent) nothing
    observes the registry, so append the event yourself right after each stamp:
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/audit_log.py" <project_dir> PHASE_STARTED phase=<name> plugin=architect`

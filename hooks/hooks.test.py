@@ -44,7 +44,7 @@ post = HOOKS["PostToolUse"]
 names = set()
 for group in post:
     names |= set(group["matcher"].split("|"))
-check("matchers name only tools that exist", names <= {"Write", "Edit", "Agent"}, sorted(names))
+check("matchers name only tools that exist", names <= {"Write", "Edit", "Agent", "Bash"}, sorted(names))
 
 
 def handlers(script, event="PostToolUse"):
@@ -69,8 +69,9 @@ check("the Mermaid validator runs on every Write and Edit, unfiltered",
 check("no validator runs in the background (exit 2 has to reach the model)",
       not any(h.get("async") for _, h in front + sec + mermaid))
 rec = handlers("record_token_usage.py")
-check("the recorder follows Write, Edit and Agent in the background",
-      [m for m, _ in rec] == ["Write|Edit|Agent"] and rec[0][1].get("async") is True, rec)
+check("the recorder follows Write, Edit, Agent and the stamp command in the background",
+      [(m, h.get("if")) for m, h in rec] == [("Write|Edit|Agent", None), ("Bash", "Bash(*phase_stamp.py*)")]
+      and all(h.get("async") is True for _, h in rec), rec)
 # `claude -p` kills a background hook still running at teardown; the turn-end firing is the one
 # that flushes the pending bucket, so it has to finish.
 check("the recorder waits at Stop and SubagentStop",
@@ -495,6 +496,37 @@ with tempfile.TemporaryDirectory() as tmp:
     with open(ledger_file, encoding="utf-8") as fh:
         ledger = json.load(fh)
     check("... and counts what comes after", ledger["totals"]["output_tokens"] == 3, ledger["totals"])
+
+    # One stamp command ends a phase and starts the next. The hook runs right after it, so what
+    # was spent up to there is the finished phase's and what follows is the next one's (#455).
+    stamp_proj = os.path.join(tmp, "stamp proj")
+    os.makedirs(os.path.join(stamp_proj, "work"))
+    with open(os.path.join(stamp_proj, "work", "pipeline-progress.json"), "w") as fh:
+        json.dump({"phases": {}}, fh)
+    stamp_transcript = os.path.join(tmp, "stamp.jsonl")
+    open(stamp_transcript, "w").close()
+    stamp_ctx = dict(ctx, cwd=stamp_proj, transcript_path=stamp_transcript)
+
+    def stamp_phase(tid, *words):
+        subprocess.run([sys.executable, os.path.join(HERE, "..", "tools", "lib", "phase_stamp.py"), stamp_proj,
+                        "plugin=architect"] + list(words), check=True, capture_output=True)
+        fire("record_token_usage.py", tid, ("python3",), stamp_ctx)
+
+    stamp_phase("toolu_P1", "in_progress", "investigate")
+    with open(stamp_transcript, "a") as fh:
+        fh.write(turn("p1", "claude-opus-5-5", 100))
+    stamp_phase("toolu_P2", "completed", "investigate", "outputs=", "summary=x", "in_progress", "analyze")
+    with open(stamp_transcript, "a") as fh:
+        fh.write(turn("p2", "claude-opus-5-5", 7))
+    fire("record_token_usage.py", "toolu_P3", ("python3",), stamp_ctx)
+    with open(os.path.join(stamp_proj, "work", "token-usage.json"), encoding="utf-8") as fh:
+        spent = {n: p["usage"]["output_tokens"] for n, p in json.load(fh)["phases"].items()}
+    check("a stamp that ends one phase and starts the next splits their tokens there",
+          spent == {"investigate": 100, "analyze": 7}, spent)
+    with open(os.path.join(stamp_proj, "work", "audit", "events.jsonl"), encoding="utf-8") as fh:
+        seen_events = [(e["event"], e["phase"]) for e in map(json.loads, fh)]
+    check("... and both events are written", {("PHASE_COMPLETED", "investigate"), ("PHASE_STARTED", "analyze")}
+          <= set(seen_events), seen_events)
 
     # Where the time went, from the timestamps on the same lines: a gap that ends at an
     # assistant line is the model, one that ends at a tool result is that tool, one that ends at

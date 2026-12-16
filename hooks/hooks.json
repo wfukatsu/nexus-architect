@@ -60,6 +60,17 @@
             "async": true
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/record_token_usage.py\"",
+            "if": "Bash(*phase_stamp.py*)",
+            "async": true
+          }
+        ]
       }
     ],
     "Stop": [

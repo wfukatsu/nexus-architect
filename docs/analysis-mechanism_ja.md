@@ -357,7 +357,8 @@ analyze スキルが用語辞書を導く流れ。**1つの文書から抜き出
 再書き込みも同じフックで再検証されるので、**通るまでループする自動矯正**になる
 （同じスクリプトは CLI から引数付きで呼ぶと exit 1 の手動検証ツールとして動く）。
 
-もう1系統、`record_token_usage.py` が Write / Edit / Agent / Stop / SubagentStop で
+もう1系統、`record_token_usage.py` が Write / Edit / Agent / Stop / SubagentStop と、進捗を記録する
+`tools/lib/phase_stamp.py` の Bash 呼び出しで
 発火し、`work/token-usage.json` にトークン消費を追記する。これが
 `/architect:estimate-token-cost` の事前見積りを実測で較正する台帳になる。
 
