@@ -109,6 +109,17 @@ check("the model is the calling skill's own tier", not wrong, wrong)
 # log, tested over fixtures in outcome_graders.test.py, and thresholded in each task's expected.json.
 # A budget-cap shortfall shows as `phase_completion.warnings`. A run costs money, so none of this
 # is part of this suite.
+print("Evaluators (text presence)")
+
+for rel in ("skills/architect/evaluation/evaluate-ddd/SKILL.md", "skills/architect/evaluation/evaluate-mmi/SKILL.md"):
+    with open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+        text = " ".join(fh.read().split())
+    check("%s delegates its scoring at every input size, and names what it scored itself" % rel,
+          "evaluators are the method at every input size" in text
+          and "here only when its Agent() call was refused" in text and "self_scored_layers: []" in text)
+with open(os.path.join(ROOT, "skills/common/agents/design-reviewer.md"), encoding="utf-8") as fh:
+    check("the design reviewer does not consult the advisor", "do not consult it" in fh.read())
+
 print("Orchestrators (text presence: the instruction is in the skill, not that a run obeys it)")
 
 for rel in sorted(ORCHESTRATORS):
@@ -126,6 +137,9 @@ for rel in sorted(ORCHESTRATORS):
           re.search(r"at most three phases", text))
     check("%s tells the phase what to do when a sub-agent call is refused" % rel,
           "concurrent sub-agent limit is reached, do not retry" in text)
+    check("%s limits a phase to one advisor consultation, at the end, and its sub-agents to none" % rel,
+          "consult it at most once, after the outputs are written" in text
+          and "Tell every sub-agent you spawn not to consult it" in text)
     check("%s tells the phase to keep its own sub-agents in the foreground" % rel,
           "pass `run_in_background: false`" in text and "do not finish until they have returned" in text)
     if rel != "skills/architect/entry/pipeline/SKILL.md":

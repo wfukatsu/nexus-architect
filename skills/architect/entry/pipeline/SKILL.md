@@ -179,6 +179,8 @@ Agent(
            on each and do not finish until they have returned and the phase's outputs are written.
            If a call is refused because the concurrent sub-agent limit is reached, do not retry:
            do that part yourself and say in the output which parts were not delegated.
+           If you have an advisor tool, consult it at most once, after the outputs are written and
+           before you reply. Tell every sub-agent you spawn not to consult it.
            Run each tool the skill names (`python3 <tool> <arguments>`) as its own shell call:
            one command, with no variable assignment, `&&`, `;`, pipe or redirection around it, so
            a permission allow list can match it. A refused shell call means that command line

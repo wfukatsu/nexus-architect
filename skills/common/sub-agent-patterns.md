@@ -108,12 +108,26 @@ is not a reason to do that part itself:
    after another instead of together — each is still a sub-agent on the same `model` and prompt.
 2. Only a call refused again in that sequence is done by the skill itself. It then names what it
    scored under `self_scored_dimensions` (the design reviews) or `self_scored_layers`
-   (`/architect:evaluate-ddd`) in the file it writes and says so in its reply; with every part
+   (`/architect:evaluate-ddd`, `/architect:evaluate-mmi`) in the file it writes and says so in its reply; with every part
    delegated the list is empty.
 
 An orchestrator keeps the load under the limit in the first place: phases that fan out go out a
 few at a time (`/architect:pipeline` § Phase Execution), and a skill that re-runs the review
 perspectives issues two of them, waits, then the next two.
+
+## The advisor
+
+A user can have Claude Code's advisor on (`advisorModel`, off by default): the working model asks a
+second model for advice and stops until it answers. Sub-agents inherit it, no setting limits it for
+one of them, and only an instruction makes it rarer. In a measured run each design phase asked
+twice, before writing and before finishing, and some reviewers asked as well: 19 calls, about 22 of
+the run's 96 minutes on the critical path (#465). So the orchestrators' phase prompts say:
+
+- **At most one consultation per phase, after the outputs are written and before the reply.** That
+  is the one to keep: phases corrected real defects right after it, such as a missing ADR.
+- **None by a sub-agent a phase spawns.** A reviewer or an axis evaluator is already the second look.
+
+Nothing changes for a user without an advisor.
 
 ## Writing a Review From Its Reviewers' Results
 
