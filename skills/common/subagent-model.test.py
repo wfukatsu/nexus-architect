@@ -253,6 +253,12 @@ for name in ("generate-scalardb-code", "generate-api-code", "generate-graphql-co
     check("%s waits for its per-service sub-agents and builds before the stamp" % name,
           "`run_in_background: false`" in section and "./gradlew" in section
           and "never leave it `in_progress`" in section and "`warnings`" in section, section[:80])
+    if name == "generate-scalardb-code":
+        # The quality gate's stage 2 runs the coverage check, so a phase that skips it can complete on a
+        # build the gate is certain to refuse (#448).
+        check("%s runs the coverage check in its closing build, over both suites' data" % name,
+              re.search(r"`\./gradlew [^`]*integrationTest jacocoTestCoverageVerification`", section)
+              and "depends on `test` and `integrationTest` and reads the execution\n  data of both" in text)
 with open(os.path.join(ROOT, "skills", "common", "sub-agent-patterns.md"), encoding="utf-8") as fh:
     patterns_text = fh.read()
 check("the pattern library states the rule for a skill that splits its own work",
