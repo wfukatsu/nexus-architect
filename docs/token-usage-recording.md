@@ -20,6 +20,16 @@ The `record_token_usage.py` hook (wired in `hooks/hooks.json` as `PostToolUse` o
    file: Claude Code writes each sub-agent to `<transcript dir>/<session>/subagents/agent-<id>.jsonl`,
    and the hook reads those beside the session transcript, each with its own offset — a pipeline
    run, where every phase is a sub-agent, would otherwise record only the orchestrator's turns.
+   Two rules decide which lines count and for whom:
+   - **A visiting session pays only for its visit.** Each line carries the directory the session was
+     in. A session that began in the project counts wherever it goes next, because phases change into
+     the plugin's folder (6% of a measured run). A session that began elsewhere counts only for the
+     lines written inside the project. If it goes on to run a whole pipeline there, the turns spent
+     in the plugin's folder are missing, so start such a run in the project. A line in another
+     pipeline project is never counted.
+   - **The advisor under its own model.** When the user has Claude Code's advisor on, the API bills
+     the model that was asked apart and reports it only in `usage.iterations` (`advisor_message`).
+     It is charged to the phase that asked.
 3. **Attribution** (in priority order):
    1. Phases marked `in_progress` in `pipeline-progress.json` (parallel phases joined
       with `+`) — the pipeline-orchestrated case. A bucket is the bare phase name except
@@ -83,6 +93,7 @@ exact causal decomposition.
   "pending_cost_usd": 0.0,
   "totals": { "…": "phases + pending" },
   "total_cost_usd": 0.0,
+  "advisor": { "calls": { "opus-5-5": 2 }, "wait_s": 0.0 },
   "timing_totals": { "…": "phases + pending, the same fields as a phase's timing" },
   "_pending": { "by_model": {}, "timing": { "…": "not yet attributed" } },
   "_progress": { "completed_seen": ["…"] },
@@ -103,6 +114,10 @@ tokens come from and attributed by the same rules:
 | `agent_wait_s` | every gap that ends at the result of an `Agent` call: the caller waiting. The sub-agent's own time is counted in its own transcript, so this is not added to the other two |
 | `turns` | API responses, one per `message.id` |
 | `slow_calls` | tool calls of 120 seconds or more, the 20 longest, as tool and seconds |
+
+`advisor` at the top of the ledger holds the advisor calls that were answered, per model, and the
+time the working model spent waiting for them, which is also part of `model_s`. Empty `calls` mean
+that none was made; a ledger begun before this was recorded has no `advisor` field.
 
 A gap that ends at a person's prompt is nobody working and is counted nowhere. The timing pass
 reads each transcript from its own `timing_offset`, not from `offset`: every enabled plugin loads

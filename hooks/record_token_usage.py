@@ -33,6 +33,12 @@ result of an `Agent` call is the caller waiting for a sub-agent (`agent_wait_s`)
 transcript is counted where it ran. A gap that ends at a person's prompt is nobody working and is
 counted nowhere. The outcome scorecard reads these as its `time_split` metric.
 
+A session that began in this project counts whole; one that began elsewhere counts only for the
+lines it wrote while in the project, so it does not bring its earlier spend (#464).
+A model the API consulted for the working one — Claude Code's advisor — is billed apart and
+reported only in `usage.iterations`; it is charged to the same phase under its own name, and the
+ledger's `advisor` says how often it was asked and how long that took (#466).
+
 Artifacts (all under work/, git-ignored):
   - token-usage.json   aggregated per-phase / per-model usage + USD cost
   - token-usage.jsonl  append-only record of this hook's firings
@@ -354,12 +360,86 @@ def complete_length(path):
     return data.rfind(b"\n") + 1
 
 
-def parse_new_usage(text, recent_ids):
+def started_in(transcript):
+    """The directory a session began in: the first `cwd` its transcript carries, or None."""
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    where = json.loads(line).get("cwd")
+                except Exception:
+                    continue
+                if isinstance(where, str) and where:
+                    return where
+    except OSError:
+        pass
+    return None
+
+
+def belongs_to(project, transcript):
+    """A test for one transcript line: is it this project's spend?
+
+    Each line carries the session's directory at that moment. A session that began in the project
+    is its own wherever it goes next: phases change into the plugin's folder to read a skill, and
+    6% of a measured run was written there. A session that began elsewhere and looked in brings
+    only the lines written in the project, not everything it had spent before (#464). A line in
+    another pipeline project belongs to that one; a line without a `cwd` is counted.
+    """
+    home = os.path.realpath(project)
+
+    def root_of(where):
+        return project_root(os.path.realpath(where))
+
+    began = started_in(transcript)
+    resident = began is None or root_of(began) == home
+    known = {}
+
+    def inside(obj):
+        where = obj.get("cwd")
+        if not isinstance(where, str) or not where:
+            return True
+        if where not in known:
+            root = root_of(where)
+            known[where] = root == home or (root is None and resident)
+        return known[where]
+
+    return inside
+
+
+def advisor_calls(usage):
+    """The `usage.iterations` entries another model was billed for (`advisor_message`)."""
+    entries = usage.get("iterations")
+    return [i for i in entries if isinstance(i, dict) and i.get("type") == "advisor_message"] \
+        if isinstance(entries, list) else []
+
+
+def billed_usage(u):
+    """One usage object, in the ledger's fields."""
+    acc = zero_usage()
+    acc["input_tokens"] = int(u.get("input_tokens") or 0)
+    acc["output_tokens"] = int(u.get("output_tokens") or 0)
+    acc["cache_read_input_tokens"] = int(u.get("cache_read_input_tokens") or 0)
+    cc = u.get("cache_creation") or {}
+    c5 = int(cc.get("ephemeral_5m_input_tokens") or 0)
+    c1 = int(cc.get("ephemeral_1h_input_tokens") or 0)
+    if c5 or c1:
+        acc["cache_creation_5m"] = c5
+        acc["cache_creation_1h"] = c1
+    else:
+        acc["cache_creation_5m"] = int(u.get("cache_creation_input_tokens") or 0)
+    st = u.get("server_tool_use") or {}
+    acc["web_search_requests"] = int(st.get("web_search_requests") or 0)
+    return acc
+
+
+def parse_new_usage(text, recent_ids, inside=None, advisor=None):
     """Sum usage per model from newly appended assistant lines.
 
     One API response can span multiple transcript lines sharing the same
     message.id (each carrying an identical usage object) — count each id once,
-    including across chunk boundaries via the persisted recent_ids list.
+    including across chunk boundaries via the persisted recent_ids list. The top-level usage
+    covers the working model only, so the advisor's calls are added under their own model, and
+    counted per model in `advisor` when it is given.
     """
     seen = set(recent_ids)
     per_model = {}
@@ -372,7 +452,7 @@ def parse_new_usage(text, recent_ids):
             obj = json.loads(line)
         except Exception:
             continue
-        if obj.get("type") != "assistant":
+        if obj.get("type") != "assistant" or (inside and not inside(obj)):
             continue
         msg = obj.get("message") or {}
         u = msg.get("usage") or {}
@@ -382,20 +462,12 @@ def parse_new_usage(text, recent_ids):
         seen.add(mid)
         new_ids.append(mid)
         model = msg.get("model") or "unknown"
-        acc = per_model.setdefault(model, zero_usage())
-        acc["input_tokens"] += int(u.get("input_tokens") or 0)
-        acc["output_tokens"] += int(u.get("output_tokens") or 0)
-        acc["cache_read_input_tokens"] += int(u.get("cache_read_input_tokens") or 0)
-        cc = u.get("cache_creation") or {}
-        c5 = int(cc.get("ephemeral_5m_input_tokens") or 0)
-        c1 = int(cc.get("ephemeral_1h_input_tokens") or 0)
-        if c5 or c1:
-            acc["cache_creation_5m"] += c5
-            acc["cache_creation_1h"] += c1
-        else:
-            acc["cache_creation_5m"] += int(u.get("cache_creation_input_tokens") or 0)
-        st = u.get("server_tool_use") or {}
-        acc["web_search_requests"] += int(st.get("web_search_requests") or 0)
+        add_usage(per_model.setdefault(model, zero_usage()), billed_usage(u))
+        for call in advisor_calls(u):
+            name = call.get("model") or "unknown"
+            add_usage(per_model.setdefault(name, zero_usage()), billed_usage(call))
+            if advisor is not None:
+                advisor[name] = advisor.get(name, 0) + 1
     return per_model, new_ids
 
 
@@ -448,7 +520,7 @@ def line_epoch(obj):
     return dt.timestamp()
 
 
-def parse_new_timing(text, tstate):
+def parse_new_timing(text, tstate, inside=None):
     """Split the time between newly appended transcript lines into model, tool and waiting.
 
     One API response is several lines with one message.id, each stamped when its block finished,
@@ -457,9 +529,12 @@ def parse_new_timing(text, tstate):
     the last timestamp and the tool calls still open, so a gap or a call that spans two firings
     is measured once. Turns and output tokens are counted here too, one per message.id, so the
     record of a transcript's time does not depend on the token pass having read the same bytes.
+    Waiting for the advisor is part of `model_s`, since the response is paused meanwhile, and is
+    also given apart as `advisor_s`.
     """
     timing = zero_timing()
     timing["output_tokens"] = 0
+    timing["advisor_s"] = 0.0
     last = tstate.get("last_ts")
     open_tools = tstate.setdefault("open_tools", {})
     seen = set(tstate.get("timing_ids", []))
@@ -478,6 +553,9 @@ def parse_new_timing(text, tstate):
         ts = line_epoch(obj)
         if ts is None:
             continue
+        if inside and not inside(obj):
+            last = None  # the time up to the next line in the project was not spent on it
+            continue
         content = (obj.get("message") or {}).get("content")
         blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
         gap = (ts - last) if last is not None and ts > last else 0.0
@@ -490,6 +568,8 @@ def parse_new_timing(text, tstate):
                 new_ids.append(mid)
                 timing["turns"] += 1
                 timing["output_tokens"] += int((message.get("usage") or {}).get("output_tokens") or 0)
+            if any(b.get("type") == "advisor_tool_result" for b in blocks):
+                timing["advisor_s"] += gap
             for b in blocks:
                 if b.get("type") == "tool_use" and b.get("id"):
                     open_tools[b["id"]] = [tool_label(b.get("name") or "unknown", b.get("input")), ts]
@@ -515,11 +595,13 @@ def parse_new_timing(text, tstate):
             last = ts
     if last is not None:
         tstate["last_ts"] = last
+    else:
+        tstate.pop("last_ts", None)
     if new_ids:
         tstate["timing_ids"] = (tstate.get("timing_ids", []) + new_ids)[-RECENT_IDS_KEEP:]
     while len(open_tools) > OPEN_TOOLS_KEEP:
         open_tools.pop(next(iter(open_tools)))
-    for k in ("model_s", "tool_s", "agent_wait_s"):
+    for k in ("model_s", "tool_s", "agent_wait_s", "advisor_s"):
         timing[k] = round(timing[k], 3)
     timing["tool_s_by_tool"] = {k: round(v, 3) for k, v in timing["tool_s_by_tool"].items()}
     return timing
@@ -674,6 +756,7 @@ def main():
                 "_pending": {"by_model": {}},
                 "_progress": {"completed_seen": []},
                 "_transcripts": {},
+                "advisor": {"calls": {}, "wait_s": 0.0},
             }
             if quarantined:
                 ledger["warnings"] = [
@@ -688,6 +771,8 @@ def main():
         per_model = {}
         timing_delta = zero_timing()
         touched = []
+        inside = belongs_to(cwd, transcript)
+        asked, waited = {}, 0.0
         for path in transcript_files(transcript, ev.get("agent_transcript_path")):
             tstate = ledger.setdefault("_transcripts", {}).setdefault(
                 path, {"offset": 0, "recent_ids": []}
@@ -707,7 +792,7 @@ def main():
             chunk = chunk[:chunk.rfind(b"\n") + 1]
             tstate["offset"] = tstate.get("offset", 0) + len(chunk)
             new_text = chunk.decode("utf-8", errors="replace")
-            found, new_ids = parse_new_usage(new_text, tstate.get("recent_ids", []))
+            found, new_ids = parse_new_usage(new_text, tstate.get("recent_ids", []), inside, asked)
             for model, usage in found.items():
                 add_usage(per_model.setdefault(model, zero_usage()), usage)
             if new_ids:
@@ -723,7 +808,8 @@ def main():
                 timed = f.read()
             timed = timed[:timed.rfind(b"\n") + 1]
             tstate["timing_offset"] = tstate.get("timing_offset", 0) + len(timed)
-            spent = parse_new_timing(timed.decode("utf-8", errors="replace"), tstate)
+            spent = parse_new_timing(timed.decode("utf-8", errors="replace"), tstate, inside)
+            waited += spent["advisor_s"]
             if not timing_is_zero(spent):
                 add_timing(timing_delta, spent)
                 own = tstate.setdefault("timing", {k: 0 for k in TIMING_KEYS})
@@ -735,6 +821,15 @@ def main():
                     if label:
                         tstate["label"] = label
                 touched.append(tstate)
+
+        # A ledger begun before this was recorded gets the field at the first call it sees, so
+        # that "no calls" is only ever said by a ledger that watched from the start.
+        if asked or waited or "advisor" in ledger:
+            advisor = ledger.setdefault("advisor", {"calls": {}, "wait_s": 0.0})
+            for model, calls in asked.items():
+                family = resolve_family(model, pricing)[0]
+                advisor["calls"][family] = advisor["calls"].get(family, 0) + calls
+            advisor["wait_s"] = round(advisor["wait_s"] + waited, 3)
 
         # --- decide attribution ---
         project, in_progress, completed, progress_data = read_progress(progress_path)

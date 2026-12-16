@@ -221,6 +221,15 @@ def main():
               and pc["warnings"] == 1, pc)
         check("cost: total and per phase", m["cost"]["total_usd"] == 12.5
               and m["cost"]["per_phase_usd"]["analyze"] == 8.0 and m["cost"]["unassigned_usd"] == 0.5)
+        check("cost: a ledger from before the advisor was recorded says so, not that none was used",
+              m["cost"]["advisor"] is None and G._advisor_text(None) == "not recorded"
+              and G._advisor_text({"calls": {}, "wait_s": 0}) == "none"
+              and G._advisor_text({"calls": {"opus-5-5": 19}, "wait_s": 1532.4}) == "opus-5-5 19 calls, 1532s waiting")
+        advised = os.path.join(root, "advised")
+        write(os.path.join(advised, "work", "token-usage.json"), json.dumps({
+            "total_cost_usd": 1, "advisor": {"calls": {"opus-5-5": 2}, "wait_s": 60}}))
+        check("cost: the scorecard names the advisor the run used and its calls",
+              G.cost(advised)["advisor"]["calls"] == {"opus-5-5": 2})
         du = m["duration"]
         check("duration: wall clock from first start to last end, phase time summed over stamped phases",
               du["wall_clock_s"] == 1500 and du["phase_time_s"] == 1500 and "report" not in du["per_phase_s"], du)
