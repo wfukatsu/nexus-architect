@@ -22,7 +22,8 @@ Import lines are 16-19 % of the Java a generation skill writes, and none of them
 
 A wrong choice is possible where two classes of one name both exist; the build is what finds it.
 The classpath is asked of Gradle once and kept in `<service_dir>/build/java-imports/` until a build
-file changes. Exit 0; 1 when a name is undecided or Gradle cannot answer; 2 on a usage error.
+file changes. Exit 0; 1 when a name is undecided or Gradle cannot answer; 2 on a usage error or a
+folder that is no Gradle project.
 """
 import collections
 import importlib.util
@@ -407,6 +408,10 @@ def main(argv):
         sys.stderr.write("java-imports: no such directory: %s\n" % argv[0])
         return 2
     service_dir = os.path.abspath(argv[0])
+    problem = GRADLE.not_a_project(service_dir)
+    if problem:
+        sys.stderr.write("java-imports: %s\n" % problem)
+        return 2
     try:
         index = build_index(service_dir, limit)
     except Failed as exc:
