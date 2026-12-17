@@ -7,6 +7,30 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.99.2] - 2026-12-18
+
+トランザクションキットが、接続できない ScalarDB Cluster を「利用不可」と報告するようになりました。0.99.1 の outbox のルールは、ほかのデータベースと生成コードでも確かめました（プルリクエスト #496、#498）。
+
+### 修正
+
+- **ScalarDB Cluster に接続できない場合。** ホスト名が見つからない、接続が切れた、時間内に応答がない場合も、トランザクションテンプレートが `ServiceUnavailableException`（API では 503）を投げるようになりました。これまで見分けられたのは接続拒否だけで、ほかは `TransactionFailedException` になっていました。
+- **読み取りのコミット結果が分からない場合。** 何も書き込んでいないので、最初からやり直します。これまでは `TransactionStatusUnknownException` で終わっていました。書き込みの場合は、これまでどおりこの例外になります。
+
+### 変更
+
+- `skills/common/references/transaction-kit.md` に、ノードの停止、強制終了、一時停止、データベースの停止のときに Cluster のクライアントが返す例外を書きました。ScalarDB Cluster 3.20.2 で測った結果です。呼び出しは `scalar.db.cluster.grpc.deadline_duration_millis`（既定は 60 秒）まで待つので、処理の制限時間より短く設定してください。
+
+### 追加
+
+- `samples/scalardb-transaction-tests/run-storages.sh` が、サンプルの結合テストを PostgreSQL、Cassandra、DynamoDB Local、Azurite（Azure Blob Storage）のコンテナで実行します。すべて成功しました。
+- 同じサンプルの `UnreachableClusterIT` が、実際の Cluster クライアントを使って、キットが正しい例外を投げることを確かめます。クラスターもライセンスも不要です。
+
+### 補足
+
+- **0.99.0 と 0.99.1 で生成したサービスには、古いテンプレートが残ります。** `tools/transaction-kit.py` は既存のファイルを上書きせず、内容の違うファイル名を表示します。
+- 0.99.1 の outbox のルールは、1 回の生成で守られていました。未処理の行は検索条件で絞られ、送信済みの行は 7 日後に消され、処理済みの行が上限より多い状態のテストもあります。
+- Cosmos DB、`direct-kubernetes` モードのクライアント、通信の最中に実際のノードが落ちる場合は、実行して確かめていません。
+
 ## [0.99.1] - 2026-12-17
 
 生成された outbox のリレーが、新しいイベントを見つけられなくなる不具合を直しました（プルリクエスト #491）。

@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.99.2] - 2026-12-18
+
+The transaction kit reports a ScalarDB Cluster it cannot reach as unavailable, and the outbox rules of 0.99.1 are confirmed on more databases and in generated code (pull requests #496 and #498).
+
+### Fixed
+
+- **An unreachable ScalarDB Cluster.** The transaction template now throws `ServiceUnavailableException`, which an API answers with 503, also when the host name is unknown, the connection is dropped or no answer comes in time. Before, only a refused connection was recognised; the others were a `TransactionFailedException`.
+- **A read whose commit is lost** is run again, since it wrote nothing. It used to end as `TransactionStatusUnknownException`. A write whose commit is lost still does.
+
+### Changed
+
+- `skills/common/references/transaction-kit.md` says what a Cluster client reports when a node is stopped, killed or paused, or its database is down, measured on ScalarDB Cluster 3.20.2. A call waits for `scalar.db.cluster.grpc.deadline_duration_millis`, 60 seconds by default: set it below the operation's time budget.
+
+### Added
+
+- `samples/scalardb-transaction-tests/run-storages.sh` runs the sample's integration tests on PostgreSQL, Cassandra, DynamoDB Local and Azurite (Azure Blob Storage), each in a container. All pass.
+- `UnreachableClusterIT` in the same sample holds the kit to these exceptions with a real Cluster client. It needs no cluster and no license.
+
+### Notes
+
+- **Services generated with 0.99.0 or 0.99.1 keep the old template.** `tools/transaction-kit.py` does not overwrite a file that is there; it names the ones that differ.
+- The outbox rules of 0.99.1 were followed in one generation run: pending rows are selected in the scan, published rows are deleted after 7 days, and the tests drain with more finished rows than the limit.
+- Not run: Cosmos DB, a Cluster client in `direct-kubernetes` mode, and a real node killed while a call is under way.
+
 ## [0.99.1] - 2026-12-17
 
 Generated outbox relays could stop finding new events; the rules and skills that led to it are corrected (pull request #491).
