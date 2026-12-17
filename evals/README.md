@@ -84,7 +84,11 @@ A headless `claude -p` run stops at its first permission prompt, so `run` needs
 the scratch project under `evals/results/` is the only thing the run writes to, and it is its own
 git repository (one commit holding the input), so a skill that reads `git log` or `git status` —
 `verify-implementation`'s test-first record, `implement-backlog`'s git-ignore gate — sees the
-project and not this toolkit's history. Every other
+project and not this toolkit's history. `run` also turns the installed plugins of this marketplace
+off for the scratch project (`.claude/settings.local.json`, git-ignored there): `--plugin-dir`
+replaces only the installed `architect`, and the hooks of the others would act on the run with the
+released code — on 2026-12-16 an installed 0.95.0 left seven of nine advisor calls, USD 6.45, out
+of the ledger (#470). Every other
 `claude -p` option passes through the same way, and `run` records them in the scorecard as
 `claude_options`. `--max-budget-usd` caps each session, not the run: the full pipeline alone costs
 about USD 65 on `samples/ec-monolith` at list price, and under a lower cap it degrades its method
