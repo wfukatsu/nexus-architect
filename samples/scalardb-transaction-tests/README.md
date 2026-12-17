@@ -5,7 +5,7 @@ Executable evidence for the ScalarDB transaction rules this repository ships. Ev
 engine** — not described, not reviewed, executed.
 
 ```bash
-./gradlew integrationTest      # 93 tests, ~30s, no container and no external service
+./gradlew integrationTest      # 96 tests, ~30s, no container and no external service
 ```
 
 SQLite storage runs in-process, so there is nothing to start and nothing to clean up.
@@ -22,6 +22,7 @@ commit at all. Four rules in this repository were wrong or missing until these t
 | `MicroserviceTransactionIT` | The Microservice Transaction API runs the **same code** on a shared cluster (single-phase backing) and on separated clusters (two-phase backing): ending a branch commits nothing, a participant's failure rolls everything back, a stale write fails at `commit()` as `CommitConflictException`, and ending a branch twice is an **unchecked** `IllegalStateException` while `end(FAILURE)` is a no-op afterwards | `scalardb-cross-service-transactions.md` § Microservice Transaction API Pattern |
 | `MicroserviceTransactionCoreProbeIT` | Core 3.20.0 ships the API's classes but its `TransactionFactory` refuses to create a `GlobalTransactionManager` (the production wiring is ScalarDB Cluster); `join()` / `resume()` and the whole `TwoPhaseCommitTransactionManager` interface are **absent** from the Core jar | `scalardb-cross-service-transactions.md` option table, `scalardb-edition-profiles.md` § New in 3.20 |
 | `SagaCompensationIT` | A composite clustering key is one `Key` — `clusteringKey(...)` replaces rather than appends | `scalardb-crud-patterns.md` § Composite Clustering Keys Are ONE Key |
+| `PendingRowScanIT` | A `limit` counts rows before a filter written in Java, so enough finished rows hide every pending one; a condition in `where()` is applied first and drains them all, under both isolation levels | `scalardb-crud-patterns.md` § A Condition Goes in the Scan, `scalardb-schema-design.md` § Outbox and Other Worker Tables |
 | `OrderTransactionIT` | The idempotency replay path is an authorization path: without an ownership check in that branch, a same-tenant caller holding another customer's key reads back that order's outcome | `api-error-standard.md` § The replay path is an authorization path |
 
 ## The transaction kit
