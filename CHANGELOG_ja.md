@@ -7,6 +7,28 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.99.1] - 2026-12-17
+
+生成された outbox のリレーが、新しいイベントを見つけられなくなる不具合を直しました（プルリクエスト #491）。
+
+### 修正
+
+- **outbox の未処理の行の探し方。** 生成されたリレーは、バケットの古い行を `limit` 付きで読み、送信済みの行を Java で除いていました。送信済みの行は消されないため、その数が上限に達すると、エラーも出ないまま新しいイベントが見つからなくなります。`rules/scalardb/scalardb-crud-patterns.md` で、条件を `limit` より先に効く `where()` に書くと定めました。
+
+### 変更
+
+- `rules/scalardb/scalardb-schema-design.md` に、outbox などワーカーが処理する表の決まりを加えました。`design-scalardb` は、未処理の行の探し方、処理済みの行の保持期間と消し方、そこから決まるバケットの最大行数を `scalardb-schema.md` に書きます。
+- `generate-scalardb-code` は、処理済みの行が上限より多い状態で各ワーカーをテストします。`/scalardb:review-code` は、`limit` の後に Java で絞っている箇所を探します。
+
+### 追加
+
+- `samples/scalardb-transaction-tests` の `PendingRowScanIT` が、両方の読み方の結果を実際の ScalarDB で示します。
+
+### 補足
+
+- **生成済みのコードは変わりません。** 既存の outbox に、`limit` 付きの `Scan` の結果を Java で絞っている箇所がないか確認してください。
+- Cassandra、DynamoDB、Cosmos DB、オブジェクトストレージで `where()` が `limit` より先に効くことは、ScalarDB 3.20.0 のライブラリのコードで確かめたもので、実行はしていません。新しいルールでの生成もまだ実行していません。
+
 ## [0.99.0] - 2026-12-17
 
 `generate-scalardb-code` が、トランザクション処理のひな形とテスト用部品を毎回書かず、テスト済みのコードをサービスへコピーするようになりました（プルリクエスト #486、#487）。
