@@ -82,6 +82,14 @@ Static review does not catch this. An independent reviewer reading a blind-`Put`
 flagged its missing authorization check and its split transactions, and never noted that the
 operation could not succeed at all — that took executing it (@rules/delivery/ai-code-quality-gate.md stage 4).
 
+### A `Scan` over the transaction's own writes is refused
+
+Within one transaction a `Get` returns the transaction's own write, but a `Scan` whose range holds a record
+the transaction wrote or deleted throws an unchecked `IllegalArgumentException`. Scan first, then write, or read by
+primary key. An `Insert` over a record the transaction already wrote, and a `Delete` of one it
+inserted, are refused the same way. Verified against ScalarDB 3.20.0 (`samples/scalardb-transaction-tests`
+`TransactionKitIT`).
+
 ## Key Construction
 
 Use the typed factory methods:

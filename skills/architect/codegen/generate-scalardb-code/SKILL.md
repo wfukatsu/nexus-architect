@@ -112,7 +112,8 @@ skill; the hooks are inert there.
 - API usage, config keys, and exception retryability verified against the pinned release's docs in the OKF bundle (@rules/knowledge/okf-knowledge-bundle.md)
 - Applies configuration patterns from @rules/scalardb/spring-boot-integration.md
 - Under `layering_style: clean`: every input boundary has exactly one interactor, `usecase/` imports nothing from `api/` or `infrastructure/`, no `application/` package remains after a migration, and every artifact that named it (JaCoCo, ArchUnit, component scan) was repaired
-- Proper handling of transaction exceptions (retry, rollback)
+- Proper handling of transaction exceptions (retry, rollback): the transaction kit, copied and unedited,
+  or the reason it does not apply in the run summary
 - Entities follow immutable design; value objects are immutable
 - Domain tests import nothing from `infrastructure/`, ScalarDB or Spring; every repository port has an
   in-memory Fake; `Clock` and id generation are injected (@rules/delivery/tdd-workflow.md §4)
@@ -138,6 +139,23 @@ skill; the hooks are inert there.
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — invariants enforced in the root, and the examples the unit tests replay |
 | reports/08_infrastructure/scalardb-access-control.md | Optional | /architect:design-scalardb-access-control — its "consequences for application code"; with OIDC users, how the caller's token reaches ScalarDB (@docs/scalardb-oidc-access-control.md §4). The token is forwarded per request, never built or cached by the service |
 | Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
+
+## Transaction Kit
+
+When @skills/common/references/transaction-kit.md § When It Applies holds, copy the kit into each service as soon
+as its `build.gradle` exists, before any class that uses it:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/transaction-kit.py" <service_dir> package=<base package>.platform
+```
+
+Add `boundary=global` for a service that takes part in a transaction across services. Then write against what that
+page lists: application services call `TransactionTemplate`, repositories use `ScalarDbTx`, the Fakes hold
+`FakeTable`s. Do not write a transaction template, a boundary, a `TxContext`, a fake transaction or a mutable clock
+of your own, and do not edit the copies. A specification that describes its own template from before the
+kit existed keeps its policies, budgets and package names for the project's code; where its signatures or
+exception names differ, the kit's are used and the run summary lists the differences. When the kit does not apply,
+write the template the specification describes and say why in the run summary.
 
 ## Domain Tests
 
@@ -170,8 +188,8 @@ Emit the domain layer's tests alongside it, under `generated/{service}/src/test/
   (@rules/delivery/ai-code-quality-gate.md §Test quality) — both plugin versions looked up, never recalled.
 
 - **Fakes** — one in-memory implementation per repository interface
-  `repository-interfaces-spec.md` declares, under `**/fakes/` (`InMemoryOrderRepository`): a `Map`
-  keyed by the aggregate id, honouring the port's contract — not-found semantics, and the
+  `repository-interfaces-spec.md` declares, under `**/fakes/` (`InMemoryOrderRepository`): the kit's
+  `FakeTable` (without the kit, a `Map`) keyed by the aggregate id, honouring the port's contract — not-found semantics, and the
   version/OCC check where the port declares one. Application-service (interactor) tests use these; the ScalarDB
   adapters are tested against the real engine in the integration suite. `Clock` and the id
   generator are constructor dependencies, never called statically (@rules/delivery/tdd-workflow.md §4), so

@@ -5,7 +5,7 @@ Executable evidence for the ScalarDB transaction rules this repository ships. Ev
 engine** — not described, not reviewed, executed.
 
 ```bash
-./gradlew integrationTest      # 34 tests, ~30s, no container and no external service
+./gradlew integrationTest      # 93 tests, ~30s, no container and no external service
 ```
 
 SQLite storage runs in-process, so there is nothing to start and nothing to clean up.
@@ -23,6 +23,18 @@ commit at all. Four rules in this repository were wrong or missing until these t
 | `MicroserviceTransactionCoreProbeIT` | Core 3.20.0 ships the API's classes but its `TransactionFactory` refuses to create a `GlobalTransactionManager` (the production wiring is ScalarDB Cluster); `join()` / `resume()` and the whole `TwoPhaseCommitTransactionManager` interface are **absent** from the Core jar | `scalardb-cross-service-transactions.md` option table, `scalardb-edition-profiles.md` § New in 3.20 |
 | `SagaCompensationIT` | A composite clustering key is one `Key` — `clusteringKey(...)` replaces rather than appends | `scalardb-crud-patterns.md` § Composite Clustering Keys Are ONE Key |
 | `OrderTransactionIT` | The idempotency replay path is an authorization path: without an ownership check in that branch, a same-tenant caller holding another customer's key reads back that order's outcome | `api-error-standard.md` § The replay path is an authorization path |
+
+## The transaction kit
+
+`com.example.platform` is not an example: it is the code `tools/transaction-kit.py` copies into generated
+services, described in `skills/common/references/transaction-kit.md`. `./gradlew test` runs its unit tests and
+`TransactionKitIT`, which runs the two ScalarDB boundaries on the engine and holds the in-memory Fakes to it: each
+scenario runs once over ScalarDB and once over the Fake, and both must end the same. A write after a
+`Get` or without one, two writes of one record, write skew under both isolation levels and a scan over the
+transaction's own writes are among them. After a change here, run `./gradlew test` and
+`python3 tools/transaction-kit.test.py`.
+
+## After a ScalarDB upgrade
 
 Re-run this suite after a ScalarDB upgrade. If a rule's premise stops holding, a test fails and the
 rule gets fixed instead of quietly going stale.
@@ -96,6 +108,8 @@ src/test/java/com/example/orders/
   ScalarDbTestBackend.java       real ScalarDB over SQLite; the two microservice topologies
   Rows.java                      one row builder per table, and the one committed read the scenarios share
   *IT.java                       the scenarios
+src/main/java/com/example/platform/   the transaction kit: tx, scalardb
+src/test/java/com/example/platform/   its unit tests, and the Fakes it ships
 ```
 
 `ScalarDbTestBackend` is the reusable piece: it boots a real engine, creates the namespace, the

@@ -81,6 +81,12 @@ with backoff and a maximum (the retry loop is in the reference).
 `UnsatisfiedConditionException` means a mutation condition (`updateIfExists()` and the like) was not
 met. That is an application-logic outcome, not a transient error: rollback, do not retry.
 
+Every other `TransactionException`, a plain `CrudException` or `CommitException` among them, may be
+transient or not (ScalarDB API guide, § How to handle exceptions): rollback, then retry from `begin()` under the
+same limit. A template that retries only the conflict types turns a short database outage into failed requests.
+
+A service on the CRUD API gets these rules as tested code: @skills/common/references/transaction-kit.md.
+
 ## JDBC/SQL Exception Handling
 
 Through the ScalarDB JDBC driver every ScalarDB SQL exception arrives as `java.sql.SQLException`,

@@ -172,7 +172,10 @@ def test_nested():
     use = s.java("app.Use", "class Use { Open o; }\n")
     both = s.java("app.Both", "class Both { Boundary b; Key k; }\n")
     plain = s.java("app.Plain", "class Plain { Key k; }\n")
+    heir = s.java("app.Heir", "import com.example.tx.Boundary;\nclass Heir implements Boundary { Open o; }\n")
     s.run()
+    check("a type inherited from an implemented interface needs no import",
+          s.imports(heir) == ["import com.example.tx.Boundary;"], s.imports(heir))
     check("a nested type is imported through its outer one", s.imports(use) == ["import com.example.tx.Boundary.Open;"], s.imports(use))
     check("beside its outer type it is not taken for the library's",
           "import com.scalar.db.io.Key;" not in s.imports(both), s.imports(both))

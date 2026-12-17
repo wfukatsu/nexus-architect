@@ -77,7 +77,9 @@ The `@RestControllerAdvice` covers every row of @rules/api/api-error-standard.md
 commit may have succeeded, so it is 503 with `Retry-After` when the operation is idempotency-key
 protected and 500 with no retry hint otherwise, both carrying the transaction ID as an extension
 member, neither rolling back (§3.1). Getting this wrong is a blocker-severity finding in
-`verify-implementation`, so generate it deliberately rather than by pattern.
+`verify-implementation`, so generate it deliberately rather than by pattern. In a service that has the
+transaction kit (`TransactionOutcomeException` in its sources), the advice handles the kit's exceptions, one per
+row of @skills/common/references/transaction-kit.md § What Each Failure Becomes, not ScalarDB's.
 
 `detail` strings never interpolate a §4-prohibited value — no stack traces, SQL, namespace or table
 names, internal hosts, or fields the data classification marks confidential. The operator-facing
