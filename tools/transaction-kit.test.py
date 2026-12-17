@@ -6,6 +6,7 @@ Usage: python3 tools/transaction-kit.test.py     (exit 1 on failure)
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -25,8 +26,8 @@ def check(name, cond, detail=""):
         FAILURES += 1
 
 
-def run(*args):
-    p = subprocess.run([sys.executable, TOOL, *args], capture_output=True, text=True)
+def run(*args, tool=TOOL):
+    p = subprocess.run([sys.executable, tool, *args], capture_output=True, text=True)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -76,6 +77,21 @@ with tempfile.TemporaryDirectory() as service:
     with open(template, encoding="utf-8") as fh:
         check("a changed file is kept and named, exit 1",
               code == 1 and fh.read() == older + "// ours\n" and "kept" in out and "TransactionTemplate.java" in out, out)
+
+    print("a plugin staged for an eval")
+    with tempfile.TemporaryDirectory() as stage, tempfile.TemporaryDirectory() as other:
+        open(os.path.join(other, "build.gradle"), "w").close()
+        os.makedirs(os.path.join(stage, "tools"))
+        os.makedirs(os.path.join(stage, ".claude-plugin"))
+        for name in ("transaction-kit.py", "gradle-summary.py"):
+            shutil.copy(os.path.join(HERE, name), os.path.join(stage, "tools"))
+        shutil.copytree(os.path.join(KIT, "main"), os.path.join(stage, os.path.relpath(KIT, ROOT), "main"))
+        with open(os.path.join(stage, ".claude-plugin", "plugin.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"version": "9.8.7"}')
+        code, out = run(other, "package=com.acme.p", tool=os.path.join(stage, "tools", "transaction-kit.py"))
+        copies = java(os.path.join(other, "src")).values()
+        check("takes the version from plugin.json",
+              code == 0 and copies and all(t.startswith("// Transaction kit 9.8.7 of") for t in copies), out)
 
     print("usage errors")
     for name, args in (("no package", [service]), ("no package name", [service, "package=Shop Platform"]),
