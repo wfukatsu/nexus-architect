@@ -321,6 +321,8 @@ of the call. Phases the manifest marks `parallel_with` each other start in one m
 member of such a group is dialogue-driven (`evaluate-ux` beside `evaluate-mmi` and `evaluate-ddd`),
 issue its sub-agent siblings first, then run the inline phase while they work; the group is settled,
 and its dependents may start, only when the inline phase is stamped and every sibling has returned.
+Two dialogue-driven members (`create-domain-story`, `design-aggregate`) run inline one after the
+other, in manifest order.
 For `review-synthesizer`, the prompt lists the review perspectives this run ran, each with its
 `started_at`, so it reads only their files (@skills/architect/review/review-synthesizer/SKILL.md § Variable Input
 Handling).

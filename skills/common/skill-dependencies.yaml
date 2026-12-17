@@ -115,6 +115,7 @@ phases:
     category: evaluation
     # evaluate-ux is optional — it adds the UX track when it ran and blocks nothing when it did not.
     depends_on: [evaluate-mmi, evaluate-ddd, evaluate-ux]
+    parallel_with: [map-domains]
     outputs:
       - reports/02_evaluation/integrated-evaluation.md
       - reports/02_evaluation/unified-improvement-plan.md
@@ -143,6 +144,7 @@ phases:
   map-domains:
     category: design
     depends_on: [analyze]
+    parallel_with: [integrate-evaluations]
     outputs:
       - reports/03_design/domain-analysis.md
     model: opus
@@ -150,6 +152,7 @@ phases:
   create-domain-story:
     category: design
     depends_on: [redesign]
+    parallel_with: [design-aggregate]
     optional: true
     evidence_gated: true
     outputs:
@@ -162,6 +165,8 @@ phases:
     # physical design decision; upstream CTX-/ENT-/FEAT-/RULE- nodes are cited when they exist.
     id_prefix: [AGG-]
     depends_on: [redesign]
+    # The stories are an optional input, read only when they were finished before this phase began.
+    parallel_with: [create-domain-story]
     optional: true
     evidence_gated: true
     outputs:

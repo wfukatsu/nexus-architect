@@ -975,15 +975,22 @@ def _tree_mtime(path, limit=500):
     return newest
 
 
+def output_glob(pattern, project_name=None):
+    """A declared output as a glob: every `{placeholder}` stands for any name within one segment."""
+    if project_name:
+        pattern = pattern.replace("{project}", project_name)
+    return re.sub(r"\{[^{}/]+\}", "*", pattern)
+
+
 def resolve_output(project_dir, pattern, project_name=None):
     """(exists, mtime, resolved_path) for one declared output path.
 
     A directory counts as written only when it holds at least one file — an empty
-    `reports/04_stories/` is the skill not having run, not an output. `{project}` and
-    `{service}` placeholders and any literal `*` are globbed; the concrete path that
-    matched is returned so the dashboard can open it.
+    `reports/04_stories/` is the skill not having run, not an output. Placeholders and any
+    literal `*` are globbed (`output_glob`); the concrete path that matched is returned so
+    the dashboard can open it.
     """
-    rel = pattern.replace("{project}", project_name or "*").replace("{service}", "*")
+    rel = output_glob(pattern, project_name)
     want_dir = rel.endswith("/")
     for path in sorted(glob.glob(os.path.join(project_dir, rel.rstrip("/")))):
         rel_path = os.path.relpath(path, project_dir)
