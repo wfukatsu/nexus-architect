@@ -81,6 +81,19 @@ default. Three tables and one procedure:
 - **Never query the event table by anything but aggregate id** — secondary indexes on an
   append-only table are a contention source; that is what projections are for.
 
+## Outbox and Other Worker Tables
+
+A table that a worker drains — an outbox a relay publishes from, a job or retry queue — holds rows to do and rows
+done. The design states three things for it:
+
+- **How the pending rows are found.** Partition by a fixed number of buckets so the worker scans each without a
+  cross-partition scan, and select with a condition in the scan, never in Java after a `limit`
+  (@rules/scalardb/scalardb-crud-patterns.md § A Condition Goes in the Scan). A timestamp watermark in place of
+  the condition skips a row that commits late.
+- **How long finished rows stay, and what removes them.** Every poll passes over them until they go. Delete them once the
+  retention ends; where the outbox is also a state machine's `history.store`, the history's retention is the one that applies.
+- **The largest bucket that follows** from the event rate and the retention, checked against what one scan may read.
+
 ## Coordinator Tables
 
 Coordinator tables are required for transactional operations — the Schema Loader `--coordinator`

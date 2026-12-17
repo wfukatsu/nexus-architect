@@ -54,6 +54,7 @@ You are a ScalarDB code review expert. Review Java code that uses ScalarDB for c
    - Is `Optional<Result>` from `get()` checked before accessing?
    - Are nullable values from `getText()`, `getBlob()` etc. handled?
    - Is `isNull()` used where appropriate?
+   - Is a `Scan` with a `limit` filtered afterwards in Java? The condition belongs in `where()`; otherwise rows that do not qualify fill the limit and the rest are never found
 
 7. **Retry logic**:
    - Is there retry logic for conflict exceptions?

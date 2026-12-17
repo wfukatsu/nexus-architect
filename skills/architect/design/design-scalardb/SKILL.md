@@ -41,6 +41,7 @@ Design a data architecture leveraging ScalarDB:
   `review-scalardb` / `review-data-integrity` check the section that records this; a design that is
   silent on it is reviewed as *undecided*, not as *not needed*
 - Design keys for the project's OCC conflict-rate target — taken from the NFRs (`reports/00_requirements/` or `reports/04_quality/nfr.md`); where none is stated, record the target used as an assumption with an Open Question (@rules/reports/open-questions.md) rather than presenting a number as a ScalarDB fact
+- For every outbox, queue or other table a worker drains, state in `scalardb-schema.md` how pending rows are found, how long finished rows stay and what removes them, and the largest bucket that follows (@rules/scalardb/scalardb-schema-design.md § Outbox and Other Worker Tables)
 - Select storage backend based on requirements (JDBC/Cassandra/DynamoDB, etc.) — the **product** is this skill's decision (recorded as an ADR); its version, HA topology and managed-service choice are `design-infrastructure`'s
 - Do not use DB-specific features on ScalarDB-managed tables
 

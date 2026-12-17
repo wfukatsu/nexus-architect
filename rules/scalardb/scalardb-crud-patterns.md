@@ -90,6 +90,29 @@ primary key. An `Insert` over a record the transaction already wrote, and a `Del
 inserted, are refused the same way. Verified against ScalarDB 3.20.0 (`samples/scalardb-transaction-tests`
 `TransactionKitIT`).
 
+## A Condition Goes in the Scan, Not After Its `limit`
+
+`limit` counts the rows the scan returns. A row dropped afterwards in Java has already used its place, so once
+`limit` rows that do not qualify come first in clustering-key order, the qualifying ones are never found — with no
+error. Put the condition in `where()`, which is applied before the limit on every storage:
+
+```java
+// WRONG — with 100 published rows in front, the result is always empty
+transaction.scan(scanOfBucket.limit(100).build()).stream()
+    .filter(r -> !r.getBoolean("published")).toList();
+
+// RIGHT — up to 100 unpublished rows
+transaction.scan(scanOfBucket
+    .where(ConditionBuilder.column("published").isEqualToBoolean(false))
+    .limit(100).build());
+```
+
+A JDBC database evaluates the condition itself. On the other storages ScalarDB reads the partition and skips the rows that
+do not match, so the scan still costs what the partition holds: give such a table a retention
+(@rules/scalardb/scalardb-schema-design.md § Outbox and Other Worker Tables). Dropping the limit instead
+makes every poll read the whole partition into the transaction. Verified against ScalarDB 3.20.0 over SQLite
+(`samples/scalardb-transaction-tests` `PendingRowScanIT`); for the other storages, read from the library's code.
+
 ## Key Construction
 
 Use the typed factory methods:
