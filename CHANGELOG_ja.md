@@ -7,6 +7,32 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.99.0] - 2026-12-17
+
+`generate-scalardb-code` が、トランザクション処理のひな形とテスト用部品を毎回書かず、テスト済みのコードをサービスへコピーするようになりました（プルリクエスト #486、#487）。
+
+同じ設計で 1 回ずつ有料実行した結果、出力トークンは 308 K から 271 K に（−12 %）、費用は USD 19.93 から 17.72 に減りました。Java ファイルの数は同じです。ひな形だけの効果は最大 7 % と見積もっていたので、残りは実行ごとのばらつきの可能性があります。
+
+### 追加
+
+- **トランザクションキット**（説明は `skills/common/references/transaction-kit.md`）。再試行の方針、制限時間、例外を備えたトランザクションテンプレート、1 サービス用（ScalarDB Core と Cluster）とサービス横断用のトランザクション境界、インメモリのリポジトリを支える Fake が入っています。対象は、ScalarDB 3.19 以降の CRUD API を使うサービスです。ソースは `samples/scalardb-transaction-tests` の `com.example.platform` にあります。Fake の各シナリオは実際の ScalarDB エンジンでも実行し、結果が同じになることを確かめています。
+- **`tools/transaction-kit.py <service_dir> package=<package>`** が、キットをサービス自身のパッケージ名でコピーします。`boundary=global` を付けると、サービス横断用の境界も入ります。既にあるファイルは上書きせず、内容が違うものは名前を表示します。
+
+### 変更
+
+- **`generate-scalardb-code` がキットを使い**、テンプレート、境界、Fake のトランザクションを自分では書かなくなりました。開発標準や既存コードに別のトランザクション規約があるプロジェクトでは、それを使い続けます。JDBC、SQL、Spring Data を使うプロジェクトでは、これまでどおり専用のテンプレートを書きます。
+- **`design-implementation` はキットを参照し**、操作ごとの再試行の方針と制限時間だけを仕様に書きます。`generate-api-code` は、キットの例外を problem type に対応付けます。
+- 競合以外の ScalarDB の失敗も、ScalarDB の API ガイドに従い、同じ上限の中で再試行します（`rules/scalardb/scalardb-exception-handling.md`）。これまで生成されていたテンプレートは、競合だけを再試行していました。
+- トランザクション自身が書いた行へのスキャンは拒否されることを、`rules/scalardb/scalardb-crud-patterns.md` に追記しました。
+
+### 修正
+
+- `tools/java-imports.py` が、クラスが継承している入れ子の型を import しなくなりました。
+
+### 補足
+
+- ScalarDB Cluster のクライアントが、接続できないクラスターをどの例外で知らせるかは未確認です。キットはこの失敗を `ServiceUnavailableException` ではなく `TransactionFailedException` として返します。
+
 ## [0.98.0] - 2026-12-17
 
 コード生成スキルが Java の import 行をツールに任せるようになり、設計書が求める単位でアプリを作るようになりました（プルリクエスト #479、#482、#484）。
