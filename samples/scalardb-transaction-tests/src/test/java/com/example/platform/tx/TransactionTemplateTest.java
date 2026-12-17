@@ -18,6 +18,7 @@ import com.scalar.db.exception.transaction.UnknownTransactionStatusException;
 import com.scalar.db.exception.transaction.UnsatisfiedConditionException;
 import com.scalar.db.exception.transaction.ValidationConflictException;
 import java.net.ConnectException;
+import java.net.UnknownHostException;
 import java.sql.SQLTransientConnectionException;
 import java.time.Duration;
 import java.time.Instant;
@@ -169,7 +170,7 @@ class TransactionTemplateTest {
     }
 
     static Stream<Throwable> unreachable() {
-        return Stream.of(new ConnectException("refused"),
+        return Stream.of(new ConnectException("refused"), new UnknownHostException("no such host"),
                 new IllegalStateException(new SQLTransientConnectionException("no connection")));
     }
 
@@ -179,6 +180,19 @@ class TransactionTemplateTest {
         boundary.atCommit.add(new CommitException("x", cause, "t"));
         assertThrows(ServiceUnavailableException.class,
                 () -> template.write("op", RetryPolicy.once(), inOneMinute(), TxContext::id));
+    }
+
+    @Test
+    void a_read_whose_commit_outcome_is_unknown_is_run_again_because_it_wrote_nothing() {
+        boundary.atCommit.add(new UnknownTransactionStatusException("x", "t"));
+        assertEquals("tx-2", template.read("op", THREE, inOneMinute(), TxContext::id));
+    }
+
+    @Test
+    void a_read_that_never_commits_is_reported_by_its_cause() {
+        boundary.atCommit.add(new UnknownTransactionStatusException("x", new ConnectException("refused"), "t"));
+        assertThrows(ServiceUnavailableException.class,
+                () -> template.read("op", RetryPolicy.once(), inOneMinute(), TxContext::id));
     }
 
     @Test

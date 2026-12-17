@@ -5,7 +5,7 @@ Executable evidence for the ScalarDB transaction rules this repository ships. Ev
 engine** — not described, not reviewed, executed.
 
 ```bash
-./gradlew integrationTest      # 96 tests, ~30s, no container and no external service
+./gradlew integrationTest      # 100 tests, ~30s, no container and no external service
 ```
 
 SQLite storage runs in-process, so there is nothing to start and nothing to clean up.
@@ -15,7 +15,7 @@ SQLite storage runs in-process, so there is nothing to start and nothing to clea
 ```
 
 A rule that depends on how a storage reads, such as the order of a condition and a `limit`, is only shown for the
-storages it ran on. All 96 tests pass on these four with ScalarDB 3.20.0. Cosmos DB is not among them. The local
+storages it ran on. All 100 tests pass on these four with ScalarDB 3.20.0. Cosmos DB is not among them. The local
 stand-ins show behaviour, not the performance or the limits of the cloud services.
 
 ## Why this exists
@@ -42,6 +42,10 @@ scenario runs once over ScalarDB and once over the Fake, and both must end the s
 `Get` or without one, two writes of one record, write skew under both isolation levels and a scan over the
 transaction's own writes are among them. After a change here, run `./gradlew test` and
 `python3 tools/transaction-kit.test.py`.
+
+`UnreachableClusterIT` connects a real ScalarDB Cluster client to a closed port, an unknown host and a server that hangs
+up or never answers, and holds the kit to `ServiceUnavailableException` for each. It needs no cluster and no license; a cluster lost
+later in a transaction was measured by hand, and the reference says what was seen.
 
 ## After a ScalarDB upgrade
 

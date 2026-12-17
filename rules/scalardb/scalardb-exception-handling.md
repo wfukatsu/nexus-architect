@@ -60,7 +60,8 @@ otherwise 500 with a reconcile-don't-retry `detail`) is `rules/api/api-error-sta
 ## Always Commit (Even Read-Only)
 
 Read-only transactions call `commit()` too. An uncommitted transaction stays open and wastes
-resources.
+resources. Through a ScalarDB Cluster that commit can throw `UnknownTransactionStatusException` when the cluster is
+lost; it wrote nothing, so the read is simply run again.
 
 ## Log Transaction ID
 
