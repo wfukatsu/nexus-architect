@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.96.0] - 2026-12-17
+
+The architect pipeline writes less by hand, consults the advisor at most once per phase and runs its design phases in a declared order, and the token ledger counts what the advisor costs (pull requests #438, #451–#454, #458–#461, #467–#469, #472, #473).
+
+### Added
+
+- **`tools/lib/phase_stamp.py`** records in one call which phases ended and which start. The orchestrators edited `work/pipeline-progress.json` by hand before. A wrong stamp writes nothing, and the entries of the other pipeline stay as they are (#455).
+- **`tools/lib/review_assemble.py`** writes a design-review report from the reviewers' own findings, which the new hook `hooks/record_review_dimension.py` saves when a reviewer finishes. The skill gives only its decisions (drop, severity, not designed), so findings are no longer reworded on the way into the report (#457).
+- **`advisor` in `work/token-usage.json`**: how often Claude Code's advisor was asked, per model, and how long the run waited for it. The outcome scorecard shows it under `cost.advisor` (#466).
+
+### Changed
+
+- **At most one advisor consultation per phase**, after the outputs are written, and none by the reviewers. This applies to `/architect:pipeline`, `/architect:start` and `/product:start`, and changes nothing for a user who has no advisor (#465).
+- **`evaluate-mmi` has its four axes scored by separate sub-agents whatever the size of the codebase**; an axis it had to score itself is named in `self_scored_layers` (#463).
+- **The order of the design phases is in the manifest.** `design-state-machine` runs before `design-microservices` (#462). `integrate-evaluations` runs beside `map-domains`, and `create-domain-story` beside `design-aggregate`, which leaves the stories unread while they are being written (#471).
+- The review perspectives go out in two fixed batches, with the three slowest together (#457).
+- `design-state-machine` writes and validates its manifest first, then writes the documents from it once (#456).
+- A phase that must correct its output is started again in the foreground; the pipeline no longer waits with a fixed `sleep` (#471).
+- The Kubernetes / Terraform knowledge bundle (`knowledge/okf-k8s-tf/`) has its weekly upstream refresh, and its GitLab CI/CD, Argo CD, Kubernetes, Terraform and technology-stack documents were verified again.
+
+### Fixed
+
+- **The ledger left out the advisor's tokens**, about a quarter of a measured run's cost. They are charged to the phase that asked (#466). Recorded costs are higher than before for a user who has an advisor.
+- A session that began in another directory and entered a project charged all its earlier spend to that project; it now pays only for its visit (#464).
+- `--rerun-from=create-domain-story` left the earlier stories in place, and the dashboard never counted them as written: both took the `{domain}` in the file name literally (`tools/lib/supersede_outputs.py`, `tools/lib/pipeline_status_data.py`, #471).
+- `tools/eval-outcomes.sh run` let the hooks of the installed plugins act on the run being measured; it now turns those plugins off for the scratch project (#470).
+
+### Notes
+
+- **The pipeline as a whole was not measured to be faster.** A paid run on ec-monolith with everything but #470 and #471 took about 101 minutes against 96 before, one run each, and it was interrupted and resumed. Advisor waits fell from 1,532 to 634 seconds and calls from 19 to 9, and the three parallel evaluation phases from 207 to 100 seconds, but other phases took longer by more than that.
+- #470 and #471 pass the test suites and have not been exercised in a paid run.
+- Update the five plugins together: an older copy of the ledger hook in one of them can still leave the advisor out.
+
 ## [0.95.0] - 2026-12-16
 
 Code generation no longer waits on a build that never returns and no longer finishes below its coverage threshold, reports written by a script are checked like the others, and a run records where its time went (pull requests #433–#436, #439, #441–#443, #446, #447, #449).
