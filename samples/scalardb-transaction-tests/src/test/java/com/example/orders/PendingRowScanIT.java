@@ -26,7 +26,6 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class PendingRowScanIT {
 
-    private static final String BUCKET = "bucket-0";
     private static final int LIMIT = 5;
 
     @Test
@@ -34,11 +33,12 @@ class PendingRowScanIT {
     void limitThenFilterInJavaMissesThePendingRow() throws Exception {
         try (ScalarDbTestBackend backend = new ScalarDbTestBackend()) {
             DistributedTransactionManager manager = backend.manager();
-            seed(manager, LIMIT, 1);
+            String bucket = "limit-first";
+            seed(manager, bucket, LIMIT, 1);
 
             DistributedTransaction tx = manager.begin();
             List<Result> rows = tx.scan(Scan.newBuilder().namespace(NS).table(ORDERS)
-                    .partitionKey(Key.ofText("tenant_id", BUCKET)).limit(LIMIT).build());
+                    .partitionKey(Key.ofText("tenant_id", bucket)).limit(LIMIT).build());
             tx.commit();
 
             assertEquals(LIMIT, rows.size());
@@ -53,11 +53,12 @@ class PendingRowScanIT {
         try (ScalarDbTestBackend backend = new ScalarDbTestBackend(
                 Map.of("scalar.db.consensus_commit.isolation_level", isolation))) {
             DistributedTransactionManager manager = backend.manager();
-            seed(manager, 3 * LIMIT, 2 * LIMIT + 2);
+            String bucket = "where-first-" + isolation;
+            seed(manager, bucket, 3 * LIMIT, 2 * LIMIT + 2);
 
             List<Integer> batches = new ArrayList<>();
             do {
-                batches.add(drainOnce(manager));
+                batches.add(drainOnce(manager, bucket));
             } while (batches.get(batches.size() - 1) > 0);
 
             assertEquals(List.of(LIMIT, LIMIT, 2, 0), batches);
@@ -65,15 +66,15 @@ class PendingRowScanIT {
     }
 
     /** One poll: read a batch of pending rows and mark them finished, in one transaction. */
-    private static int drainOnce(DistributedTransactionManager manager) throws TransactionException {
+    private static int drainOnce(DistributedTransactionManager manager, String bucket) throws TransactionException {
         DistributedTransaction tx = manager.begin();
         List<Result> pending = tx.scan(Scan.newBuilder().namespace(NS).table(ORDERS)
-                .partitionKey(Key.ofText("tenant_id", BUCKET))
+                .partitionKey(Key.ofText("tenant_id", bucket))
                 .where(ConditionBuilder.column("status").isEqualToText("PENDING"))
                 .limit(LIMIT).build());
         for (Result row : pending) {
             tx.update(Update.newBuilder().namespace(NS).table(ORDERS)
-                    .partitionKey(Key.ofText("tenant_id", BUCKET))
+                    .partitionKey(Key.ofText("tenant_id", bucket))
                     .clusteringKey(Key.ofText("order_id", row.getText("order_id")))
                     .textValue("status", "DONE").build());
         }
@@ -81,10 +82,11 @@ class PendingRowScanIT {
         return pending.size();
     }
 
-    private static void seed(DistributedTransactionManager manager, int done, int pending) throws TransactionException {
+    private static void seed(DistributedTransactionManager manager, String bucket, int done, int pending)
+            throws TransactionException {
         DistributedTransaction tx = manager.begin();
         for (int i = 0; i < done + pending; i++) {
-            tx.put(Rows.order(BUCKET, String.format("%04d", i)).textValue("status", i < done ? "DONE" : "PENDING").build());
+            tx.put(Rows.order(bucket, String.format("%04d", i)).textValue("status", i < done ? "DONE" : "PENDING").build());
         }
         tx.commit();
     }

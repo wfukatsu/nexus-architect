@@ -110,8 +110,9 @@ transaction.scan(scanOfBucket
 A JDBC database evaluates the condition itself. On the other storages ScalarDB reads the partition and skips the rows that
 do not match, so the scan still costs what the partition holds: give such a table a retention
 (@rules/scalardb/scalardb-schema-design.md § Outbox and Other Worker Tables). Dropping the limit instead
-makes every poll read the whole partition into the transaction. Verified against ScalarDB 3.20.0 over SQLite
-(`samples/scalardb-transaction-tests` `PendingRowScanIT`); for the other storages, read from the library's code.
+makes every poll read the whole partition into the transaction. Verified against ScalarDB 3.20.0
+(`samples/scalardb-transaction-tests` `PendingRowScanIT`) over SQLite, PostgreSQL, Cassandra, DynamoDB Local and
+Azurite (Blob Storage); for Cosmos DB, read from the library's code.
 
 ## Key Construction
 

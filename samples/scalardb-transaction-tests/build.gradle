@@ -30,6 +30,9 @@ tasks.register('integrationTest', Test) {
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
     testLogging { events 'passed', 'failed'; showStandardStreams = false }
+    // A properties file puts the tests on another storage than SQLite (run-storages.sh).
+    systemProperty 'scalardb.test.config', providers.environmentVariable('SCALARDB_TEST_CONFIG').getOrElse('')
+    outputs.upToDateWhen { false }
     // A filter that matches nothing is a green task and an ungated build
     // (rules/delivery/ai-code-quality-gate.md) — fail instead.
     filter { failOnNoMatchingTests = true }
