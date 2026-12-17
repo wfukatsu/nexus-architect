@@ -9,6 +9,7 @@ import com.scalar.db.exception.transaction.UnknownTransactionStatusException;
 import com.scalar.db.exception.transaction.UnsatisfiedConditionException;
 import com.scalar.db.exception.transaction.ValidationConflictException;
 import java.net.ConnectException;
+import java.net.UnknownHostException;
 import java.sql.SQLTransientConnectionException;
 import java.time.Clock;
 import java.time.Duration;
@@ -23,7 +24,8 @@ import org.slf4j.LoggerFactory;
  * ScalarDB exception means:
  *
  * <ul>
- *   <li>commit outcome unknown: neither rolled back nor retried;
+ *   <li>commit outcome unknown: neither rolled back nor retried. A read-only transaction has no outcome to
+ *       lose, so its failed commit counts as any other failure;
  *   <li>condition of a mutation not met: rolled back, not retried;
  *   <li>any other ScalarDB exception: rolled back, and the whole transaction runs again while the policy
  *       and the deadline allow. A conflict is transient; the others may be;
@@ -52,12 +54,12 @@ public final class TransactionTemplate {
     }
 
     public <T> T write(String operation, RetryPolicy policy, Deadline deadline, TransactionWork<T> work) {
-        return run(operation, policy, deadline, () -> boundary.begin(false), work);
+        return run(operation, false, policy, deadline, () -> boundary.begin(false), work);
     }
 
     /** A read-only transaction. It commits too: an open transaction holds resources. */
     public <T> T read(String operation, RetryPolicy policy, Deadline deadline, TransactionWork<T> work) {
-        return run(operation, policy, deadline, () -> boundary.begin(true), work);
+        return run(operation, true, policy, deadline, () -> boundary.begin(true), work);
     }
 
     /** This service's part of a transaction another service began. It runs once: the orchestrator retries the whole. */
@@ -69,7 +71,7 @@ public final class TransactionTemplate {
                 throw new GlobalTransactionNotFoundException(operation, globalTransactionId, e);
             }
         };
-        return run(operation, RetryPolicy.once(), new Deadline(clock.instant()), begin, work);
+        return run(operation, false, RetryPolicy.once(), new Deadline(clock.instant()), begin, work);
     }
 
     @FunctionalInterface
@@ -77,7 +79,8 @@ public final class TransactionTemplate {
         TransactionBoundary.BoundTransaction begin() throws TransactionException;
     }
 
-    private <T> T run(String operation, RetryPolicy policy, Deadline deadline, Begin begin, TransactionWork<T> work) {
+    private <T> T run(String operation, boolean readOnly, RetryPolicy policy, Deadline deadline, Begin begin,
+                      TransactionWork<T> work) {
         for (int attempt = 1; ; attempt++) {
             TransactionBoundary.BoundTransaction tx = null;
             try {
@@ -88,7 +91,7 @@ public final class TransactionTemplate {
             } catch (RuntimeException | Error | TransactionException thrown) {
                 String txId = tx == null ? null : tx.id();
                 TransactionException cause = scalarDbCause(thrown);
-                if (cause instanceof UnknownTransactionStatusException) {
+                if (cause instanceof UnknownTransactionStatusException && !readOnly) {
                     log.error("Commit outcome unknown, not rolled back. operation={} txId={}", operation, txId, cause);
                     throw new TransactionStatusUnknownException(operation, txId, cause);
                 }
@@ -170,12 +173,21 @@ public final class TransactionTemplate {
                 || e instanceof TransactionNotFoundException;
     }
 
+    /** The database, or the ScalarDB Cluster, refused the connection, is not found, or did not answer in time. */
     private static boolean isUnreachable(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof ConnectException || t instanceof SQLTransientConnectionException) {
+            if (t instanceof ConnectException || t instanceof UnknownHostException
+                    || t instanceof SQLTransientConnectionException || isUnansweredClusterCall(t)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Told by name: gRPC is on the classpath of a Cluster client only. Its message starts with the status code. */
+    private static boolean isUnansweredClusterCall(Throwable t) {
+        String message = t.getMessage();
+        return t.getClass().getName().equals("io.grpc.StatusRuntimeException") && message != null
+                && (message.startsWith("UNAVAILABLE") || message.startsWith("DEADLINE_EXCEEDED"));
     }
 }

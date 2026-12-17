@@ -62,16 +62,27 @@ it declares no ScalarDB exception, because both wrap it in `RepositoryException`
 
 | What was thrown | Template | Caller gets |
 |-----------------|----------|-------------|
-| `UnknownTransactionStatusException` | no rollback, no retry | `TransactionStatusUnknownException` |
+| `UnknownTransactionStatusException` from a write or a branch | no rollback, no retry | `TransactionStatusUnknownException` |
+| the same from `read` | rollback, whole transaction again: it wrote nothing | `ServiceUnavailableException` or `TransactionFailedException`, as for any other ScalarDB exception |
 | `UnsatisfiedConditionException` | rollback, no retry | `StateConflictException` |
 | a `*ConflictException`, or `TransactionNotFoundException` | rollback, whole transaction again | `TransactionConflictException` once the policy or the deadline is used up |
-| any other ScalarDB exception | the same: it may be transient | `ServiceUnavailableException` when a refused or missing connection is among the causes, `TransactionFailedException` otherwise |
+| any other ScalarDB exception | the same: it may be transient | `ServiceUnavailableException` when the database or the cluster could not be reached, `TransactionFailedException` otherwise |
 | `TransactionNotFoundException` when joining a global transaction | no retry | `GlobalTransactionNotFoundException` |
 | anything else: a domain exception, protocol misuse, a JVM error | rollback, no retry | the same exception |
 
 The exceptions extend `TransactionOutcomeException`, with `operation()` and `transactionId()`; their problem types are
-@rules/api/api-error-standard.md §3. `ServiceUnavailableException` covers a connection refused by the database driver;
-how a Cluster client reports an unreachable cluster is unverified, and arrives as `TransactionFailedException` until then.
+@rules/api/api-error-standard.md §3.
+
+**When a ScalarDB Cluster cannot be reached**, measured on 3.20.2 by stopping, killing and pausing a node; an unknown host and a
+dropped connection were measured with the client alone:
+
+- **Before the commit**, the client throws a `TransactionException` or `CrudException` over gRPC's `UNAVAILABLE` (connection refused, host
+  not found, connection dropped) or `DEADLINE_EXCEEDED` (no answer). The caller gets `ServiceUnavailableException`.
+- **At the commit of a write** it throws `UnknownTransactionStatusException`, even when the connection was refused. The
+  caller gets `TransactionStatusUnknownException`: a lost connection does not say whether an earlier attempt arrived.
+- **A cluster whose database is down** answers with `INTERNAL`, which is a `TransactionFailedException`, or not in time.
+- **A call waits for `scalar.db.cluster.grpc.deadline_duration_millis`**, 60 seconds by default. The template checks
+  its `Deadline` between attempts only, so set that property below the operation's time budget.
 
 ## What the Design Still Decides
 
