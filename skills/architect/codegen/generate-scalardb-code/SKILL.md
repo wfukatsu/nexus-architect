@@ -204,7 +204,9 @@ the JaCoCo report and test the behaviour they hold, most often a rejected value 
 transition no example reaches. Neither the threshold nor the exclusions move to make it pass.
 Run it, and every build before it, through `python3 "${CLAUDE_PLUGIN_ROOT}/tools/gradle-summary.py" <service_dir> limit=<seconds> -- <gradle arguments>`,
 which stops a build at its limit and prints the failing tests in place of the log; a full run that reaches its limit is reported as the
-runtime-budget finding of @rules/delivery/tdd-workflow.md §6, never waited on in the background. If the session cannot run it,
+runtime-budget finding of @rules/delivery/tdd-workflow.md §6, never waited on in the background. Leave the import lines out of the Java you write and run
+`python3 "${CLAUDE_PLUGIN_ROOT}/tools/java-imports.py" <service_dir>` in front of each build: it adds them and lists
+the few it cannot decide, which you write (same section). If the session cannot run the build,
 say so in the final message, record it as a `warnings` entry on the phase and stamp the phase
 `completed` with that warning; never leave it `in_progress`. A build that ran and failed is fixed
 before the stamp, or the phase is `failed`.
