@@ -39,6 +39,16 @@ def usage(problem):
     return 2
 
 
+def release():
+    """The plugin's version; a plugin staged for an eval has plugin.json in place of marketplace.json."""
+    for name, read in (("marketplace.json", lambda d: d["metadata"]["version"]), ("plugin.json", lambda d: d["version"])):
+        path = os.path.join(ROOT, ".claude-plugin", name)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                return read(json.load(fh))
+    return "of unknown version"
+
+
 def kit_files(boundary):
     """(path below src, text) of every file to copy."""
     for base in ("main", "test"):
@@ -70,8 +80,7 @@ def main(argv):
     if problem:
         return usage(problem)
 
-    with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as fh:
-        header = "// Transaction kit %s of nexus-architect\n" % json.load(fh)["metadata"]["version"]
+    header = "// Transaction kit %s of nexus-architect\n" % release()
     copied, same, kept = [], 0, []
     for base, below, text in kit_files(options["boundary"]):
         target = os.path.join(service_dir, "src", base, "java", *package.split("."), below)
