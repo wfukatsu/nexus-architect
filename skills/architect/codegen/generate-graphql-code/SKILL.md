@@ -32,6 +32,7 @@ field, argument, type, error or transport that the contract did not declare.
 | `reports/03_design/api-specifications/graphql/transport-design.md` | Required execution model |
 | `reports/06_implementation/api-layer-spec.md` | Required implementation boundary |
 | `reports/03_design/api-specifications/problem-types.md` | Required shared error registry |
+| Engineering standards | Optional; the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
 
 Stop on any gap. Do not infer a permissive authorization rule, transaction, nullability decision,
 query limit, DTO field, or exception mapping.

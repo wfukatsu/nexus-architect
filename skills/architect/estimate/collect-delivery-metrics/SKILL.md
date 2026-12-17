@@ -1,8 +1,7 @@
 ---
 description: |
   Collect what delivery really took from GitHub or GitLab: merged pull and merge requests with
-  their author, cycle time, recorded time, size, estimate and whether a coding agent took part,
-  normalized into one record per work item for the variance analysis.
+  their author, cycle time, recorded time, size, estimate and whether a coding agent took part.
 argument-hint: '[--repo=<path>] [--provider=auto|github|gitlab] [--since=YYYY-MM-DD] [--limit=N] [--assume-human]'
 model: haiku
 ---

@@ -70,6 +70,7 @@ Generate, per module in scope:
 | reports/before/{project}/technology-stack.md | Recommended | /architect:investigate — the test stack already in the project |
 | reports/01_analysis/domain-code-mapping.md | Recommended | /architect:analyze — which domain each module serves, to choose modules by transformation order |
 | reports/03_design/transformation-plan.md | Recommended | /architect:design-microservices — when present, scope defaults to the modules its next step touches |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
 
 ## Progress Registry
 

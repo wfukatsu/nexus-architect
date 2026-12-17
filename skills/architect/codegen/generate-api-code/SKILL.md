@@ -148,6 +148,7 @@ timeout configuration).
 | reports/06_implementation/exception-mapping-spec.md | Required | /architect:design-implementation |
 | reports/08_infrastructure/security-design.md | Recommended | /architect:design-security — where each authorization check is enforced |
 | reports/07_test-specs/contract-test-specs.md | Recommended | /architect:generate-test-specs |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
 
 ## Progress Registry
 

@@ -38,6 +38,21 @@ In the same batch, ask which reports open with the plain-language **ELI5 section
 record it as `options.eli5` (`technical` / `all` / `off`). The frontmatter hook enforces the
 answer on every report write.
 
+## Engineering Standards
+
+Conventions, naming rules and a software stack the company or the project has decided bind every
+phase (@rules/delivery/engineering-standards.md). Before the first design phase, an approved
+workflow plan or not, since no plan settles it:
+
+1. `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list` — entries
+   in force, or `options.standards_asked: true` in the registry: ask nothing, and say in one line
+   what binds. Otherwise ask once, in the batch above when it is asked: **nothing decided** (every
+   choice on its merits, at the latest stable version; the default), or **there are standards** —
+   then run `/architect:define-standards`. Record `options.standards_asked: true`.
+2. `… advice status=open` — advice an earlier run left open. Put each to the user, at most four in a
+   call — keep what was specified, or take the alternative, with its evidence and cost — and record
+   it with `… decide <ADV-id> accepted|declined reason="…"`, so the answer is in force for this run.
+
 ## Workflow Plan
 
 `/nexus:start` settles the scope before this skill runs and records it in

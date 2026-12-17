@@ -37,6 +37,7 @@ open questions rather than guessed at.
 | `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/knowledge/okf-k8s-tf-bundle.md) |
 | The review target (repository / MR diff / design document, with revision) | **Required** | The user |
 | Previous round's review report | Recommended | `$OUT/reviews/review-<target>-r<n-1>.md` |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): a broken `must` or `required` entry is a major finding, a `should` a minor one, each naming its id — @rules/delivery/engineering-standards.md §5 |
 
 When invoked from `/infra:start`, environment, cloud, target path, `$OKF` and the freshness list
 arrive already settled. **Do not re-ask them.**

@@ -376,7 +376,7 @@ ext = phase_set("EXTENSION_PHASES")
 backlog = {"export-backlog", "deliver-backlog", "implement-backlog", "review-issue",
            "merge-issue", "capture-followup", "report-backlog-status", "setup-ship"}
 migration = {"migrate-database", "migrate-oracle", "migrate-mysql", "migrate-postgresql"}
-orchestration = {"start", "pipeline", "init-output"}
+orchestration = {"start", "pipeline", "init-output", "define-standards"}
 
 arch = {os.path.basename(d) for d in REG["architect"]}
 utility = arch - core - ext - backlog - migration - orchestration
@@ -1181,7 +1181,8 @@ _OFF_MANIFEST = dict({prefix: "rules/migration/system-migration.md" for prefix i
     "OQ-": "rules/reports/open-questions.md", "VER-": "rules/delivery/ai-code-quality-gate.md",
     "ASEC-": "rules/api/api-security-checks.md", "SQM-": "rules/migration/sql-migration.md",
     "EST-": "rules/delivery/effort-estimation.md", "IADR-": "rules/design/architecture-decision-records.md",
-    "LR-": "rules/knowledge/learned-rules.md"})
+    "LR-": "rules/knowledge/learned-rules.md",
+    "STD-": "rules/delivery/engineering-standards.md", "ADV-": "rules/delivery/engineering-standards.md"})
 _NOT_AN_ID = {"ORA-"}   # Oracle error codes
 _ID_MENTION = re.compile(r"`([A-Z][A-Z0-9]{1,5}-)(?:[0-9nN<{x]|`)")
 _unknown = {}

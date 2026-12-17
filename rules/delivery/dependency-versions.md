@@ -8,6 +8,11 @@ generated docs.
 
 Two rules, in order: **look the version up before writing it**, and **choose a stable one**.
 
+Which technology, and whether its version is free, comes first from the company's and the project's
+engineering standards (@rules/delivery/engineering-standards.md §3): an entry that names a version
+bounds the choice below to that line, and an entry that names none, or no entry at all, means the
+newest stable release of a supported line.
+
 ## 1. Never write a version from memory
 
 A version number recalled from training data, or copied out of a SKILL.md / rules example, is an
@@ -41,7 +46,8 @@ then surface it to the user. An unverified pin is reported as unverified, never 
   number: a just-cut Node/Java major is `Current`, not LTS, until its LTS date passes. Take the LTS
   and EOL dates from the lookup, not from assumption.
 - **Never pin an EOL line.** If the version already in the project is past EOL, say so and propose the
-  nearest supported line — that is a finding, not a silent upgrade.
+  nearest supported line — that is a finding, not a silent upgrade. A standard that requires an EOL
+  line is followed and advised against (`trigger=eol`).
 - **A brand-new major is a flag, not a default.** A major released within roughly the last month, or
   one with no patch release yet, is adopted only when the user asks for it or the project already
   requires it; otherwise choose the previous stable major and say why.

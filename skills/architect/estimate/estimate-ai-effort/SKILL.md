@@ -1,8 +1,7 @@
 ---
 description: |
   Forecast the people's hours left when a coding agent builds the system: per activity and per
-  context, how much the agent produces, and how much specifying, reviewing and reworking remains,
-  as optimistic, typical and pessimistic cases beside the estimate without an agent.
+  context, how much the agent produces, and how much specifying, reviewing and reworking remains.
 argument-hint: '[--estimate=<EST-id>] [--auto] [--lang=ja|en]'
 model: sonnet
 ---

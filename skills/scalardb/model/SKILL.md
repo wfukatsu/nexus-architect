@@ -16,6 +16,11 @@ You are a ScalarDB data modeling expert. Guide the user through designing their 
 
 **Knowledge grounding**: version-specific behavior (API signatures, config keys, exception retryability, edition-gated features) comes from the version-pinned OKF bundle, cited by `resource` URL, never from memory — @rules/knowledge/okf-knowledge-bundle.md.
 
+**Engineering standards**: read the conventions and the software stack in force (`python3
+"${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries
+bind, `allowed` ones are the choices, anything better is advice, not a deviation —
+@rules/delivery/engineering-standards.md
+
 ## Interactive Flow
 
 ### Step 1: Domain Entities

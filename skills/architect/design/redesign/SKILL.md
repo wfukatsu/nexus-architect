@@ -57,6 +57,7 @@ list is its interior.
 | reports/01_analysis/ubiquitous-language.md | Recommended | /architect:analyze |
 | reports/03_design/domain-analysis.md | Recommended, used when present | /architect:map-domains — the `BC-n` ids the Canvas uses on the legacy path. No manifest edge orders it before this phase (`poc` does not run it), so read it only when it exists |
 | reports/03_domain/bounded-contexts.md | Optional; on the greenfield path, read when present | /product:map-domains — the product-side Canvas per `CTX-`; keep the `CTX-` id and say what changed when a boundary moves |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries bind, `allowed` ones are the choices, anything better is advice, not a deviation — @rules/delivery/engineering-standards.md |
 
 The greenfield path is the one where `investigate` and the evaluation phases did not run
 (`/architect:start` § Workflow Selection Criteria): there the improvement plan does not exist and is

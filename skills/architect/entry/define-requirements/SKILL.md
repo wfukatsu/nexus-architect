@@ -104,7 +104,7 @@ Also pick up here any `deferred` / `unasked` Open Question that this run needs a
 | 2. Functional Requirements | Key business processes, use cases, actors |
 | 3. Non-Functional Requirements | Performance (numeric latency/throughput targets), availability, RPO/RTO, security/compliance |
 | 4. Data & Integration | Data types and volume, current/planned DBs, external integrations, consistency requirement per business process |
-| 5. Constraints | Technical constraints (language/cloud/existing assets), team, budget, schedule |
+| 5. Constraints | Technical constraints (language/cloud/existing assets), team, budget, schedule. A technology or convention the materials or the user fix is also recorded as a project standard, `required` or `allowed` as stated (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> add stack …`, @rules/delivery/engineering-standards.md §2), so every later phase is bound by it |
 
 ### Step 3: Classification (organize requirements)
 

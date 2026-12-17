@@ -74,6 +74,7 @@ Produce two deliverables:
 | `reports/02_spec/data-model.md` | Required | `/product:define-data-model` | block — stores/entities and transaction boundaries inform ScalarDB fitness |
 | `reports/04_quality/nfr.md` | Recommended | `/product:define-nfr` | scaling view + integrity/consistency signals degrade to `TBD` |
 | `reports/00_core/constraints.md` | Recommended | `/product:define-scope` | constraint conflicts for tech fitness degrade to `TBD` |
+| Engineering standards | Optional | `/architect:define-standards` | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries bind, `allowed` ones are the choices, anything better is advice, not a deviation — @rules/delivery/engineering-standards.md |
 
 ## Process
 

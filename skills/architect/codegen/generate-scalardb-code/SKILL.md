@@ -119,6 +119,7 @@ skill; the hooks are inert there.
 | reports/07_test-specs/property-test-specs.md | Recommended when an aggregate manifest exists | /architect:generate-test-specs — the property per invariant this skill turns into a jqwik test |
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — invariants enforced in the root, and the examples the unit tests replay |
 | reports/08_infrastructure/scalardb-access-control.md | Optional | /architect:design-scalardb-access-control — its "consequences for application code"; with OIDC users, how the caller's token reaches ScalarDB (@docs/scalardb-oidc-access-control.md §4). The token is forwarded per request, never built or cached by the service |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
 
 ## Domain Tests
 

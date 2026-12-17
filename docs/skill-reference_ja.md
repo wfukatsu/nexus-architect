@@ -178,9 +178,10 @@
 | コマンド | モデル | 説明 |
 |---------|-------|------|
 | `/architect:init-output` | haiku | 出力ディレクトリの初期化 |
+| `/architect:define-standards` | sonnet | 会社・プロジェクトのコーディング規約、命名規則、ソフトウェアスタック（技術ごとに必須か選択可、バージョンは任意）を文書またはヒアリングから登録する。より適したものがあれば助言し、採否を確定する（`rules/delivery/engineering-standards.md`） |
 | `/architect:update-knowledge` | haiku | OKF ナレッジバンドルの取得・更新（`tools/update-okf-bundle.sh` をラップ。フラグなし=存在保証、`--latest`=最新を取得、`--status`=解決パス・コミット・収録バージョンを表示、`--bundle=scalardb\|k8s-tf`=対象バンドルの選択。`scalardb` はバージョン固定の ScalarDB/ScalarDL/ScalarDB Saga バンドル、`k8s-tf` は同梱の Kubernetes/Terraform 基盤バンドルで、`--latest` は公開されている上流を `knowledge/okf-k8s-tf-upstream/` に収集し、再確認待ちの文書を列挙する） |
 | `/architect:revise-knowledge` | opus | 再確認待ちの k8s-tf バンドル文書を公開されている上流と照合し、古くなった設計指針を改訂する（モデルを使わない週次更新 `.github/workflows/refresh-okf-k8s-tf.yml` が行わない判断の工程）。`--no-collect` を付けない限り先に収集する。`--doc=<path>` で対象を絞る（複数指定可）。`--dry-run` は対象と理由の表示のみ。対象実装の層は書き換えない |
-| `/architect:doctor` | haiku | インストールとプロジェクトの健全性: プラグインが checkout（`--checkout` か自動検出）と同じ版で有効か、フックが登録されガードされているか、2 つの知識バンドルが存在し pin され新鮮か、プロジェクトのレイアウト・レジストリ・Open Questions ストア・監査ログ・学習ルール・claim が読めるか（`tools/doctor.sh` をラップ。書き込みはしない） |
+| `/architect:doctor` | haiku | インストールとプロジェクトの健全性: プラグインが checkout（`--checkout` か自動検出）と同じ版で有効か、フックが登録されガードされているか、2 つの知識バンドルが存在し pin され新鮮か、プロジェクトのレイアウト・レジストリ・Open Questions ストア・監査ログ・学習ルール・claim・規約ストアが読めるか（`tools/doctor.sh` をラップ。書き込みはしない） |
 | `/architect:explain` | sonnet | 生成された成果物（architect・product のレポート、生成コード、UI モック、フロントエンド）を、ファイルを根拠に事実・概念・推測を分けて解説する。求めに応じて用語の解説、関数のウォークスルー、使われているアーキテクチャパターン・実装パターンの解説を `--level=beginner\|intermediate\|expert` に合わせて行う。`--focus` で特定の話題から始め、`--save` で解説を `reports/explanations/` に保存する。それ以外は読み取り専用 |
 
 ## ScalarDB開発
@@ -295,6 +296,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
 /architect:pipeline [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings] [--skip-{phase}] [--resume-from=<phase-name>] [--rerun-from=<phase-name>] [--revise[=<rounds>]] [--delegate=<name>] [--analyze-only] [--no-scalardb] [--lang=en|ja]
 /architect:init-output [project_name] [--reset]
+/architect:define-standards [project_dir] [--input=<path>] [--layer=project|company] [--store=<path>] [--show]
 /product:start [target] [--auto] [--profile=mvp|core-only|ux-to-spec|full] [--frontend|--no-frontend] [--import=<path>] [--lang=ja|en]
 /product:init-output [project_name] [--reset]
 

@@ -20,6 +20,11 @@ bundle and pin the target ScalarDB version/edition per `rules/knowledge/okf-know
 signatures, config keys, and exception retryability come from that release's `implement`-phase
 concepts (`api-guide.md`, `configurations.md`, `scalardb-samples/`) — not from memory.
 
+**Engineering standards**: read the conventions and the software stack in force (`python3
+"${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries
+bind, `allowed` ones are the choices, anything better is advice, not a deviation —
+@rules/delivery/engineering-standards.md
+
 ## Process
 
 ### Step 1: Understand Requirements

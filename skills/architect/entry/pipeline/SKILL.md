@@ -422,6 +422,8 @@ mistaken for being done, the final message carries:
    <project_dir> list status=proposed` — each with its id and sentence, and that the next
    `/architect:start` on this project decides them before it designs anything
    (@rules/knowledge/learned-rules.md §3). Nothing proposed, or `options.learnings` false: one line saying so.
+   Likewise the advice on the specified stack and conventions (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> advice status=open`,
+   @rules/delivery/engineering-standards.md §4): each with what was used, the alternative and why; `start` settles it.
 
 ## Revising After a Failed Gate
 

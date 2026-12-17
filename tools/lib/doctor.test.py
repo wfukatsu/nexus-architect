@@ -219,6 +219,16 @@ def main():
         p2 = by_check(Dr.check_project(proj2))
         check("a learned_rules_path that names a missing file warns",
               p2["learned rules store parses"]["status"] == "warn" and "does not exist" in p2["learned rules store parses"]["detail"])
+        check("no standards store, no line about it", "engineering standards parse" not in p2)
+        write(os.path.join(proj2, "work", "engineering-standards.json"), json.dumps({"schema_version": 1, "entries": [
+            {"id": "STD-P00%d" % n, "kind": "stack", "status": "active", "category": "language", "name": name,
+             "level": "required", "version": None, "applies_to": None} for n, name in ((1, "Java"), (2, "Go"))]}))
+        line = by_check(Dr.check_project(proj2))["engineering standards parse"]
+        check("conflicting standards warn, naming the entries", line["status"] == "warn" and "STD-P002" in line["detail"], line)
+        write(os.path.join(proj2, "work", "pipeline-progress.json"), json.dumps({
+            "options": {"company_standards_path": "gone.json"}, "phases": {}}))
+        line = by_check(Dr.check_project(proj2))["engineering standards parse"]
+        check("a company_standards_path that names a missing file fails", line["status"] == "FAIL", line)
         report = Dr.run(proj, home=home, today=date(2026, 1, 1), checkout=ROOT)
         check("run counts failures and warnings and the text names every section",
               report["failures"] >= 1 and report["warnings"] >= 2

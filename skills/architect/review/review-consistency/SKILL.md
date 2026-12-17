@@ -49,8 +49,13 @@ since the checks below read them, not only their Markdown projections:
 - `work/traceability.json` when it exists (the graph the ADR and cross-plugin checks resolve
   against — it lives outside `reports/` and is passed explicitly)
 
+**Engineering standards**: read the conventions and the software stack in force (`python3
+"${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): a broken `must` or
+`required` entry is a major finding, a `should` a minor one, each naming its id —
+@rules/delivery/engineering-standards.md §5
+
 Record the full list of found file paths — these will be passed to sub-agents. Record the output
-of every validator run below as well: it goes into the `<VALIDATOR_OUTPUT>` block of the Task
+of the standards list and of every validator run below as well: it goes into the `<VALIDATOR_OUTPUT>` block of the Task
 prompts (the assembler records it in the result, Step 3). Every "unless the model's Open
 Items already records it with an owner" clause below applies uniformly — a violation the owning
 artifact already tracks with an owner is a **minor** finding, never a major one.

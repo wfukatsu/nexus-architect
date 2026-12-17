@@ -64,6 +64,7 @@ Four conformance axes, each producing findings with the `VER-` prefix:
 | reports/08_infrastructure/security-design.md | Recommended | /architect:design-security |
 | reports/07_test-specs/ | Recommended | /architect:generate-test-specs |
 | work/traceability.json | Recommended | requirement graph for axis 4 |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): a broken `must` or `required` entry is a major finding, a `should` a minor one, each naming its id — @rules/delivery/engineering-standards.md §5 |
 
 ## Knowledge Grounding
 

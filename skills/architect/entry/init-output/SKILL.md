@@ -62,7 +62,9 @@ chose during the product run.
      `"technical"` (which reports open with the plain-language section of
      @rules/reports/eli5-summary.md), `claude_ship` to `true` (whether the delivery skills use Claude Ship
      on the project's GitHub pull requests — @rules/delivery/claude-ship.md; `/architect:setup-ship --off`
-     turns it off). `scalardb_enabled` is deliberately not filled here: it is decided after the
+     turns it off). `standards_path`, `company_standards_path` and `standards_asked`
+     (@rules/delivery/engineering-standards.md) are not filled: absent means no shared store and the
+     question not asked yet. `scalardb_enabled` is deliberately not filled here: it is decided after the
      requirements step and written by the orchestrator (`/architect:pipeline` § ScalarDB Option), or by
      `/architect:define-requirements` when the skills are run one by one; until then the dashboard
      shows the decision as undecided.

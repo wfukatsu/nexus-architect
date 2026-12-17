@@ -33,6 +33,11 @@ phase that skips the first write has its spend recorded as `_unassigned` and nev
 running. A project without the registry (`/architect:init-output` never ran) gets none from this
 skill; the hooks are inert there.
 
+**Engineering standards**: read the conventions and the software stack in force (`python3
+"${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries
+bind, `allowed` ones are the choices, anything better is advice, not a deviation —
+@rules/delivery/engineering-standards.md
+
 ## Output
 
 Output language and frontmatter: @rules/reports/output-conventions.md.
