@@ -202,7 +202,9 @@ skill; the hooks are inert there.
 For several services, generate them one after another in this turn, or one sub-agent per service
 with `run_in_background: false` and this skill's `model`, and wait for every one: the turn does not
 end while one is running (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
-Then, per service, run `./gradlew compileJava compileTestJava test` and put the result in the run summary. Run each build through `python3 "${CLAUDE_PLUGIN_ROOT}/tools/gradle-summary.py" <service_dir> limit=<seconds> -- <gradle arguments>`, the class under change alone while iterating and the whole task once before the stamp (@rules/delivery/tdd-workflow.md §6). If the session cannot run it,
+Then, per service, run `./gradlew compileJava compileTestJava test` and put the result in the run summary. Run each build through `python3 "${CLAUDE_PLUGIN_ROOT}/tools/gradle-summary.py" <service_dir> limit=<seconds> -- <gradle arguments>`, the class under change alone while iterating and the whole task once before the stamp (@rules/delivery/tdd-workflow.md §6).
+Leave the import lines out of the Java you write and run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/java-imports.py" <service_dir>` in front of each build: it adds them and lists the few it cannot decide, which you write (same section).
+If the session cannot run it,
 say so in the final message, record it as a `warnings` entry on the phase and stamp the phase
 `completed` with that warning; never leave it `in_progress`. A build that ran and failed is fixed
 before the stamp, or the phase is `failed`.
