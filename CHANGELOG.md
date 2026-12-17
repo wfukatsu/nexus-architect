@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.99.1] - 2026-12-17
+
+Generated outbox relays could stop finding new events; the rules and skills that led to it are corrected (pull request #491).
+
+### Fixed
+
+- **Finding the pending rows of an outbox.** Generated relays read a bucket's oldest rows with a `limit` and dropped the published ones in Java. Published rows were never removed, so once a bucket held as many as the limit, new events were never found, with no error. `rules/scalardb/scalardb-crud-patterns.md` now puts the condition in the scan's `where()`, which is applied before the limit.
+
+### Changed
+
+- `rules/scalardb/scalardb-schema-design.md` covers outboxes and other tables a worker drains, and `design-scalardb` writes the answers into `scalardb-schema.md`: how pending rows are found, how long finished rows stay and what removes them, and the largest bucket that follows.
+- `generate-scalardb-code` tests each such worker with more finished rows than the scan's limit, and `/scalardb:review-code` looks for a `limit` followed by a filter in Java.
+
+### Added
+
+- `PendingRowScanIT` in `samples/scalardb-transaction-tests` shows both ways of reading on a real ScalarDB engine.
+
+### Notes
+
+- **Code generated earlier is not changed.** Check an existing outbox for a `Scan` with a `limit` whose result is filtered in Java.
+- On Cassandra, DynamoDB, Cosmos DB and object storage, that `where()` comes before the limit was read from the ScalarDB 3.20.0 library, not executed. No generation run has been made with the new rules yet.
+
 ## [0.99.0] - 2026-12-17
 
 `generate-scalardb-code` copies a tested transaction template and test kit into each service in place of writing them (pull requests #486 and #487).
