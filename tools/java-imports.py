@@ -317,6 +317,9 @@ class Resolver:
                 if where in sees and a == annotation]
         if any(not nested and package_of(full) == src.package for full, nested in mine):
             return None
+        if any(nested and re.search(r"\b(?:extends|implements)\b[^{;]*\b%s\b" % full.split(".")[-2], src.code)
+               for full, nested in mine):
+            return None   # inherited from the type that declares it
         wanted = self.prefer.get(simple)
         if wanted and (wanted in library.find(simple, annotation) or wanted in {f for f, _ in mine}):
             return wanted

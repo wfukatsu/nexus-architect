@@ -21,6 +21,7 @@ import com.scalar.db.service.TwoPhaseCommitFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Properties;
 
 /** A real ScalarDB instance over SQLite — in-process, no container. */
@@ -43,12 +44,18 @@ final class ScalarDbTestBackend implements AutoCloseable {
     private final DistributedTransactionManager manager;
 
     ScalarDbTestBackend() throws Exception {
+        this(Map.of());
+    }
+
+    /** With ScalarDB settings of its own, such as an isolation level. */
+    ScalarDbTestBackend(Map<String, String> settings) throws Exception {
         dir = Files.createTempDirectory("scalardb-it");
         props = new Properties();
         props.setProperty("scalar.db.storage", "jdbc");
         props.setProperty("scalar.db.contact_points", "jdbc:sqlite:" + dir.resolve("it.db") + "?busy_timeout=10000");
         props.setProperty("scalar.db.username", "");
         props.setProperty("scalar.db.password", "");
+        settings.forEach(props::setProperty);
         factory = TransactionFactory.create(props);
         admin = factory.getTransactionAdmin();
         manager = factory.getTransactionManager();

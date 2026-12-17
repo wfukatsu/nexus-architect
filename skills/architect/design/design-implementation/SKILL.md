@@ -176,6 +176,14 @@ pull in opposite directions and every code generator otherwise invents its own b
   equivalent wrapper) keeps transaction objects out of interface signatures, and conditional
   mutations may return `boolean` so `UnsatisfiedConditionException` never escapes a repository.
 
+**The shipped transaction kit is the standard form as tested code.** When it applies
+(@skills/common/references/transaction-kit.md § When It Applies), the specs reference it and do not write
+it again: `domain-services-spec.md` names its package (`<base>.platform`), then holds the one table the kit
+leaves open, the retry policy and time budget per operation. No class body, signature or catch order of
+`TransactionTemplate`, its boundary or its exceptions is restated, in this file or in
+`exception-mapping-spec.md`, which maps the kit's exceptions to problem types. When it does not apply, say
+why in one line and specify the template in full.
+
 ## Exception Mapping
 
 `exception-mapping-spec.md` covers two mappings, not one:
@@ -212,6 +220,8 @@ skill; the hooks are inert there.
 - Under `layering_style: clean`, every `operationId` has exactly one input boundary and one interactor, and every interactor that returns data names its output boundary and presenter
 - Every operation's authorization enforcement point is named
 - Every ScalarDB exception in @rules/api/api-error-standard.md §3 has a mapped response, with §3.1 handled separately
+- The transaction template is the kit's, referenced and not restated, with a retry policy and time budget
+  for every operation that opens a transaction; or the spec says why the kit does not apply
 - All entities and aggregates in the design documents are covered
 - Interfaces are described at an abstraction level independent of implementation technology
 - When using ScalarDB, comply with @rules/scalardb/scalardb-coding-patterns.md

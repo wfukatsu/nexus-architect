@@ -83,6 +83,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | Sub-agent patterns | skills/common/sub-agent-patterns.md | Spawning sub-agents |
 | Progress registry | skills/common/progress-registry.md | `pipeline-progress.json` schema and resume behavior |
 | Backlog checklist contract | skills/common/backlog-checklists.md | Ticking Epic/Sub-Epic/Issue checkboxes during backlog delivery |
+| Transaction kit | skills/common/references/transaction-kit.md | Specifying or generating the transaction template, its exceptions or the Fakes of a ScalarDB service, or changing `com.example.platform` in `samples/scalardb-transaction-tests` |
 | ScalarDB references | skills/common/references/ | `api-reference.md`, `interface-matrix.md`, `exception-hierarchy.md`, `sql-reference.md`, `schema-format.md`, `configuration-reference.md`, `code-patterns/` |
 
 ## Tracked Material Outside `rules/` and `skills/`
