@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.97.0] - 2026-12-17
+
+Coding conventions, naming rules and the software stack a company or a project has decided can be recorded once, and the skills that design, write and review code follow them (pull request #475).
+
+### Added
+
+- **`/architect:define-standards`** records conventions and the software stack, from documents (`--input`) or an interview. A convention is `must` or `should`, with examples and the linter configuration that enforces it. A technology is `required` (must be used) or `allowed` (one of the choices), with an optional version and an optional part of the system it applies to. `--show` prints what is in force.
+- **A company layer and a project layer** (`rules/delivery/engineering-standards.md`). `options.company_standards_path` names one file many projects read; the project's own is `work/engineering-standards.json`, or the file `options.standards_path` names, which can be committed. A project narrows the company's choices freely and overrides an entry only by its id and with a reason. Anything else is reported as a conflict.
+- **Advice on what was specified.** When something suits the project better, a skill uses what was specified and records advice with its evidence: end of support, a vulnerability, a licence, a requirement it cannot meet, an incompatibility, cost, or a clearly better fit. A person accepts or declines it. Accepting writes a project entry and never changes the company file; a declined advice is not raised again unless something changed.
+- `tools/lib/engineering_standards.py` is the store behind these, with an audit event for each change. `/architect:doctor` reports a store that cannot be read and entries that conflict.
+
+### Changed
+
+- 33 design, code-generation, implementation and review skills read the standards in force. A review reports a broken `must` or `required` entry as a major finding.
+- `/architect:start` and `/product:start` ask once whether standards exist, and settle the advice left open. `/architect:pipeline`, which has nobody to ask, lists it in its final message.
+- `/architect:define-requirements` records a technology the materials or the user fix as a project standard.
+- `rules/delivery/dependency-versions.md` says where standards come before its own choice. Where nothing is specified, or no version is, the newest stable release is looked up, as before.
+
+### Notes
+
+- The store and the wiring are covered by the test suites. How the skills behave with standards set has not been exercised in a paid run.
+
 ## [0.96.0] - 2026-12-17
 
 The architect pipeline writes less by hand, consults the advisor at most once per phase and runs its design phases in a declared order, and the token ledger counts what the advisor costs (pull requests #438, #451–#454, #458–#461, #467–#469, #472, #473).
