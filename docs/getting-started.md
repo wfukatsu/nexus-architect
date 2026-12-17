@@ -22,7 +22,7 @@ tools/doctor.sh
 
 ### Quick Onboarding Guide by Objective
 
-With 141 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
+With 142 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
 
 ```mermaid
 flowchart TD
@@ -53,6 +53,7 @@ a reference cost, and after your approval runs the commands below in order. The
 | **Database Migration** | `/architect:migrate-database` | Schema extraction from Oracle/MySQL/PostgreSQL, compatibility profiles, DML conversion |
 | **Multi-Cloud Infrastructure** | `/infra:start` | Terraform, Kubernetes, Helm, Argo CD across AWS/Azure/GCP × 4 environments |
 | **ScalarDB App Development** | `/scalardb:build-app` | Schema design, Spring Boot / JDBC integration, exception handling |
+| **Company Conventions and Stack** | `/architect:define-standards` | Coding and naming rules, technologies that must be used or may be chosen; every later design and code step follows them |
 | **Diagnostic Health Check** | `tools/doctor.sh` or `/architect:doctor` | Verifies plugins, runtime compatibility, hooks, and knowledge bundle freshness |
 
 ---

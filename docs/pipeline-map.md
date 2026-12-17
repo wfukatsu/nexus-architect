@@ -17,16 +17,16 @@ it, which `tools/docs_consistency.test.py` holds to the registry and to `EXTENSI
 
 ## Command Reference
 
-**141 slash commands across five plugins.** The catalogue — every command with its model,
+**142 slash commands across five plugins.** The catalogue — every command with its model,
 prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
 demand. This table maps *which group does what*; the counts
-partition all 141.
+partition all 142.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
 | **Workflow Entry** `/nexus:*` | `/nexus:start` | The one entry point: asks by selection what the work is for (a new system, an existing system to assess, improve or migrate, infrastructure), how far it goes and which areas go deep; writes `work/workflow-plan.json` from `skills/common/workflow-goals.json` (`tools/lib/workflow_plan.py`), has it approved, then runs the entry points and skills below in the plan's order | 1 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 29 |
-| **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
+| **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |
 | **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract, acceptance and characterization tests / IaC / docs), verification and the quality gate, infrastructure / security / ScalarDB access control / observability / DR design, cost and effort estimation, SQL migration to ScalarDB, behavior discovery, baseline capture, behavioral contracts, verification adapters, differential verification and the readiness gate for a system migration, and `migrate-system`, the entry point that runs those six in order. `design-migration-bridge` designs the coexistence bridge and the migration waves. `design-data-migration` designs the movement of data and its reconciliation. `design-cutover` writes each wave's cutover runbook and checks its rehearsals. `verify-coexistence` verifies the two systems running together, wave by wave. `design-replay-shadow` designs record/replay and shadow testing on sanitized production sequences. `plan-decommission` shows the migration's status and plans the legacy system's decommission behind a gate. Enumerated under Pipeline Dependencies | 43 |
 | **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items. Writes **merge-bound code into the project's real source tree**, never `generated/`, stops at every human gate; claims and per-Issue worktrees for several people at once (`skills/common/backlog-claims.md`) | 8 |
@@ -48,7 +48,7 @@ a path pattern. `tools/lib/skill_paths.test.py` holds the layout below.
 
 | Folder | Skills |
 |--------|--------|
-| `skills/architect/entry/` | `start`, `pipeline`, `init-output`, `define-requirements` |
+| `skills/architect/entry/` | `start`, `pipeline`, `init-output`, `define-standards`, `define-requirements` |
 | `skills/architect/analysis/` | `investigate*`, `analyze`, `analyze-data-model`, `analyze-ui` |
 | `skills/architect/evaluation/` | `evaluate-*`, `integrate-evaluations` |
 | `skills/architect/design/` | `redesign`, `map-domains`, `create-domain-story`, `select-scalardb-edition`, and the `design-*` skills that are not about a migration |
@@ -103,7 +103,7 @@ status dashboard renders as its own group, so the two are edited together.
 
 The extension tier is **not** everything outside the manifest. Three further groups sit outside
 both, none run by `/architect:pipeline`: orchestration and setup (`start`, `pipeline`,
-`init-output`); status and utility (`report-status`, `render-mermaid`, `update-knowledge`,
+`init-output`, `define-standards`); status and utility (`report-status`, `render-mermaid`, `update-knowledge`,
 `revise-knowledge`, `investigate-db-design`, `investigate-db-live`, `explain`, `doctor`, `revise-design`); and two pipelines
 in their own right — **Backlog Delivery** (`deliver-backlog`, `export-backlog`,
 `implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `setup-ship`, `report-backlog-status`)

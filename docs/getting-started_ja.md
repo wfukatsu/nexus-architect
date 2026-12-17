@@ -22,7 +22,7 @@ tools/doctor.sh
 
 ### 目的別クイックナビゲーション（オンボーディング）
 
-Nexus Architect には多数のスキル（141コマンド）が用意されています。まずは以下のフローチャートまたは一覧表から、目的に合ったエントリポイントを選択してください。
+Nexus Architect には多数のスキル（142コマンド）が用意されています。まずは以下のフローチャートまたは一覧表から、目的に合ったエントリポイントを選択してください。
 
 ```mermaid
 flowchart TD
@@ -53,6 +53,7 @@ flowchart TD
 | **データベースを ScalarDB へ移行** | `/architect:migrate-database` | RDBMS (Oracle/MySQL/PG) からのスキーマ抽出、プロファイル評価、DML変換 |
 | **マルチクラウドインフラ構築** | `/infra:start` | AWS/Azure/GCP × 4環境（local/test/stg/prod）の Terraform/K8s 設計・実装 |
 | **ScalarDB アプリ開発** | `/scalardb:build-app` | スキーマ設計、Spring Boot / JDBC パターン適用、例外ハンドリング |
+| **会社・プロジェクトの規約と技術スタックの登録** | `/architect:define-standards` | コーディング規約・命名規則、必須または選択可能な技術。以降の設計とコード生成が従う |
 | **環境・インストールの健全性診断** | `tools/doctor.sh` または `/architect:doctor` | プラグイン整合性、ランタイム互換性、ナレッジ鮮度の自動診断 |
 
 ---

@@ -1,10 +1,10 @@
 # Nexus Architect
 
-System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 141 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
+System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 142 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
 - **nexus** (1 skills) — The one entry point: `/nexus:start` asks what the work is for and how deep each area goes, shows the plan for approval, then runs the other four plugins' skills in order
 - **product** (29 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
-- **architect** (96 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
+- **architect** (97 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
 - **scalardb** (11 skills) — ScalarDB application development toolkit
 - **infra** (4 skills) — Multi-cloud (AWS / Azure / GCP) × four-environment infrastructure: design, implementation and review of Terraform / Kubernetes / GitOps
 
@@ -183,19 +183,19 @@ Claude Code continues to use the plugin metadata and slash commands unchanged, a
 
 ## Commands
 
-**141 slash commands across five plugins.** The full catalogue — every command with its model, its
+**142 slash commands across five plugins.** The full catalogue — every command with its model, its
 prerequisites and its complete flag signature — lives in one place:
 
 > **[docs/skill-reference.md](docs/skill-reference.md)** · [日本語](docs/skill-reference_ja.md)
 
 It is the single source of truth; this table is the map of which group does what, and the counts
-partition all 141.
+partition all 142.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
 | **Workflow Entry** `/nexus:*` | `/nexus:start` | The one entry point: asks by selection what the work is for, how far it goes and which areas go deep, shows the plan for approval, then runs the entry points and skills below in the plan's order | 1 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions before deep design; hands off to `/architect:define-requirements` | 29 |
-| **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` | 3 |
+| **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |
 | **Extension tier** | invoked individually | Implementation specs, code generation (REST / GraphQL / ScalarDB / contract tests / acceptance tests / characterization tests / IaC / docs), verification and the eight-stage quality gate, infrastructure / security / ScalarDB access control / observability / DR design, cost estimation, SQL migration to ScalarDB (design / generation / verification), effort estimation and estimate-variance analysis (`rules/delivery/effort-estimation.md`) — see [Code Generation & Delivery](#code-generation--delivery) | 43 |
 | **Backlog Delivery** | `/architect:deliver-backlog` | export → implement → review → merge over GitLab/GitHub work items; writes merge-bound code into the project's real source tree and stops at every human gate; on GitHub the pull requests get Claude Ship (`setup-ship`, on by default, `options.claude_ship: false` turns it off) | 8 |
@@ -467,6 +467,15 @@ what waits on whom. The dialogue phases (`define-requirements`, `design-aggregat
 `--workshop`: the questions go to a sheet under `work/workshop/` that several people answer and
 sign, the phase waits as `awaiting_approval`, and the next run collects the answers into the store
 (a row answered meanwhile is kept, not overwritten) and the audit log (`rules/reports/open-questions.md` §9).
+
+What a company has already decided is followed from the first design on:
+`/architect:define-standards` records coding conventions, naming rules and the software stack from
+documents or an interview, in one file shared by many projects (`options.company_standards_path`)
+or the project's own. Each technology is `required` (must be used) or `allowed` (one of the
+choices), with a version or without; without one, and wherever nothing was specified, the latest
+stable release is looked up. The skills use what was specified and, when something suits the
+project better, record advice with its evidence for a person to accept or decline
+(`rules/delivery/engineering-standards.md`).
 
 What the reviews keep finding becomes rules the next design reads: `review-synthesizer` proposes
 a learned rule from each recurring finding, a person accepts or rejects it (`/architect:start`

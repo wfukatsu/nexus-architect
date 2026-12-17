@@ -47,6 +47,7 @@ A configuration a team can build from, in which:
 | reports/08_infrastructure/infrastructure-architecture.md | Recommended | /architect:design-infrastructure — the logical design this makes concrete |
 | reports/08_infrastructure/{security,observability,disaster-recovery}-design.md | Recommended | The corresponding `/architect:design-*` skills — policy this design implements |
 | The target repository | Recommended | Read it when it exists; the code is the fact and the bundle is the standard |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries bind, `allowed` ones are the choices, anything better is advice, not a deviation — @rules/delivery/engineering-standards.md |
 
 When invoked from `/infra:start`, environment, cloud, target path, `$OKF` and the freshness list
 arrive already settled. **Do not re-ask them** — confirm only what is missing. When invoked directly, run

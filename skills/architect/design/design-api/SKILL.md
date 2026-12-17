@@ -129,6 +129,7 @@ defects that surface much later and much more expensively.
 | reports/03_design/target-architecture.md | Required | /architect:design-microservices |
 | reports/03_design/scalardb-transaction.md | Required when scalardb_enabled and `design-scalardb` is in the run's profile | /architect:design-scalardb — which operations sit in one transaction, which are saga steps, which are branches of a cross-service transaction |
 | reports/03_design/data-layer-design.md | Required when scalardb_disabled and `design-data-layer` is in the run's profile | /architect:design-data-layer |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries bind, `allowed` ones are the choices, anything better is advice, not a deviation — @rules/delivery/engineering-standards.md |
 
 When the run's profile (`options.profile`, @skills/common/skill-dependencies.yaml `profiles`)
 leaves out the data-layer phase — `poc` runs neither — and its file is absent, do not block: write

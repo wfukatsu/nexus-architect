@@ -37,6 +37,7 @@ that were actually run and their results.
 | `knowledge/okf-k8s-tf/` | **Required** | Vendored bundle (@rules/knowledge/okf-k8s-tf-bundle.md) |
 | The agreed design document | **Required** | /infra:design, or the user |
 | The target repository | **Required** | Read its real structure before writing |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
 
 When invoked from `/infra:start`, environment, cloud, target path, `$OKF` and the freshness list
 arrive already settled. **Do not re-ask them.**

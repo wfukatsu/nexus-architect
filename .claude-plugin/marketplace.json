@@ -44,6 +44,7 @@
         "./skills/architect/entry/define-requirements",
         "./skills/architect/entry/pipeline",
         "./skills/architect/entry/init-output",
+        "./skills/architect/entry/define-standards",
         "./skills/architect/analysis/investigate",
         "./skills/architect/analysis/investigate-db-design",
         "./skills/architect/analysis/investigate-db-live",

@@ -116,6 +116,7 @@ skill turns both into reusable, story-backed React components organized by **Ato
 | `design-system/{active}/tokens.css` + `components.md` | Recommended | `/product:design-system` | proceed with atoms inferred from the mocks and ad-hoc CSS; note no token theme/components were available |
 | `reports/02_spec/feature-list.md` | Recommended | `/product:define-features` | proceed; derive screen actions from the mocks directly, note the thinner basis |
 | `work/traceability.json` | Recommended | `/product:init-output` | proceed; create `PG-` nodes without upstream edges and note it |
+| Engineering standards | Optional | `/architect:define-standards` | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
 
 ## Process
 

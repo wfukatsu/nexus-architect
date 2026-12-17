@@ -2,7 +2,7 @@
 description: |
   Check the install and a project: plugins at a checkout's version and enabled, hooks registered
   and guarded, the two knowledge bundles present, pinned and fresh, the project's registry,
-  question store, audit log, learned rules and claims readable. Run it first when a command misbehaves.
+  question store, audit log, learned rules, claims and standards readable. Run it first when a command misbehaves.
 argument-hint: '[project_dir] [--checkout=<path>]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/tools/doctor.sh *)

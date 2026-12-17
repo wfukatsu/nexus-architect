@@ -468,6 +468,14 @@ def check_project(project):
             out.append(finding("project", "ok", "%s store parses" % label, "%d entries%s" % (count, where)))
         except Exception as exc:
             out.append(finding("project", "FAIL", "%s store parses" % label, str(exc)))
+    try:
+        import engineering_standards as ES
+        if ES.store_path(project, "company") or os.path.isfile(ES.store_path(project)):
+            clashes = ES.conflicts(project)
+            out.append(finding("project", "warn" if clashes else "ok", "engineering standards parse",
+                               "; ".join(clashes) or "%d entries in force" % len(ES.effective(project))))
+    except Exception as exc:
+        out.append(finding("project", "FAIL", "engineering standards parse", str(exc)))
     return out
 
 

@@ -92,6 +92,7 @@ Generate, per service:
 | reports/06_implementation/repository-interfaces-spec.md | Required for `--driver=application` | /architect:design-implementation — the ports the Fakes implement |
 | reports/03_design/aggregates/aggregate-manifest.json | Recommended | /architect:design-aggregate — examples and value-object rules for the fixture layer |
 | reports/02_spec/examples/, reports/00_requirements/examples/ | Recommended | /product:example-map, /architect:define-requirements — to report `RULE-` / `EX-` reach |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
 
 ## Progress Registry
 

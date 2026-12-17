@@ -52,6 +52,9 @@
 | `layering_style` | `ddd` \| `clean` | Project default for `/architect:design-implementation --layering` — DDD application services, or Clean Architecture Use Case / Interactor / Presenter naming. The canonical record is `layering_style` in the frontmatter of `reports/06_implementation/api-layer-spec.md`, which the generators read; this option only seeds it |
 | `learned_rules_path` | path, optional | A learned-rules store shared across projects (@rules/knowledge/learned-rules.md §1), absolute or relative to the project; absent → `work/learned-rules.json` |
 | `learnings` | `true` \| `false` | Whether `review-synthesizer` proposes learned rules; `false` is what `--no-learnings` records. Absent → `true` |
+| `standards_path` | path, optional | The project's engineering-standards store (@rules/delivery/engineering-standards.md §1), absolute or relative to the project; absent → `work/engineering-standards.json`. Inside the source tree it is committed and reviewed with the code |
+| `company_standards_path` | path, optional | The company's store, read by many projects; absent → no company layer. A path that does not exist is an error, not an empty layer |
+| `standards_asked` | `true`, optional | `/architect:start` or `/product:start` has asked whether standards exist; absent → ask |
 | `claude_ship` | `true` \| `false` | Whether the delivery skills use Claude Ship on the project's GitHub pull requests — the `/steward` hand-off after `review-issue` opens one, the Code Review / Approvals / PR Steward state at the approval gate and in the merge preflight (@rules/delivery/claude-ship.md). Absent → `true`. Written only by `/architect:setup-ship --off` / `--on` or by hand; `--no-ship` turns it off for one run. It changes no gate, and has no effect on GitLab projects |
 | `quality_gate` | object, optional | Project overrides for the stage-2 test-quality thresholds of @rules/delivery/ai-code-quality-gate.md §Test quality — e.g. `{ "coverage": { "domain": { "line": 90, "branch": 80 }, "other": { "line": 70 } }, "mutation": { "threshold": 80 } }`. Absent → the rule's defaults; a build-file rule wins over both |
 
@@ -232,7 +235,7 @@ happened and who did it. Writer: `tools/lib/audit_log.py` (library and command l
 |-------|---------|
 | `ts` | ISO8601 UTC |
 | `event` | One of the taxonomy below |
-| `category` | `phase` / `gate` / `question` / `decision` / `delivery` / `learning`, derived from the event |
+| `category` | `phase` / `gate` / `question` / `decision` / `delivery` / `learning` / `standard`, derived from the event |
 | `phase` | The phase (or backlog item id) the event belongs to, or null |
 | `plugin` | `product` / `architect` when known |
 | `actor` | `git config user.name` of the project — never the email — or the value passed as `actor=` |
@@ -250,6 +253,7 @@ happened and who did it. Writer: `tools/lib/audit_log.py` (library and command l
 | `PR_OPENED` / `PR_MERGED` | `review-issue` (Step 5), `merge-issue` (Step 3) | The PR/MR was raised or merged (`ref` = its URL) |
 | `ITEM_CLAIMED` / `ITEM_RELEASED` | `tools/lib/backlog_claims.py`, run by `deliver-backlog`, `implement-backlog` and `merge-issue` | A backlog Issue was claimed by a person (stolen included, the previous holder in `detail`) or released (`reason` in `detail`; a steal releases the previous holder's claim first, `detail` = `stolen from <holder>`); `skills/common/backlog-claims.md` |
 | `RULE_PROPOSED` / `RULE_ACCEPTED` / `RULE_REJECTED` | `tools/lib/learned_rules.py`, run by `review-synthesizer` and `review-issue` (propose; `phase=` names the proposer) and `/architect:start` (decide — the ids its synthesizer returned, and at the start of a run everything still `proposed`) | A learned rule was proposed from a recurring finding, or a person decided it (`ref` = its `LR-`, `rules/knowledge/learned-rules.md`) |
+| `STANDARD_ADDED` / `STANDARD_RETIRED` / `ADVICE_RAISED` / `ADVICE_ACCEPTED` / `ADVICE_DECLINED` | `tools/lib/engineering_standards.py`, run by `define-standards` (add, retire), by every skill that reads the standards (raise; `phase` is the skill) and by whoever put the advice to the user (decide) | A convention or stack entry was added or retired (`ref` = its `STD-`), or advice on one was raised or answered by a person (`ref` = its `ADV-`, `rules/delivery/engineering-standards.md` §4) |
 
 A skill appends with one positional command, no flags:
 

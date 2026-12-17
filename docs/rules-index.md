@@ -35,6 +35,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | ELI5 summary | rules/reports/eli5-summary.md | Writing a report for engineers — the plain-language section it opens with, and `options.eli5` |
 | Effort estimation | rules/delivery/effort-estimation.md | Estimating effort; delivery actuals and estimate variance |
 | Token pricing & usage | rules/delivery/token-pricing.md | Estimating run cost, or reading `work/token-usage.json` |
+| Engineering standards | rules/delivery/engineering-standards.md | Choosing a technology, naming anything or writing code in a project: the conventions and the must-use / selectable stack, and advising a better fit |
 | Dependency version selection | rules/delivery/dependency-versions.md | Writing any file that pins a version |
 | OKF bundle: Kubernetes/Terraform | rules/knowledge/okf-k8s-tf-bundle.md | Any infrastructure design, implementation or review |
 | OKF bundle: ScalarDB/ScalarDL/Saga | rules/knowledge/okf-knowledge-bundle.md | Any ScalarDB / ScalarDL / ScalarDB Saga decision |

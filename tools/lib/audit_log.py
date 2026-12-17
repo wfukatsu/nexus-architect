@@ -50,6 +50,7 @@ EVENTS = {
     "decision": ("ADR_RECORDED", "VERDICT_RECORDED"),
     "delivery": ("PR_OPENED", "PR_MERGED", "ITEM_CLAIMED", "ITEM_RELEASED"),
     "learning": ("RULE_PROPOSED", "RULE_ACCEPTED", "RULE_REJECTED"),
+    "standard": ("STANDARD_ADDED", "STANDARD_RETIRED", "ADVICE_RAISED", "ADVICE_ACCEPTED", "ADVICE_DECLINED"),
 }
 CATEGORY = {event: category for category, events in EVENTS.items() for event in events}
 

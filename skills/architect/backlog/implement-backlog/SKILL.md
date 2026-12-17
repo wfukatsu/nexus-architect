@@ -106,6 +106,7 @@ empty-commit detection, on a scratch repository) — run it after changing them.
 | The tracker (GitLab/GitHub) with the Epic/Sub-Epic/Issue items | Required | /architect:export-backlog |
 | `reports/` design & product artifacts (referenced by item traceability IDs) | Required | product / architect pipelines |
 | `glab` / `gh` authenticated for the target project | Required | user |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
 
 Read the output language from `work/pipeline-progress.json` (`options.output_language`, default
 `en`); `--lang` overrides it. Generated report/comment text uses that language; code identifiers,
@@ -181,7 +182,7 @@ reports (skip inputs that don't exist), with the required YAML frontmatter:
 | File | Derived from |
 |------|--------------|
 | `architecture-guardrails.md` | `reports/03_domain/architecture.md`, `reports/03_design/target-architecture.md`, `tech-stack-fitness.md`, `context-map.md` |
-| `coding-standards.md` | language/framework decisions; ScalarDB projects add `@rules/scalardb/scalardb-coding-patterns.md`, `@rules/scalardb/scalardb-java-best-practices.md`, `@rules/scalardb/spring-boot-integration.md`; naming (kebab-case files), exception/retry policy |
+| `coding-standards.md` | the engineering standards in force, every entry with its `STD-` id; language/framework decisions; ScalarDB projects add `@rules/scalardb/scalardb-coding-patterns.md`, `@rules/scalardb/scalardb-java-best-practices.md`, `@rules/scalardb/spring-boot-integration.md`; naming (kebab-case files), exception/retry policy |
 | `ubiquitous-language.md` | `reports/03_domain/ubiquitous-language.md` or `reports/01_analysis/ubiquitous-language.md` |
 | `data-contracts.md` | `reports/02_spec/data-model.md`, `reports/03_design/scalardb-schema.md` |
 | `nfr-budgets.md` | `reports/04_quality/nfr.md`, `sla.md` |

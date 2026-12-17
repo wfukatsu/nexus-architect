@@ -77,6 +77,7 @@ against rather than a blank page. Detail in @rules/api/api-security-checks.md.
 |------|---------------------|--------|
 | reports/03_design/api-specifications/ | Recommended | /architect:design-api — the operations the authorization rules bind to |
 | reports/03_design/target-architecture.md | Recommended | /architect:design-microservices |
+| Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries bind, `allowed` ones are the choices, anything better is advice, not a deviation — @rules/delivery/engineering-standards.md |
 
 ## Progress Registry
 

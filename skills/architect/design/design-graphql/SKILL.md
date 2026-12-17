@@ -46,6 +46,7 @@ from an existing `.graphqls` file or from the database product.
 | `reports/03_design/data-layer-design.md` | Required when ScalarDB is disabled |
 | `reports/01_analysis/actors-roles-permissions.md` | Required |
 | `reports/04_quality/sla.md` | Recommended; timeout and availability targets |
+| Engineering standards | Optional; the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries bind, `allowed` ones are the choices, anything better is advice, not a deviation — @rules/delivery/engineering-standards.md |
 
 Unknown authorization, transaction, tenant, query-budget, or transport decisions are not safe
 defaults. Ask and record them through @rules/reports/open-questions.md.
