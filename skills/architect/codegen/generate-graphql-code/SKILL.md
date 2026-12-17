@@ -145,9 +145,24 @@ skill; the hooks are inert there.
 
 ## Finishing the Run
 
-For several services, generate them one after another in this turn, or one sub-agent per service
-with `run_in_background: false` and this skill's `model`, and wait for every one: the turn does not
-end while one is running (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
+A service here is one deployable: an application that exists under `generated/`, or under the project's own source tree. The
+contexts of a modular monolith share one; write each into its package there and create no second application for it.
+For several services, generate them one after another in this turn. When you give a service to a
+sub-agent instead, every call carries these two lines, whatever else it says:
+
+```
+Agent(
+  subagent_type: "general-purpose", model: "opus",
+  run_in_background: false,
+  description: "Generate {service}",
+  prompt: "{the service directory it may write to, the files it reads, the rules of this skill that bind it, the build command}"
+)
+```
+
+Without `model` the code is written on the user's sub-agent default, often a much smaller model;
+without `run_in_background: false` this turn can end while they write, and the rest of the phase runs on
+another model or is lost. The turn does not end while one is running
+(@skills/common/sub-agent-patterns.md § A skill that splits its own work).
 Then, per service, run `./gradlew compileJava compileTestJava test` and put the result in the run summary. Run each build through `python3 "${CLAUDE_PLUGIN_ROOT}/tools/gradle-summary.py" <service_dir> limit=<seconds> -- <gradle arguments>`, the class under change alone while iterating and the whole task once before the stamp (@rules/delivery/tdd-workflow.md §6).
 Leave the import lines out of the Java you write and run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/java-imports.py" <service_dir>` in front of each build: it adds them and lists the few it cannot decide, which you write (same section).
 If the session cannot run it,
