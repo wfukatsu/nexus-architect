@@ -70,6 +70,7 @@ XML
     sleep 60 &
     echo $! > child.pid
     wait ;;
+  clean) rm -rf build; echo "cleaned" ;;
   *) echo "unknown task"; exit 3 ;;
 esac
 '''
@@ -82,6 +83,7 @@ def service(root, name="svc", old_result=False):
     with open(wrapper, "w") as fh:
         fh.write(GRADLEW)
     os.chmod(wrapper, 0o755)
+    open(os.path.join(path, "build.gradle"), "w").close()
     if old_result:
         stale = os.path.join(path, "build", "test-results", "green")
         os.makedirs(stale)
@@ -131,6 +133,11 @@ def main():
         check("a service directory given relative to where the tool was called is found",
               r.returncode == 0 and "green: 3 tests" in r.stdout, r.stdout + r.stderr)
 
+        r = run(svc, "--", "clean")
+        log = os.path.join(svc, "build", "gradle-summary", "clean.log")
+        check("a build that deletes build/ still has its result and its log", r.returncode == 0
+              and "exit 0" in r.stdout and os.path.isfile(log) and "cleaned" in open(log).read(), r.stdout + r.stderr)
+
         print("a build that fails")
         r = run(svc, "lines=5", "failures=2", "--", "red")
         check("the exit code is Gradle's", r.returncode == 1, r.returncode)
@@ -172,8 +179,14 @@ def main():
         check("a limit that is not a number is refused", run(svc, "limit=soon", "--", "green").returncode == 2)
         check("a directory that does not exist is refused",
               run(os.path.join(root, "nowhere"), "--", "green").returncode == 2)
+        inner = os.path.join(svc, "src", "main")
+        os.makedirs(inner)
+        r = run(inner, "--", "green")
+        check("a folder inside the project is refused, names the project and gets no build/",
+              r.returncode == 2 and "did you mean %s?" % svc in r.stderr and os.listdir(inner) == [], r.stderr)
         bare = os.path.join(root, "bare")
         os.makedirs(bare)
+        open(os.path.join(bare, "settings.gradle.kts"), "w").close()
         r = subprocess.run([sys.executable, TOOL, bare, "--", "green"], capture_output=True, text=True,
                            env=dict(os.environ, PATH=bare))
         check("no gradlew and no gradle on PATH is said in those words",

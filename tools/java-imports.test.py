@@ -212,6 +212,9 @@ def test_build():
           and "no such plugin" in out and "nothing changed" in out, out)
     for args in (["prefer=Widget"], ["limit=0"], ["--all"]):
         check("usage error for %s" % args[0], s.run(*args)[0] == 2)
+    p = subprocess.run([sys.executable, TOOL, s.path("src")], capture_output=True, text=True)
+    check("a folder inside the project is refused, names the project and gets no build/",
+          p.returncode == 2 and "did you mean %s?" % s.root in p.stderr and not os.path.exists(s.path("src/build")), p.stderr)
     p = subprocess.run([sys.executable, TOOL, s.path("nowhere")], capture_output=True, text=True)
     check("usage error for a missing directory", p.returncode == 2, p.stderr)
 

@@ -9,7 +9,8 @@ minutes (#430). This is that wrapper, shipped:
                                     [slowest=<n>] -- <gradle arguments>
 
   - the whole log goes to `<service_dir>/build/gradle-summary/<first task>.log`, and its path is
-    printed, so nothing the summary leaves out is lost;
+    printed, so nothing the summary leaves out is lost (it is put there when the build has ended,
+    so a `clean` in the build does not delete it);
   - the build is stopped at `limit` seconds (default 300) and the run exits 124 saying so — it
     is never left running in the background;
   - on a failure: Gradle's own "What went wrong" block, the last `lines` lines of the log
@@ -19,14 +20,17 @@ minutes (#430). This is that wrapper, shipped:
   - always: tests, failures, errors and skipped per test task, and the time each task's tests
     took; with `slowest=<n>`, or when the limit was reached, the slowest tests by name.
 
-The exit code is Gradle's (124 at the limit, 2 for a usage error or no Gradle to run).
+The exit code is Gradle's (124 at the limit, 2 for a usage error, a folder that is no
+Gradle project, or no Gradle to run).
 """
 import glob
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 
@@ -64,6 +68,22 @@ def parse(argv):
     if options["limit"] <= 0:
         return None, "limit must be at least 1 second"
     return (own[0], options, gradle_args), None
+
+
+def not_a_project(service_dir):
+    """What is wrong with a folder that has no build or settings file, or None. Checked before
+    anything is written: Gradle refuses such a folder, and a `build/` would stay behind in it."""
+    def has_build(folder):
+        return any(os.path.isfile(os.path.join(folder, name + end))
+                   for name in ("build.gradle", "settings.gradle") for end in ("", ".kts"))
+    if has_build(service_dir):
+        return None
+    folder = os.path.dirname(service_dir)
+    while folder != os.path.dirname(folder):
+        if has_build(folder):
+            return "no Gradle build in %s; did you mean %s?" % (service_dir, folder)
+        folder = os.path.dirname(folder)
+    return "no Gradle build in %s" % service_dir
 
 
 def gradle_command(service_dir):
@@ -162,16 +182,22 @@ def main(argv):
     # The build runs with the service directory as its working directory, so the path to the
     # wrapper has to hold from there: a relative `service_dir` is resolved first.
     service_dir = os.path.abspath(service_dir)
+    problem = not_a_project(service_dir)
+    if problem:
+        return usage(problem)
     command = gradle_command(service_dir)
     if command is None:
         return usage("no gradlew in %s and no gradle on PATH" % service_dir)
     log_dir = os.path.join(service_dir, "build", "gradle-summary")
-    os.makedirs(log_dir, exist_ok=True)
     task = next((a for a in gradle_args if not a.startswith("-")), "build")
     log_path = os.path.join(log_dir, re.sub(r"[^A-Za-z0-9_.-]", "_", task) + ".log")
     started = time.time()
+    handle, running_log = tempfile.mkstemp(prefix="gradle-summary-", suffix=".log")
+    os.close(handle)
     code, seconds, at_limit = run(command + ["--console=plain"] + gradle_args, service_dir,
-                                  log_path, options["limit"])
+                                  running_log, options["limit"])
+    os.makedirs(log_dir, exist_ok=True)
+    shutil.move(running_log, log_path)
     with open(log_path, encoding="utf-8", errors="replace") as fh:
         lines = fh.read().splitlines()
 
