@@ -173,12 +173,31 @@ invocation = re.search(r'^.*claude -p "\$command".*$', runner, re.M)
 check(invocation is not None and "< /dev/null" in invocation.group(0),
       'tools/eval-outcomes.sh: the `claude -p "$command"` call must redirect stdin from /dev/null')
 
-# The staged plugin is the repository without its top-level answer and output directories, and nothing
-# else is missing: an exclude that matched at any depth left rules/knowledge/ and rules/reports/ out of
-# every eval for three days (#445). Run over empty files with the names of the tracked ones.
+# --plugin-dir replaces only the installed plugin of the same name. The others' hooks would act on
+# the run with released code, so the runner turns every plugin of this marketplace off (#470).
 import subprocess
 import tempfile
 
+disable = runner.find('stage_plugin.py" disable-installed "$ROOT/.claude-plugin/marketplace.json" "$PROJECT"\n')
+check(0 <= disable < runner.find('claude -p "$command" --plugin-dir'),
+      "tools/eval-outcomes.sh must turn the installed plugins off before the first session")
+check(".claude/settings.local.json" in runner[:disable],
+      "tools/eval-outcomes.sh: the settings file it writes must be git-ignored in the scratch project")
+with tempfile.TemporaryDirectory() as tmp:
+    local = Path(tmp, ".claude", "settings.local.json")
+    local.parent.mkdir()
+    local.write_text('{"model": "opus", "enabledPlugins": {"other@elsewhere": true}}', encoding="utf-8")
+    market_file = ROOT / ".claude-plugin" / "marketplace.json"
+    subprocess.run([sys.executable, ROOT / "tools/lib/stage_plugin.py", "disable-installed", market_file, tmp], check=True)
+    written = json.loads(local.read_text(encoding="utf-8"))
+    market = json.loads(market_file.read_text(encoding="utf-8"))
+    ours = {f"{p['name']}@{market['name']}": False for p in market["plugins"]}
+    check(written == {"model": "opus", "enabledPlugins": {"other@elsewhere": True, **ours}},
+          f"stage_plugin.py disable-installed: unexpected settings {written}")
+
+# The staged plugin is the repository without its top-level answer and output directories, and nothing
+# else is missing: an exclude that matched at any depth left rules/knowledge/ and rules/reports/ out of
+# every eval for three days (#445). Run over empty files with the names of the tracked ones.
 tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
 tracked = [name for name in tracked if name]
 LEFT_OUT = ("knowledge/", "samples/", "reports/", "generated/", "work/")

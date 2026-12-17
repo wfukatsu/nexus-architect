@@ -99,17 +99,20 @@ case "$cmd" in
     # would otherwise resolve to. The input's own .gitignore is left as it is (it is part of the
     # fingerprint); the run's outputs are ignored through .git/info/exclude, the way a project
     # ignores reports/, generated/ and work/ (AGENTS.md § Output Conventions).
-    (cd "$PROJECT" && git init -q && printf 'reports/\ngenerated/\nwork/\n' >> .git/info/exclude \
+    (cd "$PROJECT" && git init -q && printf 'reports/\ngenerated/\nwork/\n.claude/settings.local.json\n' >> .git/info/exclude \
       && git add -A \
       && git -c user.name=nexus-outcome-runner -c user.email=outcome-runner@localhost \
            commit -q -m "input: $task ($input @ ${actual:0:12})")
     # The architect plugin, staged as tools/eval-plugin.sh stages it, so the commands below reach
-    # `/architect:*` as an installed user's do and the installed copies stay out of the measurement.
+    # `/architect:*` as an installed user's do. --plugin-dir replaces only the installed architect,
+    # so the installed plugins of this marketplace are turned off for the scratch project: their
+    # hooks would act on this run with the released code (#470).
     STAGE="$(mktemp -d "${TMPDIR:-/tmp}/nexus-outcome-plugin.XXXXXX")"
     trap 'rm -rf "$STAGE"' EXIT
     "$ROOT/tools/lib/stage_tree.sh" "$ROOT" "$STAGE" /evals
     rm -f "$STAGE/.claude-plugin/marketplace.json"
     python3 "$ROOT/tools/lib/stage_plugin.py" "$ROOT/.claude-plugin/marketplace.json" architect "$STAGE"
+    python3 "$ROOT/tools/lib/stage_plugin.py" disable-installed "$ROOT/.claude-plugin/marketplace.json" "$PROJECT"
     echo "task $task -> $PROJECT"
     started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     # A session that exits non-zero (a budget stop, a crash, an API error) must not abort the run
