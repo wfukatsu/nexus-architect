@@ -23,6 +23,22 @@ Generate per-service Java code from design and implementation specifications:
 - Gradle build configuration (build.gradle)
 - Dockerfile
 
+## Deployable Units
+
+`{service}` is one deployable application, not one bounded context. Settle which ones this run writes
+before the first file; the first line that applies decides:
+
+1. Applications this pipeline already generated under `generated/`: the same ones.
+2. `reports/03_design/transformation-plan.md`, or the ADR it follows, builds a modular monolith
+   first: one application with one package per context, and cross-context calls through in-process
+   adapters. The later extractions are steps of that plan, not part of this run.
+3. Otherwise `reports/03_design/target-architecture.md`: one application per service it deploys.
+
+An open question about the order does not move the decision: follow what the documents recommend and
+name the question. Use the name the design gives the application, else the project's name in
+kebab-case. Open the run summary with the units, the document and section that decided them, and what
+was left for a later step.
+
 ## Package Ownership (the seam)
 
 This skill owns the **domain and persistence** layers. The API layer — controllers, request/response
@@ -91,6 +107,7 @@ skill; the hooks are inert there.
 
 ## Acceptance Criteria
 
+- The applications written are the ones § Deployable Units settles, and the run summary opens with them and their source
 - Fully compliant with patterns in @rules/scalardb/scalardb-coding-patterns.md
 - API usage, config keys, and exception retryability verified against the pinned release's docs in the OKF bundle (@rules/knowledge/okf-knowledge-bundle.md)
 - Applies configuration patterns from @rules/scalardb/spring-boot-integration.md
@@ -111,6 +128,7 @@ skill; the hooks are inert there.
 
 | File | Required/Recommended | Source |
 |------|---------------------|--------|
+| reports/03_design/transformation-plan.md, target-architecture.md | Recommended | /architect:design-microservices — which applications to write (§ Deployable Units) |
 | reports/06_implementation/ | Required | /architect:design-implementation |
 | reports/03_design/scalardb-schema.md | Required | /architect:design-scalardb |
 | reports/03_design/scalardb-transaction.md | Required | /architect:design-scalardb — the `TX-` entries the integration suite is generated from |
@@ -195,9 +213,22 @@ production backend's own suite (when the project has one) as the CI integration 
 
 ## Finishing the Run
 
-For several services, generate them one after another in this turn, or one sub-agent per service
-with `run_in_background: false` and this skill's `model`, and wait for every one: the turn does not
-end while one is running (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
+For several services, generate them one after another in this turn. When you give a service to a
+sub-agent instead, every call carries these two lines, whatever else it says:
+
+```
+Agent(
+  subagent_type: "general-purpose", model: "opus",
+  run_in_background: false,
+  description: "Generate {service}",
+  prompt: "{the service directory it may write to, the files it reads, the rules of this skill that bind it, the build command}"
+)
+```
+
+Without `model` the code is written on the user's sub-agent default, often a much smaller model;
+without `run_in_background: false` this turn can end while they write, and the rest of the phase runs on
+another model or is lost. The turn does not end while one is running
+(@skills/common/sub-agent-patterns.md § A skill that splits its own work).
 Then, per service, run `./gradlew compileJava compileTestJava test integrationTest jacocoTestCoverageVerification` with no `-PpropertyTries` and put the result in the run summary.
 A package below its coverage threshold is a failed build: find the uncovered lines and branches in
 the JaCoCo report and test the behaviour they hold, most often a rejected value or a guarded

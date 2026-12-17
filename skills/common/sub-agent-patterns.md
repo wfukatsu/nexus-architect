@@ -52,7 +52,10 @@ per service follows three rules, which it restates under **Finishing the Run**:
 1. Work through the services one after another in its own turn, or start one sub-agent per
    service with `run_in_background: false` and the skill's own `model`, and wait for all of them.
    The turn does not end while a sub-agent it started is running, and its last message never
-   promises work that is still to come.
+   promises work that is still to come. The skill shows the whole call, with both arguments: stated
+   in a clause only, they were left out (2026-12-17, v2.1.351). Five services were then written on
+   the user's sub-agent default, haiku for an opus skill, and the caller's turn ended before they
+   returned, so it went on under the session's model: USD 13 of 28 (#481).
 2. What was generated is built before the phase is stamped: the compile and test commands the
    skill names, per service, with their result in the run summary. A build that could not be run
    (a command the session is refused, no JDK) is said in the final message in those words and

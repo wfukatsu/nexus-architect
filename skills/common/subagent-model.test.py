@@ -290,6 +290,17 @@ for name in ("generate-scalardb-code", "generate-api-code", "generate-graphql-co
     check("%s waits for its per-service sub-agents and builds before the stamp" % name,
           "`run_in_background: false`" in section and "./gradlew" in section
           and "never leave it `in_progress`" in section and "`warnings`" in section, section[:80])
+    # Told only in a clause, a run left both arguments out (#481): the call itself is shown.
+    tier = re.search(r"^model:\s*(\w+)", text.split("---", 2)[1], re.M).group(1)
+    check("%s shows the per-service call with its model and in the foreground" % name,
+          re.search(r'^Agent\(\n  subagent_type: "general-purpose", model: "%s",\n  run_in_background: false,$' % tier,
+                    section, re.M))
+    if name == "generate-scalardb-code":
+        units = text.partition("## Deployable Units")[2].partition("\n## ")[0]
+        check("%s settles its applications from the design's migration order first (#480)" % name,
+              0 < units.find("under `generated/`") < units.find("transformation-plan.md") < units.find("target-architecture.md"))
+    else:
+        check("%s writes into the applications that exist (#480)" % name, "create no second application" in section)
     if name == "generate-scalardb-code":
         # The quality gate's stage 2 runs the coverage check, so a phase that skips it can complete on a
         # build the gate is certain to refuse (#448).

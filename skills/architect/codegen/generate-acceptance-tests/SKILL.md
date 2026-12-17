@@ -140,7 +140,8 @@ skill; the hooks are inert there.
 7. **Report** — `acceptance-test-coverage.md` as above, then run
    `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/example_chain.py" <project_dir>`: an error is a broken
    tag the record cannot account for, a `CHAIN-141` warning an ID the record forgot to mention; delegate step-class generation per feature
-   to sonnet sub-agents in parallel when features share no steps.
+   to sonnet sub-agents in parallel when features share no steps, each call with `model: "sonnet"` and
+   `run_in_background: false` (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
 
 `--dry-run` reports the inventory and the binding plan, writing nothing.
 
