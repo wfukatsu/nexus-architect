@@ -107,7 +107,8 @@ project (`./gradlew integrationTest`, 96 tests, ~30s, ScalarDB 3.20.0) asserting
 rules against a **real engine** over in-process SQLite — no container, no external service — including the
 Microservice Transaction API on both of its backings and the probe of what Core 3.20.0 no longer ships. It is outside
 the CLI suite above because it needs network for dependency resolution. Run it after a ScalarDB
-version bump: every rule it backs was written or corrected because one of these tests failed. It also holds
+version bump: every rule it backs was written or corrected because one of these tests failed. `./run-storages.sh`
+repeats the tests on PostgreSQL, Cassandra, DynamoDB Local and Azurite in Docker. The project also holds
 the transaction kit that the generation skills copy (`com.example.platform`): run `./gradlew test` there after any
 change to the kit, which adds its 40 unit tests to the 96.
 

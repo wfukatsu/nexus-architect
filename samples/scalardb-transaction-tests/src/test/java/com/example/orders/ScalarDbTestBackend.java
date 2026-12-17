@@ -18,13 +18,20 @@ import com.scalar.db.common.TwoPhaseCommitBackedGlobalTransactionManager;
 import com.scalar.db.io.DataType;
 import com.scalar.db.service.TransactionFactory;
 import com.scalar.db.service.TwoPhaseCommitFactory;
+import java.io.IOException;
+import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
-/** A real ScalarDB instance over SQLite — in-process, no container. */
+/**
+ * A real ScalarDB instance over SQLite — in-process, no container. With the system property
+ * {@code scalardb.test.config} naming a properties file, the instance is on that storage instead, and the
+ * first instance of a run drops the tables an earlier run left ({@code run-storages.sh}). All its instances
+ * then share the tables, so a test works under a partition of its own.
+ */
 final class ScalarDbTestBackend implements AutoCloseable {
 
     /**
@@ -37,7 +44,13 @@ final class ScalarDbTestBackend implements AutoCloseable {
         @Override public String toString() { return name; }
     }
 
-    private final Path dir;
+    /** Creation options of the storages that need them on a single local node; the others ignore them. */
+    private static final Map<String, String> ON_ONE_NODE = Map.of(
+            "replication-strategy", "SimpleStrategy", "replication-factor", "1",
+            "no-scaling", "true", "no-backup", "true");
+
+    private static boolean leftoversDropped;
+
     private final Properties props;
     private final TransactionFactory factory;
     private final DistributedTransactionAdmin admin;
@@ -49,19 +62,20 @@ final class ScalarDbTestBackend implements AutoCloseable {
 
     /** With ScalarDB settings of its own, such as an isolation level. */
     ScalarDbTestBackend(Map<String, String> settings) throws Exception {
-        dir = Files.createTempDirectory("scalardb-it");
-        props = new Properties();
-        props.setProperty("scalar.db.storage", "jdbc");
-        props.setProperty("scalar.db.contact_points", "jdbc:sqlite:" + dir.resolve("it.db") + "?busy_timeout=10000");
-        props.setProperty("scalar.db.username", "");
-        props.setProperty("scalar.db.password", "");
+        String config = System.getProperty("scalardb.test.config", "");
+        props = config.isEmpty() ? sqlite() : load(Path.of(config));
         settings.forEach(props::setProperty);
         factory = TransactionFactory.create(props);
         admin = factory.getTransactionAdmin();
-        manager = factory.getTransactionManager();
 
-        admin.createCoordinatorTables(true);
-        admin.createNamespace(NS, true);
+        if (!config.isEmpty() && !leftoversDropped) {
+            leftoversDropped = true;
+            for (String table : List.of(ORDERS, INVENTORY, SAGA_LOG, IDEMPOTENCY)) {
+                admin.dropTable(NS, table, true);
+            }
+        }
+        admin.createCoordinatorTables(true, ON_ONE_NODE);
+        admin.createNamespace(NS, true, ON_ONE_NODE);
         admin.createTable(NS, ORDERS, TableMetadata.newBuilder()
                 .addColumn("tenant_id", DataType.TEXT)
                 .addColumn("order_id", DataType.TEXT)
@@ -71,7 +85,7 @@ final class ScalarDbTestBackend implements AutoCloseable {
                 .addColumn("total_amount", DataType.INT)
                 .addPartitionKey("tenant_id")
                 .addClusteringKey("order_id")
-                .build(), true, new HashMap<>());
+                .build(), true, ON_ONE_NODE);
         admin.createTable(NS, INVENTORY, TableMetadata.newBuilder()
                 .addColumn("tenant_id", DataType.TEXT)
                 .addColumn("product_id", DataType.TEXT)
@@ -79,7 +93,7 @@ final class ScalarDbTestBackend implements AutoCloseable {
                 .addColumn("reserved", DataType.INT)
                 .addPartitionKey("tenant_id")
                 .addClusteringKey("product_id")
-                .build(), true, new HashMap<>());
+                .build(), true, ON_ONE_NODE);
         admin.createTable(NS, SAGA_LOG, TableMetadata.newBuilder()
                 .addColumn("tenant_id", DataType.TEXT)
                 .addColumn("saga_id", DataType.TEXT)
@@ -88,7 +102,7 @@ final class ScalarDbTestBackend implements AutoCloseable {
                 .addPartitionKey("tenant_id")
                 .addClusteringKey("saga_id")
                 .addClusteringKey("step")
-                .build(), true, new HashMap<>());
+                .build(), true, ON_ONE_NODE);
         admin.createTable(NS, IDEMPOTENCY, TableMetadata.newBuilder()
                 .addColumn("tenant_id", DataType.TEXT)
                 .addColumn("idempotency_key", DataType.TEXT)
@@ -98,7 +112,27 @@ final class ScalarDbTestBackend implements AutoCloseable {
                 .addColumn("result_total", DataType.INT)
                 .addPartitionKey("tenant_id")
                 .addClusteringKey("idempotency_key")
-                .build(), true, new HashMap<>());
+                .build(), true, ON_ONE_NODE);
+        // After the tables: the Cassandra driver learns of a new table only some time after its creation.
+        manager = factory.getTransactionManager();
+    }
+
+    private static Properties sqlite() throws IOException {
+        Path dir = Files.createTempDirectory("scalardb-it");
+        Properties sqlite = new Properties();
+        sqlite.setProperty("scalar.db.storage", "jdbc");
+        sqlite.setProperty("scalar.db.contact_points", "jdbc:sqlite:" + dir.resolve("it.db") + "?busy_timeout=10000");
+        sqlite.setProperty("scalar.db.username", "");
+        sqlite.setProperty("scalar.db.password", "");
+        return sqlite;
+    }
+
+    private static Properties load(Path file) throws IOException {
+        Properties loaded = new Properties();
+        try (Reader in = Files.newBufferedReader(file)) {
+            loaded.load(in);
+        }
+        return loaded;
     }
 
     DistributedTransactionManager manager() {

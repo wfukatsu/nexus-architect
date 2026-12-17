@@ -10,6 +10,14 @@ engine** — not described, not reviewed, executed.
 
 SQLite storage runs in-process, so there is nothing to start and nothing to clean up.
 
+```bash
+./run-storages.sh              # the same tests on PostgreSQL, Cassandra, DynamoDB Local and Azurite, in Docker
+```
+
+A rule that depends on how a storage reads, such as the order of a condition and a `limit`, is only shown for the
+storages it ran on. All 96 tests pass on these four with ScalarDB 3.20.0. Cosmos DB is not among them. The local
+stand-ins show behaviour, not the performance or the limits of the cloud services.
+
 ## Why this exists
 
 `rules/delivery/ai-code-quality-gate.md` defines an eight-stage gate. Stages 1–3 and 8 — build, unit,
