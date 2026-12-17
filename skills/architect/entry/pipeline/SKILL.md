@@ -201,6 +201,10 @@ edge the context map does not hold, a transaction topology the target architectu
 the ADR that records it, into the prompt of every later phase that reads the document that is now
 out of date, so no phase designs against the superseded statement (#361).
 
+When a phase that has returned must correct its output, start it again with a new foreground call
+whose prompt names the correction. A finished sub-agent resumed by a message runs in the background,
+and waiting for it with a fixed `sleep` costs the whole interval (#471).
+
 `{phase_model}` is the phase's `model` in @skills/common/skill-dependencies.yaml, read at the moment
 of the call — never a value remembered from this file. `{arguments}` are the target path and the
 options this run was given that the phase's own signature accepts, plus `--auto` for every phase

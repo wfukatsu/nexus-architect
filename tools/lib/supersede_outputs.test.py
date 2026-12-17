@@ -79,6 +79,18 @@ def main():
                   and there("work/superseded/%s/%s/%snested/file.md" % (STAMP, directory_phase, declared)),
                   r.stdout + r.stderr)
 
+        # A declared output with a placeholder is every file it names: taken literally it matched none,
+        # the tool reported nothing to move, and a parallel phase read the stories of the earlier run (#471).
+        for domain in ("ordering", "inventory"):
+            write(project, "reports/04_stories/domain-story-%s.md" % domain)
+        write(project, "reports/04_stories/notes.md")
+        r = cli(project, "create-domain-story", "stamp=" + STAMP)
+        base = "work/superseded/%s/create-domain-story/reports/04_stories/domain-story-%%s.md" % STAMP
+        check("a placeholder output moves every file it names, and only those",
+              r.returncode == 0 and all(there(base % d) and not there("reports/04_stories/domain-story-%s.md" % d)
+                                        for d in ("ordering", "inventory"))
+              and there("reports/04_stories/notes.md"), r.stdout + r.stderr)
+
         # Same stamp, same phase, the output written again: never overwrite what was set aside.
         write(project, "reports/03_design/context-map.md", "second design")
         r = cli(project, "redesign", "stamp=" + STAMP)

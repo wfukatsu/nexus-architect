@@ -13,7 +13,8 @@ Command line (positional, key=value — no `--flags`, so a skill can quote the i
     python3 tools/lib/supersede_outputs.py <project_dir> <phase> [stamp=<UTC stamp>] [plugin=architect|product]
 
 The phase's `outputs` are read from the plugin's manifest; `shared_outputs` (the ADR log, files
-other phases also write) are never moved. One stamp per run: pass the same `stamp=` for every
+other phases also write) are never moved. A `{placeholder}` in a declared output stands for any name,
+so `domain-story-{domain}.md` moves every story (#471). One stamp per run: pass the same `stamp=` for every
 phase of a rerun, so they land in one directory; without it the current UTC time is used. Prints
 the directory and what was moved, or that nothing was there to move.
 
@@ -21,6 +22,7 @@ Exit 0 when every existing output was moved (or none existed), 1 when a move fai
 after it is attempted and the message names the file — and 2 on a usage error (unknown phase or
 plugin, missing directory, a declared output that leaves the project).
 """
+import glob
 import os
 import re
 import shutil
@@ -46,18 +48,18 @@ def supersede(project_dir, phase, stamp, plugin="architect", root=None):
     destination = os.path.join(project, SUPERSEDED, stamp, phase)
     moved = []
     for declared in spec["outputs"]:
-        relative = declared.rstrip("/")
-        source = os.path.realpath(os.path.join(project, relative))
-        if os.path.commonpath([project, source]) != project or source == project:
-            raise ValueError("declared output leaves the project: %s" % declared)
-        if not os.path.lexists(source):
-            continue
-        target = os.path.join(destination, relative)
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        if os.path.lexists(target):
-            raise OSError("already superseded under this stamp: %s" % os.path.relpath(target, project))
-        shutil.move(source, target)
-        moved.append(relative)
+        pattern = os.path.join(glob.escape(project), P.output_glob(declared.rstrip("/")))
+        for path in sorted(glob.glob(pattern)):
+            relative = os.path.relpath(path, project)
+            source = os.path.realpath(path)
+            if os.path.commonpath([project, source]) != project or source == project:
+                raise ValueError("declared output leaves the project: %s" % declared)
+            target = os.path.join(destination, relative)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            if os.path.lexists(target):
+                raise OSError("already superseded under this stamp: %s" % os.path.relpath(target, project))
+            shutil.move(source, target)
+            moved.append(relative)
     return os.path.relpath(destination, project), moved
 
 

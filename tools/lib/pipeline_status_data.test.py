@@ -1661,9 +1661,44 @@ def check_backlog_strip(root):
         shutil.rmtree(bare, ignore_errors=True)
 
 
+def check_parallel_groups():
+    """`parallel_with` in the two manifests, and placeholders in declared outputs (#471)."""
+    for plugin in ("architect", "product"):
+        manifest = P.load_phase_manifest(plugin)
+
+        def upstream(phase, seen=()):
+            for dep in manifest[phase].get("depends_on") or []:
+                if dep in manifest and dep not in seen:
+                    seen = upstream(dep, tuple(seen) + (dep,))
+            return seen
+
+        pairs = [(a, b) for a, spec in manifest.items() for b in spec.get("parallel_with") or []]
+        one_way = [(a, b) for a, b in pairs
+                   if b not in manifest or a not in (manifest[b].get("parallel_with") or [])]
+        check("%s: parallel_with is declared on both sides" % plugin, not one_way, one_way)
+        ordered = [(a, b) for a, b in pairs if b in manifest and b in upstream(a)]
+        check("%s: no phase is declared parallel with one it depends on" % plugin, not ordered, ordered)
+    manifest = P.load_phase_manifest("architect")
+    for a, b in (("integrate-evaluations", "map-domains"), ("create-domain-story", "design-aggregate")):
+        check("%s runs beside %s by declaration, not by each run's judgement" % (a, b),
+              b in (manifest[a].get("parallel_with") or []))
+    project = tempfile.mkdtemp(prefix="nx-placeholder-")
+    try:
+        declared = manifest["create-domain-story"]["outputs"][0]
+        check("a placeholder output nothing matches is not written",
+              not P.resolve_output(project, declared)[0])
+        write(os.path.join(project, "reports/04_stories/domain-story-ordering.md"))
+        check("a placeholder output is written once a file matches it",
+              P.resolve_output(project, declared)[0::2]
+              == (True, "reports/04_stories/domain-story-ordering.md"), P.resolve_output(project, declared))
+    finally:
+        shutil.rmtree(project, ignore_errors=True)
+
+
 def main():
     check_yaml_reader()
     check_real_manifests()
+    check_parallel_groups()
     check_extension_tier()
     if len(sys.argv) > 1:
         root, cleanup = os.path.abspath(sys.argv[1]), None
