@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.98.0] - 2026-12-17
+
+The code-generation skills leave Java import lines to a tool, and write the applications the design asks for (pull requests #479, #482 and #484).
+
+In one paid run each way on the same design, `generate-scalardb-code` wrote 304 Java files with 308 K instead of 353 K output tokens (-13 %) and cost USD 19.93 instead of 22.37. About 9-10 points of that are the import lines, estimated from characters; the rest may be variation between runs.
+
+### Added
+
+- **`tools/java-imports.py <service_dir>`** adds the imports a Java service uses and does not have, from the project's own types, the JDK and the compile classpath of each source set. It never changes an import that is there. A name it cannot decide is listed with its candidates; `prefer=<class>` settles it for every file. `generate-scalardb-code`, `generate-api-code`, `generate-graphql-code`, `generate-contract-tests` and `generate-acceptance-tests` leave imports out and run it before each build (`rules/delivery/tdd-workflow.md` §6). `implement-backlog` does not use it.
+
+### Changed
+
+- **`generate-scalardb-code` settles its applications before the first file**: those already generated, then the migration order the design states, then one per target service. A design that plans a modular monolith first now gives one application, even when the target architecture lists several services. The run summary names the document that decided it. The API, GraphQL and contract-test skills write into the applications that exist (#480).
+
+### Fixed
+
+- A code-generation skill that gives a service to a sub-agent now shows the whole call, with its `model` and `run_in_background: false`. Without them the code was written on the user's sub-agent default, and the rest of the phase ran on the session's model (#481).
+- `tools/gradle-summary.py` no longer crashes when the build runs `clean`. It and `tools/java-imports.py` refuse a folder that is no Gradle project and leave no `build/` in it (#483).
+
 ## [0.97.0] - 2026-12-17
 
 Coding conventions, naming rules and the software stack a company or a project has decided can be recorded once, and the skills that design, write and review code follow them (pull request #475).
