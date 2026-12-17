@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.99.0] - 2026-12-17
+
+`generate-scalardb-code` copies a tested transaction template and test kit into each service in place of writing them (pull requests #486 and #487).
+
+In one paid run each way on the same design, it wrote 271 K instead of 308 K output tokens (-12 %) and cost USD 17.72 instead of 19.93, with the same number of Java files. That is more than the 7 % estimated for the kit alone; the rest may be variation between runs.
+
+### Added
+
+- **The transaction kit**, described in `skills/common/references/transaction-kit.md`: the transaction template with its retry policy, deadline and exceptions; the boundary for one service, on ScalarDB Core or Cluster, and the one for a transaction across services; and the Fakes behind in-memory repositories. It is for services on the CRUD API of ScalarDB 3.19 or later. Its source is `com.example.platform` in `samples/scalardb-transaction-tests`, where each Fake scenario also runs on a real ScalarDB engine and must end the same.
+- **`tools/transaction-kit.py <service_dir> package=<package>`** copies it under the service's own package. `boundary=global` adds the boundary across services. A file already there is never overwritten; a changed one is named.
+
+### Changed
+
+- **`generate-scalardb-code` uses the kit** and no longer writes its own template, boundary and fake transactions. A project whose engineering standards or code have another transaction convention keeps that, and one on JDBC, SQL or Spring Data gets its own template as before.
+- **`design-implementation` references the kit** and specifies only the retry policy and time budget per operation. `generate-api-code` maps the kit's exceptions to problem types.
+- A ScalarDB failure that is not a conflict is now retried too, under the same limit, as the ScalarDB API guide says (`rules/scalardb/scalardb-exception-handling.md`). Generated templates retried conflicts only.
+- `rules/scalardb/scalardb-crud-patterns.md` says that a scan over the transaction's own writes is refused.
+
+### Fixed
+
+- `tools/java-imports.py` no longer imports a nested type the class inherits.
+
+### Notes
+
+- How a ScalarDB Cluster client reports a cluster it cannot reach is unverified. The kit reports such a failure as `TransactionFailedException`, not as `ServiceUnavailableException`.
+
 ## [0.98.0] - 2026-12-17
 
 The code-generation skills leave Java import lines to a tool, and write the applications the design asks for (pull requests #479, #482 and #484).
