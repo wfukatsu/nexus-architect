@@ -78,9 +78,9 @@ base name) — the directory `/architect:investigate` writes to.
 
 ## Available Resources
 
-- **Serena MCP** — activate the target first (`activate_project` with `target_path`), then
-  `find_symbol` / `find_referencing_symbols` for handler → service → entity and for where a request
-  parameter is validated server-side. Without Serena, Grep and Read do the same on a small codebase.
+- **Code intelligence** (@skills/common/code-intelligence.md) — definition and reference analysis
+  for handler → service → entity and for where a request parameter is validated server-side.
+  Templates, routes and resource bundles are text: Glob, Grep and Read.
 - **Glob/Grep/Read** — templates, routes, includes, resource bundles, style and script files
 - **Agent (general-purpose)** — batched per-screen extraction (Step 4)
 - `tools/lib/ui_inventory.py` — validates the inventory (Step 8)

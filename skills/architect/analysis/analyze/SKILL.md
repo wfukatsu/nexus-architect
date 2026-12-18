@@ -50,7 +50,8 @@ The existing UI is evidence the backend alone does not give (@rules/design/ui-an
 
 ## Available Resources
 
-- **Serena MCP** — Symbol relationship analysis via `find_symbol`, `find_referencing_symbols` (preferred)
+- **Code intelligence** (@skills/common/code-intelligence.md) — definition and reference analysis
+  to map a domain term to its symbols and to find one concept implemented under two names
 - **Glob/Grep** — Search for domain terms within code
 - **Read** — Extract domain knowledge from documentation, comments, and test cases
 - **Agent(Explore)** — Parallel entity extraction across large codebases

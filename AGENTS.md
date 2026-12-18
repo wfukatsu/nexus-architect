@@ -65,7 +65,7 @@ translated in `docs/codex-usage.md` § Runtime Paths.
 | gate verdict hook | refuses a push, PR/MR create or merge on a FAIL verdict | before each of those: `hooks/block-on-gate-fail.sh <project>`; non-zero means stop | the same |
 | `PHASE_*` audit events | the token-usage hook | after each registry stamp: `tools/lib/audit_log.py <project> PHASE_STARTED|PHASE_COMPLETED phase=<name>` | the same |
 | `work/token-usage.json` | written by the token-usage hook | never written: `report-token-cost`, `estimate-token-cost` and `report-status` find no actuals and say so — do not invent figures | the same |
-| Serena MCP (`get_symbols_overview`, `find_symbol`) | the MCP tools, when the server is configured | `rg` and targeted reads; nothing depends on Serena being there | the same |
+| code intelligence (`skills/common/code-intelligence.md`) | the `LSP` tool where the language's plugin is installed, Serena MCP where configured, else Grep and Read | `rg` and targeted reads, Serena MCP where configured; nothing depends on either | the same |
 | named agent types (`subagent_type: "Explore"`, `"general-purpose"`, `architect:design-reviewer`) | the built-in or plugin agent | the same prompt in the main thread, read-only where the type is | orchestrator dispatch, or the same |
 | `/ship`, `/steward` | user-typed; a skill only prints the hand-off | absent; hosted Ship still acts on the PR | the same |
 | `TodoWrite`, `ExitPlanMode` | the tools | a local todo file if needed; ignore | ignore |
@@ -148,8 +148,9 @@ dependency versions, the two knowledge bundles, API contract, quality gate — a
 
 ## Tool Priority
 
-Serena MCP (`get_symbols_overview`, `find_symbol`) for structure, Glob/Grep for discovery, Read for
-targeted reading, a sub-agent for sweeps over many files.
+By the question, not by a fixed rank (`skills/common/code-intelligence.md`): Glob/Grep and Read for
+text facts and small modules; a structural provider — the Claude Code `LSP` tool, or Serena MCP —
+for resolved references, implementations and call hierarchy; a sub-agent for sweeps over many files.
 
 ## Rules & References
 

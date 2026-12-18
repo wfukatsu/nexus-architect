@@ -352,7 +352,8 @@ below that limit. Details: [Codex Usage](codex-usage.md).
 - **Evals.** Trigger evals measure skill selection from a request; outcome evals run a task and
   grade the result against a registered reference run with cost and time thresholds.
 - **`/architect:doctor`** (`tools/doctor.sh`) checks installed plugin versions against a checkout,
-  `enabledPlugins`, hook registration and the claim guard, both bundles and their pins, and the
+  `enabledPlugins`, hook registration and the claim guard, the optional environment (Python
+  packages, Node, `mmdc`, the skill listing budget), both bundles and their pins, and the
   files a project's skills read.
 
 ## Change points

@@ -293,6 +293,7 @@ Guide: [Effort Estimation](effort-estimation.md).
 |-----------|------------|
 | A run was interrupted | Type the same entry command again. It reads the progress registry and continues |
 | A command is not recognized, or a hook does not fire | `/architect:doctor` |
+| The SQL migration suites print SKIP, a diagram is not rendered, or a request in your own words does not select a skill | `/architect:doctor`. Its environment section names the missing Python package, `node` or `mmdc`, or a skill listing budget below `0.02`, each with the command that fixes it |
 | The design review failed | `/architect:revise-design`, or read the findings and rerun the skill each one names |
 | A skill says a prerequisite is missing | Run the command it names. Each skill needs the reports of the step before it |
 | A question was recorded as unasked in an unattended run | It is listed under Open Questions in `work/context.md`. Type that phase's command in a session: it asks the question then |

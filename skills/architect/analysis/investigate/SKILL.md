@@ -36,7 +36,9 @@ Gain a comprehensive understanding of the target system and generate the followi
 
 ## Available Resources
 
-- **Serena MCP** — AST analysis via `get_symbols_overview`, `find_symbol` (preferred)
+- **Code intelligence** (@skills/common/code-intelligence.md) — symbol discovery for the package
+  and class structure, reference analysis for coupling and dependency direction; the file says
+  which tool provides each here and when text search is the better route
 - **Glob/Grep** — File pattern search, keyword search within code
 - **Read** — Reading configuration files and dependency definition files
 - **Agent(Explore)** — Parallel investigation of large codebases
