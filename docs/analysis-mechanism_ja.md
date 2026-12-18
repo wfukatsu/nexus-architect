@@ -56,14 +56,21 @@ graph LR
   保留・その場では回答不能・`--auto` で未質問のいずれかに該当するものだけ
   （@rules/reports/open-questions.md）。
 
-## 3. コード解析の道具立て — AST 優先のツール階層
+## 3. コード解析の道具立て — 問いに応じたツール選択
 
-コードを読む際は、精度とコンテキスト効率の順にツールを使い分けます:
+固定の優先順位ではなく、**何を知りたいか**でツールを選びます。スキルは必要な機能
+（シンボル探索・定義・参照解析・実装検索・呼び出し階層・診断）だけを名指しし、
+どのツールがそれを提供するかは `skills/common/code-intelligence.md` が決めます:
 
-1. **Serena MCP**（最優先） — `get_symbols_overview` / `find_symbol` /
-   `find_referencing_symbols` による **AST（構文木）ベースのシンボル解析**。
-   テキスト検索ではなく言語サーバー相当の構造理解で、クラス・メソッド・参照関係を辿る。
+1. **構造解析の提供元**（解決済みの参照が要る問い） — Claude Code では対象言語の
+   コードインテリジェンス・プラグインによる組み込み `LSP` ツール、無ければ Serena MCP
+   （`get_symbols_overview` / `find_symbol` / `find_referencing_symbols` /
+   `find_implementations`）。Codex・クラウドセッションでは Serena、どちらも無ければ
+   テキスト経路で進め、参照に基づく主張に `text-matched` と明記する。
+   同名メソッドの呼び出し元、依存方向、モジュール間の fan-in / fan-out などが対象。
 2. **Glob / Grep** — ファイルパターン探索、ドメイン用語や設定キーの横断検索。
+   設定・依存定義・SQL・テンプレートなどテキストの事実と、20ファイル程度までの小さな
+   モジュールはこちらが第一手段（言語サーバーを起動するコストに見合わない）。
 3. **Read** — 設定ファイル・依存定義（build.gradle 等）・テストコードの精読。
 4. **Agent（サブエージェント）** — 大規模コードベースでの並列探索。
    メインのコンテキストウィンドウを守るため、探索・要約をサブエージェントに委譲する
@@ -96,8 +103,8 @@ investigate の出力を前提に、コードから**ドメイン知識**を抽�
   同一概念の別名（naming drift）、コードに反映されていない概念のギャップ検出
 - ビジネスルールの実装箇所の追跡
 
-ここで Serena の `find_referencing_symbols` が効きます — 用語のコード上の対応を
-文字列一致ではなくシンボル参照で確認します。
+ここで参照解析（`LSP` ツールの参照検索、または Serena の `find_referencing_symbols`）が
+効きます — 用語のコード上の対応を文字列一致ではなくシンボル参照で確認します。
 
 ## 6. Phase 3: 評価 — 並列サブエージェントによる多軸スコアリング
 
@@ -142,8 +149,10 @@ MMI と DDD の結果を統合し、矛盾を解消して統一改善計画
 
 ### 7.1 コード: シンボルと参照関係のたどり方
 
-Serena MCP は対象言語の言語サーバー（LSP）を介して、コードをテキストではなく
-**シンボル表**として扱う。読解は3段階で進む:
+構造解析の提供元（Claude Code の `LSP` ツール、または Serena MCP）は対象言語の
+言語サーバーを介して、コードをテキストではなく**シンボル表**として扱う。以下は Serena の
+ツール名で書くが、`LSP` ツールでは「ファイルのシンボル一覧」「定義へ移動」「参照検索」が
+同じ役割を果たす。読解は3段階で進む:
 
 1. `get_symbols_overview` — ファイル/ディレクトリのシンボル一覧（クラス・メソッド・関数）を
    取得し、**全文を読まずに構造だけを把握する**
@@ -161,7 +170,8 @@ grep と違い参照はスコープ解決されるため、同名の別シンボ
 
 これを実現している指示文（`skills/architect/analysis/analyze/SKILL.md`）:
 
-> - **Serena MCP** — Symbol relationship analysis via `find_symbol`, `find_referencing_symbols` (preferred)
+> - **Code intelligence** (@skills/common/code-intelligence.md) — definition and reference analysis
+>   to map a domain term to its symbols and to find one concept implemented under two names
 > - Cross-reference ubiquitous language with actual naming in the code
 > - Detect cases where the same concept uses different names
 
@@ -169,7 +179,7 @@ grep と違い参照はスコープ解決されるため、同名の別シンボ
 
 評価サブエージェントは**コードを直接見ない**。調査・分析フェーズが文書化した証拠
 （`reports/01_analysis/**`）を Read で読み、ルーブリックに沿って採点する **2段階構成**。
-コード読解（Serena）→ 証拠の文書化（investigate / analyze）→ 文書に基づく採点（evaluate-*）
+コード読解（構造解析）→ 証拠の文書化（investigate / analyze）→ 文書に基づく採点（evaluate-*）
 という証拠の連鎖になっており、採点の根拠は常にファイルとして残る。
 
 - 各サブエージェントのプロンプトには、1–5点それぞれの**行動基準（アンカー）**が文章で
@@ -296,7 +306,8 @@ analyze スキルが用語辞書を導く流れ。**1つの文書から抜き出
    ③コメント・テストケース名 ④DB スキーマのテーブル・カラム名
 2. **正規化と同義統合** — 表記ゆれ・略語・同義語を意味でクラスタリング
    （「引当」「在庫引当」「allocation」を1概念に束ねる）
-3. **コード突合** — `find_symbol` / `find_referencing_symbols` で用語⇔シンボルの
+3. **コード突合** — 定義・参照解析（`LSP` ツール、または Serena の `find_symbol` /
+   `find_referencing_symbols`）で用語⇔シンボルの
    対応を確認（§7.1）。ここだけは意味理解でなく静的解決
 4. **定義付与** — 使用文脈から定義文を書き、「用語 / 定義 / コード対応 / 使用文脈」の
    4列で辞書化。**20語以上が完了条件**（未満だと Completion を満たさない）
@@ -521,8 +532,9 @@ nexus-architect の解析は、次の4点の組み合わせで成立していま
 
 1. **パイプライン化された段階的解析** — 調査 → 分析 → 評価 → 統合。各段階が前段の
    成果物ファイルを入力とし、中断・再開・並列化が可能。
-2. **AST 優先のコード読解** — Serena MCP のシンボル解析を第一手段とし、
-   テキスト検索・精読・サブエージェント探索を段階的に併用。
+2. **問いに応じたコード読解** — 解決済みの参照が要る問いは構造解析（`LSP` ツール /
+   Serena MCP）、テキストの事実は検索と精読、多数ファイルの走査はサブエージェント、
+   と使い分ける。
 3. **並列サブエージェント × 定義式スコアリング** — 評価軸ごとに独立採点させ、
    JSON で回収し、固定式で合成。根拠と数値の一貫性を構造的に担保。
 4. **証拠主義** — 捏造禁止（TBD 明示）、フックによる出力検証、フロントマターによる

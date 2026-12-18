@@ -56,7 +56,7 @@ flowchart TD
 | **マルチクラウドインフラ構築** | `/infra:start` | AWS/Azure/GCP × 4環境（local/test/stg/prod）の Terraform/K8s 設計・実装 |
 | **ScalarDB アプリ開発** | `/scalardb:build-app` | スキーマ設計、Spring Boot / JDBC パターン適用、例外ハンドリング |
 | **会社・プロジェクトの規約と技術スタックの登録** | `/architect:define-standards` | コーディング規約・命名規則、必須または選択可能な技術。以降の設計とコード生成が従う |
-| **環境・インストールの健全性診断** | `tools/doctor.sh` または `/architect:doctor` | プラグイン整合性、ランタイム互換性、ナレッジ鮮度の自動診断 |
+| **環境・インストールの健全性診断** | `tools/doctor.sh` または `/architect:doctor` | プラグイン整合性、ランタイム互換性、任意の環境（Python パッケージ、Node、`mmdc`、スキル一覧の予算）、ナレッジ鮮度の自動診断 |
 
 ---
 
@@ -478,7 +478,23 @@ tools/docs-site.sh            # 同期 + dev サーバー起動。reports/ の�
 
 詳細は [システム移行ガイド](system-migration_ja.md) を参照してください。
 
-## MCPサーバー（推奨）
+## コードインテリジェンスと MCP サーバー（任意）
 
-- **Serena**：AST レベルのコード分析とシンボル検索に最適
+解析スキルは、その場にある提供元を通じてコード構造を読み、どれも無ければテキスト検索で進めます
+（`skills/common/code-intelligence.md`）。
+
+- **Claude Code のコードインテリジェンス・プラグイン**（対象言語のもの。例:
+  `/plugin install jdtls-lsp@claude-plugins-official`、言語サーバー本体は別途 `PATH` に置く）:
+  組み込みの `LSP` ツール（定義・参照・実装・呼び出し階層・診断）が有効になります。
+  ローカルの Claude Code ではこれを優先します。クラウドセッションでは起動しません。
+- **Serena**：同じ問い合わせを MCP サーバーとして提供します。Codex、クラウドセッション、
+  プラグインの無い言語、シンボル単位のリファクタリングで使います。運用上の注意:
+  - ライセンス: v2 以降、アプリケーション本体は GPL-3.0-or-later（SolidLSP は MIT のまま）。
+    独立した MCP サーバーとして動かすことと製品に組み込んで配布することは別なので、
+    再配布の前に確認します。
+  - v2 の REPL 方式ではなく個別ツール方式を使います。`read_only` は Serena 自身の編集を
+    拒否しますが、REPL で実行されたコードによるファイル変更は止めません。
+  - 規制の厳しい環境では、Serena と言語サーバーのバージョンを固定し、ファイルシステムと
+    ネットワークを絞ったコンテナで動かし、`excluded_tools` でツールを減らし、`.serena/`
+    （プロジェクトごとのデータ）をコミットに含めません。
 - **Context7**：最新のScalarDBドキュメントの動的取得

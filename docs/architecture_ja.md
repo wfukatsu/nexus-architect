@@ -294,7 +294,7 @@ flowchart LR
 - **契約テスト**は、次のような不変条件を検査します。文書中のコマンド数がレジストリと一致する、引用した `@rules/…` のファイルが存在する、技術レポートのテンプレートが `## ELI5` で始まる、文書化された集合の外にある frontmatter キーがない、などです。各スイートの検査内容は [Test Suites](test-suites.md) にあります。
 - **実行可能なサンプル。** `samples/scalardb-transaction-tests`（`./gradlew integrationTest`。`run-storages.sh` は PostgreSQL、Cassandra、DynamoDB Local、Azurite で実行する）と `samples/scalardb-interface-patterns` が、ルールにある ScalarDB の記述を裏付けます。
 - **評価。** トリガー評価は、依頼文からのスキル選択を測定します。成果評価は、タスクを実行し、費用と時間のしきい値を持つ登録済みのリファレンス実行と比較して採点します。
-- **`/architect:doctor`**（`tools/doctor.sh`）は、次の項目を検査します。インストール済みプラグインとチェックアウトのバージョンの一致、`enabledPlugins`、フックの登録とクレームガード、2 つのバンドルとそのピン、プロジェクトのスキルが読むファイルです。
+- **`/architect:doctor`**（`tools/doctor.sh`）は、次の項目を検査します。インストール済みプラグインとチェックアウトのバージョンの一致、`enabledPlugins`、フックの登録とクレームガード、任意の環境（Python パッケージ、Node、`mmdc`、スキル一覧の予算）、2 つのバンドルとそのピン、プロジェクトのスキルが読むファイルです。
 
 ## 変更箇所
 

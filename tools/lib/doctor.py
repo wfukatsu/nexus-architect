@@ -8,7 +8,14 @@ Checks, each `ok`, `warn` or `FAIL` with one line of detail:
   repository   marketplace.json parses, the five plugins share one version, every registered
                skill directory holds a SKILL.md, hooks.json parses and names scripts that exist
                and run, hooks/claim.sh is present and every hook script invokes it
-  tools        bash, git, python3 present; gh, glab, claude, rtk reported when absent (warn)
+  tools        bash, git, python3 present; gh, glab, claude, rtk reported when absent (warn);
+               the Claude Code version against the measured one, and claude, gh and git at
+               the versions Claude Ship needs (warn)
+  environment  what the toolkit runs without but is slower or narrower without (warnings only):
+               python3 >= 3.9, each package of requirements.txt installed for this python3 at
+               its pinned or minimum version, node >= 18 and mmdc for Mermaid rendering, and
+               `skillListingBudgetFraction` in ~/.claude/settings.json when plugins other than
+               this toolkit's are enabled
   install      the five plugins in ~/.claude/plugins/installed_plugins.json, their installed
                version against the checkout's (below), each enabled in ~/.claude/settings.json
                `enabledPlugins`, the installed copy's hooks.json naming the same scripts as the
@@ -20,7 +27,14 @@ Checks, each `ok`, `warn` or `FAIL` with one line of detail:
                reports/ and work/ present, the registry parses with object options and a known
                profile / depth, the Open Questions store is headed `ID`, the audit log, the
                learned rules (at options.learned_rules_path when set) and the claims parse,
-               phases awaiting approval are listed
+               the engineering standards parse without conflicts, phases awaiting approval
+               are listed
+  code intelligence
+               (when the project's registry names a target_path that exists) for each language
+               with 20 or more source files there: the Claude Code code-intelligence plugin
+               enabled with its language server on PATH, or Serena MCP configured — else a
+               warning that reference-based findings will be text-matched
+               (skills/common/code-intelligence.md). Warnings only
 
 The checkout the install is compared against is `checkout=<path>` when given; else the current
 directory (or the project directory) when it is a checkout of this marketplace; else the copy
@@ -46,6 +60,42 @@ sys.path.insert(0, HERE)
 PLUGINS = ("product", "architect", "scalardb", "infra", "nexus")
 REQUIRED_TOOLS = ("bash", "git", "python3")
 OPTIONAL_TOOLS = ("gh", "glab", "claude", "rtk")
+# What a missing requirements.txt package costs; one not named here costs DEFAULT_PACKAGE_USE.
+PACKAGE_USE = {
+    "sqlglot": "the SQL migration converter; its suites SKIP here and fail in CI",
+    "markdown": "the consolidated report (build-report.py)",
+    "pymdown-extensions": "the consolidated report (build-report.py)",
+}
+DEFAULT_PACKAGE_USE = "the contract suites and the tools under tools/lib"
+MIN_PYTHON = (3, 9)
+MIN_NODE = (18,)
+# Claude Code lists skill descriptions in 1% of the context window by default; README.md
+# § If you have many skills installed measures what is lost past it and recommends 0.02.
+SKILL_BUDGET = 0.02
+# Code intelligence (skills/common/code-intelligence.md): the Claude Code plugin and the
+# language-server binary per language, as https://code.claude.com/docs/en/plugins/code-intelligence
+# lists them, and the size below which the skills read a module as text anyway.
+LSP_MARKETPLACE = "claude-plugins-official"
+LSP_PLUGINS = {
+    "Java": ("jdtls-lsp", "jdtls", (".java",)),
+    "TypeScript/JavaScript": ("typescript-lsp", "typescript-language-server",
+                              (".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs")),
+    "Python": ("pyright-lsp", "pyright-langserver", (".py",)),
+    "Go": ("gopls-lsp", "gopls", (".go",)),
+    "C#": ("csharp-lsp", "csharp-ls", (".cs",)),
+    "Kotlin": ("kotlin-lsp", "kotlin-lsp", (".kt", ".kts")),
+    "Swift": ("swift-lsp", "sourcekit-lsp", (".swift",)),
+    "Rust": ("rust-analyzer-lsp", "rust-analyzer", (".rs",)),
+    "C/C++": ("clangd-lsp", "clangd", (".c", ".h", ".cc", ".cpp", ".cxx", ".hpp")),
+    "PHP": ("php-lsp", "intelephense", (".php",)),
+    "Ruby": ("ruby-lsp", "ruby-lsp", (".rb",)),
+    "Lua": ("lua-lsp", "lua-language-server", (".lua",)),
+}
+STRUCTURAL_MIN_FILES = 20
+SOURCE_SCAN_LIMIT = 50000
+SKIPPED_SOURCE_DIRS = {"node_modules", "target", "build", "dist", "out", "vendor", "venv",
+                       "__pycache__", "bin", "obj", "generated", "reports", "work"}
+OTHER_PLUGINS_BEFORE_BUDGET_MATTERS = 5
 
 
 def finding(section, status, check, detail=""):
@@ -211,6 +261,104 @@ def check_ship_tools(env=None, versions=None):
                         "and Approvals are unaffected" % "; ".join(short))]
     return [finding("tools", "ok", "claude ship (/ship, /steward)",
                     "claude, gh and git at the versions the commands need (Claude Code sessions only)")]
+
+
+# ---------------------------------------------------------------------------- environment
+def _version_tuple(text):
+    return tuple(int(n) for n in re.findall(r"\d+", text or "")[:3])
+
+
+def _requirements(root):
+    """`[(package, operator, version)]` from requirements.txt; comments and blanks dropped."""
+    out = []
+    try:
+        with open(os.path.join(root, "requirements.txt"), encoding="utf-8") as fh:
+            for line in fh:
+                m = re.match(r"\s*([A-Za-z0-9_.\-]+)\s*(==|>=)\s*([0-9][0-9.]*)", line)
+                if m:
+                    out.append(m.groups())
+    except OSError:
+        return None
+    return out
+
+
+def _dist_version(name):
+    try:
+        from importlib import metadata
+        return metadata.version(name)
+    except Exception:
+        return None
+
+
+def check_environment(root, home=None, dist_version=None, python_version=None):
+    """What the skills run without, but the suites, the report, the SQL migration tools, the
+    diagrams or skill selection are narrower without. Never a FAIL."""
+    out = []
+    S = "environment"
+    py = tuple(sys.version_info[:3]) if python_version is None else tuple(python_version)
+    py_text = ".".join(str(n) for n in py)
+    if py >= MIN_PYTHON:
+        out.append(finding(S, "ok", "python3 >= %d.%d" % MIN_PYTHON, py_text))
+    else:
+        out.append(finding(S, "warn", "python3 >= %d.%d" % MIN_PYTHON,
+                           "%s — README.md § Requirements names %d.%d" % ((py_text,) + MIN_PYTHON)))
+
+    reqs = _requirements(root)
+    if reqs is None:
+        out.append(finding(S, "warn", "requirements.txt", "not readable in %s" % root))
+    lookup = dist_version or _dist_version
+    for name, op, wanted in reqs or []:
+        found = lookup(name)
+        use = PACKAGE_USE.get(name.lower(), DEFAULT_PACKAGE_USE)
+        label = "python package %s%s%s" % (name, op, wanted)
+        if found is None:
+            out.append(finding(S, "warn", label, "not installed for %s — needed by %s; "
+                               "pip install -r requirements.txt" % (sys.executable, use)))
+        elif (op == "==" and _version_tuple(found) != _version_tuple(wanted)) or \
+                (op == ">=" and _version_tuple(found) < _version_tuple(wanted)):
+            out.append(finding(S, "warn", label, "%s installed — needed by %s" % (found, use)))
+        else:
+            out.append(finding(S, "ok", label, found))
+
+    node = shutil.which("node")
+    node_ver = _tool_version("node") if node else None
+    if not node:
+        out.append(finding(S, "warn", "node >= %d" % MIN_NODE, "not on PATH (optional: Mermaid rendering)"))
+    elif node_ver and _version_tuple(node_ver) < MIN_NODE:
+        out.append(finding(S, "warn", "node >= %d" % MIN_NODE, "v%s (optional: Mermaid rendering)" % node_ver))
+    else:
+        out.append(finding(S, "ok", "node >= %d" % MIN_NODE, "%s (v%s)" % (node, node_ver) if node_ver else node))
+    mmdc = shutil.which("mmdc")
+    if mmdc:
+        out.append(finding(S, "ok", "mmdc", mmdc))
+    else:
+        out.append(finding(S, "warn", "mmdc", "not on PATH (optional: /architect:render-mermaid; "
+                           "npm install -g @mermaid-js/mermaid-cli)"))
+
+    home = home or os.path.expanduser("~")
+    settings_path = os.path.join(home, ".claude", "settings.json")
+    if os.path.isfile(settings_path):
+        try:
+            settings = _load_json(settings_path)
+        except (OSError, ValueError) as exc:
+            settings = None
+            out.append(finding(S, "warn", "skill listing budget", "%s: %s" % (settings_path, exc)))
+        if isinstance(settings, dict):
+            enabled = settings.get("enabledPlugins")
+            others = sum(1 for key, on in (enabled.items() if isinstance(enabled, dict) else ())
+                         if on and not key.endswith("@nexus-architect"))
+            budget = settings.get("skillListingBudgetFraction")
+            is_number = isinstance(budget, (int, float)) and not isinstance(budget, bool)
+            shown = "skillListingBudgetFraction %s" % (budget if is_number else "unset (1%)")
+            detail = "%s, %d other plugin(s) enabled" % (shown, others)
+            if others >= OTHER_PLUGINS_BEFORE_BUDGET_MATTERS and not (is_number and budget >= SKILL_BUDGET):
+                out.append(finding(S, "warn", "skill listing budget",
+                                   detail + " — skill descriptions may be listed by name only, so a "
+                                   "request in your own words can miss a skill; measure with /skill-doctor, "
+                                   "then set %s or disable unused plugins" % SKILL_BUDGET))
+            else:
+                out.append(finding(S, "ok", "skill listing budget", detail))
+    return out
 
 
 # -------------------------------------------------------------------------------- install
@@ -479,6 +627,120 @@ def check_project(project):
     return out
 
 
+# ---------------------------------------------------------------------- code intelligence
+def _source_languages(target, limit=SOURCE_SCAN_LIMIT):
+    """Source files per language under `target`, dependency and build directories left out.
+    Returns (counts, truncated): the walk stops after `limit` files."""
+    by_ext = {ext: lang for lang, (_, _, exts) in LSP_PLUGINS.items() for ext in exts}
+    counts, seen = {}, 0
+    for _dir, dirs, files in os.walk(target):
+        dirs[:] = [d for d in dirs if not d.startswith(".") and d not in SKIPPED_SOURCE_DIRS]
+        for name in files:
+            seen += 1
+            lang = by_ext.get(os.path.splitext(name)[1].lower())
+            if lang:
+                counts[lang] = counts.get(lang, 0) + 1
+        if seen >= limit:
+            return counts, True
+    return counts, False
+
+
+def _enabled_plugins(*settings_paths):
+    """Plugin keys switched on in any of the settings files; a later file's false wins."""
+    state = {}
+    for path in settings_paths:
+        try:
+            enabled = _load_json(path).get("enabledPlugins")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(enabled, dict):
+            state.update(enabled)
+    return {key for key, on in state.items() if on}
+
+
+def _serena_configured(home, project):
+    """Where a Serena MCP server is registered, or None. Only server names are read."""
+    def names(path, *keys):
+        try:
+            data = _load_json(path)
+        except (OSError, ValueError):
+            return []
+        found = []
+        servers = data.get("mcpServers") if isinstance(data, dict) else None
+        found += list(servers) if isinstance(servers, dict) else []
+        for key in keys:  # ~/.claude.json keeps per-project servers under projects.<path>
+            entry = (data.get("projects") or {}).get(key) if isinstance(data, dict) else None
+            servers = entry.get("mcpServers") if isinstance(entry, dict) else None
+            found += list(servers) if isinstance(servers, dict) else []
+        return found
+    project = os.path.abspath(project)
+    for path, keys in ((os.path.join(project, ".mcp.json"), ()),
+                       (os.path.join(home, ".claude.json"), (project,))):
+        if any("serena" in str(n).lower() for n in names(path, *keys)):
+            return path
+    codex = os.path.join(home, ".codex", "config.toml")
+    try:
+        with open(codex, encoding="utf-8") as fh:
+            if re.search(r"^\s*\[mcp_servers\.[\"']?[^\]]*serena", fh.read(), re.M | re.I):
+                return codex
+    except OSError:
+        pass
+    return None
+
+
+def check_code_intelligence(project, home=None, which=None):
+    """For the codebase a project analyses: does each sizeable language have a structural
+    provider? Never a FAIL — without one the skills take the text route and label the result."""
+    S = "code intelligence"
+    home = home or os.path.expanduser("~")
+    which = which or shutil.which
+    try:
+        target = _load_json(os.path.join(project, "work", "pipeline-progress.json")).get("target_path")
+    except (OSError, ValueError, AttributeError):
+        return []
+    if not isinstance(target, str) or not target.strip():
+        return []
+    target = os.path.normpath(os.path.join(project, os.path.expanduser(target)))
+    if not os.path.isdir(target):
+        return [finding(S, "warn", "target_path", "%s is not a directory — the registry names a "
+                        "codebase that is not there" % target)]
+    counts, truncated = _source_languages(target)
+    sizeable = sorted(((n, lang) for lang, n in counts.items() if n >= STRUCTURAL_MIN_FILES), reverse=True)
+    summary = ", ".join("%s %d" % (lang, n) for n, lang in sorted(((n, l) for l, n in counts.items()), reverse=True))
+    out = [finding(S, "ok", "target_path", "%s — %s%s" % (
+        target, summary or "no source files of a language with a code-intelligence plugin",
+        " (scan stopped at %d files)" % SOURCE_SCAN_LIMIT if truncated else ""))]
+    if not sizeable:
+        out.append(finding(S, "ok", "structural provider", "not needed: no language reaches %d files, "
+                           "which the skills read as text" % STRUCTURAL_MIN_FILES))
+        return out
+    enabled = _enabled_plugins(os.path.join(home, ".claude", "settings.json"),
+                               os.path.join(project, ".claude", "settings.json"),
+                               os.path.join(project, ".claude", "settings.local.json"))
+    serena = _serena_configured(home, project)
+    out.append(finding(S, "ok", "Serena MCP", "registered in %s" % serena if serena
+                       else "not registered (optional)"))
+    for n, lang in sizeable:
+        plugin, binary, _ = LSP_PLUGINS[lang]
+        key = "%s@%s" % (plugin, LSP_MARKETPLACE)
+        label = "%s (%d files)" % (lang, n)
+        has_plugin, has_binary = key in enabled, bool(which(binary))
+        if has_plugin and has_binary:
+            out.append(finding(S, "ok", label, "%s enabled, %s on PATH" % (plugin, binary)))
+        elif serena:
+            out.append(finding(S, "ok", label, "Serena MCP; the Claude Code LSP tool is off for it (%s)" % (
+                "%s enabled but %s not on PATH" % (plugin, binary) if has_plugin else "%s not enabled" % key)))
+        elif has_plugin:
+            out.append(finding(S, "warn", label, "%s enabled but %s is not on PATH — the LSP tool stays "
+                               "inactive, so references are text-matched; install the language server" % (plugin, binary)))
+        else:
+            out.append(finding(S, "warn", label, "no structural provider — callers, implementations and "
+                               "dependency direction will be text-matched (skills/common/code-intelligence.md); "
+                               "under Claude Code: /plugin install %s with %s on PATH%s" % (
+                                   key, binary, "" if has_binary else " (not found)")))
+    return out
+
+
 def suggest_next_steps(project=None):
     """Return recommended next actions / onboarding commands based on project state."""
     steps = []
@@ -506,12 +768,14 @@ def run(project=None, root=None, home=None, today=None, checkout=None, cwd=None)
     repo, version = check_repository(root)
     findings += repo
     findings += check_tools()
+    findings += check_environment(root, home)
     findings += check_install(version, home, root, source)
     findings += check_bundles(root, today)
     if project is None and os.path.isfile(os.path.join(cwd or os.getcwd(), "work", "pipeline-progress.json")):
         project = cwd or os.getcwd()
     if project is not None:
         findings += check_project(project)
+        findings += check_code_intelligence(project, home)
     return {"root": root, "checkout_source": source, "version": version,
             "project": os.path.abspath(project) if project else None,
             "findings": findings,

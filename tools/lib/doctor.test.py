@@ -150,6 +150,67 @@ def main():
               subprocess.run([sys.executable, os.path.join(HERE, "doctor.py"), "checkout=" + root],
                              capture_output=True).returncode == 2)
 
+        print("environment")
+        envrepo, envhome = os.path.join(root, "envrepo"), os.path.join(root, "envhome")
+        write(os.path.join(envrepo, "requirements.txt"),
+              "# Core\npyyaml>=6.0\nmarkdown>=3.4\n\n# pinned\nsqlglot==30.18.0\n# networkx>=3.0\n")
+        have = {"pyyaml": "6.0.3", "markdown": "3.1", "sqlglot": "30.19.0"}
+        env = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get))
+        check("a package at or above its minimum is ok", env["python package pyyaml>=6.0"]["status"] == "ok", env)
+        check("a package below its minimum is a warning naming the installed version",
+              env["python package markdown>=3.4"]["status"] == "warn"
+              and "3.1 installed" in env["python package markdown>=3.4"]["detail"], env)
+        check("a pinned package at another version is a warning",
+              env["python package sqlglot==30.18.0"]["status"] == "warn", env)
+        check("a commented-out requirement is not checked", not any("networkx" in k for k in env), sorted(env))
+        check("without ~/.claude/settings.json the skill budget is not reported", "skill listing budget" not in env)
+        missing = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=lambda name: None))
+        check("a missing sqlglot is a warning saying its suites SKIP here and fail in CI",
+              missing["python package sqlglot==30.18.0"]["status"] == "warn"
+              and "fail in CI" in missing["python package sqlglot==30.18.0"]["detail"]
+              and "pip install -r requirements.txt" in missing["python package sqlglot==30.18.0"]["detail"], missing)
+        old = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get, python_version=(3, 8, 10)))
+        check("python3 below 3.9 is a warning, 3.9 is ok", old["python3 >= 3.9"]["status"] == "warn"
+              and by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get,
+                                                python_version=(3, 9, 0)))["python3 >= 3.9"]["status"] == "ok", old)
+        check("a checkout without requirements.txt is a warning",
+              by_check(Dr.check_environment(os.path.join(root, "nowhere"), home=envhome))["requirements.txt"]["status"] == "warn")
+        many = {"%s@other" % n: True for n in "abcde"}
+        many.update({"architect@nexus-architect": True, "off@other": False})
+        for settings, status, why in (
+                ({"enabledPlugins": many}, "warn", "five other plugins and no budget"),
+                ({"enabledPlugins": many, "skillListingBudgetFraction": 0.01}, "warn", "five other plugins and a 1% budget"),
+                ({"enabledPlugins": many, "skillListingBudgetFraction": 0.02}, "ok", "five other plugins and a 2% budget"),
+                ({"enabledPlugins": {"architect@nexus-architect": True, "a@other": True}}, "ok", "one other plugin and no budget")):
+            write(os.path.join(envhome, ".claude", "settings.json"), json.dumps(settings))
+            line = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get))["skill listing budget"]
+            check("the skill budget is %s with %s" % (status, why), line["status"] == status, line)
+        write(os.path.join(envhome, ".claude", "settings.json"), json.dumps({"enabledPlugins": many}))
+        line = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get))["skill listing budget"]
+        check("the budget warning counts the enabled other plugins and names /skill-doctor",
+              "5 other plugin(s)" in line["detail"] and "/skill-doctor" in line["detail"], line)
+        saved_path = os.environ["PATH"]
+        os.environ["PATH"] = bindir
+        try:
+            bare = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get))
+            check("no node and no mmdc on PATH are warnings", bare["node >= 18"]["status"] == "warn"
+                  and bare["mmdc"]["status"] == "warn" and "mermaid-cli" in bare["mmdc"]["detail"], bare)
+            for name, body in (("node", "echo v16.20.2"), ("mmdc", "echo 11.4.0")):
+                with open(os.path.join(bindir, name), "w") as fh:
+                    fh.write("#!/bin/sh\n%s\n" % body)
+                os.chmod(os.path.join(bindir, name), 0o755)
+            stub = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get))
+            check("node 16 is a warning and a present mmdc is ok",
+                  stub["node >= 18"]["status"] == "warn" and "16.20.2" in stub["node >= 18"]["detail"]
+                  and stub["mmdc"]["status"] == "ok", stub)
+            os.remove(os.path.join(bindir, "node"))
+            os.remove(os.path.join(bindir, "mmdc"))
+        finally:
+            os.environ["PATH"] = saved_path
+        check("nothing in the environment section fails",
+              all(f["status"] != "FAIL" for f in Dr.check_environment(os.path.join(root, "nowhere"), home=envhome,
+                                                                      dist_version=lambda name: None, python_version=(3, 7, 0))))
+
         print("bundles")
         bundles = by_check(Dr.check_bundles(ROOT, today=date(2026, 1, 1)))
         check("this repository's bundles are populated and, as of 2026-01-01, none is stale",
@@ -232,8 +293,56 @@ def main():
         report = Dr.run(proj, home=home, today=date(2026, 1, 1), checkout=ROOT)
         check("run counts failures and warnings and the text names every section",
               report["failures"] >= 1 and report["warnings"] >= 2
-              and all(s in Dr.render_text(report) for s in ("[repository]", "[tools]", "[install]", "[bundles]", "[project]")),
+              and all(s in Dr.render_text(report) for s in ("[repository]", "[tools]", "[environment]", "[install]", "[bundles]", "[project]")),
               Dr.render_text(report))
+
+        print("code intelligence")
+        ci = os.path.join(root, "ci-proj")
+        ci_home = os.path.join(root, "ci-home")
+        registry = os.path.join(ci, "work", "pipeline-progress.json")
+        write(registry, json.dumps({"options": {}}))
+        check("no target_path, no section", Dr.check_code_intelligence(ci, ci_home) == [])
+        write(registry, json.dumps({"target_path": "./nowhere"}))
+        c = by_check(Dr.check_code_intelligence(ci, ci_home))
+        check("a target_path that is not there warns", c["target_path"]["status"] == "warn", c)
+        write(registry, json.dumps({"target_path": "./legacy"}))
+        for i in range(3):
+            write(os.path.join(ci, "legacy", "src", "A%d.java" % i), "class A%d {}" % i)
+        c = by_check(Dr.check_code_intelligence(ci, ci_home))
+        check("a small codebase needs no provider",
+              c["structural provider"]["status"] == "ok" and "Java 3" in c["target_path"]["detail"], c)
+        for i in range(3, 25):
+            write(os.path.join(ci, "legacy", "src", "A%d.java" % i), "class A%d {}" % i)
+        for i in range(40):
+            write(os.path.join(ci, "legacy", "node_modules", "x", "m%d.js" % i), "")
+        absent, present = (lambda name: None), (lambda name: "/bin/" + name)
+        c = by_check(Dr.check_code_intelligence(ci, ci_home, absent))
+        check("a sizeable language without a provider warns, naming the plugin",
+              c["Java (25 files)"]["status"] == "warn"
+              and "jdtls-lsp@claude-plugins-official" in c["Java (25 files)"]["detail"], c)
+        check("dependency directories are not counted", not any("JavaScript" in k for k in c), list(c))
+        write(os.path.join(ci_home, ".claude", "settings.json"),
+              json.dumps({"enabledPlugins": {"jdtls-lsp@claude-plugins-official": True}}))
+        c = by_check(Dr.check_code_intelligence(ci, ci_home, absent))
+        check("the plugin without its language server warns",
+              c["Java (25 files)"]["status"] == "warn" and "not on PATH" in c["Java (25 files)"]["detail"], c)
+        c = by_check(Dr.check_code_intelligence(ci, ci_home, present))
+        check("the plugin with its language server is ok", c["Java (25 files)"]["status"] == "ok", c)
+        write(os.path.join(ci, ".claude", "settings.json"),
+              json.dumps({"enabledPlugins": {"jdtls-lsp@claude-plugins-official": False}}))
+        c = by_check(Dr.check_code_intelligence(ci, ci_home, present))
+        check("a project setting that disables the plugin is honoured", c["Java (25 files)"]["status"] == "warn", c)
+        write(os.path.join(ci, ".mcp.json"), json.dumps({"mcpServers": {"serena": {"command": "uvx"}}}))
+        c = by_check(Dr.check_code_intelligence(ci, ci_home, absent))
+        check("Serena in .mcp.json covers the language",
+              c["Java (25 files)"]["status"] == "ok" and c["Serena MCP"]["detail"].endswith(".mcp.json"), c)
+        os.remove(os.path.join(ci, ".mcp.json"))
+        write(os.path.join(ci_home, ".codex", "config.toml"), '[mcp_servers.serena]\ncommand = "uvx"\n')
+        c = by_check(Dr.check_code_intelligence(ci, ci_home, absent))
+        check("Serena in the Codex config covers it too", c["Java (25 files)"]["status"] == "ok", c)
+        check("the check never fails", all(f["status"] != "FAIL" for f in Dr.check_code_intelligence(ci, ci_home, absent)))
+        check("the section is in the report",
+              "[code intelligence]" in Dr.render_text(Dr.run(ci, root=ROOT, home=ci_home)))
 
         print("command line")
         r = subprocess.run([sys.executable, os.path.join(HERE, "doctor.py"), proj, "format=json"],

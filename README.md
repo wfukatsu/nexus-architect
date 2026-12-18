@@ -67,7 +67,8 @@ In a Claude Code session, type any command to confirm:
 If the skills are recognized, the installation is successful. `/architect:doctor` then checks the
 rest: the installed plugins at a checkout's version (`--checkout=<path>`, or the checkout it is run
 in; without either it says it compared the installed copy with itself), enabled, with their hooks
-registered and guarded, the two knowledge bundles, their pin and freshness, and — given a project —
+registered and guarded, the optional environment (the `requirements.txt` packages, Node and `mmdc`,
+the skill listing budget), the two knowledge bundles, their pin and freshness, and — given a project —
 the files the skills read (`tools/doctor.sh` outside a session). Kiro, Copilot and Cursor are not supported; what each would need is
 `docs/runtimes-assessment.md`.
 
@@ -712,12 +713,26 @@ work/             # Pipeline state and intermediate files
 
 - Claude Code CLI (latest), for Claude Code plugin usage
 - Codex, for Codex usage
-- Python 3.9+
-- Node.js 18+ (optional, for Mermaid rendering)
+- Python 3.9+, with the packages of `requirements.txt` (`pip install -r requirements.txt`): the
+  contract suites, the consolidated report and the SQL migration converter use them
+- Node.js 18+ and `mmdc` (optional, for Mermaid rendering: `npm install -g @mermaid-js/mermaid-cli`)
 
-## Optional MCP Servers
+`/architect:doctor` (`tools/doctor.sh`) reports which of these are missing or below their version,
+as warnings: the skills run without them.
 
-- **Serena**: Advanced code analysis with AST-level understanding
+## Optional Code Intelligence and MCP Servers
+
+No skill requires any of these; `skills/common/code-intelligence.md` says which one answers which
+question and what the skills do without them.
+
+- **Claude Code code-intelligence plugins** (`jdtls-lsp`, `typescript-lsp`, `pyright-lsp`,
+  `gopls-lsp`, … from `claude-plugins-official`): definitions, references, implementations, call
+  hierarchy and diagnostics through the built-in `LSP` tool. The first choice under Claude Code;
+  the language-server binary is installed separately, and it does not start in cloud sessions.
+- **Serena**: the same structural queries as an MCP server, for Codex, cloud sessions and
+  languages without a plugin, plus symbol-level rename and replace. Its application is
+  GPL-3.0-or-later since v2 (v1.7.0 was the last MIT release): run it as a separate MCP server,
+  and review the licence before redistributing it inside an environment handed to a customer.
 - **Context7**: Latest ScalarDB documentation
 
 ## Documentation

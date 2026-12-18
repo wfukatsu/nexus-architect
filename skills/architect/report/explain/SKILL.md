@@ -83,8 +83,8 @@ identifiers, file paths, commands and config keys stay verbatim.
 ## Step 1: Resolve the Target
 
 1. With a `target`, resolve it as a path first, then as a name: a service under `generated/`, a
-   bounded context, an aggregate, an ID (`ADR-007`, `FR-012`, `RULE-003`), or a symbol (find it with
-   Serena `find_symbol`, or Grep).
+   bounded context, an aggregate, an ID (`ADR-007`, `FR-012`, `RULE-003`), or a symbol (find its
+   definition as @skills/common/code-intelligence.md describes).
 2. With no `target`, list what exists — the top-level groups of `reports/`, each service under
    `generated/`, `design-system/`, and the project's own source roots (`src/`, or each module's) —
    ordered by the newest file inside each, ties alphabetical. Ask with `AskUserQuestion` which to

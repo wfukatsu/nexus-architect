@@ -56,7 +56,7 @@ a reference cost, and after your approval runs the commands below in order. The
 | **Multi-Cloud Infrastructure** | `/infra:start` | Terraform, Kubernetes, Helm, Argo CD across AWS/Azure/GCP × 4 environments |
 | **ScalarDB App Development** | `/scalardb:build-app` | Schema design, Spring Boot / JDBC integration, exception handling |
 | **Company Conventions and Stack** | `/architect:define-standards` | Coding and naming rules, technologies that must be used or may be chosen; every later design and code step follows them |
-| **Diagnostic Health Check** | `tools/doctor.sh` or `/architect:doctor` | Verifies plugins, runtime compatibility, hooks, and knowledge bundle freshness |
+| **Diagnostic Health Check** | `tools/doctor.sh` or `/architect:doctor` | Verifies plugins, runtime compatibility, hooks, the optional environment (Python packages, Node, `mmdc`, skill listing budget), and knowledge bundle freshness |
 
 ---
 
@@ -488,7 +488,22 @@ To watch it work without a model or a network: `python3 samples/migration-shop/e
 
 See [System Migration Guide](system-migration.md) for details.
 
-## MCP Servers (Recommended)
+## Code Intelligence and MCP Servers (Optional)
 
-- **Serena**: Ideal for AST-level code analysis and symbol search
+The analysis skills read code structure through whichever provider is present and fall back to
+text search when none is (`skills/common/code-intelligence.md`).
+
+- **Claude Code code-intelligence plugin** for the target's language, e.g.
+  `/plugin install jdtls-lsp@claude-plugins-official` with the language server on `PATH`: enables
+  the built-in `LSP` tool (definitions, references, implementations, call hierarchy, diagnostics).
+  Preferred under Claude Code on a local machine; inactive in cloud sessions.
+- **Serena**: the same queries as an MCP server. Use it under Codex, in cloud sessions, for a
+  language without a plugin, or for symbol-level refactoring. Operating notes:
+  - Licence: the application is GPL-3.0-or-later since v2; SolidLSP stays MIT. Running it as a
+    separate MCP server differs from shipping it inside a product — review before redistributing.
+  - Use the individual tools, not the v2 REPL mode: `read_only` refuses Serena's own edits but
+    does not stop code executed in the REPL from modifying files.
+  - For regulated environments: pin the Serena and language-server versions, run it in a
+    container with a restricted filesystem and network, trim the tool set with `excluded_tools`,
+    and keep `.serena/` (its per-project data) out of commits.
 - **Context7**: Dynamic retrieval of the latest ScalarDB documentation

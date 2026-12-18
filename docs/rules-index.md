@@ -81,6 +81,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | System migration schemas | skills/common/system-migration/schemas/v<N>/ | The JSON Schema of each migration artifact, one directory per `schema_version`; changing one is a new directory plus an upgrade step (`rules/migration/system-migration.md` §6) |
 | Workflow goals | skills/common/workflow-goals.json | What `/nexus:start` offers and the stages each answer becomes; read through `tools/lib/workflow_plan.py`, changed when a skill joins or leaves a stage |
 | Sub-agent patterns | skills/common/sub-agent-patterns.md | Spawning sub-agents |
+| Code intelligence | skills/common/code-intelligence.md | Reading the structure of a target codebase: which of the `LSP` tool, Serena MCP and text search answers which question |
 | Progress registry | skills/common/progress-registry.md | `pipeline-progress.json` schema and resume behavior |
 | Backlog checklist contract | skills/common/backlog-checklists.md | Ticking Epic/Sub-Epic/Issue checkboxes during backlog delivery |
 | Transaction kit | skills/common/references/transaction-kit.md | Specifying or generating the transaction template, its exceptions or the Fakes of a ScalarDB service, or changing `com.example.platform` in `samples/scalardb-transaction-tests` |
