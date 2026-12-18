@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [1.0.0] - 2026-12-18
+
+Code analysis chooses its tool by the question instead of ranking Serena MCP first, and `/architect:doctor` checks the environment and the code-intelligence providers (pull request #502).
+
+### Added
+
+- **`skills/common/code-intelligence.md`.** The capabilities a skill needs to read a target codebase — symbol discovery, definition, reference analysis, implementations, call hierarchy, diagnostics, semantic edit — and which of the Claude Code `LSP` tool, Serena MCP and text search provides each. Text facts (configuration, manifests, SQL, templates) and modules under about twenty source files are read with Glob, Grep and Read; resolved references go to a structural provider, the `LSP` tool first where the language's plugin is installed, Serena where it is not. A reference-based claim found by text search is labelled `text-matched`, and a provider that fails mid-run is replaced by the text route instead of stopping the skill. The thresholds come from published comparisons and are not measured on this toolkit; the file says so.
+- **`/architect:doctor`, environment section** (`tools/lib/doctor.py`). `python3` >= 3.9, each `requirements.txt` package at its pinned or minimum version, `node` >= 18 and `mmdc`, and `skillListingBudgetFraction` when five or more plugins from other marketplaces are enabled. Warnings only.
+- **`/architect:doctor`, code intelligence section.** When the registry's `target_path` exists: source files per language there, and for each language of 20 or more files the Claude Code code-intelligence plugin enabled with its language server on `PATH`, or Serena MCP registered (`.mcp.json`, `~/.claude.json`, `~/.codex/config.toml`). Without either it warns and names the plugin to install. Warnings only.
+
+### Changed
+
+- `/architect:investigate`, `/architect:analyze`, `/architect:analyze-ui` and `/architect:explain` name the capability they need and point at `skills/common/code-intelligence.md`; Serena is no longer "preferred".
+- `AGENTS.md` § Runtimes and § Tool Priority describe the choice by question on Claude Code, Codex and Omnigent.
+- `README.md` and `docs/getting-started.md` (and `_ja`) list the Claude Code code-intelligence plugins beside Serena, and add Serena's operating notes: its application is GPL-3.0-or-later since v2 (SolidLSP stays MIT), the individual tools are used and not the REPL mode, which `read_only` does not constrain, and `.serena/` stays out of commits.
+- `docs/analysis-mechanism_ja.md` §3 and §7.1 describe tool selection by question.
+- `docs/architecture.md`, `docs/usage-by-goal.md`, `docs/skill-reference.md` (and `_ja`) and `docs/test-suites.md` describe the doctor's new sections.
+
 ## [0.99.3] - 2026-12-18
 
 Documentation only: two new guides explain how the toolkit is built and what to run for a given objective (pull request #500).
