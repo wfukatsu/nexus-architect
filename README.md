@@ -153,10 +153,10 @@ flowchart LR
     Out -->|"read by the next step"| Skill
 ```
 
-A skill is one step of the work: it reads the documents earlier steps wrote in your project, asks
-what it cannot decide, and writes its own. Rules hold the standards the steps share, the knowledge
-bundles hold product facts per version, hooks check each file as it is written, and the state under
-`work/` lets a run stop and resume. [Architecture](docs/architecture.md) explains each part and
+A skill is one unit of work with declared prerequisites and outputs: it reads the reports and
+state of the project directory, resolves undecided inputs with the user, and writes its report.
+Rules hold the standards skills share, the knowledge bundles hold version-pinned product
+documentation, hooks validate each write, and the state under `work/` makes a run resumable. [Architecture](docs/architecture.md) explains each part and
 what happens when a command runs; [Usage by Goal](docs/usage-by-goal.md) says what to type for
 what you want to achieve.
 

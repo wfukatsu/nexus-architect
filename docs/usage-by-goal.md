@@ -1,11 +1,11 @@
 # Usage by Goal
 
-What to type to reach a given result. Each section says what you get, what you need to have ready,
-and the commands in order. How the parts work underneath is [Architecture](architecture.md);
+The command sequence per objective. Each section states the deliverables, the required inputs and
+the commands in execution order. The underlying mechanisms are in [Architecture](architecture.md);
 installation is [Getting Started](getting-started.md); every command with its flags is
 [Skill Reference](skill-reference.md).
 
-## Choosing where to start
+## Entry point selection
 
 ```mermaid
 flowchart TD
@@ -24,12 +24,12 @@ flowchart TD
     Other -->|"Code from a finished design"| Gen["The code generation chain"]
 ```
 
-**When in doubt, type `/nexus:start`.** It asks, by selection, what the work is for, how far it
-should go and which areas deserve depth. It then shows the plan — the stages in order, each
-command, the points where you decide — and runs nothing until you approve it. Typing it again
-later continues the plan. Details: [Workflow Entry](workflow-entry.md).
+`/nexus:start` covers every objective below. It collects the goal, the end point and the focus
+areas by selection, writes `work/workflow-plan.json` with the ordered stages, their commands and
+the human gates, and executes nothing before the plan is approved. Invoking it again resumes the
+plan. Details: [Workflow Entry](workflow-entry.md).
 
-| What `/nexus:start` offers | It leads to |
+| Goal in `/nexus:start` | Resulting stages |
 |----------------------------|-------------|
 | Build a new system | Product direction (when you start from an idea), then architecture, up to design, implementation specs or code |
 | Assess or improve an existing system | Investigation and evaluation, then redesign and specs when asked |
@@ -39,10 +39,10 @@ later continues the plan. Details: [Workflow Entry](workflow-entry.md).
 
 ## 1. Decide what product to build
 
-**You get:** a product vision, success metrics, scope, validated assumptions, personas, UI mocks,
+**Deliverables:** a product vision, success metrics, scope, validated assumptions, personas, UI mocks,
 features, a data model, domains, an API surface, SLAs and non-functional requirements.
 
-**You need:** an idea. Market data and constraints help
+**Inputs:** an idea. Market data and constraints help
 ([product Input Requirements](product-input-requirements.md)).
 
 ```mermaid
@@ -62,17 +62,18 @@ flowchart LR
 /product:adapt-change               # later: propagate a change to the documents it affects
 ```
 
-The gate comes early on purpose: the riskiest assumptions are tested before the detailed design is
-written. Continue into system design by running `/architect:define-requirements` in the same
-directory; it reads the product documents instead of asking again.
+`validate-assumptions` is a gate placed before the UX and specification phases: it attaches a test
+and a kill threshold to each of the riskiest assumptions and returns Go or No-Go. The handoff to
+system design is `/architect:define-requirements` in the same project directory, which detects the
+product reports and maps `FEAT-` to `FR-` without re-eliciting them.
 
 ## 2. Design a new system from requirements
 
-**You get:** requirements with examples, bounded contexts and aggregates, a target architecture, a
+**Deliverables:** requirements with examples, bounded contexts and aggregates, a target architecture, a
 data design (ScalarDB or not), an API contract, a design review with a verdict, one consolidated
 report.
 
-**You need:** requirement documents, or the output of the product pipeline
+**Inputs:** requirement documents, or the output of the product pipeline
 ([architect Input Requirements](architect-input-requirements.md)).
 
 ```bash
@@ -81,17 +82,17 @@ report.
 /architect:report                   # the consolidated report, as HTML and Markdown
 ```
 
-`/architect:define-standards` records coding and naming rules and the technologies that must be
-used or may be chosen. Every later design and code step follows them, and still says so when it
-sees a better fit.
+`/architect:define-standards` records coding conventions, naming rules and a software stack whose
+entries are must-use or selectable, optionally with versions. Later design and generation skills
+apply them, and report an alternative they consider a better fit without substituting it.
 
 ## 3. Assess an existing system
 
-**You get:** an inventory of the technology stack and structure, technical debt, a modularity
+**Deliverables:** an inventory of the technology stack and structure, technical debt, a modularity
 score per module (MMI), a DDD score, an optional UX evaluation, and one prioritized improvement
 plan.
 
-**You need:** the source code checked out.
+**Inputs:** the source code checked out.
 
 ```bash
 /architect:start ./path/to/system --profile=analysis # investigation and evaluation only
@@ -101,7 +102,7 @@ plan.
 
 ## 4. Restructure a legacy system into services
 
-**You get:** everything in section 3, then redesigned bounded contexts, a microservice
+**Deliverables:** everything in section 3, then redesigned bounded contexts, a microservice
 architecture, a step-by-step transformation plan, data and API design, and a reviewed report.
 
 ```mermaid
@@ -123,10 +124,12 @@ flowchart LR
 /architect:revise-design                   # act on a failed review without a person
 ```
 
-Choose `/architect:start` when you want to decide at each fork, and `/architect:pipeline` when you
-want a first full pass to read. Both resume from the progress registry.
+`/architect:start` is interactive and runs dialogue-driven phases inline; `/architect:pipeline` is
+non-interactive and records each question as `unasked`. Both resume from
+`work/pipeline-progress.json`.
 
-Before a transformation step changes a module, pin its current behavior:
+Before a transformation-plan step modifies a module, record its current behaviour as
+golden-master tests:
 
 ```bash
 /architect:generate-characterization-tests
@@ -134,10 +137,10 @@ Before a transformation step changes a module, pin its current behavior:
 
 ## 5. Turn a design into code
 
-**You get:** a Spring Boot service per bounded context with its domain layer, repositories, API
+**Deliverables:** a Spring Boot service per bounded context with its domain layer, repositories, API
 layer and tests, infrastructure code, documentation, and a verification report.
 
-**You need:** a finished design under `reports/03_design/`.
+**Inputs:** a finished design under `reports/03_design/`.
 
 ```mermaid
 flowchart TD
@@ -150,16 +153,17 @@ flowchart TD
     S7 --> S8["/architect:verify-implementation --gate"]
 ```
 
-Run them in this order: each step reads what the one before it wrote. The output under
-`generated/` is a scaffold that can be regenerated. It is not written into your source tree.
+The order is a dependency order: `generate-api-code` imports types that `generate-scalardb-code`
+emits, and both test generators read `api-contract-map.json`. Output goes to `generated/`, is
+regenerable, and is not merge-bound.
 
-`generate-scalardb-code` copies the transaction template, its exceptions and the test Fakes from
-tested code instead of writing them, so every service handles retries, deadlines and an unknown
-commit outcome the same way.
+`generate-scalardb-code` copies the transaction kit (`TransactionTemplate`, its exception
+hierarchy, the transaction boundaries and the Fakes) with `tools/transaction-kit.py` instead of
+generating it.
 
 ## 6. Deliver code through reviewed pull requests
 
-**You get:** Issues on GitHub or GitLab, and for each one an implementation in your real source
+**Deliverables:** Issues on GitHub or GitLab, and for each one an implementation in your real source
 tree, a review, and a merge after your approval.
 
 ```mermaid
@@ -178,12 +182,13 @@ flowchart LR
 /architect:report-backlog-status
 ```
 
-The difference from section 5: this path writes code that is meant to be merged, stops at every
-point where a person decides, and refuses to push while the quality gate says FAIL.
+Unlike section 5, this path writes merge-bound code into the project's source tree under the TDD
+workflow, stops at every human gate, and is subject to `block-on-gate-fail.sh`, which refuses a
+push or merge while the quality gate verdict is FAIL.
 
 ## 7. Move a database to ScalarDB
 
-**You get:** the extracted schema, a compatibility analysis, a ScalarDB schema, converted stored
+**Deliverables:** the extracted schema, a compatibility analysis, a ScalarDB schema, converted stored
 procedures and triggers, and a migration plan.
 
 ```bash
@@ -202,9 +207,9 @@ To move the SQL an application issues:
 
 Guide: [Database Migration](database-migration.md).
 
-## 8. Replace a system and prove the new one behaves the same
+## 8. Replace a system with behavioural-equivalence evidence
 
-**You get:** a catalog of what the legacy system does, a recorded baseline, behavioral contracts
+**Deliverables:** a catalog of what the legacy system does, a recorded baseline, behavioral contracts
 for the target, adapters that run one scenario against both systems, an equivalence report, and a
 readiness verdict. Then the plans for coexistence, data movement, cutover and decommission.
 
@@ -232,7 +237,7 @@ Guide: [System Migration](system-migration.md).
 
 ## 9. Build infrastructure
 
-**You get:** a design for AWS, Azure or GCP across local, test, staging and production, then
+**Deliverables:** a design for AWS, Azure or GCP across local, test, staging and production, then
 Terraform, Kubernetes, Helm and GitOps code in your infrastructure repository, and a review.
 
 ```bash
@@ -282,9 +287,9 @@ Guide: [Effort Estimation](effort-estimation.md).
 | Have a document or a file of code explained | `/architect:explain <path>` |
 | Add security, observability or disaster-recovery design | `/architect:design-security`, `/architect:design-observability`, `/architect:design-disaster-recovery` |
 
-## When something does not go as expected
+## Troubleshooting
 
-| Situation | What to do |
+| Condition | Action |
 |-----------|------------|
 | A run was interrupted | Type the same entry command again. It reads the progress registry and continues |
 | A command is not recognized, or a hook does not fire | `/architect:doctor` |
