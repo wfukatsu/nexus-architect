@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
-## [0.100.0] - 2026-12-18
+## [1.0.0] - 2026-12-18
 
 Code analysis chooses its tool by the question instead of ranking Serena MCP first, and `/architect:doctor` checks the environment and the code-intelligence providers (pull request #502).
 
