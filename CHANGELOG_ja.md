@@ -7,6 +7,24 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [0.100.0] - 2026-12-18
+
+コード解析が、Serena MCP を最優先にするのではなく、知りたいことに応じてツールを選ぶようになりました。`/architect:doctor` は環境とコードインテリジェンスの提供元も確認します（プルリクエスト #502）。
+
+### 追加
+
+- **`skills/common/code-intelligence.md`**。対象コードベースを読むためにスキルが必要とする機能（シンボル探索、定義、参照解析、実装検索、呼び出し階層、診断、構造的な編集）と、Claude Code の `LSP` ツール・Serena MCP・テキスト検索のどれがそれを提供するかを定めます。設定・依存定義・SQL・テンプレートなどテキストの事実と、20 ファイル程度までのモジュールは Glob・Grep・Read で読みます。解決済みの参照が要る問いは構造解析に回し、対象言語のプラグインがあれば `LSP` ツール、無ければ Serena を使います。テキスト検索で得た参照ベースの主張には `text-matched` と明記し、提供元が途中で失敗してもスキルを止めずにテキスト経路で続けます。閾値は公開されている比較に基づくもので、このツールキットでは計測していません（ファイルにもそう書いてあります）。
+- **`/architect:doctor` の environment セクション**（`tools/lib/doctor.py`）。`python3` 3.9 以上、`requirements.txt` の各パッケージが指定の版か、`node` 18 以上と `mmdc`、ほかのマーケットプレイスのプラグインが 5 つ以上有効なときの `skillListingBudgetFraction` を確認します。すべて警告止まりです。
+- **`/architect:doctor` の code intelligence セクション**。レジストリの `target_path` が存在するとき、その配下のソースファイル数を言語ごとに数え、20 ファイル以上ある言語について、Claude Code のコードインテリジェンス・プラグインが有効で言語サーバーが `PATH` にあるか、Serena MCP が登録されているか（`.mcp.json`、`~/.claude.json`、`~/.codex/config.toml`）を確認します。どちらも無ければ、入れるべきプラグイン名を添えて警告します。すべて警告止まりです。
+
+### 変更
+
+- `/architect:investigate`、`/architect:analyze`、`/architect:analyze-ui`、`/architect:explain` は必要な機能を名指しして `skills/common/code-intelligence.md` を参照します。Serena を「優先」とする記述はなくなりました。
+- `AGENTS.md` の Runtimes と Tool Priority は、Claude Code・Codex・Omnigent それぞれでの選び方を記載しています。
+- `README.md` と `docs/getting-started_ja.md`（英語版も同様）は、Serena と並べて Claude Code のコードインテリジェンス・プラグインを挙げ、Serena の運用上の注意を加えました。v2 以降アプリケーション本体は GPL-3.0-or-later であること（SolidLSP は MIT のまま）、REPL 方式ではなく個別ツールを使うこと（`read_only` は REPL での変更を止めません）、`.serena/` をコミットに含めないことです。
+- `docs/analysis-mechanism_ja.md` の §3 と §7.1 は、問いに応じたツール選択として書き直しました。
+- `docs/architecture_ja.md`、`docs/usage-by-goal_ja.md`、`docs/skill-reference_ja.md`（英語版も同様）と `docs/test-suites.md` に、doctor の新しいセクションを記載しました。
+
 ## [0.99.3] - 2026-12-18
 
 ドキュメントのみの変更です。ツールキットの構造と、目的ごとの実行コマンドを説明するガイドを 2 つ追加しました（プルリクエスト #500）。
