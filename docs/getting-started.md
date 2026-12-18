@@ -43,6 +43,8 @@ Not sure which one? Type `/nexus:start`. It asks what the work is for, how far i
 which areas to go deep on — all by selection — shows the resulting plan with its stages, gates and
 a reference cost, and after your approval runs the commands below in order. The
 [Workflow Entry Guide](workflow-entry.md) describes each question and what it changes.
+[Usage by Goal](usage-by-goal.md) lists, for each result you may want, the commands in order;
+[Architecture](architecture.md) explains how the parts work together.
 
 | Goal | Recommended Command | Key Deliverables & Purpose |
 | :--- | :--- | :--- |
@@ -224,6 +226,11 @@ On the bundled `samples/ec-monolith`, one full run took about 45 minutes (measur
 
 The codegen skills are **not** part of `/architect:pipeline` — it stops after the review and report
 phases, and its final message lists the commands below. Run them yourself afterwards, in this order.
+
+`generate-scalardb-code` does not write the transaction template, its exceptions and the test Fakes
+itself: it copies them from tested code with `tools/transaction-kit.py`, so every service handles
+retries, deadlines and an unknown commit outcome the same way
+(`skills/common/references/transaction-kit.md`).
 
 The Gherkin scenarios are only as good as the examples behind them. When the project has no example
 map, the pipeline's final message says so: `generate-test-specs` would then derive every scenario

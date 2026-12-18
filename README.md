@@ -141,6 +141,25 @@ hooks/validate-mermaid.sh reports/before/example/codebase-structure.md
 
 Claude Code continues to use the plugin metadata and slash commands unchanged, and reads the same `AGENTS.md` through the `@AGENTS.md` import in `CLAUDE.md`. See [Using Nexus Architect with Codex](docs/codex-usage.md) for the full Codex guide.
 
+## How It Fits Together
+
+```mermaid
+flowchart LR
+    You(["You"]) --> Cmd["A command<br/>/nexus:start, /architect:start, ..."]
+    Cmd --> Skill["Skill<br/>one SKILL.md per command"]
+    Skill --> Rules["Rules and knowledge bundles<br/>standards and version-pinned facts"]
+    Skill --> Out["Your project<br/>reports/, generated/, work/"]
+    Hooks["Hooks"] -.->|"check every write"| Out
+    Out -->|"read by the next step"| Skill
+```
+
+A skill is one step of the work: it reads the documents earlier steps wrote in your project, asks
+what it cannot decide, and writes its own. Rules hold the standards the steps share, the knowledge
+bundles hold product facts per version, hooks check each file as it is written, and the state under
+`work/` lets a run stop and resume. [Architecture](docs/architecture.md) explains each part and
+what happens when a command runs; [Usage by Goal](docs/usage-by-goal.md) says what to type for
+what you want to achieve.
+
 ## Quick Start
 
 ```bash
@@ -339,6 +358,9 @@ paths, and they differ in what the output *is*.
   -> /architect:generate-docs              # READMEs + docs/ for what was emitted
   -> /architect:verify-implementation      # design <-> code conformance; --gate runs the quality gate
 ```
+
+`generate-scalardb-code` copies the transaction template, its exceptions and the test Fakes from
+tested code (`skills/common/references/transaction-kit.md`) in place of writing them.
 
 Each step only needs the reports of the step before it, so you can enter the chain partway. A re-run
 overwrites what it owns — treat this tree as disposable. The pipeline's final message lists this
@@ -540,16 +562,25 @@ infrastructure repository.
 
 ## Pipeline Dependency Graph
 
+```mermaid
+flowchart LR
+    Inv["investigate<br/>analyze-ui (optional)"] --> Ana["analyze"]
+    Ana --> Eval["evaluate-mmi, evaluate-ddd<br/>evaluate-ux (optional)"]
+    Eval --> Integ["integrate-evaluations"]
+    Integ --> Redesign["redesign"]
+    Redesign --> Model["create-domain-story, design-aggregate,<br/>design-state-machine (optional)"]
+    Model --> Micro["design-microservices"]
+    Micro --> Data["design-scalardb<br/>or design-data-layer"]
+    Data --> Api["design-api<br/>design-graphql (conditional)"]
+    Api --> Review["review-consistency, review-api-security,<br/>review-scalardb or review-data-integrity,<br/>review-operations, review-risk, review-business"]
+    Review --> Synth["review-synthesizer"]
+    Synth --> Report["report"]
+    Report --> RevRep["review-report"]
 ```
-investigate -> [analyze-ui (optional)] -> analyze -> [evaluate-mmi, evaluate-ddd, evaluate-ux (optional)] -> integrate-evaluations
-  -> redesign -> [create-domain-story (optional, per domain),
-                  design-aggregate (optional, per bounded context),
-                  design-state-machine (optional, per aggregate)]
-  -> design-microservices -> [design-scalardb | design-data-layer, design-api -> design-graphql (conditional)]
-  -> [review-consistency, review-scalardb | review-data-integrity,
-     review-operations, review-risk, review-business]
-  -> review-synthesizer -> report -> review-report
-```
+
+A greenfield project enters at `define-requirements`; `map-domains` and the optional
+`analyze-data-model` run beside the evaluations. The order is data, in
+`skills/common/skill-dependencies.yaml`.
 
 Everything after `review-report` — the codegen, infrastructure-design, security/observability/DR,
 cost and documentation skills — is the **manual extension tier**: not executed by
@@ -665,7 +696,7 @@ Supported: `en` (English, default), `ja` (Japanese).
 
 ### Documentation language policy
 
-All skill instructions (`SKILL.md`), rule files, and embedded prompts are written in **English**; `output_language` applies only to generated report artifacts. User guides under `docs/` are maintained as EN/JA pairs (`getting-started`, `product-input-requirements`, `architect-input-requirements`, `skill-reference`, `scalardb-development`, `database-migration`, `infrastructure`, `ddd-coverage`, `docs-site`, `codex-usage`). Exceptions by design: `docs/design.md` (internal design spec, EN only), `docs/test-suites.md` and `docs/skill-authoring.md` (contributor references for the contract suites and for skill authoring, EN only), `docs/analysis-mechanism_ja.md` (walkthrough of the analysis mechanism, JA only) and the `docs/codex-*` audit records (point-in-time internal audits, JA only). `CHANGELOG.md` and `CHANGELOG_ja.md` carry the same versions and the same section headings, which stay in English in both (`Added`, `Changed`, `Fixed`, …, as Keep a Changelog names them); the Japanese entries are written in the plain だ・である style.
+All skill instructions (`SKILL.md`), rule files, and embedded prompts are written in **English**; `output_language` applies only to generated report artifacts. User guides under `docs/` are maintained as EN/JA pairs (`getting-started`, `usage-by-goal`, `architecture`, `product-input-requirements`, `architect-input-requirements`, `skill-reference`, `scalardb-development`, `database-migration`, `infrastructure`, `ddd-coverage`, `docs-site`, `codex-usage`). Exceptions by design: `docs/design.md` (internal design spec, EN only), `docs/test-suites.md` and `docs/skill-authoring.md` (contributor references for the contract suites and for skill authoring, EN only), `docs/analysis-mechanism_ja.md` (walkthrough of the analysis mechanism, JA only) and the `docs/codex-*` audit records (point-in-time internal audits, JA only). `CHANGELOG.md` and `CHANGELOG_ja.md` carry the same versions and the same section headings, which stay in English in both (`Added`, `Changed`, `Fixed`, …, as Keep a Changelog names them); the Japanese entries are written in the plain だ・である style.
 
 ## Output Structure
 
@@ -694,6 +725,8 @@ work/             # Pipeline state and intermediate files
 | Document | Description |
 |----------|-------------|
 | [Getting Started](docs/getting-started.md) | Installation and first steps |
+| [Usage by Goal](docs/usage-by-goal.md) | What to type to reach a given result: what you get, what you need, the commands in order |
+| [Architecture](docs/architecture.md) | How the toolkit is put together, what happens when a command runs, and what skills, rules, manifests, hooks, tools and knowledge bundles each do |
 | [product Input Requirements](docs/product-input-requirements.md) | Inputs you supply to run the product pipeline |
 | [architect Input Requirements](docs/architect-input-requirements.md) | Inputs you supply to run the architect pipeline |
 | [Skill Reference](docs/skill-reference.md) | Complete skill catalog |
@@ -713,6 +746,8 @@ work/             # Pipeline state and intermediate files
 
 Japanese translations:
 [Getting Started (日本語)](docs/getting-started_ja.md) |
+[Usage by Goal (日本語)](docs/usage-by-goal_ja.md) |
+[Architecture (日本語)](docs/architecture_ja.md) |
 [product Input Requirements (日本語)](docs/product-input-requirements_ja.md) |
 [architect Input Requirements (日本語)](docs/architect-input-requirements_ja.md) |
 [Skill Reference (日本語)](docs/skill-reference_ja.md) |
