@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [0.99.3] - 2026-12-18
+
+Documentation only: two new guides explain how the toolkit is built and what to run for a given objective (pull request #500).
+
+### Added
+
+- **`docs/architecture.md`** (Japanese: `docs/architecture_ja.md`). The components and their responsibilities (plugins, skills, rules, dependency manifests, hooks, scripts, the plugin agent, knowledge bundles, contract suites), the execution model of a skill and of a pipeline, the content and writers of each state file under `work/`, hook events and exit codes, how rules and knowledge are resolved, and how generated code is held to the design. Eleven Mermaid diagrams.
+- **`docs/usage-by-goal.md`** (Japanese: `docs/usage-by-goal_ja.md`). Twelve objectives, each with its deliverables, inputs and commands in execution order, an entry-point diagram, and a troubleshooting table. Six Mermaid diagrams.
+
+### Changed
+
+- `README.md` has a "How It Fits Together" section and shows the pipeline dependency graph as a Mermaid diagram.
+- `README.md` and `docs/getting-started.md` (and `_ja`) say that `generate-scalardb-code` copies the transaction kit, and link to the new guides.
+
+### Fixed
+
+- The pipeline dependency graph in `README.md` did not show `review-api-security`.
+
 ## [0.99.2] - 2026-12-18
 
 The transaction kit reports a ScalarDB Cluster it cannot reach as unavailable, and the outbox rules of 0.99.1 are confirmed on more databases and in generated code (pull requests #496 and #498).
