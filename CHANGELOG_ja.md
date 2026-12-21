@@ -7,6 +7,23 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [1.0.1] - 2026-12-21
+
+リポジトリでコードスキャンと Dependabot を有効にして見つかった問題の修正と、セキュリティポリシーの追加です（プルリクエスト #505、#506）。
+
+### 追加
+
+- **`SECURITY.md`**。脆弱性の報告先（このリポジトリで有効にした GitHub の private vulnerability reporting）、対象範囲と対象外、`tools/lib/security_masking.test.py` にある認証情報の形をした値がダミーであることを記載しています。
+
+### 修正
+
+- `tools/validate-cross-references.py` が、規格名の後ろにハイフンが連続し、その後に `§` がある行（`RFC-----… §3`）で止まらなくなりました。外部規格を見分ける正規表現が指数的にバックトラックしており、ハイフン 18 個で 13 秒、22 個では結果が返りませんでした。どの参照を受け入れるかは変わりません。
+- `tools/lib/report_review.py` は、大文字小文字や終了タグの書き方によらず（`<SCRIPT>`、`</script >`）、`<script>` と `<style>` の中身を計測対象の本文から除きます。これまでは小文字で完全一致する形だけを除いていたため、それ以外の中身がレポートの文章として数えられていました。
+
+### セキュリティ
+
+- `tools/docs-site/package.json` の `zod` を 4.5.2 から 4.6.6 に上げました。GHSA-mrhx-c7xc-m3w5 の修正版です。既存の docs-site では `npm install` で反映されます。
+
 ## [1.0.0] - 2026-12-18
 
 コード解析が、Serena MCP を最優先にするのではなく、知りたいことに応じてツールを選ぶようになりました。`/architect:doctor` は環境とコードインテリジェンスの提供元も確認します（プルリクエスト #502）。
