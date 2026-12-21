@@ -101,6 +101,19 @@ def main():
         check("a standard named earlier in the sentence does not hide a phantom self-reference",
               code == 1 and len(found) == 2 and "§12" in found[0] and "§11" in found[1], found)
 
+        # `-` is both a separator and part of a number in a designation, so a run of them that
+        # nothing closes used to backtrack exponentially (13 s at 18 hyphens). The name has to sit
+        # within the 60 characters before the § that the check reads.
+        hyphens = project(root, "hyphens", {DOC: HEADINGS + "RFC" + "-" * 40 + "! see §12 here.\n"})
+        try:
+            p = subprocess.run([sys.executable, TOOL, "."], cwd=hyphens, capture_output=True, text=True, timeout=20)
+            found = [l for l in p.stderr.splitlines() if l.startswith("[")]
+            check("a run of hyphens after a standard's name is decided at once, and the § is still checked",
+                  p.returncode == 1 and len(found) == 1 and "§12" in found[0], found)
+        except subprocess.TimeoutExpired:
+            check("a run of hyphens after a standard's name is decided at once, and the § is still checked",
+                  False, "no result after 20 s")
+
         print("the other checks")
         schema = project(root, "schema", {
             "reports/03_design/scalardb-schema.md": (
