@@ -131,7 +131,10 @@ FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 STANDARD_BEFORE = re.compile(
     r"\b(?:RFC|BCP|STD|ISO|IEC|IEEE|ANSI|ETSI|ITU(?:-T)?|W3C|ECMA|OWASP|ASVS|NIST|FIPS|SP|PCI|DSS|"
     r"CWE|CVE|CIS|SOC|GDPR|HIPAA|JIS)"
-    r"(?:[\s\-/]?[A-Za-z]*[\s\-/]?[\d.:/\-]+[A-Za-z]?)*[\s,]*(?:の\s*)?$")
+    # Each designation part is matched once and kept (a lookahead captures it, the backreference
+    # consumes it): `-` and `/` are both a separator and part of a number, so a plain repeated group
+    # backtracks exponentially on a run of them that the tail then fails to close.
+    r"(?:(?=([\s\-/]?[A-Za-z]*[\s\-/]?[\d.:/\-]+[A-Za-z]?))\1)*[\s,]*(?:の\s*)?$")
 
 
 def unfenced_lines(text):
