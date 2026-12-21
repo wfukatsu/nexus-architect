@@ -124,9 +124,9 @@ def main():
         check("class diagram braces across lines and ER cardinalities are not unbalanced brackets",
               d["mermaid_syntax"]["blocks"] == 3 and d["mermaid_syntax"]["problems"] == [], d["mermaid_syntax"])
         check("a TBD carrying its OQ- id is not a placeholder", d["structure"]["bare_tbd"] == 0 and d["structure"]["placeholders"] == {})
-        check("script and style are dropped from the visible text in any letter case",
-              R.visible_text("a<SCRIPT>x()</SCRIPT>b<Style>p{}</sTYLE>c<script>y()</script>d").split() == ["a", "b", "c", "d"],
-              R.visible_text("a<SCRIPT>x()</SCRIPT>b<Style>p{}</sTYLE>c<script>y()</script>d"))
+        check("script and style are dropped from the visible text in any letter case, whatever the end tag carries",
+              R.visible_text("a<SCRIPT>x()</SCRIPT>b<Style>p{}</sTYLE>c<script type='module'>y()</script >d").split() == ["a", "b", "c", "d"],
+              R.visible_text("a<SCRIPT>x()</SCRIPT>b<Style>p{}</sTYLE>c<script type='module'>y()</script >d"))
         check("the weights are the skill's", R.WEIGHTS == {"completeness": 0.30, "score_accuracy": 0.35, "mermaid_syntax": 0.15, "language": 0.10, "structure": 0.10})
 
         print("a report with every kind of defect")

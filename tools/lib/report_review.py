@@ -62,7 +62,7 @@ def read_text(path):
 
 def visible_text(fragment):
     """The text a reader sees: no scripts, styles, tags or entities."""
-    fragment = re.sub(r"<script.*?</script>|<style.*?</style>", " ", fragment, flags=re.S | re.I)
+    fragment = re.sub(r"<(script|style)\b.*?</\1\b[^>]*>", " ", fragment, flags=re.S | re.I)
     return htmllib.unescape(re.sub(r"<[^>]+>", " ", fragment))
 
 
