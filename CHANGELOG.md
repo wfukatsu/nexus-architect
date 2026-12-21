@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [1.0.1] - 2026-12-21
+
+Fixes for what code scanning and Dependabot found once they were enabled on the repository, and a security policy (pull requests #505 and #506).
+
+### Added
+
+- **`SECURITY.md`.** Where to report a vulnerability (GitHub private vulnerability reporting, now enabled on the repository), what is in and out of scope, and that the credential-shaped values in `tools/lib/security_masking.test.py` are dummies.
+
+### Fixed
+
+- `tools/validate-cross-references.py` no longer hangs on a report line where a standard's name is followed by a run of hyphens before a `§` (`RFC-----… §3`). The pattern that recognises an external standard backtracked exponentially: 13 seconds at 18 hyphens, no result at 22. Which references it accepts is unchanged.
+- `tools/lib/report_review.py` leaves `<script>` and `<style>` content out of the text it measures in any letter case and with any end-tag form (`<SCRIPT>`, `</script >`); before, only the lower-case exact form was dropped, so such content counted as report prose.
+
+### Security
+
+- `tools/docs-site/package.json` pins `zod` 4.6.6 (was 4.5.2), which fixes GHSA-mrhx-c7xc-m3w5. An existing docs-site checkout takes it with `npm install`.
+
 ## [1.0.0] - 2026-12-18
 
 Code analysis chooses its tool by the question instead of ranking Serena MCP first, and `/architect:doctor` checks the environment and the code-intelligence providers (pull request #502).
