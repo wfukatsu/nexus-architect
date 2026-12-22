@@ -84,7 +84,7 @@ def actor_name(project_dir=None):
     """`git config user.name` for the project, or None. The email is never read."""
     try:
         out = subprocess.run(["git", "config", "user.name"], cwd=project_dir or None,
-                             capture_output=True, text=True, timeout=5)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return None
     name = (out.stdout or "").strip()
@@ -331,4 +331,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

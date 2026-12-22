@@ -692,6 +692,9 @@ def main(stdscr):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     locale.setlocale(locale.LC_ALL, "")
     try:
         curses.wrapper(main)

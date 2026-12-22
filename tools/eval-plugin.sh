@@ -15,6 +15,7 @@
 # run against it, and skills are invoked as `<plugin>:<skill>`, exactly as an installed user's are.
 #
 # A run needs a Claude credential and costs money; nothing here is part of CI.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

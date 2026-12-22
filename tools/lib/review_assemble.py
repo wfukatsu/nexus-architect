@@ -161,7 +161,7 @@ def validators(project):
     for name, artifact in VALIDATORS:
         if os.path.exists(os.path.join(project, artifact)):
             r = subprocess.run([sys.executable, os.path.join(HERE, name + ".py"), project],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             out[name] = {"exit": r.returncode, "output": (r.stdout + r.stderr).strip()}
     return out
 
@@ -230,7 +230,7 @@ def main(argv, wait=WAIT_S):
             os.makedirs(os.path.dirname(marker), exist_ok=True)
             for path, _, _ in saved(project, [d["name"] for d in spec["dimensions"]]):
                 os.remove(path)
-            open(marker, "w").close()
+            open(marker, "w", encoding="utf-8").close()
             print("%s: ready for %d dimension reviewers" % (spec["skill"], len(spec["dimensions"])))
             return 0
         fields = parse(spec, argv[3:])
@@ -261,7 +261,7 @@ def main(argv, wait=WAIT_S):
     print("%s: weighted_score %s; %s" % (target, report["weighted_score"],
                                          ", ".join("%d %s" % (counts[k], k) for k in SEVERITIES)))
     check = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "validate-reports.py"), project, target],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if check.returncode:
         sys.stderr.write("review_assemble: written, but correct it with Edit:\n%s%s" % (check.stdout, check.stderr))
         return 1
@@ -269,4 +269,7 @@ def main(argv, wait=WAIT_S):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

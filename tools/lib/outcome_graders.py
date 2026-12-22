@@ -176,7 +176,7 @@ def report_validity(project):
         if not os.path.isfile(path):
             return {"measured": False, "reason": "no %s" % path}
         for f in files:
-            r = subprocess.run([host_shell.bash(), path, f], capture_output=True, text=True)
+            r = subprocess.run([host_shell.bash(), path, f], capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode != 0:
                 failures[key].append(os.path.relpath(f, project))
     total = len(failures["frontmatter"]) + len(failures["mermaid"])
@@ -739,4 +739,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

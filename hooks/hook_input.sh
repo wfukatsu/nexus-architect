@@ -6,11 +6,12 @@
 # sees an empty tool name and stands down — silently off on every machine without jq. python3 is
 # required, so it reads the event when jq is missing. -I keeps the session's working directory
 # off sys.path: a hook must not import a json.py the project happens to contain.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 hook_field() {
   if command -v jq >/dev/null 2>&1; then
     printf '%s' "$1" | jq -r ".$2 // empty" 2>/dev/null
   else
-    printf '%s' "$1" | python3 -I -c '
+    printf '%s' "$1" | python3 -I -X utf8 -c '
 import json, sys
 try:
     node = json.load(sys.stdin)

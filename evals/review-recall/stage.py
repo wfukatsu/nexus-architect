@@ -44,6 +44,9 @@ def stage(project, plant=True):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     print("%d defect(s) planted" % len(stage(sys.argv[1], plant="clean" not in sys.argv[2:])) if "clean" not in sys.argv[2:]

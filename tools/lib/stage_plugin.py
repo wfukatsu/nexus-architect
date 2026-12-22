@@ -60,6 +60,9 @@ def disable_installed(marketplace, project_dir):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     if len(sys.argv) == 4 and sys.argv[1] == "disable-installed":
         disable_installed(*sys.argv[2:])
         sys.exit(0)

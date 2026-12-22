@@ -69,7 +69,7 @@ def main(argv):
     for check in CHECKS:
         for start in range(0, len(files), BATCH):
             done = subprocess.run([host_shell.bash(), os.path.join(HOOKS, check)] + files[start:start + BATCH],
-                                  capture_output=True, text=True)
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
             if done.returncode != 0:
                 failed = True
                 sys.stdout.write((done.stderr or done.stdout
@@ -80,4 +80,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

@@ -9,6 +9,10 @@ Usage: token_cost_session.py <ledger.json> <ledger.jsonl> <model-pricing.json> <
 import os
 import sys
 
+for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8")
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import token_cost_data as D  # noqa: E402
 

@@ -2681,7 +2681,7 @@ def save_raw_data(data, config=None):
 
     json_path = output_dir / "raw_schema_data.json"
 
-    with open(json_path, "w") as f:
+    with open(json_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, default=str)
 
     print(f"Raw data saved to: {json_path}")
@@ -2784,4 +2784,7 @@ def main():
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     main()

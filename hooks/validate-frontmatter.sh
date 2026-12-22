@@ -4,6 +4,7 @@
 # Claude Code feeds them back to the model for self-correction.
 # In CLI mode (file paths as arguments), failures exit 1.
 # Hook mode acts only inside a pipeline project (see in_pipeline_project below).
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 # The pipeline project's progress file for a report, or nothing: the nearest
 # work/pipeline-progress.json at or above the file. Hook mode is inert without one (below);

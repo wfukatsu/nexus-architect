@@ -188,7 +188,7 @@ def _tool_version(name):
     if not path:
         return None
     try:
-        res = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=3)
+        res = subprocess.run([path, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3)
         m = re.search(r"(\d+\.\d+\.\d+)", res.stdout + res.stderr)
         return m.group(1) if m else None
     except Exception:
@@ -475,7 +475,7 @@ def _scalardb_pin(bundle_dir, today, max_age_days=180):
     half-year-old pin has usually missed a release)."""
     def git(*args):
         try:
-            out = subprocess.run(["git", "-C", bundle_dir] + list(args), capture_output=True, text=True, timeout=10)
+            out = subprocess.run(["git", "-C", bundle_dir] + list(args), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
             return out.stdout.strip() if out.returncode == 0 else ""
         except (OSError, subprocess.SubprocessError):
             return ""
@@ -844,4 +844,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

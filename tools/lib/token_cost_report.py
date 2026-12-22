@@ -9,6 +9,10 @@ Usage: token_cost_report.py <ledger.json> <ledger.jsonl> <model-pricing.json>
 import json
 import os
 import sys
+
+for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8")
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

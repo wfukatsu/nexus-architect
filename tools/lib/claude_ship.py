@@ -105,7 +105,7 @@ def tool_versions():
             out[name] = None
             continue
         try:
-            res = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=5)
+            res = subprocess.run([path, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
             out[name] = _version(res.stdout + res.stderr)
         except Exception:
             out[name] = None
@@ -132,7 +132,7 @@ def detect_platform(project):
         pass
     try:
         res = subprocess.run(["git", "-C", project, "remote", "get-url", "origin"],
-                             capture_output=True, text=True, timeout=5)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
         url = res.stdout.strip()
     except Exception:
         url = ""
@@ -153,7 +153,7 @@ def gh_knows_host(host):
         return False
     try:
         return subprocess.run(["gh", "auth", "token", "--hostname", host],
-                              capture_output=True, text=True, timeout=5).returncode == 0
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5).returncode == 0
     except Exception:
         return False
 
@@ -357,7 +357,7 @@ class GhError(Exception):
 def _gh(project, args):
     if not shutil.which("gh"):
         raise GhError("gh is not on PATH")
-    res = subprocess.run(["gh"] + args, cwd=project, capture_output=True, text=True, timeout=60)
+    res = subprocess.run(["gh"] + args, cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if res.returncode != 0:
         raise GhError((res.stderr or res.stdout).strip().splitlines()[-1] if (res.stderr or res.stdout).strip() else "gh failed")
     try:
@@ -695,4 +695,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

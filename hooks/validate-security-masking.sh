@@ -3,6 +3,7 @@
 # Blocking: in hook mode, errors go to stderr and the script exits 2 so
 # Claude Code feeds them back to the model for self-correction.
 # In CLI mode (file paths as arguments), failures exit 1.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 LIB_DIR="$(dirname "$0")/../tools/lib"
 
@@ -22,7 +23,7 @@ validate_file() {
     return 1
   fi
   local ERRORS RC
-  ERRORS=$(python3 -I - "$FILE_PATH" "$LIB_DIR" 2>&1 <<'PY'
+  ERRORS=$(python3 -I -X utf8 - "$FILE_PATH" "$LIB_DIR" 2>&1 <<'PY'
 import sys
 report, lib = sys.argv[1:3]
 sys.path.insert(0, lib)

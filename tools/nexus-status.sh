@@ -96,6 +96,7 @@
 # "nothing to show" line and exits 0.
 #
 # Contract asserted by tools/nexus-status.test.sh.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 set -euo pipefail
 

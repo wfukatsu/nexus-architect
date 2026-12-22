@@ -153,7 +153,7 @@ def test(product, runtime, initialize):
     profile_path=runtime/(product+"-profile.json")
     profile_path.write_text(json.dumps(profile))
     import subprocess
-    cli=subprocess.run([sys.executable,str(ROOT/"scripts/investigate.py"),"live","--profile",str(profile_path),"--output-root",str(runtime/"cli-reports")],capture_output=True,text=True)
+    cli=subprocess.run([sys.executable,str(ROOT/"scripts/investigate.py"),"live","--profile",str(profile_path),"--output-root",str(runtime/"cli-reports")],capture_output=True,text=True, encoding="utf-8", errors="replace")
     assert cli.returncode in (0,2), "live CLI failed"
     assert password not in cli.stdout+cli.stderr
     print(product,"PASS: restricted user, composite FK, statistics, JSON Schema, live CLI")
