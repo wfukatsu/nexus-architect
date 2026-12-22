@@ -29,14 +29,14 @@ import os
 import re
 import sys
 
-MAP_DIRS = (os.path.join("reports", "02_spec", "examples"),
-            os.path.join("reports", "00_requirements", "examples"))
-FEATURE_DIR = os.path.join("reports", "07_test-specs", "bdd-scenarios")
-AGGREGATES = os.path.join("reports", "03_design", "aggregates", "aggregate-manifest.json")
-PROPERTY_SPECS = os.path.join("reports", "07_test-specs", "property-test-specs.md")
-ACCEPTANCE = os.path.join("reports", "07_test-specs", "acceptance-test-coverage.md")
-GRAPH = os.path.join("work", "traceability.json")
-GATE = os.path.join("reports", "09_verification", "quality-gate.json")
+MAP_DIRS = ("reports/02_spec/examples",
+            "reports/00_requirements/examples")
+FEATURE_DIR = "reports/07_test-specs/bdd-scenarios"
+AGGREGATES = "reports/03_design/aggregates/aggregate-manifest.json"
+PROPERTY_SPECS = "reports/07_test-specs/property-test-specs.md"
+ACCEPTANCE = "reports/07_test-specs/acceptance-test-coverage.md"
+GRAPH = "work/traceability.json"
+GATE = "reports/09_verification/quality-gate.json"
 
 ID_RE = re.compile(r"^(RULE|EX)-\d+$")
 RULE_TOKEN = re.compile(r"\bRULE-\d+\b")
@@ -82,7 +82,7 @@ def load_maps(project_dir, result):
     rules, examples, files = {}, {}, []
     for directory in MAP_DIRS:
         for path in sorted(glob.glob(os.path.join(project_dir, directory, "example-map-*.md"))):
-            relative = os.path.relpath(path, project_dir)
+            relative = os.path.relpath(path, project_dir).replace(os.sep, "/")
             text = _read(path)
             if text is None:
                 result.error("CHAIN-100", "%s: unreadable" % relative)
@@ -170,7 +170,7 @@ def load_features(project_dir, result):
     scenarios = []
     files = sorted(glob.glob(os.path.join(project_dir, FEATURE_DIR, "**", "*.feature"), recursive=True))
     for path in files:
-        relative = os.path.relpath(path, project_dir)
+        relative = os.path.relpath(path, project_dir).replace(os.sep, "/")
         text = _read(path)
         if text is None:
             result.error("CHAIN-120", "%s: unreadable" % relative)
@@ -373,4 +373,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

@@ -86,7 +86,7 @@ def check_operation_totals(root):
         for m in re.finditer(r"operationId\s*総数\s*(\d+)|total of\s*(\d+)\s+operationIds", text):
             stated = int(m.group(1) or m.group(2))
             if stated != op_count:
-                finding("op-total", os.path.relpath(path, root),
+                finding("op-total", os.path.relpath(path, root).replace(os.sep, "/"),
                         "states %d operationIds but the OpenAPI files define %d"
                         % (stated, op_count))
 
@@ -104,7 +104,7 @@ def check_problem_types(root):
     if not registry:
         return
     for path in glob.glob(os.path.join(root, OPENAPI_GLOB)):
-        rel = os.path.relpath(path, root)
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
         for i, line in enumerate(read(path).splitlines(), 1):
             for m in re.finditer(r"/problems/([a-z0-9-]+)", line):
                 slug = m.group(1)
@@ -160,7 +160,7 @@ def check_section_refs(root):
                        for m in re.finditer(r"^#{2,4}\s*(\d+(?:\.\d+)*)[.\s]", text, re.M))
         if not headings:
             headings = set()
-        rel = os.path.relpath(path, root)
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
         for i, line in unfenced_lines(text):
             for m in re.finditer(r"§\s*(\d+(?:\.\d+)*)", line):
                 # a §-ref qualified by a file name refers to that file, not this one
@@ -193,7 +193,7 @@ def check_namespace_variants(root, namespaces):
     if not variants:
         return
     for path in glob.glob(os.path.join(root, DESIGN, "**", "*.md"), recursive=True):
-        rel = os.path.relpath(path, root)
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
         for i, line in enumerate(read(path).splitlines(), 1):
             # only inspect a window around the word "namespace" — a service named
             # like the singular of a namespace is legitimate elsewhere on the line
@@ -235,4 +235,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     raise SystemExit(main(sys.argv))

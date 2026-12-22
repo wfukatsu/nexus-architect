@@ -22,6 +22,8 @@ import sys
 from datetime import datetime, timezone
 
 HOOKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import host_shell  # noqa: E402
 CHECKS = ("validate-frontmatter.sh", "validate-mermaid.sh", "validate-security-masking.sh")
 BATCH = 100
 
@@ -66,16 +68,20 @@ def main(argv):
     failed = False
     for check in CHECKS:
         for start in range(0, len(files), BATCH):
-            done = subprocess.run(["bash", os.path.join(HOOKS, check)] + files[start:start + BATCH],
-                                  capture_output=True, text=True)
+            done = subprocess.run([host_shell.bash(), os.path.join(HOOKS, check)]
+                                  + [f.replace(os.sep, "/") for f in files[start:start + BATCH]],
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace")
             if done.returncode != 0:
                 failed = True
                 sys.stdout.write((done.stderr or done.stdout
-                                  or "%s exited %d\n" % (check, done.returncode)).replace(project + os.sep, ""))
+                                  or "%s exited %d\n" % (check, done.returncode)).replace(project.replace(os.sep, "/") + "/", ""))
     sys.stdout.write("%d file(s) under reports/ checked: %s\n"
                      % (len(files), "problems above" if failed else "no problem"))
     return 1 if failed else 0
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

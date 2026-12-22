@@ -414,7 +414,7 @@ class Adapter:
     def _cli(self, transport, call, scope):
         argv = [str(self._fill(part, scope)) for part in transport["command"] + call["args"]]
         done = subprocess.run(argv, input=self._fill(call["stdin"], scope) if "stdin" in call else None,
-                              capture_output=True, text=True, cwd=self.base_dir,
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=self.base_dir,
                               timeout=transport.get("timeout_seconds", TIMEOUT),
                               env={**self.env, "PATH": self.env.get("PATH", os.environ.get("PATH", ""))})
         return {"exit_code": done.returncode, "body": _parse(done.stdout), "stderr": done.stderr.strip()}
@@ -453,7 +453,7 @@ class Adapter:
                 return {"exit_code": 1, "body": failure, "rows": []}
             return {"rows": rows}
         argv = [str(self._fill(part, scope)) for part in transport["command"]]
-        done = subprocess.run(argv, input=json.dumps({"sql": sql, "params": params}), capture_output=True, text=True,
+        done = subprocess.run(argv, input=json.dumps({"sql": sql, "params": params}), capture_output=True, text=True, encoding="utf-8", errors="replace",
                               cwd=self.base_dir, timeout=transport.get("timeout_seconds", TIMEOUT),
                               env={**self.env, "PATH": self.env.get("PATH", os.environ.get("PATH", ""))})
         if done.returncode != 0:
@@ -712,4 +712,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

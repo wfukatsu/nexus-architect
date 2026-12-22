@@ -26,6 +26,7 @@
 #                                 See knowledge/OKF-K8S-TF-PROVENANCE.md for why.
 #
 # Prints the resolved bundle root on success; exits 1 when the bundle cannot be obtained.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 set -euo pipefail
 

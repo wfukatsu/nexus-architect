@@ -40,9 +40,9 @@ try:
 except Exception:  # pragma: no cover
     AUDIT = None
 
-STORE = os.path.join("work", "learned-rules.json")
-VIEW = os.path.join("work", "learned-rules.md")
-PROGRESS = os.path.join("work", "pipeline-progress.json")
+STORE = "work/learned-rules.json"
+VIEW = "work/learned-rules.md"
+PROGRESS = "work/pipeline-progress.json"
 STATUSES = ("proposed", "accepted", "rejected")
 CATEGORIES = ("naming", "api-contract", "data-model", "transaction", "error-handling", "nfr",
               "security", "testing", "operations", "architecture", "process")
@@ -209,7 +209,7 @@ def render_markdown(project_dir, path=None):
     path = path or store_path(project_dir)
     data = load(path)
     lines = ["---", 'title: "Learned Rules"', "schema_version: 1", "skill: review-synthesizer",
-             'generated_at: "%s"' % now_iso(), "input_files:", "  - %s" % os.path.relpath(path, project_dir),
+             'generated_at: "%s"' % now_iso(), "input_files:", "  - %s" % os.path.relpath(path, project_dir).replace(os.sep, "/"),
              "---", "", "# Learned Rules", "",
              "Rules proposed from recurring review findings and decided by a person "
              "(rules/knowledge/learned-rules.md). The design skills read the accepted ones for their phase.", ""]
@@ -287,7 +287,7 @@ def main(argv):
                 sys.stdout.write(render_text(rules) + "\n")
             return 0
         if verb == "render":
-            sys.stdout.write(os.path.relpath(render_markdown(project), project) + "\n")
+            sys.stdout.write(os.path.relpath(render_markdown(project), project).replace(os.sep, "/") + "\n")
             return 0
         raise ValueError("verb must be propose, decide, list or render")
     except KeyError as exc:
@@ -302,4 +302,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

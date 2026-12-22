@@ -13,6 +13,7 @@
 #   tools/run-tests.sh            run everything, print a summary
 #   tools/run-tests.sh -v         stream each suite's own output too
 #   tools/run-tests.sh <pattern>  run only suites whose path matches the pattern
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 set -uo pipefail
 

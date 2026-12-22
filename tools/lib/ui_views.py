@@ -522,9 +522,12 @@ def main(argv):
     for name, text in render(project_dir, inventory, tokens, lang).items():
         with open(os.path.join(target, name), "w", encoding="utf-8") as handle:
             handle.write(text)
-        print("wrote %s" % os.path.relpath(os.path.join(target, name), project_dir))
+        print("wrote %s" % os.path.relpath(os.path.join(target, name), project_dir).replace(os.sep, "/"))
     return 0
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

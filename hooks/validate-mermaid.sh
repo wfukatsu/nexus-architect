@@ -6,6 +6,7 @@
 
 validate_file() {
   FILE_PATH="$1"
+  case "${OSTYPE:-}" in msys*|cygwin*) FILE_PATH="${FILE_PATH//\\//}" ;; esac  # C:\a\reports\x.md under Git Bash
 
   # Only validate markdown files
   case "$FILE_PATH" in *.md|*.markdown) ;; *) return 0 ;; esac

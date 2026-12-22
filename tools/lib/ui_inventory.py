@@ -24,7 +24,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from manifest_common import duplicates  # noqa: E402
 
-INVENTORY_GLOB = os.path.join("reports", "before", "*", "ui-inventory.json")
+INVENTORY_GLOB = "reports/before/*/ui-inventory.json"
 LABEL = "ui-inventory.json"
 LABEL_TOKENS = "ui-design-tokens.json"
 EXTENSION = "nexus-architect"
@@ -705,7 +705,7 @@ def main(argv):
         return 0
     failed = 0
     for path, inventory, errors in results:
-        rel = os.path.relpath(path, project_dir)
+        rel = os.path.relpath(path, project_dir).replace(os.sep, "/")
         for error in errors:
             print("%s: %s" % (rel, error))
         if errors:
@@ -721,4 +721,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

@@ -16,4 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scalardb_migrate.cli import main  # noqa: E402
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main())

@@ -47,7 +47,7 @@ sys.path.insert(0, HERE)
 import file_lock  # noqa: E402
 import delivery_metrics as D  # noqa: E402
 
-CALIBRATION = os.path.join("work", "estimation", "calibration.json")
+CALIBRATION = "work/estimation/calibration.json"
 STRONG, WEAK = 0.8, 1.25
 TSHIRT_POINTS = {"XS": 1, "S": 2, "M": 5, "L": 13, "XL": 21}
 
@@ -500,4 +500,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

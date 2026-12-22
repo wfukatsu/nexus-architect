@@ -22,6 +22,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "tools", "lib"))
+import host_shell  # noqa: E402
 failures = 0
 checks = 0
 
@@ -94,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with open(bad, "w", encoding="utf-8") as fh:
         fh.write("no frontmatter\n\n```mermaid\nnot-a-diagram\n```\n")
 
-    def fire(script, tool_use_id, runner=("bash",), extra=None, env=env):
+    def fire(script, tool_use_id, runner=(host_shell.bash(),), extra=None, env=env):
         event = {"hook_event_name": "PostToolUse", "tool_name": "Write",
                  "tool_input": {"file_path": bad}}
         if tool_use_id:
@@ -116,7 +118,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # The validators must not reject what is valid.
     def cli_mode(script, path, env=env):
-        return subprocess.run(["bash", os.path.join(HERE, script), path], env=env, capture_output=True, text=True)
+        return subprocess.run([host_shell.bash(), os.path.join(HERE, script), path], env=env, capture_output=True, text=True)
 
     stub = os.path.join(tmp, "noyaml")
     os.makedirs(stub)
@@ -196,7 +198,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if tool_use_id:
             ev["tool_use_id"] = tool_use_id
         ev.update(extra or {})
-        return subprocess.run(["bash", os.path.join(HERE, "validate-security-masking.sh")],
+        return subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh")],
                               env=env, input=json.dumps(ev), capture_output=True, text=True)
 
     sec_codes = [fire_sec("toolu_SEC1").returncode for _ in range(4)]
@@ -216,7 +218,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("outside a pipeline project the security validator is inert",
           fire_sec("toolu_SEC3", extra={"cwd": os.path.join(tmp, "other"),
                                         "tool_input": {"file_path": os.path.join(other, "secret.md")}}).returncode == 0)
-    cli_sec = subprocess.run(["bash", os.path.join(HERE, "validate-security-masking.sh"), secret_file],
+    cli_sec = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), secret_file],
                              capture_output=True, text=True)
     check("validate-security-masking.sh: CLI mode rejects unmasked secret",
           cli_sec.returncode == 1 and "SECURITY MASKING ERROR" in cli_sec.stderr, cli_sec.stderr)
@@ -241,7 +243,7 @@ with tempfile.TemporaryDirectory() as tmp:
     clean_report = os.path.join(reports, "clean-for-broken-scanner.md")
     with open(clean_report, "w", encoding="utf-8") as fh:
         fh.write("Nothing secret here.\n")
-    r = subprocess.run(["bash", os.path.join(broken, "hooks", "validate-security-masking.sh"), clean_report],
+    r = subprocess.run([host_shell.bash(), os.path.join(broken, "hooks", "validate-security-masking.sh"), clean_report],
                        capture_output=True, text=True)
     check("validate-security-masking.sh: a scanner that crashes fails the check, and says the scan did not run",
           r.returncode == 1 and "DID NOT RUN" in r.stderr and "SECURITY MASKING ERROR" not in r.stderr, r.stderr)
@@ -252,7 +254,7 @@ with tempfile.TemporaryDirectory() as tmp:
             link = os.path.join(nopy, name)
             if not name.startswith("python") and not os.path.lexists(link):
                 os.symlink(os.path.join(d, name), link)
-    r = subprocess.run(["/bin/bash", os.path.join(HERE, "validate-security-masking.sh"), clean_report],
+    r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), clean_report],
                        env=dict(env, PATH=nopy), capture_output=True, text=True)
     check("validate-security-masking.sh: without python3 the check fails instead of passing unscanned",
           r.returncode == 1 and "python3 is not on PATH" in r.stderr, r.stderr)
@@ -270,21 +272,21 @@ with tempfile.TemporaryDirectory() as tmp:
         fh.write('#!/bin/bash\nexec "%s" "$@"\n' % sys.executable)
     os.chmod(os.path.join(nojq, "python3"), 0o755)
     env_nojq = dict(env, PATH=nojq)
-    probe = subprocess.run(["/bin/bash", "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
+    probe = subprocess.run([host_shell.bash(), "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
     check("(the jq-less PATH really has no jq)", probe.returncode != 0, probe.stdout)
-    r = subprocess.run(["/bin/bash", os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
+    r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
                        input=json.dumps(dict(sec_event, tool_use_id="toolu_NOJQ1")), capture_output=True, text=True)
     check("validate-security-masking.sh: without jq the secret is still reported", r.returncode == 2, r.stderr)
-    r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=("/bin/bash",), env=env_nojq)
+    r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=(host_shell.bash(),), env=env_nojq)
     check("validate-frontmatter.sh: without jq the report is still validated", r.returncode == 2, r.stderr)
-    r = subprocess.run(["/bin/bash", "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
+    r = subprocess.run([host_shell.bash(), "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
                         os.path.join(HERE, "hook_input.sh"), json.dumps(sec_event)],
                        env=env_nojq, capture_output=True, text=True)
     check("hook_field reads a nested field without jq, and prints nothing for an absent one",
           r.stdout.strip() == secret_file, r.stdout)
     check("... and the Mermaid validator still checks the diagram",
           fire("validate-mermaid.sh", "toolu_O", extra=outside).returncode == 2)
-    cli = subprocess.run(["bash", os.path.join(HERE, "validate-frontmatter.sh"), stray],
+    cli = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-frontmatter.sh"), stray],
                          capture_output=True, text=True)
     check("... and a file named on the command line is validated wherever it is",
           cli.returncode == 1, cli.returncode)
@@ -326,7 +328,7 @@ with tempfile.TemporaryDirectory() as tmp:
             "tool_input": {"file_path": path}, "cwd": e5}).returncode
 
     def cli(path):
-        return subprocess.run(["bash", os.path.join(HERE, "validate-frontmatter.sh"), path],
+        return subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-frontmatter.sh"), path],
                               capture_output=True, text=True)
 
     progress({})
@@ -842,7 +844,7 @@ with tempfile.TemporaryDirectory() as tmp:
         serial[0] += 1
         event = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": cwd,
                  "tool_use_id": tid or "toolu_G%d" % serial[0], "tool_input": {"command": command}}
-        return subprocess.run(["bash", os.path.join(HERE, "block-on-gate-fail.sh")], env=env,
+        return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh")], env=env,
                               input=json.dumps(event), capture_output=True, text=True)
 
     verdict("FAIL")
@@ -904,10 +906,10 @@ with tempfile.TemporaryDirectory() as tmp:
     def bash_nopy(command, tid):
         event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": inner,
                  "tool_use_id": tid, "tool_input": {"command": command}}
-        return subprocess.run(["/bin/bash", os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
+        return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
                               input=json.dumps(event), capture_output=True, text=True)
 
-    probe = subprocess.run(["/bin/bash", "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
+    probe = subprocess.run([host_shell.bash(), "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
     check("(the python-less PATH really has no python3)", probe.returncode != 0)
     results = [bash_nopy("git push", "toolu_NOPY1") for _ in range(2)]
     check("without python3 a push passes with a warning that the verdict was not checked, once per call",
@@ -933,7 +935,7 @@ with tempfile.TemporaryDirectory() as tmp:
         json.dump({"phases": {}}, fh)
 
     def cli(path):
-        return subprocess.run(["bash", os.path.join(HERE, "block-on-gate-fail.sh"), path], env=env,
+        return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh"), path], env=env,
                               capture_output=True, text=True)
 
     check("CLI mode exits 1 on FAIL with the same message", cli(project).returncode == 1 and "VER-004" in cli(project).stderr)
@@ -996,7 +998,7 @@ with tempfile.TemporaryDirectory() as tmp:
         serial[0] += 1
         event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": cwd,
                  "tool_use_id": "toolu_I%d" % serial[0], "tool_input": {"command": command}}
-        return subprocess.run(["bash", os.path.join(HERE, "block-on-gate-fail.sh")], env=env,
+        return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh")], env=env,
                               input=json.dumps(event), capture_output=True, text=True)
 
     # One claim found by its worktree, the other by its branch — the two things a claim records.

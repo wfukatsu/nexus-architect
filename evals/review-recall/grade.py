@@ -39,9 +39,9 @@ def grade(project):
     found = []
     for path in sorted(glob.glob(os.path.join(project, "reports", "review", "**", "*.json"), recursive=True)):
         try:
-            findings(json.load(open(path, encoding="utf-8")), os.path.relpath(path, project), found)
+            findings(json.load(open(path, encoding="utf-8")), os.path.relpath(path, project).replace(os.sep, "/"), found)
         except ValueError:
-            found.append((os.path.relpath(path, project), {"title": "UNPARSEABLE FILE", "description": ""}))
+            found.append((os.path.relpath(path, project).replace(os.sep, "/"), {"title": "UNPARSEABLE FILE", "description": ""}))
     rows, matched = [], set()
     for d in defects:
         hits = []
@@ -57,6 +57,9 @@ def grade(project):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     args = [a for a in sys.argv[1:] if "=" not in a]
     opts = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     if not args:

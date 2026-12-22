@@ -76,9 +76,9 @@ try:
 except Exception:  # pragma: no cover
     AUDIT = None
 
-CLAIMS = os.path.join("reports", "backlog", "claims.json")
-SHARED_ROOT = os.path.join("reports", "backlog")
-SHARED_LOCK = os.path.join("reports", "backlog", "shared-files.lock")
+CLAIMS = "reports/backlog/claims.json"
+SHARED_ROOT = "reports/backlog"
+SHARED_LOCK = "reports/backlog/shared-files.lock"
 ITEM_RE = re.compile(r"^[A-Za-z0-9#][A-Za-z0-9._#-]*$")
 
 
@@ -339,7 +339,7 @@ def shared_update(project_dir, rel, text, mode="replace", expect=None):
 
 # ---------------------------------------------------------------------------- worktrees
 def _git(project_dir, *args):
-    return subprocess.run(["git", "-C", project_dir] + list(args), capture_output=True, text=True)
+    return subprocess.run(["git", "-C", project_dir] + list(args), capture_output=True, text=True, encoding="utf-8", errors="replace")
 
 
 def _branch_exists(project_dir, branch):
@@ -546,4 +546,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

@@ -27,6 +27,7 @@
 #
 # PROJECT_DIR defaults to the current directory when it contains reports/, otherwise to
 # the repository root. Exit 0 on success, 1 on a failed sync/build, 2 on usage.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 set -euo pipefail
 
 SITE="$(cd "$(dirname "${BASH_SOURCE[0]}")/docs-site" && pwd)"

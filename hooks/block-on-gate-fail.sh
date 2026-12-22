@@ -32,6 +32,7 @@
 #
 # CLI mode, for a person or a runtime without hooks: `block-on-gate-fail.sh <project_dir>` exits 1
 # with the same message when that project's verdict is FAIL, 0 otherwise.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 HERE="$(dirname "$0")"
 
@@ -39,7 +40,7 @@ gate() {
   # gate exact <project>  — the refusal for that project, exit 3 when its verdict is FAIL.
   # gate hook <cwd>       — reads the command from $GATE_COMMAND; exit 3 with the refusal when a
   #                         hand-off in it acts on a project whose verdict is FAIL; 0 otherwise.
-  python3 -I - "$@" <<'PY'
+  python3 -I -X utf8 - "$@" <<'PY'
 import json, os, re, shlex, subprocess, sys
 
 mode, start = sys.argv[1], sys.argv[2]

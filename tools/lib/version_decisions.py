@@ -34,7 +34,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import file_lock  # noqa: E402
 
-FILE = os.path.join("work", "version-decisions.json")
+FILE = "work/version-decisions.json"
 SET_KEYS = ("name", "chosen", "source", "ecosystem", "latest_stable", "released", "verified", "lts",
             "why", "confirmed_by_user")
 BOOLEANS = ("verified", "lts", "confirmed_by_user")
@@ -154,4 +154,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

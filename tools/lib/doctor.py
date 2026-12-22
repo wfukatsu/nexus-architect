@@ -56,6 +56,7 @@ from datetime import date, datetime, timedelta, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import host_shell  # noqa: E402
 
 PLUGINS = ("product", "architect", "scalardb", "infra", "nexus")
 REQUIRED_TOOLS = ("bash", "git", "python3")
@@ -187,7 +188,7 @@ def _tool_version(name):
     if not path:
         return None
     try:
-        res = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=3)
+        res = subprocess.run([path, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3)
         m = re.search(r"(\d+\.\d+\.\d+)", res.stdout + res.stderr)
         return m.group(1) if m else None
     except Exception:
@@ -199,6 +200,13 @@ def check_tools():
     out = []
     for name in REQUIRED_TOOLS:
         path = shutil.which(name)
+        if name == "bash":
+            # On Windows the bash on PATH can be the WSL launcher, which runs none of the hooks.
+            try:
+                path = host_shell.find_bash()
+            except host_shell.BashNotFound as exc:
+                out.append(finding("tools", "FAIL", name, str(exc)))
+                continue
         if not path:
             out.append(finding("tools", "FAIL", name, "not on PATH"))
             continue
@@ -455,7 +463,7 @@ def _stale_after_dates(bundle_dir):
         m = re.search(r"^\s*stale_after:\s*[\"']?(\d{4}-\d{2}-\d{2})", head, re.M)
         if m:
             try:
-                dates.append((date.fromisoformat(m.group(1)), os.path.relpath(path, bundle_dir)))
+                dates.append((date.fromisoformat(m.group(1)), os.path.relpath(path, bundle_dir).replace(os.sep, "/")))
             except ValueError:
                 pass
     return dates
@@ -467,7 +475,7 @@ def _scalardb_pin(bundle_dir, today, max_age_days=180):
     half-year-old pin has usually missed a release)."""
     def git(*args):
         try:
-            out = subprocess.run(["git", "-C", bundle_dir] + list(args), capture_output=True, text=True, timeout=10)
+            out = subprocess.run(["git", "-C", bundle_dir] + list(args), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10)
             return out.stdout.strip() if out.returncode == 0 else ""
         except (OSError, subprocess.SubprocessError):
             return ""
@@ -836,4 +844,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

@@ -157,9 +157,9 @@ class Review:
                      "Rebuild the report (tools/build-report.py) with the phase's reports present, or check "
                      "the layout the builder was given.")
         metrics = {}
-        mmi = self.source_number(os.path.join("reports", "02_evaluation", "mmi-overview.md"),
+        mmi = self.source_number("reports/02_evaluation/mmi-overview.md",
                                  r"System Average MMI\s*\|\s*(\d+(?:\.\d+)?)")
-        ddd = self.source_number(os.path.join("reports", "02_evaluation", "ddd-tactical-architecture-evaluation.md"),
+        ddd = self.source_number("reports/02_evaluation/ddd-tactical-architecture-evaluation.md",
                                  r"Overall DDD Score:\s*(\d+(?:\.\d+)?)")
         if "evaluate-mmi" in completed:
             metrics["mmi_score"] = mmi is not None and mmi in self.near("MMI", mmi)
@@ -466,7 +466,7 @@ class Review:
             verdict = "PASS_WITH_WARNINGS"
         else:
             verdict = "FAIL"
-        return {"measured": True, "project": self.project, "report": os.path.relpath(self.report, self.project),
+        return {"measured": True, "project": self.project, "report": os.path.relpath(self.report, self.project).replace(os.sep, "/"),
                 "report_bytes": len(self.html.encode("utf-8")), "dimensions": dims,
                 "weighted_score": weighted, "verdict": verdict, "findings": findings, "by_severity": by_severity}
 
@@ -490,4 +490,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

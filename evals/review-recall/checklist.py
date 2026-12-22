@@ -24,6 +24,9 @@ def section(root, skill):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     root = sys.argv[1]
     for skill in sys.argv[2:] or DEFAULT:
         print("## %s\n\n%s\n" % (skill, re.sub(r"^### ", "### ", section(root, skill), flags=re.M)))

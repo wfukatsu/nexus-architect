@@ -24,6 +24,7 @@
 #   <parent>/<sub-skill>              -> a nested sub-skill, read by path under its parent
 #
 # Exit status: 0 on success, non-zero on a missing/ambiguous skill or bad usage.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 set -u
 

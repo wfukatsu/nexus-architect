@@ -41,14 +41,14 @@ import os
 import re
 import sys
 
-SYNTHESIS = os.path.join("reports", "review", "review-synthesis.json")
-INDIVIDUAL = os.path.join("reports", "review", "individual", "*.json")
+SYNTHESIS = "reports/review/review-synthesis.json"
+INDIVIDUAL = "reports/review/individual/*.json"
 VERDICTS = ("PASS", "CONDITIONAL_PASS", "FAIL")
 PRIORITIES = ("P0", "P1", "P2", "P3")
 SEVERITIES = ("critical", "major", "minor", "info")
 COUNTS = ("total", "after_dedup", "reported", "active", "resolved_by_revision")
 SYN = re.compile(r"^SYN-[0-9]{3,}$")
-ROUNDS = os.path.join("work", "revision-rounds", "round-*-synthesis.json")
+ROUNDS = "work/revision-rounds/round-*-synthesis.json"
 
 
 def _number(value):
@@ -304,4 +304,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

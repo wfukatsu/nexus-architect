@@ -14,6 +14,7 @@ from datetime import date
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import host_shell  # noqa: E402
 import doctor as Dr  # noqa: E402
 
 FAILURES = 0
@@ -37,6 +38,21 @@ def by_check(findings):
     return {f["check"]: f for f in findings}
 
 
+def stand_in(folder, name, text):
+    """A command on PATH that prints `text`: a shell script, or on Windows a .cmd, which is what
+    shutil.which finds there."""
+    if os.name == "nt":
+        path = os.path.join(folder, name + ".cmd")
+        with open(path, "w", encoding="utf-8", newline="\r\n") as fh:
+            fh.write("@echo %s\n" % text)
+    else:
+        path = os.path.join(folder, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("#!/bin/sh\necho '%s'\n" % text)
+        os.chmod(path, 0o755)
+    return path
+
+
 def main():
     root = tempfile.mkdtemp(prefix="nx-doctor-")
     try:
@@ -52,16 +68,13 @@ def main():
         # rather than only where Claude Code is installed (#221): one version per verdict.
         bindir = os.path.join(root, "bin")
         os.makedirs(bindir)
-        fake_claude = os.path.join(bindir, "claude")
         saved_path = os.environ["PATH"]
         os.environ["PATH"] = bindir + os.pathsep + saved_path
         try:
             for version, status, phrase in (("2.1.345", "ok", "tested and supported"),
                                             ("2.0.14", "warn", "earlier than measured"),
                                             ("1.0.9", "warn", "older than v2.0")):
-                with open(fake_claude, "w") as fh:
-                    fh.write("#!/bin/sh\necho '%s (Claude Code)'\n" % version)
-                os.chmod(fake_claude, 0o755)
+                fake_claude = stand_in(bindir, "claude", "%s (Claude Code)" % version)
                 compat = by_check(Dr.check_tools()).get("claude runtime compatibility")
                 check("claude %s is reported %s" % (version, status),
                       compat and compat["status"] == status and phrase in compat["detail"], compat)
@@ -195,16 +208,13 @@ def main():
             bare = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get))
             check("no node and no mmdc on PATH are warnings", bare["node >= 18"]["status"] == "warn"
                   and bare["mmdc"]["status"] == "warn" and "mermaid-cli" in bare["mmdc"]["detail"], bare)
-            for name, body in (("node", "echo v16.20.2"), ("mmdc", "echo 11.4.0")):
-                with open(os.path.join(bindir, name), "w") as fh:
-                    fh.write("#!/bin/sh\n%s\n" % body)
-                os.chmod(os.path.join(bindir, name), 0o755)
+            stubs = [stand_in(bindir, name, text) for name, text in (("node", "v16.20.2"), ("mmdc", "11.4.0"))]
             stub = by_check(Dr.check_environment(envrepo, home=envhome, dist_version=have.get))
             check("node 16 is a warning and a present mmdc is ok",
                   stub["node >= 18"]["status"] == "warn" and "16.20.2" in stub["node >= 18"]["detail"]
                   and stub["mmdc"]["status"] == "ok", stub)
-            os.remove(os.path.join(bindir, "node"))
-            os.remove(os.path.join(bindir, "mmdc"))
+            for stub_path in stubs:
+                os.remove(stub_path)
         finally:
             os.environ["PATH"] = saved_path
         check("nothing in the environment section fails",
@@ -349,7 +359,7 @@ def main():
                            capture_output=True, text=True)
         check("json output and exit 1 on a failing project",
               r.returncode == 1 and json.loads(r.stdout)["project"] == os.path.abspath(proj), r.stderr)
-        r = subprocess.run(["bash", os.path.join(ROOT, "tools", "doctor.sh"), proj], capture_output=True, text=True)
+        r = subprocess.run([host_shell.bash(), os.path.join(ROOT, "tools", "doctor.sh"), proj], capture_output=True, text=True)
         check("the shell wrapper runs it", r.returncode == 1 and "nexus-architect doctor" in r.stdout, r.stderr)
         check("usage errors exit 2",
               subprocess.run([sys.executable, os.path.join(HERE, "doctor.py"), "--json"], capture_output=True).returncode == 2

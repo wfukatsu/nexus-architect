@@ -19,9 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from manifest_common import (CONSISTENCY, MAX_DOCUMENT_BYTES,  # noqa: E402,F401
                              duplicates, inside_file, load_manifest, report)
 
-MANIFEST_PATH = os.path.join("reports", "03_design", "aggregates", "aggregate-manifest.json")
-STATE_MACHINE_MANIFEST_PATH = os.path.join("reports", "03_design", "state-machines",
-                                           "state-machine-manifest.json")
+MANIFEST_PATH = "reports/03_design/aggregates/aggregate-manifest.json"
+STATE_MACHINE_MANIFEST_PATH = "reports/03_design/state-machines/state-machine-manifest.json"
 LABEL = "aggregate manifest"
 ID_RE = re.compile(r"^AGG-\d{3,}$")
 STM_RE = re.compile(r"^STM-\d{3,}$")
@@ -298,4 +297,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

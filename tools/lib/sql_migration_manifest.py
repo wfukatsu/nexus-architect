@@ -23,11 +23,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from manifest_common import duplicates, load_manifest, report  # noqa: E402,F401
 
-BASE = os.path.join("reports", "03_design", "sql-migration")
+BASE = "reports/03_design/sql-migration"
 MANIFEST_PATH = os.path.join(BASE, "sql-migration-manifest.json")
 INVENTORY_PATH = os.path.join(BASE, "sql-inventory.json")
 SCHEMA_PATH = os.path.join(BASE, "schema.json")
-TRACEABILITY_PATH = os.path.join("work", "traceability.json")
+TRACEABILITY_PATH = "work/traceability.json"
 LABEL = "sql migration manifest"
 
 ROUTES = ("schema", "scalardb_sql", "core_api", "plan", "app_side", "redesign", "retire", "native_jdbc",
@@ -116,7 +116,7 @@ NOT_MIGRATED = {"retire", "redesign"}
 # The generator writes this file into each generated module; its `module_sha256` is the fingerprint a verified
 # state is bound to (generate_migration.py `generate`, verify/common.py `module_fingerprint`).
 MODULE_SUMMARY = "migration-summary.json"
-GENERATED_BASE = os.path.join("generated", "sql-migration")
+GENERATED_BASE = "generated/sql-migration"
 FINGERPRINT = re.compile(r"[0-9a-f]{64}")
 
 
@@ -596,4 +596,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))

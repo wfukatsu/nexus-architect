@@ -33,7 +33,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ICON_ROOT = os.path.join(ROOT, "templates", "scalar-cloud-icons")
-PROJECT_ICON_DIR = os.path.join("reports", "assets", "scalar-icons")
+PROJECT_ICON_DIR = "reports/assets/scalar-icons"
 
 # Icon ID (the file-name stem the icon set defines) -> the label a diagram writes under it.
 PRODUCTS = (
@@ -100,8 +100,8 @@ def install(project_dir, style, report=None, drawio=False):
     for product_id, label in PRODUCTS:
         name = icon_file(product_id, style)
         shutil.copy2(os.path.join(source, name), os.path.join(dest, name))
-        rel = os.path.relpath(os.path.join(os.path.abspath(dest), name), base)
-        rows.append((label, node_line(product_id, label, rel.replace(os.sep, "/"))))
+        rel = os.path.relpath(os.path.join(os.path.abspath(dest), name), base).replace(os.sep, "/")
+        rows.append((label, node_line(product_id, label, rel)))
 
     copied = []
     if drawio:
@@ -154,8 +154,8 @@ def rebase_images(body, base_dir, out_dir):
         src = m.group("src")
         if src.startswith(REMOTE + ("/", "file://")):
             return m.group(0)
-        rel = os.path.relpath(os.path.normpath(os.path.join(base_dir, src)), out_dir)
-        attrs = m.group("attrs").replace('"%s"' % src, '"%s"' % rel.replace(os.sep, "/"), 1)
+        rel = os.path.relpath(os.path.normpath(os.path.join(base_dir, src)), out_dir).replace(os.sep, "/")
+        attrs = m.group("attrs").replace('"%s"' % src, '"%s"' % rel, 1)
         return "%s@{%s}" % (m.group("id"), attrs)
 
     return IMG_NODE.sub(repl, body)
@@ -232,4 +232,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main())

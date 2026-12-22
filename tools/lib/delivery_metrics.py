@@ -37,8 +37,8 @@ import re
 import subprocess
 import sys
 
-ACTUALS = os.path.join("work", "estimation", "actuals.jsonl")
-MANIFEST = os.path.join("reports", "backlog", "backlog-manifest.json")
+ACTUALS = "work/estimation/actuals.jsonl"
+MANIFEST = "reports/backlog/backlog-manifest.json"
 
 # Names an agent signs with. `claude` is also a given name, so it counts only with the vendor's
 # address; the rest are matched as whole words.
@@ -327,7 +327,7 @@ def apply_manifest(records, estimates):
 
 
 def run_json(cmd, cwd):
-    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         raise RuntimeError("%s: %s" % (" ".join(cmd[:3]), proc.stderr.strip()[:300]))
     return json.loads(proc.stdout or "null")
@@ -335,7 +335,7 @@ def run_json(cmd, cwd):
 
 def detect(repo):
     proc = subprocess.run(["git", "remote", "get-url", "origin"], cwd=repo, capture_output=True,
-                          text=True)
+                          text=True, encoding="utf-8", errors="replace")
     url = proc.stdout.strip()
     if proc.returncode != 0 or not url:
         raise Usage("no git remote in %s; pass provider= and repo=" % repo)
@@ -530,4 +530,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

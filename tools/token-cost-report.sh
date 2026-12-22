@@ -62,6 +62,7 @@
 #
 # PROJECT_DIR defaults to the nearest ancestor of $PWD that contains work/token-usage.json.
 # Exit codes: 0 ok, 1 no ledger / no python3, 2 bad usage.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 set -euo pipefail
 

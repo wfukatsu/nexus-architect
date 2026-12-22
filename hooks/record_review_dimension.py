@@ -23,7 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-FOLDER = os.path.join("work", "review-dimensions")
+FOLDER = "work/review-dimensions"
 
 
 def dimension(text):
@@ -81,6 +81,9 @@ def main():
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     try:
         main()
     except Exception:

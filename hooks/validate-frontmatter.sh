@@ -4,6 +4,7 @@
 # Claude Code feeds them back to the model for self-correction.
 # In CLI mode (file paths as arguments), failures exit 1.
 # Hook mode acts only inside a pipeline project (see in_pipeline_project below).
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 
 # The pipeline project's progress file for a report, or nothing: the nearest
 # work/pipeline-progress.json at or above the file. Hook mode is inert without one (below);
@@ -20,6 +21,7 @@ progress_file_for() {
 
 validate_file() {
   FILE_PATH="$1"
+  case "${OSTYPE:-}" in msys*|cygwin*) FILE_PATH="${FILE_PATH//\\//}" ;; esac  # C:\a\reports\x.md under Git Bash
 
   # Only validate markdown files in reports/ directory
   case "$FILE_PATH" in */reports/*.md|reports/*.md) ;; *) return 0 ;; esac
@@ -153,6 +155,7 @@ fi
 INPUT=$(cat)
 TOOL_NAME=$(hook_field "$INPUT" tool_name)
 FILE_PATH=$(hook_field "$INPUT" tool_input.file_path)
+case "${OSTYPE:-}" in msys*|cygwin*) FILE_PATH="${FILE_PATH//\\//}" ;; esac  # C:\a\reports\x.md under Git Bash
 
 # Only run for Write/Edit tools when invoked as a Claude Code hook
 case "$TOOL_NAME" in Write|Edit) ;; *) exit 0 ;; esac
@@ -172,7 +175,7 @@ in_pipeline_project() {
   return 1
 }
 SESSION_CWD=$(hook_field "$INPUT" cwd)
-case "$FILE_PATH" in /*|"") ;; *) FILE_PATH="${SESSION_CWD:-$PWD}/$FILE_PATH" ;; esac
+case "$FILE_PATH" in /*|[A-Za-z]:/*|"") ;; *) FILE_PATH="${SESSION_CWD:-$PWD}/$FILE_PATH" ;; esac
 in_pipeline_project "$FILE_PATH" || exit 0
 
 # One enabled plugin's copy per tool call (see claim.sh).

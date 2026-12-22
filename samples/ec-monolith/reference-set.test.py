@@ -21,6 +21,8 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import host_shell  # noqa: E402
 SET = os.path.join(HERE, "expected-reports")
 COVERAGE = os.path.join(ROOT, "docs", "ddd-coverage.md")
 
@@ -112,7 +114,7 @@ try:
     for hook in HOOKS:
         bad = []
         for rel in md:
-            r = subprocess.run(["bash", os.path.join(ROOT, "hooks", hook), os.path.join(staged, rel)],
+            r = subprocess.run([host_shell.bash(), os.path.join(ROOT, "hooks", hook), os.path.join(staged, rel)],
                                capture_output=True, text=True)
             if r.returncode != 0:
                 bad.append("%s: %s" % (rel, (r.stderr or r.stdout).strip().splitlines()[:2]))

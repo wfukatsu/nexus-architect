@@ -27,6 +27,7 @@
 # named; `compare` puts two scorecards (or project directories) side by side and says which
 # metrics are comparable (evals/README.md § Outcome evals). A run needs a Claude credential and
 # costs money; nothing here is part of CI.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

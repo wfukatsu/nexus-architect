@@ -59,7 +59,7 @@ def kit_files(boundary):
                     continue
                 path = os.path.join(folder, name)
                 with open(path, encoding="utf-8") as fh:
-                    yield base, os.path.relpath(path, top), fh.read()
+                    yield base, os.path.relpath(path, top).replace(os.sep, "/"), fh.read()
 
 
 def main(argv):
@@ -85,7 +85,7 @@ def main(argv):
     for base, below, text in kit_files(options["boundary"]):
         target = os.path.join(service_dir, "src", base, "java", *package.split("."), below)
         text = text.replace(KIT_PACKAGE, package)
-        shown = os.path.relpath(target, service_dir)
+        shown = os.path.relpath(target, service_dir).replace(os.sep, "/")
         if os.path.exists(target):
             with open(target, encoding="utf-8") as fh:
                 if HEADER.sub("", fh.read()) == text:
@@ -108,4 +108,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

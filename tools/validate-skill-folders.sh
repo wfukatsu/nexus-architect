@@ -12,6 +12,7 @@
 # (tools/lib/skill_paths.py), so a new stage folder is covered without a change here.
 #
 # Exit 1 when a folder fails or when no folder was found; the failing folder is named.
+export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "$#" -gt 0 ]; then CLAUDE=("$@"); else CLAUDE=(claude); fi

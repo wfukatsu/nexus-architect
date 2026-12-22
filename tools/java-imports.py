@@ -117,7 +117,7 @@ def _build_key(service_dir):
         for name in files:
             if name.endswith((".gradle", ".gradle.kts", ".toml", ".lockfile")) or name == "gradle.properties":
                 stat = os.stat(os.path.join(folder, name))
-                out.append([os.path.relpath(os.path.join(folder, name), service_dir), stat.st_size, stat.st_mtime_ns])
+                out.append([os.path.relpath(os.path.join(folder, name), service_dir).replace(os.sep, "/"), stat.st_size, stat.st_mtime_ns])
     return sorted(out)
 
 
@@ -169,7 +169,7 @@ def build_index(service_dir, limit):
     for ident, one in sets.items():
         seen = {outputs[d] for d in one.pop("dirs") if d in outputs}
         own_jars = [j for j in one["jars"] if j.startswith(service_dir + os.sep) and
-                    os.path.join("build", "libs") == os.path.relpath(os.path.dirname(j), service_dir)[-10:]]
+                    "build/libs" == os.path.relpath(os.path.dirname(j), service_dir).replace(os.sep, "/")[-10:]]
         if own_jars:   # another module of this build, seen through its jar: read its sources
             seen.update(mains)
             one["jars"] = [j for j in one["jars"] if j not in own_jars]
@@ -431,7 +431,7 @@ def main(argv):
                 fh.write(with_imports(src, add))
             added, changed = added + len(add), changed + 1
         for name, candidates in undecided.items():
-            open_names[(name, tuple(candidates))].append(os.path.relpath(src.path, service_dir))
+            open_names[(name, tuple(candidates))].append(os.path.relpath(src.path, service_dir).replace(os.sep, "/"))
     print("java-imports: %d imports added to %d of %d files" % (added, changed, len(sources)))
     for (name, candidates), files in sorted(open_names.items()):
         print("undecided: %s in %d file(s) — %s" % (name, len(files), " | ".join(candidates[:6])))
@@ -442,4 +442,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

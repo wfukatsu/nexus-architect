@@ -63,11 +63,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 HOOKS = os.path.join(ROOT, "hooks")
 sys.path.insert(0, HERE)
+import host_shell  # noqa: E402
 
-GRAPH = os.path.join("work", "traceability.json")
-PROGRESS = os.path.join("work", "pipeline-progress.json")
-LEDGER = os.path.join("work", "token-usage.json")
-GATE = os.path.join("reports", "09_verification", "quality-gate.json")
+GRAPH = "work/traceability.json"
+PROGRESS = "work/pipeline-progress.json"
+LEDGER = "work/token-usage.json"
+GATE = "reports/09_verification/quality-gate.json"
 REQUIREMENT_PREFIXES = ("FR-", "NFR-")
 # Citations from these nodes are requirements work (an example cites the rule it illustrates),
 # not design coverage; a node naming one of these skills, or carrying one of these prefixes
@@ -175,9 +176,9 @@ def report_validity(project):
         if not os.path.isfile(path):
             return {"measured": False, "reason": "no %s" % path}
         for f in files:
-            r = subprocess.run(["bash", path, f], capture_output=True, text=True)
+            r = subprocess.run([host_shell.bash(), path, f.replace(os.sep, "/")], capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode != 0:
-                failures[key].append(os.path.relpath(f, project))
+                failures[key].append(os.path.relpath(f, project).replace(os.sep, "/"))
     total = len(failures["frontmatter"]) + len(failures["mermaid"])
     return {"measured": True, "files": len(files), "failures": total,
             "frontmatter_failures": failures["frontmatter"], "mermaid_failures": failures["mermaid"]}
@@ -216,7 +217,7 @@ def test_results(project):
             # A truncated report from a crashed suite is one test in error, never a silent drop.
             acc["tests"] += 1
             acc["errors"] += 1
-            unparsed.append(os.path.relpath(f, project))
+            unparsed.append(os.path.relpath(f, project).replace(os.sep, "/"))
             continue
         cases = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
         for ts in cases:
@@ -356,8 +357,8 @@ GRADERS = [requirement_coverage, open_questions, adrs, report_validity, quality_
            phase_completion, cost, duration, human_effort]
 
 
-TICKS = os.path.join("work", "token-usage.jsonl")
-AUDIT = os.path.join("work", "audit", "events.jsonl")
+TICKS = "work/token-usage.jsonl"
+AUDIT = "work/audit/events.jsonl"
 TIERS = ("opus", "sonnet", "haiku")
 
 
@@ -738,4 +739,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

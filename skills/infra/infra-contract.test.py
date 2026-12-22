@@ -33,6 +33,8 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
+import host_shell  # noqa: E402
 BUNDLE = os.path.join(ROOT, "knowledge", "okf-k8s-tf")
 
 failures = 0
@@ -152,7 +154,7 @@ try:
         json.dump({"checked_at": "2026-09-28T14:00:00Z", "pending_as_of": "2026-09-28", "pages": {}, "releases": {},
                    "pending": {"security/kyverno.md": ["release Kyverno 1.20.0: minor behind stated 1.18 since 2026-11-10",
                                                       "past stale_after 2026-11-01"]}}, fh)
-    run = subprocess.run(["bash", os.path.join(ROOT, "tools", "update-okf-bundle.sh"), "status", "--bundle=k8s-tf"],
+    run = subprocess.run([host_shell.bash(), os.path.join(ROOT, "tools", "update-okf-bundle.sh"), "status", "--bundle=k8s-tf"],
                          env=dict(os.environ, NEXUS_OKF_K8S_TF=bundle, NEXUS_OKF_K8S_TF_UPSTREAM=upstream),
                          capture_output=True, text=True)
     out = run.stdout

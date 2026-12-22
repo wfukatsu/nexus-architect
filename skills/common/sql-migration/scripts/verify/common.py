@@ -258,7 +258,7 @@ class ResidualRunner:
         self.properties, self.binary = str(properties), str(binary)
 
     def _run(self, *args):
-        done = subprocess.run([self.binary, *args], capture_output=True, text=True)
+        done = subprocess.run([self.binary, *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if done.returncode != 0:
             first = next((l for l in done.stderr.splitlines() if l.startswith(("Exception", "Caused by"))), "runtime failed")
             raise RuntimeError(first.split(":", 1)[0])  # the exception class only: messages can carry values

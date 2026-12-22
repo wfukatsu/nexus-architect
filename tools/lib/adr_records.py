@@ -15,7 +15,7 @@ import os
 import re
 import sys
 
-ADR_DIR = os.path.join("reports", "03_design", "adr")
+ADR_DIR = "reports/03_design/adr"
 INDEX = "index.md"
 LABEL = "adr records"
 ID_RE = re.compile(r"^ADR-(\d{3,})$")
@@ -246,4 +246,7 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):  # UTF-8 on every platform (tools/utf8_stdio.test.py)
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv))
