@@ -746,7 +746,11 @@ work/             # Pipeline state and intermediate files
 - Claude Code CLI (latest), for Claude Code plugin usage
 - Codex, for Codex usage
 - Python 3.9+, with the packages of `requirements.txt` (`pip install -r requirements.txt`): the
-  contract suites, the consolidated report and the SQL migration converter use them
+  contract suites, the consolidated report and the SQL migration converter use them. The hooks,
+  the skills and the shell scripts start it as `python3` on every platform
+- On Windows: Git for Windows (the hooks and the shell scripts run under its bash, not under the
+  WSL launcher), and a `python3` on `PATH` — a python.org install has `python.exe` and `py.exe`
+  only, so copy `python.exe` to `python3.exe` beside it
 - Node.js 18+ and `mmdc` (optional, for Mermaid rendering: `npm install -g @mermaid-js/mermaid-cli`)
 
 `/architect:doctor` (`tools/doctor.sh`) reports which of these are missing or below their version,

@@ -64,6 +64,16 @@ def main():
         tools = by_check(Dr.check_tools())
         check("bash, git and python3 are required checks", all(tools[t]["status"] == "ok" for t in ("bash", "git", "python3")))
         check("the optional tools never FAIL", all(tools[t]["status"] in ("ok", "warn") for t in ("gh", "glab", "claude", "rtk")))
+
+        def no_python3(name):
+            return None if name == "python3" else shutil.which(name)
+        missing = by_check(Dr.check_tools(which=no_python3, os_name="posix"))["python3"]
+        check("no python3 on PATH is a failure that says what starts the interpreter by that name",
+              missing["status"] == "FAIL" and "start the interpreter as `python3`" in missing["detail"]
+              and "python.org" not in missing["detail"], missing)
+        missing = by_check(Dr.check_tools(which=no_python3, os_name="nt"))["python3"]
+        check("on Windows it also says that the usual install has no python3 and how to provide one",
+              missing["status"] == "FAIL" and "copy python.exe to python3.exe" in missing["detail"], missing)
         # A stand-in `claude` on PATH, so the compatibility check is exercised on every machine
         # rather than only where Claude Code is installed (#221): one version per verdict.
         bindir = os.path.join(root, "bin")
@@ -361,6 +371,13 @@ def main():
               r.returncode == 1 and json.loads(r.stdout)["project"] == os.path.abspath(proj), r.stderr)
         r = subprocess.run([host_shell.bash(), os.path.join(ROOT, "tools", "doctor.sh"), proj], capture_output=True, text=True)
         check("the shell wrapper runs it", r.returncode == 1 and "nexus-architect doctor" in r.stdout, r.stderr)
+        empty = os.path.join(root, "no-commands")
+        os.makedirs(empty)
+        r = subprocess.run([host_shell.bash(), os.path.join(ROOT, "tools", "doctor.sh"), proj], capture_output=True,
+                           text=True, encoding="utf-8", env=dict(os.environ, PATH=empty))
+        check("without python3 the wrapper says so in one line instead of `command not found`",
+              r.returncode == 1 and r.stdout == "" and len(r.stderr.splitlines()) == 1
+              and "python3 is not on PATH" in r.stderr and "python3.exe" in r.stderr, r.stderr)
         check("usage errors exit 2",
               subprocess.run([sys.executable, os.path.join(HERE, "doctor.py"), "--json"], capture_output=True).returncode == 2
               and subprocess.run([sys.executable, os.path.join(HERE, "doctor.py"), proj, "format=xml"], capture_output=True).returncode == 2
