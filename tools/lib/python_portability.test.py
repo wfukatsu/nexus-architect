@@ -93,11 +93,53 @@ def main():
     check("the same code without its guards is",
           ids("import curses\nimport winreg\nimport pwd\nimport os\nuid = os.getuid()\nos.killpg(1, 9)\n")
           == ["PP-MOD-001", "PP-MOD-002", "PP-PERM-001", "PP-PROC-003"])
-    findings, accepted = P.scan_text('data = open(path)  # portability: read back by the same host only\n')
+    findings, accepted, invalid = P.scan_text('data = open(path)  # portability: read back by the same host only\n')
     check("a line marked `# portability: <reason>` is reported as accepted with its reason, not as a finding",
           findings == [] and [(a["id"], a["reason"]) for a in accepted] == [("PP-ENC-001", "read back by the same host only")], accepted)
     check("a try that catches something else is not a guard",
           ids("try:\n    import termios\nexcept KeyError:\n    pass\n") == ["PP-MOD-001"])
+
+    print("guards that do not protect what they stand over")
+    def hits(text):
+        return [(f["id"], f["os"]) for f in P.scan_text(text)[0]]
+    check("fcntl in the Windows branch is a finding; msvcrt there and fcntl in the else are not",
+          hits('import sys\nif sys.platform == "win32":\n    import fcntl\n') == [("PP-LOCK-001", ["windows"])]
+          and hits('import os\nif os.name == "nt":\n    import msvcrt\nelse:\n    import fcntl\n') == [])
+    check("msvcrt in the POSIX branch is a finding for the platforms that reach it",
+          hits('import os\nif os.name == "posix":\n    import msvcrt\n') == [("PP-LOCK-002", ["macos", "linux"])])
+    check("a capability check covers the name it tests and no other",
+          hits('import os\nif hasattr(os, "path"):\n    import fcntl\n') == [("PP-LOCK-001", ["windows"])]
+          and hits('import os\nif hasattr(os, "getuid"):\n    os.getuid()\n    os.geteuid()\n') == [("PP-PERM-001", ["windows"])])
+    check("a handler that raises again, a broad handler and a handler for another import guard nothing",
+          ids("try:\n    import fcntl\nexcept ImportError:\n    raise\n") == ["PP-LOCK-001"]
+          and ids("try:\n    import fcntl\nexcept Exception:\n    raise\n") == ["PP-LOCK-001"]
+          and ids("try:\n    import fcntl\nexcept Exception:\n    fcntl = None\n") == ["PP-LOCK-001"]
+          and ids("try:\n    import fcntl\nexcept ImportError:\n    fcntl = None\nimport termios\n") == ["PP-MOD-001"])
+    check("a condition that is not a platform test changes nothing",
+          ids('import os\nif os.environ.get("CI"):\n    import fcntl\n') == ["PP-LOCK-001"])
+    check("leaving early on one platform guards what follows, in either spelling",
+          ids('import sys\nif sys.platform == "win32":\n    raise SystemExit(1)\nimport fcntl\n') == []
+          and ids('import sys\nif sys.platform.startswith("win"):\n    sys.exit(1)\nimport fcntl\n') == []
+          and ids('import sys\nif sys.platform == "darwin":\n    sys.exit(1)\nimport fcntl\n') == ["PP-LOCK-001"])
+
+    print("marks are comments with a reason")
+    findings, accepted, invalid = P.scan_text('data = open("# portability: example")\n')
+    check("a marker inside a string literal accepts nothing", [f["id"] for f in findings] == ["PP-ENC-001"] and accepted == [])
+    findings, accepted, invalid = P.scan_text('data = open(path)  # portability:\nother = open(path)  # portability: -\n')
+    check("a marker without a reason hides nothing and is reported itself",
+          [f["line"] for f in findings] == [1, 2] and accepted == [] and [m["line"] for m in invalid] == [1, 2], (findings, invalid))
+
+    print("CSV row ends")
+    def csv_case(newline):
+        return P.scan_text('import csv\nwith open("o.csv", "w", encoding="utf-8"%s) as out:\n    csv.writer(out)\n' % newline)[0]
+    check('newline="" is right', csv_case(', newline=""') == [])
+    check("no newline= breaks on Windows only", [(f["id"], f["os"]) for f in csv_case("")] == [("PP-ENC-003", ["windows"])])
+    wrong = csv_case(', newline="\\r\\n"')
+    check('newline="\\r\\n" doubles the row end on every platform',
+          [(f["id"], f["os"]) for f in wrong] == [("PP-ENC-003", list(P.OSES))] and "needs_review" not in wrong[0], wrong)
+    dynamic = csv_case(", newline=row_end")
+    check("a value the scanner cannot read is a finding marked for review",
+          [f["id"] for f in dynamic] == ["PP-ENC-003"] and dynamic[0].get("needs_review") is True, dynamic)
 
     print("what must not be flagged")
     clean = ('import csv, os, subprocess, sys, tempfile, multiprocessing\n'
@@ -133,6 +175,123 @@ def main():
         code, out, err = cli("scan", empty, "format=json")
         check("a file that cannot be parsed is reported as not read and fails the scan, never passed over",
               code == 1 and [u["file"] for u in json.loads(out)["unparsed"]] == ["broken.py"], (code, out))
+    print("a change-scoped scan")
+    with tempfile.TemporaryDirectory(prefix="pp-git-") as repo:
+        def git(*args):
+            done = subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                                   "-c", "commit.gpgsign=false"] + list(args), capture_output=True, text=True, encoding="utf-8")
+            assert done.returncode == 0, done.stderr
+        def put(name, text):
+            os.makedirs(os.path.dirname(os.path.join(repo, name)) or repo, exist_ok=True)
+            with open(os.path.join(repo, name), "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(text)
+        git("init", "-q")
+        put("app/legacy.py", "import fcntl\n")                                # there before the change
+        put("app/store.py", "def load(path):\n    return path\n")
+        put("app/report.py", "from app import store\n")                       # calls what the change touches
+        put("app/other.py", "VALUE = 1\n")
+        git("add", "-A"); git("commit", "-q", "-m", "base")
+        put("app/store.py", "def load(path):\n    return open(path).read()\n")    # the change
+        put("app/new.py", "import termios\n")                                  # untracked
+        code, out, err = cli("scan", repo, "changed=worktree", "format=json")
+        report = json.loads(out) if out.strip().startswith("{") else {}
+        check("only the changed and the new file are findings",
+              code == 1 and sorted((f["file"], f["id"]) for f in report.get("findings", []))
+              == [("app/new.py", "PP-MOD-001"), ("app/store.py", "PP-ENC-001")], (code, out[-400:], err))
+        check("the violation that was already there is baseline, apart from the change",
+              [(f["file"], f["id"]) for f in report.get("baseline", [])] == [("app/legacy.py", "PP-LOCK-001")]
+              and report.get("changed_files") == ["app/new.py", "app/store.py"])
+        check("an unchanged file that imports a changed module is named for the reader",
+              report.get("callers") == ["app/report.py"], report.get("callers"))
+        put("app/store.py", "def load(path):\n    return open(path, encoding='utf-8').read()\n")
+        os.remove(os.path.join(repo, "app", "new.py"))
+        code, out, err = cli("scan", repo, "changed=worktree", "format=json")
+        check("a clean change passes although the baseline is not clean",
+              code == 0 and json.loads(out)["summary"] == {"findings": 0, "accepted": 0, "invalid_marks": 0, "unparsed": 0,
+                                                           "by_severity": {}, "baseline": 1}, (code, out[-300:]))
+        git("add", "-A"); git("commit", "-q", "-m", "change")
+        code, out, err = cli("scan", repo, "changed=HEAD~1", "format=json")
+        check("changed=<ref> takes the files changed since that commit",
+              code == 0 and json.loads(out)["changed_files"] == ["app/store.py"], (code, out[-300:], err))
+        code, out, err = cli("scan", repo, "files=app/legacy.py,app/other.py", "format=json")
+        check("files= scans exactly the files named",
+              code == 1 and json.loads(out)["files"] == 2 and [f["file"] for f in json.loads(out)["findings"]] == ["app/legacy.py"])
+        check("changed= with a ref git does not know is a usage error", cli("scan", repo, "changed=no-such-ref")[0] == 2)
+    with tempfile.TemporaryDirectory(prefix="pp-plain-") as plain:
+        check("changed= outside a git work tree is a usage error, not a silent full scan",
+              cli("scan", plain, "changed=worktree")[0] == 2)
+
+    print("the verdict is decided, every case")
+    clean = {"python_in_scope": True, "os": list(P.OSES), "findings": [], "unparsed": [], "invalid_marks": []}
+    def finding(severity):
+        return {"id": "X", "severity": severity}
+    def ran(**states):
+        return {"platforms": {name: ({"state": value, "native": True} if isinstance(value, str) else value)
+                              for name, value in states.items()}}
+    everywhere = ran(windows="pass", macos="pass", linux="pass")
+    def decide(report=clean, evidence=everywhere, **more):
+        result = P.verdict(dict(report, **more), evidence)
+        return result["verdict"], result["gate"]
+    check("no Python: not-applicable", decide(python_in_scope=False) == ("not-applicable", "not-applicable"))
+    check("nothing found, a native pass on every required platform: portable", decide() == ("portable", "PASS"))
+    check("minor findings only, complete passes: portable-with-findings, and the gate can still pass",
+          decide(findings=[finding("minor")]) == ("portable-with-findings", "PASS"))
+    check("a major finding: not-portable, CONDITIONAL at best", decide(findings=[finding("major")]) == ("not-portable", "CONDITIONAL"))
+    check("a critical finding the reader added: not-portable, FAIL",
+          decide(evidence=dict(everywhere, findings=[finding("critical")])) == ("not-portable", "FAIL"))
+    check("a required platform's tests failed: not-portable, FAIL",
+          decide(evidence=ran(windows="fail", macos="pass", linux="pass")) == ("not-portable", "FAIL"))
+    check("a required platform the code does not support: not-portable",
+          decide(evidence=ran(windows="unsupported", macos="pass", linux="pass")) == ("not-portable", "CONDITIONAL"))
+    check("a file not read or a mark without a reason: not-portable",
+          decide(unparsed=[{"file": "a.py"}])[0] == "not-portable" and decide(invalid_marks=[{"line": 1}])[0] == "not-portable")
+    for label, evidence in (("no entry", ran(windows="pass", linux="pass")),
+                            ("not-run", ran(windows="pass", macos="not-run", linux="pass")),
+                            ("not-applicable claimed for a required platform", ran(windows="pass", macos="not-applicable", linux="pass")),
+                            ("a pass that was not native — WSL, a container, a mock",
+                             ran(windows={"state": "pass", "native": False}, macos="pass", linux="pass")),
+                            ("a pass that does not say it was native", ran(windows={"state": "pass"}, macos="pass", linux="pass"))):
+        check("missing evidence (%s): unverified, never portable, CONDITIONAL at best" % label,
+              decide(evidence=evidence) == ("unverified", "CONDITIONAL"), decide(evidence=evidence))
+    check("no evidence at all: unverified", decide(evidence={}) == ("unverified", "CONDITIONAL"))
+    check("a skipped platform with a named waiver: unverified, CONDITIONAL",
+          decide(evidence=ran(windows={"state": "skipped", "waiver": "issue 12: no runner until Q3"}, macos="pass", linux="pass"))
+          == ("unverified", "CONDITIONAL"))
+    check("a skipped platform without a waiver: unverified, and the gate FAILs",
+          decide(evidence=ran(windows="skipped", macos="pass", linux="pass")) == ("unverified", "FAIL"))
+    check("findings outrank missing evidence: not-portable",
+          decide(findings=[finding("major")], evidence={})[0] == "not-portable")
+    check("a platform outside the support contract needs no evidence",
+          decide(os=["linux"], evidence=ran(linux="pass")) == ("portable", "PASS"))
+    exhaustive = set()
+    for severity in (None, "minor", "major", "critical"):
+        for state in P.STATES + (None,):
+            for native in (True, False):
+                evidence = ran(linux="pass", macos="pass", **({} if state is None else {"windows": {"state": state, "native": native}}))
+                result = P.verdict(dict(clean, findings=[finding(severity)] if severity else []), evidence)
+                exhaustive.add(result["verdict"])
+                if not (state == "pass" and native):
+                    check("  no %s finding, windows %s (native %s): not portable in any form" % (severity, state, native),
+                          result["verdict"] in ("unverified", "not-portable") and result["gate"] != "PASS", result)
+    check("every combination lands on one of the five verdicts",
+          exhaustive == {"portable", "portable-with-findings", "unverified", "not-portable"})
+    bad = None
+    try:
+        P.verdict(clean, ran(windows="green"))
+    except ValueError as exc:
+        bad = exc
+    check("an evidence state outside the rule's six is refused, not guessed", bad is not None)
+    with tempfile.TemporaryDirectory(prefix="pp-verdict-") as work:
+        for name, data in (("scan.json", clean), ("all.json", everywhere), ("none.json", {})):
+            with open(os.path.join(work, name), "w", encoding="utf-8") as handle:
+                json.dump(data, handle)
+        code, out, err = cli("verdict", "report=" + os.path.join(work, "scan.json"), "evidence=" + os.path.join(work, "all.json"), "format=json")
+        check("the verdict command exits 0 on portable", code == 0 and json.loads(out)["verdict"] == "portable", (code, out, err))
+        code, out, err = cli("verdict", "report=" + os.path.join(work, "scan.json"), "evidence=" + os.path.join(work, "none.json"))
+        check("and 1 on unverified, naming the platforms without a native pass",
+              code == 1 and out.startswith("unverified") and "windows" in out, (code, out, err))
+        check("without both files it is a usage error", cli("verdict", "report=" + os.path.join(work, "scan.json"))[0] == 2)
+
     check("an unknown operating system, an unknown option and a missing path are usage errors",
           [cli("scan", SAMPLES, "os=solaris")[0], cli("scan", SAMPLES, "level=high")[0], cli("scan", os.path.join(SAMPLES, "nowhere"))[0],
            cli()[0]] == [2, 2, 2, 2])
