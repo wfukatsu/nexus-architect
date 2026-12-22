@@ -139,7 +139,11 @@ def build_index(service_dir, limit):
     script, log = os.path.join(folder, "init.gradle"), os.path.join(folder, "gradle.log")
     with open(script, "w", encoding="utf-8") as fh:
         fh.write(INIT)
-    code, _, at_limit = GRADLE.run(command + ["--console=plain", "-q", "--no-configuration-cache", "-I", script,
+    unsafe_path, unsafe = GRADLE.batch_unsafe(command, [script])
+    if unsafe_path or unsafe:
+        raise Failed("%s is a batch file, and cmd.exe would not read this path as written: %s. Run from a folder "
+                     "whose path has none of & | < > ^ %% !" % (os.path.basename(command[0]), unsafe_path or unsafe[0]))
+    code, _, at_limit, _ = GRADLE.run(command + ["--console=plain", "-q", "--no-configuration-cache", "-I", script,
                                               "javaImportsIndex"], service_dir, log, limit)
     with open(log, encoding="utf-8", errors="replace") as fh:
         lines = fh.read().splitlines()

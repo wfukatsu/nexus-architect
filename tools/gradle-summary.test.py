@@ -4,6 +4,7 @@
 
 Usage: python3 tools/gradle-summary.test.py     (exit 1 on failure)
 """
+import importlib.util
 import os
 import subprocess
 import sys
@@ -15,6 +16,9 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 import host_shell  # noqa: E402
 
 TOOL = os.path.join(HERE, "gradle-summary.py")
+_spec = importlib.util.spec_from_file_location("gradle_summary", TOOL)
+G = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(G)
 FAILURES = 0
 
 
@@ -208,6 +212,64 @@ def main():
             check("a batch file is not given an argument cmd.exe would read differently",
                   r.returncode == 2 and "'-Dname=a&b'" in r.stderr
                   and not os.path.exists(os.path.join(svc, "b")), r.stderr)
+
+        print("the path of a batch wrapper")
+        bat = lambda folder: [folder + "\\gradlew.bat"]
+        check("a space or a Japanese letter in it is passed as it is",
+              G.batch_unsafe(bat("C:\\work\\my svc"), []) == (None, [])
+              and G.batch_unsafe(bat("C:\\work\\注文サービス"), []) == (None, []))
+        refused = [c for c in "&|<>^%!" if G.batch_unsafe(bat("C:\\work\\a%sb" % c), [])[0] == bat("C:\\work\\a%sb" % c)[0]]
+        check("one cmd.exe would read differently is named, for each of & | < > ^ % !", refused == list("&|<>^%!"), refused)
+        check("a wrapper that is no batch file is not judged by cmd.exe's rules",
+              G.batch_unsafe(["/work/a&b/gradlew"], ["-Dname=a&b"]) == (None, []))
+        spaced = service(root, name="my svc 注文")
+        r = run(spaced, "--", "green")
+        check("a build in a folder with a space and Japanese letters in its name runs",
+              r.returncode == 0 and "green: 3 tests" in r.stdout, r.stdout + r.stderr)
+        if os.name == "nt":
+            for name in ("a&b", "50%off", "wow!"):
+                odd = service(root, name=name)
+                r = run(odd, "--", "green")
+                check("a build in a folder named %s is refused before anything is started" % name,
+                      r.returncode == 2 and "its own path" in r.stderr and not os.path.isdir(os.path.join(odd, "build")),
+                      (r.returncode, r.stderr))
+
+            print("the job a Windows build runs in")
+            # A process whose first act is to start another, which then outlives it unless the job
+            # holds both: the child is in the job only if the parent was put there before it ran.
+            beat = os.path.join(root, "job.beat")
+            child = ("import time\nwhile True:\n    open(%r, 'a').write('x')\n    time.sleep(0.1)\n" % beat)
+            parent = "import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', %r])\ntime.sleep(60)\n" % child
+            size = lambda: os.path.getsize(beat) if os.path.exists(beat) else 0
+            proc, job = G.start_group([sys.executable, "-c", parent], stdin=subprocess.DEVNULL)
+            waited = time.time()
+            while size() == 0 and time.time() - waited < 20:
+                time.sleep(0.05)
+            problem = G.stop_group(proc, job)
+            stopped_at = size()
+            time.sleep(1.0)
+            check("a child started as the first thing the build does is stopped with it",
+                  stopped_at > 0 and size() == stopped_at and problem is None and proc.poll() is not None,
+                  (stopped_at, size(), problem))
+            G.release_group(job)
+
+            class Kernel:       # the real one, but for the calls a check makes fail
+                def __init__(self, **failing):
+                    self.failing = failing
+
+                def __getattr__(self, name):
+                    return self.failing.get(name) or getattr(G._kernel, name)
+
+            proc, job = G.start_group([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.DEVNULL)
+            problem = G.stop_group(proc, job, kernel=Kernel(TerminateJobObject=lambda job, code: 0))
+            check("a job that cannot be terminated is said, and the wrapper is stopped all the same",
+                  problem is not None and "could not be terminated" in problem and proc.poll() is not None, problem)
+            G.release_group(job)
+            proc, job = G.start_group([sys.executable, "-c", "import time; time.sleep(60)"], stdin=subprocess.DEVNULL)
+            problem = G.stop_group(proc, job, kernel=Kernel(QueryInformationJobObject=lambda *args: 0))
+            check("a job that will not say what is left is not taken to be empty",
+                  problem is not None and "would not say" in problem and proc.poll() is not None, problem)
+            G.release_group(job)
 
     print("%d failure(s)" % FAILURES)
     return 1 if FAILURES else 0

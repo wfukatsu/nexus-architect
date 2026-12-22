@@ -109,10 +109,13 @@ def gradle_command(service_dir):
 
 
 def batch_unsafe(command, gradle_args):
-    """The Gradle arguments cmd.exe would not read as written, when the build is a batch file."""
+    """What cmd.exe would not read as written when the build is a batch file: (the path of the
+    file itself or None, the Gradle arguments). A space or a non-ASCII letter in either is quoted
+    and passes; `%` and `!` are expanded even inside quotes, and `&` splits an unquoted path."""
     if not command[0].lower().endswith((".bat", ".cmd")):
-        return []
-    return [a for a in gradle_args if any(ch in a for ch in CMD_SPECIAL)]
+        return None, []
+    path = command[0] if any(ch in command[0] for ch in CMD_SPECIAL) else None
+    return path, [a for a in gradle_args if any(ch in a for ch in CMD_SPECIAL)]
 
 
 # The build is started in a group of its own, and the group is what is stopped at the limit: the
@@ -142,41 +145,72 @@ if os.name == "nt":
                     ("TotalPageFaultCount", wintypes.DWORD), ("TotalProcesses", wintypes.DWORD),
                     ("ActiveProcesses", wintypes.DWORD), ("TotalTerminatedProcesses", wintypes.DWORD)]
 
-    def _active(job):
+    _ntdll = ctypes.WinDLL("ntdll")
+    _ntdll.NtResumeProcess.restype = ctypes.c_long
+    _ntdll.NtResumeProcess.argtypes = (wintypes.HANDLE,)
+    CREATE_SUSPENDED = 0x00000004
+    STOP_WAIT = 10
+
+    def _active(job, kernel):
+        """How many processes of the job are running, or None when the job would not say."""
         info = _JobAccounting()
-        if not _kernel.QueryInformationJobObject(job, 1, ctypes.byref(info), ctypes.sizeof(info), None):
-            return 0
+        if not kernel.QueryInformationJobObject(job, 1, ctypes.byref(info), ctypes.sizeof(info), None):
+            return None
         return info.ActiveProcesses
 
     def start_group(command, **options):
         job = _kernel.CreateJobObjectW(None, None)
         if not job:
             raise ctypes.WinError(ctypes.get_last_error())
+        # Started suspended, put in the job, then let go: a process that ran first could start a
+        # child before the assignment, and that child would be outside the job for good.
         try:
-            proc = subprocess.Popen(command, **options)
+            proc = subprocess.Popen(command, creationflags=CREATE_SUSPENDED, **options)
         except BaseException:
             _kernel.CloseHandle(job)
             raise
+        problem = None
         if not _kernel.AssignProcessToJobObject(job, int(proc._handle)):
-            error = ctypes.get_last_error()
+            problem = ctypes.WinError(ctypes.get_last_error())
+        else:
+            status = _ntdll.NtResumeProcess(int(proc._handle))
+            if status != 0:
+                problem = OSError("the build was started but could not be resumed (NTSTATUS 0x%08X)" % (status & 0xFFFFFFFF))
+        if problem:
             proc.kill()
             proc.wait()
             _kernel.CloseHandle(job)
-            raise ctypes.WinError(error)
+            raise problem
         return proc, job
 
-    def stop_group(proc, job):
-        _kernel.TerminateJobObject(job, 1)
+    def stop_group(proc, job, kernel=None):
+        """Stop everything in the job. Returns None, or what could not be stopped or confirmed."""
+        kernel = kernel or _kernel
+        problem = None
+        if not kernel.TerminateJobObject(job, 1):
+            problem = ("the build's job could not be terminated (%s): only the wrapper was stopped, and what it "
+                       "started may still be running" % ctypes.FormatError(ctypes.get_last_error()).strip())
+            proc.kill()
         try:
-            proc.wait(timeout=10)
+            proc.wait(timeout=STOP_WAIT)
         except subprocess.TimeoutExpired:
-            pass
+            problem = problem or "the wrapper was still running %d s after it was stopped" % STOP_WAIT
         # The wrapper has ended; what it started ends a moment later, and until then holds the log
         # open, which Windows will not let anyone move.
-        deadline = time.monotonic() + 10
-        while _active(job) and time.monotonic() < deadline:
+        deadline = time.monotonic() + STOP_WAIT
+        while True:
+            active = _active(job, kernel)
+            if active is None:
+                return problem or "the job would not say whether everything the build started has ended"
+            if active == 0:
+                return problem
+            if time.monotonic() >= deadline:
+                return problem or ("%d process(es) the build started were still running %d s after it was stopped"
+                                   % (active, STOP_WAIT))
             time.sleep(0.05)
 
+    # The job is not made to kill what is left when its handle closes: a build that ends in time
+    # leaves a Gradle daemon behind on purpose, and the next build is fast because of it.
     def release_group(job):
         _kernel.CloseHandle(job)
 else:
@@ -196,23 +230,25 @@ else:
                 break
             except subprocess.TimeoutExpired:
                 continue
+        return None
 
     def release_group(group):
         pass
 
 
 def run(command, cwd, log_path, limit):
-    """(exit code, seconds, reached the limit). At the limit the build's whole group is stopped."""
+    """(exit code, seconds, reached the limit, what could not be stopped or None). At the limit
+    the build's whole group is stopped."""
     started = time.time()
     with open(log_path, "wb") as log:
         proc, group = start_group(command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
                                   stdin=subprocess.DEVNULL)
         try:
             code = proc.wait(timeout=limit)
-            return code, time.time() - started, False
+            return code, time.time() - started, False, None
         except subprocess.TimeoutExpired:
-            stop_group(proc, group)
-            return 124, time.time() - started, True
+            problem = stop_group(proc, group)
+            return 124, time.time() - started, True, problem
         finally:
             release_group(group)
 
@@ -286,7 +322,11 @@ def main(argv):
     if command is None:
         return usage("no %s in %s and no gradle on PATH"
                      % ("gradlew.bat" if os.name == "nt" else "gradlew", service_dir))
-    unsafe = batch_unsafe(command, gradle_args)
+    unsafe_path, unsafe = batch_unsafe(command, gradle_args)
+    if unsafe_path:
+        return usage("%s is a batch file, and cmd.exe would not read its own path as written: %r. "
+                     "Run the build from a folder whose path has none of & | < > ^ %% !"
+                     % (os.path.basename(command[0]), unsafe_path))
     if unsafe:
         return usage("%s is a batch file, and cmd.exe would not read this argument as written: %s"
                      % (os.path.basename(command[0]), " ".join(repr(a) for a in unsafe)))
@@ -296,7 +336,7 @@ def main(argv):
     started = time.time()
     handle, running_log = tempfile.mkstemp(prefix="gradle-summary-", suffix=".log")
     os.close(handle)
-    code, seconds, at_limit = run(command + ["--console=plain"] + gradle_args, service_dir,
+    code, seconds, at_limit, not_stopped = run(command + ["--console=plain"] + gradle_args, service_dir,
                                   running_log, options["limit"])
     os.makedirs(log_dir, exist_ok=True)
     shutil.move(running_log, log_path)
@@ -307,6 +347,8 @@ def main(argv):
     if at_limit:
         out.append("gradle %s: stopped at the limit of %d s, not finished (log: %s)"
                    % (" ".join(gradle_args), options["limit"], log_path))
+        if not_stopped:
+            out.append("NOT ALL STOPPED: %s" % not_stopped)
     else:
         out.append("gradle %s: exit %d in %d s (log: %s)" % (" ".join(gradle_args), code, round(seconds), log_path))
     if code != 0:

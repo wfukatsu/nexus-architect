@@ -959,7 +959,9 @@ with tempfile.TemporaryDirectory() as tmp:
         result = bash(command, cwd=cwd)
         check("FAIL blocks a hand-off aimed at the project from %s: %r"
               % (os.path.basename(cwd), command.replace(tmp, "<tmp>").replace(tmp.replace(os.sep, "/"), "<tmp>")),
-              result.returncode == 2 and verdict_file in result.stderr, (result.returncode, result.stderr[:120]))
+              # the same file, however the platform spells its drive and separators
+              result.returncode == 2 and os.path.normcase(verdict_file) in os.path.normcase(result.stderr),
+              (result.returncode, result.stderr[:120]))
     for command, cwd in (("gh api repos/o/r/pulls", inner), ("gh api repos/o/r/pulls/3/merge", inner),
                          ("glab api projects/1/merge_requests", inner), ('git commit -m "git push later"', inner),
                          ('echo "git push"', inner), ("git push --dry-run && git status", inner),
