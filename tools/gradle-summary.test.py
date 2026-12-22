@@ -174,7 +174,8 @@ def main():
         took = time.time() - began
         check("it is stopped at the limit and exits 124, saying it did not finish",
               r.returncode == 124 and took < 20
-              and "stopped at the limit of 2 s, not finished" in r.stdout.splitlines()[0], (r.returncode, took, r.stdout))
+              and "stopped at the limit of 2 s, not finished" in r.stdout.splitlines()[0],
+              (r.returncode, took, r.stdout, r.stderr))
         before = beats(svc)
         time.sleep(1.0)
         check("what the build started is stopped with it, not left running",

@@ -132,6 +132,21 @@ if os.name == "nt":
     _kernel.TerminateJobObject.argtypes = (wintypes.HANDLE, wintypes.UINT)
     _kernel.CloseHandle.restype = wintypes.BOOL
     _kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    _kernel.QueryInformationJobObject.restype = wintypes.BOOL
+    _kernel.QueryInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD,
+                                                  wintypes.LPVOID)
+
+    class _JobAccounting(ctypes.Structure):     # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION
+        _fields_ = [("TotalUserTime", ctypes.c_int64), ("TotalKernelTime", ctypes.c_int64),
+                    ("ThisPeriodTotalUserTime", ctypes.c_int64), ("ThisPeriodTotalKernelTime", ctypes.c_int64),
+                    ("TotalPageFaultCount", wintypes.DWORD), ("TotalProcesses", wintypes.DWORD),
+                    ("ActiveProcesses", wintypes.DWORD), ("TotalTerminatedProcesses", wintypes.DWORD)]
+
+    def _active(job):
+        info = _JobAccounting()
+        if not _kernel.QueryInformationJobObject(job, 1, ctypes.byref(info), ctypes.sizeof(info), None):
+            return 0
+        return info.ActiveProcesses
 
     def start_group(command, **options):
         job = _kernel.CreateJobObjectW(None, None)
@@ -156,6 +171,11 @@ if os.name == "nt":
             proc.wait(timeout=10)
         except subprocess.TimeoutExpired:
             pass
+        # The wrapper has ended; what it started ends a moment later, and until then holds the log
+        # open, which Windows will not let anyone move.
+        deadline = time.monotonic() + 10
+        while _active(job) and time.monotonic() < deadline:
+            time.sleep(0.05)
 
     def release_group(job):
         _kernel.CloseHandle(job)
