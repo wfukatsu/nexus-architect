@@ -388,6 +388,33 @@ with tempfile.TemporaryDirectory() as tmp:
     check("outside a pipeline project the recorder writes no marker",
           recorder_markers() == ["record_token_usage-toolu_R"], recorder_markers())
 
+    # The two halves share one marker directory: the first of TMPDIR, TEMP and TMP that is set.
+    for name in ("TEMP", "TMP"):
+        there = os.path.join(tmp, "by-" + name)
+        os.makedirs(there)
+        only = {k: v for k, v in env.items() if k not in ("TMPDIR", "TEMP", "TMP")}
+        only[name] = there
+        fire("validate-frontmatter.sh", "toolu_T", env=only)
+        fire("record_token_usage.py", "toolu_T", (sys.executable,), ctx, env=only)
+        found = sorted(os.listdir(os.path.join(there, "nexus-architect-hooks"))) \
+            if os.path.isdir(os.path.join(there, "nexus-architect-hooks")) else []
+        check("with only %s set, the shell and the Python half write their markers to it" % name,
+              found == ["record_token_usage-toolu_T", "validate-frontmatter-toolu_T"], found)
+    # And where the platform sets them itself (TMPDIR on macOS, TEMP on Windows, neither on Linux).
+    plain = {k: v for k, v in env.items() if k != "TMPDIR"}
+    if "TMPDIR" in os.environ:
+        plain["TMPDIR"] = os.environ["TMPDIR"]
+    said = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                           "import record_token_usage as r; print(r.marker_dir())", HERE],
+                          env=plain, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    unique = "toolu_shared_%d" % os.getpid()
+    fire("validate-frontmatter.sh", unique, env=plain)
+    marker = os.path.join(said, "validate-frontmatter-" + unique)
+    check("in the platform's own environment the shell half's marker is where the Python half looks",
+          bool(said) and os.path.isdir(marker), marker)
+    if os.path.isdir(marker):
+        os.rmdir(marker)
+
     # Usage comes from the session transcript and from the sub-agent transcripts Claude Code
     # writes beside it (<dir>/<session>/subagents/agent-*.jsonl); one message id counts once, and
     # every file is read from where the previous firing left it.
