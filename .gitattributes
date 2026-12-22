@@ -1,0 +1,7 @@
+# One set of bytes on every platform. Without this, Git for Windows checks text out with CRLF:
+# a shell script then fails under bash, and a fixture whose sha256 is recorded no longer matches.
+* text=auto eol=lf
+
+# Run by cmd.exe, which wants CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
