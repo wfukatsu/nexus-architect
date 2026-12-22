@@ -184,6 +184,7 @@ merges).
 | `/architect:revise-knowledge` | opus | Re-verify the k8s-tf bundle documents awaiting it against their public upstream and revise the design guidance that fell behind — the judgement step the model-free weekly refresh (`.github/workflows/refresh-okf-k8s-tf.yml`) leaves out. Collects first unless `--no-collect`; `--doc=<path>` limits the scope (repeatable); `--dry-run` lists the scope and reasons only. Never rewrites the observed-implementation tier |
 | `/architect:doctor` | haiku | Install and project health: plugins at a checkout's version (`--checkout`, or detected) and enabled, hooks registered and guarded, the environment (Python 3.9+, the `requirements.txt` packages, Node and `mmdc`, the skill listing budget — warnings only), the two knowledge bundles present, pinned and fresh, the project's layout, registry, Open Questions store, audit log, learned rules, claims and engineering standards parseable, and a code-intelligence provider (Claude Code LSP plugin with its language server, or Serena MCP) for each language of 20 or more files under the registry's `target_path` — warnings only (wraps `tools/doctor.sh`; never writes) |
 | `/architect:explain` | sonnet | Explain a generated artifact — architect or product report, generated code, UI mock, frontend — grounded in its files, separating fact, concept and inference; on request teaches its terms, walks through its functions, and explains the architecture and implementation patterns it applies, at `--level=beginner\|intermediate\|expert`. `--focus` goes straight to a topic; `--save` keeps the explanation under `reports/explanations/`. Read-only otherwise |
+| `/architect:portable-python` | sonnet | Review Python for native Windows, macOS and Linux, or make it portable (`--mode=fix`, test-first, in the real source tree): the support contract (`--os`, `--python`, else the engineering standards, else all three systems), findings by file and line with the platforms affected, and an evidence table that keeps a platform nobody ran on as `not-run`. Applies `rules/delivery/python-portability.md`, which the implementation, review and verification skills read when Python is in scope |
 
 ## ScalarDB Development
 
@@ -400,6 +401,7 @@ path by their router, so they are not slash commands and have no signature here.
 /architect:revise-knowledge [--no-collect] [--doc=<path>] [--dry-run]
 /architect:doctor [project_dir] [--checkout=<path>]
 /architect:explain [target] [--focus=overview|terms|code|patterns|all] [--level=beginner|intermediate|expert] [--save] [--lang=en|ja]
+/architect:portable-python [target_path] [--mode=review|fix] [--os=<list>] [--python=<range>] [--scope=changed|repo] [--out=<path>] [--auto] [--lang=en|ja]
 /product:report [--auto] [--lang=ja|en]
 /product:report-status [--once] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 

@@ -107,6 +107,7 @@ empty-commit detection, on a scratch repository) — run it after changing them.
 | `reports/` design & product artifacts (referenced by item traceability IDs) | Required | product / architect pipelines |
 | `glab` / `gh` authenticated for the target project | Required | user |
 | Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
+| @rules/delivery/python-portability.md | Only when the item changes Python | applied before the code is written (§3), with the focused regression test of §7 in the item's Red commit |
 
 Read the output language from `work/pipeline-progress.json` (`options.output_language`, default
 `en`); `--lang` overrides it. Generated report/comment text uses that language; code identifiers,

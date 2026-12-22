@@ -1,6 +1,6 @@
 # samples
 
-Nine self-contained projects the toolkit is exercised against. Each has its own README; this page
+Ten self-contained projects the toolkit is exercised against. Each has its own README; this page
 says what each one is for and which rules apply before touching it.
 
 | Sample | What it is | Exercised by | Run / check |
@@ -14,6 +14,7 @@ says what each one is for and which rules apply before touching it.
 | [`sql-migration-shop/`](sql-migration-shop/README.md) | Static PostgreSQL schema plus MyBatis / JDBC / JPA / batch SQL, each statement planted to exercise one migration decision; the README holds the answer key | `/architect:design-sql-migration`, `implement-sql-migration`, `verify-sql-migration` smoke runs | Nothing to build |
 | [`legacy-order-desk/`](legacy-order-desk/README.md) | A deliberately small Struts / JSP / JDBC order system with no automated tests, hiding what a discovery pass has to find: a role-restricted action, a rare discount branch, a side effect after commit, a trigger, a batch nothing starts, configuration the code never reads | `/architect:discover-behaviors` onward; the fixture under `skills/common/system-migration/tests/fixtures/baseline/` points at it | Not meant to be built or run — it is read |
 | [`migration-shop/`](migration-shop/README.md) | A legacy system with almost no tests, its rearchitected replacement, and a migration project comparing the two, with ten faults seeded into the replacement and nine ways of concealing one; `ground-truth.json` says what each has to produce | The system-migration tools (`rules/migration/system-migration.md`); `tools/lib/migration_sample.test.py` runs it | `python3 samples/migration-shop/evaluate.py` (Python 3 only, loopback only, no model) |
+| [`python-portability/`](python-portability/README.md) | One small Python report job twice: as written for a single Linux host (`unsafe/`), and for native Windows, macOS and Linux (`portable/`) | `rules/delivery/python-portability.md`, `/architect:portable-python`, `tools/lib/python_portability.py` | `python3 samples/python-portability/portable-sample.test.py`; `python3 tools/lib/python_portability.py scan samples/python-portability/unsafe` |
 
 ## Ground rules
 

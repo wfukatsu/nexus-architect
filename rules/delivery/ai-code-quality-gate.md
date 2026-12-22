@@ -200,6 +200,10 @@ stage 5. That is legitimate — **and it is reported**, per stage, with the reas
 | `not-configured` | The stage applies but the project has no tool for it. Raise it as a gap once, so the answer is a decision rather than a habit — and for stage 5 specifically, the CI workflow `generate-infra-code` emits installs Semgrep in its job, so the in-session gap does not become the CI's |
 | `skipped-by-user` | Explicitly waived for this run, with who waived it |
 
+For Python on more than one operating system, a required platform with no native test run is a stage 2 or
+stage 4 `not-configured` for that platform, and cannot roll up to PASS
+(@rules/delivery/python-portability.md §6).
+
 A gate result that silently omits a stage reads as "eight stages passed" when six ran. That is worse
 than no gate, and `verify-implementation` treats a missing stage with no reason as a FAIL.
 

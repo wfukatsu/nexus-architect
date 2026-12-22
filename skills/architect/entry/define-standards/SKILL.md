@@ -54,6 +54,7 @@ plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Rea
 | @rules/delivery/engineering-standards.md | Required | the levels, the layers, the categories and how advice works |
 | `work/pipeline-progress.json` | Optional | the two path options. Absent: the project store is `work/engineering-standards.json`, and an option can only be recorded after `/architect:init-output` or `/product:init-output` |
 | Documents holding standards | Optional | `--input`, or what Step 2 finds |
+| @rules/delivery/python-portability.md | Only when the stack includes Python | record the target operating systems and the supported Python range as stack entries (§8); a project that states one operating system is recorded as that, never widened |
 
 The tool used in every step, called `standards` below:
 `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir>`

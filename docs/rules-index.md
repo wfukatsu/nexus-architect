@@ -47,6 +47,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | GraphQL security checks | rules/api/graphql-security-checks.md | Reviewing GraphQL design or resolvers — read after api-security-checks |
 | AI code quality gate | rules/delivery/ai-code-quality-gate.md | Gating generated or AI-written code before human review |
 | Claude Ship | rules/delivery/claude-ship.md | PR steps of backlog delivery, `setup-ship`, `options.claude_ship`, Ship on other agents |
+| Python portability | rules/delivery/python-portability.md | Designing, writing, reviewing or verifying Python that must run on more than one operating system; never for a project without Python or one restricted to a single platform |
 | TDD workflow | rules/delivery/tdd-workflow.md | Writing merge-bound code or generating a domain layer |
 | SQL migration | rules/migration/sql-migration.md | `design-` / `implement-` / `verify-sql-migration` — one route per statement, evidence, verification states |
 | Database investigation | rules/migration/database-investigation.md | Design-document and live catalog investigation |

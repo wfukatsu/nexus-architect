@@ -60,6 +60,7 @@ Every requirement carries an ID (`FR-xxx` / `NFR-xxx`), a priority, and a data c
 | `reports/before/{project}/*.md` | Optional | /architect:investigate (auto-detected and added as input when present on the legacy path) |
 | Product reports under `reports/00_core/`, `reports/01_ux/`, `reports/02_spec/`, `reports/03_domain/`, `reports/04_quality/` + `work/traceability.json` | Recommended | /product:* pipeline (auto-detected and added as input when present — the product→architect handoff; mapping in @docs/design.md §1.3) |
 | `work/pipeline-progress.json` | Recommended | /architect:init-output (if absent, treat as standalone execution and ask the user for `output_language`) |
+| @rules/delivery/python-portability.md | Only when Python is in scope | in the Constraints topic, the target operating systems and the Python range (§2), recorded as standards and, where a platform is required, as an NFR (§8); a single-platform deployment stays one |
 
 If none of these exist, proceed with interactive elicitation only (this combination is an error under `--auto`).
 

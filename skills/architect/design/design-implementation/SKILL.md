@@ -239,6 +239,7 @@ skill; the hooks are inert there.
 | reports/02_evaluation/ | Recommended | integrate-evaluations |
 | `work/learned-rules.json` | Optional | the accepted learned rules for this phase (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/learned_rules.py" <project_dir> list scope=design-implementation`, @rules/knowledge/learned-rules.md §4) — apply each and cite its `LR-` in the decision it shaped |
 | Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): `required` entries bind, `allowed` ones are the choices, anything better is advice, not a deviation — @rules/delivery/engineering-standards.md |
+| @rules/delivery/python-portability.md | Only when Python is in scope | the specifications name the portable API for each concern and one narrow adapter where behaviour must differ per platform (§2–§3) |
 
 ## Output
 

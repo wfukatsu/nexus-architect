@@ -65,6 +65,7 @@ tracked repository). It never edits nexus-architect itself.
 | `reports/backlog/impl-log/<item>.md` | Recommended | /architect:implement-backlog |
 | `glab` / `gh` authenticated for the target project | Required | user |
 | Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): a broken `must` or `required` entry is a major finding, a `should` a minor one, each naming its id — @rules/delivery/engineering-standards.md §5 |
+| @rules/delivery/python-portability.md | Only when the change touches Python | changed Python and the call paths that reach it are reviewed against §3, at the severities of §4 in this family's vocabulary; a loss of data or of a security property on a required platform is a blocker, and each check's evidence state is named (§6) |
 
 Read the output language from `work/pipeline-progress.json` (`options.output_language`, default
 `en`); `--lang` overrides. Review docs and comments use that language; code, label keys, and IDs
