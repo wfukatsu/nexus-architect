@@ -36,7 +36,7 @@ import os
 import re
 import sys
 
-SPEC_DIR = os.path.join("reports", "03_design", "api-specifications")
+SPEC_DIR = "reports/03_design/api-specifications"
 OPENAPI_GLOB = os.path.join(SPEC_DIR, "openapi", "*.yaml")
 REGISTRY_MD = os.path.join(SPEC_DIR, "problem-types.md")
 METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")

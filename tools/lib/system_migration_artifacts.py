@@ -43,9 +43,9 @@ from security_masking import scan_text  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HERE))
 SCHEMA_ROOT = os.path.join(REPO, "skills", "common", "system-migration", "schemas")
-BASE = os.path.join("reports", "10_migration")
-TRACEABILITY_PATH = os.path.join("work", "traceability.json")
-PROGRESS_PATH = os.path.join("work", "pipeline-progress.json")
+BASE = "reports/10_migration"
+TRACEABILITY_PATH = "work/traceability.json"
+PROGRESS_PATH = "work/pipeline-progress.json"
 PLUGIN = "architect"
 
 # name, file under BASE, the key of its entry list, the ID prefix it mints, its traceability node type.

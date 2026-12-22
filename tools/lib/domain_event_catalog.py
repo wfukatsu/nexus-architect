@@ -21,9 +21,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from manifest_common import duplicates, load_manifest, report  # noqa: E402
 
-CATALOG_PATH = os.path.join("reports", "03_design", "domain-event-catalog.json")
-AGGREGATE_MANIFEST_PATH = os.path.join("reports", "03_design", "aggregates",
-                                       "aggregate-manifest.json")
+CATALOG_PATH = "reports/03_design/domain-event-catalog.json"
+AGGREGATE_MANIFEST_PATH = "reports/03_design/aggregates/aggregate-manifest.json"
 LABEL = "domain event catalog"
 SCOPES = ("internal", "published")
 DELIVERY = ("at-least-once", "at-most-once", "exactly-once")

@@ -47,7 +47,7 @@ def validate_graphql_design_manifest(decisions, manifest, project_dir):
     if os.path.isdir(schema_dir):
         for name in os.listdir(schema_dir):
             if name.endswith((".graphqls", ".gqls")):
-                discovered.add(os.path.relpath(os.path.join(schema_dir, name), project_dir))
+                discovered.add(os.path.relpath(os.path.join(schema_dir, name), project_dir).replace(os.sep, "/"))
     if discovered != schemas:
         errors.append("graphql design manifest: schema inventory mismatch declared=%s found=%s" %
                       (sorted(str(item) for item in schemas), sorted(discovered)))

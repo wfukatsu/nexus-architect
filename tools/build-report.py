@@ -746,7 +746,7 @@ class ReportBuilder:
         m = re.search(r"^\s*Feature:\s*(.+)$", text, re.M)
         stem = norm_stem(path)
         heading = m.group(1).strip() if m else stem
-        relpath = os.path.relpath(path, self.project_dir)
+        relpath = os.path.relpath(path, self.project_dir).replace(os.sep, "/")
         art_id = self.register_id("feature-%s" % stem)
         self.article_count += 1
         self.md_articles[art_id] = report_markdown.feature(
@@ -870,7 +870,7 @@ class ReportBuilder:
         if yaml_paths:
             rows = "".join(
                 "<tr><td><code>%s</code></td><td>%s</td></tr>"
-                % (html.escape(os.path.relpath(p, design_base)),
+                % (html.escape(os.path.relpath(p, design_base).replace(os.sep, "/")),
                    html.escape(str(self.yaml_info_title(p))))
                 for p in yaml_paths)
             sub.append(

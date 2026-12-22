@@ -25,7 +25,7 @@ import os
 import re
 import sys
 
-DOCUMENT = os.path.join("reports", "03_design", "scalardb-transaction.md")
+DOCUMENT = "reports/03_design/scalardb-transaction.md"
 
 CHECKLISTS = (
     {"name": "saga design checklist",

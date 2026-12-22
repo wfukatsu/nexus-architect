@@ -65,10 +65,10 @@ HOOKS = os.path.join(ROOT, "hooks")
 sys.path.insert(0, HERE)
 import host_shell  # noqa: E402
 
-GRAPH = os.path.join("work", "traceability.json")
-PROGRESS = os.path.join("work", "pipeline-progress.json")
-LEDGER = os.path.join("work", "token-usage.json")
-GATE = os.path.join("reports", "09_verification", "quality-gate.json")
+GRAPH = "work/traceability.json"
+PROGRESS = "work/pipeline-progress.json"
+LEDGER = "work/token-usage.json"
+GATE = "reports/09_verification/quality-gate.json"
 REQUIREMENT_PREFIXES = ("FR-", "NFR-")
 # Citations from these nodes are requirements work (an example cites the rule it illustrates),
 # not design coverage; a node naming one of these skills, or carrying one of these prefixes
@@ -217,7 +217,7 @@ def test_results(project):
             # A truncated report from a crashed suite is one test in error, never a silent drop.
             acc["tests"] += 1
             acc["errors"] += 1
-            unparsed.append(os.path.relpath(f, project))
+            unparsed.append(os.path.relpath(f, project).replace(os.sep, "/"))
             continue
         cases = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
         for ts in cases:
@@ -357,8 +357,8 @@ GRADERS = [requirement_coverage, open_questions, adrs, report_validity, quality_
            phase_completion, cost, duration, human_effort]
 
 
-TICKS = os.path.join("work", "token-usage.jsonl")
-AUDIT = os.path.join("work", "audit", "events.jsonl")
+TICKS = "work/token-usage.jsonl"
+AUDIT = "work/audit/events.jsonl"
 TIERS = ("opus", "sonnet", "haiku")
 
 

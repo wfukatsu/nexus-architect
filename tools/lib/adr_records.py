@@ -15,7 +15,7 @@ import os
 import re
 import sys
 
-ADR_DIR = os.path.join("reports", "03_design", "adr")
+ADR_DIR = "reports/03_design/adr"
 INDEX = "index.md"
 LABEL = "adr records"
 ID_RE = re.compile(r"^ADR-(\d{3,})$")

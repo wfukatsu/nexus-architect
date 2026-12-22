@@ -19,7 +19,7 @@ import sys
 
 ID_HEADERS = ("id", "oq-###")
 OPEN = "open"
-STORE = os.path.join("work", "context.md")
+STORE = "work/context.md"
 
 
 def split_cells(line):

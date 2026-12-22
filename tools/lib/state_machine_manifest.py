@@ -19,8 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from manifest_common import (CONSISTENCY, MAX_DOCUMENT_BYTES,  # noqa: E402,F401
                              duplicates, inside_file, load_manifest, report)
 
-MANIFEST_PATH = os.path.join("reports", "03_design", "state-machines",
-                             "state-machine-manifest.json")
+MANIFEST_PATH = "reports/03_design/state-machines/state-machine-manifest.json"
 LABEL = "state machine manifest"
 ID_RE = re.compile(r"^STM-\d{3,}$")
 EVENT_SOURCES = ("command", "event", "timeout", "schedule")

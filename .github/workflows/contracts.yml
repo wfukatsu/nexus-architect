@@ -35,7 +35,7 @@ jobs:
           export PYTHONUTF8=1
           status=0
           for suite in tools/lib/file_lock.test.py tools/lib/host_shell.test.py \
-                       tools/line_endings.test.py tools/utf8_stdio.test.py \
+                       tools/line_endings.test.py tools/utf8_stdio.test.py tools/portable_paths.test.py \
                        tools/validate-reports.test.py tools/lib/outcome_graders.test.py; do
             echo "=== $suite"
             python "$suite" || status=1

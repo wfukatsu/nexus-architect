@@ -39,9 +39,9 @@ def grade(project):
     found = []
     for path in sorted(glob.glob(os.path.join(project, "reports", "review", "**", "*.json"), recursive=True)):
         try:
-            findings(json.load(open(path, encoding="utf-8")), os.path.relpath(path, project), found)
+            findings(json.load(open(path, encoding="utf-8")), os.path.relpath(path, project).replace(os.sep, "/"), found)
         except ValueError:
-            found.append((os.path.relpath(path, project), {"title": "UNPARSEABLE FILE", "description": ""}))
+            found.append((os.path.relpath(path, project).replace(os.sep, "/"), {"title": "UNPARSEABLE FILE", "description": ""}))
     rows, matched = [], set()
     for d in defects:
         hits = []

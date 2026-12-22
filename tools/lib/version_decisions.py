@@ -34,7 +34,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import file_lock  # noqa: E402
 
-FILE = os.path.join("work", "version-decisions.json")
+FILE = "work/version-decisions.json"
 SET_KEYS = ("name", "chosen", "source", "ecosystem", "latest_stable", "released", "verified", "lts",
             "why", "confirmed_by_user")
 BOOLEANS = ("verified", "lts", "confirmed_by_user")

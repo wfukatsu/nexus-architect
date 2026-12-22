@@ -37,8 +37,8 @@ import re
 import subprocess
 import sys
 
-ACTUALS = os.path.join("work", "estimation", "actuals.jsonl")
-MANIFEST = os.path.join("reports", "backlog", "backlog-manifest.json")
+ACTUALS = "work/estimation/actuals.jsonl"
+MANIFEST = "reports/backlog/backlog-manifest.json"
 
 # Names an agent signs with. `claude` is also a given name, so it counts only with the vendor's
 # address; the rest are matched as whole words.

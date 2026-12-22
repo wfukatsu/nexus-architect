@@ -23,7 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-FOLDER = os.path.join("work", "review-dimensions")
+FOLDER = "work/review-dimensions"
 
 
 def dimension(text):

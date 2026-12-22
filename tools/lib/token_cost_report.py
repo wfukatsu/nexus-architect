@@ -163,7 +163,7 @@ else:
     out.append(c(BOLD, title))
 out.append(c(DIM, clip("%s: %s   %s: %s   %s: %s   %s: %s" % (
     T["project"], report["project"] or "-",
-    T["ledger"], os.path.relpath(LEDGER, PROJ),
+    T["ledger"], os.path.relpath(LEDGER, PROJ).replace(os.sep, "/"),
     T["updated"], report["updated_at"] or "-",
     T["pricing"], report["pricing_version"]), W)))
 out.append(rule())
@@ -384,4 +384,4 @@ if MD_PATH:
     md += ["## %s" % T["notes"], ""] + ["- %s" % n for n in notes] + [""]
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(md))
-    print(c(DIM, "%s: %s" % (T["wrote"], os.path.relpath(path, PROJ))))
+    print(c(DIM, "%s: %s" % (T["wrote"], os.path.relpath(path, PROJ).replace(os.sep, "/"))))

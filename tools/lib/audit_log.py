@@ -41,7 +41,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import file_lock  # noqa: E402
 
-AUDIT_DIR = os.path.join("work", "audit")
+AUDIT_DIR = "work/audit"
 AUDIT_FILE = "events.jsonl"
 
 # The taxonomy. A category per line; adding an event means adding it here and naming its

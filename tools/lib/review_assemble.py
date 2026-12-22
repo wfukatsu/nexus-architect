@@ -43,13 +43,13 @@ from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
-FOLDER = os.path.join("work", "review-dimensions")
+FOLDER = "work/review-dimensions"
 ONCE = ("summary", "mode", "scope")
 MANY = ("drop", "severity", "self_scored", "not_designed", "missing")
 ONLY = {"not_designed": ("operations",), "missing": ("api-security",), "mode": ("api-security",),
         "scope": ("api-security",)}
 SEVERITIES = ("critical", "major", "minor", "info")
-DESIGN = os.path.join("reports", "03_design")
+DESIGN = "reports/03_design"
 VALIDATORS = (("aggregate_manifest", os.path.join(DESIGN, "aggregates", "aggregate-manifest.json")),
               ("state_machine_manifest", os.path.join(DESIGN, "state-machines", "state-machine-manifest.json")),
               ("domain_event_catalog", os.path.join(DESIGN, "domain-event-catalog.json")),
@@ -244,9 +244,9 @@ def main(argv, wait=WAIT_S):
     except Usage as exc:
         sys.stderr.write("review_assemble: %s\n" % exc)
         return 2
-    target = (os.path.join("reports", "09_verification", "api-security-code-review.json")
+    target = ("reports/09_verification/api-security-code-review.json"
               if report.get("mode") == "code"
-              else os.path.join("reports", "review", "individual", spec["skill"] + ".json"))
+              else "reports/review/individual/%s.json" % spec["skill"])
     path = os.path.join(project, target)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w", encoding="utf-8") as fh:

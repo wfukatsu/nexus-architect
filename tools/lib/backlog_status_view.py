@@ -292,10 +292,10 @@ class BacklogView(S.BaseView):
         review = B.latest_review(PROJ, node)
         if review:
             lines.append(("%s round %d: %s" % (
-                T["review_doc"], review[1], os.path.relpath(review[0], PROJ)), ""))
+                T["review_doc"], review[1], os.path.relpath(review[0], PROJ).replace(os.sep, "/")), ""))
         log = B.impl_log_path(PROJ, node)
         if log:
-            lines.append(("impl-log: %s" % os.path.relpath(log, PROJ), "dim"))
+            lines.append(("impl-log: %s" % os.path.relpath(log, PROJ).replace(os.sep, "/"), "dim"))
         if self.queue_count:
             lines.append(("%s: %s" % (T["queue"],
                                       T["queued_entries"] % self.queue_count), "model"))

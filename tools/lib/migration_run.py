@@ -46,7 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import system_migration_artifacts as artifacts  # noqa: E402
 
-STATE_PATH = os.path.join("work", "migration-run.json")
+STATE_PATH = "work/migration-run.json"
 STATE_VERSION = 1
 OUTPUT_DIR = artifacts.BASE
 

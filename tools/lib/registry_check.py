@@ -22,7 +22,7 @@ import json
 import os
 import sys
 
-REGISTRY = os.path.join("work", "pipeline-progress.json")
+REGISTRY = "work/pipeline-progress.json"
 STATUSES = ("pending", "in_progress", "completed", "failed", "skipped", "awaiting_approval", "revising")
 
 

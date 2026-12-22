@@ -76,9 +76,9 @@ try:
 except Exception:  # pragma: no cover
     AUDIT = None
 
-CLAIMS = os.path.join("reports", "backlog", "claims.json")
-SHARED_ROOT = os.path.join("reports", "backlog")
-SHARED_LOCK = os.path.join("reports", "backlog", "shared-files.lock")
+CLAIMS = "reports/backlog/claims.json"
+SHARED_ROOT = "reports/backlog"
+SHARED_LOCK = "reports/backlog/shared-files.lock"
 ITEM_RE = re.compile(r"^[A-Za-z0-9#][A-Za-z0-9._#-]*$")
 
 

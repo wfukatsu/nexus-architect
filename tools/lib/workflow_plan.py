@@ -43,7 +43,7 @@ import skill_paths as S  # noqa: E402
 
 ROOT = S.ROOT
 DATA = os.path.join("skills", "common", "workflow-goals.json")
-PLAN = os.path.join("work", "workflow-plan.json")
+PLAN = "work/workflow-plan.json"
 STEP_STATUSES = ("pending", "in_progress", "completed", "skipped", "failed", "unavailable")
 MARKABLE = ("in_progress", "completed", "skipped", "failed")
 SETTLED = ("completed", "skipped", "unavailable")

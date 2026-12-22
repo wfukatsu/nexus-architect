@@ -522,7 +522,7 @@ def main(argv):
     for name, text in render(project_dir, inventory, tokens, lang).items():
         with open(os.path.join(target, name), "w", encoding="utf-8") as handle:
             handle.write(text)
-        print("wrote %s" % os.path.relpath(os.path.join(target, name), project_dir))
+        print("wrote %s" % os.path.relpath(os.path.join(target, name), project_dir).replace(os.sep, "/"))
     return 0
 
 

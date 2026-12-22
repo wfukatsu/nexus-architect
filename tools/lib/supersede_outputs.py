@@ -33,7 +33,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pipeline_status_data as P  # noqa: E402
 
-SUPERSEDED = os.path.join("work", "superseded")
+SUPERSEDED = "work/superseded"
 STAMP = re.compile(r"^[0-9]{8}T[0-9]{6}Z$")
 
 
@@ -50,17 +50,17 @@ def supersede(project_dir, phase, stamp, plugin="architect", root=None):
     for declared in spec["outputs"]:
         pattern = os.path.join(glob.escape(project), P.output_glob(declared.rstrip("/")))
         for path in sorted(glob.glob(pattern)):
-            relative = os.path.relpath(path, project)
+            relative = os.path.relpath(path, project).replace(os.sep, "/")
             source = os.path.realpath(path)
             if os.path.commonpath([project, source]) != project or source == project:
                 raise ValueError("declared output leaves the project: %s" % declared)
             target = os.path.join(destination, relative)
             os.makedirs(os.path.dirname(target), exist_ok=True)
             if os.path.lexists(target):
-                raise OSError("already superseded under this stamp: %s" % os.path.relpath(target, project))
+                raise OSError("already superseded under this stamp: %s" % os.path.relpath(target, project).replace(os.sep, "/"))
             shutil.move(source, target)
             moved.append(relative)
-    return os.path.relpath(destination, project), moved
+    return os.path.relpath(destination, project).replace(os.sep, "/"), moved
 
 
 def main(argv):

@@ -463,7 +463,7 @@ def _stale_after_dates(bundle_dir):
         m = re.search(r"^\s*stale_after:\s*[\"']?(\d{4}-\d{2}-\d{2})", head, re.M)
         if m:
             try:
-                dates.append((date.fromisoformat(m.group(1)), os.path.relpath(path, bundle_dir)))
+                dates.append((date.fromisoformat(m.group(1)), os.path.relpath(path, bundle_dir).replace(os.sep, "/")))
             except ValueError:
                 pass
     return dates

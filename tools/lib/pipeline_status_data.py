@@ -993,7 +993,7 @@ def resolve_output(project_dir, pattern, project_name=None):
     rel = output_glob(pattern, project_name)
     want_dir = rel.endswith("/")
     for path in sorted(glob.glob(os.path.join(project_dir, rel.rstrip("/")))):
-        rel_path = os.path.relpath(path, project_dir)
+        rel_path = os.path.relpath(path, project_dir).replace(os.sep, "/")
         if os.path.isdir(path):
             newest = _tree_mtime(path)
             if newest is not None:

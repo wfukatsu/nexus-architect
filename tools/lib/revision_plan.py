@@ -45,8 +45,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import open_questions  # noqa: E402
 
-PLAN = os.path.join("work", "revision-plan.json")
-SYNTHESIS = os.path.join("reports", "review", "review-synthesis.json")
+PLAN = "work/revision-plan.json"
+SYNTHESIS = "reports/review/review-synthesis.json"
 TEXT = (".md", ".json", ".yaml", ".yml", ".graphql", ".graphqls", ".proto", ".sql")
 CLOSURES = ("resolved", "not resolved")
 
@@ -60,15 +60,15 @@ def report_texts(project_dir):
     texts = {}
     root = os.path.join(os.path.abspath(project_dir), "reports")
     for folder, dirs, files in os.walk(root):
-        rel = os.path.relpath(folder, root)
-        if rel == "review" or rel.startswith("review" + os.sep) or "adr" in rel.split(os.sep):
+        rel = os.path.relpath(folder, root).replace(os.sep, "/")
+        if rel == "review" or rel.startswith("review/") or "adr" in rel.split("/"):
             dirs[:] = []
             continue
         for name in files:
             if name.endswith(TEXT):
                 try:
                     with open(os.path.join(folder, name), "r", encoding="utf-8") as f:
-                        texts[os.path.join("reports", rel, name)] = f.read()
+                        texts["/".join(("reports", rel, name))] = f.read()
                 except (OSError, UnicodeDecodeError):
                     continue
     return texts

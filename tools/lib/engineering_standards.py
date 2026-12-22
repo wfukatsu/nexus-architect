@@ -40,8 +40,8 @@ try:
 except Exception:  # pragma: no cover
     AUDIT = None
 
-STORE = os.path.join("work", "engineering-standards.json")
-VIEW = os.path.join("work", "engineering-standards.md")
+STORE = "work/engineering-standards.json"
+VIEW = "work/engineering-standards.md"
 OPTION = {"project": "standards_path", "company": "company_standards_path"}
 LETTER = {"company": "C", "project": "P"}
 AREAS = ("naming", "code", "api", "database", "testing", "security", "infrastructure", "frontend",
@@ -441,7 +441,7 @@ def render_advice(records):
 def render_markdown(project_dir):
     cell = lambda v: str(v or "").replace("|", "\\|").replace("\n", " ")  # noqa: E731
     entries, records = effective(project_dir), load(store_path(project_dir))["advice"]
-    inputs = [os.path.relpath(p, project_dir) for p in (store_path(project_dir, "company"), store_path(project_dir)) if p]
+    inputs = [os.path.relpath(p, project_dir).replace(os.sep, "/") for p in (store_path(project_dir, "company"), store_path(project_dir)) if p]
     lines = ["---", 'title: "Engineering Standards"', "schema_version: 1", "skill: define-standards",
              'generated_at: "%s"' % now_iso(), "input_files:"] + ["  - %s" % p for p in inputs] + [
              "---", "", "# Engineering Standards", "",
@@ -553,7 +553,7 @@ def _run(project, verb, rest):
         say(records if kv.get("format") == "json" else render_advice(records))
     elif verb == "render":
         _kv(rest, ())
-        say(os.path.relpath(render_markdown(project), project))
+        say(os.path.relpath(render_markdown(project), project).replace(os.sep, "/"))
     else:
         raise ValueError("no verb %r" % verb)
     return 0

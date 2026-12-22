@@ -25,7 +25,7 @@ from ui_inventory import (SourceChecker, is_alias, iter_tokens, resolve_target, 
                           token_extension, validate_inventory)
 from ui_metrics import compute, load  # noqa: E402
 
-EVALUATION_PATH = os.path.join("reports", "02_evaluation", "ux-evaluation.json")
+EVALUATION_PATH = "reports/02_evaluation/ux-evaluation.json"
 EVIDENCE_DIR = "reports/02_evaluation/ux-evidence/"
 LABEL = "ux-evaluation.json"
 

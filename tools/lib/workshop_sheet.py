@@ -36,7 +36,7 @@ try:
 except Exception:  # pragma: no cover - the log is evidence, never a gate
     AUDIT = None
 
-SHEET_DIR = os.path.join("work", "workshop")
+SHEET_DIR = "work/workshop"
 OPTION_SPLIT = re.compile(r"\s*(?:/|;|\|)\s*")
 
 
@@ -108,7 +108,7 @@ def render(project_dir, phase, ids=None, plugin=None):
             actor = AUDIT.actor_name(project_dir)
             AUDIT.append_events(project_dir, [
                 AUDIT.make_event("QUESTION_ASKED", phase=phase, plugin=plugin, actor=actor,
-                                 ref=r["id"], detail="workshop sheet %s" % os.path.relpath(path, project_dir))
+                                 ref=r["id"], detail="workshop sheet %s" % os.path.relpath(path, project_dir).replace(os.sep, "/"))
                 for r in chosen])
         except Exception:
             pass
@@ -227,7 +227,7 @@ def collect(project_dir, phase, plugin=None, overwrite=False):
     return {"answered": [{"id": qid, "answer": answered[qid]["answer"],
                           "answered_by": answered[qid]["answered_by"], "role": answered[qid]["role"]}
                          for qid in written],
-            "superseded": superseded, "pending": pending, "sheet": os.path.relpath(path, project_dir)}
+            "superseded": superseded, "pending": pending, "sheet": os.path.relpath(path, project_dir).replace(os.sep, "/")}
 
 
 def main(argv):
@@ -249,7 +249,7 @@ def main(argv):
         if verb == "render":
             ids = [i.strip() for i in opts.get("ids", "").split(",") if i.strip()] or None
             path, chosen = render(project, phase, ids, opts.get("plugin"))
-            sys.stdout.write(json.dumps({"sheet": os.path.relpath(path, project), "questions": chosen},
+            sys.stdout.write(json.dumps({"sheet": os.path.relpath(path, project).replace(os.sep, "/"), "questions": chosen},
                                         ensure_ascii=False) + "\n")
             return 0
         if verb == "collect":

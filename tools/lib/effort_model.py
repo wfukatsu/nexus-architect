@@ -49,8 +49,8 @@ if HERE not in sys.path:
 import file_lock  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 MODEL = os.path.join(ROOT, "skills", "common", "references", "effort-model.json")
-ESTIMATES = os.path.join("work", "estimation", "estimates.json")
-CALIBRATION = os.path.join("work", "estimation", "calibration.json")
+ESTIMATES = "work/estimation/estimates.json"
+CALIBRATION = "work/estimation/calibration.json"
 COMPLEXITY = ("simple", "medium", "complex")
 SIZING = ("key", "cfp", "tshirt", "three_point", "hours", "migration_units")
 BANDS = ("low", "typical", "high")
