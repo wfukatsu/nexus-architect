@@ -52,8 +52,9 @@ The `record_token_usage.py` hook (wired in `hooks/hooks.json` as `PostToolUse` o
    - `work/token-usage.jsonl` — append-only audit log (one record per firing that
      observed usage), including what was attributed where and why.
 
-Concurrent firings (parallel subagents) are serialized with an `flock` lockfile
-(`work/.token-usage.lock`); offsets only advance under the lock, so a firing that loses
+Concurrent firings (parallel subagents) are serialized with a lock file
+(`work/.token-usage.lock`, taken through `tools/lib/file_lock.py`: `flock` on POSIX, a byte-range
+lock on Windows); offsets only advance under the lock, so a firing that loses
 the lock race simply leaves the bytes for the next firing.
 
 The hook is **fail-safe**: any error exits 0 without disturbing the session. Set

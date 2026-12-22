@@ -37,15 +37,16 @@ replaces the assumed one for implementation and test. The result says which basi
 Exit 0 on success, 1 when a file is missing or malformed, 2 on a usage error or an invalid
 counts file (every problem is listed).
 """
-import contextlib
 import datetime
-import fcntl
 import json
 import math
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import file_lock  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 MODEL = os.path.join(ROOT, "skills", "common", "references", "effort-model.json")
 ESTIMATES = os.path.join("work", "estimation", "estimates.json")
@@ -297,18 +298,10 @@ def read_store(project):
     return store
 
 
-@contextlib.contextmanager
 def store_locked(project):
-    """Hold `estimates.json.lock` for a read-modify-write of the store (the pattern of
-    backlog_claims.py); the lock file is left in place."""
-    path = os.path.join(project, ESTIMATES) + ".lock"
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+    """Hold `estimates.json.lock` for a read-modify-write of the store; the lock file is left in
+    place."""
+    return file_lock.locked(file_lock.beside(os.path.join(project, ESTIMATES)))
 
 
 def record(project, entry, kind):

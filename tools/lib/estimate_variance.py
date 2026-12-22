@@ -35,9 +35,7 @@ How the figures are made:
 
 Exit 0 on success, 1 when there are no actuals, 2 on a usage error.
 """
-import contextlib
 import datetime
-import fcntl
 import json
 import math
 import os
@@ -46,6 +44,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import file_lock  # noqa: E402
 import delivery_metrics as D  # noqa: E402
 
 CALIBRATION = os.path.join("work", "estimation", "calibration.json")
@@ -57,17 +56,9 @@ class Usage(Exception):
     pass
 
 
-@contextlib.contextmanager
 def locked(path):
-    """Hold `<path>.lock` for a write of `path` (the pattern of backlog_claims.py); the lock file
-    is left in place."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".lock", "a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+    """Hold `<path>.lock` for a write of `path`; the lock file is left in place."""
+    return file_lock.locked(file_lock.beside(path))
 
 
 def write_calibration(project, result):

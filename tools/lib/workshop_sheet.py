@@ -22,8 +22,6 @@ signed role arrives, so no role is dropped. Exit 0; 1 when the store or the shee
 missing; 2 on a usage error. A question with no tick and no answer text stays pending — the
 phase stays `awaiting_approval`.
 """
-import contextlib
-import fcntl
 import json
 import os
 import re
@@ -31,6 +29,7 @@ import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import file_lock  # noqa: E402
 import open_questions as Q  # noqa: E402
 try:
     import audit_log as AUDIT  # noqa: E402
@@ -137,18 +136,10 @@ def parse_sheet(text):
     return out
 
 
-@contextlib.contextmanager
 def store_locked(project_dir):
-    """Hold `work/context.md.lock` for a read-modify-write of the store (the pattern of
-    backlog_claims.py); the lock file is left in place."""
-    path = os.path.join(project_dir, Q.STORE) + ".lock"
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+    """Hold `work/context.md.lock` for a read-modify-write of the store; the lock file is left in
+    place."""
+    return file_lock.locked(file_lock.beside(os.path.join(project_dir, Q.STORE)))
 
 
 def write_answers(project_dir, answers):

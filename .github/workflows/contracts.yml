@@ -18,6 +18,18 @@ permissions:
   contents: read
 
 jobs:
+  # tools/lib/file_lock.py chooses the lock mechanism from the platform, and the Windows one
+  # (msvcrt) runs nowhere else: the suites below need bash and run on Linux. This job runs the one
+  # suite written to need neither, which also imports every tool that takes a lock. It is not a
+  # claim that the toolkit runs on native Windows — the hooks are shell scripts.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+
+      - name: Run the file lock suite
+        run: python tools/lib/file_lock.test.py
+
   contracts:
     runs-on: ubuntu-latest
     steps:

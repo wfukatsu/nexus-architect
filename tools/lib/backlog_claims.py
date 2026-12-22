@@ -61,8 +61,6 @@ tracker holder that is not this login; 4 on a release with no active claim.
 The file is this checkout's record; the tracker (assignee + `claim::<login>` label) is the fact
 other machines see — skills/common/backlog-claims.md says which skill writes which.
 """
-import contextlib
-import fcntl
 import hashlib
 import json
 import os
@@ -72,6 +70,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import file_lock  # noqa: E402
 try:
     import audit_log as AUDIT  # noqa: E402
 except Exception:  # pragma: no cover
@@ -128,25 +127,14 @@ def load(project_dir):
     return data
 
 
-@contextlib.contextmanager
-def _flock(path):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
-
-
 def locked(project_dir):
     """Hold `claims.json.lock` for a read-modify-write of the claims file."""
-    return _flock(claims_path(project_dir) + ".lock")
+    return file_lock.locked(file_lock.beside(claims_path(project_dir)))
 
 
 def shared_locked(project_dir):
     """Hold `shared-files.lock` for a check-and-write of a shared delivery file."""
-    return _flock(os.path.join(project_dir, SHARED_LOCK))
+    return file_lock.locked(os.path.join(project_dir, SHARED_LOCK))
 
 
 def save(project_dir, data):
