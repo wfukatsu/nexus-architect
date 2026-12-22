@@ -70,6 +70,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atomic_replace  # noqa: E402
 import file_lock  # noqa: E402
 try:
     import audit_log as AUDIT  # noqa: E402
@@ -144,7 +145,7 @@ def save(project_dir, data):
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
-    os.replace(tmp, path)
+    atomic_replace.replace(tmp, path)
 
 
 def actor(project_dir, by=None):
@@ -333,7 +334,7 @@ def shared_update(project_dir, rel, text, mode="replace", expect=None):
         tmp = "%s.%d.tmp" % (path, os.getpid())
         with open(tmp, "w", encoding="utf-8") as fh:
             fh.write(new)
-        os.replace(tmp, path)
+        atomic_replace.replace(tmp, path)
     return {"path": rel, "sha256": hashlib.sha256(new.encode("utf-8")).hexdigest(), "mode": mode}
 
 

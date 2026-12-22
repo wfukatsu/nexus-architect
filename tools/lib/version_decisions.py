@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import atomic_replace  # noqa: E402
 import file_lock  # noqa: E402
 
 FILE = "work/version-decisions.json"
@@ -100,7 +101,7 @@ def set_entry(project_dir, fields, now=None):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
             f.write("\n")
-        os.replace(tmp, path)
+        atomic_replace.replace(tmp, path)
     return entry
 
 

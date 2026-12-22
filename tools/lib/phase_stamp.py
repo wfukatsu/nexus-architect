@@ -32,6 +32,7 @@ import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atomic_replace  # noqa: E402
 import file_lock  # noqa: E402
 import pipeline_status_data as P  # noqa: E402
 from registry_check import REGISTRY, STATUSES  # noqa: E402
@@ -174,7 +175,7 @@ def stamp(project_dir, plugin, groups, additions):
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(data, fh, ensure_ascii=False, indent=2)
             fh.write("\n")
-        os.replace(tmp, path)
+        atomic_replace.replace(tmp, path)
     return lines
 
 

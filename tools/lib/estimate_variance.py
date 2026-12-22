@@ -44,6 +44,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import atomic_replace  # noqa: E402
 import file_lock  # noqa: E402
 import delivery_metrics as D  # noqa: E402
 
@@ -68,7 +69,7 @@ def write_calibration(project, result):
         tmp = "%s.%d.tmp" % (path, os.getpid())
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(result, fh, ensure_ascii=False, indent=2)
-        os.replace(tmp, path)
+        atomic_replace.replace(tmp, path)
     return path
 
 

@@ -22,6 +22,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "lib"))
+import atomic_replace  # noqa: E402
 
 FOLDER = "work/review-dimensions"
 
@@ -77,7 +79,7 @@ def main():
     tmp = os.path.join(folder, ".%s.%d.tmp" % (agent, os.getpid()))
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, indent=2)
-    os.replace(tmp, os.path.join(folder, agent + ".json"))
+    atomic_replace.replace(tmp, os.path.join(folder, agent + ".json"))
 
 
 if __name__ == "__main__":

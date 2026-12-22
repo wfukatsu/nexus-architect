@@ -112,11 +112,18 @@ def load_json(path):
         return None
 
 
+def replace_file(source, target):
+    """os.replace, tried again on Windows while a reader has the target open
+    (tools/lib/atomic_replace.py). Called under token_lock, which has put tools/lib on the path."""
+    import atomic_replace
+    atomic_replace.replace(source, target)
+
+
 def save_json(path, obj):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
 
 
 def find_pricing():
@@ -732,7 +739,7 @@ def main():
         quarantined = None
         if not isinstance(ledger, dict) and os.path.exists(ledger_path):
             quarantined = "%s.bad-%s" % (ledger_path, now_iso().replace(":", "").replace("-", ""))
-            os.replace(ledger_path, quarantined)
+            replace_file(ledger_path, quarantined)
             ledger = None
         first_run = ledger is None
         if first_run:

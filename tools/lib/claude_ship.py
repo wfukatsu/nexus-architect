@@ -74,6 +74,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atomic_replace  # noqa: E402
+
 OPTION = "claude_ship"
 DISABLE_ENV = "CLAUDE_CODE_DISABLE_SHIP"
 RUNTIME_ENV = "CLAUDECODE"
@@ -554,7 +557,7 @@ def review_md_record(project, root=None):
     with open(target + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(record, fh, indent=2, sort_keys=True)
         fh.write("\n")
-    os.replace(target + ".tmp", target)
+    atomic_replace.replace(target + ".tmp", target)
     return review_md_state(project, root)
 
 

@@ -8,6 +8,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "lib"))
+import atomic_replace  # noqa: E402
 from api_style_decisions import MAX_DOCUMENT_BYTES, render_markdown, validate_document  # noqa: E402
 
 
@@ -50,7 +51,7 @@ def main(argv):
                 handle.write(rendered)
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.replace(temp_path, destination)
+            atomic_replace.replace(temp_path, destination)
             temp_path = None
         except (OSError, ValueError, RecursionError) as exc:
             print("api-style-decisions: %s" % exc, file=sys.stderr)
