@@ -5,7 +5,7 @@ description: managed Kubernetes 上で安全で可用性のあるワークロー
 resource: "https://kubernetes.io/docs/home/"
 tags: [kubernetes, workloads, networking, security, operations]
 generated: { by: codex/gpt-5, at: "2026-08-19T00:00:00+09:00" }
-verified: { by: "process:official-document-cross-check", at: "2026-12-16T00:00:00+09:00" }
+verified: { by: "process:official-document-cross-check", at: "2026-12-23T00:00:00+09:00" }
 status: stable
 stale_after: 2027-02-28
 sources:
@@ -67,6 +67,8 @@ Kubernetes の security は Develop、Distribute、Deploy、Runtime の lifecycl
 
 - control plane、node、kubectl、Provider、add-on、CRD/chart の互換表を作る。
 - Kubernetes は component ごとに許容 version skew が異なるため公式 policy を確認する。[k8s-version-skew]
+  - kubectl は kube-apiserver の前後 1 minor まで。kubelet と kube-proxy は kube-apiserver より新しくできず、3 minor 古いものまで。
+- kube-apiserver は minor version を飛ばして upgrade できないため、複数 minor の遅れは 1 minor ずつ段階的に解消する。順序は kube-apiserver、次に kube-controller-manager/kube-scheduler/cloud-controller-manager、その後に kubelet と kube-proxy。[k8s-version-skew]
 - deprecated API を事前スキャンし、Pod disruption と capacity headroom を検証する。
 - managed cluster の upgrade 前に backup/restore と rollback/forward-fix 方針を確認する。
 
@@ -78,5 +80,8 @@ Kubernetes の security は Develop、Distribute、Deploy、Runtime の lifecycl
 
 # 確認事項
 
-- 対象実装の基準は Kubernetes 1.35 系で、version はクラスターごとに異なる。2026-12-16 時点の最新 stable は 1.37.4（minor 2 つ差）。Kubernetes project は直近 3 minor の release branch を保守するため、1.35 は保守対象の最古の系統であり、EOL は 2027-02-28（endoflife.date）。本書の `stale_after` はこの日に合わせている。[k8s-version-skew]
-  - EKS、AKS、GKE それぞれの 1.35 標準サポート終了日と、1.36/1.37 への upgrade 計画（kubectl、Provider、add-on、CRD/chart の互換を含む）を決める。
+- 対象実装の基準は Kubernetes 1.35 系で、version はクラスターごとに異なる。2026-12-23 時点の最新 stable は 1.38.0（2026-12-16、minor 3 つ差）。[k8s-version-skew]
+  - 公式 policy が保守対象に挙げる release branch は直近 3 minor の 1.38、1.37、1.36 で、1.35 はこの一覧から外れた。[k8s-version-skew]
+  - endoflife.date は 1.35 の EOL を 2027-02-28 としており、本書の `stale_after` はこの日に合わせている。この日までに提供される patch の範囲を確認する。
+  - CI の kubectl 1.35 が対応する kube-apiserver は 1.34〜1.36。1.35 から 1.38 へ進む場合は 1.36、1.37、1.38 の順に上げ、1.37 に進む前に kubectl の互換性を確保する。[k8s-version-skew]
+  - EKS、AKS、GKE それぞれの 1.35 標準サポート終了日と追加の制約を確認し、1.36 以降への upgrade 計画（kubectl、Provider、add-on、CRD/chart の互換を含む）をクラウドごとに決める。
