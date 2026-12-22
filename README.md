@@ -639,9 +639,11 @@ when typed; the rule is read without it — `define-standards`, `define-requirem
 `samples/python-portability/` holds a job written for one host and the same job written portably,
 whose suite runs on native Windows and Linux in CI.
 
-**What is not verified yet.** CI runs the scanner, the lock and the sample natively on Linux,
-Windows and macOS; the rest of the toolkit's suites run on Linux only, and the toolkit does not yet
-pass all of them on native Windows — the open work is tracked in the repository's issues. The
+**What is verified, and what is not.** CI runs every contract suite on Linux and on native Windows
+(Windows Python under the bash of Git for Windows), and the scanner, the lock and the sample on
+macOS as well. On Windows the checks of the live dashboards are skipped — Windows Python ships no
+`curses`, and `tools/nexus-status.sh --once` gives the same data — as are three hook checks that
+need a `PATH` built from `/bin`. No skill has been run by a model in a Windows session, and the
 skill's fix mode has not been evaluated end to end by a model run.
 
 ## ScalarDB / ScalarDL / ScalarDB Saga Knowledge Bundle

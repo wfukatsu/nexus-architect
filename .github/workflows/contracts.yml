@@ -18,30 +18,34 @@ permissions:
   contents: read
 
 jobs:
-  # tools/lib/file_lock.py chooses the lock mechanism from the platform, and the Windows one
-  # (msvcrt) runs nowhere else: the suites below need bash and run on Linux. This job runs the one
-  # suite written to need neither, which also imports every tool that takes a lock. It is not a
-  # claim that the toolkit runs on native Windows — the hooks are shell scripts.
+  # Every contract suite on native Windows: Windows Python, started from the bash of Git for
+  # Windows, which is what a Claude Code session there runs the hooks and the tools with. The
+  # runner has no WSL distribution, and tools/lib/host_shell.py passes its launcher over. A check
+  # that cannot run there says so in its output (`SKIP` / `[skip]`): the live dashboards (no
+  # curses) and the three hook checks that build a PATH of links out of /bin.
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          submodules: recursive
 
-      # The suites that guard what native Windows needs. The rest of the suites do not pass
-      # there yet (#509), so this job names its suites instead of running tools/run-tests.sh.
-      - name: Run the Windows portability suites
-        shell: bash
+      - name: Show versions
         run: |
-          export PYTHONUTF8=1
-          status=0
-          for suite in tools/lib/file_lock.test.py tools/lib/host_shell.test.py \
-                       tools/line_endings.test.py tools/utf8_stdio.test.py tools/portable_paths.test.py \
-                       tools/validate-reports.test.py tools/lib/outcome_graders.test.py \
-                       tools/lib/python_portability.test.py samples/python-portability/portable-sample.test.py; do
-            echo "=== $suite"
-            python "$suite" || status=1
-          done
-          exit $status
+          bash --version | head -1
+          python3 --version
+          git --version
+
+      - name: Install the Python dependencies
+        run: python3 -m pip install --quiet -r requirements.txt
+
+      - name: Run every contract suite
+        run: bash tools/run-tests.sh -v
 
   # Native evidence for rules/delivery/python-portability.md: the lock, the scanner and the portable
   # sample on each operating system's own interpreter, on the lowest Python the toolkit supports
