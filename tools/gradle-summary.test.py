@@ -4,7 +4,9 @@
 
 Usage: python3 tools/gradle-summary.test.py     (exit 1 on failure)
 """
+import contextlib
 import importlib.util
+import io
 import os
 import subprocess
 import sys
@@ -186,6 +188,44 @@ def main():
               before > 0 and beats(svc) == before, (before, beats(svc)))
         check("the tests that had finished are listed slowest first, to show where the time went",
               "-- slowest tests that finished" in r.stdout and "9.5 s  PropTest invariant_holds" in r.stdout, r.stdout)
+
+        print("a build that could not be stopped, whose log is still held open")
+        # What Windows does when a process the build left behind has the log open: the move is
+        # refused. Both failures are made here, so nothing is left running: the stop does its
+        # work and then reports that it could not, and the move raises as a held file would.
+        real_stop, real_move = G.stop_group, G.shutil.move
+
+        def stop_and_say_it_failed(proc, group):
+            real_stop(proc, group)
+            return "the build's job could not be terminated (made up for this check)"
+
+        def refuse(source, destination):
+            raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+
+        G.stop_group, G.shutil.move = stop_and_say_it_failed, refuse
+        os.environ["STANDIN_PYTHON"] = sys.executable
+        said, code = io.StringIO(), None
+        try:
+            with contextlib.redirect_stdout(said):
+                code = G.main([svc, "limit=2", "--", "hang"])
+        except OSError as error:
+            said.write("RAISED %r" % error)
+        finally:
+            G.stop_group, G.shutil.move = real_stop, real_move
+        lines = said.getvalue().splitlines()
+        kept = lines[0].split("(log: ")[-1].rstrip(")") if lines else ""
+        check("it still exits 124 and says the build was stopped at the limit", code == 124
+              and lines and "stopped at the limit of 2 s, not finished" in lines[0], (code, lines[:4]))
+        check("it still says what could not be stopped",
+              len(lines) > 1 and lines[1].startswith("NOT ALL STOPPED: the build's job could not be terminated"), lines[:4])
+        check("the log it names is the one that exists, and it says the move was refused",
+              os.path.isfile(kept) and "started" in open(kept).read() and len(lines) > 2
+              and lines[2].startswith("LOG NOT MOVED: ") and "being used by another process" in lines[2], (kept, lines[:4]))
+        if os.path.isfile(kept):
+            os.remove(kept)
+        before = beats(svc)
+        time.sleep(1.0)
+        check("and nothing of it is left running", beats(svc) == before, (before, beats(svc)))
 
         print("usage")
         check("no `--` is a usage error", run(svc, "green").returncode == 2)
