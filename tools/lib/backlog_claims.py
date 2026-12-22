@@ -296,8 +296,8 @@ def render_text(claims):
 
 # ---------------------------------------------------------------------------- shared files
 def _shared_path(project_dir, rel):
-    norm = os.path.normpath(rel or "")
-    if os.path.isabs(rel or "") or not norm.startswith(SHARED_ROOT + os.sep) or ".." in norm.split(os.sep):
+    norm = os.path.normpath(rel or "").replace(os.sep, "/")     # either separator names the same file
+    if os.path.isabs(rel or "") or not norm.startswith(SHARED_ROOT + "/") or ".." in norm.split("/"):
         raise ValueError("shared file must be under %s/: %r" % (SHARED_ROOT, rel))
     return os.path.join(project_dir, norm)
 
@@ -327,12 +327,14 @@ def shared_update(project_dir, rel, text, mode="replace", expect=None):
             raise Changed(rel, current)
         old = ""
         if os.path.exists(path):
-            with open(path, encoding="utf-8") as fh:
+            with open(path, encoding="utf-8", newline="") as fh:
                 old = fh.read()
         new = text if mode == "replace" else old + text
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = "%s.%d.tmp" % (path, os.getpid())
-        with open(tmp, "w", encoding="utf-8") as fh:
+        # No newline translation either way: the digest returned below is of the bytes on disk, and
+        # the next writer's `expect` is compared with them.
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
             fh.write(new)
         atomic_replace.replace(tmp, path)
     return {"path": rel, "sha256": hashlib.sha256(new.encode("utf-8")).hexdigest(), "mode": mode}
