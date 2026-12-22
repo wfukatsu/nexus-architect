@@ -1129,7 +1129,8 @@ sample_rows = sorted(set(re.findall(r"^\| \[`([a-z0-9-]+)/`\]\(", SAMPLES_DOC, r
 check("samples/README.md has one row per sample directory", sample_rows == sample_dirs,
       {"no row": sorted(set(sample_dirs) - set(sample_rows)),
        "no directory": sorted(set(sample_rows) - set(sample_dirs))})
-NUMBER_WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
+NUMBER_WORDS = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+                "Eleven", "Twelve"]
 check("samples/README.md states the number of samples it lists",
       len(sample_dirs) < len(NUMBER_WORDS)
       and SAMPLES_DOC.splitlines()[2].startswith(NUMBER_WORDS[len(sample_dirs)] + " self-contained"),

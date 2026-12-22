@@ -1,0 +1,34 @@
+// The build a generated service gets for its property tests (rules/delivery/property-testing.md §3),
+// with JaCoCo and PIT as the quality gate runs them. Versions here were looked up when the sample
+// was written; a generated service looks its own up (rules/delivery/dependency-versions.md).
+plugins {
+    id 'java'
+    id 'jacoco'
+    id 'info.solidsoft.pitest' version '1.19.0-rc.1'
+}
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }
+
+repositories { mavenCentral() }
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'org.jetbrains:jetCheck:0.3.0'
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'property.tries', (project.findProperty('propertyTries') ?: '1000')
+    if (project.hasProperty('propertySeed')) systemProperty 'property.seed', project.property('propertySeed')
+    // Only this sample has it: verify.sh turns the invariant's check off to see the property fail.
+    if (project.hasProperty('sampleDefect')) systemProperty 'sample.defect', 'true'
+    finalizedBy jacocoTestReport
+}
+
+pitest {
+    junit5PluginVersion = '1.2.1'
+    targetClasses = ['com.example.orders.*']
+    mutationThreshold = 80
+}
