@@ -42,6 +42,17 @@ if [ ! -d "$ROOT/skills" ]; then
     ROOT="$GIT_ROOT"
   fi
 fi
+# Under Git Bash on Windows `pwd` answers in the shell's own form (/d/a/repo), which no native
+# program opens. The paths this prints are for the worker to hand to its tools, so there they are
+# given in the form both sides read: the drive letter with forward slashes (D:/a/repo).
+native_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -m "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+ROOT="$(native_path "$ROOT")"
 SKILLS_DIR="$ROOT/skills"
 
 usage() {
@@ -247,6 +258,8 @@ if [ -z "$skill_path" ] || [ ! -f "$skill_path" ]; then
   err "  run '$PROG --list' to see available skills"
   exit 1
 fi
+
+skill_path="$(native_path "$skill_path")"
 
 # --- Emit preamble + body with \${CLAUDE_PLUGIN_ROOT} expanded ------------
 print_preamble "$plugin" "$name" "$skill_path"
