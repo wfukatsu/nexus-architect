@@ -11,6 +11,9 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "lib"))
+import host_shell  # noqa: E402
+
 TOOL = os.path.join(HERE, "gradle-summary.py")
 FAILURES = 0
 
@@ -67,8 +70,10 @@ XML
     mkdir -p "$results"
     echo '<testsuite><testcase classname="com.example.PropTest" name="invariant_holds" time="9.5"/></testsuite>' > "$results/TEST-c.xml"
     echo "started"
-    sleep 60 &
-    echo $! > child.pid
+    "$STANDIN_PYTHON" -c 'import time
+while True:
+    open("child.beat", "a").write(".")
+    time.sleep(0.1)' &
     wait ;;
   clean) rm -rf build; echo "cleaned" ;;
   *) echo "unknown task"; exit 3 ;;
@@ -83,6 +88,10 @@ def service(root, name="svc", old_result=False):
     with open(wrapper, "w") as fh:
         fh.write(GRADLEW)
     os.chmod(wrapper, 0o755)
+    if os.name == "nt":
+        # The wrapper Windows starts is the batch file. Here it hands the same stand-in to bash.
+        with open(os.path.join(path, "gradlew.bat"), "w", newline="\r\n") as fh:
+            fh.write('@echo off\n"%s" "%%~dp0gradlew" %%*\nexit /b %%ERRORLEVEL%%\n' % host_shell.bash())
     open(os.path.join(path, "build.gradle"), "w").close()
     if old_result:
         stale = os.path.join(path, "build", "test-results", "green")
@@ -96,15 +105,16 @@ def service(root, name="svc", old_result=False):
 
 
 def run(*args):
-    return subprocess.run([sys.executable, TOOL] + list(args), capture_output=True, text=True)
+    return subprocess.run([sys.executable, TOOL] + list(args), capture_output=True, text=True, encoding="utf-8",
+                          env=dict(os.environ, STANDIN_PYTHON=sys.executable))
 
 
-def alive(pid):
+def beats(svc):
+    """How often the process the hanging build started has written so far: it writes ten times a second."""
     try:
-        os.kill(pid, 0)
-        return True
+        return os.path.getsize(os.path.join(svc, "child.beat"))
     except OSError:
-        return False
+        return 0
 
 
 def main():
@@ -165,9 +175,10 @@ def main():
         check("it is stopped at the limit and exits 124, saying it did not finish",
               r.returncode == 124 and took < 20
               and "stopped at the limit of 2 s, not finished" in r.stdout.splitlines()[0], (r.returncode, took, r.stdout))
-        pid = int(open(os.path.join(svc, "child.pid")).read())
-        time.sleep(0.5)
-        check("what the build started is stopped with it, not left running", not alive(pid), pid)
+        before = beats(svc)
+        time.sleep(1.0)
+        check("what the build started is stopped with it, not left running",
+              before > 0 and beats(svc) == before, (before, beats(svc)))
         check("the tests that had finished are listed slowest first, to show where the time went",
               "-- slowest tests that finished" in r.stdout and "9.5 s  PropTest invariant_holds" in r.stdout, r.stdout)
 
@@ -191,6 +202,11 @@ def main():
                            env=dict(os.environ, PATH=bare))
         check("no gradlew and no gradle on PATH is said in those words",
               r.returncode == 2 and "no gradlew" in r.stderr, r.stderr)
+        if os.name == "nt":
+            r = run(svc, "--", "green", "-Dname=a&b")
+            check("a batch file is not given an argument cmd.exe would read differently",
+                  r.returncode == 2 and "'-Dname=a&b'" in r.stderr
+                  and not os.path.exists(os.path.join(svc, "b")), r.stderr)
 
     print("%d failure(s)" % FAILURES)
     return 1 if FAILURES else 0
