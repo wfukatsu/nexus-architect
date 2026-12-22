@@ -153,6 +153,14 @@ def main():
                   isinstance(raises(paths.UnsafePath, paths.open_under, root, "linked/real/inside.txt"), paths.UnsafePath))
             os.remove(os.path.join(root, "linked", "real"))
             os.rename(os.path.join(root, "linked", "real.moved"), os.path.join(root, "linked", "real"))
+    if os.name == "nt":             # a junction needs no privilege, so it is the link an attacker can always make
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", os.path.join(root, "linked", "junction"), outside],
+                              capture_output=True)
+        check("Windows: a junction can be created by this account", made.returncode == 0, made.stderr)
+        check("Windows: a junction under the root that points outside it is refused by resolve and by open_under",
+              isinstance(raises(paths.UnsafePath, paths.resolve, root, "linked/junction/secret.txt"), paths.UnsafePath)
+              and isinstance(raises(paths.UnsafePath, paths.open_under, root, "linked/junction/secret.txt"), paths.UnsafePath))
+        unlink(os.path.join(root, "linked", "junction"))
     descriptor = paths.open_under(root, "linked/real/inside.txt")
     with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
         check("open_under opens a plain file under the root", handle.read() == "yours")
