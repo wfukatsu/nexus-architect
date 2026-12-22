@@ -22,6 +22,8 @@ import sys
 from datetime import datetime, timezone
 
 HOOKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import host_shell  # noqa: E402
 CHECKS = ("validate-frontmatter.sh", "validate-mermaid.sh", "validate-security-masking.sh")
 BATCH = 100
 
@@ -66,7 +68,7 @@ def main(argv):
     failed = False
     for check in CHECKS:
         for start in range(0, len(files), BATCH):
-            done = subprocess.run(["bash", os.path.join(HOOKS, check)] + files[start:start + BATCH],
+            done = subprocess.run([host_shell.bash(), os.path.join(HOOKS, check)] + files[start:start + BATCH],
                                   capture_output=True, text=True)
             if done.returncode != 0:
                 failed = True

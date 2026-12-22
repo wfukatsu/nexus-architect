@@ -36,6 +36,7 @@ LIB = os.path.join(REPO, "tools", "lib")
 HOOKS = os.path.join(REPO, "hooks")
 
 sys.path.insert(0, LIB)
+import host_shell  # noqa: E402
 from ui_metrics import compute  # noqa: E402
 from ui_views import VIEWS, render  # noqa: E402
 
@@ -120,7 +121,7 @@ try:
     for path in markdown:
         rel = os.path.relpath(path, tmp)
         for hook in ("validate-frontmatter.sh", "validate-mermaid.sh"):
-            proc = subprocess.run(["bash", os.path.join(HOOKS, hook), path],
+            proc = subprocess.run([host_shell.bash(), os.path.join(HOOKS, hook), path],
                                   capture_output=True, text=True)
             check("%s passes %s" % (rel, hook), proc.returncode == 0,
                   (proc.stdout + proc.stderr)[-600:])

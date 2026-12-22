@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import ui_fixture  # noqa: E402
+import host_shell  # noqa: E402
 from ui_views import VIEWS, read_store, render  # noqa: E402
 
 TOOL = os.path.join(HERE, "ui_views.py")
@@ -93,7 +94,7 @@ try:
             text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
             check("%s is written" % name, bool(text))
             for hook in ("validate-frontmatter.sh", "validate-mermaid.sh"):
-                run = subprocess.run(["bash", os.path.join(HOOKS, hook), path],
+                run = subprocess.run([host_shell.bash(), os.path.join(HOOKS, hook), path],
                                      capture_output=True, text=True)
                 check("%s passes %s" % (name, hook), run.returncode == 0,
                       (run.stdout + run.stderr)[-400:])

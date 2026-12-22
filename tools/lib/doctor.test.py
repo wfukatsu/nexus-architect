@@ -14,6 +14,7 @@ from datetime import date
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
+import host_shell  # noqa: E402
 import doctor as Dr  # noqa: E402
 
 FAILURES = 0
@@ -349,7 +350,7 @@ def main():
                            capture_output=True, text=True)
         check("json output and exit 1 on a failing project",
               r.returncode == 1 and json.loads(r.stdout)["project"] == os.path.abspath(proj), r.stderr)
-        r = subprocess.run(["bash", os.path.join(ROOT, "tools", "doctor.sh"), proj], capture_output=True, text=True)
+        r = subprocess.run([host_shell.bash(), os.path.join(ROOT, "tools", "doctor.sh"), proj], capture_output=True, text=True)
         check("the shell wrapper runs it", r.returncode == 1 and "nexus-architect doctor" in r.stdout, r.stderr)
         check("usage errors exit 2",
               subprocess.run([sys.executable, os.path.join(HERE, "doctor.py"), "--json"], capture_output=True).returncode == 2

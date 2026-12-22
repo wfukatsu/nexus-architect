@@ -63,6 +63,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 HOOKS = os.path.join(ROOT, "hooks")
 sys.path.insert(0, HERE)
+import host_shell  # noqa: E402
 
 GRAPH = os.path.join("work", "traceability.json")
 PROGRESS = os.path.join("work", "pipeline-progress.json")
@@ -175,7 +176,7 @@ def report_validity(project):
         if not os.path.isfile(path):
             return {"measured": False, "reason": "no %s" % path}
         for f in files:
-            r = subprocess.run(["bash", path, f], capture_output=True, text=True)
+            r = subprocess.run([host_shell.bash(), path, f], capture_output=True, text=True)
             if r.returncode != 0:
                 failures[key].append(os.path.relpath(f, project))
     total = len(failures["frontmatter"]) + len(failures["mermaid"])
