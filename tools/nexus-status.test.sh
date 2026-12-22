@@ -290,6 +290,19 @@ err="$(run_tui "$PROD" NX_PHASE=define-scope NX_NOOP=1)"; code=$?
 [ "$code" -ne 2 ]
 check "a --phase that does exist is not rejected" "$?" "code=$code $err"
 
+# Windows Python ships no curses module. The two dashboards then say so in one line and name the
+# report that needs none, instead of a traceback. A module that fails to import stands in for it.
+mkdir -p "$WORK/nocurses"
+printf 'raise ImportError("no curses in this Python")\n' > "$WORK/nocurses/curses.py"
+err="$(cd "$ROOT" && PYTHONPATH="$WORK/nocurses" python3 tools/lib/nexus_status_tui.py "$PROD" 2>&1 >/dev/null)"; code=$?
+{ [ "$code" -eq 1 ] && [ "$(printf '%s\n' "$err" | wc -l)" -eq 1 ] && contains "$err" "curses" \
+    && contains "$err" "tools/nexus-status.sh --once"; }
+check "without curses the status dashboard names the static report in one line" "$?" "code=$code $err"
+err="$(cd "$ROOT" && PYTHONPATH="$WORK/nocurses" python3 tools/lib/token_cost_tui.py a b c 2>&1 >/dev/null)"; code=$?
+{ [ "$code" -eq 1 ] && [ "$(printf '%s\n' "$err" | wc -l)" -eq 1 ] && contains "$err" "curses" \
+    && contains "$err" "tools/token-cost-report.sh --once"; }
+check "without curses the token-cost dashboard does the same" "$?" "code=$code $err"
+
 # ------------------------------------------------------------------- cross-view agreement
 echo "the two views agree"
 "$NX" "$PROD" --json > "$WORK/pipe.json"

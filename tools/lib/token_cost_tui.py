@@ -10,12 +10,18 @@ selection survives the refresh. Invoked by tools/token-cost-report.sh.
 Usage: token_cost_tui.py <ledger.json> <ledger.jsonl> <model-pricing.json>
 """
 
-import curses
 import locale
 import os
 import sys
 import time
 from datetime import datetime, timedelta
+
+try:
+    import curses
+except ImportError:  # Windows Python ships no curses module
+    sys.stderr.write("token-cost-report: the live dashboard needs Python's curses module, which this Python does not have "
+                     "(Windows Python ships none). The same data without it: tools/token-cost-report.sh --once (or --json, --md)\n")
+    sys.exit(1)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import token_cost_data as D  # noqa: E402
