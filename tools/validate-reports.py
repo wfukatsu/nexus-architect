@@ -68,12 +68,13 @@ def main(argv):
     failed = False
     for check in CHECKS:
         for start in range(0, len(files), BATCH):
-            done = subprocess.run([host_shell.bash(), os.path.join(HOOKS, check)] + files[start:start + BATCH],
+            done = subprocess.run([host_shell.bash(), os.path.join(HOOKS, check)]
+                                  + [f.replace(os.sep, "/") for f in files[start:start + BATCH]],
                                   capture_output=True, text=True, encoding="utf-8", errors="replace")
             if done.returncode != 0:
                 failed = True
                 sys.stdout.write((done.stderr or done.stdout
-                                  or "%s exited %d\n" % (check, done.returncode)).replace(project + os.sep, ""))
+                                  or "%s exited %d\n" % (check, done.returncode)).replace(project.replace(os.sep, "/") + "/", ""))
     sys.stdout.write("%d file(s) under reports/ checked: %s\n"
                      % (len(files), "problems above" if failed else "no problem"))
     return 1 if failed else 0

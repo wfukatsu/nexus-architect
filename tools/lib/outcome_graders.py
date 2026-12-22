@@ -176,9 +176,9 @@ def report_validity(project):
         if not os.path.isfile(path):
             return {"measured": False, "reason": "no %s" % path}
         for f in files:
-            r = subprocess.run([host_shell.bash(), path, f], capture_output=True, text=True, encoding="utf-8", errors="replace")
+            r = subprocess.run([host_shell.bash(), path, f.replace(os.sep, "/")], capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode != 0:
-                failures[key].append(os.path.relpath(f, project))
+                failures[key].append(os.path.relpath(f, project).replace(os.sep, "/"))
     total = len(failures["frontmatter"]) + len(failures["mermaid"])
     return {"measured": True, "files": len(files), "failures": total,
             "frontmatter_failures": failures["frontmatter"], "mermaid_failures": failures["mermaid"]}
