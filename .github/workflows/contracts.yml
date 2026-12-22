@@ -88,6 +88,23 @@ jobs:
           done
           exit $status
 
+  # The reference build of rules/delivery/property-testing.md, run for real on a JDK: the counts
+  # that ran, a broken invariant found, minimised and reproduced, JaCoCo and PIT over the
+  # properties, and the dependency gate over what the build resolves. The contract suites use
+  # stand-ins for Gradle; this is where the rule meets the library and the build tool themselves.
+  # It needs Maven Central, so a failure here with no change to the sample is read in the log first.
+  property-sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Check the sample against the rule
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64:?this image has no JDK 17}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          java -version
+          bash samples/property-testing/verify.sh
+
   contracts:
     runs-on: ubuntu-latest
     steps:

@@ -43,13 +43,13 @@ jetCheck 0.3.0, the JUnit BOM 5.11.4, the PIT Gradle plugin 1.19.0-rc.1 with its
 | Requirement | Result |
 |-------------|--------|
 | Properties run under `./gradlew test` | 2 properties, one JUnit test case each in the XML |
-| Count from the build | `-PpropertyTries` forwarded as `property.tries`, read by one helper |
+| Count | with no flag, 1000 cases ran for the invariant without a count and 300 for the one given 300; with `-PpropertyTries=250`, 250 ran for both; `-PpropertyTries=0` is refused. The numbers are the calls the helper counted, not the request: on a passing run jetCheck called the predicate exactly as often as asked |
 | A broken invariant is found | with the limit check switched off the property fails on every run tried |
 | Minimised counter-example | e.g. `[10001]`, `[5731, 4568]`, `[1825, 4785, 3565]`: which one depends on the seed, and in each no amount is redundant. The reduction is to a local minimum, not to one canonical value |
 | Reproduction | the seed the failure prints, passed as `-PpropertySeed`, gives the same counter-example on two further runs |
 | JaCoCo | report written with the property tests counted |
 | PIT | runs the property tests; 13 of 13 mutants of the sample class killed, with the example tests beside them (the two properties alone kill 5: they do not pin down which commands are accepted) |
-| Dependency tree | `org.jetbrains:annotations` and nothing else at run time; `tools/lib/dependency_policy.py` reports nothing |
+| Dependencies | `org.jetbrains:annotations` and nothing else at run time; `tools/lib/dependency_policy.py . resolve` passes over 10 configurations (the four classpaths, both annotation-processor paths, the build script's, JaCoCo's two and PIT's) and 41 resolved components |
 | Output | no line addressed to its reader in any run's log |
 
 The same sample builds and passes against the JUnit BOM 6.1.3 (changed in a copy; not committed).
@@ -91,5 +91,6 @@ approved.
 ## Existing projects
 
 A project that already has jqwik tests keeps them until someone decides to move them;
-`tools/lib/dependency_policy.py` reports the dependency, and nothing is removed or rewritten
-without that decision. The steps and the API mapping are §5 of the rule.
+`tools/lib/dependency_policy.py` reports the dependency — before the build from what is declared,
+and from what the build resolves when the declaration is computed — and nothing is removed or
+rewritten without that decision. The steps and the API mapping are §5 of the rule.

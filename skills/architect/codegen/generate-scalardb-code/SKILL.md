@@ -174,14 +174,15 @@ Emit the domain layer's tests alongside it, under `generated/{service}/src/test/
   library and where the choice came from in the run summary.
 - **Build** — add the selected library to `build.gradle` `testImplementation`, with its version
   **looked up** and recorded in the version decision table like every other pin
-  (@rules/delivery/dependency-versions.md). The `test` task forwards `-PpropertyTries=<n>` as the
-  system property `property.tries` (default: the spec's count, 1000 unless it says otherwise) and
-  `-PpropertySeed=<value>` as `property.seed`; an invariant the spec gives its own number passes
-  it at the call, so stage 2's evidence records a non-zero case count. The inner loop runs the
-  class under change at a reduced count, and the run before the stamp passes no override
-  (@rules/delivery/tdd-workflow.md §6). Before the first build, run
+  (@rules/delivery/dependency-versions.md). The `test` task and the one helper every property
+  goes through are the rule's (§3, `samples/property-testing/`): `-PpropertyTries=<n>` is
+  forwarded as `property.tries` only when given and wins; otherwise an invariant runs the count
+  the spec gives it, else 1000; the helper writes what ran to `build/property-evidence/`. The
+  inner loop runs the class under change at a reduced count, and the run before the stamp passes
+  no override (@rules/delivery/tdd-workflow.md §6). Before the first build, run
   `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/dependency_policy.py" generated/{service}` and fix
-  what it reports. Apply the `jacoco` plugin with a `jacocoTestCoverageVerification`
+  what it reports; after the last, the same with `resolve`, whose exit 3 is not a pass
+  (@rules/delivery/dependency-versions.md §5). Apply the `jacoco` plugin with a `jacocoTestCoverageVerification`
   rule per package (90 % line / 80 % branch on `domain/` and `application/` — `usecase/` under
   `clean` — 70 % line elsewhere). It depends on `test` and `integrationTest` and reads the execution
   data of both: with the unit data alone, every adapter the `*IT` classes cover counts as 0 %.
@@ -251,7 +252,7 @@ Without `model` the code is written on the user's sub-agent default, often a muc
 without `run_in_background: false` this turn can end while they write, and the rest of the phase runs on
 another model or is lost. The turn does not end while one is running
 (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
-Then, per service, run `./gradlew compileJava compileTestJava test integrationTest jacocoTestCoverageVerification` with no `-PpropertyTries` and put the result in the run summary.
+Then, per service, run `./gradlew compileJava compileTestJava test integrationTest jacocoTestCoverageVerification` with no `-PpropertyTries` and put the result in the run summary, with the cases each property ran as `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/property_evidence.py" <service_dir>` reads them.
 A package below its coverage threshold is a failed build: find the uncovered lines and branches in
 the JaCoCo report and test the behaviour they hold, most often a rejected value or a guarded
 transition no example reaches. Neither the threshold nor the exclusions move to make it pass.

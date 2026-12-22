@@ -17,9 +17,9 @@ runs it. Nothing else names one.
 | **The root is driven** | Each `violated_by` command is applied to the root with generated arguments; the assertion is *the invariant holds or the command was rejected*, never a third outcome |
 | **A failure is minimised** | The library reduces a failing input to a small counter-example on its own. A library that reports only the first failing input does not qualify |
 | **A failure reproduces** | A failed run prints what re-runs the same input — a seed, or a token the library reads back — and the build takes it as `-PpropertySeed=<value>`. The value goes into the fix commit's message; it is never committed in a test |
-| **The count is the build's** | The number of generated cases comes from one build property, `-PpropertyTries=<n>`, forwarded to the tests as the system property `property.tries`; default 1000, or the count the specification gives an invariant. The inner loop passes 100; the run that is evidence passes nothing (@rules/delivery/tdd-workflow.md §6) |
+| **One count, three sources** | A property runs the count the build gives (`-PpropertyTries=<n>`, forwarded as the system property `property.tries` **only when given**); with none, the count the specification gives its invariant; with neither, 1000. The build's count wins over both, so the inner loop's 100 applies to every property. A count below 1 is refused, never run as zero cases. The inner loop passes 100; the run that is evidence passes nothing (@rules/delivery/tdd-workflow.md §6) |
 | **It runs on the JUnit Platform** | `./gradlew test` runs it with the other unit tests, so JaCoCo counts it and PIT runs it. The JUnit XML carries one test case per property |
-| **The evidence is counted** | The gate records, per property, the invariant, the count that ran and the result. A property that ran zero cases, or was skipped, is a missing property |
+| **The evidence is counted, by the run** | The helper counts the cases the library actually ran and writes one record per property — invariant, count asked for, where the count came from, cases run, result — into `build/property-evidence/`, which the `test` task clears first. `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/property_evidence.py" <service_dir> invariants=<declared names>` reads them: the gate records its numbers, not the requested count. A property that failed, ran no case or fewer than asked, or an invariant with no record, is a failure; no record at all is `not-configured` |
 
 ## 2. Approved libraries
 
@@ -48,9 +48,9 @@ the checker, so no engine is registered and no platform properties file is writt
 | §1 requirement | In jetCheck |
 |----------------|-------------|
 | Generator | `Generator<T>` — `integers(min, max)`, `sampledFrom`, `stringsOf`, `listsOf` / `nonEmptyLists`, composed with `map`, `flatMap`, `zipWith`, `anyOf`, `frequency`; `suchThat` only where a rule cannot be built by construction |
-| Property | `checker().forAll(generator, value -> <invariant holds or command rejected>)`; the predicate returns `false`, or throws, on a violation |
-| Command sequences | `checker().checkScenarios(() -> env -> …)` with `ImperativeCommand`, for an invariant that only a sequence of commands can break |
-| Count and re-run | One helper per service, `PropertyChecks.checker()`: `PropertyChecker.customized().withIterationCount(Integer.getInteger("property.tries", 1000))`, and `.withSeed(Long.parseLong(seed))` when the system property `property.seed` is set |
+| Property | `PropertyChecks.forAll("<invariant>", generator, value -> <invariant holds or command rejected>)`; the predicate returns `false`, or throws, on a violation |
+| Command sequences | `checkScenarios(() -> env -> …)` with `ImperativeCommand`, behind the same helper, for an invariant that only a sequence of commands can break |
+| Count, re-run and record | One helper per service, `PropertyChecks.forAll(invariant, [count,] generator, predicate)`, as in `samples/property-testing/`: it takes `property.tries` when the build set it, else the invariant's count, else 1000; refuses a count below 1; calls `PropertyChecker.customized().withIterationCount(n)`, with `.withSeed(Long.parseLong(seed))` when the system property `property.seed` is set; counts the predicate's calls; and writes the record of §1 to the directory in `property.evidence`. No test calls the checker directly |
 | Minimised failure | `PropertyFalsified` carries the reduced value; the message prints the seed |
 
 The library marks `withSeed`, `rechecking` and `recheckingIteration` deprecated so that a re-run is
@@ -60,14 +60,19 @@ not committed by accident. The helper is the one place that calls `withSeed`, un
 ```groovy
 test {
     useJUnitPlatform()
-    systemProperty 'property.tries', (project.findProperty('propertyTries') ?: '1000')
+    if (project.hasProperty('propertyTries')) systemProperty 'property.tries', project.property('propertyTries')
     if (project.hasProperty('propertySeed')) systemProperty 'property.seed', project.property('propertySeed')
+    def evidence = layout.buildDirectory.dir('property-evidence').get().asFile
+    outputs.dir(evidence)
+    doFirst { evidence.deleteDir() }
+    systemProperty 'property.evidence', evidence.path
 }
 ```
 
-An invariant with its own count passes it at the call (`checker().withIterationCount(n)`), unless
-`-PpropertyTries` is set, which wins. Generators live one class per value object under
-`**/domain/generators/`.
+`property.tries` is not given a default in the build: a value that is always set cannot be told
+from one the user asked for, and would overrule every invariant's own count. An invariant with its
+own count passes it to the helper (`forAll("<invariant>", 5000, …)`). Generators live one class per
+value object under `**/domain/generators/`.
 
 ## 4. What a specification and a design may say
 
@@ -88,7 +93,7 @@ never deleted to make a build pass.
    cites.
 3. Run both the old and the new class once, then remove the old one in the same change.
 4. When no test uses the old library any more, remove its dependency, its engine registration and
-   its platform properties, and run `tools/lib/dependency_policy.py` over the build.
+   its platform properties, and run `tools/lib/dependency_policy.py <service_dir> resolve` over the build.
 5. Compare with the baseline: the same properties, counts no lower, coverage and mutation score no
    lower. A property that cannot be moved as it stands is reported with the reason, not dropped.
 
@@ -99,7 +104,7 @@ never deleted to make a build pass.
 | `@Provide` method | a static method returning the `Generator` |
 | `Arbitrary.map` / `flatMap` / `filter` | `Generator.map` / `flatMap` / `suchThat` |
 | `Combinators.combine(a, b).as(f)` | `Generator.zipWith(a, b, f)` |
-| `tries` on `@Property`, `jqwik.tries.default` | `withIterationCount`, the system property `property.tries` |
+| `tries` on `@Property`, `jqwik.tries.default` | the count passed to the helper, `-PpropertyTries` over it |
 | `seed` on `@Property`, the reported seed | `-PpropertySeed`, the reported seed |
 | stateful testing with actions | `checkScenarios` with `ImperativeCommand` |
 | `Assume.that` | build the precondition into the generator; `suchThat` where that is not possible |

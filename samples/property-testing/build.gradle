@@ -20,7 +20,13 @@ dependencies {
 
 test {
     useJUnitPlatform()
-    systemProperty 'property.tries', (project.findProperty('propertyTries') ?: '1000')
+    // Forwarded only when the build was given one, so the helper can tell it from an invariant's own count.
+    if (project.hasProperty('propertyTries')) systemProperty 'property.tries', project.property('propertyTries')
+    // What ran, one file per property; cleared first so that an earlier run's files are not this run's.
+    def evidence = layout.buildDirectory.dir('property-evidence').get().asFile
+    outputs.dir(evidence)
+    doFirst { evidence.deleteDir() }
+    systemProperty 'property.evidence', evidence.path
     if (project.hasProperty('propertySeed')) systemProperty 'property.seed', project.property('propertySeed')
     // Only this sample has it: verify.sh turns the invariant's check off to see the property fail.
     if (project.hasProperty('sampleDefect')) systemProperty 'sample.defect', 'true'
