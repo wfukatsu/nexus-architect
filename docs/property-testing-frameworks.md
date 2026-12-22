@@ -12,7 +12,7 @@ after it has a section here.
 | Default | **jetCheck** (`org.jetbrains:jetCheck`) |
 | Not approved | **jqwik** (`net.jqwik:*`), any version |
 | Selecting another | A stack entry of category `testing` naming an approved library; approval needs the evaluation below |
-| Status | Proposed with the change that introduced this file; a person confirms or replaces the default |
+| Status | Confirmed by the repository owner on 2026-12-22 |
 
 ## Why jqwik was withdrawn
 
