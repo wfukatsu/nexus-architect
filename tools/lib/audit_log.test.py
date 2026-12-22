@@ -9,10 +9,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import audit_log as A  # noqa: E402
+import file_lock  # noqa: E402
 
 FAILURES = 0
 
@@ -211,6 +213,31 @@ def main():
               r.stderr)
         check("and accepted once plugin= says which",
               event("QUESTION_DEFERRED", "phase=map-domains", "plugin=architect", "ref=OQ-005") == "architect")
+
+        print("the lock")
+        p3 = os.path.join(root, "locked")
+        os.makedirs(os.path.join(p3, "work"))
+        log, lock = A.audit_path(p3), A.audit_path(p3) + ".lock"
+        A.append_event(p3, "GATE_APPROVED", phase="E1-I1", actor="t")
+        check("an append takes events.jsonl.lock beside the log, and leaves it there", os.path.isfile(lock),
+              os.listdir(os.path.dirname(log)))
+        append = [sys.executable, os.path.join(HERE, "audit_log.py"), p3, "GATE_APPROVED", "phase=E1-I2", "actor=t"]
+        with file_lock.locked(lock):
+            proc = subprocess.Popen(append, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            time.sleep(0.7)
+            waiting = proc.poll() is None and len(A.read_events(p3)) == 1
+        proc.communicate()
+        check("an append waits while another process holds that lock, and lands once it is free",
+              waiting and proc.returncode == 0 and len(A.read_events(p3)) == 2, (waiting, proc.returncode))
+        procs = [subprocess.Popen(append[:4] + ["phase=E2-I%d" % i, "actor=t"], stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE) for i in range(12)]
+        outs = [x.communicate() for x in procs]
+        with open(log, encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+        phases = sorted(json.loads(line)["phase"] for line in lines[2:])
+        check("twelve concurrent appends all land, one whole line each",
+              all(x.returncode == 0 for x in procs) and phases == sorted("E2-I%d" % i for i in range(12)),
+              (phases, [o[1] for o in outs if o[1]]))
     finally:
         shutil.rmtree(root, ignore_errors=True)
     print("%d failure(s)" % FAILURES)

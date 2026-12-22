@@ -12,8 +12,10 @@
 This is the only module in hooks/ and tools/ that names an operating-system lock; the callers
 pass a path. The mechanism is chosen from the platform:
 
-    POSIX     fcntl.flock on the lock file, as every caller did before this module existed, so a
-              process running an older copy of a tool still excludes one running this.
+    POSIX     fcntl.flock on the lock file, as the callers did before this module existed, so a
+              process running an older copy of a tool still excludes one running this. The one
+              exception is audit_log.py, which locked the log itself and now locks a file beside
+              it: an older and a newer copy do not serialise their appends against each other.
     Windows   msvcrt.locking on the first byte of the lock file.
 
 Both are released by the system when the holder dies. On any other platform `locked` raises: a
