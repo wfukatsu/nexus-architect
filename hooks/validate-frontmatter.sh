@@ -10,11 +10,15 @@ export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every pl
 # work/pipeline-progress.json at or above the file. Hook mode is inert without one (below);
 # CLI mode validates the frontmatter regardless and skips only the ELI5 check.
 progress_file_for() {
-  local dir
+  # The walk ends where dirname has nothing above to give: "/" or "." on POSIX, and a drive
+  # ("C:", whose dirname is itself) for the Windows path Claude Code passes under Git Bash.
+  local dir parent
   dir=$(dirname "$1")
   while [ -n "$dir" ] && [ "$dir" != "/" ] && [ "$dir" != "." ]; do
     [ -f "$dir/work/pipeline-progress.json" ] && { echo "$dir/work/pipeline-progress.json"; return 0; }
-    dir=$(dirname "$dir")
+    parent=$(dirname "$dir")
+    [ "$parent" = "$dir" ] && break
+    dir=$parent
   done
   return 1
 }
@@ -166,11 +170,15 @@ case "$TOOL_NAME" in Write|Edit) ;; *) exit 0 ;; esac
 # work/pipeline-progress.json at or above the file (init-output creates it); a relative path is
 # resolved against the session's cwd. CLI mode above is unconditional — you named the file.
 in_pipeline_project() {
-  local dir
+  # The walk ends where dirname has nothing above to give: "/" or "." on POSIX, and a drive
+  # ("C:", whose dirname is itself) for the Windows path Claude Code passes under Git Bash.
+  local dir parent
   dir=$(dirname "$1")
   while [ -n "$dir" ] && [ "$dir" != "/" ] && [ "$dir" != "." ]; do
     [ -f "$dir/work/pipeline-progress.json" ] && return 0
-    dir=$(dirname "$dir")
+    parent=$(dirname "$dir")
+    [ "$parent" = "$dir" ] && break
+    dir=$parent
   done
   return 1
 }

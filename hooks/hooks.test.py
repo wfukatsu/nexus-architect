@@ -218,6 +218,39 @@ with tempfile.TemporaryDirectory() as tmp:
     check("outside a pipeline project the security validator is inert",
           fire_sec("toolu_SEC3", extra={"cwd": os.path.join(tmp, "other"),
                                         "tool_input": {"file_path": os.path.join(other, "secret.md")}}).returncode == 0)
+    # The walk up from the file ends at a drive too. Under Git Bash the file comes as C:\..., and
+    # dirname gives a drive back unchanged, so a walk that waits for "/" never ends: every Write
+    # outside a pipeline project held the hook until Claude Code gave up on it. A dirname that
+    # answers the same way stands in for it here; on Windows the two checks above are the real case.
+    if os.name != "nt":
+        drive_bin = os.path.join(tmp, "drive-bin")
+        os.makedirs(os.path.join(tmp, "drive", "C:", "reports"))
+        os.makedirs(drive_bin)
+        with open(os.path.join(drive_bin, "dirname"), "w") as fh:
+            fh.write('#!/bin/sh\n[ "$1" = "C:" ] && { echo "C:"; exit 0; }\nexec %s "$1"\n' % shutil.which("dirname"))
+        os.chmod(os.path.join(drive_bin, "dirname"), 0o755)
+        shutil.copy(bad, os.path.join(tmp, "drive", "C:", "reports", "bad.md"))
+        drive_env = dict(env, PATH=drive_bin + os.pathsep + env["PATH"])
+        on_drive = {"tool_input": {"file_path": "C:/reports/bad.md"}, "cwd": os.path.join(tmp, "drive")}
+        ended = []
+        for script in ("validate-frontmatter.sh", "validate-security-masking.sh"):
+            try:
+                ev = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_use_id": "toolu_DRIVE"}
+                ev.update(on_drive)
+                r = subprocess.run([host_shell.bash(), os.path.join(HERE, script)], env=drive_env, cwd=on_drive["cwd"],
+                                   input=json.dumps(ev), capture_output=True, text=True, timeout=30)
+                ended.append((script, r.returncode))
+            except subprocess.TimeoutExpired:
+                ended.append((script, "still walking after 30 s"))
+        check("a file on a drive with no pipeline project above it ends the walk, and both validators are inert",
+              ended == [("validate-frontmatter.sh", 0), ("validate-security-masking.sh", 0)], ended)
+        try:
+            r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-frontmatter.sh"), "C:/reports/bad.md"],
+                               env=drive_env, cwd=on_drive["cwd"], capture_output=True, text=True, timeout=30)
+            cli_drive = r.returncode
+        except subprocess.TimeoutExpired:
+            cli_drive = "still walking after 30 s"
+        check("named on the command line, the same file is validated and the walk ends", cli_drive == 1, cli_drive)
     cli_sec = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), secret_file],
                              capture_output=True, text=True)
     check("validate-security-masking.sh: CLI mode rejects unmasked secret",
