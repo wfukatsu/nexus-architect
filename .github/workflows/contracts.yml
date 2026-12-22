@@ -27,8 +27,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
-      - name: Run the file lock suite
-        run: python tools/lib/file_lock.test.py
+      # The suites that guard what native Windows needs. The rest of the suites do not pass
+      # there yet (#509), so this job names its suites instead of running tools/run-tests.sh.
+      - name: Run the Windows portability suites
+        shell: bash
+        run: |
+          export PYTHONUTF8=1
+          status=0
+          for suite in tools/lib/file_lock.test.py tools/lib/host_shell.test.py \
+                       tools/line_endings.test.py tools/utf8_stdio.test.py \
+                       tools/validate-reports.test.py tools/lib/outcome_graders.test.py; do
+            echo "=== $suite"
+            python "$suite" || status=1
+          done
+          exit $status
 
   contracts:
     runs-on: ubuntu-latest
