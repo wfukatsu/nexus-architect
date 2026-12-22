@@ -1922,22 +1922,6 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     }
   },
-  "pending": {
-    "architecture/design-build-checklist.md": [
-      "page changed 2026-12-21: https://docs.gitlab.com/ci/components/"
-    ],
-    "delivery/gitlab-cicd.md": [
-      "page changed 2026-12-21: https://docs.gitlab.com/ci/components/",
-      "page changed 2026-12-21: https://docs.gitlab.com/ci/yaml/"
-    ],
-    "foundation/kubernetes.md": [
-      "page changed 2026-12-21: https://kubernetes.io/releases/version-skew-policy/"
-    ],
-    "secrets/external-secrets.md": [
-      "page changed 2026-12-21: https://external-secrets.io/latest/api/externalsecret/",
-      "page changed 2026-12-21: https://external-secrets.io/latest/guides/ownership-deletion-policy/",
-      "page changed 2026-12-21: https://external-secrets.io/latest/guides/security-best-practices/"
-    ]
-  },
-  "pending_as_of": "2026-12-21"
+  "pending": {},
+  "pending_as_of": "2026-12-22"
 }

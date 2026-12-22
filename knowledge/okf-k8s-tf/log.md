@@ -101,3 +101,12 @@
 
 - `foundation/kubernetes.md`: 設計指針は変更なし。出典 5 ページは前回の確認以降変わっておらず、controller による workload 管理（`k8s-workloads`）、RBAC・namespace の quota・ServiceAccount（`k8s-prod`）、lifecycle phase ごとの security（`k8s-security`）、component ごとの version skew と直近 3 minor（1.37、1.36、1.35）の保守（`k8s-version-skew`）の記述を支持する。確認事項の最新 stable を 1.37.4 に更新。`stale_after` は 1.35 の EOL に合わせて 2027-02-28。
 - `foundation/terraform.md`: 設計指針は変更なし。出典 6 ページは前回の確認以降変わっておらず、remote backend と locking（`tf-state`、`tf-locking`）、lock file が Provider だけを記録すること（`tf-dependency-lock`）、浅い module tree（`tf-modules`）、version の固定と `sensitive` が state から値を除去しないこと（`tf-style`）の記述を支持する。確認事項の最新 stable を 1.17.3（minor 3 つ差）に更新し、確認する release notes に 1.17 を加えた。`stale_after` は 2027-03-16。
+
+## 2026-12-23
+
+PR #508 の週次 refresh で再確認対象になった 4 文書を、公開資料と照合した（`/architect:revise-knowledge --no-collect`）。対象実装の記述は変更していない。
+
+- `architecture/design-build-checklist.md` は変更なし（再確認のみ）。`gitlab-components` に component の version が空になる条件と Catalog への公開方法が追記された。CI template の固定、定期更新、runner 分離の指針は引き続き有効。
+- `delivery/gitlab-cicd.md` は変更なし（再確認のみ）。`gitlab-components` の更新と、`gitlab-yaml` の入力の既定値から別の入力を参照する条件や `spec:include` の変更は、version 固定、job 名の衝突回避、認証、Runner と DinD の指針に影響しない。
+- `foundation/kubernetes.md` は `k8s-version-skew` の保守対象が 1.36〜1.38 に移ったため、1.35 の EOL と保守対象の一覧を分け、kubectl の互換範囲と段階的な upgrade を明記した。`stale_after` は 1.35 の EOL に合わせて 2027-02-28 に据え置いた。
+- `secrets/external-secrets.md` は `eso-api`、`eso-lifecycle`、`eso-security` の更新を受け、既存 Secret の保護と再作成、削除時の所有者確認、metadata の管理、`GeneratorState` と Secret の権限を明記した。運用中の版での挙動と移行の要否は確認事項に残した。
