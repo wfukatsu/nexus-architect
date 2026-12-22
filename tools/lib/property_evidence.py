@@ -2,41 +2,44 @@
 """Read what the property tests of a service ran (rules/delivery/property-testing.md §1).
 
     python3 tools/lib/property_evidence.py <service_dir> [invariants=<name>,...] [format=text|json]
-    python3 tools/lib/property_evidence.py <service_dir> gate invariants=<name>[:<count>],... [format=text|json]
+    python3 tools/lib/property_evidence.py <service_dir> gate run=<id> invariants=<name>[:<count>],... [format=text|json]
+    python3 tools/lib/property_evidence.py new-run
 
 The service's property helper writes one file per property into `build/property-evidence/` of
 its module: the invariant, the count asked for, where that count came from (`default`,
-`invariant` or `build`), the number of cases that ran and the result. This reads every such file
-under the directory and says, per property, what ran — measured by the test run, not taken from
-the request.
+`invariant` or `build`), the number of cases that ran, the result, and the name of the run when
+the build was given one (`-PpropertyRun=<id>`). This reads every such file under the directory
+and says, per property, what ran — measured by the test run, not taken from the request.
 
 The first form **inspects** a run, whatever its count: the inner loop's reduced run is read with
 it. It is not the gate's evidence, and says so.
 
-**`gate`** is what stage 2 records. Each declared invariant is named with the count its
-specification gives it (1000 when none is written), and a record is evidence only if it ran that
-count without the build's override (`-PpropertyTries`), passed, ran every case asked for, belongs
-to a declared invariant, and is from the test run whose results lie beside it — not older than
-the earliest start those results give. A reduced, undersized, stale, undeclared or missing record
-is a failure.
+**`gate`** is what stage 2 records. The gate names its run — `new-run` prints a name no earlier
+run has — passes it to the build, and gives the same name here. A record is evidence only if it
+carries that name, which only a property executed in that invocation can; ran the count its
+specification gives its invariant (1000 when none is written) without the build's override
+(`-PpropertyTries`); passed; ran every case asked for; and belongs to a declared invariant. A
+record of another run or of none, however recent its file and whatever other reports lie beside
+it, is stale; a property that was skipped in the run has no record of it, and its invariant is
+reported as missing.
 
 Exit 0: every property passed and ran at least the cases asked for (and, for `gate`, all of the
 above). 1: a problem, each named. 2: usage. 3: no record at all — the properties did not run, or
 the build does not record them; that is `not-configured`, never a pass.
 """
-import datetime
 import glob
 import json
 import os
 import re
+import secrets
 import sys
+import time
 
 FOLDER = os.path.join("build", "property-evidence")
 SKIP_DIRS = {".git", ".gradle", "node_modules", "src", "out"}
 FIELDS = {"invariant": str, "requested": int, "count_from": str, "cases_run": int, "result": str}
 COUNT_FROM = ("default", "invariant", "build")
 DEFAULT_TRIES = 1000
-CLOCK_SLACK = 2          # seconds: a report's start is written to the second
 
 
 def evidence_files(root):
@@ -66,47 +69,6 @@ def read(path):
     return record, None
 
 
-def run_started(module):
-    """When the test run whose results lie in this module began: the earliest start its JUnit
-    reports give, as seconds since the epoch, or None when there is no report to tell by."""
-    starts = []
-    for path in glob.glob(os.path.join(module, "build", "test-results", "*", "TEST-*.xml")):
-        try:
-            with open(path, encoding="utf-8", errors="replace") as handle:
-                head = handle.read(4096)
-        except OSError:
-            continue
-        match = re.search(r'<testsuite\b[^>]*\btimestamp="([^"]+)"', head)
-        if not match:
-            continue
-        try:
-            moment = datetime.datetime.fromisoformat(match.group(1).replace("Z", "+00:00"))
-        except ValueError:
-            continue
-        if moment.tzinfo is None:                   # Gradle writes the start in UTC, without saying so
-            moment = moment.replace(tzinfo=datetime.timezone.utc)
-        starts.append(moment.timestamp())
-    return min(starts) if starts else None
-
-
-def gate_problem(record, path, expected):
-    """Why this record is not the gate's evidence, or None. `expected` maps each declared invariant to its count."""
-    if record["invariant"] not in expected:
-        return "not a declared invariant"
-    if record["count_from"] == "build":
-        return ("ran with the build's count (-PpropertyTries=%d): a run at an overridden count is not the gate's evidence"
-                % record["requested"])
-    if record["requested"] != expected[record["invariant"]]:
-        return "asked for %d cases, and its specification gives %d" % (record["requested"], expected[record["invariant"]])
-    module = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
-    started = run_started(module)
-    if started is None:
-        return "no test report beside it: it cannot be told to be from this run"
-    if os.path.getmtime(path) < started - CLOCK_SLACK:
-        return "older than the test run whose reports lie beside it: it is from an earlier run"
-    return None
-
-
 def problem(record):
     """Why this property is not evidence of its invariant, or None."""
     if record["result"] != "passed":
@@ -118,8 +80,25 @@ def problem(record):
     return None
 
 
-def collect(root, declared=None, expected=None):
-    """The report. `declared` is the invariants' names; `expected`, given by the gate, their counts."""
+def gate_problem(record, expected, run):
+    """Why this record is not the gate's evidence, or None. `expected` maps each declared
+    invariant to its count; `run` is the name the gate gave the invocation it made."""
+    if record["invariant"] not in expected:
+        return "not a declared invariant"
+    if record["run"] != run:
+        return ("from %s, not from run %s: it is not evidence of this run"
+                % ("run %s" % record["run"] if record["run"] else "a run that was given no name", run))
+    if record["count_from"] == "build":
+        return ("ran with the build's count (-PpropertyTries=%d): a run at an overridden count is not the gate's evidence"
+                % record["requested"])
+    if record["requested"] != expected[record["invariant"]]:
+        return "asked for %d cases, and its specification gives %d" % (record["requested"], expected[record["invariant"]])
+    return None
+
+
+def collect(root, declared=None, expected=None, run=None):
+    """The report. `declared` is the invariants' names; `expected` and `run`, given by the gate,
+    their counts and the name of its run."""
     properties, problems = [], []
     if expected is not None:
         declared = list(expected)
@@ -130,9 +109,11 @@ def collect(root, declared=None, expected=None):
         if record is None:
             problems.append("%s: %s" % (shown, why))
             continue
+        named = record.get("run")
         record = {field: record[field] for field in FIELDS}
+        record["run"] = named if isinstance(named, str) else ""
         record["file"] = shown
-        record["problem"] = problem(record) or (gate_problem(record, path, expected) if expected is not None else None)
+        record["problem"] = problem(record) or (gate_problem(record, expected, run) if expected is not None else None)
         if record["problem"]:
             problems.append("%s: %s" % (record["invariant"], record["problem"]))
         properties.append(record)
@@ -140,7 +121,7 @@ def collect(root, declared=None, expected=None):
     missing = [name for name in (declared or []) if name not in names]
     problems.extend("%s: no property ran for this invariant" % name for name in missing)
     covered = None if declared is None else len(declared) - len(missing)
-    return {"schema_version": 1, "mode": "inspection" if expected is None else "gate",
+    return {"schema_version": 1, "mode": "inspection" if expected is None else "gate", "run": run,
             "properties": properties, "problems": problems,
             "invariants_declared": None if declared is None else len(declared), "invariants_covered": covered,
             "verdict": "not-configured" if not files else ("fail" if problems else "pass")}
@@ -159,8 +140,19 @@ def expected_counts(text):
     return out or None
 
 
+RUN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{7,63}\Z")
+
+
+def new_run():
+    """A name no earlier run has: the time to the second, and 64 random bits."""
+    return "%s-%s" % (time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()), secrets.token_hex(8))
+
+
 def main(argv):
-    options = {"format": "text", "invariants": None}
+    if argv == ["new-run"]:
+        print(new_run())
+        return 0
+    options = {"format": "text", "invariants": None, "run": None}
     positional = []
     for arg in argv:
         key, sep, value = arg.partition("=")
@@ -170,9 +162,12 @@ def main(argv):
             positional.append(arg)
     gate = len(positional) == 2 and positional[1] == "gate"
     expected = expected_counts(options["invariants"] or "") if gate else None
-    if (len(positional) != 1 and not gate) or options["format"] not in ("text", "json") or (gate and expected is None):
+    run = options["run"]
+    if (len(positional) != 1 and not gate) or options["format"] not in ("text", "json") \
+            or (gate and (expected is None or run is None or not RUN_NAME.match(run))) or (not gate and run is not None):
         sys.stderr.write("usage: property_evidence.py <service_dir> [invariants=<name>,...] [format=text|json]\n"
-                         "       property_evidence.py <service_dir> gate invariants=<name>[:<count>],... [format=text|json]\n")
+                         "       property_evidence.py <service_dir> gate run=<id> invariants=<name>[:<count>],... [format=text|json]\n"
+                         "       property_evidence.py new-run        (a run's name: 8 to 64 of A-Z a-z 0-9 _ . -)\n")
         return 2
     root = positional[0]
     if not os.path.isdir(root):
@@ -181,12 +176,12 @@ def main(argv):
     declared = None
     if not gate and options["invariants"] is not None:
         declared = [n.strip().partition(":")[0] for n in options["invariants"].split(",") if n.strip()]
-    report = collect(root, declared, expected)
+    report = collect(root, declared, expected, run)
     code = {"pass": 0, "fail": 1, "not-configured": 3}[report["verdict"]]
     if options["format"] == "json":
         print(json.dumps(report, indent=2))
         return code
-    label = "property evidence (gate)" if gate else "property evidence (inspection)"
+    label = "property evidence (gate, run %s)" % run if gate else "property evidence (inspection)"
     if report["verdict"] == "not-configured":
         print("%s: NOT CONFIGURED — no record under %s: the properties did not run, or the build "
               "does not record them. This is not a pass." % (label, root))
@@ -203,7 +198,7 @@ def main(argv):
     for line in report["problems"]:
         print("  PROBLEM %s" % line)
     if not gate and not report["problems"]:
-        print("  An inspection of the run as it was made. The gate's evidence is `gate`, with each invariant's count.")
+        print("  An inspection of the run as it was made. The gate's evidence is `gate`, with the run's name and each invariant's count.")
     return code
 
 

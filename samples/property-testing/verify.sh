@@ -26,22 +26,27 @@ counter_example() {  # the "Falsified on ..." line of the JUnit XML
 evidence() { python3 "$ROOT/tools/lib/property_evidence.py" . "$@"; }
 INVARIANTS="invariants=total_never_exceeds_the_limit,line_count_never_exceeds_the_bound:300"   # each with its specification's count
 
-./gradlew clean test --console=plain > "$OUT/pass.log" 2>&1 || fail "the properties pass (see the log: $(tail -5 "$OUT/pass.log"))"
+RUN="$(python3 "$ROOT/tools/lib/property_evidence.py" new-run)"      # the gate names its run
+./gradlew clean test "-PpropertyRun=$RUN" --console=plain > "$OUT/pass.log" 2>&1 || fail "the properties pass (see the log: $(tail -5 "$OUT/pass.log"))"
 grep -q 'tests="2" skipped="0" failures="0"' build/test-results/test/TEST-com.example.orders.OrderPropertyTest.xml \
   || fail "two properties ran, none failed"
-evidence gate "$INVARIANTS" > "$OUT/default.txt" || fail "the record of the full run is the gate's evidence: $(cat "$OUT/default.txt")"
+evidence gate "run=$RUN" "$INVARIANTS" > "$OUT/default.txt" || fail "the record of the full run is the gate's evidence: $(cat "$OUT/default.txt")"
+evidence gate "run=$(python3 "$ROOT/tools/lib/property_evidence.py" new-run)" "$INVARIANTS" > "$OUT/other-run.txt" \
+  && fail "the same records are not evidence of another run: $(cat "$OUT/other-run.txt")"
 grep -q 'total_never_exceeds_the_limit: passed, 1000 case(s) run of 1000 asked for (count from: default)' "$OUT/default.txt" \
   || fail "an invariant without a count ran the default 1000 cases: $(cat "$OUT/default.txt")"
 grep -q 'line_count_never_exceeds_the_bound: passed, 300 case(s) run of 300 asked for (count from: invariant)' "$OUT/default.txt" \
   || fail "an invariant with a count of its own ran that many: $(cat "$OUT/default.txt")"
-ok "two properties pass, one per invariant: 1000 cases by default, 300 where the invariant says so"
+ok "two properties pass, one per invariant: 1000 cases by default, 300 where the invariant says so, as evidence of run $RUN and of no other"
 
-./gradlew test -PpropertyTries=250 --console=plain > "$OUT/reduced.log" 2>&1 || fail "the properties pass at 250"
+./gradlew test -PpropertyTries=250 "-PpropertyRun=$RUN" --console=plain > "$OUT/reduced.log" 2>&1 || fail "the properties pass at 250"
 evidence "$INVARIANTS" > "$OUT/reduced.txt" || fail "the reduced run is inspected as it was made: $(cat "$OUT/reduced.txt")"
-evidence gate "$INVARIANTS" > "$OUT/reduced-gate.txt" && fail "a reduced run is not the gate's evidence: $(cat "$OUT/reduced-gate.txt")"
+evidence gate "run=$RUN" "$INVARIANTS" > "$OUT/reduced-gate.txt" && fail "a reduced run is not the gate's evidence: $(cat "$OUT/reduced-gate.txt")"
+./gradlew test --console=plain > "$OUT/unnamed.log" 2>&1 || fail "the properties pass in a run that was given no name"
+evidence gate "run=$RUN" "$INVARIANTS" > "$OUT/unnamed-gate.txt" && fail "a later run without the name is not the gate's evidence: $(cat "$OUT/unnamed-gate.txt")"
 [ "$(grep -c 'passed, 250 case(s) run of 250 asked for (count from: build)' "$OUT/reduced.txt")" = "2" ] \
   || fail "-PpropertyTries=250 is what both ran, over the invariant's own count: $(cat "$OUT/reduced.txt")"
-ok "-PpropertyTries=250 wins over both: 250 cases ran in each, and the gate does not take that run for evidence"
+ok "-PpropertyTries=250 wins over both: 250 cases ran in each, and the gate takes neither that run nor a later unnamed one for evidence"
 
 ./gradlew test -PpropertyTries=0 --console=plain > "$OUT/zero.log" 2>&1 && fail "a count of zero is refused"
 evidence > "$OUT/zero.txt"; [ "$?" = "3" ] || fail "a run of no case leaves no record, which is not a pass: $(cat "$OUT/zero.txt")"

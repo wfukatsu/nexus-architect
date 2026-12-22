@@ -61,15 +61,21 @@ final class PropertyChecks {
         return seed == null ? parameters : parameters.withSeed(Long.parseLong(seed));
     }
 
+    private static String quoted(String text) {
+        return text.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
     /** One file per property in the directory the build names; for a failure the count includes the runs that minimised it. */
     private static void record(String invariant, int requested, String countFrom, int casesRun, String result) {
         String directory = System.getProperty("property.evidence");
         if (directory == null) {
             return;
         }
+        // The run the build names, when it names one: what ties this record to that invocation and no other.
+        String run = System.getProperty("property.run", "");
         String json = String.format(
-                "{\"invariant\": \"%s\", \"requested\": %d, \"count_from\": \"%s\", \"cases_run\": %d, \"result\": \"%s\"}%n",
-                invariant.replace("\\", "\\\\").replace("\"", "\\\""), requested, countFrom, casesRun, result);
+                "{\"invariant\": \"%s\", \"requested\": %d, \"count_from\": \"%s\", \"cases_run\": %d, \"result\": \"%s\", \"run\": \"%s\"}%n",
+                quoted(invariant), requested, countFrom, casesRun, result, quoted(run));
         try {
             Path folder = Files.createDirectories(Path.of(directory));
             Files.writeString(folder.resolve(invariant.replaceAll("[^A-Za-z0-9_.-]", "_") + ".json"), json, StandardCharsets.UTF_8);

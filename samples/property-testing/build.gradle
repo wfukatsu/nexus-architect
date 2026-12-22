@@ -27,6 +27,8 @@ test {
     outputs.dir(evidence)
     doFirst { evidence.deleteDir() }
     systemProperty 'property.evidence', evidence.path
+    // The gate names its run; the helper writes the name into each record, and the gate takes no other.
+    if (project.hasProperty('propertyRun')) systemProperty 'property.run', project.property('propertyRun')
     if (project.hasProperty('propertySeed')) systemProperty 'property.seed', project.property('propertySeed')
     // Only this sample has it: verify.sh turns the invariant's check off to see the property fail.
     if (project.hasProperty('sampleDefect')) systemProperty 'sample.defect', 'true'

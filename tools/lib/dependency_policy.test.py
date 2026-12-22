@@ -208,11 +208,11 @@ def resolved(root):
         return r, json.load(handle)
 
 
-ROOT_OK = ["NXDEP|C|:|runtimeClasspath|org.example.fine:lib:1.0", "NXDEP|K|:|runtimeClasspath|1", "NXDEP|K|:|buildscript:classpath|0",
+ROOT_OK = ["NXDEP|C|:|runtimeClasspath|org.example.fine|lib|1.0", "NXDEP|K|:|runtimeClasspath|1", "NXDEP|K|:|buildscript:classpath|0",
            "NXDEP|N|:|2", "NXDEP|P|2", "NXDEP|D|:"]
-CHILD_OK = ["NXDEP|C|:child|testRuntimeClasspath|org.example.fine:lib:1.0", "NXDEP|K|:child|testRuntimeClasspath|1",
+CHILD_OK = ["NXDEP|C|:child|testRuntimeClasspath|org.example.fine|lib|1.0", "NXDEP|K|:child|testRuntimeClasspath|1",
             "NXDEP|N|:child|1", "NXDEP|D|:child"]
-CHILD_DENIED = ["NXDEP|C|:child|testRuntimeClasspath|net.jqwik:jqwik-engine:1.9.2", "NXDEP|C|:child|testRuntimeClasspath|org.example.fine:lib:1.0",
+CHILD_DENIED = ["NXDEP|C|:child|testRuntimeClasspath|net.jqwik|jqwik-engine|1.9.2", "NXDEP|C|:child|testRuntimeClasspath|org.example.fine|lib|1.0",
                 "NXDEP|K|:child|testRuntimeClasspath|2", "NXDEP|N|:child|1", "NXDEP|D|:child"]
 
 
@@ -247,6 +247,15 @@ NOT_A_PASS = [
     ("a project reported twice", ROOT_OK + CHILD_OK + ["NXDEP|D|:child"], 0, "project :child reported twice"),
     ("records of a project that never finished", ROOT_OK + without(CHILD_OK, "NXDEP|D|") , 0, "1 of 2 project(s) reported"),
     ("a record cut short", ROOT_OK + CHILD_OK + ["NXDEP|C|:child|testRuntimeClasspath"], 0, "malformed"),
+    # The counts all agree here; what is counted is not a dependency anyone can compare with the list.
+    ("a component that names no dependency, with every count matching",
+     ["NXDEP|C|:|runtimeClasspath|unparseable", "NXDEP|K|:|runtimeClasspath|1", "NXDEP|N|:|1", "NXDEP|P|1", "NXDEP|D|:"], 0, "malformed"),
+    ("a component written as one text, not as group, module and version",
+     swapped(ROOT_OK, "NXDEP|C|:|runtimeClasspath|org.example.fine|lib|1.0", "NXDEP|C|:|runtimeClasspath|org.example.fine:lib:1.0") + CHILD_OK, 0, "malformed"),
+    ("a component with an empty version",
+     swapped(ROOT_OK, "NXDEP|C|:|runtimeClasspath|org.example.fine|lib|1.0", "NXDEP|C|:|runtimeClasspath|org.example.fine|lib|") + CHILD_OK, 0, "malformed"),
+    ("a component whose group is not one", 
+     swapped(ROOT_OK, "NXDEP|C|:|runtimeClasspath|org.example.fine|lib|1.0", "NXDEP|C|:|runtimeClasspath|org example|lib|1.0") + CHILD_OK, 0, "malformed"),
     ("a count that is no number", swapped(ROOT_OK, "NXDEP|P|2", "NXDEP|P|two") + CHILD_OK, 0, "malformed"),
     ("a record of no known kind", ROOT_OK + CHILD_OK + ["NXDEP|Z|:child"], 0, "malformed"),
 ]
@@ -311,7 +320,7 @@ EXCLUSIONS = {
 for rel, text in EXCLUSIONS.items():
     with tempfile.TemporaryDirectory() as tmp:
         write(tmp, rel, text)
-        check("%s: exclude, reject and the left side of a substitution are not findings" % rel,
+        check("%s: an exclusion, a coordinate refused in every version and the left side of a substitution are not findings" % rel,
               D.findings(tmp, denied=SAMPLE) == [], D.findings(tmp, denied=SAMPLE))
 with tempfile.TemporaryDirectory() as tmp:
     write(tmp, "build.gradle", "configurations.all { resolutionStrategy.dependencySubstitution {\n"
@@ -319,6 +328,24 @@ with tempfile.TemporaryDirectory() as tmp:
                                "dependencies {\n    testImplementation 'org.example.bad:engine:1.2.4' // exclude nothing\n}\n")
     check("what a substitution puts in, and a declaration beside the word in a comment, still are",
           [f["line"] for f in D.findings(tmp, denied=SAMPLE)] == [2, 4], D.findings(tmp, denied=SAMPLE))
+    for label, line in (
+            ("a declaration that rejects some versions is still a declaration",
+             "dependencies { implementation('org.example.bad:engine:1.2.3') { version { reject('1.10.2') } } }"),
+            ("a reject in another statement on the same line decides nothing about it",
+             "dependencies { implementation 'org.example.bad:engine:1.2.3'; constraints { implementation('org.example.fine:lib') { version { reject('2.0') } } } }"),
+            ("nor does a rejectAll that belongs to another coordinate",
+             "dependencies { implementation 'org.example.bad:engine:1.2.3'; constraints { implementation('org.example.fine:lib') { version { rejectAll() } } } }"),
+            ("nor an exclude in an earlier statement on the same line",
+             "configurations.all { exclude group: 'org.example.fine' }; dependencies { implementation 'org.example.bad:engine:1.2.3' }"),
+            ("a declaration that excludes something else from itself is still a declaration",
+             "dependencies { implementation('org.example.bad:engine:1.2.3') { exclude group: 'org.example.fine' } }")):
+        write(tmp, "build.gradle", line + "\n")
+        found = D.findings(tmp, denied=SAMPLE)
+        check(label, [(f["coordinate"], f["version"]) for f in found] == [("org.example.bad:engine", "1.2.3")], found)
+    write(tmp, "build.gradle", "dependencies { implementation('net.jqwik:jqwik:1.9.2') { version { reject('1.10.2') } } }\n")
+    r = cli(tmp)
+    check("over the real list: a pinned denied library with a version rejection exits 1",
+          r.returncode == 1 and "net.jqwik:jqwik:1.9.2 — build.gradle:1" in r.stdout, r.stdout)
     write(tmp, "build.gradle", "configurations.all { exclude group: 'net.jqwik' }\ndependencies {\n    testImplementation 'org.example.fine:lib:1.0'\n}\n")
     gradle_project(tmp, ROOT_OK + CHILD_OK)
     r, record = resolved(tmp)
@@ -431,11 +458,18 @@ check("the rule gives the count three sources, the build's over the others, and 
       "only when given" in " ".join(rule.split()) and "wins over both" in rule and "is not given a default in the build" in " ".join(rule.split())
       and "findProperty('propertyTries') ?:" not in rule and "A count below 1 is refused" in rule)
 check("the evidence is what ran, read by the evidence tool in its gate mode, and a reduced run is not evidence",
-      "property_evidence.py\" <service_dir> gate invariants=" in rule and "property_evidence.py <service_dir> gate" in gate
+      "property_evidence.py\" <service_dir> gate run=<id> invariants=" in rule and "property_evidence.py <service_dir> gate run=<id>" in gate
       and "not the requested count" in rule and "without the build's override" in rule and "`-PpropertyTries` override" in gate)
+check("the gate names its run, the build is started with the name, and a record of another run or of none is no evidence",
+      "property_evidence.py\" new-run" in rule and "-PpropertyRun=<id>" in rule and "-PpropertyRun=<id>" in gate
+      and "a record of another run or of none" in rule and "prove nothing" in rule
+      and "systemProperty 'property.run'" in rule and "of another run or of none" in gate)
+check("a rejection of some versions leaves the declaration reported, and a component is its three parts",
+      "A `reject` of some versions leaves the dependency declared" in " ".join(versions.split())
+      and "its group, its module and its version" in " ".join(versions.split()))
 check("the Maven-coordinate check is required where there is a JVM build, and not applicable where there is none",
       "Where the service has a Gradle or Maven build" in gate and "`not-applicable`" in gate and "never as `pass`" in " ".join(versions.split())
-      and "is the remediation, not a finding" in " ".join(versions.split()) and "at every attempt" in " ".join(versions.split()))
+      and "is the remediation, not a finding" in " ".join(versions.split()) and "rejectAll()" in versions and "at every attempt" in " ".join(versions.split()))
 workflow = read(".github/workflows/contracts.yml")
 check("CI runs the reference build for real", "bash samples/property-testing/verify.sh" in workflow)
 for rel in ("skills/architect/codegen/generate-scalardb-code/SKILL.md", "skills/architect/codegen/generate-test-specs/SKILL.md"):

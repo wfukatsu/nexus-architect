@@ -157,7 +157,9 @@ from a failed run, a resolution where Gradle did not exit 0, a project that did 
 dependency left unresolved, or nothing resolved at all. A resolution is complete only when
 its own counts add up: every project says how many configurations it has and every configuration
 how many components, and each number is checked against what was received, so a configuration that
-resolved to nothing is told from one that never reported. `resolve` writes its command, Gradle's
+resolved to nothing is told from one that never reported. Every component is reported as its group,
+its module and its version, and one that is not all three is a resolution that was not read, never
+a component that is counted and then skipped. `resolve` writes its command, Gradle's
 exit code, the projects and configurations it covered and the verdict to
 `<service_dir>/build/dependency-policy/result.json` at every attempt, removing an earlier attempt's
 record first; the gate records that file's `verdict`.
@@ -167,9 +169,11 @@ ecosystem's manifest (`package.json`, `pyproject.toml`, …) is **`not-applicabl
 checks: its own dependency scan is what stage 6 records, and `not-applicable` is recorded as that,
 never as `pass`. A directory with no manifest of any kind is `not established`.
 
-Taking a denied dependency **out** is the remediation, not a finding: an `exclude`, a `reject` and
-the left side of a `substitute … using` are not read as declaring it. Whether the exclusion worked
-is what `resolve` shows.
+Taking a denied dependency **out** is the remediation, not a finding: an `exclude`, the left side
+of a `substitute … using`, and a coordinate whose own block is `version { rejectAll() }` are not
+read as declaring it. A `reject` of some versions leaves the dependency declared, and it is
+reported; so is a declaration beside which another statement excludes or rejects something else.
+Whether the exclusion worked is what `resolve` shows.
 
 In generated code a finding is fixed before the handoff. In a project's existing code it is
 **reported** before the build is run: the dependency is not removed, downgraded or replaced without

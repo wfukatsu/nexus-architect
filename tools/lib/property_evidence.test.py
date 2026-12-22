@@ -3,8 +3,8 @@
 number that ran, read from what the test run wrote; a property that failed, ran no case or fewer
 than asked, or an invariant with no property, is not a pass; no record at all is `not-configured`,
 never a pass; and what inspects any run is not what the gate accepts — the gate takes only a
-record at the invariant's own count, without the build's override, from the run whose reports lie
-beside it. Exit 1 on any failure."""
+record at the invariant's own count, without the build's override, that carries the name the gate
+gave its run, whatever reports lie beside it and however new its file. Exit 1 on any failure."""
 import json
 import os
 import subprocess
@@ -27,26 +27,31 @@ def check(name, ok, detail=""):
         failures += 1
 
 
-def record(root, invariant, requested, cases_run, result="passed", count_from="default", module=""):
+def record(root, invariant, requested, cases_run, result="passed", count_from="default", module="", run=None):
     folder = os.path.join(root, module, "build", "property-evidence")
     os.makedirs(folder, exist_ok=True)
+    fields = {"invariant": invariant, "requested": requested, "count_from": count_from, "cases_run": cases_run, "result": result}
+    if run is not None:
+        fields["run"] = run
     with open(os.path.join(folder, invariant + ".json"), "w", encoding="utf-8", newline="\n") as handle:
-        json.dump({"invariant": invariant, "requested": requested, "count_from": count_from, "cases_run": cases_run,
-                   "result": result}, handle)
+        json.dump(fields, handle)
 
 
-def junit(root, started, module="", task="test"):
-    """A JUnit report as Gradle writes it: the suite's start in UTC, to the second, without a zone."""
-    folder = os.path.join(root, module, "build", "test-results", task)
+def junit(root, started, task="test", cases=()):
+    """A JUnit report as Gradle writes it; `cases` are (name, skipped) pairs."""
+    folder = os.path.join(root, "build", "test-results", task)
     os.makedirs(folder, exist_ok=True)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(started))
+    body = "".join('<testcase name="%s" classname="com.example.OrderPropertyTest" time="0.01">%s</testcase>'
+                   % (name, "<skipped/>" if skipped else "") for name, skipped in cases)
     with open(os.path.join(folder, "TEST-com.example.OrderPropertyTest.xml"), "w", encoding="utf-8") as handle:
-        handle.write('<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="com.example.OrderPropertyTest" tests="2" '
-                     'skipped="0" failures="0" errors="0" timestamp="%s" hostname="h" time="0.05"></testsuite>\n' % stamp)
+        handle.write('<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="com.example.OrderPropertyTest" tests="%d" '
+                     'skipped="%d" failures="0" errors="0" timestamp="%s" hostname="h" time="0.05">%s</testsuite>\n'
+                     % (len(cases), len([1 for _, skipped in cases if skipped]), stamp, body))
 
 
-def age(root, invariant, seconds, module=""):
-    path = os.path.join(root, module, "build", "property-evidence", invariant + ".json")
+def age(root, invariant, seconds):
+    path = os.path.join(root, "build", "property-evidence", invariant + ".json")
     past = time.time() - seconds
     os.utime(path, (past, past))
 
@@ -109,66 +114,88 @@ with tempfile.TemporaryDirectory() as tmp:
           "count_from" in r.stdout and "asks for 0 cases" in r.stdout and r.stdout.count("PROBLEM build/property-evidence/") == 5, r.stdout)
 
 print("what the gate takes as evidence")
-GATE = "invariants=total_within_limit,lines_within_bound:300"
+RUN, EARLIER = "20261222T160000Z-aaaaaaaaaaaaaaaa", "20251103T090000Z-bbbbbbbbbbbbbbbb"
+GATE = ("gate", "run=" + RUN, "invariants=total_within_limit,lines_within_bound:300")
 with tempfile.TemporaryDirectory() as tmp:
-    now = time.time()
-    junit(tmp, now - 30)
-    record(tmp, "total_within_limit", 1000, 1000)
-    record(tmp, "lines_within_bound", 300, 300, count_from="invariant")
-    r = cli(tmp, "gate", GATE)
-    check("a full run at each invariant's own count, from the run whose reports lie beside it, passes",
-          r.returncode == 0 and "(gate): pass — 2 properties, 1300 case(s) run, 2 of 2 declared invariant(s) covered" in r.stdout, r.stdout + r.stderr)
-    check("the record says which mode read it", json.loads(cli(tmp, "gate", GATE, "format=json").stdout)["mode"] == "gate"
-          and json.loads(cli(tmp, "format=json").stdout)["mode"] == "inspection")
-    check("`gate` without the declared invariants, or with a count that is none, is a usage error",
-          cli(tmp, "gate").returncode == 2 and cli(tmp, "gate", "invariants=").returncode == 2
-          and cli(tmp, "gate", "invariants=a:0").returncode == 2 and cli(tmp, "gate", "invariants=a:many").returncode == 2)
+    record(tmp, "total_within_limit", 1000, 1000, run=RUN)
+    record(tmp, "lines_within_bound", 300, 300, count_from="invariant", run=RUN)
+    r = cli(tmp, *GATE)
+    check("a full run at each invariant's own count, carrying the name of the gate's run, passes",
+          r.returncode == 0 and "(gate, run %s): pass — 2 properties, 1300 case(s) run, 2 of 2 declared invariant(s) covered" % RUN in r.stdout,
+          r.stdout + r.stderr)
+    report = json.loads(cli(tmp, *GATE, "format=json").stdout)
+    check("the record says which mode read it, and for which run",
+          report["mode"] == "gate" and report["run"] == RUN and json.loads(cli(tmp, "format=json").stdout)["mode"] == "inspection", report)
+    check("`gate` without the run's name, without the declared invariants, or with a count or a name that is none, is a usage error",
+          cli(tmp, "gate", GATE[2]).returncode == 2 and cli(tmp, "gate", GATE[1]).returncode == 2
+          and cli(tmp, "gate", GATE[1], "invariants=").returncode == 2 and cli(tmp, "gate", GATE[1], "invariants=a:0").returncode == 2
+          and cli(tmp, "gate", GATE[1], "invariants=a:many").returncode == 2 and cli(tmp, "gate", "run=x", GATE[2]).returncode == 2
+          and cli(tmp, "run=" + RUN).returncode == 2)
+    first, second = cli("new-run").stdout.strip(), cli("new-run").stdout.strip()
+    check("`new-run` gives a name the gate accepts, and not the same one twice",
+          P.RUN_NAME.match(first) is not None and first != second and cli(tmp, "gate", "run=" + first, GATE[2]).returncode == 1, (first, second))
 
-    record(tmp, "total_within_limit", 100, 100, count_from="build")
-    record(tmp, "lines_within_bound", 100, 100, count_from="build")
-    inspected, gated = cli(tmp), cli(tmp, "gate", GATE)
+    record(tmp, "total_within_limit", 100, 100, count_from="build", run=RUN)
+    record(tmp, "lines_within_bound", 100, 100, count_from="build", run=RUN)
+    inspected, gated = cli(tmp), cli(tmp, *GATE)
     check("a reduced run is inspected as it was made, and the inspection says it is not the gate's evidence",
           inspected.returncode == 0 and "100 case(s) run of 100 asked for (count from: build)" in inspected.stdout
           and "The gate's evidence is `gate`" in inspected.stdout, inspected.stdout)
     check("the gate refuses it, for each property, naming the override",
           gated.returncode == 1 and gated.stdout.count("ran with the build's count (-PpropertyTries=100)") == 2, gated.stdout)
 
-    record(tmp, "total_within_limit", 1, 1)
-    record(tmp, "lines_within_bound", 300, 300, count_from="invariant")
-    r = cli(tmp, "gate", GATE)
+    record(tmp, "total_within_limit", 1, 1, run=RUN)
+    record(tmp, "lines_within_bound", 300, 300, count_from="invariant", run=RUN)
+    r = cli(tmp, *GATE)
     check("a record that asked for fewer cases than the specification gives is refused, whatever it says of itself",
           r.returncode == 1 and "PROBLEM total_within_limit: asked for 1 cases, and its specification gives 1000" in r.stdout
           and cli(tmp).returncode == 0, r.stdout)
-    record(tmp, "total_within_limit", 1000, 1000)
-    record(tmp, "lines_within_bound", 1000, 1000)
-    r = cli(tmp, "gate", GATE)
+    record(tmp, "total_within_limit", 1000, 1000, run=RUN)
+    record(tmp, "lines_within_bound", 1000, 1000, run=RUN)
+    r = cli(tmp, *GATE)
     check("so is one that ran the default where the specification gives a count",
           r.returncode == 1 and "lines_within_bound: asked for 1000 cases, and its specification gives 300" in r.stdout, r.stdout)
 
-    record(tmp, "lines_within_bound", 300, 300, count_from="invariant")
-    age(tmp, "total_within_limit", 3600)
-    r = cli(tmp, "gate", GATE)
-    check("a record older than the run whose reports lie beside it is stale, and refused",
-          r.returncode == 1 and "PROBLEM total_within_limit: older than the test run" in r.stdout
-          and "lines_within_bound: passed" in r.stdout and cli(tmp).returncode == 0, r.stdout)
-    age(tmp, "total_within_limit", 31)
-    check("a record written a second before the report's start is of that run: the start is kept to the second",
-          cli(tmp, "gate", GATE).returncode == 0, cli(tmp, "gate", GATE).stdout)
-
     os.remove(os.path.join(tmp, "build", "property-evidence", "lines_within_bound.json"))
-    record(tmp, "total_within_limit", 1000, 1000)
-    record(tmp, "made_up", 1000, 1000)
-    r = cli(tmp, "gate", GATE)
+    record(tmp, "made_up", 1000, 1000, run=RUN)
+    r = cli(tmp, *GATE)
     check("a declared invariant with no record, and a record of no declared invariant, are both failures",
           r.returncode == 1 and "lines_within_bound: no property ran for this invariant" in r.stdout
           and "made_up: not a declared invariant" in r.stdout and "1 of 2 declared invariant(s) covered" in r.stdout, r.stdout)
+
+print("a record of another run is not evidence of this one")
+ONE = ("gate", "run=" + RUN, "invariants=total_within_limit")
+with tempfile.TemporaryDirectory() as tmp:
+    # The case a clock cannot settle: last year's record of a passing property; an unrelated
+    # integration report older still; and this run's unit report, in which the property was skipped.
+    record(tmp, "total_within_limit", 1000, 1000, run=EARLIER)
+    age(tmp, "total_within_limit", 400 * 86400)
+    junit(tmp, time.time() - 500 * 86400, task="integrationTest", cases=[("orders_are_stored", False)])
+    junit(tmp, time.time() - 5, task="test", cases=[("total_within_limit", True)])
+    r = cli(tmp, *ONE)
+    check("an old record beside an older unrelated report and a new report that skipped the property is refused",
+          r.returncode == 1 and "PROBLEM total_within_limit: from run %s, not from run %s" % (EARLIER, RUN) in r.stdout
+          and "pass" not in r.stdout.splitlines()[0], r.stdout + r.stderr)
+    check("the same files are still an inspection that passes: the two questions stay apart", cli(tmp).returncode == 0)
+with tempfile.TemporaryDirectory() as tmp:
+    record(tmp, "total_within_limit", 1000, 1000, run=EARLIER)
+    age(tmp, "total_within_limit", 400 * 86400)
+    junit(tmp, time.time() - 400 * 86400, cases=[("total_within_limit", False)])
+    r = cli(tmp, *ONE)
+    check("a record and reports that are all of an earlier run are refused",
+          r.returncode == 1 and "not from run %s" % RUN in r.stdout, r.stdout)
 with tempfile.TemporaryDirectory() as tmp:
     record(tmp, "total_within_limit", 1000, 1000)
-    r = cli(tmp, "gate", "invariants=total_within_limit")
-    check("with no test report beside it a record cannot be told to be from this run",
-          r.returncode == 1 and "no test report beside it" in r.stdout, r.stdout)
+    junit(tmp, time.time() - 1, cases=[("total_within_limit", False)])
+    r = cli(tmp, *ONE)
+    check("a record written a moment ago by a run that was given no name is refused: a new file proves no run",
+          r.returncode == 1 and "from a run that was given no name" in r.stdout, r.stdout)
+    record(tmp, "total_within_limit", 1000, 1000, run=RUN + "x")
+    check("a name that only starts like the run's is another run", cli(tmp, *ONE).returncode == 1)
+    record(tmp, "total_within_limit", 1000, 1000, run=RUN)
+    check("and with the run's own name it is evidence", cli(tmp, *ONE).returncode == 0, cli(tmp, *ONE).stdout)
     check("no record at all is not configured in the gate too",
-          cli(os.path.join(tmp, "build", "property-evidence"), "gate", "invariants=x").returncode == 3)
+          cli(os.path.join(tmp, "build", "test-results"), *ONE).returncode == 3)
 
 print("the build that writes the record")
 sample = os.path.join(ROOT, "samples", "property-testing")
@@ -179,6 +206,9 @@ with open(os.path.join(sample, "src", "test", "java", "com", "example", "orders"
 check("the reference build forwards the count only when it was given one, and clears the records before a run",
       "if (project.hasProperty('propertyTries')) systemProperty 'property.tries'" in build
       and "findProperty('propertyTries') ?:" not in build and "evidence.deleteDir()" in build and "'property.evidence'" in build)
+check("it forwards the run's name only when the gate gave one, and the helper writes it into the record",
+      "if (project.hasProperty('propertyRun')) systemProperty 'property.run'" in build
+      and 'System.getProperty("property.run", "")' in helper and '\\"run\\"' in helper)
 check("the reference helper counts the cases the checker ran and writes the fields this tool reads",
       "ran.incrementAndGet()" in helper and all('\\"%s\\"' % field in helper for field in P.FIELDS))
 with open(os.path.join(sample, "verify.sh"), encoding="utf-8") as handle:

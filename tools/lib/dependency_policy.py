@@ -26,8 +26,9 @@ The command, Gradle's exit code, what was covered and the verdict are written to
 attempt's record is removed first. A directory with no Gradle or Maven build but another
 ecosystem's manifest (`package.json`, `pyproject.toml`, ...) is `not-applicable`, exit 0: the
 denied list holds Maven coordinates, and that service's own dependency scan is what applies.
-An `exclude`, a `reject` and the left side of a `substitute ... using` take a dependency out, and
-are not read as declaring it.
+An `exclude`, the left side of a `substitute ... using`, and a coordinate whose own block is
+`version { rejectAll() }` take a dependency out, and are not read as declaring it. A `reject` of
+some versions does not: the dependency is still declared, and still reported.
 
 Exit 0: nothing denied (and, for `resolve`, established). 1: a denied dependency, each named with
 its reason, its source and where it was found. 2: usage. 3: not established — nothing to read, or
@@ -76,7 +77,7 @@ allprojects {
               int count = 0
               result.allComponents.each { component ->
                 if (component.id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
-                  println "NXDEP|C|${p.path}|${name}|${component.id.group}:${component.id.module}:${component.id.version}"
+                  println "NXDEP|C|${p.path}|${name}|${component.id.group}|${component.id.module}|${component.id.version}"
                   count++
                 }
               }
@@ -145,22 +146,28 @@ def without_comments(text, name):
     return text                 # a saved dependency tree has no comments
 
 
-NOT_ADOPTING = re.compile(r"\b(?:exclude|reject|rejectAll)\b")
+REJECTED_OUTRIGHT = re.compile(r"""\s*["']\s*\)\s*\{\s*version\s*\{\s*rejectAll\s*\(\s*\)\s*\}""")
 
 
 def not_adopting(text, at):
     """Whether the declaration at this position takes a dependency out rather than in: an
-    `exclude`, a `reject`, or the left side of a `substitute ... using`. The statement is read
-    from where it starts, over the lines an open bracket or a comma continues."""
+    `exclude`, or the left side of a `substitute ... using`. The statement is read from where it
+    starts, over the lines an open bracket or a comma continues, and no further back than the
+    last `{` or `;` — so another statement on the same line decides nothing here."""
     start = text.rfind("\n", 0, at) + 1
     while start > 0 and text[:start - 1].rstrip(" \t").endswith(("(", ",")):
         start = text.rfind("\n", 0, start - 1) + 1
     before = text[start:at]
     before = before[max(before.rfind("{"), before.rfind(";")) + 1:]
-    end = text.find("\n", at)
-    after = text[at:len(text) if end < 0 else end]
-    return bool(NOT_ADOPTING.search(before) or re.search(r"\breject(?:All)?\s*\(", after)
+    return bool(re.search(r"\bexclude\b", before)
                 or (re.search(r"\bsubstitute\b", before) and not re.search(r"\busing\b", before)))
+
+
+def rejected_outright(line, end):
+    """Whether the coordinate ending here is refused in every version by its own block:
+    `('g:a') { version { rejectAll() } }`. A `reject` of some versions leaves the dependency in,
+    and a `reject` elsewhere on the line is about something else."""
+    return bool(REJECTED_OUTRIGHT.match(line, end))
 
 
 def _pairs(text, read=None):
@@ -207,7 +214,8 @@ def coordinates(text, name):
     found.extend(_pairs(text))
     for number, line in enumerate(text.splitlines(), 1):
         for match in COORDINATE.finditer(line):
-            if not_adopting(line, match.start()) and name.endswith((".gradle", ".gradle.kts")):
+            if name.endswith((".gradle", ".gradle.kts")) and (not_adopting(line, match.start())
+                                                               or rejected_outright(line, match.end())):
                 continue
             if "." in match.group(1) or match.group(3):      # a group has a dot, or a version follows
                 found.append((match.group(1), match.group(2), match.group(3), number))
@@ -290,7 +298,9 @@ def _gradle():
     return module
 
 
-ARITY = {"C": 5, "U": 5, "F": 5, "K": 5, "N": 4, "D": 3, "P": 3, "I": 3}
+ARITY = {"C": 7, "U": 5, "F": 5, "K": 5, "N": 4, "D": 3, "P": 3, "I": 3}
+IDENTITY = re.compile(r"%s\Z" % PART)
+VERSION = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.\-+]*\Z")
 
 
 def read_resolution(lines):
@@ -309,7 +319,12 @@ def read_resolution(lines):
         elif kind in ("K", "N", "P") and not parts[-1].isdigit():
             seen["malformed"].append(line)
         elif kind == "C":
-            seen["components"].append((parts[2], parts[3], parts[4]))
+            # A component is its group, its module and its version, each one usable: a line that
+            # is counted but cannot be compared with the list would be a dependency nobody examined.
+            if not (IDENTITY.match(parts[4]) and IDENTITY.match(parts[5]) and VERSION.match(parts[6])):
+                seen["malformed"].append(line)
+            else:
+                seen["components"].append((parts[2], parts[3], parts[4], parts[5], parts[6]))
         elif kind == "U":
             seen["unresolved"].append((parts[2], parts[3], parts[4]))
         elif kind == "F":
@@ -354,7 +369,7 @@ def protocol_gaps(seen):
             gaps.append("configuration %s %s reported twice" % (project, name))
         counted[(project, name)] = count
     received = {}
-    for project, name, _ in seen["components"]:
+    for project, name, _, _, _ in seen["components"]:
         received[(project, name)] = received.get((project, name), 0) + 1
     for project in sorted(set(done)):
         if project not in inventory:
@@ -378,11 +393,12 @@ def protocol_gaps(seen):
 def judge(seen, exit_code, at_limit, denied):
     """(denied findings, reasons the result is not established)."""
     found, keys = [], set()
-    for project, configuration, text in seen["components"] + seen["unresolved"]:
+    named = list(seen["components"])
+    for project, configuration, text in seen["unresolved"]:      # what was asked for and not found is still asked for
         match = COORDINATE.match(text)
-        if not match:
-            continue
-        group, artifact, version = match.group(1), match.group(2), match.group(3)
+        if match:
+            named.append((project, configuration, match.group(1), match.group(2), match.group(3)))
+    for project, configuration, group, artifact, version in named:
         entry = denied_by(denied, group, artifact, version)
         if entry and (group, artifact, version, project) not in keys:
             keys.add((group, artifact, version, project))
@@ -484,7 +500,7 @@ def _resolve(root, limit, denied, record, folder):
         "exit_code": code, "seconds": round(seconds, 1), "log": log,
         "projects": [{"path": path, "configurations": sorted(configurations.get(path, []))}
                      for path in sorted(set(seen["done"]))],
-        "components": len({text for _, _, text in seen["components"]}),
+        "components": len({identity[2:] for identity in seen["components"]}),
         "denied": found, "not_established": reasons,
         "verdict": "fail" if found else ("not-established" if reasons else "pass"),
     })
