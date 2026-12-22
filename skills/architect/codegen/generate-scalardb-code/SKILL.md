@@ -135,7 +135,7 @@ skill; the hooks are inert there.
 | reports/03_design/scalardb-transaction.md | Required | /architect:design-scalardb — the `TX-` entries the integration suite is generated from |
 | reports/07_test-specs/integration-test-specs.md | Recommended | /architect:generate-test-specs — the transaction scenarios per `TX-` |
 | reports/07_test-specs/ | Recommended | /architect:generate-test-specs |
-| reports/07_test-specs/property-test-specs.md | Recommended when an aggregate manifest exists | /architect:generate-test-specs — the property per invariant this skill turns into a jqwik test |
+| reports/07_test-specs/property-test-specs.md | Recommended when an aggregate manifest exists | /architect:generate-test-specs — the property per invariant this skill turns into a property test |
 | reports/03_design/aggregates/aggregate-manifest.json | Optional | /architect:design-aggregate — invariants enforced in the root, and the examples the unit tests replay |
 | reports/08_infrastructure/scalardb-access-control.md | Optional | /architect:design-scalardb-access-control — its "consequences for application code"; with OIDC users, how the caller's token reaches ScalarDB (@docs/scalardb-oidc-access-control.md §4). The token is forwarded per request, never built or cached by the service |
 | Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
@@ -164,21 +164,24 @@ Emit the domain layer's tests alongside it, under `generated/{service}/src/test/
 - **Example tests** — one JUnit 5 test method per `positive` / `negative` example in the aggregate
   manifest, replaying `given` / `when` / `then` against the root, named after the invariant and
   the example so a failure reads as the design row it contradicts.
-- **Property tests** — one jqwik `@Property` per invariant, exactly as
-  `property-test-specs.md` specifies it: an `Arbitrary` per value object honouring its validation
-  rule (one class per value object under `**/domain/arbitraries/`, shared across invariants), the
-  aggregate generator composed from them, each `violated_by` command applied with `@ForAll`
-  arguments, and the assertion *invariant holds or command rejected*. Drive the root; never a
-  service.
-- **Build** — add `jqwik` (JUnit 5 platform engine) to `build.gradle` `testImplementation`, with
-  its version **looked up** and recorded in the version decision table like every other pin
-  (@rules/delivery/dependency-versions.md); register the engine with JUnit 5 so `./gradlew test` runs the
-  properties, and set the spec's tries (default 1000) as `jqwik.tries.default` in
-  `src/test/resources/junit-platform.properties`, with `tries` on a `@Property` only where the
-  spec gives that invariant its own number, so stage 2's evidence records a non-zero case count.
-  Have the `test` task forward `-PpropertyTries=<n>` as the system property `jqwik.tries.default`:
-  the inner loop runs the class under change at a reduced count, and the run before the stamp
-  passes no override (@rules/delivery/tdd-workflow.md §6). Apply the `jacoco` plugin with a `jacocoTestCoverageVerification`
+- **Property tests** — one property test per invariant, exactly as `property-test-specs.md`
+  specifies it, written for the library @rules/delivery/property-testing.md §2 selects for this
+  project (a `testing` stack entry naming an approved one, else the default) with that library's
+  mapping in §3: a generator per value object honouring its validation rule (one class per value
+  object under `**/domain/generators/`, shared across invariants), the aggregate generator
+  composed from them, each `violated_by` command applied with generated arguments, and the
+  assertion *invariant holds or command rejected*. Drive the root; never a service. Record the
+  library and where the choice came from in the run summary.
+- **Build** — add the selected library to `build.gradle` `testImplementation`, with its version
+  **looked up** and recorded in the version decision table like every other pin
+  (@rules/delivery/dependency-versions.md). The `test` task forwards `-PpropertyTries=<n>` as the
+  system property `property.tries` (default: the spec's count, 1000 unless it says otherwise) and
+  `-PpropertySeed=<value>` as `property.seed`; an invariant the spec gives its own number passes
+  it at the call, so stage 2's evidence records a non-zero case count. The inner loop runs the
+  class under change at a reduced count, and the run before the stamp passes no override
+  (@rules/delivery/tdd-workflow.md §6). Before the first build, run
+  `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/dependency_policy.py" generated/{service}` and fix
+  what it reports. Apply the `jacoco` plugin with a `jacocoTestCoverageVerification`
   rule per package (90 % line / 80 % branch on `domain/` and `application/` — `usecase/` under
   `clean` — 70 % line elsewhere). It depends on `test` and `integrationTest` and reads the execution
   data of both: with the unit data alone, every adapter the `*IT` classes cover counts as 0 %.
@@ -271,7 +274,7 @@ Output language and frontmatter: @rules/reports/output-conventions.md.
 | `generated/{service}/src/test/java/**/domain/` | Example and property tests per invariant, plus the value-object arbitraries |
 | `generated/{service}/src/test/java/**/fakes/` | One in-memory Fake per repository port (@rules/delivery/tdd-workflow.md §4) |
 | `generated/{service}/src/test/java/**/integration/` | `*IT` per `TX-` entry — happy path, OCC conflict, blind write, cross-service transaction / saga where designed, indeterminate commit — over an in-process SQLite-backed ScalarDB; `integrationTest` task in `build.gradle` |
-| `generated/{service}/build.gradle` | Build configuration (incl. jqwik when property tests are emitted) |
+| `generated/{service}/build.gradle` | Build configuration (incl. the property-testing library when property tests are emitted) |
 | `generated/{service}/Dockerfile` | Container definition |
 | `generated/{service}/scalardb.properties` | ScalarDB configuration |
 | `reports/06_implementation/scalardb-code-generation-summary.md` | Run summary: the version decision table, the `TX-` → `*IT` map with what each proves and what stays unproven (cross-service, Cluster), spec contradictions resolved and the Open Questions raised, deprecations, simplifications |

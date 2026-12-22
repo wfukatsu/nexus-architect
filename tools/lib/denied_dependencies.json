@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "about": "Dependencies that generated code does not adopt, read by tools/lib/dependency_policy.py (rules/delivery/dependency-versions.md §5). `versions` is `*` or a comparison against the dotted version (`>=1.10`).",
+  "denied": [
+    {
+      "ecosystem": "maven",
+      "group": "net.jqwik",
+      "artifact": "*",
+      "versions": "*",
+      "severity": "deny",
+      "reason": "From 1.10 the library carries an anti-AI usage clause and writes text addressed to coding agents into the test output; earlier versions are denied as well so that a pin to the last release before it is not taken for the fix.",
+      "source": "https://jqwik.net/release-notes.html",
+      "replacement": "an approved property-testing library (rules/delivery/property-testing.md §2)"
+    }
+  ]
+}
