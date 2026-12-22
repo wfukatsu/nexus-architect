@@ -6,7 +6,7 @@ Two versions of one small report job, for `rules/delivery/python-portability.md`
 | Path | What it is |
 |------|------------|
 | `unsafe/jobs.py` | The job as written for one Linux host: a `/tmp` path, an unguarded `flock`, default encodings, CSV without `newline=""`, a shell command, a bare `python3`, process groups, a uid check and a fork-only worker started at import |
-| `portable/reportjobs/` | The same job for native Windows, macOS and Linux: `paths`, `store` (one-step replacement, CSV), `lock` (one adapter over `fcntl` and `msvcrt`), `run` (child processes), `worker` (`spawn`, cooperative stop) |
+| `portable/reportjobs/` | The same job for native Windows, macOS and Linux: `paths` (containment after links are followed, and `open_under` for a tree others can modify), `store` (one-step replacement, CSV), `lock` (one adapter over `fcntl` and `msvcrt`), `run` (child processes whose time limit stops the whole tree: a session on POSIX, a job object on Windows), `worker` (`spawn`, cooperative stop) |
 | `portable-sample.test.py` | The rule's test cases as running code, against `portable/` |
 
 ```bash
@@ -16,4 +16,5 @@ python3 samples/python-portability/portable-sample.test.py
 ```
 
 `unsafe/jobs.py` is not meant to be run. A pass of the suite is evidence for the operating system
-it ran on: `contracts.yml` runs it on Linux and on native Windows; macOS is run by hand.
+it ran on: the `portability` job of `contracts.yml` runs it natively on Linux, Windows and macOS, on the
+lowest supported Python and the current one.

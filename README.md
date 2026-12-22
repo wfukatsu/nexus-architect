@@ -627,8 +627,10 @@ It fixes the support contract first (`--os` / `--python`, else the engineering s
 three systems; a project that states one system is reviewed for that one), runs the scanner
 `tools/lib/python_portability.py`, reads what a scanner cannot see, and writes
 `reports/09_verification/python-portability-review.md` with findings by file and line and an
-evidence table. A platform nobody ran the tests on natively is `not-run` there, and the verdict is
-never `portable` on a missing run — WSL, Git Bash and containers are not Windows.
+evidence table. A platform nobody ran the tests on natively is `not-run` there, and the verdict —
+computed by the scanner's `verdict` command from the findings and the evidence — is never `portable`
+on a missing run. Native means the interpreter: Windows Python started from Git Bash is Windows;
+WSL and a Linux container are Linux.
 
 The standard it applies is one rule, `rules/delivery/python-portability.md`. The skill runs only
 when typed; the rule is read without it — `define-standards`, `define-requirements`,
@@ -637,10 +639,10 @@ when typed; the rule is read without it — `define-standards`, `define-requirem
 `samples/python-portability/` holds a job written for one host and the same job written portably,
 whose suite runs on native Windows and Linux in CI.
 
-**What is not verified yet.** No CI job runs on macOS, so macOS evidence for the sample and for the
-toolkit's own Python is from a developer machine only. The toolkit itself does not yet pass all of
-its suites on native Windows; its Python follows the same rule, and the open work is tracked in the
-repository's issues.
+**What is not verified yet.** CI runs the scanner, the lock and the sample natively on Linux,
+Windows and macOS; the rest of the toolkit's suites run on Linux only, and the toolkit does not yet
+pass all of them on native Windows — the open work is tracked in the repository's issues. The
+skill's fix mode has not been evaluated end to end by a model run.
 
 ## ScalarDB / ScalarDL / ScalarDB Saga Knowledge Bundle
 

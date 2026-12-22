@@ -76,10 +76,20 @@ platform lacks, says so, and is documented is recorded as **unsupported**, not a
 
 ## 5. Guarded adapters are not findings
 
-Code under `if sys.platform …`, `if os.name …`, a `hasattr` or `shutil.which` check, or a `try`
-that catches `ImportError` is the adapter §2 asks for. Review what the two sides promise, not the
-presence of the platform API. A construct that is correct for a reason the syntax does not show is
-marked on its line — `# portability: <reason>` — and the reason is reviewed like any other claim.
+A platform API behind a guard that really protects it is the adapter §2 asks for. A guard protects
+only what it tests:
+
+- a platform test (`sys.platform`, `os.name`, `platform.system()`) covers its branch for the
+  platforms that can reach that branch — `fcntl` under `if os.name == "nt":` is still a finding;
+- a capability test (`hasattr(os, "getuid")`) covers the one name it tests;
+- a `try` covers the import it wraps when a handler names `ImportError` and does not raise it again.
+
+Any other condition — a feature flag, an unrelated `hasattr`, a bare or broad `except` — proves
+nothing about the platform: the construct stays a finding until a reader has decided. Review what
+the two sides of an adapter promise, not the presence of the platform API. A construct that is
+correct for a reason the syntax does not show is marked on its line with a comment —
+`# portability: <reason>` — and the reason is reviewed like any other claim; a mark without a
+reason accepts nothing and is itself reported.
 
 ## 6. Evidence
 
@@ -95,7 +105,12 @@ Each required check is in exactly one state, and a report names it:
 | **not-applicable** | No Python in scope, or the platform is outside the contract | Nothing to report |
 
 Record per run: the command, the OS and its version, the architecture, the Python version, the
-exit status and the counts of passed, failed, skipped and not-run. A mock of `os.name`, a stand-in
+exit status and the counts of passed, failed, skipped and not-run. **Native** describes the
+interpreter and the system it runs on, not the shell that started it: a Windows build of Python
+(`sys.platform == "win32"`) started from Git Bash or PowerShell is a native Windows run; a Linux
+build of Python under WSL or in a Linux container on a Windows host is a Linux run. Record
+`sys.platform` and `platform.platform()` with each run so the claim can be checked. A mock of
+`os.name`, a stand-in
 module, WSL and a container are useful for developing a check and are **not** native evidence. A
 required platform with only not-run checks cannot produce a PASS: the eight-stage gate records the
 missing native run under the stage whose tests did not run (stage 2 or 4) with reason
@@ -104,6 +119,25 @@ failure into a skip, an unrecorded skip and a relaxed security setting are findi
 
 The scanner's clean result is the weakest evidence here: it shows that named constructs are absent,
 not that the code runs.
+
+### Verdict
+
+One verdict per review, by the first row that applies. `python_portability.py verdict` computes it
+from the scan and the recorded evidence, so a report cannot state one the evidence does not carry.
+
+| # | Condition | Verdict | The quality gate can reach at best |
+|---|-----------|---------|-----------------------------------|
+| 1 | No Python in scope | `not-applicable` | unaffected |
+| 2 | A critical or major finding; a required platform in state fail or unsupported; a file the scan could not read; a mark without a reason | `not-portable` | FAIL for a critical finding or a failed platform, else CONDITIONAL |
+| 3 | A required platform without a native pass: not-run, no record, skipped, or a pass that was not native | `unverified` | CONDITIONAL; FAIL for a skip that names no waiver |
+| 4 | Minor findings only, and a native pass on every required platform | `portable-with-findings` | PASS — the findings are listed |
+| 5 | No finding, and a native pass on every required platform | `portable` | PASS |
+
+A platform outside the support contract needs no evidence. A skipped platform with a waiver is
+still `unverified`: the waiver is a recorded decision about the gap, not evidence that closes it.
+The last column is a ceiling in the vocabulary of @rules/delivery/ai-code-quality-gate.md
+§ Verdict roll-up, where the gap is recorded under stage 2 or 4 — it adds no stage and no verdict
+to that gate.
 
 ## 7. Test cases
 
@@ -135,4 +169,6 @@ The toolkit's own Python follows the same rule and adds no dependency to do it: 
 `tools/lib/file_lock.py`, shell scripts start through `tools/lib/host_shell.py`, and the suites
 named in `docs/test-suites.md` hold the encoding, line-ending and path conventions. What native
 Windows still lacks is tracked in the repository's issues; until those close, the toolkit as a whole
-is not claimed to support Windows.
+is not claimed to support Windows. The `portability` job of `.github/workflows/contracts.yml` runs
+the lock, scanner and sample suites natively on Linux, Windows and macOS, each on the lowest and the
+current Python.

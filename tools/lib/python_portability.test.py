@@ -308,6 +308,12 @@ def main():
     check("it names the six evidence states", all("| **%s** |" % state in rule for state in states))
     check("a missing native run is a gap that cannot become a pass, and WSL, a container and a mock are not native evidence",
           "Never a pass" in rule and "cannot produce a PASS" in rule and re.search(r"WSL and a container[^.]*\*\*not\*\* native evidence", rule) is not None)
+    table = re.findall(r"^\| \d \|[^|]*\| `([a-z-]+)` \|", rule, re.M)
+    check("its verdict table names the five verdicts the tool can return, in the tool's order",
+          table == ["not-applicable", "not-portable", "unverified", "portable-with-findings", "portable"], table)
+    check("native is defined by the interpreter, not the shell that starts it",
+          "not the shell that started it" in rule and "started from Git Bash" in rule)
+    check("a guard is said to protect only what it tests", "A guard protects\nonly what it tests" in rule)
     check("it adds no severity of its own and no gate of its own",
           "this rule adds none" in rule and "ai-code-quality-gate.md" in rule and "| **blocker** |" not in rule)
     reference = read("skills", "architect", "codegen", "portable-python", "reference", "checks.md")
@@ -331,6 +337,8 @@ def main():
     check("it has a review mode that changes nothing and a fix mode in the real source tree",
           "`--mode=review` (default) changes no source file" in skill and "never `generated/`" in skill)
     check("its verdict cannot be `portable` on a missing run", "Never `portable` on a missing run" in skill)
+    check("the verdict is computed by the tool, and a changed scope is scanned as one",
+          "python_portability.py\" verdict report=" in skill and "changed=worktree" in skill and "`baseline`" in skill)
     check("it cites the rule instead of restating it", "@" + RULE in skill and not any("| **%s** |" % area in skill for area in areas))
     check("it is called explicitly, so its description costs the listing nothing", "disable-model-invocation: true" in skill)
     market = json.loads(read(".claude-plugin", "marketplace.json"))

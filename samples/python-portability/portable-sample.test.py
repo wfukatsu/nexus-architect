@@ -13,6 +13,7 @@ on native Windows. Processes are coordinated by a line the child prints or an ev
 never by a sleep.
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,25 @@ with lock.locked(sys.argv[2]):
     print("held", flush=True)
     sys.stdin.readline()
 """
+# A child that starts a helper and then never finishes. The helper holds a lock for as long as it lives,
+# which is how the suite can tell, without guessing at process ids, whether it is still running.
+PARENT = """
+import subprocess, sys, threading
+helper = subprocess.Popen([sys.executable, "-c", sys.argv[1], sys.argv[2], sys.argv[3]], stdout=subprocess.PIPE,
+                          text=True, encoding="utf-8")
+print(helper.stdout.readline().strip(), flush=True)
+threading.Event().wait()
+"""
+
+HELPER = """
+import sys, threading
+sys.path.insert(0, sys.argv[1])
+from reportjobs import lock
+with lock.locked(sys.argv[2]):
+    print("helper holds the lock", flush=True)
+    threading.Event().wait()
+"""
+
 PRINTER = """
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -49,6 +69,27 @@ def check(name, cond, detail=""):
                            "" if cond or not detail else " -- %r" % (detail,)))
     if not cond:
         FAILURES += 1
+
+
+def link(target, name):
+    """Make `name` a link to the directory `target`: a symbolic link, or on Windows — where an
+    ordinary account may not create one — a junction. Returns what was made, or None."""
+    try:
+        os.symlink(target, name, target_is_directory=True)
+        return "symbolic link"
+    except (OSError, NotImplementedError):
+        if os.name != "nt":
+            return None
+    made = subprocess.run(["cmd", "/c", "mklink", "/J", name, target], capture_output=True)
+    return "junction" if made.returncode == 0 else None
+
+
+def unlink(name):
+    if os.path.lexists(name):
+        try:
+            os.remove(name)
+        except OSError:
+            os.rmdir(name)          # a junction is removed as a directory
 
 
 def raises(kind, call, *args, **kwargs):
@@ -69,10 +110,56 @@ def main():
     check("a relative path is recorded with / whatever the platform", paths.portable(target, root) == "reports/" + JAPANESE,
           paths.portable(target, root))
     for bad in ("../outside.txt", "reports/../../outside.txt", "/etc/passwd", "C:\\Windows\\win.ini", "C:relative",
-                "\\\\server\\share\\x", "reports/NUL", "reports/con.txt", "reports/name.", "reports/a:b"):
+                "\\\\server\\share\\x", "reports/NUL", "reports/con.txt", "reports/COM1.log", "reports/lpt9",
+                "reports/name.", "reports/name ", "reports/a:b", "reports/a\tb.txt", "reports/a\x00b", "reports/a\x7fb", "", "."):
         check("rejected everywhere: %s" % bad, isinstance(raises(paths.UnsafePath, paths.resolve, root, bad), paths.UnsafePath))
     check("a Windows spelling of a safe path resolves to the same file",
           paths.resolve(root, "reports\\" + JAPANESE) == target)
+
+    print("links")
+    outside = tempfile.mkdtemp(prefix="outside-")
+    with open(os.path.join(outside, "secret.txt"), "w", encoding="utf-8") as handle:
+        handle.write("not yours")
+    os.makedirs(os.path.join(root, "linked", "real"))
+    with open(os.path.join(root, "linked", "real", "inside.txt"), "w", encoding="utf-8") as handle:
+        handle.write("yours")
+    kind = link(outside, os.path.join(root, "linked", "escape"))
+    if kind is None:
+        print("  [skip] this account can create neither a symbolic link nor a junction")
+    else:
+        leaked = raises(paths.UnsafePath, paths.resolve, root, "linked/escape/secret.txt")
+        check("a %s under the root that points outside it is refused, though no part of the path says `..`" % kind,
+              isinstance(leaked, paths.UnsafePath), leaked)
+        check("and so is a new file that would be created through it",
+              isinstance(raises(paths.UnsafePath, paths.resolve, root, "linked/escape/new.txt"), paths.UnsafePath))
+        refused = raises(paths.UnsafePath, paths.open_under, root, "linked/escape/secret.txt")
+        check("open_under refuses it too, and opens nothing", isinstance(refused, paths.UnsafePath), refused)
+        link(os.path.join(root, "linked", "real"), os.path.join(root, "linked", "alias"))
+        check("a link that stays inside the root is allowed by resolve",
+              paths.resolve(root, "linked/alias/inside.txt") == paths.Path(root) / "linked" / "alias" / "inside.txt")
+        if os.name != "nt":
+            check("open_under follows no link at all, so it refuses even that one",
+                  isinstance(raises(paths.UnsafePath, paths.open_under, root, "linked/alias/inside.txt"), paths.UnsafePath))
+            # the race a check-then-open loses: the directory is swapped for a link after the check
+            checked = paths.resolve(root, "linked/real/inside.txt")
+            os.rename(os.path.join(root, "linked", "real"), os.path.join(root, "linked", "real.moved"))
+            os.symlink(outside, os.path.join(root, "linked", "real"))
+            with open(os.path.join(outside, "inside.txt"), "w", encoding="utf-8") as handle:
+                handle.write("not yours either")
+            with open(checked, encoding="utf-8") as handle:
+                check("a path checked earlier now reads the outside file — the check alone is not enough",
+                      handle.read() == "not yours either")
+            check("open_under, given the same swap, refuses",
+                  isinstance(raises(paths.UnsafePath, paths.open_under, root, "linked/real/inside.txt"), paths.UnsafePath))
+            os.remove(os.path.join(root, "linked", "real"))
+            os.rename(os.path.join(root, "linked", "real.moved"), os.path.join(root, "linked", "real"))
+    descriptor = paths.open_under(root, "linked/real/inside.txt")
+    with os.fdopen(descriptor, "r", encoding="utf-8") as handle:
+        check("open_under opens a plain file under the root", handle.read() == "yours")
+    unlink(os.path.join(root, "linked", "escape"))
+    unlink(os.path.join(root, "linked", "alias"))
+    shutil.rmtree(outside)
+
     decomposed = unicodedata.normalize("NFD", "レポ.txt")
     check("names one file system would merge are reported: case and Unicode normalization",
           paths.collisions(["Report.md", "report.md", "レポ.txt", decomposed, "other.md"])
@@ -127,6 +214,21 @@ def main():
     check("the exit status is returned, not swallowed", code == 7, (code, out, err))
     late = raises(subprocess.TimeoutExpired, run.run_python, ["-c", "import threading; threading.Event().wait()"], 1)
     check("a child that does not finish in time is an error", isinstance(late, subprocess.TimeoutExpired), late)
+
+    print("process trees")
+    helper_lock = os.path.join(root, "helper.lock")
+    with run.start_python(["-c", PARENT, HELPER, SAMPLE, helper_lock]) as running:
+        check("a child starts a helper, and the helper is running", running.process.stdout.readline().strip() == "helper holds the lock")
+        busy = raises(lock.LockTimeout, lambda: lock.locked(helper_lock, timeout=0.3).__enter__())
+        check("while the helper lives, its lock is held", isinstance(busy, lock.LockTimeout), busy)
+        running.stop_tree()
+        with lock.locked(helper_lock, timeout=60):
+            check("stopping the tree stops the helper too: its lock is free", True)
+    late = raises(subprocess.TimeoutExpired, run.run_python, ["-c", PARENT, HELPER, SAMPLE, helper_lock], 5)
+    check("a time limit raises TimeoutExpired with what the child had printed",
+          isinstance(late, subprocess.TimeoutExpired) and "helper holds the lock" in (late.output or ""), late)
+    with lock.locked(helper_lock, timeout=60):
+        check("and after the time limit the helper is not left running", True)
 
     print("locks")
     lock_file = os.path.join(root, "state.json.lock")

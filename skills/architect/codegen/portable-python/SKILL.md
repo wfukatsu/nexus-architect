@@ -86,18 +86,30 @@ systemd unit, a Dockerfile as the only deployment); offer to record the answer w
 ### Step 2 — Scan
 
 ```bash
+# --scope=changed: what the work tree changed, or changed=<base ref> for a branch under review
+python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/python_portability.py" scan <target_path> os=<list> changed=worktree format=json
+# --scope=repo
 python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/python_portability.py" scan <target_path> os=<list> format=json
 ```
 
-Exit 1 means findings. `python_in_scope: false` ends the skill with `not-applicable`. Each finding
-carries an id, area, file, line, severity, affected platforms and a fix; `accepted` lists lines
-marked `# portability: <reason>` — review each reason. `unparsed` files are read by hand.
+Save the output as `work/python-portability/scan.json`. Exit 1 means findings; exit 2 from
+`changed=` means no git work tree or an unknown ref — ask for the base, or use `--scope=repo` and
+say so. `python_in_scope: false` ends the skill with `not-applicable`. Each finding carries an id,
+area, file, line, severity, affected platforms and a fix; one with `needs_review` could not be
+decided from syntax. `accepted` lists lines marked `# portability: <reason>` — review each reason;
+`invalid_marks` are marks without one. `unparsed` files are read by hand.
+
+In a changed scope, `findings` are in the files the change touched and are the review's findings.
+`baseline` findings were there before: report them in their own section, never as findings of this
+change, and fix them in `--mode=fix` only when asked. `callers` are unchanged files that import a
+changed module — Step 3 reads them.
 
 ### Step 3 — Read what the scanner cannot see
 
-Within the scope, go through `reference/checks.md` area by area — it lists, per area, what to look
-for beyond the scanner and a wrong and a right example. Follow each changed function to its
-callers: a portable helper called with a native-separator path is still a finding at the call.
+Within the scope — in a changed scope, the changed files and the `callers` — go through
+`reference/checks.md` area by area: it lists, per area, what to look for beyond the scanner and a
+wrong and a right example. Follow each changed function to its callers: a portable helper called
+with a native-separator path is still a finding at the call.
 Raise the severity per the rule's §4 where a finding costs data or a security property on a
 required platform. For every platform-specific branch, write down what each side guarantees and
 compare.
@@ -109,7 +121,19 @@ this session (this session is evidence for its own OS and Python only — record
 `python3 -c "import sys, platform; print(sys.platform, platform.machine(), sys.version.split()[0])"`).
 Run the project's tests when they can be run without side effects, recording the command and the
 exit status. Fill the evidence table; a required platform with no native run is `not-run`, with
-the CI job that would close the gap (`reference/ci-matrix.md`).
+the CI job that would close the gap (`reference/ci-matrix.md`). Native is the interpreter, not the
+shell (the rule's §6): `win32` Python started from Git Bash counts for Windows, WSL does not.
+
+Write the table as `work/python-portability/evidence.json` — per required platform its state, and
+`native: true` only for a run on that platform's own interpreter; a skip names its waiver; findings
+from Step 3 go in with their severity:
+
+```json
+{"platforms": {"windows": {"state": "pass", "native": true, "run": "<CI job or command>"},
+               "macos": {"state": "not-run"},
+               "linux": {"state": "skipped", "waiver": "<who decided, why>"}},
+ "findings": [{"id": "PPR-001", "severity": "critical"}]}
+```
 
 ### Step 5 — Write the review (`--mode=review`)
 
@@ -122,9 +146,15 @@ Write `reports/09_verification/python-portability-review.md` (or `--out`) per
 3. **Evidence** — the table of Step 4 and the per-run records.
 4. **Unsupported and accepted** — optional features a platform lacks, and reviewed
    `# portability:` marks.
-5. **Verdict** — `portable` (no finding, every required platform has a pass), `not portable`
-   (a critical or major finding), or `unverified` (no such finding, and a required platform is
-   `not-run`). Never `portable` on a missing run.
+5. **Verdict** — computed, not chosen:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/python_portability.py" verdict report=work/python-portability/scan.json evidence=work/python-portability/evidence.json
+   ```
+
+   One of `not-applicable`, `not-portable`, `unverified`, `portable-with-findings`, `portable`, by
+   the table of the rule's § Verdict, with its reasons and what the quality gate can still reach.
+   Write the verdict the tool prints. Never `portable` on a missing run.
 
 Change no source file. Print the path, the verdict and the counts by severity.
 

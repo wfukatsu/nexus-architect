@@ -43,6 +43,39 @@ jobs:
           done
           exit $status
 
+  # Native evidence for rules/delivery/python-portability.md: the lock, the scanner and the portable
+  # sample on each operating system's own interpreter, on the lowest Python the toolkit supports
+  # (tools/doctor.sh) and the current one. Python is installed by the action, so the shell that
+  # starts it (Git Bash on Windows) does not change what runs.
+  portability:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.9", "3.x"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Record the interpreter
+        run: python -c "import sys, platform; print(sys.platform, platform.platform(), platform.machine(), sys.version.split()[0])"
+      - name: Run the portability suites
+        run: |
+          status=0
+          for suite in tools/lib/file_lock.test.py tools/lib/python_portability.test.py \
+                       samples/python-portability/portable-sample.test.py; do
+            echo "=== $suite"
+            python "$suite" || status=1
+          done
+          exit $status
+
   contracts:
     runs-on: ubuntu-latest
     steps:
