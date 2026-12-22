@@ -280,43 +280,51 @@ with tempfile.TemporaryDirectory() as tmp:
                        capture_output=True, text=True)
     check("validate-security-masking.sh: a scanner that crashes fails the check, and says the scan did not run",
           r.returncode == 1 and "DID NOT RUN" in r.stderr and "SECURITY MASKING ERROR" not in r.stderr, r.stderr)
-    nopy = os.path.join(tmp, "nopy-bin")
-    os.makedirs(nopy)
-    for d in ("/bin", "/usr/bin"):
-        for name in os.listdir(d):
-            link = os.path.join(nopy, name)
-            if not name.startswith("python") and not os.path.lexists(link):
-                os.symlink(os.path.join(d, name), link)
-    r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), clean_report],
-                       env=dict(env, PATH=nopy), capture_output=True, text=True)
-    check("validate-security-masking.sh: without python3 the check fails instead of passing unscanned",
-          r.returncode == 1 and "python3 is not on PATH" in r.stderr, r.stderr)
+    # A PATH of links to everything but Python. Built from /bin and /usr/bin, which a Windows Python
+    # does not have, and of links it may not create: there the check is skipped, by name.
+    if os.name == "nt":
+        print("  [skip] without python3 the check fails instead of passing unscanned: no /bin to link from here")
+    else:
+        nopy = os.path.join(tmp, "nopy-bin")
+        os.makedirs(nopy)
+        for d in ("/bin", "/usr/bin"):
+            for name in os.listdir(d):
+                link = os.path.join(nopy, name)
+                if not name.startswith("python") and not os.path.lexists(link):
+                    os.symlink(os.path.join(d, name), link)
+        r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), clean_report],
+                           env=dict(env, PATH=nopy), capture_output=True, text=True)
+        check("validate-security-masking.sh: without python3 the check fails instead of passing unscanned",
+              r.returncode == 1 and "python3 is not on PATH" in r.stderr, r.stderr)
 
     # Without jq (it is not a required tool) a validator must still read its event: an empty tool
     # name reads as "not a Write" and the hook stands down, silently off on that machine.
-    nojq = os.path.join(tmp, "nojq-bin")
-    os.makedirs(nojq)
-    for d in ("/bin", "/usr/bin"):
-        for name in os.listdir(d):
-            link = os.path.join(nojq, name)
-            if name not in ("jq", "python3") and not os.path.lexists(link):
-                os.symlink(os.path.join(d, name), link)
-    with open(os.path.join(nojq, "python3"), "w") as fh:
-        fh.write('#!/bin/bash\nexec "%s" "$@"\n' % sys.executable)
-    os.chmod(os.path.join(nojq, "python3"), 0o755)
-    env_nojq = dict(env, PATH=nojq)
-    probe = subprocess.run([host_shell.bash(), "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
-    check("(the jq-less PATH really has no jq)", probe.returncode != 0, probe.stdout)
-    r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
-                       input=json.dumps(dict(sec_event, tool_use_id="toolu_NOJQ1")), capture_output=True, text=True)
-    check("validate-security-masking.sh: without jq the secret is still reported", r.returncode == 2, r.stderr)
-    r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=(host_shell.bash(),), env=env_nojq)
-    check("validate-frontmatter.sh: without jq the report is still validated", r.returncode == 2, r.stderr)
-    r = subprocess.run([host_shell.bash(), "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
-                        os.path.join(HERE, "hook_input.sh"), json.dumps(sec_event)],
-                       env=env_nojq, capture_output=True, text=True)
-    check("hook_field reads a nested field without jq, and prints nothing for an absent one",
-          r.stdout.strip() == secret_file, r.stdout)
+    if os.name == "nt":     # a PATH built of links from /bin and /usr/bin: a Windows Python has neither
+        print("  [skip] without jq the validators still read their event: needs a PATH with no jq on it")
+    else:
+        nojq = os.path.join(tmp, "nojq-bin")
+        os.makedirs(nojq)
+        for d in ("/bin", "/usr/bin"):
+            for name in os.listdir(d):
+                link = os.path.join(nojq, name)
+                if name not in ("jq", "python3") and not os.path.lexists(link):
+                    os.symlink(os.path.join(d, name), link)
+        with open(os.path.join(nojq, "python3"), "w") as fh:
+            fh.write('#!/bin/bash\nexec "%s" "$@"\n' % sys.executable)
+        os.chmod(os.path.join(nojq, "python3"), 0o755)
+        env_nojq = dict(env, PATH=nojq)
+        probe = subprocess.run([host_shell.bash(), "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
+        check("(the jq-less PATH really has no jq)", probe.returncode != 0, probe.stdout)
+        r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
+                           input=json.dumps(dict(sec_event, tool_use_id="toolu_NOJQ1")), capture_output=True, text=True)
+        check("validate-security-masking.sh: without jq the secret is still reported", r.returncode == 2, r.stderr)
+        r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=(host_shell.bash(),), env=env_nojq)
+        check("validate-frontmatter.sh: without jq the report is still validated", r.returncode == 2, r.stderr)
+        r = subprocess.run([host_shell.bash(), "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
+                            os.path.join(HERE, "hook_input.sh"), json.dumps(sec_event)],
+                           env=env_nojq, capture_output=True, text=True)
+        check("hook_field reads a nested field without jq, and prints nothing for an absent one",
+              r.stdout.strip() == secret_file, r.stdout)
     check("... and the Mermaid validator still checks the diagram",
           fire("validate-mermaid.sh", "toolu_O", extra=outside).returncode == 2)
     cli = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-frontmatter.sh"), stray],
@@ -955,28 +963,31 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Without python3 the verdict cannot be read: a hand-off is let through with a warning, once
     # per tool call, and anything else passes silently.
-    nopy = os.path.join(tmp, "nopy-bin")
-    os.makedirs(nopy)
-    for d in ("/bin", "/usr/bin"):
-        for name in os.listdir(d):
-            link = os.path.join(nopy, name)
-            if not name.startswith("python") and not os.path.lexists(link):
-                os.symlink(os.path.join(d, name), link)
+    if os.name == "nt":     # a PATH built of links from /bin and /usr/bin: a Windows Python has neither
+        print("  [skip] without python3 a push passes with a warning: needs a PATH with no Python on it")
+    else:
+        nopy = os.path.join(tmp, "nopy-bin")
+        os.makedirs(nopy)
+        for d in ("/bin", "/usr/bin"):
+            for name in os.listdir(d):
+                link = os.path.join(nopy, name)
+                if not name.startswith("python") and not os.path.lexists(link):
+                    os.symlink(os.path.join(d, name), link)
 
-    def bash_nopy(command, tid):
-        event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": inner,
-                 "tool_use_id": tid, "tool_input": {"command": command}}
-        return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
-                              input=json.dumps(event), capture_output=True, text=True)
+        def bash_nopy(command, tid):
+            event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": inner,
+                     "tool_use_id": tid, "tool_input": {"command": command}}
+            return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
+                                  input=json.dumps(event), capture_output=True, text=True)
 
-    probe = subprocess.run([host_shell.bash(), "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
-    check("(the python-less PATH really has no python3)", probe.returncode != 0)
-    results = [bash_nopy("git push", "toolu_NOPY1") for _ in range(2)]
-    check("without python3 a push passes with a warning that the verdict was not checked, once per call",
-          [r.returncode for r in results] == [0, 0] and "not checked" in results[0].stderr
-          and results[1].stderr == "", [(r.returncode, r.stderr) for r in results])
-    r = bash_nopy("echo push", "toolu_NOPY2")
-    check("... and a command that is not a hand-off gets no warning", r.returncode == 0 and r.stderr == "", r.stderr)
+        probe = subprocess.run([host_shell.bash(), "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
+        check("(the python-less PATH really has no python3)", probe.returncode != 0)
+        results = [bash_nopy("git push", "toolu_NOPY1") for _ in range(2)]
+        check("without python3 a push passes with a warning that the verdict was not checked, once per call",
+              [r.returncode for r in results] == [0, 0] and "not checked" in results[0].stderr
+              and results[1].stderr == "", [(r.returncode, r.stderr) for r in results])
+        r = bash_nopy("echo push", "toolu_NOPY2")
+        check("... and a command that is not a hand-off gets no warning", r.returncode == 0 and r.stderr == "", r.stderr)
     check("another tool is not the hook's business", bash("git push", tool="Write").returncode == 0)
     codes = [bash("git push", tid="toolu_SAME").returncode for _ in range(4)]
     check("four copies of one call refuse once, which is enough to block it", codes == [2, 0, 0, 0], codes)

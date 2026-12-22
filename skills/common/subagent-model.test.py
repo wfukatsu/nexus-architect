@@ -38,15 +38,15 @@ MODEL_AFTER = re.compile(r'subagent_type\s*[:=]\s*"[A-Za-z:-]+"`?,\s*`?model\s*[
 
 # Skills that run other skills' phases. Their phase call takes its model from the manifest, so the
 # placeholder is right there and wrong anywhere else.
-ORCHESTRATORS = {os.path.join("skills", "architect", "entry", "pipeline", "SKILL.md"),
-                 os.path.join("skills", "architect", "entry", "start", "SKILL.md"),
-                 os.path.join("skills", "product", "start", "SKILL.md")}
+ORCHESTRATORS = {"skills/architect/entry/pipeline/SKILL.md",
+                 "skills/architect/entry/start/SKILL.md",
+                 "skills/product/start/SKILL.md"}
 # The two that also run phases inline. A tier of their own would be the tier of every inline phase.
-INTERACTIVE = ORCHESTRATORS - {os.path.join("skills", "architect", "entry", "pipeline", "SKILL.md")}
+INTERACTIVE = ORCHESTRATORS - {"skills/architect/entry/pipeline/SKILL.md"}
 # The entry point that runs the steps of a workflow plan. A step is another skill, so its call takes
 # the model the plan read from that skill's own frontmatter (tools/lib/workflow_plan.py): the
 # placeholder `{step_model}`, right there and wrong anywhere else.
-PLAN_RUNNERS = {os.path.join("skills", "nexus", "start", "SKILL.md")}
+PLAN_RUNNERS = {"skills/nexus/start/SKILL.md"}
 
 skills = []
 for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
