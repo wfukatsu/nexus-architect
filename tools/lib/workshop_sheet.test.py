@@ -61,7 +61,7 @@ def main():
         check("every unasked and deferred row goes on the sheet, answered ones do not",
               chosen == ["OQ-002", "OQ-003", "OQ-004"], chosen)
         check("the sheet sits under work/workshop/<phase>.md with frontmatter naming the questions",
-              path.endswith("work/workshop/define-requirements.md")
+              path.replace(os.sep, "/").endswith("work/workshop/define-requirements.md")
               and "questions: [OQ-002, OQ-003, OQ-004]" in text)
         check("options become tick boxes plus Other; a question without options has none",
               "- [ ] per-tenant\n- [ ] shared\n- [ ] Other (write it under Answer)" in text

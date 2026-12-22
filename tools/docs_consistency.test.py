@@ -577,7 +577,7 @@ def description_of(front):
 all_skill_files = []
 for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
     if "SKILL.md" in files and os.sep + "build" + os.sep not in dirpath:
-        all_skill_files.append(os.path.relpath(os.path.join(dirpath, "SKILL.md"), ROOT))
+        all_skill_files.append(os.path.relpath(os.path.join(dirpath, "SKILL.md"), ROOT).replace(os.sep, "/"))
 
 unknown_keys = []
 for path in sorted(all_skill_files):
@@ -835,7 +835,7 @@ requirements_doc = read("skills/architect/entry/define-requirements/SKILL.md")
 check("define-requirements records the applicability result in the report's frontmatter and the option",
       "scalardb_enabled: true|false" in requirements_doc and "options.scalardb_enabled" in requirements_doc)
 for skill, value in (("design-scalardb", "true"), ("design-data-layer", "false")):
-    standalone = section(read(os.path.relpath(skill_paths.skill_file(skill, "architect", ROOT), ROOT)), "Standalone Run")
+    standalone = section(read(os.path.relpath(skill_paths.skill_file(skill, "architect", ROOT), ROOT).replace(os.sep, "/")), "Standalone Run")
     check("%s run on its own records %s and does not overwrite the opposite decision" % (skill, value),
           "record `%s`" % value in standalone and "Do not overwrite" in standalone, skill)
 check("no skill says an absent options.scalardb_enabled is read as true",
@@ -867,9 +867,9 @@ print("Product traceability has one upsert rule; the validation gate has one ver
 # in the product corpus or the define-requirements write-back is a failure.
 design = read("docs/design.md")
 check("design.md §1.5 states the upsert rule", re.search(r"^5\. \*\*Upsert, never duplicate\.\*\*", design, re.M))
-product_files = [os.path.relpath(p, ROOT) for p in
+product_files = [os.path.relpath(p, ROOT).replace(os.sep, "/") for p in
                  __import__("glob").glob(os.path.join(ROOT, "skills/product/**/SKILL.md"), recursive=True)]
-product_files += [os.path.relpath(p, ROOT) for p in
+product_files += [os.path.relpath(p, ROOT).replace(os.sep, "/") for p in
                   __import__("glob").glob(os.path.join(ROOT, "rules/product/*.md"))]
 product_files += ["docs/design.md", "skills/architect/entry/define-requirements/SKILL.md"]
 appending = []
@@ -945,7 +945,7 @@ for base in ("skills", "rules"):
                     heading = line
                 near = "\n".join(lines[max(0, number - 4):number + 3])   # the sentence around it
                 if REMOVED_2PC.search(line) and not (banner or BOUND.search(heading) or BOUND.search(near)):
-                    unbounded.append("%s:%d" % (os.path.relpath(path, ROOT), number))
+                    unbounded.append("%s:%d" % (os.path.relpath(path, ROOT).replace(os.sep, "/"), number))
 check("no two-phase commit snippet is shown without the ScalarDB line it belongs to", not unbounded, unbounded[:12])
 rule_2pc = read("rules/scalardb/scalardb-cross-service-transactions.md")
 rule_2pc_legacy = read("rules/scalardb/scalardb-2pc-legacy.md")
@@ -963,7 +963,7 @@ for base in ("skills", "rules"):
             if name.endswith(".md"):
                 text = open(os.path.join(folder, name), encoding="utf-8").read()
                 if re.search(r"documented recommendation|ScalarDB recommends such transactions", text):
-                    claimed.append(os.path.relpath(os.path.join(folder, name), ROOT))
+                    claimed.append(os.path.relpath(os.path.join(folder, name), ROOT).replace(os.sep, "/"))
 check("no skill or rule presents the shared-cluster preference or the 2-3 service limit as ScalarDB's own",
       not claimed, claimed)
 check("the cross-service rule quotes the pattern guide and names its policy, the Coordinator's lack of "
@@ -1067,14 +1067,14 @@ for path in sorted(_prose):
     for unit in _units(open(path, encoding="utf-8").read()):
         if (re.search(r"deprecated (as of|in) (ScalarDB )?3\.19", unit, re.I)
                 and not re.search(r"removed in (ScalarDB )?3\.20", unit, re.I)):
-            half_said.append("%s: %s" % (os.path.relpath(path, ROOT), unit.strip()[:60]))
+            half_said.append("%s: %s" % (os.path.relpath(path, ROOT).replace(os.sep, "/"), unit.strip()[:60]))
 check("no document says 2PC is deprecated in 3.19 without saying it is removed in 3.20",
       not half_said, half_said)
 
 narrow, stale_key = [], []
 for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
-    rel = os.path.relpath(dirpath, ROOT)
-    if not any(part.startswith("migrate-") for part in rel.split(os.sep)[1:]):
+    rel = os.path.relpath(dirpath, ROOT).replace(os.sep, "/")
+    if not any(part.startswith("migrate-") for part in rel.split("/")[1:]):
         continue
     for name in files:
         if not name.endswith(".md"):
@@ -1148,7 +1148,7 @@ _COORDINATE = re.compile(r"""['"][A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:\d+\.\d+[0-9A-Z
 _SUPPORT_STATE = re.compile(r"\b\d+\.\d+\b[^.|\n]{0,40}\b(?:is|are)\s+`?(?:unmaintained|archived|supported)`?")
 _pinned, _states, _commits = [], [], set()
 for _path in _rule_files:
-    _rel = os.path.relpath(_path, ROOT)
+    _rel = os.path.relpath(_path, ROOT).replace(os.sep, "/")
     for _number, _line in enumerate(read(_rel).splitlines(), 1):
         if _COORDINATE.search(_line) and "dated example" not in _line:
             _pinned.append("%s:%d" % (_rel, _number))
@@ -1187,7 +1187,7 @@ _NOT_AN_ID = {"ORA-"}   # Oracle error codes
 _ID_MENTION = re.compile(r"`([A-Z][A-Z0-9]{1,5}-)(?:[0-9nN<{x]|`)")
 _unknown = {}
 for _path in _rule_files:
-    _rel = os.path.relpath(_path, ROOT)
+    _rel = os.path.relpath(_path, ROOT).replace(os.sep, "/")
     for _prefix in set(_ID_MENTION.findall(read(_rel))) - _MANIFEST_PREFIXES - set(_OFF_MANIFEST) - _NOT_AN_ID:
         _unknown.setdefault(_prefix, []).append(_rel)
 check("every ID prefix a rule names is a manifest id_prefix or a listed off-manifest one", not _unknown, _unknown)
@@ -1202,7 +1202,7 @@ check("system-migration §2 lists every prefix the migration rule mints",
       [p for p in _MIGRATION if "`%s`" % p not in _migration_ids])
 _unresolved = {}
 for _path in _rule_files:
-    _rel = os.path.relpath(_path, ROOT)
+    _rel = os.path.relpath(_path, ROOT).replace(os.sep, "/")
     for _name in set(re.findall(r"(?<![\w/:-])/?((?:architect|product|scalardb|infra|example-skills):[a-z][a-z0-9-]*)", read(_rel))):
         if "/" + _name not in CMDS and _name != "architect:design-reviewer":
             _unresolved.setdefault(_name, []).append(_rel)
@@ -1219,12 +1219,12 @@ check("rules/scalardb/scalardb-coding-patterns.md lists every scalardb-*.md unde
 # citation has to name the file that holds its section.
 print("Rule files stay readable, and a cited section exists in the file named")
 RULE_LINE_CEILING = 500     # the ceiling a SKILL.md has
-_too_long = ["%s (%d)" % (os.path.relpath(p, ROOT), len(read(os.path.relpath(p, ROOT)).splitlines()))
-             for p in _rule_files if len(read(os.path.relpath(p, ROOT)).splitlines()) > RULE_LINE_CEILING]
+_too_long = ["%s (%d)" % (os.path.relpath(p, ROOT).replace(os.sep, "/"), len(read(os.path.relpath(p, ROOT).replace(os.sep, "/")).splitlines()))
+             for p in _rule_files if len(read(os.path.relpath(p, ROOT).replace(os.sep, "/")).splitlines()) > RULE_LINE_CEILING]
 check("no rule file is over %d lines" % RULE_LINE_CEILING, not _too_long, _too_long)
 _numbered = {}
 for _path in _rule_files:
-    _rel = os.path.relpath(_path, ROOT)
+    _rel = os.path.relpath(_path, ROOT).replace(os.sep, "/")
     _sections = set(re.findall(r"^## (\d+)\. ", read(_rel), re.M))
     if _sections:
         _numbered[_rel] = _sections
@@ -1236,7 +1236,7 @@ for _base in ("skills", "rules", "docs", "tools", "hooks", ".claude", "evals"):
         for _filename in _filenames:
             if not _filename.endswith((".md", ".py", ".sh")):
                 continue
-            _file = os.path.relpath(os.path.join(_dirpath, _filename), ROOT)
+            _file = os.path.relpath(os.path.join(_dirpath, _filename), ROOT).replace(os.sep, "/")
             try:
                 _text = read(_file)
             except UnicodeDecodeError:
@@ -1259,7 +1259,7 @@ _DATED_REMARK = re.compile(
 _ISSUE_REF = re.compile(r"\(#\d{2,5}\)")
 _narration = []
 for _path in _rule_files:
-    _rel = os.path.relpath(_path, ROOT)
+    _rel = os.path.relpath(_path, ROOT).replace(os.sep, "/")
     for _number, _line in enumerate(read(_rel).splitlines(), 1):
         if _DATED_REMARK.search(_line) or _ISSUE_REF.search(_line):
             _narration.append("%s:%d" % (_rel, _number))
@@ -1277,7 +1277,7 @@ _tables = sorted(_glob.glob(os.path.join(ROOT, "docs", "*-verification*.md"))
                  + _glob.glob(os.path.join(ROOT, "samples", "*", "README.md")))
 _version_rows = 0
 for _path in _tables:
-    _rel = os.path.relpath(_path, ROOT)
+    _rel = os.path.relpath(_path, ROOT).replace(os.sep, "/")
     for _number, _line in enumerate(read(_rel).splitlines(), 1):
         _row = _VERSION_ROW.match(_line)
         if not _row:

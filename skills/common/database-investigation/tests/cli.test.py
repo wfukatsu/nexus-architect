@@ -36,7 +36,7 @@ class CLITests(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             for name in ("investigation-report.md", "er-diagram.md"):
                 head = (Path(d) / "demo/design/r" / name).read_text().split("---")[1]
-                for key in ("title:", "schema_version: 1", "phase:", "skill: investigate-db-design", "generated_at:", "input_files:", str(p)):
+                for key in ("title:", "schema_version: 1", "phase:", "skill: investigate-db-design", "generated_at:", "input_files:", json.dumps(str(p))):
                     self.assertIn(key, head, name)
 
     def test_unsupported_sql_returns_partial_not_success(self):
