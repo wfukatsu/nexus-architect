@@ -13,10 +13,13 @@ on native Windows. Processes are coordinated by a line the child prints or an ev
 never by a sleep.
 """
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +55,19 @@ from reportjobs import lock
 with lock.locked(sys.argv[2]):
     print("helper holds the lock", flush=True)
     threading.Event().wait()
+"""
+
+# A child whose helper leaves the group (a session of its own) and keeps the pipes it inherited.
+ESCAPER = """
+import subprocess, sys, threading
+subprocess.Popen([sys.executable, "-c", sys.argv[1]], start_new_session=True)
+threading.Event().wait()
+"""
+
+ESCAPEE = """
+import os, threading
+print("escaped %d" % os.getpid(), flush=True)
+threading.Event().wait(120)
 """
 
 PRINTER = """
@@ -101,6 +117,8 @@ def raises(kind, call, *args, **kwargs):
 
 
 def main():
+    if os.name != "nt":
+        os.umask(0o022)             # the directories made below are writable by this account only, whatever the shell's mask
     root = tempfile.mkdtemp(prefix="portable sample ")   # the directory has a space too
     print("on %s, Python %s" % (sys.platform, sys.version.split()[0]))
 
@@ -167,6 +185,92 @@ def main():
     unlink(os.path.join(root, "linked", "escape"))
     unlink(os.path.join(root, "linked", "alias"))
     shutil.rmtree(outside)
+
+    print("directories that move, and flags that destroy")
+    inner = os.path.join(root, "moving", "dir")
+    elsewhere = tempfile.mkdtemp(prefix="elsewhere-")
+    landed = os.path.join(elsewhere, "dir")             # where the open ends up once the tree has changed
+    os.makedirs(inner)
+    with open(os.path.join(inner, "kept.txt"), "w", encoding="utf-8") as handle:
+        handle.write("keep")
+    if os.name == "nt":             # no rename out from under an open here: the directory becomes a junction instead
+        os.makedirs(landed)
+        with open(os.path.join(landed, "kept.txt"), "w", encoding="utf-8") as handle:
+            handle.write("keep")
+
+    def relocate():
+        if os.name == "nt":
+            os.rename(inner, inner + ".real")
+            made = subprocess.run(["cmd", "/c", "mklink", "/J", inner, landed], capture_output=True)
+            assert made.returncode == 0, made.stderr
+        else:
+            os.rename(inner, landed)
+
+    def put_back():
+        if os.name == "nt":
+            unlink(inner)
+            os.rename(inner + ".real", inner)
+        else:
+            os.rename(landed, inner)
+
+    def while_moving(name, flags):
+        """open_under(root, moving/dir/<name>, flags) with the tree changed at the worst moment: after
+        every check before the open, just before the file itself is opened. Deterministic — no race is run."""
+        real_open, state = os.open, {"moved": False}
+
+        def opening(path, how, mode=0o777, *, dir_fd=None):
+            if not state["moved"] and os.path.basename(os.fspath(path)) == name:
+                state["moved"] = True
+                relocate()
+            return real_open(path, how, mode, dir_fd=dir_fd)
+        os.open = opening
+        try:
+            return raises(paths.UnsafePath, paths.open_under, root, "moving/dir/" + name, flags), state["moved"]
+        finally:
+            os.open = real_open
+
+    refused, moved = while_moving("kept.txt", os.O_WRONLY | os.O_TRUNC)
+    with open(os.path.join(landed, "kept.txt"), encoding="utf-8") as handle:
+        check("a directory moved out of the root during the open: refused, and O_TRUNC has emptied nothing outside",
+              moved and isinstance(refused, paths.UnsafePath) and handle.read() == "keep", refused)
+    put_back()
+    refused, moved = while_moving("new.txt", os.O_WRONLY | os.O_CREAT)
+    check("the same with O_CREAT: refused, and the file it made outside is gone again",
+          moved and isinstance(refused, paths.UnsafePath) and os.listdir(landed) == ["kept.txt"], (refused, os.listdir(landed)))
+    put_back()
+    refused, moved = while_moving("kept.txt", os.O_RDWR | os.O_CREAT | os.O_TRUNC)
+    with open(os.path.join(landed, "kept.txt"), encoding="utf-8") as handle:
+        check("O_CREAT on a file that was there removes nothing of someone else's and empties nothing",
+              moved and isinstance(refused, paths.UnsafePath) and handle.read() == "keep", refused)
+    put_back()
+    descriptor = paths.open_under(root, "moving/dir/kept.txt", os.O_WRONLY | os.O_TRUNC)
+    os.write(descriptor, b"new")
+    os.close(descriptor)
+    descriptor = paths.open_under(root, "moving/dir/made.txt", os.O_WRONLY | os.O_CREAT | os.O_TRUNC)
+    os.close(descriptor)
+    with open(os.path.join(inner, "kept.txt"), encoding="utf-8") as handle:
+        check("when nothing moves, O_TRUNC empties the file and O_CREAT makes one",
+              handle.read() == "new" and sorted(os.listdir(inner)) == ["kept.txt", "made.txt"], os.listdir(inner))
+    check("O_EXCL still fails on a file that exists, and O_TRUNC without write access is refused before anything is opened",
+          isinstance(raises(FileExistsError, paths.open_under, root, "moving/dir/made.txt", os.O_WRONLY | os.O_CREAT | os.O_EXCL),
+                     FileExistsError)
+          and isinstance(raises(ValueError, paths.open_under, root, "moving/dir/kept.txt", os.O_RDONLY | os.O_TRUNC), ValueError))
+    if os.name == "nt":
+        print("  [skip] directory ownership and mode: Windows ACLs are not read by open_under, as its docstring says")
+    else:
+        os.mkfifo(os.path.join(inner, "pipe"))
+        check("a FIFO planted in the tree is refused for reading and for writing, and the open does not wait on it",
+              all("not a regular file" in str(raises(paths.UnsafePath, paths.open_under, root, "moving/dir/pipe", how))
+                  for how in (os.O_RDONLY, os.O_WRONLY)))
+        os.remove(os.path.join(inner, "pipe"))
+        for label, directory in (("the root", root), ("a directory on the way", os.path.join(root, "moving"))):
+            before = os.stat(directory).st_mode & 0o777
+            os.chmod(directory, before | 0o002)
+            shared = raises(paths.UnsafePath, paths.open_under, root, "moving/dir/kept.txt")
+            os.chmod(directory, before)
+            check("%s writable by another account: refused, because confinement below it cannot be kept" % label,
+                  isinstance(shared, paths.UnsafePath) and "another account" in str(shared), shared)
+    shutil.rmtree(elsewhere)
 
     decomposed = unicodedata.normalize("NFD", "レポ.txt")
     check("names one file system would merge are reported: case and Unicode normalization",
@@ -237,6 +341,31 @@ def main():
           isinstance(late, subprocess.TimeoutExpired) and "helper holds the lock" in (late.output or ""), late)
     with lock.locked(helper_lock, timeout=60):
         check("and after the time limit the helper is not left running", True)
+
+    print("a helper that left the group")
+    if os.name == "nt":
+        print("  [skip] a helper outside the job object cannot be staged: a job has no way out for an ordinary process")
+    else:
+        with run.start_python(["-c", ESCAPER, ESCAPEE]) as running:
+            escaped = running.process.stdout.readline().split()
+            running.stop_tree()
+            began = time.monotonic()
+            held = raises(run.Unstopped, running.collect, 1)
+            check("its inherited pipes stay open, and collecting the output gives up after the limit with Unstopped",
+                  isinstance(held, run.Unstopped) and isinstance(held, subprocess.TimeoutExpired)
+                  and time.monotonic() - began < 30, (held, time.monotonic() - began))
+        check("the helper said who it is, so the suite can stop it itself", escaped[:1] == ["escaped"], escaped)
+        if escaped[:1] == ["escaped"]:
+            os.kill(int(escaped[1]), signal.SIGKILL)
+        began = time.monotonic()
+        late = raises(subprocess.TimeoutExpired, run.run_python, ["-c", ESCAPER, ESCAPEE], 3, cleanup=1)
+        spent = time.monotonic() - began
+        seen = re.search(r"escaped (\d+)", getattr(late, "output", None) or "")
+        check("run_python returns within its time limit and the cleanup allowance though a helper holds the pipes",
+              isinstance(late, subprocess.TimeoutExpired) and spent < 30, (late, spent))
+        check("and names the case: Unstopped, with what had been printed", seen is None or isinstance(late, run.Unstopped), late)
+        if seen:
+            os.kill(int(seen.group(1)), signal.SIGKILL)
 
     print("locks")
     lock_file = os.path.join(root, "state.json.lock")

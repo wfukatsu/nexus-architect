@@ -6,7 +6,7 @@ Two versions of one small report job, for `rules/delivery/python-portability.md`
 | Path | What it is |
 |------|------------|
 | `unsafe/jobs.py` | The job as written for one Linux host: a `/tmp` path, an unguarded `flock`, default encodings, CSV without `newline=""`, a shell command, a bare `python3`, process groups, a uid check and a fork-only worker started at import |
-| `portable/reportjobs/` | The same job for native Windows, macOS and Linux: `paths` (containment after links are followed, and `open_under` for a tree others can modify), `store` (one-step replacement, CSV), `lock` (one adapter over `fcntl` and `msvcrt`), `run` (child processes whose time limit stops the whole tree: a session on POSIX, a job object on Windows), `worker` (`spawn`, cooperative stop) |
+| `portable/reportjobs/` | The same job for native Windows, macOS and Linux: `paths` (containment after links are followed, and `open_under` for a tree whose content is untrusted: no link followed, directories that must be this account's, nothing truncated or left behind when the tree changes during the open — its docstring says what it cannot keep), `store` (one-step replacement, CSV), `lock` (one adapter over `fcntl` and `msvcrt`), `run` (child processes whose time limit stops the whole tree — a session on POSIX, a job object on Windows — and whose cleanup is bounded when a process outside the group keeps the pipes open), `worker` (`spawn`, cooperative stop) |
 | `portable-sample.test.py` | The rule's test cases as running code, against `portable/` |
 
 ```bash
