@@ -109,7 +109,8 @@ exit status and the counts of passed, failed, skipped and not-run. **Native** de
 interpreter and the system it runs on, not the shell that started it: a Windows build of Python
 (`sys.platform == "win32"`) started from Git Bash or PowerShell is a native Windows run; a Linux
 build of Python under WSL or in a Linux container on a Windows host is a Linux run. Record
-`sys.platform` and `platform.platform()` with each run so the claim can be checked. A mock of
+`sys.platform` and `platform.platform()` with each run so the claim can be checked. One platform's
+pass is no other's: a run on macOS is not Linux evidence, though both are POSIX. A mock of
 `os.name`, a stand-in
 module, WSL and a container are useful for developing a check and are **not** native evidence. A
 required platform with only not-run checks cannot produce a PASS: the eight-stage gate records the

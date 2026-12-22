@@ -135,10 +135,11 @@ from Step 3 go in with their severity:
  "findings": [{"id": "PPR-001", "severity": "critical"}]}
 ```
 
-### Step 5 — Write the review (`--mode=review`)
+### Step 5 — Write the review (both modes)
 
 Write `reports/09_verification/python-portability-review.md` (or `--out`) per
-@rules/reports/output-conventions.md, in `--lang` / `options.output_language`:
+@rules/reports/output-conventions.md, in `--lang` / `options.output_language`. Its frontmatter carries
+`skill: portable-python`, `mode: review|fix` and `verdict`, beside the keys that rule requires:
 
 1. **Support contract** — the table of Step 1.
 2. **Findings** — `PP-…` ids from the scanner, `PPR-###` for those found by reading; per finding:
@@ -156,7 +157,7 @@ Write `reports/09_verification/python-portability-review.md` (or `--out`) per
    the table of the rule's § Verdict, with its reasons and what the quality gate can still reach.
    Write the verdict the tool prints. Never `portable` on a missing run.
 
-Change no source file. Print the path, the verdict and the counts by severity.
+In `--mode=review`, change no source file. Print the path, the verdict and the counts by severity.
 
 ### Step 6 — Fix (`--mode=fix`)
 
