@@ -92,9 +92,10 @@ the designer wrote down (@rules/design/aggregate-design.md §5). Specify per inv
 | Boundary | The generator's edges — empty interior collection, the collection bound, zero and maximum amounts, the earliest and latest dates the domain admits — listed explicitly, so the shrinker's smallest counter-example is one a reader can recognise |
 | Enforcement point | The test drives the **root** (`Order.addLine(...)`), never a service or a controller — a property that passes through a service proves the service enforces the invariant, which is the wrong place (@rules/design/aggregate-design.md §7) |
 
-Record the stack: **jqwik** on JUnit 5 for the Java services this toolkit generates (`@Property`,
-`@ForAll`, `Arbitraries`, shrinking on failure); its version is looked up per
-@rules/delivery/dependency-versions.md when the code generator pins it, never written here. An invariant
+The specification names no library, annotation or API: which one runs the properties is decided
+when the code is generated (@rules/delivery/property-testing.md §2, §4). Record instead what any
+of them must be given — the count per invariant where it differs from the default of 1000, and
+the invariants that only a sequence of commands can break. An invariant
 whose property cannot be stated — because the manifest's statement is not a predicate — is a
 model defect, recorded in the gap list for `design-aggregate`, not a test that asserts nothing.
 

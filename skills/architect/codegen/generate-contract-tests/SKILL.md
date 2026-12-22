@@ -147,8 +147,8 @@ skill; the hooks are inert there.
    merge into it; two rule classes drift.
 7. **Wire the build** — a test task the quality gate can invoke by name
    (a separate `contractTest` source set is the right shape when the contract stack's JUnit
-   platform version cannot share the `test` classpath — jqwik pinning JUnit 5 against Spring 7's
-   JUnit 6 is the known case — with `contractTest` depending on the ArchUnit task so one name
+   platform version cannot share the `test` classpath — a test library that pins JUnit 5 against
+   Spring 7's JUnit 6 is the known case — with `contractTest` depending on the ArchUnit task so one name
    still covers both)
    (@rules/delivery/ai-code-quality-gate.md stage 3), pinning versions per @rules/delivery/dependency-versions.md.
    A class runs under exactly one task: when `contractTest` exists, `test` excludes the contract

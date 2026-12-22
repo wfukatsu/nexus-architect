@@ -36,7 +36,8 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | Effort estimation | rules/delivery/effort-estimation.md | Estimating effort; delivery actuals and estimate variance |
 | Token pricing & usage | rules/delivery/token-pricing.md | Estimating run cost, or reading `work/token-usage.json` |
 | Engineering standards | rules/delivery/engineering-standards.md | Choosing a technology, naming anything or writing code in a project: the conventions and the must-use / selectable stack, and advising a better fit |
-| Dependency version selection | rules/delivery/dependency-versions.md | Writing any file that pins a version |
+| Dependency version selection | rules/delivery/dependency-versions.md | Writing any file that pins a version; adopting or updating a dependency (what may not be adopted); reading what a build prints |
+| Property-based testing | rules/delivery/property-testing.md | Specifying, generating, reviewing or migrating a property test: the requirement, the approved libraries and the default |
 | OKF bundle: Kubernetes/Terraform | rules/knowledge/okf-k8s-tf-bundle.md | Any infrastructure design, implementation or review |
 | OKF bundle: ScalarDB/ScalarDL/Saga | rules/knowledge/okf-knowledge-bundle.md | Any ScalarDB / ScalarDL / ScalarDB Saga decision |
 | API contract fidelity | rules/api/api-contract-fidelity.md | Designing an API surface, generating API code or contract tests, verifying against the contract |

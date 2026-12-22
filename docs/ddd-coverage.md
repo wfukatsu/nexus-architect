@@ -83,7 +83,7 @@ skill · △ referenced, evaluated or partially produced, not a standalone metho
 | Example → scenario → test traceability | ◎ | `tools/lib/example_chain.py`, run by `define-requirements`, `/product:example-map`, `/architect:pipeline` (final message), `generate-test-specs`, `generate-acceptance-tests`, `verify-implementation` | every `RULE-` / `EX-` followed from the map through the graph, the Gherkin tags and the acceptance record; every invariant to a property test; the gate's test-first record present (`CHAIN-` codes, `VER-4xx` in the gate) |
 | Acceptance criteria | ◎ | `/architect:export-backlog`, `/architect:define-requirements` | Issue acceptance criteria and FR acceptance criteria from `RULE-` |
 | Contract testing | ◎ | `/architect:generate-contract-tests` | `generated/{service}/src/test/java/**/contract/` |
-| Property-based testing | ◎ | `/architect:generate-test-specs`, `/architect:generate-scalardb-code` | `reports/07_test-specs/property-test-specs.md`; jqwik properties per invariant |
+| Property-based testing | ◎ | `/architect:generate-test-specs`, `/architect:generate-scalardb-code` | `reports/07_test-specs/property-test-specs.md`; one property per invariant, on the approved library of `rules/delivery/property-testing.md` |
 | Three Amigos session | × | a human meeting; the Example Mapping session is its artifact-producing part | — |
 | User Story Mapping | ○ | `/product:define-features` | the User Story Map section of `reports/02_spec/feature-list.md` — journey stages as backbone, `FEAT-` as stories, MoSCoW bands as release slices, Must as the walking skeleton |
 | Impact Mapping | × | deliberately not implemented — see below | — |

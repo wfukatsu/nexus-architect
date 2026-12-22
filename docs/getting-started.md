@@ -266,7 +266,7 @@ from the design manifests instead of from cases someone agreed to. Map the rules
 What the gate's stage 2 and stage 4 now hold the scaffold to (`rules/delivery/ai-code-quality-gate.md`
 §Test quality):
 
-- every aggregate invariant has a jqwik property that ran
+- every aggregate invariant has a property test that ran
 - line/branch coverage of the changed files meets the thresholds
 - the touched `domain/` packages' PIT mutation score is ≥ 80 % with no survivor on an invariant line
 - `integrationTest` ran the `TX-` scenarios (OCC conflict, blind write, saga compensation) against a real in-process ScalarDB

@@ -81,7 +81,7 @@
 | 例 → シナリオ → テストの追跡 | ◎ | `tools/lib/example_chain.py`。`define-requirements`、`/product:example-map`、`/architect:pipeline`（最後のメッセージ）、`generate-test-specs`、`generate-acceptance-tests`、`verify-implementation` が実行 | すべての `RULE-` / `EX-` を、マップからグラフ、Gherkin のタグ、受け入れテストの記録までたどる。不変条件ごとにプロパティテストまでたどる。ゲートのテスト先行の記録があることを確かめる（`CHAIN-` コード。ゲートでは `VER-4xx`） |
 | 受入基準 | ◎ | `/architect:export-backlog`, `/architect:define-requirements` | `RULE-` からの Issue 受入基準・FR 受入基準 |
 | 契約テスト | ◎ | `/architect:generate-contract-tests` | `generated/{service}/src/test/java/**/contract/` |
-| プロパティベーステスト | ◎ | `/architect:generate-test-specs`, `/architect:generate-scalardb-code` | `reports/07_test-specs/property-test-specs.md`。不変条件ごとの jqwik プロパティ |
+| プロパティベーステスト | ◎ | `/architect:generate-test-specs`, `/architect:generate-scalardb-code` | `reports/07_test-specs/property-test-specs.md`。不変条件ごとのプロパティ（ライブラリは `rules/delivery/property-testing.md` の承認済みのもの） |
 | Three Amigos | × | 人間の会議体。Example Mapping セッションがその成果物側 | — |
 | ユーザーストーリーマッピング | ○ | `/product:define-features` | `reports/02_spec/feature-list.md` のユーザーストーリーマップ節 — ジャーニー段階をバックボーン、`FEAT-` をストーリー、MoSCoW 帯をリリーススライス、Must を walking skeleton とする |
 | インパクトマッピング | × | 意図的に実装しない — 下記参照 | — |

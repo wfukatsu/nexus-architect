@@ -35,7 +35,7 @@ Generate, per service:
   `application` — a designed-but-not-generated API surface is not drivable; `--driver` overrides.
 - **A world / fixture layer** — the test data the `Given` steps set up: fixed builders that take
   the scenario's stated values (`1,000 円 × 2`) and fill everything the scenario does not state
-  with valid-by-construction defaults from the value-object rules (the jqwik arbitraries supply
+  with valid-by-construction defaults from the value-object rules (the property tests' generators supply
   those defaults; they never replace a value the feature text fixes), reset per scenario. A
   recording decorator on the repository Fake lets a `Then` observe what crossed the port (the
   status an aggregate was inserted with, an event the outbox never received) when the outcome is
