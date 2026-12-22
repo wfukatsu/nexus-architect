@@ -92,6 +92,7 @@
         "./skills/architect/codegen/generate-infra-code",
         "./skills/architect/codegen/generate-docs",
         "./skills/architect/codegen/verify-implementation",
+        "./skills/architect/codegen/portable-python",
         "./skills/architect/migration/design-sql-migration",
         "./skills/architect/migration/implement-sql-migration",
         "./skills/architect/migration/verify-sql-migration",

@@ -78,6 +78,7 @@ generated IaC plus `work/version-decisions.json`.
 | reports/08_infrastructure/ | Required | /architect:design-infrastructure |
 | reports/03_design/target-architecture.md | Recommended | /architect:design-microservices |
 | Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
+| @rules/delivery/python-portability.md | Only when Python is in scope | the CI workflow tests on a matrix of native runners for the support contract (§7) — a GitLab runner on Windows or macOS, never a Linux image standing in for one |
 
 ## Progress Registry
 

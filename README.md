@@ -1,10 +1,10 @@
 # Nexus Architect
 
-System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 142 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
+System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 143 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
 - **nexus** (1 skills) — The one entry point: `/nexus:start` asks what the work is for and how deep each area goes, shows the plan for approval, then runs the other four plugins' skills in order
 - **product** (29 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
-- **architect** (97 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
+- **architect** (98 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
 - **scalardb** (11 skills) — ScalarDB application development toolkit
 - **infra** (4 skills) — Multi-cloud (AWS / Azure / GCP) × four-environment infrastructure: design, implementation and review of Terraform / Kubernetes / GitOps
 
@@ -203,13 +203,13 @@ what you want to achieve.
 
 ## Commands
 
-**142 slash commands across five plugins.** The full catalogue — every command with its model, its
+**143 slash commands across five plugins.** The full catalogue — every command with its model, its
 prerequisites and its complete flag signature — lives in one place:
 
 > **[docs/skill-reference.md](docs/skill-reference.md)** · [日本語](docs/skill-reference_ja.md)
 
 It is the single source of truth; this table is the map of which group does what, and the counts
-partition all 142.
+partition all 143.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
@@ -222,7 +222,7 @@ partition all 142.
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion — see [Database Migration Guide](docs/database-migration.md) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice — see [ScalarDB Development Guide](docs/scalardb-development.md) | 11 |
 | **Multi-Cloud Infrastructure** `/infra:*` | `/infra:start` | Terraform / Kubernetes / Helm / Kustomize / Argo CD / GitLab CI / Cosign / Vault / ESO / Prometheus / Kyverno across AWS-Azure-GCP × local-test-staging-production, grounded in the vendored `okf-k8s-tf` bundle — see [Multi-Cloud Infrastructure Guide](docs/infrastructure.md) | 4 |
-| **Status & utility** | `/architect:report-status` | One terminal dashboard (`tools/nexus-status.sh`) whose `Tab` cycles four views — Product, Architect, Code Generation, Backlog Delivery — plus `render-mermaid`, `update-knowledge` and `revise-knowledge`; standalone database investigation from design documents or live catalogs; `explain` to understand — and learn from — any generated design or code; `doctor` for install and project health; `revise-design` to act on a failed design review without a person | 9 |
+| **Status & utility** | `/architect:report-status` | One terminal dashboard (`tools/nexus-status.sh`) whose `Tab` cycles four views — Product, Architect, Code Generation, Backlog Delivery — plus `render-mermaid`, `update-knowledge` and `revise-knowledge`; standalone database investigation from design documents or live catalogs; `explain` to understand — and learn from — any generated design or code; `doctor` for install and project health; `revise-design` to act on a failed design review without a person; `portable-python` to review Python for native Windows, macOS and Linux, or make it portable | 10 |
 
 ## Workflows
 
@@ -611,6 +611,36 @@ Whether the resolved set is confirmed with you is your choice:
 Unset means interactive runs ask and `--auto` runs adopt. Some cases always ask: a failed lookup, a
 brand-new major as the only option, an EOL current pin, no compatible set, or a licensed/private
 registry. See [`rules/delivery/dependency-versions.md`](rules/delivery/dependency-versions.md).
+
+## Python on Windows, macOS and Linux
+
+`/architect:portable-python` reviews Python for native Windows, macOS and Linux, or — with
+`--mode=fix` — makes it portable, test-first, in the project's real source tree:
+
+```
+/architect:portable-python                              # review what changed, for all three systems
+/architect:portable-python src/ --scope=repo --os=windows,linux --python=">=3.10"
+/architect:portable-python --mode=fix
+```
+
+It fixes the support contract first (`--os` / `--python`, else the engineering standards, else all
+three systems; a project that states one system is reviewed for that one), runs the scanner
+`tools/lib/python_portability.py`, reads what a scanner cannot see, and writes
+`reports/09_verification/python-portability-review.md` with findings by file and line and an
+evidence table. A platform nobody ran the tests on natively is `not-run` there, and the verdict is
+never `portable` on a missing run — WSL, Git Bash and containers are not Windows.
+
+The standard it applies is one rule, `rules/delivery/python-portability.md`. The skill runs only
+when typed; the rule is read without it — `define-standards`, `define-requirements`,
+`design-implementation`, `generate-test-specs`, `generate-infra-code`, `implement-backlog`,
+`review-issue` and `verify-implementation` read it when Python is in scope, and not otherwise.
+`samples/python-portability/` holds a job written for one host and the same job written portably,
+whose suite runs on native Windows and Linux in CI.
+
+**What is not verified yet.** No CI job runs on macOS, so macOS evidence for the sample and for the
+toolkit's own Python is from a developer machine only. The toolkit itself does not yet pass all of
+its suites on native Windows; its Python follows the same rule, and the open work is tracked in the
+repository's issues.
 
 ## ScalarDB / ScalarDL / ScalarDB Saga Knowledge Bundle
 

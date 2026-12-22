@@ -183,6 +183,7 @@
 | `/architect:revise-knowledge` | opus | 再確認待ちの k8s-tf バンドル文書を公開されている上流と照合し、古くなった設計指針を改訂する（モデルを使わない週次更新 `.github/workflows/refresh-okf-k8s-tf.yml` が行わない判断の工程）。`--no-collect` を付けない限り先に収集する。`--doc=<path>` で対象を絞る（複数指定可）。`--dry-run` は対象と理由の表示のみ。対象実装の層は書き換えない |
 | `/architect:doctor` | haiku | インストールとプロジェクトの健全性: プラグインが checkout（`--checkout` か自動検出）と同じ版で有効か、フックが登録されガードされているか、環境（Python 3.9 以上、`requirements.txt` のパッケージ、Node と `mmdc`、スキル一覧の予算。いずれも警告のみ）、2 つの知識バンドルが存在し pin され新鮮か、プロジェクトのレイアウト・レジストリ・Open Questions ストア・監査ログ・学習ルール・claim・規約ストアが読めるか、レジストリの `target_path` 配下で 20 ファイル以上ある言語ごとにコードインテリジェンスの提供元（言語サーバー付きの Claude Code LSP プラグイン、または Serena MCP）があるか（警告のみ）（`tools/doctor.sh` をラップ。書き込みはしない） |
 | `/architect:explain` | sonnet | 生成された成果物（architect・product のレポート、生成コード、UI モック、フロントエンド）を、ファイルを根拠に事実・概念・推測を分けて解説する。求めに応じて用語の解説、関数のウォークスルー、使われているアーキテクチャパターン・実装パターンの解説を `--level=beginner\|intermediate\|expert` に合わせて行う。`--focus` で特定の話題から始め、`--save` で解説を `reports/explanations/` に保存する。それ以外は読み取り専用 |
+| `/architect:portable-python` | sonnet | Python をネイティブの Windows・macOS・Linux 向けにレビューする。`--mode=fix` では実ソースツリーをテストファーストで移植可能にする。サポート契約（`--os`、`--python`、なければ engineering standards、それもなければ 3 つの OS すべて）、ファイルと行ごとの指摘と影響する OS、誰も実行していない OS を `not-run` のまま残す証拠表を出力する。`rules/delivery/python-portability.md` を適用し、Python が対象のときは実装・レビュー・検証のスキルも同じルールを読む |
 
 ## ScalarDB開発
 
@@ -400,6 +401,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:revise-knowledge [--no-collect] [--doc=<path>] [--dry-run]
 /architect:doctor [project_dir] [--checkout=<path>]
 /architect:explain [target] [--focus=overview|terms|code|patterns|all] [--level=beginner|intermediate|expert] [--save] [--lang=en|ja]
+/architect:portable-python [target_path] [--mode=review|fix] [--os=<list>] [--python=<range>] [--scope=changed|repo] [--out=<path>] [--auto] [--lang=en|ja]
 /product:report [--auto] [--lang=ja|en]
 /product:report-status [--once] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 

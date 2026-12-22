@@ -161,6 +161,7 @@ skill; the hooks are inert there.
 | reports/02_spec/examples/ | Optional | /product:example-map — `RULE-` → `Rule:` blocks, `EX-` → `Scenario:` lines in the BDD feature files |
 | reports/00_requirements/examples/ | Optional | /architect:define-requirements Step 3b — the same, for requirements product did not map |
 | Engineering standards | Optional | the conventions and the software stack in force (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/engineering_standards.py" <project_dir> list`): write to them, wire in their `enforced_by` configuration, versions per §3, anything better is advice — @rules/delivery/engineering-standards.md |
+| @rules/delivery/python-portability.md | Only when Python is in scope | the test cases of §7 for the areas the code touches, on the support contract's operating systems and its lowest and highest Python; a platform with no native runner is listed as a gap, not left out |
 
 ## Output
 
