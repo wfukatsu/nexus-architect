@@ -14,6 +14,7 @@
 set -euo pipefail
 [ $# -ge 2 ] || { sed -n '2,12p' "$0" >&2; exit 2; }
 root="$1"; stage="$2"; shift 2
+export PYTHONUTF8=1
 command -v python3 >/dev/null 2>&1 || { echo "stage_tree.sh: python3 is not on PATH" >&2; exit 1; }
 # A leading slash goes over as "top:": Git Bash rewrites an argument that looks like a POSIX path
 # into a Windows one on its way to a native program.
