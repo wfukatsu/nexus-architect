@@ -213,7 +213,7 @@ def main():
         check("test results: per suite from JUnit XML, the unparseable file one error in its suite and listed",
               tr["suites"]["test"]["pass_rate"] == round(8 / 9, 4) and tr["suites"]["contractTest"]["pass_rate"] == 1.0
               and tr["suites"]["crashedTest"] == {"tests": 1, "failures": 0, "errors": 1, "skipped": 0, "pass_rate": 0.0}
-              and tr["unparsed"] == [os.path.join("generated", "svc", "build", "test-results", "crashedTest", "junk.xml")]
+              and tr["unparsed"] == ["generated/svc/build/test-results/crashedTest/junk.xml"]
               and tr["tests"] == 15 and tr["pass_rate"] == round(12 / 14, 4), tr)
         pc = m["phase_completion"]
         check("phase completion: counts by status, a bare-string entry counted, the profile and warnings read",
