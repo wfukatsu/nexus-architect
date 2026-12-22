@@ -26,13 +26,13 @@ Prints one line per phase. Exit 0 when written; 1 when an entry cannot be stampe
 does not exist, a shared name nobody signed); 2 on a usage error or an unreadable registry. On 1
 and 2 nothing is written.
 """
-import fcntl
 import json
 import os
 import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import file_lock  # noqa: E402
 import pipeline_status_data as P  # noqa: E402
 from registry_check import REGISTRY, STATUSES  # noqa: E402
 
@@ -160,8 +160,7 @@ def stamp(project_dir, plugin, groups, additions):
     path = os.path.join(project_dir, REGISTRY)
     if not os.path.isfile(path):
         raise Usage("%s does not exist: run init-output first" % path)
-    with open(path + ".lock", "w") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+    with file_lock.locked(file_lock.beside(path)):
         try:
             with open(path, encoding="utf-8") as fh:
                 data = json.load(fh)

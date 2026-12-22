@@ -29,13 +29,17 @@ them all; anything but a whole number is a usage error, exit 2).
 Exit 0 on success, 2 on a usage error (unknown event, missing directory). The actor defaults
 to `git config user.name` of the project (never the email); pass actor=… to override.
 """
-import fcntl
 import json
 import os
 import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import file_lock  # noqa: E402
 
 AUDIT_DIR = os.path.join("work", "audit")
 AUDIT_FILE = "events.jsonl"
@@ -112,13 +116,11 @@ def append_events(project_dir, events):
     path = audit_path(project_dir)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     lines = [json.dumps(e, ensure_ascii=False) + "\n" for e in events]
-    with open(path, "a", encoding="utf-8") as fh:
-        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-        try:
+    # The lock is a file beside the log, never the log: on Windows a lock on the log itself
+    # would keep its readers out.
+    with file_lock.locked(file_lock.beside(path)):
+        with open(path, "a", encoding="utf-8") as fh:
             fh.writelines(lines)
-            fh.flush()
-        finally:
-            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
     return events
 
 

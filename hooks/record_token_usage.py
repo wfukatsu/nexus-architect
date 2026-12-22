@@ -55,7 +55,7 @@ Design rules:
   - Pricing (incl. time-limited introductory prices) comes from
     skills/common/references/model-pricing.json — the single source of truth
     shared with /architect:estimate-token-cost.
-  - Concurrent firings are serialized with an flock'd lockfile; a firing that
+  - Concurrent firings are serialized with a lock file (tools/lib/file_lock.py); a firing that
     cannot get the lock within ~2s gives up silently (the next firing will
     pick up the same transcript bytes, since offsets only advance under lock).
 """
@@ -65,7 +65,6 @@ import os
 import re
 import json
 import time
-import errno
 from datetime import datetime, timezone, date
 
 USAGE_KEYS = (
@@ -622,40 +621,16 @@ def merge_by_model(dst_by_model, src_by_model, pricing):
         add_usage(acc, usage)
 
 
-class Lock:
-    """flock-based lock with a short retry window; None-safe context manager."""
-
-    def __init__(self, path, timeout=2.0):
-        self.path = path
-        self.timeout = timeout
-        self.fd = None
-
-    def __enter__(self):
-        import fcntl
-        deadline = time.monotonic() + self.timeout
-        self.fd = open(self.path, "a+")
-        while True:
-            try:
-                fcntl.flock(self.fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                return self
-            except OSError as e:
-                if e.errno not in (errno.EAGAIN, errno.EACCES):
-                    raise
-                if time.monotonic() >= deadline:
-                    raise TimeoutError("token-usage lock busy")
-                time.sleep(0.05)
-
-    def __exit__(self, *exc):
-        try:
-            import fcntl
-            fcntl.flock(self.fd.fileno(), fcntl.LOCK_UN)
-        except Exception:
-            pass
-        try:
-            self.fd.close()
-        except Exception:
-            pass
-        return False
+def token_lock(path, timeout=2.0):
+    """The ledger's lock, held for at most one firing: file_lock.LockTimeout (an OSError) after
+    `timeout` seconds, which leaves the bytes for the next firing. The mechanism is
+    tools/lib/file_lock.py's; when that cannot be imported the firing records nothing rather
+    than write without a lock."""
+    lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    import file_lock
+    return file_lock.locked(path, timeout=timeout)
 
 
 def claim_once(tool_use_id):
@@ -734,7 +709,7 @@ def main():
 
     ledger_path = os.path.join(work, "token-usage.json")
 
-    with Lock(os.path.join(work, ".token-usage.lock")):
+    with token_lock(os.path.join(work, ".token-usage.lock")):
         ledger = load_json(ledger_path)
         # A ledger that exists and does not parse is kept, not overwritten: it is moved aside as
         # `.bad-<stamp>` for a person to look at, and the new ledger starts from the end of each

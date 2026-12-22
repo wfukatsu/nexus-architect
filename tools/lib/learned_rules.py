@@ -27,8 +27,6 @@ projects on one shared store) never hand out one id twice or lose each other's r
 writes the Markdown view `work/learned-rules.md`. Exit 0; 1 when a store the options name cannot
 be read; 2 on a usage error (unknown id, bad status, missing field).
 """
-import contextlib
-import fcntl
 import json
 import os
 import re
@@ -36,6 +34,7 @@ import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import file_lock  # noqa: E402
 try:
     import audit_log as AUDIT  # noqa: E402
 except Exception:  # pragma: no cover
@@ -90,16 +89,9 @@ def load(path):
     return data
 
 
-@contextlib.contextmanager
 def locked(path):
     """Hold `<store>.lock` for a read-modify-write of the store; the lock file is left in place."""
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path + ".lock", "a") as lock:
-        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+    return file_lock.locked(file_lock.beside(path))
 
 
 def save(path, data):

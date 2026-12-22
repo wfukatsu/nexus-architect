@@ -24,11 +24,15 @@ is done. `list` prints the entries.
 Exit 0 on success, 1 when `require` finds an entry missing or the file unreadable, 2 on a usage
 error.
 """
-import fcntl
 import json
 import os
 import sys
 from datetime import datetime, timezone
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import file_lock  # noqa: E402
 
 FILE = os.path.join("work", "version-decisions.json")
 SET_KEYS = ("name", "chosen", "source", "ecosystem", "latest_stable", "released", "verified", "lts",
@@ -80,8 +84,7 @@ def set_entry(project_dir, fields, now=None):
     os.makedirs(os.path.join(project_dir, "work"), exist_ok=True)
     path = _path(project_dir)
     # One writer at a time: two design phases run side by side, and both pin versions.
-    with open(path + ".lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with file_lock.locked(file_lock.beside(path)):
         data = load(project_dir)
         kept = [e for e in data["entries"] if not (isinstance(e, dict) and e.get("name") == entry["name"])]
         previous = [e for e in data["entries"] if isinstance(e, dict) and e.get("name") == entry["name"]]
