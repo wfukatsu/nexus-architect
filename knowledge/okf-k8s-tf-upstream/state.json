@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-16T09:00:44Z",
+  "checked_at": "2026-12-21T21:57:10Z",
   "pages": {
     "https://argo-cd.readthedocs.io/en/stable/": {
       "title": "Argo CD - Declarative GitOps CD for Kubernetes",
@@ -599,8 +599,8 @@
         "architecture/design-build-checklist.md",
         "delivery/gitlab-cicd.md"
       ],
-      "sha256": "sha256:1ebf82b7751bb520fce306fc419bbcf70d6bce35dc967577303eccae66e1f086",
-      "chars": 38479,
+      "sha256": "sha256:6e9999f580c20d09598a492b33df716f7f6c9362b5e32a3cbc357617ef2cfb59",
+      "chars": 39052,
       "outline": [
         "# CI/CD components",
         "## Component project",
@@ -641,7 +641,7 @@
         "### content not found message",
         "### Error: Build component error: Spec must be a valid json schema"
       ],
-      "changed_at": "2026-12-08T03:21:31Z"
+      "changed_at": "2026-12-21T21:57:10Z"
     },
     "https://docs.gitlab.com/ci/docker/docker_in_docker/": {
       "title": "Use Docker-in-Docker | GitLab Docs",
@@ -698,8 +698,8 @@
       "cited_by": [
         "delivery/gitlab-cicd.md"
       ],
-      "sha256": "sha256:0acdeee5d363bac1bbbf1380431c7b956796ee21344702bc87c32942095c83e4",
-      "chars": 213085,
+      "sha256": "sha256:7ce67274471bb5c2cf18366ee871affdced40386901da527c40e7eaac2b8729f",
+      "chars": 213363,
       "outline": [
         "# CI/CD YAML syntax reference",
         "## Keywords",
@@ -766,7 +766,7 @@
         "### Default variables",
         "### variables:expand"
       ],
-      "changed_at": "2026-12-15T11:11:15Z"
+      "changed_at": "2026-12-21T21:57:10Z"
     },
     "https://docs.sigstore.dev/cosign/signing/overview/": {
       "title": "Overview - SigstoreExpandCollapseExpandCollapse",
@@ -854,8 +854,8 @@
       "cited_by": [
         "secrets/external-secrets.md"
       ],
-      "sha256": "sha256:d54b86aeb5d920c65b923878dd612187344b8162a1960aad202a7777f8516fd2",
-      "chars": 14829,
+      "sha256": "sha256:5266e10c3731ffa76f84cfa5be4fadf158c0dc1290c2e87de22b45526278a328",
+      "chars": 14967,
       "outline": [
         "# ExternalSecret",
         "## Template",
@@ -872,7 +872,7 @@
         "## Features",
         "## Example"
       ],
-      "changed_at": null
+      "changed_at": "2026-12-21T21:57:10Z"
     },
     "https://external-secrets.io/latest/guides/ownership-deletion-policy/": {
       "title": "Lifecycle: ownership & deletion - External Secrets Operator",
@@ -882,8 +882,8 @@
       "cited_by": [
         "secrets/external-secrets.md"
       ],
-      "sha256": "sha256:a7d28c9060b17550afcf214463e34996750f62d351064d2620c74368d630ec80",
-      "chars": 9330,
+      "sha256": "sha256:a2e07a6d3486e85c2df74aa0e8dfb03869e962800484fcc3a864ca19dc6ae1c1",
+      "chars": 21670,
       "outline": [
         "# Lifecycle",
         "## Refresh Policy",
@@ -901,9 +901,14 @@
         "### Retain (default)",
         "### Delete",
         "### Merge",
-        "## Behavior matrix"
+        "## Behavior matrix",
+        "### Target behavior on sync: Normalizations and Validations.",
+        "### Admission",
+        "### Validations",
+        "### Normalizations",
+        "### Field ownership"
       ],
-      "changed_at": null
+      "changed_at": "2026-12-21T21:57:10Z"
     },
     "https://external-secrets.io/latest/guides/security-best-practices/": {
       "title": "Security Best Practices - External Secrets Operator",
@@ -913,8 +918,8 @@
       "cited_by": [
         "secrets/external-secrets.md"
       ],
-      "sha256": "sha256:aa24f33a6447100bbd4576db501b6f3156845b4058756c75a8e42200292375de",
-      "chars": 22837,
+      "sha256": "sha256:76c5686f435dac3694b474c98781d157f930cfd78a55e9e90bebf57a98b11c21",
+      "chars": 27405,
       "outline": [
         "# Security Best Practices",
         "## Security Functions and Features",
@@ -929,6 +934,9 @@
         "### 6. Harden the Helm Chart",
         "## Pod Security",
         "## Role-Based Access Control (RBAC)",
+        "### GeneratorState is an admin resource",
+        "### Restrict GeneratorState writes with an admission policy",
+        "## Remove other access to your Secrets",
         "### Scoping ServiceAccount Token Creation",
         "## Network Traffic and Security",
         "### Outbound Traffic Restrictions",
@@ -943,7 +951,7 @@
         "### Verifying Provenance",
         "### Fetching SBOM"
       ],
-      "changed_at": null
+      "changed_at": "2026-12-21T21:57:10Z"
     },
     "https://grafana.com/docs/grafana/latest/administration/provisioning/": {
       "title": "Provision Grafana | Grafana documentation",
@@ -1295,7 +1303,7 @@
       "cited_by": [
         "foundation/kubernetes.md"
       ],
-      "sha256": "sha256:014363e3d872662c48586e348b138e279cae9a284d8b220552b73735139fcd72",
+      "sha256": "sha256:40faf25cc70a294872d139be030278a3758f2a572515ca417109f36b24244fc8",
       "chars": 8839,
       "outline": [
         "# Version Skew Policy",
@@ -1313,7 +1321,7 @@
         "### kube-proxy",
         "## Feedback"
       ],
-      "changed_at": null
+      "changed_at": "2026-12-21T21:57:10Z"
     },
     "https://kyverno.io/blog/2026/11/12/announcing-kyverno-release-1.20/": {
       "title": "Kyverno",
@@ -1620,8 +1628,8 @@
       "drift_changed_at": null
     },
     "Cosign": {
-      "latest": "3.1.6",
-      "released": "2026-11-25",
+      "latest": "3.1.7",
+      "released": "2026-12-17",
       "source": "https://github.com/sigstore/cosign/releases",
       "bundle_states": "2.6.1",
       "cited_by": [
@@ -1629,7 +1637,7 @@
         "delivery/docker-cosign.md"
       ],
       "drift": "major",
-      "changed_at": "2026-12-02T02:25:14Z",
+      "changed_at": "2026-12-21T21:57:10Z",
       "drift_changed_at": "2026-09-28T06:00:00Z"
     },
     "Docker Engine": {
@@ -1647,27 +1655,27 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     },
     "External Secrets Operator": {
-      "latest": "2.15.0",
-      "released": "2026-11-10",
+      "latest": "3.0.0",
+      "released": "2026-12-18",
       "source": "https://github.com/external-secrets/external-secrets/releases",
       "bundle_states": "",
       "cited_by": [
         "secrets/external-secrets.md"
       ],
       "drift": "",
-      "changed_at": "2026-11-11T23:11:50Z",
+      "changed_at": "2026-12-21T21:57:10Z",
       "drift_changed_at": null
     },
     "GitLab Runner": {
-      "latest": "19.6.2",
-      "released": "2026-12-03",
+      "latest": "19.7.0",
+      "released": "2026-12-16",
       "source": "https://gitlab.com/gitlab-org/gitlab-runner/-/releases",
       "bundle_states": "",
       "cited_by": [
         "delivery/gitlab-cicd.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-08T03:21:31Z",
+      "changed_at": "2026-12-21T21:57:10Z",
       "drift_changed_at": null
     },
     "Grafana": {
@@ -1695,8 +1703,8 @@
       "drift_changed_at": null
     },
     "Kubernetes": {
-      "latest": "1.37.4",
-      "released": "2026-12-08",
+      "latest": "1.38.0",
+      "released": "2026-12-16",
       "source": "https://endoflife.date/kubernetes",
       "eol": "2027-02-28",
       "bundle_states": "1.35",
@@ -1705,7 +1713,7 @@
         "foundation/kubernetes.md"
       ],
       "drift": "minor",
-      "changed_at": "2026-12-11T00:06:44Z",
+      "changed_at": "2026-12-21T21:57:10Z",
       "drift_changed_at": "2026-09-28T06:00:00Z"
     },
     "Kustomize": {
@@ -1745,15 +1753,15 @@
       "drift_changed_at": null
     },
     "OpenCost": {
-      "latest": "1.121.5",
-      "released": "2026-11-25",
+      "latest": "1.122.0",
+      "released": "2026-12-17",
       "source": "https://github.com/opencost/opencost/releases",
       "bundle_states": "",
       "cited_by": [
         "operations/observability.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-02T02:25:14Z",
+      "changed_at": "2026-12-21T21:57:10Z",
       "drift_changed_at": null
     },
     "Prometheus": {
@@ -1806,15 +1814,15 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     },
     "Vault": {
-      "latest": "2.2.2",
-      "released": "2026-11-12",
+      "latest": "2.2.3",
+      "released": "2026-12-21",
       "source": "https://github.com/hashicorp/vault/releases",
       "bundle_states": "",
       "cited_by": [
         "secrets/vault.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-02T02:25:14Z",
+      "changed_at": "2026-12-21T21:57:10Z",
       "drift_changed_at": null
     },
     "provider: aws": {
@@ -1914,6 +1922,22 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     }
   },
-  "pending": {},
-  "pending_as_of": "2026-12-16"
+  "pending": {
+    "architecture/design-build-checklist.md": [
+      "page changed 2026-12-21: https://docs.gitlab.com/ci/components/"
+    ],
+    "delivery/gitlab-cicd.md": [
+      "page changed 2026-12-21: https://docs.gitlab.com/ci/components/",
+      "page changed 2026-12-21: https://docs.gitlab.com/ci/yaml/"
+    ],
+    "foundation/kubernetes.md": [
+      "page changed 2026-12-21: https://kubernetes.io/releases/version-skew-policy/"
+    ],
+    "secrets/external-secrets.md": [
+      "page changed 2026-12-21: https://external-secrets.io/latest/api/externalsecret/",
+      "page changed 2026-12-21: https://external-secrets.io/latest/guides/ownership-deletion-policy/",
+      "page changed 2026-12-21: https://external-secrets.io/latest/guides/security-best-practices/"
+    ]
+  },
+  "pending_as_of": "2026-12-21"
 }
