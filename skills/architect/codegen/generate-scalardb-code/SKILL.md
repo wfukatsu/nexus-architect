@@ -252,7 +252,7 @@ Without `model` the code is written on the user's sub-agent default, often a muc
 without `run_in_background: false` this turn can end while they write, and the rest of the phase runs on
 another model or is lost. The turn does not end while one is running
 (@skills/common/sub-agent-patterns.md § A skill that splits its own work).
-Then, per service, run `./gradlew compileJava compileTestJava test integrationTest jacocoTestCoverageVerification` with no `-PpropertyTries` and put the result in the run summary, with the cases each property ran as `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/property_evidence.py" <service_dir>` reads them.
+Then, per service, run `./gradlew compileJava compileTestJava test integrationTest jacocoTestCoverageVerification` with no `-PpropertyTries` and put the result in the run summary, with the cases each property ran as `python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/property_evidence.py" <service_dir> gate invariants=<name>[:<count>],...` reads them (each manifest invariant with its spec's count).
 A package below its coverage threshold is a failed build: find the uncovered lines and branches in
 the JaCoCo report and test the behaviour they hold, most often a rejected value or a guarded
 transition no example reaches. Neither the threshold nor the exclusions move to make it pass.

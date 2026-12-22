@@ -17,12 +17,17 @@ transitively. A denied group that stands alone in a string is reported as a refe
 A clean result therefore says only that nothing denied is *written*; it is not the gate's answer.
 `resolved=` adds a saved dependency tree to what is read: it can add findings, never a pass.
 
-**`resolve`** is the gate's check (stage 6). It asks the project's own Gradle for every resolvable
+**`resolve`** is the gate's check (stage 6), where a Gradle build is what the directory holds. It asks the project's own Gradle for every resolvable
 configuration of every project of the build, the build scripts' classpaths included, and compares
 what was resolved. It passes only when Gradle exited 0, every project reported, nothing was left
 unresolved and something was resolved at all. Anything less is `not-established`, never a pass.
 The command, Gradle's exit code, what was covered and the verdict are written to
-`<service_dir>/build/dependency-policy/result.json`, beside the log.
+`<service_dir>/build/dependency-policy/result.json`, beside the log, at every attempt: an earlier
+attempt's record is removed first. A directory with no Gradle or Maven build but another
+ecosystem's manifest (`package.json`, `pyproject.toml`, ...) is `not-applicable`, exit 0: the
+denied list holds Maven coordinates, and that service's own dependency scan is what applies.
+An `exclude`, a `reject` and the left side of a `substitute ... using` take a dependency out, and
+are not read as declaring it.
 
 Exit 0: nothing denied (and, for `resolve`, established). 1: a denied dependency, each named with
 its reason, its source and where it was found. 2: usage. 3: not established — nothing to read, or
@@ -53,8 +58,9 @@ FAILED_REPORT = re.compile(r"BUILD FAILED|BUILD FAILURE|Could not resolve|\bFAIL
 EXIT_NOT_ESTABLISHED = 3
 TASK = "nexusDependencyPolicy"
 # One line per fact, so a build that printed half of them is seen to have printed half:
-#   C component, U unresolved, K configuration done (count), F configuration failed,
-#   D project done, P number of projects, I included build.
+#   C component, U unresolved, K configuration done (its number of components), F configuration
+#   failed, N a project's number of resolvable configurations, D project done, P number of
+#   projects, I included build. Every count is checked against the lines it counts.
 INIT = r'''
 allprojects {
   afterEvaluate { p ->
@@ -85,8 +91,10 @@ allprojects {
             }
           }
         }
+        int resolvable = p.configurations.count { it.canBeResolved } + p.buildscript.configurations.count { it.canBeResolved }
         report('', p.configurations)
         report('buildscript:', p.buildscript.configurations)
+        println "NXDEP|N|${p.path}|${resolvable}"
         if (p == p.rootProject) {
           p.gradle.includedBuilds.each { println "NXDEP|I|${it.name}" }
           println "NXDEP|P|${p.allprojects.size()}"
@@ -137,6 +145,24 @@ def without_comments(text, name):
     return text                 # a saved dependency tree has no comments
 
 
+NOT_ADOPTING = re.compile(r"\b(?:exclude|reject|rejectAll)\b")
+
+
+def not_adopting(text, at):
+    """Whether the declaration at this position takes a dependency out rather than in: an
+    `exclude`, a `reject`, or the left side of a `substitute ... using`. The statement is read
+    from where it starts, over the lines an open bracket or a comma continues."""
+    start = text.rfind("\n", 0, at) + 1
+    while start > 0 and text[:start - 1].rstrip(" \t").endswith(("(", ",")):
+        start = text.rfind("\n", 0, start - 1) + 1
+    before = text[start:at]
+    before = before[max(before.rfind("{"), before.rfind(";")) + 1:]
+    end = text.find("\n", at)
+    after = text[at:len(text) if end < 0 else end]
+    return bool(NOT_ADOPTING.search(before) or re.search(r"\breject(?:All)?\s*\(", after)
+                or (re.search(r"\bsubstitute\b", before) and not re.search(r"\busing\b", before)))
+
+
 def _pairs(text, read=None):
     """Coordinates written as key/value pairs: pairs separated by nothing but commas, spaces and
     line breaks belong to one declaration, whatever their order. `read` collects where each
@@ -164,7 +190,8 @@ def _pairs(text, read=None):
         end = match.end()
     if cluster:
         close()
-    return [(group, artifact, version or None, text.count("\n", 0, at) + 1) for group, artifact, version, at in found]
+    return [(group, artifact, version or None, text.count("\n", 0, at) + 1) for group, artifact, version, at in found
+            if not not_adopting(text, at)]
 
 
 def coordinates(text, name):
@@ -180,6 +207,8 @@ def coordinates(text, name):
     found.extend(_pairs(text))
     for number, line in enumerate(text.splitlines(), 1):
         for match in COORDINATE.finditer(line):
+            if not_adopting(line, match.start()) and name.endswith((".gradle", ".gradle.kts")):
+                continue
             if "." in match.group(1) or match.group(3):      # a group has a dot, or a version follows
                 found.append((match.group(1), match.group(2), match.group(3), number))
     return list(dict.fromkeys(found))
@@ -195,7 +224,7 @@ def group_references(text, name, group):
     _pairs(text, read)          # a group that is part of a declaration the scan read is not one of these
     return [text.count("\n", 0, match.start()) + 1
             for match in re.finditer(r"""(["'])%s:?\1""" % re.escape(group), text)
-            if not any(start <= match.start() < end for start, end in read)]
+            if not any(start <= match.start() < end for start, end in read) and not not_adopting(text, match.start())]
 
 
 def build_files(root):
@@ -261,30 +290,89 @@ def _gradle():
     return module
 
 
+ARITY = {"C": 5, "U": 5, "F": 5, "K": 5, "N": 4, "D": 3, "P": 3, "I": 3}
+
+
 def read_resolution(lines):
-    """What the init script reported, from the build's output."""
-    seen = {"components": [], "unresolved": [], "failed": [], "configurations": {}, "done": [], "projects": None,
-            "included": []}
+    """What the init script reported, from the build's output; a line that is not one of its
+    records, whole, is kept as malformed."""
+    seen = {"components": [], "unresolved": [], "failed": [], "counts": [], "inventory": [], "done": [],
+            "projects": [], "included": [], "malformed": []}
     for line in lines:
         if not line.startswith("NXDEP|"):
             continue
-        parts = line.rstrip("\r\n").split("|", 4)
-        kind = parts[1] if len(parts) > 1 else ""
-        if kind == "C" and len(parts) == 5:
+        line = line.rstrip("\r\n")
+        kind = line.split("|", 2)[1] if line.count("|") >= 2 else ""
+        parts = line.split("|", ARITY.get(kind, 2) - 1)
+        if kind not in ARITY or len(parts) != ARITY[kind] or not all(parts[1:]):
+            seen["malformed"].append(line)
+        elif kind in ("K", "N", "P") and not parts[-1].isdigit():
+            seen["malformed"].append(line)
+        elif kind == "C":
             seen["components"].append((parts[2], parts[3], parts[4]))
-        elif kind == "U" and len(parts) == 5:
+        elif kind == "U":
             seen["unresolved"].append((parts[2], parts[3], parts[4]))
-        elif kind == "F" and len(parts) == 5:
+        elif kind == "F":
             seen["failed"].append((parts[2], parts[3], parts[4]))
-        elif kind == "K" and len(parts) == 5:
-            seen["configurations"].setdefault(parts[2], []).append(parts[3])
-        elif kind == "D" and len(parts) >= 3:
+        elif kind == "K":
+            seen["counts"].append((parts[2], parts[3], int(parts[4])))
+        elif kind == "N":
+            seen["inventory"].append((parts[2], int(parts[3])))
+        elif kind == "D":
             seen["done"].append(parts[2])
-        elif kind == "P" and len(parts) >= 3 and parts[2].isdigit():
-            seen["projects"] = int(parts[2])
-        elif kind == "I" and len(parts) >= 3:
+        elif kind == "P":
+            seen["projects"].append(int(parts[2]))
+        elif kind == "I":
             seen["included"].append(parts[2])
     return seen
+
+
+def protocol_gaps(seen):
+    """Where what the build reported does not add up: every project names how many configurations
+    it has and every configuration how many components, and each number must match the lines it
+    counts. A configuration with no component is whole; one that was never reported is not."""
+    gaps = []
+    if seen["malformed"]:
+        gaps.append("%d record(s) of the resolution are malformed, first: %s" % (len(seen["malformed"]), seen["malformed"][0][:120]))
+    if not seen["projects"]:
+        gaps.append("the build did not report how many projects it has")
+    elif len(set(seen["projects"])) != 1 or len(seen["projects"]) != 1:
+        gaps.append("the number of projects was reported %d times" % len(seen["projects"]))
+    done = seen["done"]
+    for project in sorted({p for p in done if done.count(p) > 1}):
+        gaps.append("project %s reported twice" % project)
+    if len(seen["projects"]) == 1 and len(set(done)) != seen["projects"][0]:
+        gaps.append("%d of %d project(s) reported" % (len(set(done)), seen["projects"][0]))
+    inventory = {}
+    for project, count in seen["inventory"]:
+        if project in inventory:
+            gaps.append("project %s listed its configurations twice" % project)
+        inventory[project] = count
+    counted, failed = {}, {(project, name) for project, name, _ in seen["failed"]}
+    for project, name, count in seen["counts"]:
+        if (project, name) in counted or (project, name) in failed:
+            gaps.append("configuration %s %s reported twice" % (project, name))
+        counted[(project, name)] = count
+    received = {}
+    for project, name, _ in seen["components"]:
+        received[(project, name)] = received.get((project, name), 0) + 1
+    for project in sorted(set(done)):
+        if project not in inventory:
+            gaps.append("project %s did not say how many configurations it has" % project)
+            continue
+        reported = len([key for key in set(counted) | failed if key[0] == project])
+        if reported != inventory[project]:
+            gaps.append("project %s reported %d of its %d configuration(s)" % (project, reported, inventory[project]))
+    for key in sorted(counted):
+        if received.get(key, 0) != counted[key]:
+            gaps.append("configuration %s %s reported %d of its %d component(s)" % (key[0], key[1], received.get(key, 0), counted[key]))
+    for key in sorted(set(received) - set(counted)):
+        gaps.append("configuration %s %s has components but never reported that it finished" % key)
+    owners = {key[0] for key in list(counted) + list(received) + list(failed)} | set(inventory) \
+        | {project for project, _, _ in seen["unresolved"]}
+    for project in sorted(owners - set(done)):
+        gaps.append("project %s has records but never reported that it finished" % project)
+    return gaps
 
 
 def judge(seen, exit_code, at_limit, denied):
@@ -304,10 +392,7 @@ def judge(seen, exit_code, at_limit, denied):
         reasons.append("the resolution was stopped at its time limit")
     elif exit_code != 0:
         reasons.append("Gradle exited %d" % exit_code)
-    if seen["projects"] is None:
-        reasons.append("the build did not report how many projects it has")
-    elif len(set(seen["done"])) != seen["projects"]:
-        reasons.append("%d of %d project(s) reported" % (len(set(seen["done"])), seen["projects"]))
+    reasons.extend(protocol_gaps(seen))
     if seen["unresolved"]:
         reasons.append("%d dependency(ies) could not be resolved, first: %s in %s %s"
                        % (len(seen["unresolved"]), seen["unresolved"][0][2], seen["unresolved"][0][0], seen["unresolved"][0][1]))
@@ -322,23 +407,58 @@ def judge(seen, exit_code, at_limit, denied):
     return found, reasons
 
 
-def resolve(root, limit, denied=None):
-    """Ask the project's Gradle what it resolves, judge it, and write the record. Returns the record."""
-    denied = load_denied() if denied is None else denied
-    root = os.path.abspath(root)
-    record = {"schema_version": 1, "mode": "resolve", "command": None, "exit_code": None, "seconds": None, "log": None,
-              "projects": [], "components": 0, "denied": [], "not_established": [], "verdict": "not-established"}
+OTHER_MANIFESTS = ("package.json", "pyproject.toml", "requirements.txt", "Pipfile", "go.mod", "Cargo.toml", "Gemfile",
+                   "composer.json")
+
+
+def scope(root):
+    """What there is to check: 'jvm' when a Gradle or Maven build file or lockfile is under the
+    directory, 'other' when only another ecosystem's manifest is, 'none' when there is nothing."""
+    if next(build_files(root), None):
+        return "jvm"
+    for directory, names, files in os.walk(root):
+        names[:] = [n for n in names if n not in SKIP_DIRS]
+        if any(name in OTHER_MANIFESTS for name in files):
+            return "other"
+    return "none"
+
+
+NOT_APPLICABLE = ("no Gradle or Maven build under %s: the denied list holds Maven coordinates, so this check does not "
+                  "apply here, and the dependency scan of the service's own ecosystem is what stage 6 records")
+
+
+def gradle_roots(root):
+    """Directories under root that hold a Gradle build of their own, as paths relative to it."""
+    found = []
+    for directory, names, files in os.walk(root):
+        names[:] = sorted(n for n in names if n not in SKIP_DIRS)
+        if any(name in files for name in GRADLE_BUILDS):
+            found.append(os.path.relpath(directory, root).replace(os.sep, "/"))
+            names[:] = []
+    return found
+
+
+def _resolve(root, limit, denied, record, folder):
+    kind = scope(root)
+    if kind == "other":
+        record["verdict"] = "not-applicable"
+        record["not_applicable"] = NOT_APPLICABLE % root
+        return
+    if kind == "none":
+        record["not_established"].append("no build file and no dependency manifest under %s: nothing was examined" % root)
+        return
     if not any(os.path.isfile(os.path.join(root, name)) for name in GRADLE_BUILDS):
+        inner = gradle_roots(root)
         record["not_established"].append(
-            "%s is not the root of a Gradle build; a Maven build's resolution is not run by this tool" % root)
-        return record
+            "%s is not the root of a Gradle build%s" % (root, (
+                "; run this in each Gradle build under it: %s" % ", ".join(inner)) if inner
+                else "; a Maven build's resolution is not run by this tool"))
+        return
     gradle = _gradle()
     command = gradle.gradle_command(root)
     if command is None:
         record["not_established"].append("no gradlew in %s and no gradle on PATH" % root)
-        return record
-    folder = os.path.join(root, "build", "dependency-policy")
-    os.makedirs(folder, exist_ok=True)
+        return
     script, log = os.path.join(folder, "init.gradle"), os.path.join(folder, "gradle.log")
     with open(script, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(INIT)
@@ -346,28 +466,53 @@ def resolve(root, limit, denied=None):
     if unsafe_path or unsafe:
         record["not_established"].append("%s is a batch file, and cmd.exe would not read this path as written: %s"
                                          % (os.path.basename(command[0]), unsafe_path or unsafe[0]))
-        return record
+        return
     arguments = ["--console=plain", "-q", "--no-configuration-cache", "-I", script, TASK]
+    record["command"] = [os.path.basename(command[0])] + arguments[:4] + ["<init script>", TASK]
     try:
         code, seconds, at_limit, _ = gradle.run(command + arguments, root, log, limit)
     except OSError as error:
         record["not_established"].append("the build could not be started: %s" % error)
-        return record
+        return
     with open(log, encoding="utf-8", errors="replace") as handle:
         seen = read_resolution(handle.read().splitlines())
     found, reasons = judge(seen, code, at_limit, denied)
+    configurations = {}
+    for project, name, _ in seen["counts"]:
+        configurations.setdefault(project, []).append(name)
     record.update({
-        "command": [os.path.basename(command[0])] + arguments[:4] + ["<init script>", TASK],
         "exit_code": code, "seconds": round(seconds, 1), "log": log,
-        "projects": [{"path": path, "configurations": sorted(seen["configurations"].get(path, []))}
+        "projects": [{"path": path, "configurations": sorted(configurations.get(path, []))}
                      for path in sorted(set(seen["done"]))],
         "components": len({text for _, _, text in seen["components"]}),
         "denied": found, "not_established": reasons,
         "verdict": "fail" if found else ("not-established" if reasons else "pass"),
     })
-    with open(os.path.join(folder, "result.json"), "w", encoding="utf-8", newline="\n") as handle:
-        json.dump(record, handle, indent=2)
-        handle.write("\n")
+
+
+def resolve(root, limit, denied=None):
+    """Ask the project's Gradle what it resolves, judge it, and write the record of this attempt —
+    whatever became of it, so that an earlier attempt's record never stands for this one."""
+    denied = load_denied() if denied is None else denied
+    root = os.path.abspath(root)
+    record = {"schema_version": 1, "mode": "resolve", "command": None, "exit_code": None, "seconds": None, "log": None,
+              "projects": [], "components": 0, "denied": [], "not_established": [], "not_applicable": None,
+              "verdict": "not-established"}
+    folder = os.path.join(root, "build", "dependency-policy")
+    result = os.path.join(folder, "result.json")
+    try:
+        os.makedirs(folder, exist_ok=True)
+        if os.path.exists(result):
+            os.remove(result)
+    except OSError as error:
+        record["not_established"].append("the record of this attempt cannot be written (%s)" % error)
+        return record
+    try:
+        _resolve(root, limit, denied, record, folder)
+    finally:
+        with open(result, "w", encoding="utf-8", newline="\n") as handle:
+            json.dump(record, handle, indent=2)
+            handle.write("\n")
     return record
 
 
@@ -397,6 +542,16 @@ def _print_findings(found):
 
 def _exit(record):
     return 1 if record["denied"] else (EXIT_NOT_ESTABLISHED if record["not_established"] else 0)
+
+
+def _applies(root):
+    """None when there is something of the JVM to read, else (exit code, what to say)."""
+    kind = scope(root)
+    if kind == "other":
+        return 0, NOT_APPLICABLE % root
+    if kind == "none":
+        return EXIT_NOT_ESTABLISHED, "no build file and no dependency manifest under %s: nothing was examined" % root
+    return None
 
 
 def main(argv):
@@ -440,7 +595,9 @@ def main(argv):
                 print("  %s" % reason)
             if record["log"]:
                 print("  log: %s" % record["log"])
-        if not record["denied"] and not record["not_established"]:
+        if record["verdict"] == "not-applicable":
+            print("dependency policy (resolved): NOT APPLICABLE — %s" % record["not_applicable"])
+        elif not record["denied"] and not record["not_established"]:
             print("dependency policy (resolved): pass — %s, no denied dependency" % covered)
         return _exit(record)
 
@@ -451,8 +608,16 @@ def main(argv):
     examined = len(files) + (1 if options["resolved"] else 0)
     found = findings(root, options["resolved"])
     not_established = []
-    if not files:
-        not_established.append("no build file or lockfile under %s: nothing was examined" % root)
+    outside = _applies(root)
+    if outside and outside[0] == 0:
+        if as_json:
+            print(json.dumps({"schema_version": 1, "mode": "declarations", "examined": 0, "denied": [], "not_established": [],
+                              "verdict": "not-applicable", "not_applicable": outside[1]}, indent=2))
+        else:
+            print("dependency policy (declarations): NOT APPLICABLE — %s" % outside[1])
+        return 0
+    if outside:
+        not_established.append(outside[1])
     if options["resolved"]:
         with open(options["resolved"], encoding="utf-8", errors="replace") as handle:
             tree = handle.read()

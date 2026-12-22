@@ -50,7 +50,7 @@ which is legal Java, reviews cleanly, and cannot commit
 `not-configured` and a reported gap — not a stage the other two cover.
 
 | 5 | **SAST** | No new high/critical finding | Tool + version + finding counts by severity, new vs pre-existing |
-| 6 | **Dependency scan** | No new high/critical CVE, no dependency added that the version rules reject, and `tools/lib/dependency_policy.py <service_dir> resolve` exits 0: nothing denied in what the build resolves, direct or transitive. Its exit 3 (`not established`) is `not-configured`, never a pass, and the scan of declarations alone does not stand in for it (@rules/delivery/dependency-versions.md §5) | Tool + advisory IDs + `build/dependency-policy/result.json` |
+| 6 | **Dependency scan** | No new high/critical CVE in the scan of the service's own ecosystem, and no dependency added that the version rules reject. **Where the service has a Gradle or Maven build**, also `tools/lib/dependency_policy.py <service_dir> resolve` with verdict `pass`: nothing denied in what the build resolves, direct or transitive. Its `not established` (exit 3) is `not-configured`, never a pass, and the scan of declarations alone does not stand in for it. A service with no JVM build — Node only, say — gets `not-applicable` from the same command, which is recorded as that and leaves the ecosystem's scan as the stage's result; a mixed stack is checked in each Gradle build it holds (@rules/delivery/dependency-versions.md §5) | Tool + advisory IDs + `build/dependency-policy/result.json` where it applies |
 | 7 | **API security** | `review-api-security --mode=code` returns no critical and no unresolved major, including GraphQL-specific checks when applicable (@rules/api/api-security-checks.md, @rules/api/graphql-security-checks.md) | `ASEC-` findings with severities |
 | 8 | **Architecture / conformance** | `verify-implementation` reports no contract, transaction, or security conformance break; ArchUnit layering rules pass | `VER-` findings + `api-contract-map.json` with both `unmapped` arrays empty **when the API layer exists**; when it has not been generated yet (scope is domain/application only), `unmapped_operations` is legitimately non-empty, recorded with reason `api-layer-absent` as `info`, not as criticals |
 
@@ -109,7 +109,7 @@ Every scanning stage therefore records **what it covered**, and the coverage is 
 | Stage | Coverage evidence required |
 |-------|---------------------------|
 | Unit / contract / integration / acceptance / characterization | Number of tests **run** — a suite that ran 0 tests is `not-configured`, never `passed` |
-| Property (invariants) | Invariants covered / declared, and the number of cases each property **ran**, as `tools/lib/property_evidence.py <service_dir> invariants=<declared names>` reads them from the run's own records — a property that ran 0 cases or fewer than asked, or an invariant with no record, is a stage-2 failure; no record at all is `not-configured` (@rules/delivery/property-testing.md §1) |
+| Property (invariants) | Invariants covered / declared, and the number of cases each property **ran**, as `tools/lib/property_evidence.py <service_dir> gate invariants=<name>[:<count>],...` reads them from the run's own records, each invariant given with its specification's count — a property that ran 0 cases or fewer than asked, at another count than its specification's, under a `-PpropertyTries` override or in an earlier run, or an invariant with no record, is a stage-2 failure; no record at all is `not-configured` (@rules/delivery/property-testing.md §1) |
 | SAST | Files **and** rules scanned — 0 files is `not-configured`, the usual cause being a git-ignored tree scanned without `--no-git-ignore` |
 | Dependency scan | Projects, configurations and resolved components the resolution covered, from the policy tool's record; a resolution that failed or was partial is `not-configured` |
 | Secrets scan | Bytes or files scanned |
@@ -278,8 +278,8 @@ another's (§Where the gate runs).
 
 `invariants` appears on the unit stage only when an aggregate manifest exists; `uncovered` is the
 work list for `generate-scalardb-code`, and `tries_per_property` is what makes "the property ran"
-a checkable claim. It is the `cases_run` that `tools/lib/property_evidence.py` reads, never the
-count that was asked for, from the run the gate itself made with no `-PpropertyTries`
+a checkable claim. It is the `cases_run` that `tools/lib/property_evidence.py <service_dir> gate`
+reads, never the count that was asked for, from the run the gate itself made with no `-PpropertyTries`
 override: the reduced count of the inner loop (@rules/delivery/tdd-workflow.md §6) is never the evidence. `coverage` and `mutation` carry the thresholds in force and the survivors by
 line (§Test quality); `test_first` is the record @rules/delivery/tdd-workflow.md §6 asks for, reported and
 never thresholded.

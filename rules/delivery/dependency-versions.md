@@ -149,14 +149,27 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/lib/dependency_policy.py" <service_dir> res
 | Cannot see | A coordinate the build computes, a dependency a plugin or convention adds, anything transitive. A denied group standing alone in a string is reported as a reference to read | An included build's own configurations (run it there too); a Maven build, which it does not resolve |
 | A clean result means | Nothing denied is *written*. It is not the gate's answer | Nothing denied is resolved, in what the record lists as covered |
 | When | Before the first build of generated code, and before the first build or test run of a project's existing code in a session | Stage 6 (@rules/delivery/ai-code-quality-gate.md), on the code as it will be handed on |
+| Where it applies | A directory with a Gradle or Maven build file or a lockfile under it | The root of a Gradle build. Run at a root that only holds one further down, it is `not established` and names the builds to run it in |
 
 Exit 1 names each denied dependency with its reason and where it was found. **Exit 3 is `not
 established`, and never read as a pass**: no build file to read, a saved report that is empty or
 from a failed run, a resolution where Gradle did not exit 0, a project that did not report, a
-dependency left unresolved, or nothing resolved at all. `resolve` writes its command, Gradle's exit
-code, the projects and configurations it covered and the verdict to
-`<service_dir>/build/dependency-policy/result.json`; the gate records that file's `verdict`, and a
-stage 6 without it is `not-configured`.
+dependency left unresolved, or nothing resolved at all. A resolution is complete only when
+its own counts add up: every project says how many configurations it has and every configuration
+how many components, and each number is checked against what was received, so a configuration that
+resolved to nothing is told from one that never reported. `resolve` writes its command, Gradle's
+exit code, the projects and configurations it covered and the verdict to
+`<service_dir>/build/dependency-policy/result.json` at every attempt, removing an earlier attempt's
+record first; the gate records that file's `verdict`.
+
+The denied list holds Maven coordinates. A service with no Gradle or Maven build but another
+ecosystem's manifest (`package.json`, `pyproject.toml`, …) is **`not-applicable`**, exit 0, in both
+checks: its own dependency scan is what stage 6 records, and `not-applicable` is recorded as that,
+never as `pass`. A directory with no manifest of any kind is `not established`.
+
+Taking a denied dependency **out** is the remediation, not a finding: an `exclude`, a `reject` and
+the left side of a `substitute … using` are not read as declaring it. Whether the exclusion worked
+is what `resolve` shows.
 
 In generated code a finding is fixed before the handoff. In a project's existing code it is
 **reported** before the build is run: the dependency is not removed, downgraded or replaced without

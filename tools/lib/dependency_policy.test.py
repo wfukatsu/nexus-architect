@@ -169,7 +169,7 @@ with tempfile.TemporaryDirectory() as tmp:
 print("nothing examined is not a pass")
 with tempfile.TemporaryDirectory() as tmp:
     r = cli(tmp)
-    check("a directory with no build file exits 3 and says nothing was examined",
+    check("a directory with nothing in it exits 3 and says nothing was examined",
           r.returncode == 3 and "NOT ESTABLISHED" in r.stdout and "nothing was examined" in r.stdout, r.stdout + r.stderr)
     write(tmp, "build.gradle", "dependencies {\n    testImplementation 'org.example.fine:lib:1.0'\n}\n")
     for label, text in (("an empty saved report", ""), ("a report with no dependency in it", "> Task :dependencies\n\nNo configurations\n"),
@@ -208,9 +208,21 @@ def resolved(root):
         return r, json.load(handle)
 
 
-ROOT_OK = ["NXDEP|C|:|runtimeClasspath|org.example.fine:lib:1.0", "NXDEP|K|:|runtimeClasspath|1", "NXDEP|K|:|buildscript:classpath|0", "NXDEP|P|2", "NXDEP|D|:"]
-CHILD_OK = ["NXDEP|C|:child|testRuntimeClasspath|org.example.fine:lib:1.0", "NXDEP|K|:child|testRuntimeClasspath|1", "NXDEP|D|:child"]
-CHILD_DENIED = ["NXDEP|C|:child|testRuntimeClasspath|net.jqwik:jqwik-engine:1.9.2"] + CHILD_OK
+ROOT_OK = ["NXDEP|C|:|runtimeClasspath|org.example.fine:lib:1.0", "NXDEP|K|:|runtimeClasspath|1", "NXDEP|K|:|buildscript:classpath|0",
+           "NXDEP|N|:|2", "NXDEP|P|2", "NXDEP|D|:"]
+CHILD_OK = ["NXDEP|C|:child|testRuntimeClasspath|org.example.fine:lib:1.0", "NXDEP|K|:child|testRuntimeClasspath|1",
+            "NXDEP|N|:child|1", "NXDEP|D|:child"]
+CHILD_DENIED = ["NXDEP|C|:child|testRuntimeClasspath|net.jqwik:jqwik-engine:1.9.2", "NXDEP|C|:child|testRuntimeClasspath|org.example.fine:lib:1.0",
+                "NXDEP|K|:child|testRuntimeClasspath|2", "NXDEP|N|:child|1", "NXDEP|D|:child"]
+
+
+def without(lines, *prefixes):
+    return [line for line in lines if not line.startswith(prefixes)]
+
+
+def swapped(lines, old, new):
+    assert old in lines, old
+    return [new if line == old else line for line in lines]
 NOT_A_PASS = [
     ("Gradle failed", ROOT_OK + CHILD_OK, 1, "Gradle exited 1"),
     ("the build printed nothing", ["Welcome to Gradle"], 0, "did not report how many projects"),
@@ -218,13 +230,33 @@ NOT_A_PASS = [
     ("a dependency was left unresolved", ROOT_OK + CHILD_OK + ["NXDEP|U|:child|testRuntimeClasspath|org.example.gone:x:1.0"], 0, "could not be resolved"),
     ("a configuration could not be resolved", ROOT_OK + CHILD_OK + ["NXDEP|F|:child|pitest|boom"], 0, "configuration(s) could not be resolved"),
     ("an included build was not examined", ROOT_OK + CHILD_OK + ["NXDEP|I|build-logic"], 0, "included build(s) build-logic"),
-    ("nothing was resolved at all", ["NXDEP|K|:|runtimeClasspath|0", "NXDEP|P|1", "NXDEP|D|:"], 0, "no dependency was resolved"),
+    ("nothing was resolved at all", ["NXDEP|K|:|runtimeClasspath|0", "NXDEP|N|:|1", "NXDEP|P|1", "NXDEP|D|:"], 0, "no dependency was resolved"),
+    # Every number the build reports is checked against the lines it counts.
+    ("a project reported none of its configurations", ROOT_OK + ["NXDEP|N|:child|1", "NXDEP|D|:child"], 0,
+     "project :child reported 0 of its 1 configuration(s)"),
+    ("a project reported fewer configurations than it has", swapped(ROOT_OK, "NXDEP|N|:|2", "NXDEP|N|:|3") + CHILD_OK, 0,
+     "project : reported 2 of its 3 configuration(s)"),
+    ("a project did not say how many configurations it has", ROOT_OK + without(CHILD_OK, "NXDEP|N|"), 0,
+     "project :child did not say how many configurations it has"),
+    ("a configuration reported fewer components than it counted",
+     ROOT_OK + swapped(CHILD_OK, "NXDEP|K|:child|testRuntimeClasspath|1", "NXDEP|K|:child|testRuntimeClasspath|2"), 0,
+     "configuration :child testRuntimeClasspath reported 1 of its 2 component(s)"),
+    ("a configuration has components but never finished", ROOT_OK + without(CHILD_OK, "NXDEP|K|") , 0,
+     "has components but never reported that it finished"),
+    ("a configuration reported twice", ROOT_OK + CHILD_OK + ["NXDEP|K|:child|testRuntimeClasspath|1"], 0, "reported twice"),
+    ("a project reported twice", ROOT_OK + CHILD_OK + ["NXDEP|D|:child"], 0, "project :child reported twice"),
+    ("records of a project that never finished", ROOT_OK + without(CHILD_OK, "NXDEP|D|") , 0, "1 of 2 project(s) reported"),
+    ("a record cut short", ROOT_OK + CHILD_OK + ["NXDEP|C|:child|testRuntimeClasspath"], 0, "malformed"),
+    ("a count that is no number", swapped(ROOT_OK, "NXDEP|P|2", "NXDEP|P|two") + CHILD_OK, 0, "malformed"),
+    ("a record of no known kind", ROOT_OK + CHILD_OK + ["NXDEP|Z|:child"], 0, "malformed"),
 ]
 with tempfile.TemporaryDirectory() as tmp:
     gradle_project(tmp, ROOT_OK + CHILD_OK)
     r, record = resolved(tmp)
     check("a complete resolution with nothing denied passes, and says what it covered",
           r.returncode == 0 and "(resolved): pass — 2 project(s), 3 configuration(s), 1 resolved component(s)" in r.stdout, r.stdout + r.stderr)
+    check("a configuration with no component is whole: an empty one that reported is not a missing one",
+          "buildscript:classpath" in record["projects"][0]["configurations"] and record["verdict"] == "pass", record)
     check("the record holds the command, Gradle's exit code, the projects with their configurations and the verdict",
           record["verdict"] == "pass" and record["exit_code"] == 0 and record["command"][-1] == D.TASK
           and record["command"][0].startswith("gradlew") and [p["path"] for p in record["projects"]] == [":", ":child"]
@@ -251,9 +283,74 @@ with tempfile.TemporaryDirectory() as tmp:
     r, record = resolved(tmp)
     check("a denied dependency that could not be resolved is still one", r.returncode == 1 and record["verdict"] == "fail", r.stdout)
     check("`resolve` takes no saved report in place of the build", cli(tmp, "resolve", "resolved=" + os.path.join(tmp, "standin-out.txt")).returncode == 2)
+    # The record is of this attempt: an attempt that got nowhere must not leave the last pass standing.
+    gradle_project(tmp, ROOT_OK + CHILD_OK)
+    r, record = resolved(tmp)
+    passed = record["verdict"] == "pass"
+    os.remove(os.path.join(tmp, "gradlew"))
+    if os.name == "nt":
+        os.remove(os.path.join(tmp, "gradlew.bat"))
+    r = subprocess.run([sys.executable, os.path.join(HERE, "dependency_policy.py"), tmp, "resolve"], capture_output=True, text=True,
+                       encoding="utf-8", env=dict(os.environ, PATH=tmp))
+    with open(os.path.join(tmp, "build", "dependency-policy", "result.json"), encoding="utf-8") as handle:
+        record = json.load(handle)
+    check("after a pass, an attempt that cannot start the build leaves its own record, not the pass",
+          passed and r.returncode == 3 and "no gradlew" in r.stdout and record["verdict"] == "not-established"
+          and any("no gradlew" in text for text in record["not_established"]), (r.stdout + r.stderr, record))
+
+print("an exclusion is not a declaration")
+EXCLUSIONS = {
+    "build.gradle": "configurations.all {\n    exclude group: 'org.example.bad'\n    exclude group: 'org.example.bad', module: 'engine'\n}\n"
+                    "dependencies {\n    testImplementation('org.example.fine:lib:1.0') {\n        exclude group: 'org.example.bad', module: 'engine'\n    }\n"
+                    "    constraints { testImplementation('org.example.bad:engine') { version { rejectAll() } } }\n}\n"
+                    "configurations.all { resolutionStrategy.dependencySubstitution { substitute module('org.example.bad:engine') using module('org.example.fine:lib:1.0') } }\n",
+    "build.gradle.kts": 'configurations.all {\n    exclude(group = "org.example.bad")\n    exclude(group = "org.example.bad", module = "engine")\n}\n'
+                        'dependencies {\n    testImplementation("org.example.fine:lib:1.0") {\n        exclude(\n            group = "org.example.bad",\n'
+                        '            module = "engine",\n        )\n    }\n}\n',
+}
+for rel, text in EXCLUSIONS.items():
+    with tempfile.TemporaryDirectory() as tmp:
+        write(tmp, rel, text)
+        check("%s: exclude, reject and the left side of a substitution are not findings" % rel,
+              D.findings(tmp, denied=SAMPLE) == [], D.findings(tmp, denied=SAMPLE))
 with tempfile.TemporaryDirectory() as tmp:
+    write(tmp, "build.gradle", "configurations.all { resolutionStrategy.dependencySubstitution {\n"
+                               "    substitute module('org.example.fine:lib') using module('org.example.bad:engine:1.2.3') } }\n"
+                               "dependencies {\n    testImplementation 'org.example.bad:engine:1.2.4' // exclude nothing\n}\n")
+    check("what a substitution puts in, and a declaration beside the word in a comment, still are",
+          [f["line"] for f in D.findings(tmp, denied=SAMPLE)] == [2, 4], D.findings(tmp, denied=SAMPLE))
+    write(tmp, "build.gradle", "configurations.all { exclude group: 'net.jqwik' }\ndependencies {\n    testImplementation 'org.example.fine:lib:1.0'\n}\n")
+    gradle_project(tmp, ROOT_OK + CHILD_OK)
+    r, record = resolved(tmp)
+    check("a build that excludes a denied group, and resolves without it, passes both checks",
+          cli(tmp).returncode == 0 and r.returncode == 0 and record["verdict"] == "pass", cli(tmp).stdout + r.stdout)
+
+print("where the check applies")
+with tempfile.TemporaryDirectory() as tmp:
+    for mode in ((), ("resolve",)):
+        r = cli(tmp, *mode)
+        check("an empty directory is not established%s: nothing was examined" % (" by `resolve`" if mode else ""),
+              r.returncode == 3 and "nothing was examined" in r.stdout, r.stdout + r.stderr)
+    write(tmp, "package.json", '{"dependencies": {"left-pad": "1.3.0"}}\n')
+    write(tmp, "src/index.js", "module.exports = 1\n")
+    for mode in ((), ("resolve",)):
+        r = cli(tmp, *mode)
+        check("a Node-only service is not applicable%s, exit 0, and it says which scan applies instead" % (" to `resolve`" if mode else ""),
+              r.returncode == 0 and "NOT APPLICABLE" in r.stdout and "own ecosystem" in r.stdout and "pass" not in r.stdout, r.stdout + r.stderr)
+    with open(os.path.join(tmp, "build", "dependency-policy", "result.json"), encoding="utf-8") as handle:
+        check("its record says not-applicable, not pass", json.load(handle)["verdict"] == "not-applicable")
+    write(tmp, "backend/build.gradle", "dependencies {\n    testImplementation 'net.jqwik:jqwik:1.9.2'\n}\n")
+    r = cli(tmp)
+    check("a mixed stack is applicable: the JVM part's declaration is found", r.returncode == 1 and "backend/build.gradle:2" in r.stdout, r.stdout)
     r = cli(tmp, "resolve")
-    check("a directory that is no Gradle build is not established", r.returncode == 3 and "not the root of a Gradle build" in r.stdout, r.stdout + r.stderr)
+    check("and `resolve` at its Node root is not established, naming the Gradle build to run it in",
+          r.returncode == 3 and "run this in each Gradle build under it: backend" in r.stdout, r.stdout + r.stderr)
+with tempfile.TemporaryDirectory() as tmp:
+    write(tmp, "package.json", "{}\n")
+    gradle_project(tmp, ROOT_OK + CHILD_OK)
+    r, record = resolved(tmp)
+    check("a mixed stack whose root is the Gradle build is resolved like any other", r.returncode == 0 and record["verdict"] == "pass", r.stdout)
+with tempfile.TemporaryDirectory() as tmp:
     write(tmp, "pom.xml", "<project/>\n")
     r = cli(tmp, "resolve")
     check("a Maven build is not established either: its resolution is not run by this tool",
@@ -333,8 +430,12 @@ check("the gate's dependency scan is the resolving check, and its `not establish
 check("the rule gives the count three sources, the build's over the others, and never a default set by the build",
       "only when given" in " ".join(rule.split()) and "wins over both" in rule and "is not given a default in the build" in " ".join(rule.split())
       and "findProperty('propertyTries') ?:" not in rule and "A count below 1 is refused" in rule)
-check("the evidence is what ran, read by the evidence tool", "property_evidence.py" in rule and "property_evidence.py" in gate
-      and "not the requested count" in rule)
+check("the evidence is what ran, read by the evidence tool in its gate mode, and a reduced run is not evidence",
+      "property_evidence.py\" <service_dir> gate invariants=" in rule and "property_evidence.py <service_dir> gate" in gate
+      and "not the requested count" in rule and "without the build's override" in rule and "`-PpropertyTries` override" in gate)
+check("the Maven-coordinate check is required where there is a JVM build, and not applicable where there is none",
+      "Where the service has a Gradle or Maven build" in gate and "`not-applicable`" in gate and "never as `pass`" in " ".join(versions.split())
+      and "is the remediation, not a finding" in " ".join(versions.split()) and "at every attempt" in " ".join(versions.split()))
 workflow = read(".github/workflows/contracts.yml")
 check("CI runs the reference build for real", "bash samples/property-testing/verify.sh" in workflow)
 for rel in ("skills/architect/codegen/generate-scalardb-code/SKILL.md", "skills/architect/codegen/generate-test-specs/SKILL.md"):
