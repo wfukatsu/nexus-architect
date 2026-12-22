@@ -254,7 +254,7 @@ with tempfile.TemporaryDirectory() as tmp:
             link = os.path.join(nopy, name)
             if not name.startswith("python") and not os.path.lexists(link):
                 os.symlink(os.path.join(d, name), link)
-    r = subprocess.run(["/bin/bash", os.path.join(HERE, "validate-security-masking.sh"), clean_report],
+    r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), clean_report],
                        env=dict(env, PATH=nopy), capture_output=True, text=True)
     check("validate-security-masking.sh: without python3 the check fails instead of passing unscanned",
           r.returncode == 1 and "python3 is not on PATH" in r.stderr, r.stderr)
@@ -272,14 +272,14 @@ with tempfile.TemporaryDirectory() as tmp:
         fh.write('#!/bin/bash\nexec "%s" "$@"\n' % sys.executable)
     os.chmod(os.path.join(nojq, "python3"), 0o755)
     env_nojq = dict(env, PATH=nojq)
-    probe = subprocess.run(["/bin/bash", "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
+    probe = subprocess.run([host_shell.bash(), "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
     check("(the jq-less PATH really has no jq)", probe.returncode != 0, probe.stdout)
-    r = subprocess.run(["/bin/bash", os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
+    r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
                        input=json.dumps(dict(sec_event, tool_use_id="toolu_NOJQ1")), capture_output=True, text=True)
     check("validate-security-masking.sh: without jq the secret is still reported", r.returncode == 2, r.stderr)
-    r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=("/bin/bash",), env=env_nojq)
+    r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=(host_shell.bash(),), env=env_nojq)
     check("validate-frontmatter.sh: without jq the report is still validated", r.returncode == 2, r.stderr)
-    r = subprocess.run(["/bin/bash", "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
+    r = subprocess.run([host_shell.bash(), "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
                         os.path.join(HERE, "hook_input.sh"), json.dumps(sec_event)],
                        env=env_nojq, capture_output=True, text=True)
     check("hook_field reads a nested field without jq, and prints nothing for an absent one",
@@ -906,10 +906,10 @@ with tempfile.TemporaryDirectory() as tmp:
     def bash_nopy(command, tid):
         event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": inner,
                  "tool_use_id": tid, "tool_input": {"command": command}}
-        return subprocess.run(["/bin/bash", os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
+        return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
                               input=json.dumps(event), capture_output=True, text=True)
 
-    probe = subprocess.run(["/bin/bash", "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
+    probe = subprocess.run([host_shell.bash(), "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
     check("(the python-less PATH really has no python3)", probe.returncode != 0)
     results = [bash_nopy("git push", "toolu_NOPY1") for _ in range(2)]
     check("without python3 a push passes with a warning that the verdict was not checked, once per call",

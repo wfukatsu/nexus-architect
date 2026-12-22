@@ -11,6 +11,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools", "lib"))
 import pipeline_status_data as pipeline  # noqa: E402
+import host_shell  # noqa: E402
 from api_style_decisions import render_markdown, validate_document  # noqa: E402
 
 failures = 0
@@ -301,10 +302,10 @@ def main():
               result.returncode == 0 and os.path.isfile(md_path),
               result.stderr or result.stdout)
         frontmatter = subprocess.run(
-            [os.path.join(ROOT, "hooks", "validate-frontmatter.sh"), md_path],
+            [host_shell.bash(), os.path.join(ROOT, "hooks", "validate-frontmatter.sh"), md_path],
             cwd=external_project, capture_output=True, text=True)
         mermaid = subprocess.run(
-            [os.path.join(ROOT, "hooks", "validate-mermaid.sh"), md_path],
+            [host_shell.bash(), os.path.join(ROOT, "hooks", "validate-mermaid.sh"), md_path],
             cwd=external_project, capture_output=True, text=True)
         check("rendered Markdown passes report hooks",
               frontmatter.returncode == 0 and mermaid.returncode == 0,
@@ -314,10 +315,10 @@ def main():
             [sys.executable, validator, json_path, "--render-markdown", ja_path,
              "--lang", "ja"], cwd=external_project, capture_output=True, text=True)
         ja_frontmatter = subprocess.run(
-            [os.path.join(ROOT, "hooks", "validate-frontmatter.sh"), ja_path],
+            [host_shell.bash(), os.path.join(ROOT, "hooks", "validate-frontmatter.sh"), ja_path],
             cwd=external_project, capture_output=True, text=True)
         ja_mermaid = subprocess.run(
-            [os.path.join(ROOT, "hooks", "validate-mermaid.sh"), ja_path],
+            [host_shell.bash(), os.path.join(ROOT, "hooks", "validate-mermaid.sh"), ja_path],
             cwd=external_project, capture_output=True, text=True)
         check("Japanese rendered Markdown passes report hooks",
               ja_result.returncode == 0 and ja_frontmatter.returncode == 0

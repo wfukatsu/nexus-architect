@@ -6,6 +6,7 @@ Usage: python3 tools/lib/host_shell.test.py     (exit 1 on failure)
 The Windows search is exercised with made-up installs, so it is checked on every platform; on
 Windows itself the suite also runs a script through the bash that was found.
 """
+import ast
 import os
 import re
 import subprocess
@@ -18,6 +19,7 @@ sys.path.insert(0, HERE)
 import host_shell as H  # noqa: E402
 
 FAILURES = 0
+STARTS = ("run", "Popen", "check_output", "check_call", "call")
 
 WSL = "C:\\Windows\\System32\\bash.exe"
 GIT = "C:\\Program Files\\Git"
@@ -81,17 +83,37 @@ def main():
     check("the command line prints it", r.returncode == 0 and r.stdout.strip() == bash, (r.stdout, r.stderr))
 
     print("the callers")
-    offenders = []
-    pattern = re.compile(r"""\[\s*["']bash["']\s*,|runner=\(["']bash["']""")  # an argv that starts with bash
+    bare, direct = [], []
     listed = subprocess.run(["git", "-C", ROOT, "ls-files", "*.py"], capture_output=True, text=True).stdout.split()
     for rel in listed:
         if rel.startswith("knowledge/"):
             continue
         with open(os.path.join(ROOT, rel), encoding="utf-8", errors="replace") as fh:
-            for number, line in enumerate(fh, 1):
-                if pattern.search(line) and "pattern = " not in line:
-                    offenders.append("%s:%d" % (rel, number))
-    check("no Python file starts a bare \"bash\"", bool(listed) and offenders == [], offenders)
+            try:
+                tree = ast.parse(fh.read())
+            except SyntaxError:
+                continue
+        for call in ast.walk(tree):
+            # the argument list of a process start, or a `runner=(...)` prefix for one, given at
+            # a call or as a parameter's default
+            if isinstance(call, ast.Call):
+                started = isinstance(call.func, ast.Attribute) and call.func.attr in STARTS
+                argvs = ([call.args[0]] if started and call.args else []) \
+                    + [k.value for k in call.keywords if k.arg == "runner"]
+            elif isinstance(call, (ast.FunctionDef, ast.Lambda)):
+                argvs = call.args.defaults + [d for d in call.args.kw_defaults if d is not None]
+            else:
+                continue
+            for node in argvs:
+                if not isinstance(node, (ast.List, ast.Tuple)) or not node.elts:
+                    continue
+                first = node.elts[0]
+                if isinstance(first, ast.Constant) and first.value in ("bash", "/bin/bash", "/usr/bin/bash"):
+                    bare.append("%s:%d" % (rel, node.lineno))
+                elif not isinstance(first, ast.Constant) and ast.unparse(first).rstrip(")").endswith((".sh'", '.sh"')):
+                    direct.append("%s:%d" % (rel, node.lineno))
+    check("no Python file starts bash by a bare name or a fixed path", bool(listed) and bare == [], bare)
+    check("no Python file starts a .sh file as a program", direct == [], direct)
 
     print("\n%s" % ("FAILED: %d" % FAILURES if FAILURES else "all checks passed"))
     return 1 if FAILURES else 0

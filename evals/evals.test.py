@@ -94,6 +94,7 @@ check(REACHABLE <= covered, f"no case for: {sorted(REACHABLE - covered)}")
 # define, so `tools/eval-outcomes.sh run` cannot start a paid run on a task that cannot be graded.
 sys.path.insert(0, str(ROOT / "tools" / "lib"))
 import outcome_graders  # noqa: E402
+import host_shell  # noqa: E402
 
 METRICS = {g.__name__ for g in outcome_graders.GRADERS}
 tasks = sorted(p.parent for p in (EVALS / "outcomes").glob("*/task.json"))
@@ -213,7 +214,7 @@ for script, extra in (("tools/eval-plugin.sh", "/evals/results"), ("tools/eval-o
             path = source / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
-        subprocess.run([ROOT / "tools/lib/stage_tree.sh", source, stage, extra], check=True)
+        subprocess.run([host_shell.bash(), ROOT / "tools/lib/stage_tree.sh", source, stage, extra], check=True)
         staged = {p.relative_to(stage).as_posix() for p in stage.rglob("*") if p.is_file()}
         expected = {n for n in tracked if not n.startswith(LEFT_OUT + (extra[1:] + "/",))}
         check(staged == expected, f"{script}: the stage differs from the repository: "
