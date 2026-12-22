@@ -32,9 +32,12 @@ Fix these before judging any code, and record them where the project keeps such 
 | File systems | Local only, or network and case-insensitive volumes too | Local, case-sensitive or not |
 | Native dependencies | Packages with compiled wheels, and whether each has one per target | Looked up, never assumed |
 
-**Native means native.** WSL, Git Bash, Cygwin and a Linux container on a Windows host run the
-POSIX half of the code: a pass there is evidence for Linux. A Windows requirement is met on
-`python.exe` under Windows.
+**Native means native**, and what is judged is the interpreter and the system it runs on, not the
+shell that starts it. A Windows requirement is met by a Windows build of Python
+(`sys.platform == "win32"`) under Windows, whether PowerShell, `cmd` or Git Bash started it. A
+Linux build of Python under WSL or in a Linux container on a Windows host runs the POSIX half of
+the code: a pass there is evidence for Linux and none for Windows. Cygwin's own Python
+(`sys.platform == "cygwin"`) is not a Windows run either. §6 says how a run records which it was.
 
 An explicit narrower contract is respected — a Linux-only service stays Linux-only, and no check
 below is raised against it for another platform. Ask only where the answer changes the design:
@@ -80,7 +83,10 @@ A platform API behind a guard that really protects it is the adapter §2 asks fo
 only what it tests:
 
 - a platform test (`sys.platform`, `os.name`, `platform.system()`) covers its branch for the
-  platforms that can reach that branch — `fcntl` under `if os.name == "nt":` is still a finding;
+  platforms that can reach that branch — `fcntl` under `if os.name == "nt":` is still a finding.
+  Where the test is only partly about the platform, each branch is reached by every platform the
+  test does not rule out: the `else` of `if sys.platform == "win32" and enabled:` is reached on
+  Windows too;
 - a capability test (`hasattr(os, "getuid")`) covers the one name it tests;
 - a `try` covers the import it wraps when a handler names `ImportError` and does not raise it again.
 
@@ -112,7 +118,11 @@ build of Python under WSL or in a Linux container on a Windows host is a Linux r
 `sys.platform` and `platform.platform()` with each run so the claim can be checked. One platform's
 pass is no other's: a run on macOS is not Linux evidence, though both are POSIX. A mock of
 `os.name`, a stand-in
-module, WSL and a container are useful for developing a check and are **not** native evidence. A
+module, WSL and a container are useful for developing a check and are **not** native evidence for
+the platform they imitate. A pass is owed for every combination the contract of §2 requires —
+operating system × architecture × Python version, lowest and highest × test suite — and a run
+counts as one only with exit status 0, no failed test and at least one test passed: a run that
+executed nothing proves nothing. A
 required platform with only not-run checks cannot produce a PASS: the eight-stage gate records the
 missing native run under the stage whose tests did not run (stage 2 or 4) with reason
 `not-configured`, and `verify-implementation` reports it. A broad `except` that turns a platform
@@ -129,12 +139,14 @@ from the scan and the recorded evidence, so a report cannot state one the eviden
 | # | Condition | Verdict | The quality gate can reach at best |
 |---|-----------|---------|-----------------------------------|
 | 1 | No Python in scope | `not-applicable` | unaffected |
-| 2 | A critical or major finding; a required platform in state fail or unsupported; a file the scan could not read; a mark without a reason | `not-portable` | FAIL for a critical finding or a failed platform, else CONDITIONAL |
-| 3 | A required platform without a native pass: not-run, no record, skipped, or a pass that was not native | `unverified` | CONDITIONAL; FAIL for a skip that names no waiver |
+| 2 | A critical or major finding; a required platform in state fail or unsupported, or with a recorded run that failed (non-zero exit status or a failed test); a file the scan could not read, or a changed file it did not read; a mark without a reason | `not-portable` | FAIL for a critical finding or a failed platform, else CONDITIONAL |
+| 3 | A required platform without a native pass: not-run, no record, skipped, a pass that was not native, or a stated pass its runs do not carry — a required architecture, Python version or suite without a run, a run whose recorded `sys.platform` and `platform.platform()` do not both name that system, a run on a pre-release of Python, a run with a field missing, a run in which no test passed, evidence that states no contract, or a contract naming a platform the scan was not run for | `unverified` | CONDITIONAL; FAIL for a skip that names no waiver |
 | 4 | Minor findings only, and a native pass on every required platform | `portable-with-findings` | PASS — the findings are listed |
 | 5 | No finding, and a native pass on every required platform | `portable` | PASS |
 
-A platform outside the support contract needs no evidence. A skipped platform with a waiver is
+The tool reads a platform's `pass` as a claim and the recorded runs as what decides it; the
+evidence file states the Python versions and architectures of the contract, and without them no
+pass can be checked. A platform outside the support contract needs no evidence. A skipped platform with a waiver is
 still `unverified`: the waiver is a recorded decision about the gap, not evidence that closes it.
 The last column is a ceiling in the vocabulary of @rules/delivery/ai-code-quality-gate.md
 § Verdict roll-up, where the gap is recorded under stage 2 or 4 — it adds no stage and no verdict

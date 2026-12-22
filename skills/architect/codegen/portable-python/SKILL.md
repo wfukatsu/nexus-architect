@@ -44,8 +44,9 @@ assumes another, and — in fix mode — replaces the assumption while keeping t
 - **Default to all three platforms; obey a narrower contract.** With no policy recorded, review for
   Windows, macOS and Linux. Where the project says "Linux only", raise nothing for the others and
   say which checks that removed.
-- **Native is the only evidence.** WSL, Git Bash, a container and a mocked `os.name` show nothing
-  about Windows. A platform nobody ran on is `not-run` — a gap in the report, never a pass.
+- **Native is the only evidence**, judged by the interpreter and the system it runs on, not the
+  shell: Windows Python started from Git Bash is a Windows run; WSL, a Linux container and a mocked
+  `os.name` show nothing about Windows. A platform nobody ran on is `not-run` — a gap, never a pass.
 - **A guarded adapter is the goal, not a finding.** Code under a platform guard is reviewed for
   what its sides promise. Flag it only when the sides differ in meaning or one side silently does
   less.
@@ -97,7 +98,9 @@ Save the output as `work/python-portability/scan.json`. Exit 1 means findings; e
 say so. `python_in_scope: false` ends the skill with `not-applicable`. Each finding carries an id,
 area, file, line, severity, affected platforms and a fix; one with `needs_review` could not be
 decided from syntax. `accepted` lists lines marked `# portability: <reason>` — review each reason;
-`invalid_marks` are marks without one. `unparsed` files are read by hand.
+`invalid_marks` are marks without one. `unparsed` files are read by hand, and so are
+`changed_not_scanned` ones — changed Python in a directory the scan skips; both fail the scan and
+the verdict until the report says how each was read.
 
 In a changed scope, `findings` are in the files the change touched and are the review's findings.
 `baseline` findings were there before: report them in their own section, never as findings of this
@@ -124,16 +127,34 @@ exit status. Fill the evidence table; a required platform with no native run is 
 the CI job that would close the gap (`reference/ci-matrix.md`). Native is the interpreter, not the
 shell (the rule's §6): `win32` Python started from Git Bash counts for Windows, WSL does not.
 
-Write the table as `work/python-portability/evidence.json` — per required platform its state, and
-`native: true` only for a run on that platform's own interpreter; a skip names its waiver; findings
-from Step 3 go in with their severity:
+Write the table as `work/python-portability/evidence.json`: the contract of Step 1 as the Python
+versions (lowest and highest) and the architectures a pass is owed for; per required platform its
+state, with `native: true` only for runs on that platform's own interpreter; a skip names its
+waiver; findings from Step 3 go in with their severity. A `pass` lists its runs as recorded — one
+per architecture, Python version and suite of the contract. Copy the values from the run's output;
+never fill in a count or an exit status that was not read:
 
 ```json
-{"platforms": {"windows": {"state": "pass", "native": true, "run": "<CI job or command>"},
+{"contract": {"python": ["3.10", "3.14"],
+              "architectures": {"windows": ["x86-64"], "macos": ["arm64"], "linux": ["x86-64"]}},
+ "platforms": {"windows": {"state": "pass", "native": true, "runs": [
+                  {"command": "<CI job or command>", "sys_platform": "win32", "platform": "Windows-11-10.0.26100-SP0",
+                   "machine": "AMD64", "python": "3.10.11", "exit_status": 0,
+                   "tests": {"passed": 41, "failed": 0, "skipped": 2, "not_run": 0}},
+                  {"command": "<CI job or command>", "sys_platform": "win32", "platform": "Windows-11-10.0.26100-SP0",
+                   "machine": "AMD64", "python": "3.14.2", "exit_status": 0,
+                   "tests": {"passed": 41, "failed": 0, "skipped": 2, "not_run": 0}}]},
                "macos": {"state": "not-run"},
                "linux": {"state": "skipped", "waiver": "<who decided, why>"}},
  "findings": [{"id": "PPR-001", "severity": "critical"}]}
 ```
+
+`contract.suites` names the suites when a pass needs more than one (each run then carries
+`suite`). The verdict reads the runs, not the word `pass`: a combination without a run, a run with
+a field missing, one whose `sys_platform` and `platform` (as `platform.platform()` printed it) do
+not both name that system, one on a pre-release of Python or one in which no test passed leaves the
+platform `not-run`, and a run that failed makes it `fail`. A contract that names a platform the
+scan's `os=` left out is `unverified`: scan for what the contract requires.
 
 ### Step 5 — Write the review (both modes)
 

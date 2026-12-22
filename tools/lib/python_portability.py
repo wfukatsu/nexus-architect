@@ -14,6 +14,8 @@ only an operating system outside it is not reported. The default is all three. `
 scan to those files (relative to <path>). `changed=` scans everything but separates what the
 change touched from what was there before: findings in files changed since the git ref (or, with
 `worktree`, not yet committed) are `findings`, the rest are `baseline` and do not fail the scan.
+Defaults, annotations, base classes and class bodies are read as what they are: code that runs when
+the definition does.
 
 It reads syntax, so it finds what is written, not what happens: a clean scan is not evidence that
 the code runs anywhere (the rule's § Evidence says what is). What it treats as a platform adapter:
@@ -21,7 +23,8 @@ the code runs anywhere (the rule's § Evidence says what is). What it treats as 
   - a branch whose condition names the platform (`sys.platform`, `os.name`, `platform.system()`):
     a finding is reported only for the platforms that can reach it, so `fcntl` under
     `if os.name == "nt":` is still a finding and under its `else:` is not. A condition the scanner
-    cannot read as a platform test changes nothing;
+    cannot read as a platform test changes nothing, and a mixed one rules out only what it must:
+    the `else` of `if sys.platform == "win32" and enabled:` is reached on Windows too;
   - `hasattr(os, "getuid")`, for `os.getuid` only — a capability check covers the one name it tests;
   - `try: import X` with a handler for ImportError that does not re-raise, for that import only.
 
@@ -31,7 +34,9 @@ comment with a reason; a marker without one is reported under `invalid_marks` an
 `verdict` combines a scan with native test evidence (§ Evidence of the rule) into one of
 `not-applicable`, `not-portable`, `unverified`, `portable-with-findings`, `portable`, and the
 status it contributes to the eight-stage quality gate. A required platform without a recorded
-native pass can never yield `portable`.
+native pass can never yield `portable`, and a pass is read from the recorded runs, not from the
+word: every architecture, Python version and suite the evidence's contract requires needs a run on
+that platform's interpreter with exit status 0, no failure and at least one test passed.
 
 Exit: `scan` 0 when nothing is found (or no Python is in scope), 1 on findings, unreadable files or
 invalid marks; `verdict` 0 for portable, portable-with-findings and not-applicable, 1 otherwise;
@@ -45,6 +50,7 @@ import re
 import subprocess
 import sys
 import tokenize
+import unicodedata
 
 OSES = ("windows", "macos", "linux")
 SKIP_DIRS = {".git", ".hg", ".venv", "venv", "env", "__pycache__", "node_modules", ".tox", ".mypy_cache",
@@ -130,39 +136,51 @@ def _source(node):
         return ""
 
 
+UNKNOWN = (ALL, ALL)
+
+
 def _platforms(test):
-    """The operating systems on which `test` is true, or None when it is not a platform test."""
+    """(where `test` may be true, where it may be false), each a set of operating systems.
+
+    A platform test is decided per platform: `sys.platform == "win32"` may be true on Windows only
+    and false on the other two only. A condition the scanner cannot read may be either anywhere —
+    UNKNOWN — so `sys.platform == "win32" and enabled` may be true on Windows only, but false on
+    all three, Windows included. The two sets are kept apart because one is not the complement of
+    the other."""
     if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
-        inner = _platforms(test.operand)
-        return None if inner is None else ALL - inner
+        may_true, may_false = _platforms(test.operand)
+        return may_false, may_true
     if isinstance(test, ast.BoolOp):
         parts = [_platforms(value) for value in test.values]
-        if isinstance(test.op, ast.And):
-            known = [part for part in parts if part is not None]
-            # `sys.platform == "linux" and feature` is at most Linux; the rest of the test only narrows it
-            return frozenset.intersection(*known) if known else None
-        return frozenset.union(*parts) if all(part is not None for part in parts) else None
+        trues, falses = [part[0] for part in parts], [part[1] for part in parts]
+        if isinstance(test.op, ast.And):     # true where every part can be; false where any part can be
+            return frozenset.intersection(*trues), frozenset.union(*falses)
+        return frozenset.union(*trues), frozenset.intersection(*falses)
     if isinstance(test, ast.Call) and isinstance(test.func, ast.Attribute) and test.func.attr == "startswith" \
             and _source(test.func.value) == "sys.platform" and test.args and isinstance(test.args[0], ast.Constant):
-        return frozenset(PLATFORM_VALUES.get(str(test.args[0].value).lower(), ())) or None
+        named = frozenset(PLATFORM_VALUES.get(str(test.args[0].value).lower(), ()))
+        return (named, ALL - named) if named else UNKNOWN
     if not isinstance(test, ast.Compare) or len(test.ops) != 1:
-        return None
+        return UNKNOWN
     left, op, right = _source(test.left), test.ops[0], test.comparators[0]
+    if isinstance(test.left, ast.Constant) and isinstance(op, (ast.Eq, ast.NotEq)):     # "win32" == sys.platform
+        left, right = _source(right), test.left
     if left not in ("sys.platform", "os.name", "platform.system()"):
-        return None
+        return UNKNOWN
     values = [right] if isinstance(right, ast.Constant) else list(getattr(right, "elts", []))
     if not values or not all(isinstance(v, ast.Constant) and isinstance(v.value, str) for v in values):
-        return None
+        return UNKNOWN
     named = set()
     for value in values:
         if value.value.lower() not in PLATFORM_VALUES:
-            return None
+            return UNKNOWN
         named |= PLATFORM_VALUES[value.value.lower()]
+    named = frozenset(named)
     if isinstance(op, (ast.Eq, ast.In)):
-        return frozenset(named)
+        return named, ALL - named
     if isinstance(op, (ast.NotEq, ast.NotIn)):
-        return ALL - named
-    return None
+        return ALL - named, named
+    return UNKNOWN
 
 
 def _capability(test):
@@ -194,7 +212,7 @@ class _Scan(ast.NodeVisitor):
         self.reach = ALL                # the operating systems that can reach the code being read
         self.capable = frozenset()      # names a hasattr check has established, e.g. "os.getuid"
         self.importing = frozenset()    # modules being imported under a handler for ImportError
-        self.scope = 0                  # depth of function and class bodies
+        self.scope = 0                  # depth of function bodies: code that runs when called
         self.main = 0                   # inside `if __name__ == "__main__":`
         self.processes = set()
 
@@ -206,15 +224,20 @@ class _Scan(ast.NodeVisitor):
 
     # ---- blocks and guards --------------------------------------------------------------
     def block(self, statements):
-        """A statement list. An `if <platform test>: raise/return` narrows what follows it."""
+        """A statement list. An `if` whose branch always leaves narrows what follows it to the
+        platforms that can come out of the other branch — only where the test may be false, for
+        `if <test>: raise`. A test that may be false anywhere narrows nothing."""
         reach, capable = self.reach, self.capable
         for statement in statements:
             self.visit(statement)
-            if isinstance(statement, ast.If) and not statement.orelse and _leaves(statement.body):
-                platforms, capability = _platforms(statement.test), _capability(statement.test)
-                if platforms is not None:
-                    self.reach = self.reach - platforms
-                if capability is not None and not capability[1]:
+            if isinstance(statement, ast.If):
+                may_true, may_false = _platforms(statement.test)
+                after = frozenset() if _leaves(statement.body) else self.reach & may_true
+                if not _leaves(statement.orelse):
+                    after |= self.reach & may_false
+                self.reach = after
+                capability = _capability(statement.test)
+                if capability is not None and not capability[1] and not statement.orelse and _leaves(statement.body):
                     self.capable = self.capable | {capability[0]}
         self.reach, self.capable = reach, capable
 
@@ -222,34 +245,30 @@ class _Scan(ast.NodeVisitor):
         self.block(node.body)
 
     def visit_If(self, node):
-        test = _source(node.test)
-        is_main = "__name__" in test and "__main__" in test
-        platforms, capability = _platforms(node.test), _capability(node.test)
+        is_main = isinstance(node.test, ast.Compare) and len(node.test.ops) == 1 and isinstance(node.test.ops[0], ast.Eq) \
+            and {_source(node.test.left), _source(node.test.comparators[0])} in ({"__name__", "'__main__'"}, {"__name__", '"__main__"'})
+        (may_true, may_false), capability = _platforms(node.test), _capability(node.test)
         self.visit(node.test)
         reach, capable = self.reach, self.capable
-        if platforms is not None:
-            self.reach = reach & platforms
+        self.reach = reach & may_true
         if capability is not None and capability[1]:
             self.capable = capable | {capability[0]}
         self.main += is_main
         self.block(node.body)
         self.main -= is_main
-        self.reach, self.capable = reach, capable
-        if platforms is not None:
-            self.reach = reach - platforms
+        self.reach, self.capable = reach & may_false, capable
         if capability is not None and not capability[1]:
             self.capable = capable | {capability[0]}
         self.block(node.orelse)
         self.reach, self.capable = reach, capable
 
     def visit_IfExp(self, node):
-        platforms = _platforms(node.test)
+        may_true, may_false = _platforms(node.test)
         self.visit(node.test)
         reach = self.reach
-        if platforms is not None:
-            self.reach = reach & platforms
+        self.reach = reach & may_true
         self.visit(node.body)
-        self.reach = reach - platforms if platforms is not None else reach
+        self.reach = reach & may_false
         self.visit(node.orelse)
         self.reach = reach
 
@@ -277,18 +296,29 @@ class _Scan(ast.NodeVisitor):
 
     visit_TryStar = visit_Try
 
-    def _body(self, node):
-        for decorator in getattr(node, "decorator_list", []):
-            self.visit(decorator)
-        self.scope += 1
-        body = node.body if isinstance(node.body, list) else None
-        if body is None:
-            self.visit(node.body)
+    def _defined(self, node):
+        """What a definition evaluates where it stands, when the `def`, `lambda` or `class` statement
+        itself runs: decorators, argument defaults, annotations, base classes and class keywords."""
+        for field, value in ast.iter_fields(node):
+            if field != "body":
+                for item in value if isinstance(value, list) else [value]:
+                    if isinstance(item, ast.AST):
+                        self.visit(item)
+
+    def _function(self, node):
+        self._defined(node)
+        self.scope += 1                 # the body runs when called, not when defined
+        if isinstance(node.body, list):
+            self.block(node.body)
         else:
-            self.block(body)
+            self.visit(node.body)
         self.scope -= 1
 
-    visit_FunctionDef = visit_AsyncFunctionDef = visit_ClassDef = visit_Lambda = _body
+    visit_FunctionDef = visit_AsyncFunctionDef = visit_Lambda = _function
+
+    def visit_ClassDef(self, node):
+        self._defined(node)
+        self.block(node.body)           # a class body runs where the class statement does
 
     def _loop(self, node):
         for part in ("test", "target", "iter"):
@@ -489,18 +519,25 @@ class NotARepository(ValueError):
     pass
 
 
+def _same_name(name):
+    """A file name as it is compared: `/` between parts and one Unicode form — git and the file
+    system may spell one Japanese name in two (composed and decomposed)."""
+    return unicodedata.normalize("NFC", name.replace("\\", "/"))
+
+
 def changed_files(root, since):
     """Python files under `root` that differ from git ref `since`, or — `worktree` — from HEAD, plus
-    untracked ones; relative to `root`, with `/`."""
+    untracked ones; relative to `root`, with `/`. Names are read NUL-delimited (`-z`): without it git
+    quotes and escapes a name with non-ASCII characters, a quote or a control character, and such a
+    file would be taken for unchanged."""
     def git(*args):
-        done = subprocess.run(["git", "-C", root] + list(args), capture_output=True, text=True, encoding="utf-8",
-                              errors="replace")
+        done = subprocess.run(["git", "-C", root] + list(args), capture_output=True)
         if done.returncode != 0:
-            raise NotARepository(done.stderr.strip().split("\n")[0] or "git failed")
-        return [line for line in done.stdout.split("\n") if line.strip()]
-    names = git("diff", "--name-only", "--relative", "HEAD" if since == "worktree" else since, "--", ".")
-    names += git("ls-files", "--others", "--exclude-standard", "--", ".")
-    return sorted({name.replace("\\", "/") for name in names if name.endswith(".py")})
+            raise NotARepository(done.stderr.decode("utf-8", "replace").strip().split("\n")[0] or "git failed")
+        return [os.fsdecode(name) for name in done.stdout.split(b"\0") if name]
+    names = git("diff", "--name-only", "-z", "--relative", "HEAD" if since == "worktree" else since, "--", ".")
+    names += git("ls-files", "-z", "--others", "--exclude-standard", "--", ".")
+    return sorted({_same_name(name) for name in names if name.endswith(".py")})
 
 
 def _imports(tree):
@@ -530,21 +567,28 @@ def scan(path, targets=OSES, files=None, changed=None):
     root = path if os.path.isdir(path) else os.path.dirname(path) or "."
     every = [(name, os.path.relpath(name, root).replace(os.sep, "/")) for name in python_files(path)]
     if files is not None:
-        every = [pair for pair in every if pair[1] in set(files)]
+        wanted = {_same_name(name) for name in files}
+        every = [pair for pair in every if _same_name(pair[1]) in wanted]
     report = {"path": path, "os": list(targets), "python_in_scope": bool(every), "files": len(every),
-              "findings": [], "accepted": [], "invalid_marks": [], "unparsed": []}
+              "findings": [], "accepted": [], "invalid_marks": [], "unparsed": [], "changed_not_scanned": []}
     if changed is not None:
-        changed = set(changed)
-        report.update({"scope": "changed", "changed_files": sorted(changed & {shown for _, shown in every}),
+        changed = {_same_name(name) for name in changed}
+        read = {_same_name(shown) for _, shown in every}
+        # a changed file that is on disk and was not read (a skipped directory, or left out by files=) is
+        # said and counted like any file the scan could not read: it fails the scan and the verdict
+        report.update({"scope": "changed", "changed_files": sorted(shown for _, shown in every if _same_name(shown) in changed),
+                       "changed_not_scanned": sorted(name for name in changed - read
+                                                     if os.path.lexists(os.path.join(root, name))),
                        "baseline": [], "callers": []})
+        report["python_in_scope"] = bool(every or report["changed_not_scanned"])
         modules = set().union(*[_module_names(shown) for shown in changed]) if changed else set()
     for name, shown in every:
-        mine = changed is None or shown in changed
+        mine = changed is None or _same_name(shown) in changed
         try:
-            with open(name, encoding="utf-8") as handle:
+            with open(name, encoding="utf-8-sig") as handle:       # a byte order mark is not part of the source
                 text = handle.read()
             findings, accepted, invalid = scan_text(text, targets)
-        except (SyntaxError, UnicodeDecodeError, OSError, ValueError) as exc:
+        except (SyntaxError, UnicodeDecodeError, OSError, ValueError, RecursionError) as exc:
             if mine:
                 report["unparsed"].append({"file": shown, "reason": "%s: %s" % (type(exc).__name__, exc)})
             continue
@@ -560,47 +604,193 @@ def scan(path, targets=OSES, files=None, changed=None):
     for finding in report["findings"]:
         by_severity[finding["severity"]] = by_severity.get(finding["severity"], 0) + 1
     report["summary"] = {"findings": len(report["findings"]), "accepted": len(report["accepted"]),
-                         "invalid_marks": len(report["invalid_marks"]), "unparsed": len(report["unparsed"]),
-                         "by_severity": by_severity}
+                         "invalid_marks": len(report["invalid_marks"]),
+                         "unparsed": len(report["unparsed"]) + len(report["changed_not_scanned"]), "by_severity": by_severity}
     if changed is not None:
         report["summary"]["baseline"] = len(report["baseline"])
     return report
 
 
-def verdict(report, evidence):
-    """The portability verdict for a scan report and native test evidence, by the first rule that applies
-    (rules/delivery/python-portability.md § Verdict). `evidence` is
-    {"platforms": {"windows": {"state": "pass", "native": true, "waiver": "..."}, ...},
-     "findings": [{"severity": "critical", ...}]} — the findings a reader added to the scanner's.
-    Raises ValueError on an evidence state or severity outside the rule's vocabulary."""
+ARCHITECTURES = {"x86-64": "x86-64", "x86_64": "x86-64", "amd64": "x86-64", "x64": "x86-64",
+                 "arm64": "arm64", "aarch64": "arm64"}
+SYS_PLATFORM = {"windows": lambda name: name == "win32", "macos": lambda name: name == "darwin",
+                "linux": lambda name: name.startswith("linux")}
+SYSTEMS = {"windows": ("windows",), "macos": ("macos", "darwin"), "linux": ("linux",)}   # how platform.platform() starts
+COUNTS = ("passed", "failed", "skipped", "not_run")
+
+
+def _shape(report, evidence):
+    """Refuse a scan report or an evidence file that is not what `scan` writes and the rule records.
+    A missing list would otherwise read as an empty one — no finding, nothing unread — and pass."""
+    if not isinstance(report, dict) or not isinstance(report.get("python_in_scope"), bool):
+        raise ValueError("the report is not a scan report: `python_in_scope` is missing")
+    if not isinstance(evidence, dict):
+        raise ValueError("the evidence must be an object")
+    if not isinstance(evidence.get("findings", []), list) \
+            or not all(isinstance(f, dict) and f.get("severity") in SEVERITIES for f in evidence.get("findings", [])):
+        raise ValueError("evidence `findings` must be a list of findings with a severity of %s" % ", ".join(SEVERITIES))
     platforms = evidence.get("platforms", {})
-    manual = evidence.get("findings", [])
+    if not isinstance(platforms, dict) or not all(isinstance(entry, dict) for entry in platforms.values()):
+        raise ValueError("`platforms` must map each operating system to an object")
     for name, entry in platforms.items():
         if entry.get("state") not in STATES:
             raise ValueError("%s: state %r is not one of %s" % (name, entry.get("state"), ", ".join(STATES)))
-    for finding in manual:
-        if finding.get("severity") not in SEVERITIES:
-            raise ValueError("finding severity %r is not one of %s" % (finding.get("severity"), ", ".join(SEVERITIES)))
-    if not report.get("python_in_scope"):
+    if not report["python_in_scope"]:
+        return
+    targets = report.get("os")
+    if not isinstance(targets, list) or not targets or not all(name in OSES for name in targets):
+        raise ValueError("the report's `os` must list the operating systems it was scanned for")
+    for key in ("findings", "unparsed", "invalid_marks"):
+        if not isinstance(report.get(key), list):
+            raise ValueError("the report has no `%s` list: not a complete scan report" % key)
+    if not isinstance(report.get("changed_not_scanned", []), list):
+        raise ValueError("the report's `changed_not_scanned` must be a list")
+    for finding in report["findings"]:
+        if not isinstance(finding, dict) or finding.get("severity") not in SEVERITIES:
+            raise ValueError("a finding of the report has a severity outside %s" % ", ".join(SEVERITIES))
+
+
+def _count(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def _contract(evidence, targets):
+    """(Python versions, {os: architectures}, suites, problems) — the combinations a native pass is
+    owed for, from the `contract` of the evidence. Nothing is defaulted except the one suite name:
+    a contract that does not say which Python or which architecture leaves every pass unproved."""
+    contract = evidence.get("contract")
+    if not isinstance(contract, dict):
+        return [], {}, [], ["the evidence has no `contract`: which Python versions and architectures a pass is owed for"]
+    problems = []
+    pythons = contract.get("python")
+    if not isinstance(pythons, list) or not pythons \
+            or not all(isinstance(v, str) and re.match(r"^\d+\.\d+$", v) for v in pythons):
+        problems.append("contract.python must list the required versions as \"3.x\" (lowest and highest)")
+        pythons = []
+    given = contract.get("architectures")
+    architectures = {}
+    for name in targets:
+        listed = given.get(name) if isinstance(given, dict) else None
+        if not isinstance(listed, list) or not listed \
+                or not all(isinstance(v, str) and v.lower() in ARCHITECTURES for v in listed):
+            problems.append("contract.architectures.%s must list x86-64, arm64 or both" % name)
+        else:
+            architectures[name] = sorted({ARCHITECTURES[v.lower()] for v in listed})
+    suites = contract.get("suites", ["tests"])
+    if not isinstance(suites, list) or not suites or not all(isinstance(v, str) and v.strip() for v in suites):
+        problems.append("contract.suites, when given, must be a list of suite names")
+        suites = []
+    return sorted(set(pythons)), architectures, sorted(set(suites)), problems
+
+
+def _run(run):
+    """(outcome, key, sys.platform, problem) for one recorded run. The outcome is `pass`, `fail`,
+    `empty` (it ended with status 0 and no test passed) or `invalid` (a field is missing or is not
+    what the rule's § Evidence records); the key is (architecture, "3.x", suite)."""
+    if not isinstance(run, dict):
+        return "invalid", None, None, "not an object"
+    texts = {name: run.get(name) for name in ("command", "sys_platform", "platform", "machine", "python")}
+    lacking = [name for name, value in texts.items() if not isinstance(value, str) or not value.strip()]
+    status, tests = run.get("exit_status"), run.get("tests")
+    if not isinstance(status, int) or isinstance(status, bool):
+        lacking.append("exit_status")
+    if not isinstance(tests, dict) or not all(_count(tests.get(name)) for name in COUNTS):
+        lacking.append("tests.{%s}" % ",".join(COUNTS))
+    if lacking:
+        return "invalid", None, None, "missing or malformed: %s" % ", ".join(lacking)
+    version = re.match(r"^(\d+\.\d+)(\.\d+)?$", run["python"].strip())      # a release: a pre-release is not the version
+    architecture = ARCHITECTURES.get(run["machine"].strip().lower())
+    suite = run.get("suite", "tests")
+    if version is None or architecture is None or not isinstance(suite, str) or not suite.strip():
+        return "invalid", None, None, "python %r, machine %r or suite %r is not readable" % (run["python"], run["machine"], suite)
+    key = (architecture, version.group(1), suite)
+    named = [name for name, starts in SYSTEMS.items() if run["platform"].strip().lower().startswith(starts)]
+    if len(named) != 1 or not SYS_PLATFORM[named[0]](run["sys_platform"]):
+        return "invalid", None, None, "sys_platform %r and platform %r do not name one system" % (run["sys_platform"], run["platform"])
+    if status != 0 or tests["failed"] > 0:
+        return "fail", key, run["sys_platform"], "exit status %d, %d failed" % (status, tests["failed"])
+    if tests["passed"] == 0:
+        return "empty", key, run["sys_platform"], "no test ran and passed"
+    return "pass", key, run["sys_platform"], ""
+
+
+def verdict(report, evidence):
+    """The portability verdict for a scan report and native test evidence, by the first rule that applies
+    (rules/delivery/python-portability.md § Verdict). `evidence` is
+
+        {"contract": {"python": ["3.10", "3.14"], "architectures": {"windows": ["x86-64"], ...},
+                      "suites": ["tests"]},
+         "platforms": {"windows": {"state": "pass", "native": true, "runs": [
+             {"suite": "tests", "command": "...", "sys_platform": "win32", "platform": "Windows-11-...",
+              "machine": "AMD64", "python": "3.10.11", "exit_status": 0,
+              "tests": {"passed": 41, "failed": 0, "skipped": 2, "not_run": 0}}]}, ...},
+         "findings": [{"severity": "critical", ...}]}       # what a reader added to the scanner's
+
+    A stated `pass` is a claim, and the runs decide it: the platform passes only when every
+    combination the contract requires — architecture × Python version × suite — has a run recorded on
+    that platform's own interpreter (its `sys_platform` and `platform` both name that system; a release
+    of Python, not a pre-release) that ended with status 0, no failure and at least one test passed.
+    A failing run makes the platform `fail`; a combination without such a run, a run with a field
+    missing, or a run in which no test ran leaves it `not-run`. A changed file the scan did not read
+    counts as unread. Raises ValueError on a report that is not a complete scan report, and on an
+    evidence state or severity outside the rule's vocabulary: a missing list is never read as empty."""
+    _shape(report, evidence)
+    platforms = evidence.get("platforms", {})
+    manual = evidence.get("findings", [])
+    if not report["python_in_scope"]:
         return {"verdict": "not-applicable", "gate": "not-applicable", "reasons": ["no Python in scope"],
-                "platforms": {}}
-    severities = [f["severity"] for f in report.get("findings", [])] + [f["severity"] for f in manual]
-    states, reasons = {}, []
-    for name in report.get("os", OSES):
+                "platforms": {}, "required": []}
+    severities = [f["severity"] for f in report["findings"]] + [f["severity"] for f in manual]
+    targets = list(report["os"])
+    pythons, architectures, suites, problems = _contract(evidence, targets)
+    states, reasons, required = {}, [], []
+    for name in targets:
+        wanted = [(arch, python, suite) for arch in architectures.get(name, []) for python in pythons for suite in suites]
+        required += ["%s/%s" % (name, "/".join(key)) for key in wanted]
         entry = platforms.get(name)
         if entry is None:
             states[name] = "not-run"
-        elif entry["state"] == "pass" and entry.get("native") is not True:
+            continue
+        if entry["state"] != "pass":
+            states[name] = entry["state"]
+            continue
+        if entry.get("native") is not True:
             states[name] = "not-run"          # a pass somewhere else is not this platform's pass
             reasons.append("%s: the pass was not on the native platform" % name)
+            continue
+        runs = entry.get("runs")
+        passed, failed = set(), False
+        for index, run in enumerate(runs if isinstance(runs, list) else [], 1):
+            outcome, key, where, problem = _run(run)
+            if outcome != "invalid" and not SYS_PLATFORM[name](where):
+                reasons.append("%s: run %d was recorded on sys.platform %r: no evidence for %s" % (name, index, where, name))
+            elif outcome == "pass":
+                passed.add(key)
+            elif outcome == "fail" and key in wanted:
+                failed = True
+                reasons.append("%s: run %d (%s) failed: %s" % (name, index, "/".join(key), problem))
+            elif outcome != "fail":
+                reasons.append("%s: run %d does not count: %s" % (name, index, problem))
+        lacking = [key for key in wanted if key not in passed]
+        if failed:
+            states[name] = "fail"
+        elif lacking or not wanted:
+            states[name] = "not-run"
+            reasons.append("%s: stated as pass, but no passing native run is recorded for: %s"
+                           % (name, ", ".join("/".join(key) for key in lacking) or "any combination"))
         else:
-            states[name] = entry["state"]
+            states[name] = "pass"
+    reasons = problems + reasons if any(platforms.get(name, {}).get("state") == "pass" for name in targets) else reasons
+    given = evidence.get("contract", {}).get("architectures") if isinstance(evidence.get("contract"), dict) else None
+    for name in [name for name in OSES if isinstance(given, dict) and name in given and name not in targets]:
+        states[name] = "not-run"        # the contract requires a platform the scan was not run for
+        reasons.append("%s: named by the contract, but the scan was not run for it (os=)" % name)
     blocking = [s for s in severities if s in ("critical", "major")]
     failed = sorted(name for name, state in states.items() if state in ("fail", "unsupported"))
     missing = sorted(name for name, state in states.items() if state not in ("pass", "fail", "unsupported"))
     unwaived = sorted(name for name in missing if states[name] == "skipped"
                       and not str(platforms.get(name, {}).get("waiver", "")).strip())
-    unread = len(report.get("unparsed", [])) + len(report.get("invalid_marks", []))
+    unread = len(report["unparsed"]) + len(report["invalid_marks"]) + len(report.get("changed_not_scanned", []))
     if blocking:
         reasons.append("%d critical or major finding(s)" % len(blocking))
     if failed:
@@ -625,7 +815,7 @@ def verdict(report, evidence):
         gate = "CONDITIONAL"
     else:
         gate = "PASS"
-    return {"verdict": result, "gate": gate, "reasons": reasons, "platforms": states}
+    return {"verdict": result, "gate": gate, "reasons": reasons, "platforms": states, "required": required}
 
 
 def _text(report):
@@ -641,9 +831,11 @@ def _text(report):
         out += ["baseline (not part of this change): %s:%d: %s [%s]" % (f["file"], f["line"], f["id"], f["severity"])
                 for f in report["baseline"]]
         out += ["caller of a changed module, to read: %s" % name for name in report["callers"]]
+        out += ["%s: changed and not read (a skipped directory, or outside files=): read it by hand" % name
+                for name in report["changed_not_scanned"]]
     out.append("%d file(s) for %s: %d finding(s), %d accepted, %d not read%s"
                % (report["files"], ", ".join(report["os"]), len(report["findings"]), len(report["accepted"]),
-                  len(report["unparsed"]) + len(report["invalid_marks"]),
+                  len(report["unparsed"]) + len(report["invalid_marks"]) + len(report["changed_not_scanned"]),
                   ", %d in the baseline" % len(report["baseline"]) if "baseline" in report else ""))
     return "\n".join(out) + "\n"
 
@@ -708,7 +900,7 @@ def main(argv):
             return 2
     report = scan(args[1], targets, files=files, changed=changed)
     sys.stdout.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n" if as_json else _text(report))
-    return 1 if report["findings"] or report["unparsed"] or report["invalid_marks"] else 0
+    return 1 if report["findings"] or report["unparsed"] or report["invalid_marks"] or report["changed_not_scanned"] else 0
 
 
 if __name__ == "__main__":
