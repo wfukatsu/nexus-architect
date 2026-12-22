@@ -202,6 +202,9 @@ def main():
         with open(os.path.join(bindir, "gh"), "w") as fh:
             fh.write(FAKE_GH)
         os.chmod(os.path.join(bindir, "gh"), 0o755)
+        if os.name == "nt":     # no shebang there: a batch file hands the stand-in to this Python
+            with open(os.path.join(bindir, "gh.cmd"), "w") as fh:
+                fh.write('@"%s" "%%~dp0gh" %%*\r\n' % sys.executable)
         state_path = os.path.join(root, "state.json")
         fake = dict(env, PATH=bindir + os.pathsep + env.get("PATH", ""), FAKE_GH_STATE=state_path)
 
@@ -297,7 +300,7 @@ def main():
 
     print("the rule and the skills")
     rule = read("rules/delivery/claude-ship.md")
-    review, deliver, merge = (read(os.path.relpath(skill_paths.skill_file(n, "architect", ROOT), ROOT))
+    review, deliver, merge = (read(os.path.relpath(skill_paths.skill_file(n, "architect", ROOT), ROOT).replace(os.sep, "/"))
                              for n in ("review-issue", "deliver-backlog", "merge-issue"))
     setup = read("skills/architect/backlog/setup-ship/SKILL.md")
     for name, text in (("review-issue", review), ("deliver-backlog", deliver), ("merge-issue", merge)):
