@@ -20,7 +20,8 @@ the definition does.
 It reads syntax, so it finds what is written, not what happens: a clean scan is not evidence that
 the code runs anywhere (the rule's § Evidence says what is). What it treats as a platform adapter:
 
-  - a branch whose condition names the platform (`sys.platform`, `os.name`, `platform.system()`):
+  - a branch whose condition names the platform (`sys.platform`, `os.name`, `platform.system()`,
+    each compared with the values that API really has — `win32`, `nt`, `Windows` are not one word):
     a finding is reported only for the platforms that can reach it, so `fcntl` under
     `if os.name == "nt":` is still a finding and under its `else:` is not. A condition the scanner
     cannot read as a platform test changes nothing, and a mixed one rules out only what it must:
@@ -123,9 +124,6 @@ STARTS = {"run", "Popen", "call", "check_call", "check_output"}
 CSV_USERS = {"writer", "reader", "DictWriter", "DictReader"}
 POSIX_PREFIXES = ("/tmp/", "/var/", "/usr/", "/home/", "/etc/", "/opt/", "/dev/shm")
 IMPORT_ERRORS = {"ImportError", "ModuleNotFoundError"}
-PLATFORM_VALUES = {"win32": {"windows"}, "cygwin": {"windows"}, "msys": {"windows"}, "nt": {"windows"},
-                   "windows": {"windows"}, "win": {"windows"}, "darwin": {"macos"}, "linux": {"linux"},
-                   "linux2": {"linux"}, "posix": {"macos", "linux"}}
 ALL = frozenset(OSES)
 
 
@@ -137,16 +135,47 @@ def _source(node):
 
 
 UNKNOWN = (ALL, ALL)
+# What each API returns on each native target, exactly as Python spells it. The three do not share
+# a vocabulary: `sys.platform == "Windows"` and `os.name == "NT"` are true nowhere.
+NATIVE = {"sys.platform": {"windows": "win32", "macos": "darwin", "linux": "linux"},
+          "os.name": {"windows": "nt", "macos": "posix", "linux": "posix"},
+          "platform.system()": {"windows": "Windows", "macos": "Darwin", "linux": "Linux"}}
+FOLDS = {"lower": str.lower, "upper": str.upper, "casefold": str.casefold}
+
+
+def _native(node):
+    """{os: value} when `node` is one of the three platform APIs, optionally through .lower(),
+    .upper() or .casefold(); else None."""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in FOLDS \
+            and not node.args and not node.keywords:
+        inner = _native(node.func.value)
+        return None if inner is None else {name: FOLDS[node.func.attr](value) for name, value in inner.items()}
+    values = NATIVE.get(_source(node))
+    return dict(values) if values else None
+
+
+def _strings(node):
+    """The string literals of a constant or of a tuple, list or set of constants; else None."""
+    items = [node] if isinstance(node, ast.Constant) else list(node.elts) if isinstance(node, (ast.Tuple, ast.List, ast.Set)) else None
+    if not items or not all(isinstance(item, ast.Constant) and isinstance(item.value, str) for item in items):
+        return None
+    return [item.value for item in items]
+
+
+def _decided(values, holds):
+    where = frozenset(name for name, value in values.items() if holds(value))
+    return where, ALL - where
 
 
 def _platforms(test):
     """(where `test` may be true, where it may be false), each a set of operating systems.
 
-    A platform test is decided per platform: `sys.platform == "win32"` may be true on Windows only
-    and false on the other two only. A condition the scanner cannot read may be either anywhere —
-    UNKNOWN — so `sys.platform == "win32" and enabled` may be true on Windows only, but false on
-    all three, Windows included. The two sets are kept apart because one is not the complement of
-    the other."""
+    A platform test is decided per platform by evaluating it, with Python's own meaning of `==`,
+    `in` and `startswith`, against the value its API has there: `sys.platform == "win32"` may be
+    true on Windows only and false on the other two only; `sys.platform == "Windows"` is true
+    nowhere. A condition the scanner cannot read may be either anywhere — UNKNOWN — so
+    `sys.platform == "win32" and enabled` may be true on Windows only, but false on all three,
+    Windows included. The two sets are kept apart because one is not the complement of the other."""
     if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
         may_true, may_false = _platforms(test.operand)
         return may_false, may_true
@@ -157,30 +186,33 @@ def _platforms(test):
             return frozenset.intersection(*trues), frozenset.union(*falses)
         return frozenset.union(*trues), frozenset.intersection(*falses)
     if isinstance(test, ast.Call) and isinstance(test.func, ast.Attribute) and test.func.attr == "startswith" \
-            and _source(test.func.value) == "sys.platform" and test.args and isinstance(test.args[0], ast.Constant):
-        named = frozenset(PLATFORM_VALUES.get(str(test.args[0].value).lower(), ()))
-        return (named, ALL - named) if named else UNKNOWN
+            and len(test.args) == 1 and not test.keywords:
+        values, prefixes = _native(test.func.value), _strings(test.args[0])
+        if values is None or prefixes is None or isinstance(test.args[0], (ast.List, ast.Set)):
+            return UNKNOWN                  # startswith takes a string or a tuple of strings
+        return _decided(values, lambda value: value.startswith(tuple(prefixes)))
     if not isinstance(test, ast.Compare) or len(test.ops) != 1:
         return UNKNOWN
-    left, op, right = _source(test.left), test.ops[0], test.comparators[0]
-    if isinstance(test.left, ast.Constant) and isinstance(op, (ast.Eq, ast.NotEq)):     # "win32" == sys.platform
-        left, right = _source(right), test.left
-    if left not in ("sys.platform", "os.name", "platform.system()"):
-        return UNKNOWN
-    values = [right] if isinstance(right, ast.Constant) else list(getattr(right, "elts", []))
-    if not values or not all(isinstance(v, ast.Constant) and isinstance(v.value, str) for v in values):
-        return UNKNOWN
-    named = set()
-    for value in values:
-        if value.value.lower() not in PLATFORM_VALUES:
+    left, op, right = test.left, test.ops[0], test.comparators[0]
+    if isinstance(op, (ast.Eq, ast.NotEq)):
+        if _native(left) is None:           # "win32" == sys.platform
+            left, right = right, left
+        values = _native(left)
+        if values is None or not isinstance(right, ast.Constant) or not isinstance(right.value, str):
             return UNKNOWN
-        named |= PLATFORM_VALUES[value.value.lower()]
-    named = frozenset(named)
-    if isinstance(op, (ast.Eq, ast.In)):
-        return named, ALL - named
-    if isinstance(op, (ast.NotEq, ast.NotIn)):
-        return ALL - named, named
-    return UNKNOWN
+        may_true, may_false = _decided(values, lambda value: value == right.value)
+    elif isinstance(op, (ast.In, ast.NotIn)):
+        if _native(left) is not None and _strings(right) is not None:
+            # in a collection: equal to one of its items; in a string: a substring of it
+            holder = right.value if isinstance(right, ast.Constant) else _strings(right)
+            may_true, may_false = _decided(_native(left), lambda value: value in holder)
+        elif _native(right) is not None and isinstance(left, ast.Constant) and isinstance(left.value, str):
+            may_true, may_false = _decided(_native(right), lambda value: left.value in value)     # "win" in sys.platform
+        else:
+            return UNKNOWN
+    else:
+        return UNKNOWN
+    return (may_false, may_true) if isinstance(op, (ast.NotEq, ast.NotIn)) else (may_true, may_false)
 
 
 def _capability(test):
@@ -519,15 +551,39 @@ class NotARepository(ValueError):
     pass
 
 
-def _same_name(name):
-    """A file name as it is compared: `/` between parts and one Unicode form — git and the file
-    system may spell one Japanese name in two (composed and decomposed)."""
-    return unicodedata.normalize("NFC", name.replace("\\", "/"))
+def _key(name):
+    """One Unicode form of a name, for comparing only — never for opening a file: on a file system
+    that keeps the two forms apart (Linux), the other spelling is another file or none."""
+    return unicodedata.normalize("NFC", name)
+
+
+def _select(shown, wanted):
+    """Which of the scanned names `wanted` selects: (selected, wanted names that select none,
+    ambiguous groups). A name selects its exact spelling first. Only where that finds nothing is it
+    compared in one Unicode form — git and the file system may spell one Japanese name composed and
+    decomposed — and where that match is not one to one, every candidate is selected and the group
+    is reported instead of two files being quietly taken for one."""
+    shown, wanted = set(shown), {name.replace("\\", "/") for name in wanted}
+    selected, loose, unmatched, ambiguous = shown & wanted, {}, [], []
+    for name in shown - selected:
+        loose.setdefault(_key(name), []).append(name)
+    asked = {}
+    for name in wanted - selected:
+        asked.setdefault(_key(name), []).append(name)
+    for key, names in asked.items():
+        hits = loose.get(key, [])
+        if not hits:
+            unmatched += names
+            continue
+        selected |= set(hits)
+        if len(hits) > 1 or len(names) > 1:
+            ambiguous.append(sorted(set(hits) | set(names)))
+    return selected, sorted(unmatched), sorted(ambiguous)
 
 
 def changed_files(root, since):
     """Python files under `root` that differ from git ref `since`, or — `worktree` — from HEAD, plus
-    untracked ones; relative to `root`, with `/`. Names are read NUL-delimited (`-z`): without it git
+    untracked ones; relative to `root`, with `/`, spelled as git spells them. Names are read NUL-delimited (`-z`): without it git
     quotes and escapes a name with non-ASCII characters, a quote or a control character, and such a
     file would be taken for unchanged."""
     def git(*args):
@@ -537,7 +593,7 @@ def changed_files(root, since):
         return [os.fsdecode(name) for name in done.stdout.split(b"\0") if name]
     names = git("diff", "--name-only", "-z", "--relative", "HEAD" if since == "worktree" else since, "--", ".")
     names += git("ls-files", "-z", "--others", "--exclude-standard", "--", ".")
-    return sorted({_same_name(name) for name in names if name.endswith(".py")})
+    return sorted({name.replace("\\", "/") for name in names if name.endswith(".py")})
 
 
 def _imports(tree):
@@ -566,24 +622,25 @@ def scan(path, targets=OSES, files=None, changed=None):
     files that import a changed module are listed as `callers` for the reader."""
     root = path if os.path.isdir(path) else os.path.dirname(path) or "."
     every = [(name, os.path.relpath(name, root).replace(os.sep, "/")) for name in python_files(path)]
+    ambiguous = []
     if files is not None:
-        wanted = {_same_name(name) for name in files}
-        every = [pair for pair in every if _same_name(pair[1]) in wanted]
+        selected, _, ambiguous = _select([shown for _, shown in every], files)
+        every = [pair for pair in every if pair[1] in selected]
     report = {"path": path, "os": list(targets), "python_in_scope": bool(every), "files": len(every),
               "findings": [], "accepted": [], "invalid_marks": [], "unparsed": [], "changed_not_scanned": []}
     if changed is not None:
-        changed = {_same_name(name) for name in changed}
-        read = {_same_name(shown) for _, shown in every}
+        changed, unread, more = _select([shown for _, shown in every], changed)
+        ambiguous += more
         # a changed file that is on disk and was not read (a skipped directory, or left out by files=) is
         # said and counted like any file the scan could not read: it fails the scan and the verdict
-        report.update({"scope": "changed", "changed_files": sorted(shown for _, shown in every if _same_name(shown) in changed),
-                       "changed_not_scanned": sorted(name for name in changed - read
-                                                     if os.path.lexists(os.path.join(root, name))),
+        # (looked for under the spelling git gave: another Unicode form may be another file, or none)
+        report.update({"scope": "changed", "changed_files": sorted(changed),
+                       "changed_not_scanned": [name for name in unread if os.path.lexists(os.path.join(root, name))],
                        "baseline": [], "callers": []})
         report["python_in_scope"] = bool(every or report["changed_not_scanned"])
         modules = set().union(*[_module_names(shown) for shown in changed]) if changed else set()
     for name, shown in every:
-        mine = changed is None or _same_name(shown) in changed
+        mine = changed is None or shown in changed
         try:
             with open(name, encoding="utf-8-sig") as handle:       # a byte order mark is not part of the source
                 text = handle.read()
@@ -600,6 +657,8 @@ def scan(path, targets=OSES, files=None, changed=None):
         report["findings"] += [dict(f, file=shown) for f in findings]
         report["accepted"] += [dict(f, file=shown) for f in accepted]
         report["invalid_marks"] += [dict(f, file=shown) for f in invalid]
+    if ambiguous:       # names that differ only in Unicode form: each was selected, none merged
+        report["ambiguous_names"] = sorted(ambiguous)
     by_severity = {}
     for finding in report["findings"]:
         by_severity[finding["severity"]] = by_severity.get(finding["severity"], 0) + 1
@@ -617,6 +676,7 @@ SYS_PLATFORM = {"windows": lambda name: name == "win32", "macos": lambda name: n
                 "linux": lambda name: name.startswith("linux")}
 SYSTEMS = {"windows": ("windows",), "macos": ("macos", "darwin"), "linux": ("linux",)}   # how platform.platform() starts
 COUNTS = ("passed", "failed", "skipped", "not_run")
+SKIP_KINDS = ("unsupported", "not-applicable", "waived")
 
 
 def _shape(report, evidence):
@@ -685,8 +745,10 @@ def _contract(evidence, targets):
 
 def _run(run):
     """(outcome, key, sys.platform, problem) for one recorded run. The outcome is `pass`, `fail`,
-    `empty` (it ended with status 0 and no test passed) or `invalid` (a field is missing or is not
-    what the rule's § Evidence records); the key is (architecture, "3.x", suite)."""
+    `empty` (it ended with status 0 and no test passed), `incomplete` (tests that should have run
+    did not), `unexplained` (tests were skipped and not every skip has a recorded disposition),
+    `waived` (a required test was skipped under a recorded waiver) or `invalid` (a field is missing
+    or is not what the rule's § Evidence records); the key is (architecture, "3.x", suite)."""
     if not isinstance(run, dict):
         return "invalid", None, None, "not an object"
     texts = {name: run.get(name) for name in ("command", "sys_platform", "platform", "machine", "python")}
@@ -711,7 +773,29 @@ def _run(run):
         return "fail", key, run["sys_platform"], "exit status %d, %d failed" % (status, tests["failed"])
     if tests["passed"] == 0:
         return "empty", key, run["sys_platform"], "no test ran and passed"
+    if tests["not_run"] > 0:
+        return "incomplete", key, run["sys_platform"], "%d test(s) did not run" % tests["not_run"]
+    if tests["skipped"] > 0:
+        kinds = _skips(run.get("skips"), tests["skipped"])
+        if kinds is None:
+            return "unexplained", key, run["sys_platform"], \
+                "%d skipped test(s) without a recorded disposition for each (`skips`)" % tests["skipped"]
+        if "waived" in kinds:
+            return "waived", key, run["sys_platform"], "a required test was skipped under a waiver"
     return "pass", key, run["sys_platform"], ""
+
+
+def _skips(skips, skipped):
+    """The kinds of the recorded dispositions when they account for every skipped test — each with a
+    count, a kind and a reason — else None. `unsupported` and `not-applicable` are tests the
+    platform is not owed; `waived` is a required test someone decided not to run."""
+    if not isinstance(skips, list) or not skips:
+        return None
+    for skip in skips:
+        if not isinstance(skip, dict) or not _count(skip.get("tests")) or skip["tests"] == 0 \
+                or skip.get("kind") not in SKIP_KINDS or not isinstance(skip.get("reason"), str) or not _reason_ok(skip["reason"]):
+            return None
+    return {skip["kind"] for skip in skips} if sum(skip["tests"] for skip in skips) == skipped else None
 
 
 def verdict(report, evidence):
@@ -730,8 +814,12 @@ def verdict(report, evidence):
     combination the contract requires — architecture × Python version × suite — has a run recorded on
     that platform's own interpreter (its `sys_platform` and `platform` both name that system; a release
     of Python, not a pre-release) that ended with status 0, no failure and at least one test passed.
+    Such a run left no test unrun (`not_run` is 0), and each test it skipped has a disposition
+    in `skips`: {"tests": n, "kind": "unsupported" | "not-applicable" | "waived", "reason": "..."}.
     A failing run makes the platform `fail`; a combination without such a run, a run with a field
-    missing, or a run in which no test ran leaves it `not-run`. A changed file the scan did not read
+    missing, a run in which no test ran or some did not leaves it `not-run`; skips with no
+    disposition, or a required test skipped under a waiver, leave it `skipped` — without and with a
+    waiver, as the rule's table treats them. A changed file the scan did not read
     counts as unread. Raises ValueError on a report that is not a complete scan report, and on an
     evidence state or severity outside the rule's vocabulary: a missing list is never read as empty."""
     _shape(report, evidence)
@@ -744,6 +832,7 @@ def verdict(report, evidence):
     targets = list(report["os"])
     pythons, architectures, suites, problems = _contract(evidence, targets)
     states, reasons, required = {}, [], []
+    unexplained, waived = set(), set()      # platforms whose runs skipped tests without, and with, a waiver
     for name in targets:
         wanted = [(arch, python, suite) for arch in architectures.get(name, []) for python in pythons for suite in suites]
         required += ["%s/%s" % (name, "/".join(key)) for key in wanted]
@@ -759,7 +848,7 @@ def verdict(report, evidence):
             reasons.append("%s: the pass was not on the native platform" % name)
             continue
         runs = entry.get("runs")
-        passed, failed = set(), False
+        passed, failed, short = set(), False, {}
         for index, run in enumerate(runs if isinstance(runs, list) else [], 1):
             outcome, key, where, problem = _run(run)
             if outcome != "invalid" and not SYS_PLATFORM[name](where):
@@ -771,9 +860,16 @@ def verdict(report, evidence):
                 reasons.append("%s: run %d (%s) failed: %s" % (name, index, "/".join(key), problem))
             elif outcome != "fail":
                 reasons.append("%s: run %d does not count: %s" % (name, index, problem))
+                if outcome in ("unexplained", "waived"):
+                    short.setdefault(key, set()).add(outcome)
         lacking = [key for key in wanted if key not in passed]
+        skipping = set().union(*[short.get(key, set()) for key in lacking]) if lacking else set()
         if failed:
             states[name] = "fail"
+        elif "unexplained" in skipping:
+            states[name], unexplained = "skipped", unexplained | {name}     # an unrecorded skip: the rule's § Evidence
+        elif lacking and skipping == {"waived"} and all(key in short for key in lacking):
+            states[name], waived = "skipped", waived | {name}
         elif lacking or not wanted:
             states[name] = "not-run"
             reasons.append("%s: stated as pass, but no passing native run is recorded for: %s"
@@ -788,8 +884,8 @@ def verdict(report, evidence):
     blocking = [s for s in severities if s in ("critical", "major")]
     failed = sorted(name for name, state in states.items() if state in ("fail", "unsupported"))
     missing = sorted(name for name, state in states.items() if state not in ("pass", "fail", "unsupported"))
-    unwaived = sorted(name for name in missing if states[name] == "skipped"
-                      and not str(platforms.get(name, {}).get("waiver", "")).strip())
+    unwaived = sorted(name for name in missing if states[name] == "skipped" and name not in waived
+                      and (name in unexplained or not str(platforms.get(name, {}).get("waiver", "")).strip()))
     unread = len(report["unparsed"]) + len(report["invalid_marks"]) + len(report.get("changed_not_scanned", []))
     if blocking:
         reasons.append("%d critical or major finding(s)" % len(blocking))
@@ -833,6 +929,8 @@ def _text(report):
         out += ["caller of a changed module, to read: %s" % name for name in report["callers"]]
         out += ["%s: changed and not read (a skipped directory, or outside files=): read it by hand" % name
                 for name in report["changed_not_scanned"]]
+    out += ["names that differ only in Unicode form, all taken as selected: %s" % ", ".join(group)
+            for group in report.get("ambiguous_names", [])]
     out.append("%d file(s) for %s: %d finding(s), %d accepted, %d not read%s"
                % (report["files"], ", ".join(report["os"]), len(report["findings"]), len(report["accepted"]),
                   len(report["unparsed"]) + len(report["invalid_marks"]) + len(report["changed_not_scanned"]),

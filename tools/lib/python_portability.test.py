@@ -126,7 +126,56 @@ def main():
           and ids('import sys\nif sys.platform.startswith("win"):\n    sys.exit(1)\nimport fcntl\n') == []
           and ids('import sys\nif sys.platform == "darwin":\n    sys.exit(1)\nimport fcntl\n') == ["PP-LOCK-001"])
 
-    print("a test that is only partly about the platform")
+    print("each API is read by its own values, as Python compares them")
+    def reached(test):
+        """(the platforms that reach the body, the platforms that reach the else): os.getuid() is a finding
+        where Windows reaches it, `import msvcrt` where macOS or Linux does."""
+        both = 'import os, sys, platform\nif %s:\n    os.getuid()\n    import msvcrt\nelse:\n    os.getuid()\n    import msvcrt\n' % test
+        found = {(f["line"], f["id"]): f["os"] for f in P.scan_text(both)[0]}
+        body = found.get((3, "PP-PERM-001"), []) + found.get((4, "PP-LOCK-002"), [])
+        other = found.get((6, "PP-PERM-001"), []) + found.get((7, "PP-LOCK-002"), [])
+        return sorted(body), sorted(other)
+    every, none = sorted(P.OSES), []
+    for test, body, other in (
+            ('sys.platform == "win32"', ["windows"], ["linux", "macos"]),
+            ('sys.platform == "Windows"', none, every),              # platform.system()'s word: true nowhere
+            ('sys.platform == "Win32"', none, every),                # case matters
+            ('os.name == "NT"', none, every),
+            ('os.name == "win32"', none, every),
+            ('os.name == "posix"', ["linux", "macos"], ["windows"]),
+            ('platform.system() == "Windows"', ["windows"], ["linux", "macos"]),
+            ('platform.system() == "windows"', none, every),
+            ('platform.system() == "darwin"', none, every),
+            ('platform.system().lower() == "windows"', ["windows"], ["linux", "macos"]),
+            ('platform.system().lower() == "Windows"', none, every),
+            ('sys.platform.upper() == "WIN32"', ["windows"], ["linux", "macos"]),
+            ('sys.platform == "cygwin"', none, every),               # not one of the three native targets
+            ('sys.platform == "linux2"', none, every),               # Python 2's spelling
+            ('sys.platform in ("win32", "cygwin")', ["windows"], ["linux", "macos"]),
+            ('sys.platform in ("Windows", "Darwin")', none, every),
+            ('sys.platform in ["linux", "darwin"]', ["linux", "macos"], ["windows"]),
+            ('sys.platform in "win32 cygwin"', ["windows"], ["linux", "macos"]),     # a string: substring
+            ('sys.platform in "linux2"', ["linux"], ["macos", "windows"]),           # "linux" is in "linux2"
+            ('sys.platform in ("linux2",)', none, every),                             # …and is not equal to it
+            ('sys.platform not in ("win32",)', ["linux", "macos"], ["windows"]),
+            ('"win" in sys.platform', ["macos", "windows"], ["linux"]),              # "darwin" contains "win"
+            ('"Win" in platform.system()', ["windows"], ["linux", "macos"]),         # "Darwin" has no capital W
+            ('"win" in platform.system().lower()', ["macos", "windows"], ["linux"]),
+            ('sys.platform.startswith("win")', ["windows"], ["linux", "macos"]),
+            ('sys.platform.startswith("Win")', none, every),
+            ('sys.platform.startswith(("linux", "darwin"))', ["linux", "macos"], ["windows"]),
+            ('os.name.startswith("n")', ["windows"], ["linux", "macos"]),
+            ('platform.system().startswith("Win")', ["windows"], ["linux", "macos"]),
+            ('sys.platform.startswith(["linux"])', every, every),    # a TypeError at run time: not read, both reachable
+            ('sys.platform == 3', every, every),                     # not a string: not read
+            ('sys.platform.lower("x") == "win32"', every, every),
+            ('platform.machine() == "arm64"', every, every)):        # not a platform API
+        got = reached(test)
+        check("  %s: the body on %s, the else on %s" % (test, "/".join(body) or "none", "/".join(other) or "none"),
+              got == (body, other), got)
+    check("the reviewer's two cases: the wrong word for the API leaves the else reachable on Windows",
+          hits('import sys\nif sys.platform == "Windows":\n    pass\nelse:\n    import fcntl\n') == [("PP-LOCK-001", ["windows"])]
+          and hits('import os\nif os.name == "NT":\n    pass\nelse:\n    import fcntl\n') == [("PP-LOCK-001", ["windows"])])
     mixed = 'import sys\nenabled = True\n%s'
     check("`win32 and <flag>`: Windows reaches the else when the flag is off, so fcntl there is a finding",
           hits(mixed % 'if sys.platform == "win32" and enabled:\n    pass\nelse:\n    import fcntl\n') == [("PP-LOCK-001", ["windows"])])
@@ -312,6 +361,39 @@ def main():
         check("a name is one name in either Unicode form, as git and the file system may each give it",
               decomposed != tracked and P.scan(repo, changed=[decomposed])["changed_files"] == [tracked]
               and P.scan(repo, files=[decomposed])["files"] == 1)
+        # the other direction: a name is looked for on disk as git spelled it, never in another Unicode form
+        hidden = "build/" + unicodedata.normalize("NFD", "データ.py")
+        put(hidden, "import fcntl\n")                                        # untracked, decomposed, in a skipped directory
+        code, out, err = cli("scan", repo, "changed=worktree", "format=json")
+        listed = json.loads(out).get("changed_not_scanned", []) if out.strip().startswith("{") else []
+        check("a changed file with a decomposed name in a skipped directory is named and fails the scan",
+              code == 1 and [unicodedata.normalize("NFC", name) for name in listed] == ["build/データ.py"]
+              and all(os.path.lexists(os.path.join(repo, name)) for name in listed), (code, listed, err))
+        if os.path.lexists(os.path.join(repo, unicodedata.normalize("NFC", hidden))):
+            print("  [skip] two spellings as two files: this file system takes the composed and the decomposed name for one")
+        else:
+            check("  where the file system keeps the two forms apart, it is listed in the form it has on disk", listed == [hidden], listed)
+            composed, apart = "app/ガイド.py", "app/" + unicodedata.normalize("NFD", "ガイド.py")
+            put(composed, "VALUE = 1\n")
+            git("add", "-A", "-f"); git("commit", "-q", "-m", "composed")
+            put(apart, "import termios\n")                                   # another file: only this one is new
+            report = json.loads(cli("scan", repo, "changed=worktree", "format=json")[1])
+            check("  two files whose names differ only in Unicode form stay two: the new one is the change, the old one is not",
+                  report["changed_files"] == [apart] and [f["file"] for f in report["findings"]] == [apart]
+                  and "ambiguous_names" not in report, (report["changed_files"], report.get("ambiguous_names")))
+            both = P.scan(repo, files=[unicodedata.normalize("NFC", "app/ガイド.py")])
+            check("  and files= with one spelling reads that file only", both["files"] == 1 and both["findings"] == [], both["files"])
+            os.remove(os.path.join(repo, apart))
+        os.remove(os.path.join(repo, hidden))
+        pair = P._select(["a/デ.py", "a/" + unicodedata.normalize("NFD", "デ.py"), "a/x.py"], ["a/" + unicodedata.normalize("NFD", "デ.py")])
+        loose = P._select(["a/" + unicodedata.normalize("NFD", "デ.py"), "a/" + unicodedata.normalize("NFD", "デ.py") + "x"], ["a/デ.py", "b/デ.py"])
+        check("an exact spelling selects that file alone; another form selects by comparison; a name that matches nothing is returned",
+              pair == ({"a/" + unicodedata.normalize("NFD", "デ.py")}, [], [])
+              and loose == ({"a/" + unicodedata.normalize("NFD", "デ.py")}, ["b/デ.py"], []), (pair, loose))
+        half = unicodedata.normalize("NFD", "デ") + "デ.py"                   # a third spelling: neither form, the same key
+        mixed = P._select(["a/" + unicodedata.normalize("NFD", "デデ.py"), "a/" + half], ["a/デデ.py"])
+        check("a name that matches two files by comparison selects both and reports the group, merging neither",
+              mixed[0] == {"a/" + unicodedata.normalize("NFD", "デデ.py"), "a/" + half} and mixed[1] == [] and len(mixed[2]) == 1, mixed)
     with tempfile.TemporaryDirectory(prefix="pp-plain-") as plain:
         check("changed= outside a git work tree is a usage error, not a silent full scan",
               cli("scan", plain, "changed=worktree")[0] == 2)
@@ -326,7 +408,8 @@ def main():
     def one(name, python="3.9.13", **changes):
         where, machine, platform = PLATFORM[name]
         run = {"command": "python -m pytest", "sys_platform": where, "platform": platform, "machine": machine,
-               "python": python, "exit_status": 0, "tests": {"passed": 12, "failed": 0, "skipped": 1, "not_run": 0}}
+               "python": python, "exit_status": 0, "tests": {"passed": 12, "failed": 0, "skipped": 1, "not_run": 0},
+               "skips": [{"tests": 1, "kind": "unsupported", "reason": "the curses front end is optional and absent here"}]}
         run.update(changes)
         return run
     def runs(name):
@@ -420,6 +503,33 @@ def main():
     check("a run that ended with status 0 and ran no test is not a pass",
           said(windows(one("windows", tests=empty), one("windows", "3.14.2", tests=empty))) == ("unverified", "CONDITIONAL", "not-run")
           and said(windows(one("windows", tests=dict(empty, skipped=40)), one("windows", "3.14.2"))) == ("unverified", "CONDITIONAL", "not-run"))
+    def counted(**counts):
+        return dict({"passed": 12, "failed": 0, "skipped": 0, "not_run": 0}, **counts)
+    def with_run(**changes):
+        return said(windows(one("windows", **changes), one("windows", "3.14.2")))
+    check("one test passed and ten did not run: the run is incomplete, and nothing is portable",
+          with_run(tests=counted(passed=1, not_run=10), skips=[]) == ("unverified", "CONDITIONAL", "not-run"))
+    check("ten tests skipped and nothing said about them: an unrecorded skip, and the gate fails",
+          with_run(tests=counted(passed=1, skipped=10), skips=[]) == ("unverified", "FAIL", "skipped")
+          and with_run(tests=counted(skipped=10), skips=None) == ("unverified", "FAIL", "skipped"))
+    optional = {"tests": 10, "kind": "unsupported", "reason": "the curses front end is optional and absent here"}
+    check("ten skipped, each accounted for as a test this platform is not owed: a pass",
+          with_run(tests=counted(skipped=10), skips=[optional]) == ("portable", "PASS", "pass")
+          and with_run(tests=counted(skipped=10), skips=[dict(optional, tests=4), {"tests": 6, "kind": "not-applicable", "reason": "POSIX signal cases"}])
+          == ("portable", "PASS", "pass"))
+    check("a required test skipped under a recorded waiver: a decision about the gap, not evidence that closes it",
+          with_run(tests=counted(skipped=10), skips=[dict(optional, tests=9), {"tests": 1, "kind": "waived", "reason": "issue 12: lock test, no runner until Q3"}])
+          == ("unverified", "CONDITIONAL", "skipped"))
+    for label, skips in (("fewer skips accounted for than skipped", [dict(optional, tests=9)]), ("more accounted for than skipped", [dict(optional, tests=11)]),
+                         ("a disposition without a reason", [dict(optional, reason="")]), ("a reason that says nothing", [dict(optional, reason="-")]),
+                         ("a kind the rule does not have", [dict(optional, kind="flaky")]), ("a disposition of no tests", [optional, dict(optional, tests=0)]),
+                         ("a count that is not a number", [dict(optional, tests="10")]), ("dispositions that are not a list", {"tests": 10})):
+        check("  %s is an unrecorded skip" % label, with_run(tests=counted(skipped=10), skips=skips) == ("unverified", "FAIL", "skipped"))
+    lent = windows(one("windows", tests=counted(skipped=10), skips=[]), one("windows", "3.14.2"))
+    lent["platforms"]["windows"]["waiver"] = "issue 12: no runner until Q3"
+    check("a waiver written on the platform does not explain skips its runs left unexplained", said(lent) == ("unverified", "FAIL", "skipped"))
+    check("a second run of the same combination that is whole carries the pass a short one did not",
+          said(windows(one("windows", tests=counted(skipped=10), skips=[]), *runs("windows"))) == ("portable", "PASS", "pass"))
     check("a run with a non-zero exit status makes the platform fail, whatever its counts say",
           said(windows(one("windows", exit_status=1), one("windows", "3.14.2"))) == ("not-portable", "FAIL", "fail"))
     check("and so does a failed test under exit status 0",

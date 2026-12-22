@@ -140,10 +140,11 @@ never fill in a count or an exit status that was not read:
  "platforms": {"windows": {"state": "pass", "native": true, "runs": [
                   {"command": "<CI job or command>", "sys_platform": "win32", "platform": "Windows-11-10.0.26100-SP0",
                    "machine": "AMD64", "python": "3.10.11", "exit_status": 0,
-                   "tests": {"passed": 41, "failed": 0, "skipped": 2, "not_run": 0}},
+                   "tests": {"passed": 41, "failed": 0, "skipped": 2, "not_run": 0},
+                   "skips": [{"tests": 2, "kind": "unsupported", "reason": "<what they cover, and why this platform is not owed them>"}]},
                   {"command": "<CI job or command>", "sys_platform": "win32", "platform": "Windows-11-10.0.26100-SP0",
                    "machine": "AMD64", "python": "3.14.2", "exit_status": 0,
-                   "tests": {"passed": 41, "failed": 0, "skipped": 2, "not_run": 0}}]},
+                   "tests": {"passed": 43, "failed": 0, "skipped": 0, "not_run": 0}}]},
                "macos": {"state": "not-run"},
                "linux": {"state": "skipped", "waiver": "<who decided, why>"}},
  "findings": [{"id": "PPR-001", "severity": "critical"}]}
@@ -153,7 +154,11 @@ never fill in a count or an exit status that was not read:
 `suite`). The verdict reads the runs, not the word `pass`: a combination without a run, a run with
 a field missing, one whose `sys_platform` and `platform` (as `platform.platform()` printed it) do
 not both name that system, one on a pre-release of Python or one in which no test passed leaves the
-platform `not-run`, and a run that failed makes it `fail`. A contract that names a platform the
+platform `not-run`, and a run that failed makes it `fail`. A run must leave nothing unrun
+(`not_run: 0` — a test that could not run is a gap, not a pass) and account for every skipped test
+in `skips`, by count, kind and reason: `unsupported` or `not-applicable` for tests the platform is
+not owed, `waived` for a required test someone decided not to run (the platform is then `skipped`
+with a waiver). Skips left unexplained make it `skipped` without one. A contract that names a platform the
 scan's `os=` left out is `unverified`: scan for what the contract requires.
 
 ### Step 5 — Write the review (both modes)

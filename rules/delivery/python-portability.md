@@ -84,6 +84,9 @@ only what it tests:
 
 - a platform test (`sys.platform`, `os.name`, `platform.system()`) covers its branch for the
   platforms that can reach that branch — `fcntl` under `if os.name == "nt":` is still a finding.
+  Each API is read by its own values, compared as Python compares them: `sys.platform` is `win32`,
+  `darwin` or `linux`; `os.name` is `nt` or `posix`; `platform.system()` is `Windows`, `Darwin` or
+  `Linux`. `sys.platform == "Windows"` and `os.name == "NT"` are true nowhere, so they guard nothing.
   Where the test is only partly about the platform, each branch is reached by every platform the
   test does not rule out: the `else` of `if sys.platform == "win32" and enabled:` is reached on
   Windows too;
@@ -121,8 +124,10 @@ pass is no other's: a run on macOS is not Linux evidence, though both are POSIX.
 module, WSL and a container are useful for developing a check and are **not** native evidence for
 the platform they imitate. A pass is owed for every combination the contract of §2 requires —
 operating system × architecture × Python version, lowest and highest × test suite — and a run
-counts as one only with exit status 0, no failed test and at least one test passed: a run that
-executed nothing proves nothing. A
+counts as one only with exit status 0, no failed test, at least one test passed, no test left
+unrun, and a recorded disposition for every skipped test — a test the platform is not owed
+(unsupported, not-applicable) or a required one under a waiver: a run that executed nothing proves
+nothing, and neither does one that passed what it ran and skipped the rest. A
 required platform with only not-run checks cannot produce a PASS: the eight-stage gate records the
 missing native run under the stage whose tests did not run (stage 2 or 4) with reason
 `not-configured`, and `verify-implementation` reports it. A broad `except` that turns a platform
@@ -140,7 +145,7 @@ from the scan and the recorded evidence, so a report cannot state one the eviden
 |---|-----------|---------|-----------------------------------|
 | 1 | No Python in scope | `not-applicable` | unaffected |
 | 2 | A critical or major finding; a required platform in state fail or unsupported, or with a recorded run that failed (non-zero exit status or a failed test); a file the scan could not read, or a changed file it did not read; a mark without a reason | `not-portable` | FAIL for a critical finding or a failed platform, else CONDITIONAL |
-| 3 | A required platform without a native pass: not-run, no record, skipped, a pass that was not native, or a stated pass its runs do not carry — a required architecture, Python version or suite without a run, a run whose recorded `sys.platform` and `platform.platform()` do not both name that system, a run on a pre-release of Python, a run with a field missing, a run in which no test passed, evidence that states no contract, or a contract naming a platform the scan was not run for | `unverified` | CONDITIONAL; FAIL for a skip that names no waiver |
+| 3 | A required platform without a native pass: not-run, no record, skipped, a pass that was not native, or a stated pass its runs do not carry — a required architecture, Python version or suite without a run, a run whose recorded `sys.platform` and `platform.platform()` do not both name that system, a run on a pre-release of Python, a run with a field missing, a run in which no test passed or some did not run, a run whose skipped tests include a required one under a waiver or have no recorded disposition, evidence that states no contract, or a contract naming a platform the scan was not run for | `unverified` | CONDITIONAL; FAIL for a skip that names no waiver, of a platform or of tests within a run |
 | 4 | Minor findings only, and a native pass on every required platform | `portable-with-findings` | PASS — the findings are listed |
 | 5 | No finding, and a native pass on every required platform | `portable` | PASS |
 
