@@ -944,13 +944,21 @@ with tempfile.TemporaryDirectory() as tmp:
         check("FAIL blocks: %r" % command, result.returncode == 2, (result.returncode, result.stderr[:120]))
     spaced = os.path.join(project, "dir x")
     os.makedirs(spaced)
-    for command, cwd in (("cd %s && git push" % project, plain), ("cd %s; git push" % project, plain),
-                         ("git -C %s push" % project, plain), ('git -C "%s" push' % spaced, plain),
+    # Typed into bash, a path is spelled with /: an unquoted backslash is an escape there. On Windows
+    # Git Bash has a second spelling of the same directory, /c/..., and the hook must know both.
+    typed = project.replace(os.sep, "/")
+    drive_forms = []
+    if os.name == "nt":
+        git_bash = "/" + typed[0].lower() + typed[2:]
+        drive_forms = [("cd %s && git push" % git_bash, plain), ("git -C %s push" % git_bash, plain)]
+    for command, cwd in [("cd %s && git push" % typed, plain), ("cd %s; git push" % typed, plain),
+                         ("git -C %s push" % typed, plain), ('git -C "%s" push' % spaced, plain)] + drive_forms + [
                          ("cd project/services && git push -u origin x", tmp), ("git -C project push", tmp),
                          ("git -C project -C services push", tmp), ("cd plain && cd ../project && git push", tmp),
-                         ("gh pr create --fill", inner)):
+                         ("gh pr create --fill", inner)]:
         result = bash(command, cwd=cwd)
-        check("FAIL blocks a hand-off aimed at the project from %s: %r" % (os.path.basename(cwd), command.replace(tmp, "<tmp>")),
+        check("FAIL blocks a hand-off aimed at the project from %s: %r"
+              % (os.path.basename(cwd), command.replace(tmp, "<tmp>").replace(tmp.replace(os.sep, "/"), "<tmp>")),
               result.returncode == 2 and verdict_file in result.stderr, (result.returncode, result.stderr[:120]))
     for command, cwd in (("gh api repos/o/r/pulls", inner), ("gh api repos/o/r/pulls/3/merge", inner),
                          ("glab api projects/1/merge_requests", inner), ('git commit -m "git push later"', inner),
