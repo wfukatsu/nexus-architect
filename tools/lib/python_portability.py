@@ -11,7 +11,8 @@ mechanical half of rules/delivery/python-portability.md.
 `node_modules` are skipped) and reports constructs that break, or silently change meaning, on one
 of the target operating systems. `os=` is the project's support policy: a finding that affects
 only an operating system outside it is not reported. The default is all three. `files=` limits the
-scan to those files (relative to <path>). `changed=` scans everything but separates what the
+scan to those files (relative to <path>, with `/`; a name that is no Python file there is a usage
+error). `changed=` scans everything but separates what the
 change touched from what was there before: findings in files changed since the git ref (or, with
 `worktree`, not yet committed) are `findings`, the rest are `baseline` and do not fail the scan.
 Defaults, annotations, base classes and class bodies are read as what they are: code that runs when
@@ -557,28 +558,32 @@ def _key(name):
     return unicodedata.normalize("NFC", name)
 
 
-def _select(shown, wanted):
-    """Which of the scanned names `wanted` selects: (selected, wanted names that select none,
-    ambiguous groups). A name selects its exact spelling first. Only where that finds nothing is it
-    compared in one Unicode form — git and the file system may spell one Japanese name composed and
-    decomposed — and where that match is not one to one, every candidate is selected and the group
-    is reported instead of two files being quietly taken for one."""
-    shown, wanted = set(shown), {name.replace("\\", "/") for name in wanted}
-    selected, loose, unmatched, ambiguous = shown & wanted, {}, [], []
+def _same_file(root, one, other):
+    try:
+        return os.path.samefile(os.path.join(root, one), os.path.join(root, other))
+    except OSError:
+        return False
+
+
+def _select(root, shown, wanted):
+    """Which of the scanned names `wanted` selects: (selected, wanted names that select none).
+
+    A name selects its exact spelling. Where there is none, it may be the same file spelled in the
+    other Unicode form — git composes a Japanese name that macOS stores decomposed — and that is
+    asked of the file system, not assumed: a scanned name is selected only when both spellings are
+    one file on disk. Where the file system keeps the two forms apart they are two files, and the
+    name selects nothing: its own file was not scanned, and no other file is taken in its place.
+    Names are compared as given — a `\\` in one is a character of a POSIX file name, not a separator."""
+    shown, wanted = set(shown), set(wanted)
+    selected, loose, unmatched = shown & wanted, {}, []
     for name in shown - selected:
         loose.setdefault(_key(name), []).append(name)
-    asked = {}
-    for name in wanted - selected:
-        asked.setdefault(_key(name), []).append(name)
-    for key, names in asked.items():
-        hits = loose.get(key, [])
-        if not hits:
-            unmatched += names
-            continue
+    for name in sorted(wanted - selected):
+        hits = [hit for hit in loose.get(_key(name), []) if _same_file(root, name, hit)]
         selected |= set(hits)
-        if len(hits) > 1 or len(names) > 1:
-            ambiguous.append(sorted(set(hits) | set(names)))
-    return selected, sorted(unmatched), sorted(ambiguous)
+        if not hits:
+            unmatched.append(name)
+    return selected, unmatched
 
 
 def changed_files(root, since):
@@ -593,7 +598,7 @@ def changed_files(root, since):
         return [os.fsdecode(name) for name in done.stdout.split(b"\0") if name]
     names = git("diff", "--name-only", "-z", "--relative", "HEAD" if since == "worktree" else since, "--", ".")
     names += git("ls-files", "-z", "--others", "--exclude-standard", "--", ".")
-    return sorted({name.replace("\\", "/") for name in names if name.endswith(".py")})
+    return sorted({name for name in names if name.endswith(".py")})      # git separates with `/` on every platform
 
 
 def _imports(tree):
@@ -622,15 +627,16 @@ def scan(path, targets=OSES, files=None, changed=None):
     files that import a changed module are listed as `callers` for the reader."""
     root = path if os.path.isdir(path) else os.path.dirname(path) or "."
     every = [(name, os.path.relpath(name, root).replace(os.sep, "/")) for name in python_files(path)]
-    ambiguous = []
+    not_found = []
     if files is not None:
-        selected, _, ambiguous = _select([shown for _, shown in every], files)
+        if os.sep != "/":               # typed on Windows; elsewhere a backslash is part of a name
+            files = [name.replace(os.sep, "/") for name in files]
+        selected, not_found = _select(root, [shown for _, shown in every], files)
         every = [pair for pair in every if pair[1] in selected]
     report = {"path": path, "os": list(targets), "python_in_scope": bool(every), "files": len(every),
               "findings": [], "accepted": [], "invalid_marks": [], "unparsed": [], "changed_not_scanned": []}
     if changed is not None:
-        changed, unread, more = _select([shown for _, shown in every], changed)
-        ambiguous += more
+        changed, unread = _select(root, [shown for _, shown in every], changed)
         # a changed file that is on disk and was not read (a skipped directory, or left out by files=) is
         # said and counted like any file the scan could not read: it fails the scan and the verdict
         # (looked for under the spelling git gave: another Unicode form may be another file, or none)
@@ -657,8 +663,8 @@ def scan(path, targets=OSES, files=None, changed=None):
         report["findings"] += [dict(f, file=shown) for f in findings]
         report["accepted"] += [dict(f, file=shown) for f in accepted]
         report["invalid_marks"] += [dict(f, file=shown) for f in invalid]
-    if ambiguous:       # names that differ only in Unicode form: each was selected, none merged
-        report["ambiguous_names"] = sorted(ambiguous)
+    if files is not None:
+        report["files_not_found"] = not_found       # a name in files= that is no scanned file
     by_severity = {}
     for finding in report["findings"]:
         by_severity[finding["severity"]] = by_severity.get(finding["severity"], 0) + 1
@@ -771,17 +777,17 @@ def _run(run):
         return "invalid", None, None, "sys_platform %r and platform %r do not name one system" % (run["sys_platform"], run["platform"])
     if status != 0 or tests["failed"] > 0:
         return "fail", key, run["sys_platform"], "exit status %d, %d failed" % (status, tests["failed"])
-    if tests["passed"] == 0:
-        return "empty", key, run["sys_platform"], "no test ran and passed"
+    # an unexplained skip is judged first: it is one whether or not anything else passed
+    kinds = _skips(run.get("skips"), tests["skipped"]) if tests["skipped"] > 0 else set()
+    if kinds is None:
+        return "unexplained", key, run["sys_platform"], \
+            "%d skipped test(s) without a recorded disposition for each (`skips`)" % tests["skipped"]
     if tests["not_run"] > 0:
         return "incomplete", key, run["sys_platform"], "%d test(s) did not run" % tests["not_run"]
-    if tests["skipped"] > 0:
-        kinds = _skips(run.get("skips"), tests["skipped"])
-        if kinds is None:
-            return "unexplained", key, run["sys_platform"], \
-                "%d skipped test(s) without a recorded disposition for each (`skips`)" % tests["skipped"]
-        if "waived" in kinds:
-            return "waived", key, run["sys_platform"], "a required test was skipped under a waiver"
+    if "waived" in kinds:
+        return "waived", key, run["sys_platform"], "a required test was skipped under a waiver"
+    if tests["passed"] == 0:
+        return "empty", key, run["sys_platform"], "no test ran and passed"
     return "pass", key, run["sys_platform"], ""
 
 
@@ -929,8 +935,6 @@ def _text(report):
         out += ["caller of a changed module, to read: %s" % name for name in report["callers"]]
         out += ["%s: changed and not read (a skipped directory, or outside files=): read it by hand" % name
                 for name in report["changed_not_scanned"]]
-    out += ["names that differ only in Unicode form, all taken as selected: %s" % ", ".join(group)
-            for group in report.get("ambiguous_names", [])]
     out.append("%d file(s) for %s: %d finding(s), %d accepted, %d not read%s"
                % (report["files"], ", ".join(report["os"]), len(report["findings"]), len(report["accepted"]),
                   len(report["unparsed"]) + len(report["invalid_marks"]) + len(report["changed_not_scanned"]),
@@ -988,7 +992,7 @@ def main(argv):
         return 2
     files = changed = None
     if "files" in options:
-        files = [name.strip().replace("\\", "/") for name in options["files"].split(",") if name.strip()]
+        files = [name.strip() for name in options["files"].split(",") if name.strip()]
     if "changed" in options:
         root = args[1] if os.path.isdir(args[1]) else os.path.dirname(args[1]) or "."
         try:
@@ -997,6 +1001,10 @@ def main(argv):
             sys.stderr.write("python_portability: changed= needs a git work tree and a ref it knows: %s\n" % exc)
             return 2
     report = scan(args[1], targets, files=files, changed=changed)
+    if report.get("files_not_found"):
+        sys.stderr.write("python_portability: files= names no Python file under %s: %s\n"
+                         % (args[1], ", ".join(report["files_not_found"])))
+        return 2
     sys.stdout.write(json.dumps(report, indent=2, ensure_ascii=False) + "\n" if as_json else _text(report))
     return 1 if report["findings"] or report["unparsed"] or report["invalid_marks"] or report["changed_not_scanned"] else 0
 

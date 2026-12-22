@@ -127,7 +127,8 @@ operating system × architecture × Python version, lowest and highest × test s
 counts as one only with exit status 0, no failed test, at least one test passed, no test left
 unrun, and a recorded disposition for every skipped test — a test the platform is not owed
 (unsupported, not-applicable) or a required one under a waiver: a run that executed nothing proves
-nothing, and neither does one that passed what it ran and skipped the rest. A
+nothing, and neither does one that passed what it ran and skipped the rest. A skip without a
+disposition is judged first, whatever else the run shows. A
 required platform with only not-run checks cannot produce a PASS: the eight-stage gate records the
 missing native run under the stage whose tests did not run (stage 2 or 4) with reason
 `not-configured`, and `verify-implementation` reports it. A broad `except` that turns a platform

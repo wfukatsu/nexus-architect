@@ -317,7 +317,7 @@ def main():
         check("changed= with a ref git does not know is a usage error", cli("scan", repo, "changed=no-such-ref")[0] == 2)
         # names git would quote without -z: Japanese, a space, and where the file system takes them a quote and a tab
         tracked, fresh = "app/日本語 データ.py", "app/新規 メモ.py"
-        awkward = [] if os.name == "nt" else ['app/quo"te.py', "app/tab\there.py"]
+        awkward = [] if os.name == "nt" else ['app/quo"te.py', "app/tab\there.py", "app/weird\\file.py"]   # the last: a backslash in the name
         for name in [tracked] + awkward:
             put(name, "VALUE = 1\n")
         put("build/made.py", "VALUE = 1\n")
@@ -327,7 +327,7 @@ def main():
         code, out, err = cli("scan", repo, "changed=worktree", "format=json")
         report = json.loads(out) if out.strip().startswith("{") else {}
         check("a changed file with a Japanese name and a space is a finding of the change, tracked or new%s"
-              % (", and so is one with a quote or a tab" if awkward else ""),
+              % (", and so is one with a quote, a tab or a backslash" if awkward else ""),
               code == 1 and sorted(f["file"] for f in report.get("findings", [])) == sorted([tracked, fresh] + awkward)
               and report.get("changed_files") == sorted([tracked, fresh] + awkward), (code, report.get("findings"), err))
         check("…and none of them is put in the baseline", [f["file"] for f in report.get("baseline", [])] == ["app/legacy.py"],
@@ -358,9 +358,24 @@ def main():
         check("changed=<ref> reads those names too",
               code == 1 and json.loads(out)["changed_files"] == sorted([tracked, fresh] + awkward), (code, out[-300:], err))
         decomposed = unicodedata.normalize("NFD", tracked)
-        check("a name is one name in either Unicode form, as git and the file system may each give it",
-              decomposed != tracked and P.scan(repo, changed=[decomposed])["changed_files"] == [tracked]
-              and P.scan(repo, files=[decomposed])["files"] == 1)
+        one_file = os.path.lexists(os.path.join(repo, decomposed))            # macOS: both spellings open the same file
+        if one_file:
+            check("where the file system takes both Unicode forms for one file, either spelling selects it",
+                  decomposed != tracked and P.scan(repo, changed=[decomposed])["changed_files"] == [tracked]
+                  and P.scan(repo, files=[decomposed])["files"] == 1)
+        else:
+            other = P.scan(repo, files=[decomposed])
+            check("where it keeps them apart, the other spelling is another file: it selects nothing, and files= says so",
+                  decomposed != tracked and P.scan(repo, changed=[decomposed])["changed_files"] == []
+                  and other["files"] == 0 and other["files_not_found"] == [decomposed], other.get("files_not_found"))
+        check("files= with a name that is no Python file there is a usage error, not an empty scan",
+              cli("scan", repo, "files=app/nowhere.py")[0] == 2 and cli("scan", repo, "files=app/legacy.py,app/nowhere.py")[0] == 2)
+        if os.name != "nt":
+            put("build/back\\slash.py", "import fcntl\n")                    # a backslash in a name, in a skipped directory
+            code, out, err = cli("scan", repo, "changed=worktree", "format=json")
+            check("a changed file whose name holds a backslash is looked up under that name: not read, so the scan fails",
+                  code == 1 and json.loads(out)["changed_not_scanned"] == ["build/back\\slash.py"], (code, out[-200:], err))
+            os.remove(os.path.join(repo, "build", "back\\slash.py"))
         # the other direction: a name is looked for on disk as git spelled it, never in another Unicode form
         hidden = "build/" + unicodedata.normalize("NFD", "データ.py")
         put(hidden, "import fcntl\n")                                        # untracked, decomposed, in a skipped directory
@@ -380,20 +395,16 @@ def main():
             report = json.loads(cli("scan", repo, "changed=worktree", "format=json")[1])
             check("  two files whose names differ only in Unicode form stay two: the new one is the change, the old one is not",
                   report["changed_files"] == [apart] and [f["file"] for f in report["findings"]] == [apart]
-                  and "ambiguous_names" not in report, (report["changed_files"], report.get("ambiguous_names")))
-            both = P.scan(repo, files=[unicodedata.normalize("NFC", "app/ガイド.py")])
+                  and report["baseline"] == [f for f in report["baseline"] if f["file"] != composed], report["changed_files"])
+            both = P.scan(repo, files=[composed])
             check("  and files= with one spelling reads that file only", both["files"] == 1 and both["findings"] == [], both["files"])
+            code, out, err = cli("scan", repo, "files=" + composed, "changed=worktree", "format=json")
+            narrowed = json.loads(out) if out.strip().startswith("{") else {}
+            check("  files= naming the unchanged spelling does not stand in for the changed one: that file was not read, and the scan fails",
+                  code == 1 and narrowed.get("changed_files") == [] and narrowed.get("findings") == []
+                  and apart in narrowed.get("changed_not_scanned", []), (code, narrowed.get("changed_not_scanned"), err))
             os.remove(os.path.join(repo, apart))
         os.remove(os.path.join(repo, hidden))
-        pair = P._select(["a/デ.py", "a/" + unicodedata.normalize("NFD", "デ.py"), "a/x.py"], ["a/" + unicodedata.normalize("NFD", "デ.py")])
-        loose = P._select(["a/" + unicodedata.normalize("NFD", "デ.py"), "a/" + unicodedata.normalize("NFD", "デ.py") + "x"], ["a/デ.py", "b/デ.py"])
-        check("an exact spelling selects that file alone; another form selects by comparison; a name that matches nothing is returned",
-              pair == ({"a/" + unicodedata.normalize("NFD", "デ.py")}, [], [])
-              and loose == ({"a/" + unicodedata.normalize("NFD", "デ.py")}, ["b/デ.py"], []), (pair, loose))
-        half = unicodedata.normalize("NFD", "デ") + "デ.py"                   # a third spelling: neither form, the same key
-        mixed = P._select(["a/" + unicodedata.normalize("NFD", "デデ.py"), "a/" + half], ["a/デデ.py"])
-        check("a name that matches two files by comparison selects both and reports the group, merging neither",
-              mixed[0] == {"a/" + unicodedata.normalize("NFD", "デデ.py"), "a/" + half} and mixed[1] == [] and len(mixed[2]) == 1, mixed)
     with tempfile.TemporaryDirectory(prefix="pp-plain-") as plain:
         check("changed= outside a git work tree is a usage error, not a silent full scan",
               cli("scan", plain, "changed=worktree")[0] == 2)
@@ -500,13 +511,17 @@ def main():
     check("a pass with no run recorded: unverified", said(windows()) == ("unverified", "CONDITIONAL", "not-run")
           and said(ran(macos="pass", linux="pass", windows={"state": "pass", "native": True})) == ("unverified", "CONDITIONAL", "not-run"))
     empty = {"passed": 0, "failed": 0, "skipped": 0, "not_run": 0}
-    check("a run that ended with status 0 and ran no test is not a pass",
-          said(windows(one("windows", tests=empty), one("windows", "3.14.2", tests=empty))) == ("unverified", "CONDITIONAL", "not-run")
-          and said(windows(one("windows", tests=dict(empty, skipped=40)), one("windows", "3.14.2"))) == ("unverified", "CONDITIONAL", "not-run"))
     def counted(**counts):
         return dict({"passed": 12, "failed": 0, "skipped": 0, "not_run": 0}, **counts)
     def with_run(**changes):
         return said(windows(one("windows", **changes), one("windows", "3.14.2")))
+    check("a run that ended with status 0 and ran no test is not a pass",
+          said(windows(one("windows", tests=empty), one("windows", "3.14.2", tests=empty))) == ("unverified", "CONDITIONAL", "not-run")
+          and with_run(tests=dict(empty, skipped=40), skips=[{"tests": 40, "kind": "not-applicable", "reason": "POSIX only cases"}])
+          == ("unverified", "CONDITIONAL", "not-run"))
+    check("every test skipped and nothing said about the skips: an unrecorded skip all the same, and the gate fails",
+          with_run(tests=dict(empty, skipped=10), skips=[]) == ("unverified", "FAIL", "skipped")
+          and with_run(tests=dict(empty, skipped=10)) == ("unverified", "FAIL", "skipped"))
     check("one test passed and ten did not run: the run is incomplete, and nothing is portable",
           with_run(tests=counted(passed=1, not_run=10), skips=[]) == ("unverified", "CONDITIONAL", "not-run"))
     check("ten tests skipped and nothing said about them: an unrecorded skip, and the gate fails",
