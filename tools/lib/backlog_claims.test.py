@@ -105,7 +105,10 @@ def main():
               and wt["base"] == "main" and os.path.isfile(os.path.join(wt["worktree"], "README.md")), wt)
         check("the claim records the worktree and branch",
               C.listing(repo)[0]["worktree"] == wt["worktree"] and C.listing(repo)[0]["branch"] == "feat/I1.2.3")
-        check("git knows the worktree", wt["worktree"] in git(repo, "worktree", "list").stdout)
+        known = [line[len("worktree "):] for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines()
+                 if line.startswith("worktree ")]       # git spells a path its own way: compare the files
+        check("git knows the worktree",
+              any(os.path.realpath(k) == os.path.realpath(wt["worktree"]) for k in known), known)
         with open(os.path.join(wt["worktree"], "f.txt"), "w") as fh:
             fh.write("draft\n")
         try:

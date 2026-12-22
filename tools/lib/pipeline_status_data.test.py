@@ -738,7 +738,7 @@ def check_graphql_condition(root):
     for name in ("customer.graphqls", "resolver-contracts.md", "authorization-matrix.md",
                  "batch-loading-plan.md", "query-governance.md", "transport-design.md"):
         write(os.path.join(graphql_dir, name), "contract")
-    artifact = lambda name: os.path.relpath(os.path.join(graphql_dir, name), proj)
+    artifact = lambda name: os.path.relpath(os.path.join(graphql_dir, name), proj).replace(os.sep, "/")
     manifest = {"surfaces": [{
         "surface_id": "customer", "schema": artifact("customer.graphqls"),
         "resolver_contracts": artifact("resolver-contracts.md"),

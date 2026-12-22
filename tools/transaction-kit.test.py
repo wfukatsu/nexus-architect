@@ -38,7 +38,7 @@ def java(top):
             if name.endswith(".java"):
                 path = os.path.join(folder, name)
                 with open(path, encoding="utf-8") as fh:
-                    found[os.path.relpath(path, top)] = fh.read()
+                    found[os.path.relpath(path, top).replace(os.sep, "/")] = fh.read()
     return found
 
 
@@ -85,7 +85,7 @@ with tempfile.TemporaryDirectory() as service:
         os.makedirs(os.path.join(stage, ".claude-plugin"))
         for name in ("transaction-kit.py", "gradle-summary.py"):
             shutil.copy(os.path.join(HERE, name), os.path.join(stage, "tools"))
-        shutil.copytree(os.path.join(KIT, "main"), os.path.join(stage, os.path.relpath(KIT, ROOT), "main"))
+        shutil.copytree(os.path.join(KIT, "main"), os.path.join(stage, os.path.relpath(KIT, ROOT).replace(os.sep, "/"), "main"))
         with open(os.path.join(stage, ".claude-plugin", "plugin.json"), "w", encoding="utf-8") as fh:
             fh.write('{"version": "9.8.7"}')
         code, out = run(other, "package=com.acme.p", tool=os.path.join(stage, "tools", "transaction-kit.py"))

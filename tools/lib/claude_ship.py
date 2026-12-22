@@ -74,6 +74,9 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atomic_replace  # noqa: E402
+
 OPTION = "claude_ship"
 DISABLE_ENV = "CLAUDE_CODE_DISABLE_SHIP"
 RUNTIME_ENV = "CLAUDECODE"
@@ -149,10 +152,11 @@ def remote_host(url):
 def gh_knows_host(host):
     """Whether `gh` is signed in to that host — how a GitHub Enterprise Server whose name does not
     say "github" is told from an unknown forge. Local: reads gh's own configuration, no network."""
-    if not host or not shutil.which("gh"):
+    gh = shutil.which("gh")
+    if not host or not gh:
         return False
     try:
-        return subprocess.run(["gh", "auth", "token", "--hostname", host],
+        return subprocess.run([gh, "auth", "token", "--hostname", host],
                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5).returncode == 0
     except Exception:
         return False
@@ -355,9 +359,10 @@ class GhError(Exception):
 
 
 def _gh(project, args):
-    if not shutil.which("gh"):
+    gh = shutil.which("gh")     # the file found is the one started: Windows looks a bare name up its own way
+    if not gh:
         raise GhError("gh is not on PATH")
-    res = subprocess.run(["gh"] + args, cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    res = subprocess.run([gh] + args, cwd=project, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
     if res.returncode != 0:
         raise GhError((res.stderr or res.stdout).strip().splitlines()[-1] if (res.stderr or res.stdout).strip() else "gh failed")
     try:
@@ -554,7 +559,7 @@ def review_md_record(project, root=None):
     with open(target + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(record, fh, indent=2, sort_keys=True)
         fh.write("\n")
-    os.replace(target + ".tmp", target)
+    atomic_replace.replace(target + ".tmp", target)
     return review_md_state(project, root)
 
 

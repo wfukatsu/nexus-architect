@@ -105,7 +105,7 @@ check("every mapped document exists in the bundle", not missing, missing)
 present = set()
 for dirpath, _, files in os.walk(BUNDLE):
     for f in files:
-        rel = os.path.relpath(os.path.join(dirpath, f), BUNDLE)
+        rel = os.path.relpath(os.path.join(dirpath, f), BUNDLE).replace(os.sep, "/")
         if f.endswith(".md") and "/" in rel and f != "index.md":
             present.add(rel)
 unmapped = sorted(present - mapped)

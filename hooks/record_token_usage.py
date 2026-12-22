@@ -112,11 +112,18 @@ def load_json(path):
         return None
 
 
+def replace_file(source, target):
+    """os.replace, tried again on Windows while a reader has the target open
+    (tools/lib/atomic_replace.py). Called under token_lock, which has put tools/lib on the path."""
+    import atomic_replace
+    atomic_replace.replace(source, target)
+
+
 def save_json(path, obj):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
 
 
 def find_pricing():
@@ -633,6 +640,20 @@ def token_lock(path, timeout=2.0):
     return file_lock.locked(path, timeout=timeout)
 
 
+def marker_dir():
+    """The directory of the once-per-tool-call markers: the same one hooks/claim.sh uses.
+
+    Both halves take the first of TMPDIR, TEMP and TMP that is set, so they agree wherever one of
+    them is: TMPDIR on macOS, TEMP on Windows — which Git Bash shows its scripts as /tmp, the same
+    directory. With none set the shell half uses /tmp, and so does tempfile there.
+    """
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        if os.environ.get(name):
+            return os.path.join(os.environ[name], "nexus-architect-hooks")
+    import tempfile
+    return os.path.join(tempfile.gettempdir(), "nexus-architect-hooks")
+
+
 def claim_once(tool_use_id):
     """True for exactly one of the copies of this hook that fire for one tool call.
 
@@ -644,8 +665,8 @@ def claim_once(tool_use_id):
     key = "".join(ch for ch in (tool_use_id or "") if ch.isalnum() or ch in "_-")
     if not key:
         return True
-    base = os.path.join(os.environ.get("TMPDIR") or "/tmp", "nexus-architect-hooks")
     try:
+        base = marker_dir()
         os.makedirs(base, exist_ok=True)
         os.mkdir(os.path.join(base, "record_token_usage-" + key))
     except FileExistsError:
@@ -718,7 +739,7 @@ def main():
         quarantined = None
         if not isinstance(ledger, dict) and os.path.exists(ledger_path):
             quarantined = "%s.bad-%s" % (ledger_path, now_iso().replace(":", "").replace("-", ""))
-            os.replace(ledger_path, quarantined)
+            replace_file(ledger_path, quarantined)
             ledger = None
         first_run = ledger is None
         if first_run:

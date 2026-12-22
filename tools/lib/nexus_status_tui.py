@@ -18,10 +18,16 @@ the selection survives a refresh. Invoked by tools/nexus-status.sh.
 Usage: nexus_status_tui.py <project-dir>
 """
 
-import curses
 import locale
 import os
 import sys
+
+try:
+    import curses
+except ImportError:  # Windows Python ships no curses module
+    sys.stderr.write("nexus-status: the live dashboard needs Python's curses module, which this Python does not have "
+                     "(Windows Python ships none). The same data without it: tools/nexus-status.sh --once (or --json, --md)\n")
+    sys.exit(1)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backlog_status_data as B  # noqa: E402

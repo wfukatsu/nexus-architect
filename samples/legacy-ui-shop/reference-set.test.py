@@ -119,7 +119,7 @@ try:
                       for f in files if f.endswith(".md"))
     check("the reference set has its Markdown views", len(markdown) >= 5, markdown)
     for path in markdown:
-        rel = os.path.relpath(path, tmp)
+        rel = os.path.relpath(path, tmp).replace(os.sep, "/")
         for hook in ("validate-frontmatter.sh", "validate-mermaid.sh"):
             proc = subprocess.run([host_shell.bash(), os.path.join(HOOKS, hook), path],
                                   capture_output=True, text=True)

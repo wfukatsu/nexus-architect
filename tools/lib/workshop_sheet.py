@@ -29,6 +29,7 @@ import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atomic_replace  # noqa: E402
 import file_lock  # noqa: E402
 import open_questions as Q  # noqa: E402
 try:
@@ -191,7 +192,7 @@ def _write_answers(project_dir, answers):
     tmp = "%s.%d.tmp" % (path, os.getpid())
     with open(tmp, "w", encoding="utf-8", newline="") as fh:
         fh.write(newline.join(out) + (newline if lines else ""))
-    os.replace(tmp, path)
+    atomic_replace.replace(tmp, path)
     return written
 
 

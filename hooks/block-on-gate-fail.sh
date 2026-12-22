@@ -201,6 +201,8 @@ def resolve(base, path):
         path = os.path.expanduser(path)
     if "$" in path or "`" in path:
         return None              # not knowable from the text; the working directory is still checked
+    if os.name == "nt" and re.match(r"/[A-Za-z](/|$)", path):
+        path = path[1].upper() + ":" + (path[2:] or "/")     # Git Bash spells C:\work as /c/work
     if os.path.isabs(path):
         return os.path.normpath(path)
     return os.path.normpath(os.path.join(base, path)) if base else None

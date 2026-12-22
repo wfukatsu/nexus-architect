@@ -60,7 +60,7 @@ with tempfile.TemporaryDirectory() as project:
     dest, rows, copied = S.install(project, "azure", report, drawio=True)
     names = sorted(os.listdir(dest))
     check("seven SVG files under reports/assets/scalar-icons/<style>/",
-          dest == os.path.join(project, "reports", "assets", "scalar-icons", "azure")
+          os.path.normpath(dest) == os.path.join(project, "reports", "assets", "scalar-icons", "azure")
           and len(names) == 7 and all(n.endswith("_AZURE.svg") for n in names), names)
     check("only the files, no Markdown that the report hooks would validate",
           not [f for _, _, fs in os.walk(os.path.join(project, "reports")) for f in fs

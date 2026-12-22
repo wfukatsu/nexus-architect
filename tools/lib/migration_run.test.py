@@ -62,7 +62,7 @@ def overlay(source, target):
     for root, _, files in os.walk(source):
         for name in files:
             path = os.path.join(root, name)
-            destination = os.path.join(target, os.path.relpath(path, source))
+            destination = os.path.join(target, os.path.relpath(path, source).replace(os.sep, "/"))
             os.makedirs(os.path.dirname(destination), exist_ok=True)
             shutil.copy(path, destination)
 
@@ -98,7 +98,7 @@ def tree(project):
         dirs.sort()
         for name in sorted(files):
             path = os.path.join(root, name)
-            digest.update(os.path.relpath(path, project).encode())
+            digest.update(os.path.relpath(path, project).replace(os.sep, "/").encode())
             with open(path, "rb") as handle:
                 digest.update(handle.read())
     return digest.hexdigest()
@@ -373,7 +373,7 @@ def check_refusals():
           json.load(open(os.path.join(project, "work", "pipeline-progress.json"), encoding="utf-8")) == before)
     written = set()
     for root, _, files in os.walk(project):
-        written.update(os.path.relpath(os.path.join(root, f), project).split(os.sep)[0] for f in files)
+        written.update(os.path.relpath(os.path.join(root, f), project).replace(os.sep, "/").split("/")[0] for f in files)
     check("everything a run writes is under work/ and reports/", written <= {"work", "reports"}, written)
     check("usage errors exit 2", run("start", project)[0] == 2 and run("plan")[0] == 2 and run("cutover", project)[0] == 2)
     check("a refused command exits 1", run("start", project, "phase=capture-baseline")[0] == 1)

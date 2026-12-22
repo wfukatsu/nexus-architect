@@ -37,6 +37,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atomic_replace  # noqa: E402
+
 ACTUALS = "work/estimation/actuals.jsonl"
 MANIFEST = "reports/backlog/backlog-manifest.json"
 
@@ -425,7 +428,7 @@ def write_actuals(project, records):
     with open(tmp, "w", encoding="utf-8") as fh:
         for rec in ordered:
             fh.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
-    os.replace(tmp, path)
+    atomic_replace.replace(tmp, path)
     return len(ordered)
 
 

@@ -22,6 +22,14 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 os.environ.setdefault("NX_PLUGIN_ROOT", ROOT)
 
+try:
+    import curses  # noqa: F401
+except ImportError:
+    # Windows Python ships no curses module, and the shell and its views are built on its constants.
+    # The dashboards are not offered there (nexus-status.test.sh checks what they say instead).
+    print("SKIP: this Python has no curses module, so the curses shell is not offered on this platform")
+    sys.exit(0)
+
 FAILURES = []
 
 

@@ -14,4 +14,9 @@
 # The work is tools/lib/doctor.py; this wrapper is what /architect:doctor is allowed to run.
 export PYTHONUTF8=1  # the Python this starts reads and writes UTF-8 on every platform
 set -euo pipefail
+# The check that python3 exists cannot be made by the python3 it is about.
+command -v python3 >/dev/null 2>&1 || {
+  echo "doctor: python3 is not on PATH. The hooks, the skills and the shell scripts start the interpreter as python3; a python.org install on Windows has python.exe and py.exe only - copy python.exe to python3.exe beside it." >&2
+  exit 1
+}
 exec python3 "$(cd "$(dirname "$0")" && pwd)/lib/doctor.py" "$@"

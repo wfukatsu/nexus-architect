@@ -11,6 +11,9 @@ import tempfile
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "lib"))
+import host_shell  # noqa: E402
+
 TOOL = os.path.join(HERE, "java-imports.py")
 FAILURES = 0
 
@@ -61,6 +64,10 @@ class Service:
         self.write("gradlew", "#!/bin/sh\necho run >> calls.txt\n[ -f broken ] && { echo '* What went wrong:'; "
                               "echo 'no such plugin'; exit 1; }\ncat <<'X'\nnoise\n%s\nX\n" % "\n".join(lines))
         os.chmod(self.path("gradlew"), 0o755)
+        if os.name == "nt":
+            # The wrapper Windows starts is the batch file. Here it hands the same stand-in to bash.
+            with open(self.path("gradlew.bat"), "w", newline="\r\n") as fh:
+                fh.write('@echo off\n"%s" "%%~dp0gradlew" %%*\nexit /b %%ERRORLEVEL%%\n' % host_shell.bash())
 
     def path(self, rel):
         return os.path.join(self.root, rel)

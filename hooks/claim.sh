@@ -12,7 +12,9 @@ claim_once() {
   local id dir
   id=$(printf '%s' "$2" | tr -cd 'A-Za-z0-9_-')
   [ -n "$id" ] || return 0
-  dir="${TMPDIR:-/tmp}/nexus-architect-hooks"
+  # The first of TMPDIR, TEMP and TMP that is set, as marker_dir() of record_token_usage.py: the
+  # two halves of the protocol keep their markers in one directory on every platform.
+  dir="${TMPDIR:-${TEMP:-${TMP:-/tmp}}}/nexus-architect-hooks"
   mkdir -p "$dir" 2>/dev/null || return 0
   [ -w "$dir" ] || return 0
   mkdir "$dir/$1-$id" 2>/dev/null || return 1
