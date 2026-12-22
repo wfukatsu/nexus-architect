@@ -20,7 +20,7 @@ minutes (#430). This is that wrapper, shipped:
   - always: tests, failures, errors and skipped per test task, and the time each task's tests
     took; with `slowest=<n>`, or when the limit was reached, the slowest tests by name.
 
-Only the first line, and `NOT ALL STOPPED` after a limit, are this tool's own words. Every line
+Only the first line, and `NOT ALL STOPPED` / `LOG NOT MOVED` after it, are this tool's own words. Every line
 after them comes from the build, its dependencies or their reports — Gradle's account, the log,
 test names and messages — and a dependency can write anything there. Those lines are announced
 once as data and each starts with `| `, so none of them can pass for the tool's or end the section
@@ -261,6 +261,28 @@ def run(command, cwd, log_path, limit):
             release_group(group)
 
 
+def keep_log(running_log, log_dir, log_path):
+    """Move the finished build's log into the project and read it: (where it is, its lines, what
+    went wrong or None). A process the build left behind holds the log open, and Windows then
+    refuses the move; that is the moment the summary matters most, so the log is read where it
+    is and its real path is the one reported."""
+    problem = None
+    try:
+        os.makedirs(log_dir, exist_ok=True)
+        shutil.move(running_log, log_path)
+    except OSError as error:
+        if not os.path.exists(running_log):
+            raise
+        problem = "the log could not be moved to %s (%s); it is where the first line says" % (log_path, error)
+        log_path = running_log
+    try:
+        with open(log_path, encoding="utf-8", errors="replace") as fh:
+            return log_path, fh.read().splitlines(), problem
+    except OSError as error:
+        return log_path, [], ("%s; and it could not be read (%s)" % (problem, error) if problem
+                              else "the log could not be read (%s)" % error)
+
+
 def what_went_wrong(lines):
     block, inside = [], False
     for line in lines:
@@ -346,10 +368,7 @@ def main(argv):
     os.close(handle)
     code, seconds, at_limit, not_stopped = run(command + ["--console=plain"] + gradle_args, service_dir,
                                   running_log, options["limit"])
-    os.makedirs(log_dir, exist_ok=True)
-    shutil.move(running_log, log_path)
-    with open(log_path, encoding="utf-8", errors="replace") as fh:
-        lines = fh.read().splitlines()
+    log_path, lines, log_problem = keep_log(running_log, log_dir, log_path)
 
     out = []
     if at_limit:
@@ -357,6 +376,11 @@ def main(argv):
                    % (" ".join(gradle_args), options["limit"], log_path))
         if not_stopped:
             out.append("NOT ALL STOPPED: %s" % not_stopped)
+        if log_problem:
+            out.append("LOG NOT MOVED: %s" % log_problem)
+    elif log_problem:
+        out.append("gradle %s: exit %d in %d s (log: %s)" % (" ".join(gradle_args), code, round(seconds), log_path))
+        out.append("LOG NOT MOVED: %s" % log_problem)
     else:
         out.append("gradle %s: exit %d in %d s (log: %s)" % (" ".join(gradle_args), code, round(seconds), log_path))
     if code != 0:
@@ -388,7 +412,7 @@ def main(argv):
             out.extend("%7.1f s  %s" % case for case in cases)
         elif at_limit:
             out.append("-- no test had finished when the build was stopped")
-    own = 2 if (at_limit and not_stopped) else 1
+    own = 1 + (1 if at_limit and not_stopped else 0) + (1 if log_problem else 0)
     if len(out) > own:
         out[own:] = [FROM_BUILD] + [MARK + line for line in out[own:]]
     print("\n".join(out))
