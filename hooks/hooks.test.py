@@ -218,6 +218,39 @@ with tempfile.TemporaryDirectory() as tmp:
     check("outside a pipeline project the security validator is inert",
           fire_sec("toolu_SEC3", extra={"cwd": os.path.join(tmp, "other"),
                                         "tool_input": {"file_path": os.path.join(other, "secret.md")}}).returncode == 0)
+    # The walk up from the file ends at a drive too. Under Git Bash the file comes as C:\..., and
+    # dirname gives a drive back unchanged, so a walk that waits for "/" never ends: every Write
+    # outside a pipeline project held the hook until Claude Code gave up on it. A dirname that
+    # answers the same way stands in for it here; on Windows the two checks above are the real case.
+    if os.name != "nt":
+        drive_bin = os.path.join(tmp, "drive-bin")
+        os.makedirs(os.path.join(tmp, "drive", "C:", "reports"))
+        os.makedirs(drive_bin)
+        with open(os.path.join(drive_bin, "dirname"), "w") as fh:
+            fh.write('#!/bin/sh\n[ "$1" = "C:" ] && { echo "C:"; exit 0; }\nexec %s "$1"\n' % shutil.which("dirname"))
+        os.chmod(os.path.join(drive_bin, "dirname"), 0o755)
+        shutil.copy(bad, os.path.join(tmp, "drive", "C:", "reports", "bad.md"))
+        drive_env = dict(env, PATH=drive_bin + os.pathsep + env["PATH"])
+        on_drive = {"tool_input": {"file_path": "C:/reports/bad.md"}, "cwd": os.path.join(tmp, "drive")}
+        ended = []
+        for script in ("validate-frontmatter.sh", "validate-security-masking.sh"):
+            try:
+                ev = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_use_id": "toolu_DRIVE"}
+                ev.update(on_drive)
+                r = subprocess.run([host_shell.bash(), os.path.join(HERE, script)], env=drive_env, cwd=on_drive["cwd"],
+                                   input=json.dumps(ev), capture_output=True, text=True, timeout=30)
+                ended.append((script, r.returncode))
+            except subprocess.TimeoutExpired:
+                ended.append((script, "still walking after 30 s"))
+        check("a file on a drive with no pipeline project above it ends the walk, and both validators are inert",
+              ended == [("validate-frontmatter.sh", 0), ("validate-security-masking.sh", 0)], ended)
+        try:
+            r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-frontmatter.sh"), "C:/reports/bad.md"],
+                               env=drive_env, cwd=on_drive["cwd"], capture_output=True, text=True, timeout=30)
+            cli_drive = r.returncode
+        except subprocess.TimeoutExpired:
+            cli_drive = "still walking after 30 s"
+        check("named on the command line, the same file is validated and the walk ends", cli_drive == 1, cli_drive)
     cli_sec = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), secret_file],
                              capture_output=True, text=True)
     check("validate-security-masking.sh: CLI mode rejects unmasked secret",
@@ -247,43 +280,51 @@ with tempfile.TemporaryDirectory() as tmp:
                        capture_output=True, text=True)
     check("validate-security-masking.sh: a scanner that crashes fails the check, and says the scan did not run",
           r.returncode == 1 and "DID NOT RUN" in r.stderr and "SECURITY MASKING ERROR" not in r.stderr, r.stderr)
-    nopy = os.path.join(tmp, "nopy-bin")
-    os.makedirs(nopy)
-    for d in ("/bin", "/usr/bin"):
-        for name in os.listdir(d):
-            link = os.path.join(nopy, name)
-            if not name.startswith("python") and not os.path.lexists(link):
-                os.symlink(os.path.join(d, name), link)
-    r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), clean_report],
-                       env=dict(env, PATH=nopy), capture_output=True, text=True)
-    check("validate-security-masking.sh: without python3 the check fails instead of passing unscanned",
-          r.returncode == 1 and "python3 is not on PATH" in r.stderr, r.stderr)
+    # A PATH of links to everything but Python. Built from /bin and /usr/bin, which a Windows Python
+    # does not have, and of links it may not create: there the check is skipped, by name.
+    if os.name == "nt":
+        print("  [skip] without python3 the check fails instead of passing unscanned: no /bin to link from here")
+    else:
+        nopy = os.path.join(tmp, "nopy-bin")
+        os.makedirs(nopy)
+        for d in ("/bin", "/usr/bin"):
+            for name in os.listdir(d):
+                link = os.path.join(nopy, name)
+                if not name.startswith("python") and not os.path.lexists(link):
+                    os.symlink(os.path.join(d, name), link)
+        r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh"), clean_report],
+                           env=dict(env, PATH=nopy), capture_output=True, text=True)
+        check("validate-security-masking.sh: without python3 the check fails instead of passing unscanned",
+              r.returncode == 1 and "python3 is not on PATH" in r.stderr, r.stderr)
 
     # Without jq (it is not a required tool) a validator must still read its event: an empty tool
     # name reads as "not a Write" and the hook stands down, silently off on that machine.
-    nojq = os.path.join(tmp, "nojq-bin")
-    os.makedirs(nojq)
-    for d in ("/bin", "/usr/bin"):
-        for name in os.listdir(d):
-            link = os.path.join(nojq, name)
-            if name not in ("jq", "python3") and not os.path.lexists(link):
-                os.symlink(os.path.join(d, name), link)
-    with open(os.path.join(nojq, "python3"), "w") as fh:
-        fh.write('#!/bin/bash\nexec "%s" "$@"\n' % sys.executable)
-    os.chmod(os.path.join(nojq, "python3"), 0o755)
-    env_nojq = dict(env, PATH=nojq)
-    probe = subprocess.run([host_shell.bash(), "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
-    check("(the jq-less PATH really has no jq)", probe.returncode != 0, probe.stdout)
-    r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
-                       input=json.dumps(dict(sec_event, tool_use_id="toolu_NOJQ1")), capture_output=True, text=True)
-    check("validate-security-masking.sh: without jq the secret is still reported", r.returncode == 2, r.stderr)
-    r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=(host_shell.bash(),), env=env_nojq)
-    check("validate-frontmatter.sh: without jq the report is still validated", r.returncode == 2, r.stderr)
-    r = subprocess.run([host_shell.bash(), "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
-                        os.path.join(HERE, "hook_input.sh"), json.dumps(sec_event)],
-                       env=env_nojq, capture_output=True, text=True)
-    check("hook_field reads a nested field without jq, and prints nothing for an absent one",
-          r.stdout.strip() == secret_file, r.stdout)
+    if os.name == "nt":     # a PATH built of links from /bin and /usr/bin: a Windows Python has neither
+        print("  [skip] without jq the validators still read their event: needs a PATH with no jq on it")
+    else:
+        nojq = os.path.join(tmp, "nojq-bin")
+        os.makedirs(nojq)
+        for d in ("/bin", "/usr/bin"):
+            for name in os.listdir(d):
+                link = os.path.join(nojq, name)
+                if name not in ("jq", "python3") and not os.path.lexists(link):
+                    os.symlink(os.path.join(d, name), link)
+        with open(os.path.join(nojq, "python3"), "w") as fh:
+            fh.write('#!/bin/bash\nexec "%s" "$@"\n' % sys.executable)
+        os.chmod(os.path.join(nojq, "python3"), 0o755)
+        env_nojq = dict(env, PATH=nojq)
+        probe = subprocess.run([host_shell.bash(), "-c", "command -v jq"], env=env_nojq, capture_output=True, text=True)
+        check("(the jq-less PATH really has no jq)", probe.returncode != 0, probe.stdout)
+        r = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-security-masking.sh")], env=env_nojq,
+                           input=json.dumps(dict(sec_event, tool_use_id="toolu_NOJQ1")), capture_output=True, text=True)
+        check("validate-security-masking.sh: without jq the secret is still reported", r.returncode == 2, r.stderr)
+        r = fire("validate-frontmatter.sh", "toolu_NOJQ2", runner=(host_shell.bash(),), env=env_nojq)
+        check("validate-frontmatter.sh: without jq the report is still validated", r.returncode == 2, r.stderr)
+        r = subprocess.run([host_shell.bash(), "-c", '. "$0"; hook_field "$1" tool_input.file_path; hook_field "$1" missing.key',
+                            os.path.join(HERE, "hook_input.sh"), json.dumps(sec_event)],
+                           env=env_nojq, capture_output=True, text=True)
+        check("hook_field reads a nested field without jq, and prints nothing for an absent one",
+              r.stdout.strip() == secret_file, r.stdout)
     check("... and the Mermaid validator still checks the diagram",
           fire("validate-mermaid.sh", "toolu_O", extra=outside).returncode == 2)
     cli = subprocess.run([host_shell.bash(), os.path.join(HERE, "validate-frontmatter.sh"), stray],
@@ -387,6 +428,33 @@ with tempfile.TemporaryDirectory() as tmp:
     fire("record_token_usage.py", "toolu_S", ("python3",), dict(ctx, cwd=tmp))
     check("outside a pipeline project the recorder writes no marker",
           recorder_markers() == ["record_token_usage-toolu_R"], recorder_markers())
+
+    # The two halves share one marker directory: the first of TMPDIR, TEMP and TMP that is set.
+    for name in ("TEMP", "TMP"):
+        there = os.path.join(tmp, "by-" + name)
+        os.makedirs(there)
+        only = {k: v for k, v in env.items() if k not in ("TMPDIR", "TEMP", "TMP")}
+        only[name] = there
+        fire("validate-frontmatter.sh", "toolu_T", env=only)
+        fire("record_token_usage.py", "toolu_T", (sys.executable,), ctx, env=only)
+        found = sorted(os.listdir(os.path.join(there, "nexus-architect-hooks"))) \
+            if os.path.isdir(os.path.join(there, "nexus-architect-hooks")) else []
+        check("with only %s set, the shell and the Python half write their markers to it" % name,
+              found == ["record_token_usage-toolu_T", "validate-frontmatter-toolu_T"], found)
+    # And where the platform sets them itself (TMPDIR on macOS, TEMP on Windows, neither on Linux).
+    plain = {k: v for k, v in env.items() if k != "TMPDIR"}
+    if "TMPDIR" in os.environ:
+        plain["TMPDIR"] = os.environ["TMPDIR"]
+    said = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                           "import record_token_usage as r; print(r.marker_dir())", HERE],
+                          env=plain, capture_output=True, text=True, encoding="utf-8").stdout.strip()
+    unique = "toolu_shared_%d" % os.getpid()
+    fire("validate-frontmatter.sh", unique, env=plain)
+    marker = os.path.join(said, "validate-frontmatter-" + unique)
+    check("in the platform's own environment the shell half's marker is where the Python half looks",
+          bool(said) and os.path.isdir(marker), marker)
+    if os.path.isdir(marker):
+        os.rmdir(marker)
 
     # Usage comes from the session transcript and from the sub-agent transcripts Claude Code
     # writes beside it (<dir>/<session>/subagents/agent-*.jsonl); one message id counts once, and
@@ -876,14 +944,24 @@ with tempfile.TemporaryDirectory() as tmp:
         check("FAIL blocks: %r" % command, result.returncode == 2, (result.returncode, result.stderr[:120]))
     spaced = os.path.join(project, "dir x")
     os.makedirs(spaced)
-    for command, cwd in (("cd %s && git push" % project, plain), ("cd %s; git push" % project, plain),
-                         ("git -C %s push" % project, plain), ('git -C "%s" push' % spaced, plain),
+    # Typed into bash, a path is spelled with /: an unquoted backslash is an escape there. On Windows
+    # Git Bash has a second spelling of the same directory, /c/..., and the hook must know both.
+    typed = project.replace(os.sep, "/")
+    drive_forms = []
+    if os.name == "nt":
+        git_bash = "/" + typed[0].lower() + typed[2:]
+        drive_forms = [("cd %s && git push" % git_bash, plain), ("git -C %s push" % git_bash, plain)]
+    for command, cwd in [("cd %s && git push" % typed, plain), ("cd %s; git push" % typed, plain),
+                         ("git -C %s push" % typed, plain), ('git -C "%s" push' % spaced, plain)] + drive_forms + [
                          ("cd project/services && git push -u origin x", tmp), ("git -C project push", tmp),
                          ("git -C project -C services push", tmp), ("cd plain && cd ../project && git push", tmp),
-                         ("gh pr create --fill", inner)):
+                         ("gh pr create --fill", inner)]:
         result = bash(command, cwd=cwd)
-        check("FAIL blocks a hand-off aimed at the project from %s: %r" % (os.path.basename(cwd), command.replace(tmp, "<tmp>")),
-              result.returncode == 2 and verdict_file in result.stderr, (result.returncode, result.stderr[:120]))
+        check("FAIL blocks a hand-off aimed at the project from %s: %r"
+              % (os.path.basename(cwd), command.replace(tmp, "<tmp>").replace(tmp.replace(os.sep, "/"), "<tmp>")),
+              # the same file, however the platform spells its drive and separators
+              result.returncode == 2 and os.path.normcase(verdict_file) in os.path.normcase(result.stderr),
+              (result.returncode, result.stderr[:120]))
     for command, cwd in (("gh api repos/o/r/pulls", inner), ("gh api repos/o/r/pulls/3/merge", inner),
                          ("glab api projects/1/merge_requests", inner), ('git commit -m "git push later"', inner),
                          ('echo "git push"', inner), ("git push --dry-run && git status", inner),
@@ -895,28 +973,31 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Without python3 the verdict cannot be read: a hand-off is let through with a warning, once
     # per tool call, and anything else passes silently.
-    nopy = os.path.join(tmp, "nopy-bin")
-    os.makedirs(nopy)
-    for d in ("/bin", "/usr/bin"):
-        for name in os.listdir(d):
-            link = os.path.join(nopy, name)
-            if not name.startswith("python") and not os.path.lexists(link):
-                os.symlink(os.path.join(d, name), link)
+    if os.name == "nt":     # a PATH built of links from /bin and /usr/bin: a Windows Python has neither
+        print("  [skip] without python3 a push passes with a warning: needs a PATH with no Python on it")
+    else:
+        nopy = os.path.join(tmp, "nopy-bin")
+        os.makedirs(nopy)
+        for d in ("/bin", "/usr/bin"):
+            for name in os.listdir(d):
+                link = os.path.join(nopy, name)
+                if not name.startswith("python") and not os.path.lexists(link):
+                    os.symlink(os.path.join(d, name), link)
 
-    def bash_nopy(command, tid):
-        event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": inner,
-                 "tool_use_id": tid, "tool_input": {"command": command}}
-        return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
-                              input=json.dumps(event), capture_output=True, text=True)
+        def bash_nopy(command, tid):
+            event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": inner,
+                     "tool_use_id": tid, "tool_input": {"command": command}}
+            return subprocess.run([host_shell.bash(), os.path.join(HERE, "block-on-gate-fail.sh")], env=dict(env, PATH=nopy),
+                                  input=json.dumps(event), capture_output=True, text=True)
 
-    probe = subprocess.run([host_shell.bash(), "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
-    check("(the python-less PATH really has no python3)", probe.returncode != 0)
-    results = [bash_nopy("git push", "toolu_NOPY1") for _ in range(2)]
-    check("without python3 a push passes with a warning that the verdict was not checked, once per call",
-          [r.returncode for r in results] == [0, 0] and "not checked" in results[0].stderr
-          and results[1].stderr == "", [(r.returncode, r.stderr) for r in results])
-    r = bash_nopy("echo push", "toolu_NOPY2")
-    check("... and a command that is not a hand-off gets no warning", r.returncode == 0 and r.stderr == "", r.stderr)
+        probe = subprocess.run([host_shell.bash(), "-c", "command -v python3"], env=dict(env, PATH=nopy), capture_output=True)
+        check("(the python-less PATH really has no python3)", probe.returncode != 0)
+        results = [bash_nopy("git push", "toolu_NOPY1") for _ in range(2)]
+        check("without python3 a push passes with a warning that the verdict was not checked, once per call",
+              [r.returncode for r in results] == [0, 0] and "not checked" in results[0].stderr
+              and results[1].stderr == "", [(r.returncode, r.stderr) for r in results])
+        r = bash_nopy("echo push", "toolu_NOPY2")
+        check("... and a command that is not a hand-off gets no warning", r.returncode == 0 and r.stderr == "", r.stderr)
     check("another tool is not the hook's business", bash("git push", tool="Write").returncode == 0)
     codes = [bash("git push", tid="toolu_SAME").returncode for _ in range(4)]
     check("four copies of one call refuse once, which is enough to block it", codes == [2, 0, 0, 0], codes)

@@ -38,6 +38,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atomic_replace  # noqa: E402
 import pipeline_status_data as P  # noqa: E402
 import skill_paths as S  # noqa: E402
 
@@ -350,7 +351,7 @@ def write_plan(project, plan):
     with open(scratch, "w", encoding="utf-8") as handle:
         json.dump(plan, handle, indent=2, ensure_ascii=False)
         handle.write("\n")
-    os.replace(scratch, path)
+    atomic_replace.replace(scratch, path)
 
 
 def next_step(plan):

@@ -70,11 +70,15 @@ case "${OSTYPE:-}" in msys*|cygwin*) FILE_PATH="${FILE_PATH//\\//}" ;; esac  # C
 case "$TOOL_NAME" in Write|Edit) ;; *) exit 0 ;; esac
 
 in_pipeline_project() {
-  local dir
+  # The walk ends where dirname has nothing above to give: "/" or "." on POSIX, and a drive
+  # ("C:", whose dirname is itself) for the Windows path Claude Code passes under Git Bash.
+  local dir parent
   dir=$(dirname "$1")
   while [ -n "$dir" ] && [ "$dir" != "/" ] && [ "$dir" != "." ]; do
     [ -f "$dir/work/pipeline-progress.json" ] && return 0
-    dir=$(dirname "$dir")
+    parent=$(dirname "$dir")
+    [ "$parent" = "$dir" ] && break
+    dir=$parent
   done
   return 1
 }

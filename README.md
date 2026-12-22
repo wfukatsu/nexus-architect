@@ -639,9 +639,11 @@ when typed; the rule is read without it — `define-standards`, `define-requirem
 `samples/python-portability/` holds a job written for one host and the same job written portably,
 whose suite runs on native Windows and Linux in CI.
 
-**What is not verified yet.** CI runs the scanner, the lock and the sample natively on Linux,
-Windows and macOS; the rest of the toolkit's suites run on Linux only, and the toolkit does not yet
-pass all of them on native Windows — the open work is tracked in the repository's issues. The
+**What is verified, and what is not.** CI runs every contract suite on Linux and on native Windows
+(Windows Python under the bash of Git for Windows), and the scanner, the lock and the sample on
+macOS as well. On Windows the checks of the live dashboards are skipped — Windows Python ships no
+`curses`, and `tools/nexus-status.sh --once` gives the same data — as are three hook checks that
+need a `PATH` built from `/bin`. No skill has been run by a model in a Windows session, and the
 skill's fix mode has not been evaluated end to end by a model run.
 
 ## ScalarDB / ScalarDL / ScalarDB Saga Knowledge Bundle
@@ -746,7 +748,11 @@ work/             # Pipeline state and intermediate files
 - Claude Code CLI (latest), for Claude Code plugin usage
 - Codex, for Codex usage
 - Python 3.9+, with the packages of `requirements.txt` (`pip install -r requirements.txt`): the
-  contract suites, the consolidated report and the SQL migration converter use them
+  contract suites, the consolidated report and the SQL migration converter use them. The hooks,
+  the skills and the shell scripts start it as `python3` on every platform
+- On Windows: Git for Windows (the hooks and the shell scripts run under its bash, not under the
+  WSL launcher), and a `python3` on `PATH` — a python.org install has `python.exe` and `py.exe`
+  only, so copy `python.exe` to `python3.exe` beside it
 - Node.js 18+ and `mmdc` (optional, for Mermaid rendering: `npm install -g @mermaid-js/mermaid-cli`)
 
 `/architect:doctor` (`tools/doctor.sh`) reports which of these are missing or below their version,

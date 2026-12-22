@@ -33,12 +33,14 @@ for p in $GUARDED; do [ -e "$p" ] && present="$present $p"; done
 changed="$(git status --porcelain --untracked-files=all -- $present 2>/dev/null)"
 [ -z "$changed" ] && exit 0
 
+# git does the hashing: it is the one program this hook already needs, and Git for Windows has no
+# shasum on PATH, where every state hashed to the same empty string and only the first was judged.
 # shellcheck disable=SC2086
 state="$( { printf '%s\n' "$changed"; git diff HEAD -- $present 2>/dev/null
-            git ls-files -o --exclude-standard -z -- $present 2>/dev/null | xargs -0 shasum 2>/dev/null
-          } | shasum | cut -d' ' -f1)"
+            git ls-files -o --exclude-standard -z -- $present 2>/dev/null | xargs -0 git hash-object -- 2>/dev/null
+          } | git hash-object --stdin 2>/dev/null)"
 MARK="$GIT_DIR_PATH/nexus-stop-check.state"
-[ -f "$MARK" ] && [ "$(cat "$MARK" 2>/dev/null)" = "$state" ] && exit 0
+[ -n "$state" ] && [ -f "$MARK" ] && [ "$(cat "$MARK" 2>/dev/null)" = "$state" ] && exit 0
 
 CMD="${NEXUS_STOP_CHECK_CMD:-bash tools/run-tests.sh}"
 out="$(eval "$CMD" 2>&1)"

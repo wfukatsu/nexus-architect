@@ -42,6 +42,8 @@ import time
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import atomic_replace  # noqa: E402
 ROOT = os.path.join(HERE, "..", "..")
 FOLDER = "work/review-dimensions"
 ONCE = ("summary", "mode", "scope")
@@ -252,7 +254,7 @@ def main(argv, wait=WAIT_S):
     with open(path + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(report, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
-    os.replace(path + ".tmp", path)
+    atomic_replace.replace(path + ".tmp", path)
     os.remove(marker)
     counts = {level: 0 for level in SEVERITIES}
     for dimension in report["dimensions"]:

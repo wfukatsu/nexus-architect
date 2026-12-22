@@ -36,6 +36,7 @@ from collections import namedtuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import atomic_replace  # noqa: E402
 from audit_log import now_iso  # noqa: E402
 from manifest_common import duplicates  # noqa: E402
 from open_questions import read_store  # noqa: E402
@@ -393,7 +394,7 @@ def _write_json(path, data):
         with os.fdopen(handle, "w", encoding="utf-8") as out:
             json.dump(data, out, indent=2, ensure_ascii=False)
             out.write("\n")
-        os.replace(temporary, path)
+        atomic_replace.replace(temporary, path)
     except BaseException:
         if os.path.exists(temporary):
             os.unlink(temporary)

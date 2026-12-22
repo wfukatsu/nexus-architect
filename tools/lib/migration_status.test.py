@@ -135,9 +135,9 @@ def tree(project, skip=()):
         dirs.sort()
         for name in sorted(files):
             path = os.path.join(root, name)
-            if os.path.relpath(path, project) in skip:
+            if os.path.relpath(path, project).replace(os.sep, "/") in skip:
                 continue
-            digest.update(os.path.relpath(path, project).encode())
+            digest.update(os.path.relpath(path, project).replace(os.sep, "/").encode())
             with open(path, "rb") as handle:
                 digest.update(handle.read())
     return digest.hexdigest()
@@ -238,13 +238,13 @@ def main():
         check("a blocked system cannot be signed off", code == 1 and "DCM-001 cannot be signed off: the archive has not been restored" in out
               and S.read(failed, "decommission_plan")["systems"][0]["status"] == "draft", out)
         project = fresh()
-        before = tree(project, skip=(os.path.join(M.BASE, "decommission-plan.json"),))
+        before = tree(project, skip=(M.BASE + "/decommission-plan.json",))
         code, out = run("sign", project, "system=DCM-001", "by=Shop operations lead", "now=" + NOW)
         system = S.read(project, "decommission_plan")["systems"][0]
         check("an unblocked system is signed off by the named role, with a fingerprint",
               code == 0 and (system["status"], system["approved_by"], system["approved_at"]) == ("approved", "Shop operations lead", NOW)
               and re.match(r"^[0-9a-f]{64}$", system["signed_off"]["fingerprint"]) and M.validate_project(project) == [], (out, M.validate_project(project)[:3]))
-        check("signing changes nothing but the plan: no file is deleted or touched", tree(project, skip=(os.path.join(M.BASE, "decommission-plan.json"),)) == before)
+        check("signing changes nothing but the plan: no file is deleted or touched", tree(project, skip=(M.BASE + "/decommission-plan.json",)) == before)
         check("and says that the steps are the owners' to carry out", "nothing was changed in any system" in out)
         again = fresh()
         run("sign", again, "system=DCM-001", "by=Shop operations lead", "now=2027-01-05T00:00:00Z")

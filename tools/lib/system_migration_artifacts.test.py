@@ -153,7 +153,7 @@ def check_prefix_audit():
             continue
         if True:
             for prefix in re.findall(r"`([A-Z][A-Z0-9]*-)(?:[0-9#<N.…]|`)", text):
-                claimed.setdefault(prefix, set()).add(os.path.relpath(path, REPO))
+                claimed.setdefault(prefix, set()).add(os.path.relpath(path, REPO).replace(os.sep, "/"))
     for prefix in M.ID_PREFIXES + M.LOCAL_PREFIXES:
         check("%s is used by nothing else in the toolkit" % prefix, prefix not in claimed,
               sorted(claimed.get(prefix, ())))
@@ -350,7 +350,7 @@ def check_references():
     with open(outside, "w") as handle:
         handle.write("{}")
     rejects("evidence kept outside the project", "evidence_index",
-            edit("EVD-001", artifact=os.path.relpath(outside, os.path.join(SCRATCH, "x", "y"))),
+            edit("EVD-001", artifact=os.path.relpath(outside, os.path.join(SCRATCH, "x", "y")).replace(os.sep, "/")),
             expect="EVD-001: evidence file")
     project = stage(work=False)
     check("with no graph and no question store, those references are not checkable and not refused",

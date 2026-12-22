@@ -223,7 +223,7 @@ def main():
                         continue
                     with open(path, encoding="utf-8", errors="replace") as fh:
                         if pattern.search(fh.read()):
-                            offenders.append(os.path.relpath(path, ROOT))
+                            offenders.append(os.path.relpath(path, ROOT).replace(os.sep, "/"))
         check("no file under hooks/ or tools/ but file_lock.py imports fcntl or msvcrt", offenders == [], offenders)
 
         failed = []

@@ -206,7 +206,7 @@ out="$("$NX" "$PROD" --once "${COMMON[@]}" --view=backlog --lang=ja)"
 contains "$out" "Issue 1/3 完了" && ! contains "$out" "Issues 1/3 done"
 check "--lang=ja localizes the backlog header too" "$?" "$out"
 out="$("$NX" "$PROD" --once "${COMMON[@]}" --ascii --lang=en)"
-residue="$(tr -d '\11\12\40-\176' <<<"$out")"
+residue="$(tr -d '\11\12\15\40-\176' <<<"$out")"     # \15: Windows Python ends a piped line with CR LF
 [ -z "$residue" ]
 check "--ascii --lang=en emits no non-ASCII byte" "$?" "$(od -c <<<"$residue" | head -2)"
 "$NX" "$PROD" --json | python3 -c 'import json,sys; json.load(sys.stdin)' 2>/dev/null
@@ -280,6 +280,10 @@ run_tui() {  # run_tui <project> <env assignments...>
   ( cd "$ROOT" && env NX_PLUGIN_ROOT="$ROOT" NX_PROJECT_DIR="$1" NX_LANG=en \
       "${@:2}" python3 tools/lib/nexus_status_tui.py "$1" 2>&1 >/dev/null )
 }
+# The dashboard itself needs curses, which Windows Python does not ship: there it stops one step
+# earlier, with the one line checked below, and these three have nothing to run against.
+if python3 -c 'import curses' 2>/dev/null; then HAVE_CURSES=1; else HAVE_CURSES=0; fi
+if [ "$HAVE_CURSES" -eq 1 ]; then
 err="$(run_tui "$PROD" NX_PHASE=nope)"; code=$?
 { [ "$code" -eq 2 ] && contains "$err" "unknown phase: nope"; }
 check "the live dashboard rejects an unknown --phase too" "$?" "code=$code $err"
@@ -289,6 +293,22 @@ check "the live dashboard rejects an unknown --epic too" "$?" "code=$code $err"
 err="$(run_tui "$PROD" NX_PHASE=define-scope NX_NOOP=1)"; code=$?
 [ "$code" -ne 2 ]
 check "a --phase that does exist is not rejected" "$?" "code=$code $err"
+else
+  echo "  SKIP  the live dashboard's own argument checks: this Python has no curses module"
+fi
+
+# Windows Python ships no curses module. The two dashboards then say so in one line and name the
+# report that needs none, instead of a traceback. A module that fails to import stands in for it.
+mkdir -p "$WORK/nocurses"
+printf 'raise ImportError("no curses in this Python")\n' > "$WORK/nocurses/curses.py"
+err="$(cd "$ROOT" && PYTHONPATH="$WORK/nocurses" python3 tools/lib/nexus_status_tui.py "$PROD" 2>&1 >/dev/null)"; code=$?
+{ [ "$code" -eq 1 ] && [ "$(printf '%s\n' "$err" | wc -l)" -eq 1 ] && contains "$err" "curses" \
+    && contains "$err" "tools/nexus-status.sh --once"; }
+check "without curses the status dashboard names the static report in one line" "$?" "code=$code $err"
+err="$(cd "$ROOT" && PYTHONPATH="$WORK/nocurses" python3 tools/lib/token_cost_tui.py a b c 2>&1 >/dev/null)"; code=$?
+{ [ "$code" -eq 1 ] && [ "$(printf '%s\n' "$err" | wc -l)" -eq 1 ] && contains "$err" "curses" \
+    && contains "$err" "tools/token-cost-report.sh --once"; }
+check "without curses the token-cost dashboard does the same" "$?" "code=$code $err"
 
 # ------------------------------------------------------------------- cross-view agreement
 echo "the two views agree"
@@ -309,6 +329,7 @@ check "the backlog view's pipeline strip matches the pipeline view" "$?"
 
 # ------------------------------------------------------------------------- refresh poll
 echo "live-refresh change detection"
+if [ "$HAVE_CURSES" -eq 1 ]; then
 python3 - "$ARCH" <<'PY'
 import os, sys, time
 sys.path.insert(0, os.path.join(os.environ["NX_TEST_ROOT"], "tools", "lib"))
@@ -328,6 +349,9 @@ if view.extra_stamp() == before:
     sys.exit(1)
 PY
 check "overwriting an existing depth-3 report is noticed by the poll" "$?"
+else
+  echo "  SKIP  the poll belongs to the live dashboard: this Python has no curses module"
+fi
 
 printf '%d failure(s)\n' "$FAILURES"
 [ "$FAILURES" -eq 0 ]

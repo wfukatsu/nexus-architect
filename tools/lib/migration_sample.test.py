@@ -63,7 +63,7 @@ def tree():
         dirs[:] = sorted(d for d in dirs if d != "__pycache__")
         for name in sorted(files):
             path = os.path.join(root, name)
-            digest.update(os.path.relpath(path, SAMPLE).encode())
+            digest.update(os.path.relpath(path, SAMPLE).replace(os.sep, "/").encode())
             with open(path, "rb") as handle:
                 digest.update(handle.read())
     return digest.hexdigest()

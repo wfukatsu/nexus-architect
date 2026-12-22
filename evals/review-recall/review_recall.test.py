@@ -106,7 +106,7 @@ for dp, _, fs in os.walk(os.path.join(HERE, "input")):
         # The sample application's seeded accounts are on example domains; anything else is someone's.
         if re.search(r"/Users/|/home/[a-z]|@(?![a-z0-9.-]*example)[a-z0-9-]+\.(com|co\.jp|io|net)",
                      open(os.path.join(dp, f), errors="ignore").read()):
-            private.append(os.path.relpath(os.path.join(dp, f), HERE))
+            private.append(os.path.relpath(os.path.join(dp, f), HERE).replace(os.sep, "/"))
 check("no home directory path or mail address in the frozen documents", not private, private)
 
 print("Checklist and runner")

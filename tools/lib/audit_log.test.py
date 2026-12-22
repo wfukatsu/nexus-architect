@@ -64,7 +64,7 @@ def main():
               rec["actor"] == "Test Reviewer" and "example.invalid" not in json.dumps(rec), rec)
         check("the category is derived", rec["category"] == "gate" and rec["source"] == "skill")
         path = A.audit_path(project)
-        check("the file is work/audit/events.jsonl", path.endswith("work/audit/events.jsonl")
+        check("the file is work/audit/events.jsonl", path.replace(os.sep, "/").endswith("work/audit/events.jsonl")
               and os.path.isfile(path))
         A.append_event(project, "QUESTION_ANSWERED", phase="define-requirements", ref="OQ-012",
                        actor="Someone Else")

@@ -196,10 +196,21 @@ def _tool_version(name):
 
 
 # ---------------------------------------------------------------------------------- tools
-def check_tools():
+NO_PYTHON3 = ("not on PATH: the hooks, the skills and the shell scripts start the interpreter as `python3`")
+NO_PYTHON3_WINDOWS = ("; a python.org install on Windows has python.exe and py.exe only — copy python.exe to "
+                      "python3.exe beside it")
+
+
+def check_tools(which=shutil.which, os_name=None):
     out = []
     for name in REQUIRED_TOOLS:
-        path = shutil.which(name)
+        path = which(name)
+        if name == "python3" and not path:
+            # The toolkit names the interpreter one way on every platform; what provides the name is
+            # the install's business, and on Windows the usual install does not.
+            windows = (os.name if os_name is None else os_name) == "nt"
+            out.append(finding("tools", "FAIL", name, NO_PYTHON3 + (NO_PYTHON3_WINDOWS if windows else "")))
+            continue
         if name == "bash":
             # On Windows the bash on PATH can be the WSL launcher, which runs none of the hooks.
             try:

@@ -38,15 +38,15 @@ MODEL_AFTER = re.compile(r'subagent_type\s*[:=]\s*"[A-Za-z:-]+"`?,\s*`?model\s*[
 
 # Skills that run other skills' phases. Their phase call takes its model from the manifest, so the
 # placeholder is right there and wrong anywhere else.
-ORCHESTRATORS = {os.path.join("skills", "architect", "entry", "pipeline", "SKILL.md"),
-                 os.path.join("skills", "architect", "entry", "start", "SKILL.md"),
-                 os.path.join("skills", "product", "start", "SKILL.md")}
+ORCHESTRATORS = {"skills/architect/entry/pipeline/SKILL.md",
+                 "skills/architect/entry/start/SKILL.md",
+                 "skills/product/start/SKILL.md"}
 # The two that also run phases inline. A tier of their own would be the tier of every inline phase.
-INTERACTIVE = ORCHESTRATORS - {os.path.join("skills", "architect", "entry", "pipeline", "SKILL.md")}
+INTERACTIVE = ORCHESTRATORS - {"skills/architect/entry/pipeline/SKILL.md"}
 # The entry point that runs the steps of a workflow plan. A step is another skill, so its call takes
 # the model the plan read from that skill's own frontmatter (tools/lib/workflow_plan.py): the
 # placeholder `{step_model}`, right there and wrong anywhere else.
-PLAN_RUNNERS = {os.path.join("skills", "nexus", "start", "SKILL.md")}
+PLAN_RUNNERS = {"skills/nexus/start/SKILL.md"}
 
 skills = []
 for dirpath, _dirs, files in os.walk(os.path.join(ROOT, "skills")):
@@ -62,7 +62,7 @@ for path in sorted(skills):
     if "subagent_type" not in text:
         continue
     tier = re.search(r"^model:\s*(\w+)", text.split("---", 2)[1], re.M)
-    rel = os.path.relpath(path, ROOT)
+    rel = os.path.relpath(path, ROOT).replace(os.sep, "/")
     for m in re.finditer(r"subagent_type", text):
         calls += 1
         line = text.count("\n", 0, m.start()) + 1
@@ -83,7 +83,7 @@ for path in sorted(skills) + [os.path.join(ROOT, "skills", "common", "sub-agent-
     with open(path, encoding="utf-8") as fh:
         for number, line in enumerate(fh, 1):
             if re.search(r"\bTask\(|`Task` tool|\bTask tool\b", line):
-                old_name.append("%s:%d" % (os.path.relpath(path, ROOT), number))
+                old_name.append("%s:%d" % (os.path.relpath(path, ROOT).replace(os.sep, "/"), number))
 check("no skill spells the sub-agent tool `Task`", not old_name, old_name)
 # A spawn written as prose ("spawn a fix subagent (Agent tool, …)") has no `subagent_type` literal
 # for the loop above to find (#217). The paragraph that tells the skill to spawn through the Agent
@@ -95,7 +95,7 @@ for path in sorted(skills):
             if (re.search(r"\b(spawn|delegate|launch)\w*\b", para, re.I)
                     and re.search(r"\(Agent tool", para)
                     and not re.search(r"\b(opus|sonnet|haiku)\b", para)):
-                prose_spawn.append("%s: %s" % (os.path.relpath(path, ROOT), " ".join(para.split())[:60]))
+                prose_spawn.append("%s: %s" % (os.path.relpath(path, ROOT).replace(os.sep, "/"), " ".join(para.split())[:60]))
 check("a spawn described in prose names its model", not prose_spawn, prose_spawn)
 check("the corpus spells out sub-agent calls (found %d)" % calls, calls > 0)
 check("every call names a model", not missing, missing)
@@ -222,7 +222,7 @@ for dirpath, _, names in os.walk(os.path.join(ROOT, "skills")):
     if "SKILL.md" in names:
         with open(os.path.join(dirpath, "SKILL.md"), encoding="utf-8") as fh:
             for kind in re.findall(r'subagent_type\s*[:=]\s*"([a-z-]+:[a-z-]+)"', fh.read()):
-                spawned.setdefault(kind, []).append(os.path.relpath(dirpath, ROOT))
+                spawned.setdefault(kind, []).append(os.path.relpath(dirpath, ROOT).replace(os.sep, "/"))
 unknown = {k: v for k, v in spawned.items() if k not in registered_agents}
 check("every plugin agent type a skill spawns is registered (%d type(s))" % len(spawned),
       spawned and not unknown, unknown)

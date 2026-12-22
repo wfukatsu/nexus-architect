@@ -46,6 +46,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import atomic_replace  # noqa: E402
 import file_lock  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HERE))
 MODEL = os.path.join(ROOT, "skills", "common", "references", "effort-model.json")
@@ -321,7 +322,7 @@ def record(project, entry, kind):
         tmp = "%s.%d.tmp" % (path, os.getpid())
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(store, fh, ensure_ascii=False, indent=2)
-        os.replace(tmp, path)
+        atomic_replace.replace(tmp, path)
     return entry
 
 

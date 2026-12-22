@@ -8,7 +8,10 @@ set -u
 
 TEST_DIR="$(cd "$(dirname "$0")" && pwd)"
 LOADER="$TEST_DIR/load-skill.sh"
-ROOT="$(git -C "$TEST_DIR" rev-parse --show-toplevel 2>/dev/null || (cd "$TEST_DIR/../.." && pwd))"
+# The form the loader prints a path in: under Git Bash the drive letter with forward slashes
+# (D:/a/repo), which a native program opens, and elsewhere the path as it is.
+native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi; }
+ROOT="$(native "$(git -C "$TEST_DIR" rev-parse --show-toplevel 2>/dev/null || (cd "$TEST_DIR/../.." && pwd))")"
 
 PASS=0
 FAIL=0
@@ -264,7 +267,7 @@ vendor_registry() {
   printf '{"plugins": [{"name": "architect", "skills": ["./skills/%s"]}]}\n' "$2" > "$1/.claude-plugin/marketplace.json"
 }
 vendor_registry "$SCRATCH/outer/vendor/nexus" vendored-skill
-VENDORED_ROOT="$(cd "$SCRATCH/outer/vendor/nexus" && pwd)"
+VENDORED_ROOT="$(native "$(cd "$SCRATCH/outer/vendor/nexus" && pwd)")"
 assert_contains "a vendored copy resolves its own skills, not the outer repository's" \
   "Source file: $VENDORED_ROOT/skills/vendored-skill/SKILL.md" \
   bash "$SCRATCH/outer/vendor/nexus/tools/omnigent/load-skill.sh" "architect:vendored-skill"
@@ -274,10 +277,30 @@ git init -q "$SCRATCH/repo"
 cp "$LOADER" "$SCRATCH/repo/elsewhere/deep/tools/omnigent/load-skill.sh"
 printf -- '---\ndescription: x\n---\ngit body\n' > "$SCRATCH/repo/skills/git-skill/SKILL.md"
 vendor_registry "$SCRATCH/repo" git-skill
-GIT_TOP="$(git -C "$SCRATCH/repo" rev-parse --show-toplevel)"
+GIT_TOP="$(native "$(git -C "$SCRATCH/repo" rev-parse --show-toplevel)")"
 assert_contains "without skills/ beside the script, the git top level is the fallback" \
   "Source file: $GIT_TOP/skills/git-skill/SKILL.md" \
   bash "$SCRATCH/repo/elsewhere/deep/tools/omnigent/load-skill.sh" "git-skill"
+# --- Paths in the form a native program opens -----------------------------
+# Where the shell has its own form of a path (Git Bash: /d/a/repo), the loader prints what
+# `cygpath -m` makes of it. A stand-in cygpath that marks what it is given shows that both the
+# root and the source file go through it, on a platform that has no cygpath of its own.
+mkdir -p "$SCRATCH/bin"
+printf '#!/bin/sh\n[ "$1" = "-m" ] || exit 9\nprintf "/%%s\\n" "$2"\n' > "$SCRATCH/bin/cygpath"
+chmod +x "$SCRATCH/bin/cygpath"
+if command -v cygpath >/dev/null 2>&1; then
+  echo "   (this shell has a cygpath of its own; the stand-in is not used)"
+elif [ -n "${FLAT_NAME:-}" ]; then
+  CONVERTED="$(PATH="$SCRATCH/bin:$PATH" bash "$LOADER" "architect:$FLAT_NAME" 2>/dev/null)"
+  # The source file is under the converted root and is converted itself: marked twice here, and
+  # unchanged by the second pass of a real cygpath.
+  if printf '%s' "$CONVERTED" | grep -qF "Source file: //$FLAT_SKILL_FILE" \
+     && printf '%s' "$CONVERTED" | grep -qF "CLAUDE_PLUGIN_ROOT == /$ROOT "; then
+    ok "where the shell has cygpath, the root and the source file are printed as it converts them"
+  else
+    nok "where the shell has cygpath, the root and the source file are printed as it converts them"
+  fi
+fi
 rm -rf "$SCRATCH"
 
 # --- Summary --------------------------------------------------------------

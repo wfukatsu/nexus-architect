@@ -103,7 +103,7 @@ def rewrite_capture(project, evidence_id, change):
         capture = json.load(handle)
     change(capture)
     text = json.dumps(capture, indent=2) + "\n"
-    with open(path, "w", encoding="utf-8") as handle:
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:      # the bytes written are the bytes hashed
         handle.write(text)
     record["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
     write(project, "evidence_index", index)
@@ -333,7 +333,7 @@ def check_substitute_and_fixtures():
     def leaking(project):
         path = os.path.join(project, M.BASE, "baseline", "fixtures", "customer-on-credit-hold.sql")
         text = open(path, encoding="utf-8").read() + "-- loaded with %s\n" % credential
-        open(path, "w", encoding="utf-8").write(text)
+        open(path, "w", encoding="utf-8", newline="\n").write(text)
         baseline = read(project, "migration_baseline")
         case(baseline, "BSL-002")["initial_state"]["sha256"] = hashlib.sha256(text.encode("utf-8")).hexdigest()
         write(project, "migration_baseline", baseline)
