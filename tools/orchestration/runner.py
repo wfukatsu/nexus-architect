@@ -134,19 +134,27 @@ def main(argv):
     review.add_argument("--timeout", type=int, default=900)
     review.add_argument("--approve")
     review.add_argument("--resume")
-    analysis = commands.add_parser("analysis", allow_abbrev=False)
+    analysis = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     analysis.add_argument("project")
     analysis.add_argument("--via", required=True, choices=["orca"])
     analysis.add_argument("--assign", action="append", default=[])
     analysis.add_argument("--profile", choices=list(profiles.PROMPTS), default="balanced")
-    analysis.add_argument("--scope", choices=["analysis", "design", "review"], default="analysis")
+    analysis.add_argument("--scope", choices=["analysis", "design", "review", "full-design"], default="analysis")
+    analysis.add_argument("--retries", type=int, choices=range(3), default=0)
+    analysis.add_argument("--fallback", action="append", default=[])
     analysis.add_argument("--reviewers")
     analysis.add_argument("--jobs", type=int, choices=[1, 2, 3], default=3)
     analysis.add_argument("--max-revisions", type=int, choices=range(4), default=0)
     analysis.add_argument("--lang", choices=["en", "ja"], default="en")
     analysis.add_argument("--timeout", type=int, default=900)
     analysis.add_argument("--approve")
-    analysis.add_argument("--resume")
+    once = commands.add_parser("analysis", parents=[analysis], allow_abbrev=False)
+    once.add_argument("--resume")
+    schedule = commands.add_parser("schedule", parents=[analysis], allow_abbrev=False)
+    schedule.add_argument("--name", required=True)
+    schedule.add_argument("--interval-minutes", required=True, type=int)
+    schedule.add_argument("--runs", required=True, type=int)
+    schedule.add_argument("--tick", action="store_true")
     status = commands.add_parser("status", allow_abbrev=False)
     status.add_argument("project")
     status.add_argument("--run", required=True)
@@ -158,10 +166,13 @@ def main(argv):
         elif args.command == "analysis":
             from analysis import run_analysis
             result = run_analysis(project, args)
+        elif args.command == "schedule":
+            from schedule import run_schedule
+            result = run_schedule(project, args)
         else:
             result = run_review(project, args)
         print(json.dumps(result, ensure_ascii=False))
-        return int(args.command != "status" and result["status"] == "incomplete")
+        return int(args.command != "status" and result["status"] in ("incomplete", "stopped"))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1

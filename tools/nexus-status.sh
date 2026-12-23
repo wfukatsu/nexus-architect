@@ -48,6 +48,8 @@
 #   --view=orchestration [--run=ID]  read-only agent and cost summary for one run
 #                      (latest by default). Supports --once, --watch, --lang and --json.
 #                      No action menu or tracker access. Ctrl-C stops refreshing.
+#   --local-usage=DIR  opt in to matching local Claude and Codex counters for the
+#                      specified Orca coordinator worktree (orchestration only).
 #   --view=product|architect|codegen|backlog|pipeline|auto
 #                      which view to open (default auto: the detected pipeline when the
 #                      project has work/pipeline-progress.json, else backlog).
@@ -127,6 +129,7 @@ PLUGIN=""
 GROUP=""
 PHASE=""
 RUN_ID=""
+LOCAL_USAGE=""
 
 usage() { awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"; }
 die() { echo "nexus-status: $*" >&2; exit 1; }
@@ -139,6 +142,7 @@ for arg in "$@"; do
     --once)          MODE=once ;;
     --view=*)        VIEW="${arg#*=}" ;;
     --run=*)         RUN_ID="${arg#*=}" ;;
+    --local-usage=*) LOCAL_USAGE="${arg#*=}" ;;
     --plugin=*)      PLUGIN="${arg#*=}" ;;
     --group=*)       GROUP="${arg#*=}" ;;
     --phase=*)       PHASE="${arg#*=}" ;;
@@ -167,9 +171,10 @@ done
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
 if [ "$VIEW" = orchestration ]; then
   [ "$MD_REQUESTED" = 0 ] && [ "$EXEC" = 0 ] && [ -z "$PHASE$PLUGIN$EPIC$GROUP" ] ||
-    usage_die "orchestration supports --run, --lang, --json, --watch and --once"
+    usage_die "orchestration supports --run, --local-usage, --lang, --json, --watch and --once"
   options=()
   if [ -n "$RUN_ID" ]; then options+=("--run=$RUN_ID"); fi
+  if [ -n "$LOCAL_USAGE" ]; then options+=("--local-usage=$LOCAL_USAGE"); fi
   if [ -n "$LANG_OPT" ]; then options+=("--lang=$LANG_OPT"); fi
   if [ "$JSON_OUT" = 1 ]; then
     options+=(--json)
@@ -178,7 +183,7 @@ if [ "$VIEW" = orchestration ]; then
   fi
   exec python3 "$SCRIPT_DIR/orchestration/dashboard.py" "${PROJECT_DIR:-$PWD}" ${options[@]+"${options[@]}"}
 fi
-[ -z "$RUN_ID" ] || usage_die "--run needs --view=orchestration"
+[ -z "$RUN_ID$LOCAL_USAGE" ] || usage_die "--run and --local-usage need --view=orchestration"
 [ -f "$LIB/pipeline_status_data.py" ] || die "missing helper: $LIB/pipeline_status_data.py"
 
 case "$VIEW" in

@@ -21,6 +21,7 @@ import handoff
 import metrics
 import profiles
 import design_review
+import design_outputs
 import phase_stamp
 import skill_paths
 
@@ -81,6 +82,11 @@ def skill_bundle(phase):
     skill = Path(skill_paths.skill_file(phase, "architect"))
     paths = [skill, root / "rules/reports/output-conventions.md", root / "rules/reports/eli5-summary.md"]
     paths += list((skill.parent / "reference").rglob("*.md"))
+    if phase == "design-infrastructure":
+        bundle = root / "knowledge/okf-k8s-tf"
+        require((bundle / "index.md").is_file(), "vendored k8s-tf bundle unavailable")
+        paths += [root / "rules/knowledge/okf-k8s-tf-bundle.md", *sorted(bundle.rglob("*.md")),
+                  *sorted((root / "rules/infra").glob("*.md"))]
     for rel in re.findall(r"@((?:rules|skills|templates|docs)/[\w./-]+\.md)", skill.read_text(encoding="utf-8")):
         path = safe_path(root, rel)
         if path.is_file():
@@ -95,7 +101,7 @@ def plan_for(project, args):
     names = pipeline.load_manifest_section("architect", "profiles")["analysis"]["phases"]
     routes, reviewers = profiles.routing(args, names)
     require(not args.max_revisions or reviewers, "--max-revisions needs --scope=review")
-    names = list(names) + (["redesign"] if "redesign" in routes else [])
+    names = list(routes)
     files, masked = source_snapshot(project)
     kits = {name: skill_bundle(name) for name in names}
     outputs = {name: [p.replace("{project}", project.name) for p in manifest[name]["outputs"]] for name in names}
@@ -103,6 +109,10 @@ def plan_for(project, args):
     if "redesign" in deps:
         # The legacy redesign canvas reuses the domain IDs when map-domains ran.
         deps["redesign"] = list(dict.fromkeys(deps["redesign"] + ["map-domains", "analyze"]))
+    if args.scope == "full-design":
+        deps["design-data-layer"].append("analyze-data-model")
+        deps["design-security"] = ["design-microservices", "design-api"]
+        deps["design-infrastructure"].append("design-security")
     groups = batches(names, manifest)
     earlier, inputs = [], {}
     for group in groups:
@@ -117,6 +127,10 @@ def plan_for(project, args):
                 inputs=inputs, guidance=profiles.PROMPTS[args.profile], batches=groups,
                 outputs=outputs, skills=digest(kits), redactions=masked,
                 files={name: digest(body) for name, body in files.items()})
+    if args.scope == "full-design":
+        plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]))
+    if args.retries or args.fallback:
+        plan["recovery"] = profiles.recovery(args, routes, reviewers)
     return plan, files, kits
 
 
@@ -128,10 +142,14 @@ def put(base, files):
             stream.write(body)
 
 
-def collect(base, paths, phase):
+def collect(base, paths, phase, language="en", publishing=False):
     results = {}
     total = 0
+    if phase == "design-api":
+        paths = design_outputs.expand(base, paths)
     for rel in paths:
+        if phase == "design-api" and rel == design_outputs.STYLE + ".md":
+            continue  # The coordinator renders the canonical Markdown, never a worker.
         path = safe_path(base, rel)
         require(path.is_file() and path.stat().st_nlink == 1, "missing or unsafe report: " + rel)
         total += path.stat().st_size
@@ -139,10 +157,20 @@ def collect(base, paths, phase):
         # Workers on Windows may emit CRLF. Publish the same LF text the hooks validate.
         body = path.read_text(encoding="utf-8")
         header = body.split("\n---", 1)[0]
-        require(re.search(r"""(?m)^skill:[ \t]*['"]?""" + re.escape(phase) + r"""['"]?[ \t]*$""", header)
-                and re.search(r"(?m)^## ELI5\b", body) and not security_masking.scan_text(body),
-                "wrong skill, missing ELI5 or masking violation: " + rel)
+        require(body.strip() and "\0" not in body and not security_masking.scan_text(body),
+                "empty, binary or sensitive report: " + rel)
+        if path.suffix == ".md":
+            require(re.search(r"""(?m)^skill:[ \t]*['"]?""" + re.escape(phase) + r"""['"]?[ \t]*$""", header)
+                    and re.search(r"(?m)^## ELI5\b", body), "wrong skill or missing ELI5: " + rel)
         results[rel] = body
+    if phase == "design-api":
+        rel = design_outputs.STYLE + ".md"
+        results[rel] = design_outputs.render(results, language)
+        require(total + len(results[rel].encode("utf-8")) <= MAX_BYTES, "API output exceeds 1 MiB")
+        if not publishing:
+            path = safe_path(base, rel)
+            require(path.is_file() and path.stat().st_nlink == 1 and
+                    path.read_text(encoding="utf-8") == results[rel], "generated API report changed")
     return results
 
 
@@ -163,8 +191,10 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False):
                 "No builds, network access, delegation, commits or changes to source or upstream files. "
                 "Work independently and non-interactively. " + run["guidance"] +
                 (design_review.REVISION if revision else "") +
-                " Use legacy analysis, minimal depth, no UI or UX "
-                "phase. Create all listed Markdown files relative to project, making directories as needed. "
+                (" Use legacy analysis, minimal depth, no UI or UX phase. Create all listed Markdown "
+                 "files relative to project, making directories as needed. " if run["scope"] != "full-design"
+                 else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
+                 "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
                 "Write in the requested language. Include YAML title, schema_version: 1, generated_at and "
@@ -174,13 +204,15 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False):
                 + json.dumps(request, ensure_ascii=False))
         raw = adapters.dispatch(phase["agent"], spec, run["timeout"], workspace, run["orca_run"], update)
         adapters.worker_report(raw)
-        files = collect(target, request["outputs"], name)
+        files = collect(target, request["outputs"], name, run["language"], publishing=True)
         data = handoff.read(target, files)
     # Run hooks on a private copy so worker-created symlinks or settings cannot bypass checks.
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp).resolve()
         put(stage, {**files, "work/pipeline-progress.json": '{"options":{"eli5":"technical"}}'})
         validate(stage, files)
+        if name == "design-api":
+            design_outputs.validate(stage, files)
     return files, data
 
 
@@ -192,6 +224,8 @@ def initialize(output, plan):
     options = dict(profile="analysis", orchestration_scope=plan["scope"], depth="minimal",
                    output_language=plan["language"], eli5="technical",
                    confirm_versions=True, claude_ship=True)
+    if plan["scope"] == "full-design":
+        options["scalardb_enabled"] = False
     save(work / "pipeline-progress.json", dict(project_name=Path(plan["project"]).name,
                                               created_at=now(), options=options, phases=phases))
     handoff.sync(output, plan)
@@ -212,7 +246,8 @@ def previous(run, output):
         require(state in ("pending", "completed", "failed") and progress["phases"][name]["status"] == state,
                 "check unsettled workers and registry before retrying")
         if state == "completed":
-            files = collect(output, run["outputs"][name], name)
+            files = collect(output, run["outputs"][name], name, run["language"])
+            require(list(files) == handoff.paths(run, name), "completed file list changed")
             require(digest([files, record["handoff"]]) == record["digest"], "completed reports changed")
             prior.update(files)
     handoff.sync(output, run, verify=True)
@@ -234,16 +269,28 @@ def execute(path, run, workspace, sources, kits, prior):
 
         with mutex:
             stamp(output, name, "in_progress")
+        recovery = run.get("recovery", {})
+        attempts = [run["routes"][name]] * (1 + recovery.get("retries", 0))
+        if name in recovery.get("fallbacks", {}):
+            attempts.append(recovery["fallbacks"][name])
+        for agent in attempts:
+            result = attempt(name, record, agent, update)
+            # A failed worker start or a timeout may still leave a live task.
+            if result is not None or record["status"] != "failed":
+                return result
+        return None
+
+    def attempt(name, record, agent, update):
         start = time.monotonic()
-        update(status="running", started_at=now(), finished_at=None, **metrics.begin(record),
+        update(status="running", agent=agent, started_at=now(), finished_at=None, **metrics.begin(record),
                error=None, worker_status=None, task=None, dispatch=None, orca_run=run["orca_run"])
         try:
             scope = run["inputs"][name]
-            upstream = {p: prior[p] for dep in scope["reports"] for p in run["outputs"][dep]}
+            upstream = {p: prior[p] for dep in scope["reports"] for p in handoff.paths(run, dep)}
             upstream.update(handoff.views(run, earlier))
             return generate(workspace, run, name, sources if scope["source"] else {},
                             kits[name], upstream, update)
-        except (OSError, ValueError, TypeError, KeyError) as error:
+        except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as error:
             state = "failed" if record["worker_status"] in ("failed", "completed") else "unconfirmed"
             message = str(error) if type(error) in (ValueError, TimeoutError) else type(error).__name__
             update(status=state, error=message, finished_at=now())
@@ -274,6 +321,8 @@ def execute(path, run, workspace, sources, kits, prior):
                     else:
                         files, data = result
                         put(output, files)
+                        if name == "design-api":
+                            record["artifacts"] = list(files)
                         record["handoff"] = handoff.assign(output, run, name, data)
                         stamp(output, name, "completed", outputs=list(files), summary=name + " by " + record["agent"])
                         record.update(status="completed", digest=digest([files, data]), finished_at=now())
@@ -300,7 +349,7 @@ def revision(path, run, workspace, kit, prior, files, findings, number):
     """Write a new, isolated candidate. Never replace an already reviewed report."""
     history = run.setdefault("revisions", [])
     if len(history) < number:
-        history.append(dict(status="pending", agent=run["routes"]["redesign"]))
+        history.append(dict(status="pending", agent=run["phases"]["redesign"]["agent"]))
     record = history[number - 1]
     if record["status"] == "completed":
         return design_review.candidate(run, number, prior)
@@ -352,6 +401,25 @@ def revision(path, run, workspace, kit, prior, files, findings, number):
     return revised
 
 
+def valid_route(plan, name, record):
+    primary = plan["routes"][name]
+    fallback = plan.get("recovery", {}).get("fallbacks", {}).get(name)
+    attempts = record.get("history", []) + [record]
+    if record.get("attempts") != len(attempts) - int(record["status"] == "pending"):
+        return False
+    for i, attempt in enumerate(attempts):
+        agent = attempt.get("agent", primary)  # Pre-recovery histories omit the agent.
+        if i < len(attempts) - 1 and attempt["status"] != "failed":
+            return False
+        if agent != primary:
+            count = plan.get("recovery", {}).get("retries", 0) + 1
+            if not fallback or agent != fallback or i < count or not all(
+                    prior.get("agent") == primary and prior.get("worker_status") in ("completed", "failed")
+                    for prior in attempts[i-count:i]):
+                return False
+    return record.get("agent") in (primary, fallback or primary)
+
+
 def run_analysis(project, args):
     plan, sources, kits = plan_for(project, args)
     approval = digest(plan)
@@ -370,7 +438,7 @@ def run_analysis(project, args):
             require(run["id"] == key and run["approval"] == approval and run["status"] == "incomplete"
                     and run["output"] == str(output) and all(run.get(k) == v for k, v in plan.items())
                     and set(run["phases"]) == set(plan["routes"])
-                    and all(run["phases"][n]["agent"] == a for n, a in plan["routes"].items()),
+                    and all(valid_route(plan, n, run["phases"][n]) for n in plan["routes"]),
                     "resume requires an incomplete run with unchanged inputs and routing")
             prior = previous(run, output)
             design_review.check_resume(run, prior)
@@ -378,10 +446,12 @@ def run_analysis(project, args):
             run = dict(plan, id=key, approval=approval, output=str(output), started_at=now(),
                        phases={n: dict(agent=a, status="pending", attempts=0) for n, a in plan["routes"].items()})
             prior = {}
-        needed = {entry["agent"] for entry in run["phases"].values() if entry["status"] != "completed"}
+        pending = {name for name, record in run["phases"].items() if record["status"] != "completed"}
+        needed = {plan["routes"][name] for name in pending}
+        needed.update(a for n, a in plan.get("recovery", {}).get("fallbacks", {}).items() if n in pending)
         needed.update(run["reviewers"])
         if run["max_revisions"]:
-            needed.add(run["routes"]["redesign"])
+            needed.add(run["phases"]["redesign"]["agent"])
         workspace = adapters.preflight(project, needed)
         require(workspace == Path(plan["coordinator"]), "start from the dedicated Orca worktree root")
         if not args.resume:

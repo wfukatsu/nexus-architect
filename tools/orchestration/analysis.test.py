@@ -16,6 +16,8 @@ import adapters
 import dashboard
 import open_questions
 import host_shell
+import api_style_decisions
+import design_outputs
 
 
 class Analysis(unittest.TestCase):
@@ -33,7 +35,7 @@ class Analysis(unittest.TestCase):
             subprocess.run(["git", *args], cwd=self.project, check=True)
         self.calls = []
         self.received = []
-        self.fail = None
+        self.fail_phase = None
         self.bad_evidence = False
         self.upstream = {}
         self.sources = {}
@@ -47,10 +49,10 @@ class Analysis(unittest.TestCase):
             mock.start()
             self.addCleanup(mock.stop)
 
-    def command(self, *args, rc=0):
+    def command(self, *args, rc=0, mode="analysis"):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            status = runner.main(["analysis", str(self.project), "--via=orca", *args])
+            status = runner.main([mode, str(self.project), "--via=orca", *args])
         self.assertEqual(status, rc, out.getvalue())
         return json.loads(out.getvalue())
 
@@ -71,18 +73,45 @@ class Analysis(unittest.TestCase):
             self.assertTrue((folder / "reports/before/ec-monolith/technology-stack.md").is_file())
         if (folder / "work/context.md").exists():
             self.upstream[phase] = (folder / "work/context.md").read_text(encoding="utf-8")
-        for rel in request["outputs"]:
+        outputs = request["outputs"]
+        if phase == "design-api":
+            self.assertTrue((folder / "reports/03_design/data-layer-design.md").is_file())
+            spec = folder / design_outputs.SPECS
+            (spec / "openapi").mkdir(parents=True)
+            doc = dict.fromkeys(api_style_decisions.STRING_FIELDS, "example")
+            doc.update({k: ["read"] for k in api_style_decisions.STRING_LIST_FIELDS})
+            doc.update(surface_id="items", selected_style="rest", scalardb_backed=False)
+            (folder / (design_outputs.STYLE + ".json")).write_text(
+                json.dumps({"surfaces": [doc]}), encoding="utf-8")
+            response = {"schema": {"$ref": "#/components/schemas/Item"}, "example": {"id": 1}}
+            problem = {"example": {"type": "https://example.org/problems/missing", "status": 404}}
+            operation = {"operationId": "read", "x-authorization": {"role": "customer"},
+                         "responses": {"200": {"content": {"application/json": response}},
+                                       "404": {"content": {"application/problem+json": problem}}}}
+            (spec / "openapi/items.yaml").write_text(json.dumps(
+                {"openapi": "3.1.0", "security": [{"bearer": []}], "paths": {"/items": {"get": operation}},
+                 "components": {"schemas": {"Item": {"type": "object"}}}}),
+                encoding="utf-8")
+            outputs = [design_outputs.SPECS + p for p in ("problem-types.md", "operation-contracts.md")]
+        if phase == "design-security":
+            self.assertTrue((folder / design_outputs.SPECS / "openapi/items.yaml").is_file())
+        if phase == "design-infrastructure":
+            self.assertTrue((workspace / request["plugin_root"] / "knowledge/okf-k8s-tf/index.md").is_file())
+            self.assertTrue((folder / "reports/08_infrastructure/security-design.md").is_file())
+        for rel in outputs:
             path = folder / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             body = ("---\ntitle: Test\nskill: " + phase + "\nschema_version: 1\n---\n"
                     "# Test\n\n## ELI5\n\nA test report.\n")
+            if rel.endswith("problem-types.md"):
+                body += "\n| # | type | title | status |\n|---|---|---|---|\n| 1 | `missing` | Missing | 404 |\n"
             if (folder / "work/revision.json").exists() and self.revise:
                 body += "Corrected design.\n"
-            path.write_bytes(b"bad" if phase == self.fail else body.replace("\n", "\r\n").encode())
+            path.write_bytes(b"bad" if phase == self.fail_phase else body.replace("\n", "\r\n").encode())
         handoff = dict(questions=[dict(question="登録 | 取消?", options="A / B", owner="team",
                                        role="architect", impact="analyze")],
                        decisions=[dict(decision=phase + " choice", reason="grounded",
-                                       source_file=request["outputs"][0],
+                                       source_file=outputs[0],
                                        evidence="invention" if self.bad_evidence else "A test report.")])
         (folder / "handoff.json").write_text(json.dumps(handoff), encoding="utf-8")
         return {"provenance": "worker_report", "outcome": "succeeded"}
@@ -93,6 +122,100 @@ class Analysis(unittest.TestCase):
         self.assertEqual(run["phases"]["investigate"]["status"], "failed")
         self.assertEqual(len(self.calls), 1)
         self.assertFalse((Path(run["output"]) / "reports").exists())
+
+    def test_schedule_ticks_recheck_and_bound_execution(self):
+        args = ["--interval-minutes=5", "--runs=2", "--name=ec", "--tick"]
+        plan = self.command(*args, mode="schedule")
+        self.assertFalse((self.project / "work").exists())
+        key = "--approve=" + plan["approval"]
+        self.command(*args, key, "--runs=3", mode="schedule", rc=1)
+        self.command(key, rc=1)
+        self.command(*args, "--name=../other", mode="schedule", rc=1)
+        self.assertFalse(self.calls)
+        state = self.command(*args, key, mode="schedule")
+        self.assertEqual(state["status"], "waiting")
+        self.assertEqual(len(state["executions"]), 1)
+        self.assertEqual(self.command(*args, key, mode="schedule"), state)
+        self.assertEqual(len(self.calls), 6)
+        self.source.write_text("changed", encoding="utf-8")
+        self.command(*args, key, mode="schedule", rc=1)
+        self.source.write_text("print(1)\n", encoding="utf-8")
+        with patch("schedule.time.time", return_value=state["next_at"] + 1):
+            done = self.command(*args, key, mode="schedule")
+        self.assertEqual(done["status"], "completed")
+        self.assertEqual(self.command(*args, key, mode="schedule"), done)
+        self.assertEqual(len(self.calls), 12)
+
+    def test_schedule_refuses_to_repeat_failed_or_ambiguous_work(self):
+        args = ["--interval-minutes=1", "--runs=3", "--name=ec"]
+        args.append("--approve=" + self.command(*args, mode="schedule")["approval"])
+        with patch("adapters.dispatch", side_effect=TimeoutError("monitor timeout")) as mock:
+            state = self.command(*args, mode="schedule", rc=1)
+            self.assertEqual(state["status"], "stopped")
+            self.command(*args, mode="schedule", rc=1)
+        mock.assert_called_once()
+
+    def test_full_design_preserves_validated_api_on_resume(self):
+        args = ["--scope=full-design", "--profile=cost", "--lang=ja"]
+        plan = self.command(*args)
+        self.assertEqual(len(plan["routes"]), 13)
+        self.assertIn("analyze-data-model", plan["inputs"]["design-data-layer"]["reports"])
+        self.assertIn("design-api", plan["inputs"]["design-security"]["reports"])
+        args.append("--approve=" + plan["approval"])
+        self.fail_phase = "design-infrastructure"
+        run = self.command(*args, rc=1)
+        self.assertEqual(run["phases"]["design-infrastructure"]["status"], "failed",
+                         [(k, r.get("error")) for k, r in run["phases"].items() if r["status"] == "failed"])
+        root = Path(run["output"])
+        artifacts = run["phases"]["design-api"]["artifacts"]
+        self.assertEqual(len(artifacts), 5)
+        self.assertIn("skill: design-api", (root / (design_outputs.STYLE + ".md")).read_text(encoding="utf-8"))
+        api = root / design_outputs.SPECS / "openapi/items.yaml"
+        original = api.read_bytes()
+        api.write_bytes(b"changed")
+        self.fail_phase = None
+        args.append("--resume=" + run["id"])
+        self.command(*args, rc=1)
+        api.write_bytes(original)
+        done = self.command(*args)
+        self.assertEqual(done["status"], "completed")
+        graph = json.loads((root / "work/traceability.json").read_text(encoding="utf-8"))
+        paths = [n["source_file"] for n in graph["nodes"]]
+        self.assertTrue(set(artifacts) <= set(paths))
+        self.assertNotIn(design_outputs.SPECS, paths)
+        self.assertEqual(sum(phase == "design-api" for phase, _ in self.calls), 1)
+
+    def test_recovery_is_approved_bounded_and_attributed(self):
+        args = ["--retries=1", "--fallback=investigate:claude"]
+        key = "--approve=" + self.command(*args)["approval"]
+        self.command(key, rc=1)
+        self.command("--fallback=investigate:codex", rc=1)
+        self.command("--scope=review", "--fallback=redesign:codex", rc=1)
+        with self.assertRaises(SystemExit):
+            self.command("--retries=3", rc=1)
+        self.command(*args, "--fallback=investigate:antigravity", rc=1)
+        self.assertFalse(self.calls)
+
+        def dispatch(agent, spec, timeout, workspace, run, update):
+            if len(self.calls) < 2:
+                self.calls.append(("investigate", agent))
+                update(worker_status="failed", usage={"input_tokens": 40})
+                raise ValueError("failed worker")
+            return self.worker(agent, spec, timeout, workspace, run, update)
+
+        self.fail_phase = "analyze"
+        with patch("adapters.dispatch", dispatch):
+            result = self.command(*args, key, rc=1)
+        record = result["phases"]["investigate"]
+        self.assertEqual([a["agent"] for a in record["history"]], ["codex", "codex"])
+        self.assertEqual((record["attempts"], record["agent"]), (3, "claude"))
+        self.assertEqual(result["phases"]["analyze"]["attempts"], 2)
+        view = dashboard.overview(result)
+        self.assertEqual(view["agents"]["codex"]["metrics"]["known_input_tokens"], 80)
+        self.assertIsNone(view["agents"]["claude"]["metrics"]["known_input_tokens"])
+        self.fail_phase = None
+        self.assertEqual(self.command(*args, key, "--resume=" + result["id"])["status"], "completed")
+        self.assertEqual(sum(p == "investigate" for p, _ in self.calls), 3)
 
     def test_preview_and_stale_approval(self):
         plan = self.command()
@@ -252,20 +375,22 @@ class Analysis(unittest.TestCase):
         plan = self.command()
         self.assertEqual(list(plan["files"]), ["main.py"])
         self.assertEqual(plan["redactions"], {"main.py": [1]})
-        self.fail = "investigate"
+        self.fail_phase = "investigate"
         self.command("--approve=" + plan["approval"], rc=1)
         self.assertEqual(self.received, ["[REDACTED]\nprint(1)"])
 
     def test_unconfirmed_worker_blocks_resume(self):
-        args = ["--approve=" + self.command()["approval"]]
-        with patch("adapters.dispatch", side_effect=TimeoutError("monitor timeout")):
+        args = ["--retries=2", "--fallback=investigate:antigravity"]
+        args.append("--approve=" + self.command(*args)["approval"])
+        with patch("adapters.dispatch", side_effect=TimeoutError("monitor timeout")) as mock:
             run = self.command(*args, rc=1)
+        mock.assert_called_once()
         self.assertEqual(run["phases"]["investigate"]["status"], "unconfirmed")
         self.command(*args, "--resume=" + run["id"], rc=1)
         self.assertFalse(self.calls)
 
     def test_changed_reports_block_resume(self):
-        self.fail = "analyze"
+        self.fail_phase = "analyze"
         args = ["--approve=" + self.command()["approval"]]
         run = self.command(*args, rc=1)
         output = Path(run["output"])
@@ -276,7 +401,7 @@ class Analysis(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
 
     def test_edited_handoff_is_not_overwritten(self):
-        self.fail = "analyze"
+        self.fail_phase = "analyze"
         args = ["--approve=" + self.command()["approval"]]
         run = self.command(*args, rc=1)
         context = Path(run["output"]) / "work/context.md"
@@ -298,14 +423,14 @@ class Analysis(unittest.TestCase):
         old = self.project / "work/pipeline-progress.json"
         old.parent.mkdir()
         old.write_text('{"owner":"product"}', encoding="utf-8")
-        self.fail = "evaluate-ddd"
+        self.fail_phase = "evaluate-ddd"
         args = ["--assign=analyze:codex", "--lang=ja"]
         args.append("--approve=" + self.command(*args)["approval"])
         first = self.command(*args, rc=1)
         self.assertEqual(first["phases"]["evaluate-ddd"]["status"], "failed")
         self.assertEqual(len(self.calls), 4)
         self.assertIn(("analyze", "codex"), self.calls)
-        self.fail = self.barrier = None
+        self.fail_phase = self.barrier = None
         done = self.command(*args, "--resume=" + first["id"])
         self.assertEqual(len(self.calls), 7)
         self.assertIn(("integrate-evaluations", "antigravity"), self.calls)

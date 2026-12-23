@@ -47,13 +47,15 @@ def overview(run):
                           error=record.get("error"), usage=record.get("usage", {}),
                           failed_attempts=sum(t["status"] in ("failed", "unconfirmed")
                                               for t in record.get("history", []) + [record])))
-        groups.setdefault(agent, []).append(record)
+        for attempt in record.get("history", []) + [record]:
+            # Attribute each attempt to the agent that ran it, including a replaced primary.
+            groups.setdefault(attempt.get("agent", agent), []).append(dict(attempt, history=[]))
     agents = {}
     for agent, records in groups.items():
         rows = [t for t in tasks if t["agent"] == agent]
         agents[agent] = dict(total=len(rows), completed=sum(t["status"] == "completed" for t in rows),
                              running=sum(t["status"] == "running" for t in rows),
-                             failed_attempts=sum(t["failed_attempts"] for t in rows),
+                             failed_attempts=sum(t["status"] in ("failed", "unconfirmed") for t in records),
                              metrics=metrics.usage_totals(records))
     rounds = run.get("reviews", [])
     findings = rounds[-1].get("findings", []) if rounds else run.get("findings", [])
@@ -70,7 +72,7 @@ def measurement(data, name):
     known = data.get("known_" + name)
     if known is None:
         return "?"
-    value = str(known) if name != "cost_usd" else f'{known:.9f}'.rstrip("0").rstrip(".")
+    value = str(known) if not name.endswith("cost_usd") else f'{known:.9f}'.rstrip("0").rstrip(".")
     if data[name] is None:
         value += f' ({data[name + "_samples"]}/{data["attempts"]})'
     return value
@@ -93,6 +95,9 @@ def render(data, lang):
     lines.append(("合計 USD " if ja else "Total USD ") + measurement(data["metrics"], "cost_usd") +
                  ("    ? 未取得、括弧内は取得件数/試行数" if ja else
                   "    ? unknown, parentheses show measured attempts / attempts"))
+    if data["metrics"].get("known_estimated_cost_usd") is not None:
+        lines.append(("参考見積 USD " if ja else "Estimated USD ") +
+                     measurement(data["metrics"], "estimated_cost_usd"))
     lines.append("")
     for row in data["tasks"]:
         lines.append(f'{row["name"]:<23} {row["agent"]:<14} {row["status"]:<13} '
@@ -112,6 +117,7 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("project", type=Path)
     parser.add_argument("--run")
+    parser.add_argument("--local-usage", type=Path)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--watch", type=int)
     parser.add_argument("--lang", choices=["en", "ja"])
@@ -121,7 +127,11 @@ def main(argv):
     try:
         path = select(args.project.resolve(strict=True), args.run)
         while True:
-            data = overview(load(path))
+            run = load(path)
+            if args.local_usage:
+                import local_usage
+                local_usage.supplement(run, args.local_usage)
+            data = overview(run)
             require(data["id"] == path.parent.name, "unexpected run id")
             if args.json:
                 print(json.dumps(data, ensure_ascii=False))

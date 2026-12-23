@@ -2,7 +2,7 @@
 description: |
   Show the architect pipeline's progress on the terminal: phase status, staleness, outputs, what is
   running and what it cost.
-argument-hint: '[--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]'
+argument-hint: '[--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--local-usage=<coordinator>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/tools/nexus-status.sh *)
   - 'Bash("${CLAUDE_PLUGIN_ROOT}/tools/nexus-status.sh" *)'
@@ -17,7 +17,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]`
+**Usage:** `/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--local-usage=<coordinator>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]`
 
 Wraps ${CLAUDE_PLUGIN_ROOT}/tools/nexus-status.sh, which on a terminal defaults to a live dashboard
 polling work/pipeline-progress.json every 10s, with an action menu that generates the next slash
@@ -52,6 +52,9 @@ One script does the whole job: `${CLAUDE_PLUGIN_ROOT}/tools/nexus-status.sh`.
 
 For an orchestration request, use `--view=orchestration --once` with the requested
 `--run=<id>` (default most recently updated), `--lang` or `--json`, then stop.
+Only when explicitly requested, add `--local-usage=<coordinator>` for the original Orca
+worktree. This reads local Claude Code and Codex session logs. Report estimated USD
+separately from provider costs. Never include session text.
 Report failures, pending work and review status. A question mark or null means usage
 is unavailable. A partial subtotal only covers the indicated number of attempts. This
 view has no action menu, pipeline filters, Markdown export or agent dispatch.

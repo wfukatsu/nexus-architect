@@ -16,6 +16,7 @@ import runner
 import adapters
 import dashboard
 import metrics
+import local_usage
 
 REAL_INVOKE = adapters.invoke
 
@@ -88,6 +89,36 @@ class Review(unittest.TestCase):
             self.assertIn("--sandbox", command)
             self.assertIn(self.rel, (Path(cwd) / "review.json").read_text(encoding="utf-8"))
         return json.dumps({"structured_output": self.answer})
+
+    def test_local_usage_requires_exact_task_and_dispatch(self):
+        stamp = "2026-12-23T10:10:01+00:00"
+        record = dict(task="task-10", dispatch="ctx_123", status="completed",
+                      started_at="2026-12-23T10:10:00+00:00", finished_at="2026-12-23T10:10:03+00:00")
+        anchor = dict(type="user", timestamp=stamp, cwd=str(self.workspace),
+                      message={"content": "task-10 ctx_123"})
+        msg = dict(type="assistant", timestamp=stamp, cwd=str(self.workspace),
+                   message=dict(id="m1", model="claude-sonnet-5-5",
+                                usage=dict(input_tokens=8, output_tokens=2, cache_read_input_tokens=10)))
+        def meter(events, agent="claude"):
+            log = self.base / "session.jsonl"
+            log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+            return local_usage.measure(log, agent, record, str(self.workspace))
+        measured = meter([anchor, msg, msg])
+        self.assertEqual(measured["input_tokens"], 18)
+        self.assertEqual(measured["output_tokens"], 2)
+        self.assertGreater(measured["estimated_cost_usd"], 0)
+        self.assertNotIn("cost_usd", measured)
+        self.assertFalse(meter([dict(anchor, message={"content": "task-100 ctx_123"}), msg]))
+        self.assertFalse(meter([anchor, dict(msg, cwd=str(self.base))]))
+        self.assertFalse(meter([anchor, dict(msg, timestamp="2026-12-23T11:00:00Z")]))
+        codex = dict(type="response_item", timestamp=stamp, payload=dict(role="user",
+                     type="message", content="ctx_123 task-10"))
+        total = dict(type="event_msg",timestamp=stamp,payload=dict(type="token_count",
+                     info=dict(total_token_usage=dict(input_tokens=12, cached_input_tokens=3,output_tokens=6))))
+        self.assertEqual(meter([codex, total, total], "codex")["input_tokens"], 12)
+        self.assertFalse(meter([total, codex, total], "codex"))
+        self.assertFalse(meter([dict(codex, payload=dict(role="assistant", content="ctx_123 task-10")),
+                                total], "codex"))
 
     def test_codex_usage_from_transport_only(self):
         events = [dict(type="turn.started"),
