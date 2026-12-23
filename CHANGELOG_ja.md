@@ -7,6 +7,21 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [1.4.0] - 2026-12-24
+
+Orca で分析から API、データ層、セキュリティ、インフラの設計まで分担し、失敗した工程の再試行や回数を限定した定期実行も指定できるようになりました（#536）。
+
+### 追加
+
+- `/nexus:orchestrate analysis <project> --via=orca --scope=full-design` で全13工程を実行できます。API 仕様を検査し、セキュリティ設計に渡したファイルを個別に記録します。既定の6工程と Claude Code・Codex の単体利用は従来どおりです。手順は `docs/orchestration_ja.md` にあります。
+- `--retries` と `--fallback=工程:担当` で、失敗が確定した工程の再試行と担当の切り替えを指定できます。`/nexus:orchestrate schedule` で実行回数と間隔を設定し、`--tick` でローカルのスケジューラーと連携できます。毎回、承認済みの入力と照合し、ワーカーの終了が不明なときは停止します。
+- `tools/nexus-status.sh` のオーケストレーション表示に `--local-usage=<coordinator>` を追加しました。指定時だけ Claude Code と Codex のローカル利用記録を照合し、Claude の参考額とプロバイダーが返した金額を分けて表示します。
+- GitHub の macOS ランナー不足で未割り当てのジョブがあるとき、リリース担当者は `tools/release_macos.py` で同一コミットをローカル検証し、結果を記録できます。
+
+### 修正
+
+- `tools/validate-openapi-contract.py` と `tools/validate-cross-references.py` が、従来の番号付き識別子と文書で規定した URI 形式の両方でエラー定義を照合できるようになりました。API 仕様の再試行時には、ワーカーの生の出力を転送せずに検査項目を伝えます。
+
 ## [1.3.0] - 2026-12-23
 
 Orca で分析結果を引き継ぎ、ドメイン再設計、別の担当によるレビュー、必要に応じた修正と再レビューまで進められるようになりました（#534）。
