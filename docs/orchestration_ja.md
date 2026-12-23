@@ -1,8 +1,31 @@
-# 既存レポートを複数の AI でレビューする
+# 複数の AI で分析を分担する、既存レポートをレビューする
 
-`/nexus:orchestrate` は、すでに分析や設計が終わったプロジェクトのレポートを、指定した AI に追加でレビューさせるコマンドです。Claude Code 単体、Codex 単体、Omnigent での実行方法は変わりません。通常の `/nexus:start` や `/architect:pipeline` では追加の CLI を探したり起動したりしません。
+`/nexus:orchestrate` では、Orca で分析を分担するか、既存レポートを指定した AI にレビューさせるかを選べます。Claude Code 単体、Codex 単体、Omnigent での実行方法は変わりません。通常の `/nexus:start` や `/architect:pipeline` では追加の CLI を探したり起動したりしません。
 
-## 使い方
+## 分析を分担する
+
+ローカル Orca の専用 worktree にあるコーディネーターから、別の場所にある Git プロジェクトを指定します。`runner` と `project` はいずれも絶対パスです。
+
+```bash
+python3 "$runner" analysis "$project" --via=orca --lang=ja
+```
+
+スキルからの呼び出しは `/nexus:orchestrate analysis /path/to/app --via=orca --lang=ja` です。言語の既定は英語です。Architect の `analysis` プロファイルを深さ `minimal` で実行し、各行の全成果物が検証に通ると次の行へ進みます。
+
+| 順序 | フェーズと既定の担当 |
+|---|---|
+| 1 | `investigate` → Codex |
+| 2 | `analyze` → Claude Code |
+| 3 | `evaluate-mmi` → Codex、`evaluate-ddd` → Claude Code |
+| 4 | `integrate-evaluations` → Antigravity、`map-domains` → Claude Code |
+
+`--assign=analyze:codex` のように、変更するフェーズごとに担当を 1 回指定できます。担当は `claude`、`codex`、`antigravity` から選びます。送信範囲と料金を確認し、同じ引数に `--approve=<プレビューの approval 値>` を追加して実行します。入力、スキル、言語、担当、作業場所、タイムアウトを変えると再承認が必要です。タイムアウトの既定値は操作ごとに 900 秒です。
+
+**分析ではソースコードを外部の AI に送ります。** 各担当が受け取るのは、プレビューの `files` にある Git 管理下の作業ファイル（UTF-8、合計 1 MiB 以下）、担当スキルと参照資料、前の段階までのレポートです。`tools/orchestration/analysis.py` に列挙したソースや設定ファイルが対象です。隠しパス、生成物、未追跡ファイル、代表的な認証情報のファイル名は除外します。機密情報を検出した行を伏せ、行番号を `redactions` に表示します。自動検出には限界があります。承認前に送信内容を確認し、信頼できる Orca ホストを使ってください。
+
+コーディネーターがフェーズ単位でレポートを検証し、`work/orchestration/<id>/output/reports/` に保存します。進捗、コンテキスト、監査記録は `output/work/` に置き、元のプロジェクトの進捗や判定は維持します。`status "$project" --run=<id>` で各担当の状態を確認できます。`output` ディレクトリを `review` の対象にもできます。失敗が確定した場合は承認済みのコマンドに `--resume=<id>` を追加します。完了分の内容を再確認し、未完了分だけ実行します。状態が未確定の担当が残る間は再開できません。対象は分析 6 フェーズまでです。
+
+## 既存レポートをレビューする
 
 この変更を含む nexus プラグインを有効にした Claude Code、またはこのリポジトリを開いた Codex で、次のように依頼します。
 

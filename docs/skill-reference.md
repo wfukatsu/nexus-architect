@@ -21,7 +21,7 @@ For a separate review of an existing project's reports, see [Independent report 
 | Command | Model | Description |
 |---------|-------|-------------|
 | `/nexus:start` | inherit | Entry point for the whole toolkit: three rounds of selection (goal; where it starts, how far it goes, focus areas; plan approval), then the product, architect, infra and scalardb skills the plan names, in order. Resumes an approved plan without asking again (--goal, --until, --focus, --replan). Typed by the user; a step whose skill is user-typed is handed over as a command |
-| `/nexus:orchestrate` | sonnet | Independently review existing reports using selected CLIs or Orca. Preview, approve, inspect status and retry failed reviewers (--reviewers, --via, --phase, --timeout, --resume, --run, --approve) |
+| `/nexus:orchestrate` | sonnet | Review reports via CLI or Orca, or route six analysis phases through Orca. Preview, approve, inspect status and retry failures (--reviewers, --via, --phase, --assign, --lang, --timeout, --resume, --run, --approve) |
 
 ## Orchestration
 
@@ -294,7 +294,7 @@ path by their router, so they are not slash commands and have no signature here.
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
-/nexus:orchestrate <review|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
+/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]

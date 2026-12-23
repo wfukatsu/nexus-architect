@@ -96,13 +96,11 @@ def preflight(project, reviewers):
     return workspace
 
 
-def new_run(key):
-    return orca("orchestration", "run-create", "--objective", "Nexus report review " + key)["runId"]
+def new_run(key, objective="report review"):
+    return orca("orchestration", "run-create", "--objective", "Nexus " + objective + " " + key)["runId"]
 
 
-def orca_answer(raw, folder):
-    """Read the worker_done envelope, a direct JSON result, or the designated file."""
-    path = folder / "answer.json"
+def worker_report(raw):
     try:
         report = json.loads(raw) if isinstance(raw, str) else raw
     except json.JSONDecodeError:
@@ -110,6 +108,13 @@ def orca_answer(raw, folder):
     wrapped = isinstance(report, dict) and report.get("provenance") == "worker_report"
     if wrapped:
         require(report.get("outcome") == "succeeded", "Orca worker did not succeed")
+    return report, wrapped
+
+
+def orca_answer(raw, folder):
+    """Read the worker_done envelope, a direct JSON result, or the designated file."""
+    path = folder / "answer.json"
+    report, wrapped = worker_report(raw)
     if path.exists():
         require(not path.is_symlink() and path.is_file() and path.stat().st_nlink == 1
                 and path.stat().st_size <= 1024 * 1024,
@@ -136,25 +141,29 @@ def supervised(agent, files, language, timeout, workspace, run, update):
                 "Use Orca's injected completion instructions. Put the JSON alone in the worker_done "
                 "result. If a file is needed for a long answer, write only " + folder.name +
                 "/answer.json and complete the task. JSON Schema: " + SCHEMA_TEXT)
-        start = orca("orchestration", "worker-start", "--run", run, "--agent", agent,
-                     "--worktree", "path:" + str(workspace), "--spec-file", "-", data=spec,
-                     timeout=timeout)
-        task, dispatch = start["taskId"], start["dispatchId"]
-        require(task and dispatch and start["runId"] == run, "unconfirmed Orca dispatch")
-        update(task=task, dispatch=dispatch)
-        require(start.get("state") in ("ready", "starting", "outcome_unknown"),
-                "Orca failed to start worker")
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            listing = orca("orchestration", "task-list", "--run", run, "--full",
-                           timeout=max(1, min(30, deadline - time.monotonic())))
-            require(listing["runId"] == run, "wrong Orca run")
-            row = next((t for t in listing["tasks"] if t["id"] == task), None)
-            require(row and row.get("dispatch_id", dispatch) == dispatch, "Orca task changed")
-            state = row["status"]
-            update(worker_status=state)
-            if state == "completed":
-                return orca_answer(row.get("result"), folder)
-            require(state in ("pending", "ready", "dispatched", "blocked"), "Orca worker failed")
-            time.sleep(min(2, max(0, deadline - time.monotonic())))
-        raise TimeoutError("Orca monitoring timed out")
+        return orca_answer(dispatch(agent, spec, timeout, workspace, run, update), folder)
+
+
+def dispatch(agent, spec, timeout, workspace, run, update):
+    start = orca("orchestration", "worker-start", "--run", run, "--agent", agent,
+                 "--worktree", "path:" + str(workspace), "--spec-file", "-", data=spec,
+                 timeout=timeout)
+    task, dispatch = start["taskId"], start["dispatchId"]
+    require(task and dispatch and start["runId"] == run, "unconfirmed Orca dispatch")
+    update(task=task, dispatch=dispatch)
+    require(start.get("state") in ("ready", "starting", "outcome_unknown"),
+            "Orca failed to start worker")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        listing = orca("orchestration", "task-list", "--run", run, "--full",
+                       timeout=max(1, min(30, deadline - time.monotonic())))
+        require(listing["runId"] == run, "wrong Orca run")
+        row = next((t for t in listing["tasks"] if t["id"] == task), None)
+        require(row and row.get("dispatch_id", dispatch) == dispatch, "Orca task changed")
+        state = row["status"]
+        update(worker_status=state)
+        if state == "completed":
+            return row.get("result")
+        require(state in ("pending", "ready", "dispatched", "blocked"), "Orca worker failed")
+        time.sleep(min(2, max(0, deadline - time.monotonic())))
+    raise TimeoutError("Orca monitoring timed out")
