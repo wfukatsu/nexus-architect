@@ -33,14 +33,15 @@ PyYAML, a file that is not YAML).
 import glob
 import json
 import os
-import re
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import problem_registry  # noqa: E402
 
 SPEC_DIR = "reports/03_design/api-specifications"
 OPENAPI_GLOB = os.path.join(SPEC_DIR, "openapi", "*.yaml")
 REGISTRY_MD = os.path.join(SPEC_DIR, "problem-types.md")
 METHODS = ("get", "put", "post", "delete", "patch", "head", "options", "trace")
-REGISTRY_ROW = re.compile(r"^\|\s*\d+\s*\|\s*`([a-z0-9-]+)`\s*\|[^|]*\|\s*([0-9 /]+)\|", re.M)
 
 
 def resolve(doc, ref):
@@ -77,8 +78,7 @@ def read_registry(root):
     if not os.path.isfile(path):
         return None
     with open(path, "r", encoding="utf-8") as f:
-        return {m.group(1): set(int(s) for s in re.findall(r"\d{3}", m.group(2)))
-                for m in REGISTRY_ROW.finditer(f.read())}
+        return problem_registry.statuses(f.read())
 
 
 def check(root, docs, registry):

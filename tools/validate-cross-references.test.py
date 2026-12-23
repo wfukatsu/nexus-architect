@@ -151,6 +151,13 @@ def main():
               and any("[problem-slug]" in f and "teapot" in f for f in found)
               and any("[problem-status]" in f and "not-found" in f and "400" in f for f in found), found)
 
+        write(api, "reports/03_design/api-specifications/problem-types.md",
+              "| https://example.invalid/problems/not-found | Not found | 404 | Missing | No | Orders |\n")
+        code, found, _ = run(api)
+        check("the documented URI registry checks both slugs and statuses",
+              code == 1 and any("[problem-slug]" in f and "teapot" in f for f in found)
+              and any("[problem-status]" in f and "not-found" in f for f in found), found)
+
         print("command line")
         empty = os.path.join(root, "empty")
         os.makedirs(empty)
