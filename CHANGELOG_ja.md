@@ -7,6 +7,16 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [1.2.0] - 2026-12-23
+
+ローカルの Orca を使って、Architect の分析 6 フェーズを Claude Code、Codex、Antigravity で分担できるようになりました（#531）。
+
+### 追加
+
+- `/nexus:orchestrate analysis <project> --via=orca` で、Architect の分析プロファイルを深さ `minimal` で実行します。`--assign=analyze:codex` のようにフェーズごとに担当を変更でき、レポートの言語は `--lang=ja` または `--lang=en` で指定できます。MMI 評価と DDD 評価を並列に進め、両方が完了すると評価の統合とドメイン分析を並列に実行します。使い方は `skills/nexus/orchestrate/SKILL.md` と `docs/orchestration_ja.md` にあります。
+- `tools/orchestration/analysis.py` で、送信対象の Git 管理下のソースファイル、機密情報の検出で伏せた行、各フェーズの担当をプレビューできます。自動検出には限界があるため、選択したサービスへの送信を承認する前にファイルの一覧と内容を確認してください。
+- `tools/orchestration/runner.py` がフェーズごとにレポートを検証し、`work/orchestration/<id>/output/` に保存します。`status` で進捗を確認でき、失敗が確定した場合は入力を変えずに `--resume=<id>` で完了分を残して再開できます。既存のレポートは保持され、Claude Code 単体、Codex 単体、独立レビューの使い方も変わりません。
+
 ## [1.1.0] - 2026-12-23
 
 既存レポートの独立レビューを追加し（#530）、Windows と Python の互換性を改善しました（#510、#523、#526、#527）。プロパティテストの実行記録と依存関係の検証を見直し（#528）、インフラの参照資料も更新しました（#508、#529）。

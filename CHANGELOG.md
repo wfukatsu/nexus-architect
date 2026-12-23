@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [1.2.0] - 2026-12-23
+
+You can now assign the six Architect analysis phases to Claude Code, Codex and Antigravity through local Orca (#531).
+
+### Added
+
+- `/nexus:orchestrate analysis <project> --via=orca` runs the Architect analysis profile at minimal depth. Choose a different agent for any phase with `--assign=analyze:codex` and set the report language with `--lang=ja` or `--lang=en`. The two evaluations run in parallel, followed by evaluation synthesis and domain mapping in parallel. See `skills/nexus/orchestrate/SKILL.md` and `docs/orchestration.md`.
+- `tools/orchestration/analysis.py` previews the tracked source files, lines masked by the secret scanner and phase assignments before you approve sharing source with the selected providers. Check the file list and contents before approving. Secret detection can miss sensitive information.
+- `tools/orchestration/runner.py` validates each phase's reports and keeps them under `work/orchestration/<id>/output/`. Use `status` to check progress and `--resume=<id>` to retry a confirmed failure with unchanged inputs. Completed phases are preserved. Existing reports, standalone Claude Code and Codex workflows, and independent review commands continue to work as before.
+
 ## [1.1.0] - 2026-12-23
 
 This release adds independent report reviews (#530), improves Windows and Python portability (#510, #523, #526, #527), checks property-test evidence and dependencies (#528), and refreshes the infrastructure references (#508, #529).
