@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [1.4.0] - 2026-12-24
+
+The optional Orca workflow now covers API, data, security and infrastructure design, with bounded recovery and scheduling (#536).
+
+### Added
+
+- Use `/nexus:orchestrate analysis <project> --via=orca --scope=full-design` to run 13 phases. The coordinator validates the API contracts and records the individual files passed to security design. The default six phases and standalone Claude Code and Codex workflows are unchanged. See `docs/orchestration.md`.
+- Set `--retries` and `--fallback=phase:agent` to recover from confirmed failures. Use `/nexus:orchestrate schedule` for a fixed number of runs or `--tick` with a local scheduler. The runner checks the approved inputs again before each run and stops on an unconfirmed dispatch.
+- Add `--local-usage=<coordinator>` to the orchestration view in `tools/nexus-status.sh` to match local Claude Code and Codex counters. Claude cost estimates and provider-reported charges are shown separately.
+- Maintainers can use `tools/release_macos.py` to record local portability results for an unassigned macOS job during a confirmed hosted runner shortage.
+
+### Fixed
+
+- `tools/validate-openapi-contract.py` and `tools/validate-cross-references.py` now recognize the documented problem type URI table as well as numbered slugs. After a rejected API contract, a retry receives validation guidance without copying raw worker output.
+
 ## [1.3.0] - 2026-12-23
 
 Orca can now carry an Architect analysis through domain redesign, independent review and optional revisions (#534).
