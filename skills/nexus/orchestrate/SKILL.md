@@ -1,7 +1,7 @@
 ---
 description: |
-  Review existing reports or assign the six analysis phases to Claude Code, Codex and Antigravity through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]'
+  Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
+argument-hint: '<review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,11 +11,11 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
-Return evidence from independent reviewers or six phases of analysis in a separate run directory.
+Return reviewed evidence or a separate analysis run with optional domain redesign and review.
 Keep the original reports, workflow plan, pipeline registry and design verdict unchanged.
 
 ## Decision Criteria
@@ -61,9 +61,20 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/runner.py" analysis "<project
 ```
 
 The language defaults to English. Apply each requested `--assign=<phase>:<agent>` override once.
-Use the same timeout and resume options as for review. Show the phase order, routes, source
-file list and masked line numbers. Each worker receives the listed source and completed reports
-from earlier batches. Never add untracked files or publish these outputs over a standalone run.
+Use the same timeout and resume options as for review. Forward the requested options verbatim.
+
+- `--profile=balanced` keeps the usual routes. `speed` uses Codex with shorter inputs, `cost`
+  also omits source for synthesis and design, and `quality` asks for cross-checks and defaults
+  to two independent reviewers in review scope. The profiles are preferences, not guarantees.
+- `--scope=analysis` stops after six phases. `design` adds `redesign`. `review` adds a separate
+  review of the two redesign reports. Only in that scope may the user specify `--reviewers`
+  excluding the design author and `--max-revisions` from 0 (default) to 3.
+- `--jobs` bounds concurrent workers within a batch from 1 to 3 (default 3).
+
+Show the phase order, profile, routes, input scopes, source file list, masked line numbers,
+reviewers and revision limit. Explain that later workers receive the questions, rationales and
+traceability links. An approved edit round can send the prior design and findings to its author
+and the new design to the reviewers. Never publish over a standalone run.
 
 ## Step 2 — Confirm scope and dispatch
 
@@ -77,7 +88,10 @@ After approval repeat the same runner invocation with `--approve=<digest>` using
 ## Step 3 — Report
 
 Give the run ID and `work/orchestration/<id>/execution.json` path. For analysis list the phase
-statuses, providers and isolated output path. For review list reviewer statuses, findings
+statuses, providers, unanswered questions and latest isolated output path. Include the stop reason,
+remaining findings and review limitations when present. Report unavailable usage as unknown.
+Point to the agent dashboard in @docs/orchestration.md for live monitoring.
+For review list reviewer statuses, findings
 with provenance, limitations and the original verdict separately. For an incomplete run, name
 failed and unconfirmed workers. Check unconfirmed dispatches in Orca before any new request.
 Do not retry automatically, substitute providers or change the original project's pipeline status.

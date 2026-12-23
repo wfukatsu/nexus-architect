@@ -21,7 +21,7 @@
 | コマンド | モデル | 説明 |
 |---------|-------|------|
 | `/nexus:start` | inherit | ツールキット全体の入口：選択式の3ラウンド（目的／起点・終点・深掘り領域／計画の承認）のあと、計画が挙げる product・architect・infra・scalardb のスキルを順に実行する。承認済みの計画は質問を繰り返さずに再開する（--goal、--until、--focus、--replan）。ユーザーが入力して起動する。ユーザー入力でしか起動できないスキルのステップは、コマンドを提示して引き継ぐ |
-| `/nexus:orchestrate` | sonnet | CLI または Orca で既存レポートをレビュー。Orca では分析 6 フェーズの担当指定も可能。送信前の確認、進捗確認、失敗分の再試行に対応 (--reviewers, --via, --phase, --assign, --lang, --timeout, --resume, --run, --approve) |
+| `/nexus:orchestrate` | sonnet | CLI または Orca で既存レポートをレビュー。Orca では分析、ドメイン再設計、独立レビュー、回数を限定した修正も可能 (--reviewers, --via, --phase, --assign, --profile, --scope, --jobs, --max-revisions, --lang, --timeout, --resume, --run, --approve) |
 
 ## オーケストレーション
 
@@ -173,7 +173,7 @@
 | `/architect:collect-delivery-metrics` | haiku | GitHub（`gh`）/ GitLab（`glab`）のマージ済み PR / MR を作業項目ごとの記録に正規化: 担当者、サイクルタイム、記録時間、規模、見積もり、エージェント関与（`tools/lib/delivery_metrics.py`） |
 | `/architect:analyze-estimate-variance` | sonnet | 見積もりと実績の乖離をメンバー別・作業種別・エージェント有無別に分析: 同種作業での得意不得意、見積もり精度、見積もりスキルが適用する実測係数（`tools/lib/estimate_variance.py`） |
 | `/architect:report-token-cost` | haiku | 記録済み実績コストのターミナルレポート（既定は対話型2ペインダッシュボード/10秒間隔・上ペインで選択、下ペインに詳細やセッションログ、`--once` 単発、`--follow` ストリーム、`--session=ID` 単一セッション+ログ、`--since`、`--breakdown=tokens\|cost`（ダッシュボードは内訳列を既定で `$` 表示、`b` で切替）、`--ascii`（グリフ欠落で文字化けする端末向けの ASCII 描画）、`--ambiguous-width=2`（East Asian Ambiguous 文字を2桁で描画する端末向けの幅補正）、`--debug`、`--md`、`--json`） |
-| `/architect:report-status` | haiku | パイプライン進捗のターミナルダッシュボード: フェーズツリーに状態(完了後に上流が更新されたフェーズは `stale`)・宣言出力の充足度・稼働中ハートビート・未充足の依存・フェーズ別コストを表示、次コマンド生成のアクションメニュー、Claude への質問キー、`Tab` で4つのビュー（Product / Architect / Code Generation / Backlog Delivery）を巡回(`tools/nexus-status.sh` をラップ) |
+| `/architect:report-status` | haiku | パイプライン進捗のターミナルダッシュボード: フェーズツリーに状態(完了後に上流が更新されたフェーズは `stale`)・宣言出力の充足度・稼働中ハートビート・未充足の依存・フェーズ別コストを表示、次コマンド生成のアクションメニュー、Claude への質問キー、`Tab` で4つのビュー（Product / Architect / Code Generation / Backlog Delivery）を巡回(`tools/nexus-status.sh` をラップ)。別画面の orchestration で担当別の進捗、失敗、取得済みの費用を表示。 |
 
 ## ユーティリティ
 
@@ -294,7 +294,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
-/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
+/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
@@ -399,7 +399,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:collect-delivery-metrics [--repo=<path>] [--provider=auto|github|gitlab] [--since=YYYY-MM-DD] [--limit=N] [--assume-human]
 /architect:analyze-estimate-variance [--members=<file.json>] [--min-n=N] [--since=YYYY-MM-DD] [--no-calibrate] [--lang=ja|en]
 /architect:report-token-cost [--once] [--follow] [--session=ID] [--since=7d] [--breakdown=tokens|cost] [--ascii] [--ambiguous-width=2] [--md] [--json] [--lang=ja|en]
-/architect:report-status [--once] [--view=product|architect|codegen|backlog] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
+/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 /architect:update-knowledge [--latest] [--status] [--bundle=<name>]
 /architect:revise-knowledge [--no-collect] [--doc=<path>] [--dry-run]
 /architect:doctor [project_dir] [--checkout=<path>]

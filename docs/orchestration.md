@@ -2,7 +2,7 @@
 
 [日本語ガイド](orchestration_ja.md)
 
-`/nexus:orchestrate` reviews existing Architect reports or assigns six analysis phases to Orca workers.
+`/nexus:orchestrate` reviews existing Architect reports or delegates analysis, domain redesign and review to Orca workers.
 `/nexus:start`, `/architect:pipeline`, standalone Codex and Claude Code sessions and the Omnigent
 loader keep their existing behaviour. No provider discovery runs on those paths.
 
@@ -31,7 +31,7 @@ Override a route with `--assign=analyze:codex`. Repeat once per changed phase, c
 command with `--approve=<approval>`. Changing the files, instructions, language, routing,
 coordinator or timeout invalidates approval. The default timeout is 900 seconds per operation.
 
-**Analysis shares source.** Each worker gets the supported Git-tracked working files listed in
+**Analysis shares source.** By default each phase gets the supported Git-tracked working files listed in
 `files` (up to 1 MiB of UTF-8 text), the phase skill with bundled references and the reports
 from completed batches. The allowlist in `tools/orchestration/analysis.py` covers source and
 selected build and configuration files. Hidden paths, generated outputs, untracked files and
@@ -45,7 +45,68 @@ The coordinator validates each phase's declared reports before publishing them t
 `status "$project" --run=<id>` to see task and dispatch IDs, or pass the output directory
 as the project to `review`. Retry a settled failure with the approved analysis command plus
 `--resume=<id>`. The runner checks the saved reports and skips completed phases. An
-unconfirmed dispatch blocks resume. This profile does not run design, code generation or delivery.
+unconfirmed dispatch blocks resume. The default scope stops after analysis.
+
+## Choose scope, routing and concurrency
+
+```bash
+python3 "$runner" analysis "$project" --via=orca --lang=ja \
+  --scope=review --profile=quality --jobs=2 --max-revisions=1
+```
+
+The default `--scope=analysis` produces 15 reports in the six phases above.
+`--scope=design` adds the Architect `redesign` phase, with Claude as the default author.
+It produces the bounded context design and context map, bringing the total to 17.
+`--scope=review` also sends just those two design reports to independent reviewers.
+Override them with `--reviewers=codex,antigravity`. The author cannot review their own work.
+This is an advisory review. It never sets a delivery verdict, generates code or grants approval.
+
+| `--profile` | Phase routing and inputs | Default reviewers in review scope |
+|---|---|---|
+| `balanced` (default) | Routes above, source and all earlier batches | One |
+| `speed` | Codex for all phases, shorter answers and direct dependencies only | One |
+| `quality` | Balanced routing plus source cross-checks and counterexamples | Two |
+| `cost` | Balanced routing, concise answers and direct dependencies only. No source copy for `integrate-evaluations`, `map-domains` or `redesign` | One |
+
+Each explicit assignment takes precedence. `--jobs=1` serializes a batch. Values 2 and 3
+(default) cap concurrency without crossing dependency boundaries. Completed peers publish as
+soon as validated. The current batches have at most two workers. Check `inputs` in the
+preview. Speed and cost are preferences. Results depend on providers, load and prompt size.
+
+## Handoffs and bounded edits
+
+Every phase returns a separate handoff with unresolved questions and decision rationales.
+The coordinator verifies that each rationale cites text in a new report, assigns one ID per
+distinct question, and records `QUESTION_DEFERRED` in the audit log. Later batches receive
+`work/context.md` and `work/traceability.json` even with reduced inputs. The latter links reports
+to upstream reports by phase dependency. A peer in the same batch cannot affect a retry's inputs.
+A changed handoff or report blocks resume. Older analysis runs remain readable through `status`.
+Use a fresh preview for analysis runs created before the handoff format was introduced.
+
+With `--scope=review`, `--max-revisions=0` (default) only reports findings. A value from 1 to 3
+allows that many edits and fresh reviews. The coordinator stops for human review if any finding
+is critical, refers to an open question, or lacks an explicit `[edit]` label. Decisions,
+external evidence and missing upstream work stay open. For an eligible edit the author receives
+the earlier analysis, previous design, handoff and findings. It receives no source copy.
+Each validated candidate lives under `revisions/01/`, `revisions/02/` or `revisions/03/` beside
+the original `output/`. The coordinator preserves unanswered questions and stops on unchanged
+reports. Check `latest_output`, `reviews`, `review_status` and `stop_reason` in the run.
+A completed run may still have findings or limited coverage.
+
+## Monitor agents
+
+```bash
+bash tools/nexus-status.sh "$project" --view=orchestration --watch=5
+bash tools/nexus-status.sh "$project" --view=orchestration --run="$id" --json
+```
+
+Use the original project path. Omitting the ID selects the most recently updated run at startup.
+Use `--once` for a snapshot. This view reads local state only. Each row shows the latest
+attempt's duration. Agent totals include earlier attempts, and wall time includes waits between
+retries. Token counts and USD come from the provider's response when available. A question mark
+or JSON `null` means unknown. A partial sum shows measured attempts over all attempts.
+JSON includes the known subtotal and sample count even if the full total is unknown.
+The runner leaves the standalone token ledger untouched.
 
 ## Try a review
 
