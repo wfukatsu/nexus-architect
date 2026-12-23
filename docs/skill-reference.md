@@ -16,10 +16,12 @@ One command for every kind of work. It asks by selection what the work is for, h
 and which areas go deep, shows the plan (`work/workflow-plan.json`) for approval, and then runs
 the skills below in the plan's order. The goals, end points and focus areas are data:
 `skills/common/workflow-goals.json`. See the [Workflow Entry Guide](workflow-entry.md).
+For a separate review of an existing project's reports, see [Independent report review](orchestration.md).
 
 | Command | Model | Description |
 |---------|-------|-------------|
 | `/nexus:start` | inherit | Entry point for the whole toolkit: three rounds of selection (goal; where it starts, how far it goes, focus areas; plan approval), then the product, architect, infra and scalardb skills the plan names, in order. Resumes an approved plan without asking again (--goal, --until, --focus, --replan). Typed by the user; a step whose skill is user-typed is handed over as a command |
+| `/nexus:orchestrate` | sonnet | Independently review existing reports using selected CLIs or Orca. Preview, approve, inspect status and retry failed reviewers (--reviewers, --via, --phase, --timeout, --resume, --run, --approve) |
 
 ## Orchestration
 
@@ -292,6 +294,7 @@ path by their router, so they are not slash commands and have no signature here.
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
+/nexus:orchestrate <review|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]

@@ -1,8 +1,8 @@
 # Nexus Architect
 
-System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 143 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
+System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 144 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
-- **nexus** (1 skills) — The one entry point: `/nexus:start` asks what the work is for and how deep each area goes, shows the plan for approval, then runs the other four plugins' skills in order
+- **nexus** (2 skills) — `/nexus:start` scopes and runs an approved plan. [Optional independent review](docs/orchestration.md) uses `/nexus:orchestrate` with local CLIs or Orca.
 - **product** (29 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
 - **architect** (98 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
 - **scalardb** (11 skills) — ScalarDB application development toolkit
@@ -203,17 +203,17 @@ what you want to achieve.
 
 ## Commands
 
-**143 slash commands across five plugins.** The full catalogue — every command with its model, its
+**144 slash commands across five plugins.** The full catalogue — every command with its model, its
 prerequisites and its complete flag signature — lives in one place:
 
 > **[docs/skill-reference.md](docs/skill-reference.md)** · [日本語](docs/skill-reference_ja.md)
 
 It is the single source of truth; this table is the map of which group does what, and the counts
-partition all 143.
+partition all 144.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
-| **Workflow Entry** `/nexus:*` | `/nexus:start` | The one entry point: asks by selection what the work is for, how far it goes and which areas go deep, shows the plan for approval, then runs the entry points and skills below in the plan's order | 1 |
+| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow by goal, or request an independent review of completed reports from selected agents | 2 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions before deep design; hands off to `/architect:define-requirements` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |

@@ -17,14 +17,14 @@ it, which `tools/docs_consistency.test.py` holds to the registry and to `EXTENSI
 
 ## Command Reference
 
-**143 slash commands across five plugins.** The catalogue — every command with its model,
+**144 slash commands across five plugins.** The catalogue — every command with its model,
 prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
 demand. This table maps *which group does what*; the counts
-partition all 143.
+partition all 144.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
-| **Workflow Entry** `/nexus:*` | `/nexus:start` | The one entry point: asks by selection what the work is for (a new system, an existing system to assess, improve or migrate, infrastructure), how far it goes and which areas go deep; writes `work/workflow-plan.json` from `skills/common/workflow-goals.json` (`tools/lib/workflow_plan.py`), has it approved, then runs the entry points and skills below in the plan's order | 1 |
+| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow by goal, or request an independent review of completed reports from selected agents | 2 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |
