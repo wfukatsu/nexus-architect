@@ -93,6 +93,54 @@ the original `output/`. The coordinator preserves unanswered questions and stops
 reports. Check `latest_output`, `reviews`, `review_status` and `stop_reason` in the run.
 A completed run may still have findings or limited coverage.
 
+## Extend a design and recover from a worker failure
+
+```bash
+python3 "$runner" analysis "$project" --via=orca --scope=full-design \
+  --retries=1 --fallback=design-security:codex
+```
+
+`full-design` runs 13 phases. Codex analyzes the current data model after `analyze`.
+After the six standard phases and that analysis, Claude handles `redesign` and
+`design-microservices`. Codex designs the non-ScalarDB data layer and API. Antigravity
+receives the architecture and API for security design. Claude uses the architecture,
+security design and vendored Kubernetes/Terraform bundle for logical infrastructure.
+The speed profile and explicit assignments can change these defaults.
+In cost mode downstream design workers get direct dependencies without another source copy.
+
+The coordinator renders the API style report from JSON and checks the contract files,
+including the repository's OpenAPI and cross-reference checks for REST. Install the Python
+dependencies in `requirements.txt`. Each phase has a 1 MiB output limit. Dynamic API files
+are tracked individually. This scope produces design documents. It does not generate or
+deploy infrastructure. External version checks remain open questions. The independent
+redesign review and automatic revision loop remain specific to `--scope=review`.
+
+Automatic recovery is off by default. `--retries=1` allows one more attempt by the original
+author per failed analysis phase (maximum two extra attempts). Each `--fallback=phase:agent`
+allows one last attempt by a different, installed agent, even with zero retries. A redesign
+reviewer cannot be a fallback author. The preview binds both settings. Recovery applies to
+confirmed worker failures and rejected outputs after worker completion. An uncertain start
+or an unconfirmed timeout blocks both automatic retry and resume. The dashboard attributes
+each attempt to its actual agent. A manual resume starts a new attempt budget for failed phases.
+
+## Schedule bounded runs
+
+```bash
+python3 "$runner" schedule "$project" --via=orca --name=ec-check --interval-minutes=60 --runs=3
+```
+
+Preview from the dedicated coordinator. Review the recipients, source, limits and potential
+charges for the whole schedule. Repeat with its own `--approve=<digest>` to start immediately.
+Keep that terminal open. This example waits 60 minutes after each completed run and stops
+after three runs. The limits are 1–30 runs and 1–43,200 minutes. No service is installed.
+
+For cron or launchd, invoke the same command with `--tick` from the same worktree with
+the same Orca environment. Each invocation runs at most one due occurrence. Use absolute
+paths. State and an exclusive lock live under `work/orchestration/schedule-<name>.*`.
+Repeated calls cannot exceed the approved count. Changed inputs invalidate approval.
+Failures, interruptions or an unresolved review stop further automatic dispatch.
+Inspect the execution IDs before previewing a new schedule with a new name.
+
 ## Monitor agents
 
 ```bash
@@ -107,6 +155,14 @@ retries. Token counts and USD come from the provider's response when available. 
 or JSON `null` means unknown. A partial sum shows measured attempts over all attempts.
 JSON includes the known subtotal and sample count even if the full total is unknown.
 The runner leaves the standalone token ledger untouched.
+
+To fill missing counters, explicitly add `--local-usage=/absolute/coordinator/worktree` to
+the orchestration view. This reads local Claude Code project JSONL or the Codex thread
+index and session JSONL for that worktree. It matches the time window, task and dispatch
+IDs, accepts a single match and leaves the run file unchanged. Session text stays local.
+Missing or ambiguous matches and unsupported agents remain unknown. Claude estimates use
+the bundled pricing table and appear as `estimated_cost_usd`, separate from provider-reported
+`cost_usd`. Input tokens include cached tokens. Do not add cached input again.
 
 ## Try a review
 

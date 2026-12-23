@@ -1,0 +1,117 @@
+"""Resolve the API phase's variable output directory into validated, immutable report files."""
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from adapters import require
+from inputs import TOOLS, safe_path
+import api_style_decisions as styles
+
+PREFIX = "reports/03_design/"
+SPECS = PREFIX + "api-specifications/"
+STYLE = PREFIX + "api-style-decisions"
+RULES = (
+    " Use the non-ScalarDB data layer. Produce design documents only. "
+    "If an external version, environment or policy cannot be verified offline, record it as unasked. "
+    "Do not invent verification or perform deployment. For infrastructure first read "
+    "knowledge/okf-k8s-tf/index.md in the kit and distinguish observed facts from proposals. "
+)
+API = (
+    " Supply api-style-decisions.json with a surfaces array. Each surface needs string fields "
+    "surface_id, " + ", ".join(styles.STRING_FIELDS) + ", nonempty string arrays "
+    + ", ".join(styles.STRING_LIST_FIELDS) + " and boolean scalardb_backed=false. "
+    "The coordinator renders api-style-decisions.md from JSON. Do not cite that generated file "
+    "in handoff.json. Under api-specifications/ write operation-contracts.md and problem-types.md "
+    "and the selected contracts. Use openapi/*.yaml for REST, asyncapi/*.yaml for events, "
+    "grpc/*.proto for gRPC and graphql/*.md for GraphQL operation inventories. "
+    "Use simple filenames with letters, digits, underscore, hyphen or dot. "
+)
+CONTRACTS = {"rest": "openapi", "asyncapi": "asyncapi", "grpc": "grpc", "graphql": "graphql"}
+FAILED = "API checks failed: "
+INVALID = "invalid API style decisions"
+STYLE_FIELDS = ("surface_id", "scalardb_backed", *styles.STRING_FIELDS, *styles.STRING_LIST_FIELDS)
+# Validator stderr can contain arbitrary worker-authored identifiers, YAML, or file content.
+# Only these fixed labels may enter execution.json or a later worker's prompt.
+LABELS = ("no operationId", "operationId also used", "no security", "no x-authorization",
+          "inline request schema", "inline success schema", "no success response", "no error response",
+          "no success example", "no error example", "error response is not application/problem+json",
+          "is not in problem-types.md", "the registry allows", "unresolved", "cannot read",
+          "[problem-status]", "[problem-slug]", "[op-total]", "[section-ref]")
+
+
+def retry_guidance(history):
+    errors = [a.get("error") or "" for a in history]
+    guidance = ""
+    if any(error.startswith(INVALID) for error in errors):
+        guidance = (" Recheck the surfaces array before submission. Each surface_id must be unique "
+                    "and match [A-Za-z0-9][A-Za-z0-9._-]*. Use a lowercase selected_style of rest, "
+                    "graphql, hybrid, grpc or asyncapi. Set scalardb_backed to the JSON boolean false. "
+                    "Use nonempty arrays of nonempty strings for " + ", ".join(styles.STRING_LIST_FIELDS) +
+                    ". All remaining required fields must be nonempty strings, even in Japanese. ")
+    checks = [error for error in errors if error.startswith(FAILED)]
+    return guidance + contract_guidance(checks)
+
+
+def contract_guidance(checks):
+    if not checks:
+        return ""
+    labels = [label for label in LABELS if any(label in error for error in checks)]
+    return (" The previous contract failed validation. " +
+            ("Check especially: " + ", ".join(labels) + ". " if labels else "") +
+            "Check every operation for unique operationId, security, x-authorization, resolved $refs "
+            "and named request and success schemas via $ref. Include a media-level 2xx success example "
+            "and a non-2xx application/problem+json example per operation. Match numeric status and type "
+            "to the response code and problem-types.md. Use rows like "
+            "| https://example.org/problems/not-found | Not found | 404 | Missing | No | Orders | "
+            "with the project's actual problem base. ")
+
+
+def expand(base, outputs):
+    """Do not recurse through worker paths, follow links or ingest arbitrary auxiliary files."""
+    require(SPECS in outputs and STYLE + ".json" in outputs and STYLE + ".md" in outputs,
+            "unexpected API manifest")
+    paths = [p for p in outputs if p != SPECS]
+    root = safe_path(base, SPECS)
+    require(root.is_dir(), "missing API specifications")
+    pattern = re.compile(r"(?:(?:openapi|asyncapi)/[\w.-]+\.yaml|grpc/[\w.-]+\.proto|"
+                         r"graphql/[\w.-]+\.md|operation-contracts\.md|problem-types\.md)")
+    for item in root.iterdir():
+        safe_path(base, SPECS + item.name)
+        if item.is_dir():
+            require(item.name in CONTRACTS.values(), "unexpected API directory")
+        for file in item.iterdir() if item.is_dir() else [item]:
+            rel = file.relative_to(root).as_posix()
+            require(len(paths) < 256 and pattern.fullmatch(rel), "unexpected API file or too many contracts")
+            paths.append(SPECS + rel)
+    require(all(SPECS + p in paths for p in ("operation-contracts.md", "problem-types.md")),
+            "missing operation contracts or problem types")
+    return sorted(paths)
+
+
+def render(files, language):
+    document = json.loads(files[STYLE + ".json"])
+    errors = styles.validate_document(document)
+    if errors:
+        # Surface names and malformed JSON values can contain arbitrary instructions.
+        fields = [field for field in STYLE_FIELDS if any("." + field + ":" in s for s in errors)]
+        raise ValueError(INVALID + (" (" + ", ".join(fields) + ")" if fields else ""))
+    protocols = {Path(p).parent.name for p in files if p.startswith(SPECS)} & set(CONTRACTS.values())
+    for surface in document["surfaces"]:
+        style = surface["selected_style"]
+        require(not surface["scalardb_backed"], "full-design requires the non-ScalarDB data layer")
+        require(len(protocols) >= 2 if style == "hybrid" else CONTRACTS[style] in protocols,
+                "missing API contract for selected style")
+    return styles.render_markdown(document, language)
+
+
+def validate(stage, files):
+    """Use trusted validators only on the coordinator's private copy."""
+    if any(p.startswith(SPECS + "openapi/") for p in files):
+        for tool in ("validate-openapi-contract.py", "validate-cross-references.py"):
+            checked = subprocess.run([sys.executable, str(TOOLS / tool), str(stage)], capture_output=True,
+                                     timeout=60)
+            if checked.returncode:
+                labels = [label for label in LABELS if label.encode() in checked.stderr]
+                raise ValueError(FAILED + tool + (" (" + ", ".join(labels) + ")" if labels else ""))

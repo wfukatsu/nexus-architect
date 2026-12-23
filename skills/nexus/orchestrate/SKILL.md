@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -70,6 +70,16 @@ Use the same timeout and resume options as for review. Forward the requested opt
   review of the two redesign reports. Only in that scope may the user specify `--reviewers`
   excluding the design author and `--max-revisions` from 0 (default) to 3.
 - `--jobs` bounds concurrent workers within a batch from 1 to 3 (default 3).
+- `--scope=full-design` adds current data model analysis, redesign, target architecture, the
+  non-ScalarDB data layer, API contracts, security and infrastructure. See @docs/orchestration.md.
+- `--retries=0|1|2` permits that many additional attempts on settled analysis failures.
+  A requested `--fallback=<phase>:<agent>` adds one final attempt by that agent. Show every
+  possible recipient and attempt limit before approval. Never repeat an ambiguous dispatch.
+
+For `schedule`, replace `analysis` with `schedule`, omit resume and add the requested
+`--name=<schedule>`, `--interval-minutes=<minutes>` and `--runs=<count>`. Preview the entire
+schedule. Explain that it runs immediately on approval and waits between runs in this terminal.
+Pass `--tick` for a single scheduler invocation. Never install a background service implicitly.
 
 Show the phase order, profile, routes, input scopes, source file list, masked line numbers,
 reviewers and revision limit. Explain that later workers receive the questions, rationales and
@@ -87,6 +97,9 @@ After approval repeat the same runner invocation with `--approve=<digest>` using
 
 ## Step 3 — Report
 
+For a schedule, report its name, status and execution IDs from
+`work/orchestration/schedule-<name>.json`. Check every stopped or interrupted schedule.
+
 Give the run ID and `work/orchestration/<id>/execution.json` path. For analysis list the phase
 statuses, providers, unanswered questions and latest isolated output path. Include the stop reason,
 remaining findings and review limitations when present. Report unavailable usage as unknown.
@@ -94,4 +107,4 @@ Point to the agent dashboard in @docs/orchestration.md for live monitoring.
 For review list reviewer statuses, findings
 with provenance, limitations and the original verdict separately. For an incomplete run, name
 failed and unconfirmed workers. Check unconfirmed dispatches in Orca before any new request.
-Do not retry automatically, substitute providers or change the original project's pipeline status.
+Keep retries and alternate providers within the approved plan. Preserve the original pipeline status.

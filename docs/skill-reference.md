@@ -21,7 +21,7 @@ For a separate review of an existing project's reports, see [Independent report 
 | Command | Model | Description |
 |---------|-------|-------------|
 | `/nexus:start` | inherit | Entry point for the whole toolkit: three rounds of selection (goal; where it starts, how far it goes, focus areas; plan approval), then the product, architect, infra and scalardb skills the plan names, in order. Resumes an approved plan without asking again (--goal, --until, --focus, --replan). Typed by the user; a step whose skill is user-typed is handed over as a command |
-| `/nexus:orchestrate` | sonnet | Review reports via CLI or Orca, or use Orca for analysis, optional domain redesign, independent review and bounded revisions (--reviewers, --via, --phase, --assign, --profile, --scope, --jobs, --max-revisions, --lang, --timeout, --resume, --run, --approve) |
+| `/nexus:orchestrate` | sonnet | Review reports via CLI or Orca, or use Orca for analysis, optional domain redesign, independent review and bounded revisions (--reviewers, --via, --phase, --assign, --profile, --scope, --jobs, --max-revisions, --retries, --fallback, --name, --interval-minutes, --runs, --tick, --lang, --timeout, --resume, --run, --approve) |
 
 ## Orchestration
 
@@ -294,7 +294,7 @@ path by their router, so they are not slash commands and have no signature here.
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
-/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
+/nexus:orchestrate <review|analysis|schedule|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
@@ -399,7 +399,7 @@ path by their router, so they are not slash commands and have no signature here.
 /architect:collect-delivery-metrics [--repo=<path>] [--provider=auto|github|gitlab] [--since=YYYY-MM-DD] [--limit=N] [--assume-human]
 /architect:analyze-estimate-variance [--members=<file.json>] [--min-n=N] [--since=YYYY-MM-DD] [--no-calibrate] [--lang=ja|en]
 /architect:report-token-cost [--once] [--follow] [--session=ID] [--since=7d] [--breakdown=tokens|cost] [--ascii] [--ambiguous-width=2] [--md] [--json] [--lang=ja|en]
-/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
+/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--local-usage=<coordinator>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 /architect:update-knowledge [--latest] [--status] [--bundle=<name>]
 /architect:revise-knowledge [--no-collect] [--doc=<path>] [--dry-run]
 /architect:doctor [project_dir] [--checkout=<path>]

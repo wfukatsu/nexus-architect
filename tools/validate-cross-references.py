@@ -25,6 +25,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import problem_registry  # noqa: E402
+
 DESIGN = "reports/03_design"
 SCHEMA_MD = os.path.join(DESIGN, "scalardb-schema.md")
 REGISTRY_MD = os.path.join(DESIGN, "api-specifications", "problem-types.md")
@@ -97,10 +100,7 @@ def check_problem_types(root):
     reg_path = os.path.join(root, REGISTRY_MD)
     if not os.path.isfile(reg_path):
         return
-    registry = {}  # slug -> set of statuses
-    for m in re.finditer(r"^\|\s*\d+\s*\|\s*`([a-z0-9-]+)`\s*\|[^|]*\|\s*([0-9 /]+)\|",
-                         read(reg_path), re.M):
-        registry[m.group(1)] = set(int(s) for s in re.findall(r"\d{3}", m.group(2)))
+    registry = problem_registry.statuses(read(reg_path))
     if not registry:
         return
     for path in glob.glob(os.path.join(root, OPENAPI_GLOB)):

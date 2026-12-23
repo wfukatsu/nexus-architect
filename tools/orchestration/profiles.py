@@ -3,6 +3,8 @@ from adapters import PROGRAMS, require
 
 DEFAULT = {"investigate": "codex", "analyze": "claude", "evaluate-mmi": "codex",
            "evaluate-ddd": "claude", "integrate-evaluations": "antigravity", "map-domains": "claude"}
+DESIGN = {"design-microservices": "claude", "design-data-layer": "codex", "design-api": "codex",
+          "design-security": "antigravity", "design-infrastructure": "claude"}
 PROMPTS = {
     "balanced": "Use the normal depth of the requested phase.",
     "speed": "Prioritize material findings. Keep explanations short and avoid repeating upstream prose.",
@@ -13,9 +15,15 @@ PROMPTS = {
 
 def routing(args, names):
     require(set(names) == set(DEFAULT), "review routing for the changed analysis profile")
-    routes = DEFAULT.copy()
+    routes = {name: DEFAULT[name] for name in names}
+    if args.scope == "full-design":
+        # Keep the analysis manifest's parallel pairs together.
+        routes = {"investigate": routes.pop("investigate"), "analyze": routes.pop("analyze"),
+                  "analyze-data-model": "codex", **routes}
     if args.scope != "analysis":
         routes["redesign"] = "claude"
+    if args.scope == "full-design":
+        routes.update(DESIGN)
     if args.profile == "speed":
         routes = dict.fromkeys(routes, "codex")
     seen = set()
@@ -37,9 +45,20 @@ def routing(args, names):
     return routes, reviewers
 
 
+def recovery(args, routes, reviewers):
+    fallbacks = {}
+    for item in args.fallback:
+        phase, _, agent = item.partition(":")
+        require(phase in routes and agent in PROGRAMS and agent != routes[phase] and phase not in fallbacks,
+                "choose one different fallback agent per selected phase")
+        require(phase != "redesign" or agent not in reviewers, "a reviewer cannot take over the design")
+        fallbacks[phase] = agent
+    return dict(retries=args.retries, fallbacks=fallbacks)
+
+
 def inputs(profile, phase, deps, earlier):
     # Cost mode avoids sending source again to downstream synthesis and design workers.
-    sources = profile != "cost" or phase not in ("integrate-evaluations", "map-domains", "redesign")
+    sources = profile != "cost" or phase not in ("integrate-evaluations", "map-domains", "redesign", *DESIGN)
     reports = earlier
     if profile in ("speed", "cost"):
         reports = list(deps)

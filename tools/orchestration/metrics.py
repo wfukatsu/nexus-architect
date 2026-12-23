@@ -19,7 +19,7 @@ def provider_usage(envelope):
 def begin(record):
     history = list(record.get("history", []))
     if record.get("attempts"):
-        history.append({k: record[k] for k in ("status", "task", "dispatch", "orca_run", "started_at",
+        history.append({k: record[k] for k in ("agent", "status", "worker_status", "task", "dispatch", "orca_run", "started_at",
                         "finished_at", "duration_s", "error", "usage", "input_bytes") if k in record})
     return dict(history=history, usage={}, duration_s=None, attempts=record.get("attempts", 0) + 1)
 
@@ -46,7 +46,7 @@ def usage_totals(entries):
     records = [attempt for task in entries for attempt in task.get("history", []) + [task]
                if attempt.get("started_at")]
     result = {"attempts": len(records)}
-    for name in ("input_tokens", "output_tokens", "cached_input_tokens", "cost_usd"):
+    for name in ("input_tokens", "output_tokens", "cached_input_tokens", "cost_usd", "estimated_cost_usd"):
         measured = [r["usage"][name] for r in records if name in r.get("usage", {})]
         known = round(sum(measured), 9) if measured else None
         result["known_" + name] = known

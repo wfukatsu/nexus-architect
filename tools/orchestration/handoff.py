@@ -62,11 +62,15 @@ def assign(output, run, name, data):
     return data
 
 
+def paths(run, phase):
+    return run["phases"][phase].get("artifacts", run["outputs"][phase])
+
+
 def views(run, phases):
     """Project only selected completed phases. A retried peer must not see its sibling."""
     nodes, questions, decisions = [], {}, []
     ids = {p: "ART-%03d" % i for i, p in enumerate(
-        (p for group in run["batches"] for phase in group for p in run["outputs"][phase]), 1)}
+        (p for group in run["batches"] for phase in group for p in paths(run, phase)), 1)}
     for group in run["batches"]:
         for name in group:
             if name not in phases:
@@ -78,8 +82,8 @@ def views(run, phases):
             for item in data["decisions"]:
                 decisions.append("- %s — %s (%s, %s)" % (html.escape(item["decision"]),
                                  html.escape(item["reason"]), ids[item["source_file"]], item["source_file"]))
-            upstream = [ids[p] for dep in run["dependencies"][name] for p in run["outputs"][dep]]
-            for path in run["outputs"][name]:
+            upstream = [ids[p] for dep in run["dependencies"][name] for p in paths(run, dep)]
+            for path in paths(run, name):
                 nodes.append(dict(id=ids[path], type="report", title=path, skill=name,
                                   source_file=path, upstream=upstream))
     rows = []

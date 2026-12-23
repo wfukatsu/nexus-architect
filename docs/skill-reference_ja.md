@@ -21,7 +21,7 @@
 | コマンド | モデル | 説明 |
 |---------|-------|------|
 | `/nexus:start` | inherit | ツールキット全体の入口：選択式の3ラウンド（目的／起点・終点・深掘り領域／計画の承認）のあと、計画が挙げる product・architect・infra・scalardb のスキルを順に実行する。承認済みの計画は質問を繰り返さずに再開する（--goal、--until、--focus、--replan）。ユーザーが入力して起動する。ユーザー入力でしか起動できないスキルのステップは、コマンドを提示して引き継ぐ |
-| `/nexus:orchestrate` | sonnet | CLI または Orca で既存レポートをレビュー。Orca では分析、ドメイン再設計、独立レビュー、回数を限定した修正も可能 (--reviewers, --via, --phase, --assign, --profile, --scope, --jobs, --max-revisions, --lang, --timeout, --resume, --run, --approve) |
+| `/nexus:orchestrate` | sonnet | CLI または Orca で既存レポートをレビュー。Orca では分析、ドメイン再設計、独立レビュー、回数を限定した修正も可能 (--reviewers, --via, --phase, --assign, --profile, --scope, --jobs, --max-revisions, --retries, --fallback, --name, --interval-minutes, --runs, --tick, --lang, --timeout, --resume, --run, --approve) |
 
 ## オーケストレーション
 
@@ -294,7 +294,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
-/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
+/nexus:orchestrate <review|analysis|schedule|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
@@ -399,7 +399,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 /architect:collect-delivery-metrics [--repo=<path>] [--provider=auto|github|gitlab] [--since=YYYY-MM-DD] [--limit=N] [--assume-human]
 /architect:analyze-estimate-variance [--members=<file.json>] [--min-n=N] [--since=YYYY-MM-DD] [--no-calibrate] [--lang=ja|en]
 /architect:report-token-cost [--once] [--follow] [--session=ID] [--since=7d] [--breakdown=tokens|cost] [--ascii] [--ambiguous-width=2] [--md] [--json] [--lang=ja|en]
-/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
+/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--local-usage=<coordinator>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 /architect:update-knowledge [--latest] [--status] [--bundle=<name>]
 /architect:revise-knowledge [--no-collect] [--doc=<path>] [--dry-run]
 /architect:doctor [project_dir] [--checkout=<path>]

@@ -83,6 +83,14 @@ def main():
         r = run()
         check("a contract that meets the checklist is clean", r.returncode == 0 and "clean" in r.stdout,
               r.stdout + r.stderr)
+        # rules/api/api-error-standard.md §2 puts the type URI first, without a row number.
+        uri_row = "| `https://example.com/problems/out-of-stock` | Out of stock | 409 | Stock | No | Orders |\n"
+        r = run(registry=uri_row)
+        check("the documented URI registry is accepted", r.returncode == 0, r.stderr)
+        rejects("URI rows still enforce the registered status", "the registry allows [422]",
+                lambda op, d: None, registry=uri_row.replace("409", "422"))
+        rejects("an unrelated URI cannot supply a matching slug", "is not in problem-types.md",
+                lambda op, d: None, registry=uri_row.replace("/problems/", "/other/"))
         rejects("an operation without operationId", "no operationId", lambda op, d: op.pop("operationId"))
         rejects("no security on the operation or the document", "placeOrder: no security",
                 lambda op, d: d.pop("security"))

@@ -14,9 +14,30 @@ the pull requests it releases are merged: the release commit touches three files
 ## Before starting
 
 - `main` holds everything to be released, the working tree is clean, and the last run on `main` is
-  green: `gh run list --branch main --limit 3`. Do not tag on a red or running pipeline.
+  green: `gh run list --branch main --limit 3`. Only the macOS capacity exception below may
+  replace a hosted result. Do not tag with any other failing or unfinished check.
 - The version, when not given: patch for fixes and documentation, minor for a new skill, flag or
   rule, read from what `git log v<last>..main` contains. Say which you chose and why.
+
+## macOS capacity fallback
+
+Use this exception for the feature PR, release PR and both merge commits. If an otherwise
+successful contracts run has unassigned macOS portability jobs, use a local Mac instead of
+waiting for hosted capacity. Check the trusted target SHA, then run from that checkout:
+
+```bash
+python3 tools/release_macos.py --run "$run_id" --sha "$sha" \
+  --python-39 "$python39" --python-3x "$current_python" > "$evidence_file"
+```
+
+For a queued job, also pass `--capacity-job=<job-id>` from a recent macOS cancellation
+with a hosted capacity annotation in this repository. For cancellations the tool checks
+the job's own annotation. Match the CI interpreter versions as closely as available.
+Keep evidence outside the release commit. Record the SHA, job IDs, interpreter versions
+and results separately from hosted successes. Check all other workflows and recheck the
+head and job states before merging or tagging. Never substitute an executed failure,
+a running test, a different job or a different commit. Do not change GitHub checks.
+If the helper fails, resolve the problem or wait for hosted results.
 
 ## Steps
 

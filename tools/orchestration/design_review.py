@@ -54,7 +54,8 @@ def check_resume(run, files):
                 "review without completed phases")
         designs.append({p: files[p] for p in run["outputs"]["redesign"]})
     for number, record in enumerate(revisions, 1):
-        require(record["status"] in ("completed", "failed") and record["agent"] == run["routes"]["redesign"],
+        require(record["status"] in ("completed", "failed") and
+                record["agent"] == run["phases"]["redesign"]["agent"],
                 "unconfirmed design revision")
         if record["status"] == "completed":
             designs.append(candidate(run, number, files))
