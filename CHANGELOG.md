@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [1.1.0] - 2026-12-23
+
+This release adds independent report reviews (#530), improves Windows and Python portability (#510, #523, #526, #527), checks property-test evidence and dependencies (#528), and refreshes the infrastructure references (#508, #529).
+
+### Added
+
+- `/nexus:orchestrate review` sends selected completed Architect reports to Claude Code, Codex or Antigravity, directly or through local Orca. Preview the scope before approval, inspect progress with `status` and retry failed reviewers. The original reports and gate verdict stay intact. See `docs/orchestration.md` and `tools/orchestration/runner.py`.
+- `rules/delivery/python-portability.md` and `samples/python-portability/` give generated Python a cross-platform baseline. `samples/property-testing/` demonstrates the property-test workflow with jetCheck.
+
+### Changed
+
+- `rules/delivery/property-testing.md` describes properties independently of the test library. `tools/lib/property_evidence.py` and `tools/lib/dependency_policy.py` check what the build actually ran and resolved.
+- The Kubernetes, GitLab CI/CD, external secrets and design checklist documents in `knowledge/okf-k8s-tf/` have been checked against their upstream sources.
+
+### Fixed
+
+- Shared state updates use `tools/lib/file_lock.py` across operating systems. Git Bash paths, UTF-8 output, plugin staging and Gradle process cleanup now work on native Windows. The Windows job in `.github/workflows/contracts.yml` runs the full contract suite.
+
 ## [1.0.1] - 2026-12-21
 
 Fixes for what code scanning and Dependabot found once they were enabled on the repository, and a security policy (pull requests #505 and #506).
