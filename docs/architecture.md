@@ -62,7 +62,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    Nexus["nexus<br/>1 skill: workflow planning"]
+    Nexus["nexus<br/>2 skills: workflow planning and independent review"]
     Product["product<br/>product pipeline"]
     Architect["architect<br/>architect pipeline, extension tier,<br/>backlog delivery, migration"]
     ScalarDB["scalardb<br/>ScalarDB development skills"]

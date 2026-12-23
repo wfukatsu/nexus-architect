@@ -22,7 +22,7 @@ tools/doctor.sh
 
 ### Quick Onboarding Guide by Objective
 
-With 143 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
+With 144 registered commands, Nexus Architect covers the full architecture lifecycle. Use the flowchart and decision table below to identify your ideal entry point:
 
 ```mermaid
 flowchart TD

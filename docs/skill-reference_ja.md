@@ -16,10 +16,12 @@
 選択式で確認し、計画（`work/workflow-plan.json`）を提示して承認を得てから、以下のスキルを計画の順に
 実行します。目的・終点・深掘り領域の定義はデータです：`skills/common/workflow-goals.json`。
 詳しくは [ワークフロー入口ガイド](workflow-entry_ja.md) を参照してください。
+分析後の追加レビューには [複数の AI による独立レビュー](orchestration_ja.md) を利用できます。
 
 | コマンド | モデル | 説明 |
 |---------|-------|------|
 | `/nexus:start` | inherit | ツールキット全体の入口：選択式の3ラウンド（目的／起点・終点・深掘り領域／計画の承認）のあと、計画が挙げる product・architect・infra・scalardb のスキルを順に実行する。承認済みの計画は質問を繰り返さずに再開する（--goal、--until、--focus、--replan）。ユーザーが入力して起動する。ユーザー入力でしか起動できないスキルのステップは、コマンドを提示して引き継ぐ |
+| `/nexus:orchestrate` | sonnet | 既存レポートを選択した CLI または Orca で独立レビュー。送信前の確認、進捗確認と失敗した担当の再試行に対応 (--reviewers, --via, --phase, --timeout, --resume, --run, --approve) |
 
 ## オーケストレーション
 
@@ -292,6 +294,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
+/nexus:orchestrate <review|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]

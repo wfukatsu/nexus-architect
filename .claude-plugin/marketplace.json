@@ -291,7 +291,8 @@
       ],
       "source": "./",
       "skills": [
-        "./skills/nexus/start"
+        "./skills/nexus/start",
+        "./skills/nexus/orchestrate"
       ]
     }
   ]
