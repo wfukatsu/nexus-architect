@@ -21,7 +21,7 @@
 | コマンド | モデル | 説明 |
 |---------|-------|------|
 | `/nexus:start` | inherit | ツールキット全体の入口：選択式の3ラウンド（目的／起点・終点・深掘り領域／計画の承認）のあと、計画が挙げる product・architect・infra・scalardb のスキルを順に実行する。承認済みの計画は質問を繰り返さずに再開する（--goal、--until、--focus、--replan）。ユーザーが入力して起動する。ユーザー入力でしか起動できないスキルのステップは、コマンドを提示して引き継ぐ |
-| `/nexus:orchestrate` | sonnet | 既存レポートを選択した CLI または Orca で独立レビュー。送信前の確認、進捗確認と失敗した担当の再試行に対応 (--reviewers, --via, --phase, --timeout, --resume, --run, --approve) |
+| `/nexus:orchestrate` | sonnet | CLI または Orca で既存レポートをレビュー。Orca では分析 6 フェーズの担当指定も可能。送信前の確認、進捗確認、失敗分の再試行に対応 (--reviewers, --via, --phase, --assign, --lang, --timeout, --resume, --run, --approve) |
 
 ## オーケストレーション
 
@@ -294,7 +294,7 @@ SLA/非機能要件までを導出する検証駆動パイプラインで、シ�
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
-/nexus:orchestrate <review|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
+/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]

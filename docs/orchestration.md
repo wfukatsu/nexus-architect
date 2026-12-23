@@ -1,10 +1,51 @@
-# Independent report review
+# Independent review and analysis with multiple agents
 
 [日本語ガイド](orchestration_ja.md)
 
-`/nexus:orchestrate` reviews existing Architect reports. It is an explicit, optional operation.
+`/nexus:orchestrate` reviews existing Architect reports or assigns six analysis phases to Orca workers.
 `/nexus:start`, `/architect:pipeline`, standalone Codex and Claude Code sessions and the Omnigent
 loader keep their existing behaviour. No provider discovery runs on those paths.
+
+## Run the analysis profile
+
+Use the [local Orca setup](#local-orca) below. From the coordinator worktree, preview a Git project
+outside that tree. Use absolute paths to the runner and project.
+
+```bash
+python3 "$runner" analysis "$project" --via=orca --lang=ja
+```
+
+The equivalent skill command is `/nexus:orchestrate analysis /path/to/app --via=orca --lang=ja`.
+English is the default. The scope is the Architect manifest's `analysis` profile at minimal depth.
+Each row waits for every phase in the preceding row to pass.
+
+| Batch | Phase and default agent |
+|---|---|
+| 1 | `investigate` → Codex |
+| 2 | `analyze` → Claude Code |
+| 3 | `evaluate-mmi` → Codex, `evaluate-ddd` → Claude Code |
+| 4 | `integrate-evaluations` → Antigravity, `map-domains` → Claude Code |
+
+Override a route with `--assign=analyze:codex`. Repeat once per changed phase, choosing
+`claude`, `codex` or `antigravity`. Check the preview and cost before repeating the **same**
+command with `--approve=<approval>`. Changing the files, instructions, language, routing,
+coordinator or timeout invalidates approval. The default timeout is 900 seconds per operation.
+
+**Analysis shares source.** Each worker gets the supported Git-tracked working files listed in
+`files` (up to 1 MiB of UTF-8 text), the phase skill with bundled references and the reports
+from completed batches. The allowlist in `tools/orchestration/analysis.py` covers source and
+selected build and configuration files. Hidden paths, generated outputs, untracked files and
+common credential filenames are excluded. Detected secret lines are replaced and listed in
+`redactions`. Check the actual source before approval. Detection is incomplete and even
+redacted code can be confidential. The shared Orca host must be trusted.
+
+The coordinator validates each phase's declared reports before publishing them to
+`work/orchestration/<id>/output/reports/`. Its own registry, context and audit trail live in
+`output/work/`. Existing project reports, gates and registries stay untouched. Use
+`status "$project" --run=<id>` to see task and dispatch IDs, or pass the output directory
+as the project to `review`. Retry a settled failure with the approved analysis command plus
+`--resume=<id>`. The runner checks the saved reports and skips completed phases. An
+unconfirmed dispatch blocks resume. This profile does not run design, code generation or delivery.
 
 ## Try a review
 

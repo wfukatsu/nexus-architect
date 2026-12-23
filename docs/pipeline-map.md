@@ -24,7 +24,7 @@ partition all 144.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
-| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow by goal, or request an independent review of completed reports from selected agents | 2 |
+| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow, review completed reports or assign the analysis phases through Orca | 2 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |

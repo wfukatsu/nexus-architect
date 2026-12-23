@@ -1,33 +1,19 @@
 #!/usr/bin/env python3
-"""Opt-in independent review. Preview performs no provider calls or project writes."""
+"""Opt-in review and analysis. Preview performs no provider calls or project writes."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-import datetime
 import json
 from pathlib import Path
-import re
 import shutil
 import sys
-import tempfile
 import threading
 import uuid
 
 import adapters
 from adapters import require
 from inputs import digest, safe_path, security_masking, snapshot
-import atomic_replace
+from execution import load, now, save, state_path
 import file_lock
-
-
-def now():
-    return datetime.datetime.now(datetime.timezone.utc).isoformat()
-
-
-def save(path, value):
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
-        json.dump(value, tmp, indent=2, ensure_ascii=False)
-        tmp.write("\n")
-    atomic_replace.replace(tmp.name, str(path))
 
 
 def validate(answer, files):
@@ -60,15 +46,6 @@ def summarize(run):
     run["status"] = ("completed" if all(a["status"] == "completed" for a in run["agents"].values())
                      else "incomplete")
     run["finished_at"] = now()
-
-
-def state_path(project, run_id):
-    require(re.fullmatch("[0-9a-f]{32}", run_id), "invalid run id")
-    return safe_path(project, "work/orchestration/" + run_id + "/execution.json")
-
-
-def load(path):
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def run_review(project, args):
@@ -167,6 +144,14 @@ def main(argv):
     review.add_argument("--timeout", type=int, default=900)
     review.add_argument("--approve")
     review.add_argument("--resume")
+    analysis = commands.add_parser("analysis", allow_abbrev=False)
+    analysis.add_argument("project")
+    analysis.add_argument("--via", required=True, choices=["orca"])
+    analysis.add_argument("--assign", action="append", default=[])
+    analysis.add_argument("--lang", choices=["en", "ja"], default="en")
+    analysis.add_argument("--timeout", type=int, default=900)
+    analysis.add_argument("--approve")
+    analysis.add_argument("--resume")
     status = commands.add_parser("status", allow_abbrev=False)
     status.add_argument("project")
     status.add_argument("--run", required=True)
@@ -175,10 +160,13 @@ def main(argv):
         project = Path(args.project).resolve(strict=True)
         if args.command == "status":
             result = load(state_path(project, args.run))
+        elif args.command == "analysis":
+            from analysis import run_analysis
+            result = run_analysis(project, args)
         else:
             result = run_review(project, args)
         print(json.dumps(result, ensure_ascii=False))
-        return int(args.command == "review" and result["status"] == "incomplete")
+        return int(args.command != "status" and result["status"] == "incomplete")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1

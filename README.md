@@ -2,7 +2,7 @@
 
 System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 144 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
-- **nexus** (2 skills) — `/nexus:start` scopes and runs an approved plan. [Optional independent review](docs/orchestration.md) uses `/nexus:orchestrate` with local CLIs or Orca.
+- **nexus** (2 skills) — `/nexus:start` scopes and runs an approved plan. [`/nexus:orchestrate`](docs/orchestration.md) reviews reports with local CLIs or Orca and can assign analysis phases through Orca.
 - **product** (29 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
 - **architect** (98 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
 - **scalardb** (11 skills) — ScalarDB application development toolkit
@@ -213,7 +213,7 @@ partition all 144.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
-| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow by goal, or request an independent review of completed reports from selected agents | 2 |
+| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow, review completed reports or assign the analysis phases through Orca | 2 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions before deep design; hands off to `/architect:define-requirements` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |
