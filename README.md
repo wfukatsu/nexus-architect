@@ -2,7 +2,7 @@
 
 System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 144 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
-- **nexus** (2 skills) — `/nexus:start` scopes and runs an approved plan. [`/nexus:orchestrate`](docs/orchestration.md) reviews reports with local CLIs or Orca and can assign analysis phases through Orca.
+- **nexus** (2 skills) — `/nexus:start` scopes and runs an approved plan. [`/nexus:orchestrate`](docs/orchestration.md) reviews reports with local CLIs or Orca and can delegate analysis, domain redesign and independent review through Orca.
 - **product** (29 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
 - **architect** (98 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
 - **scalardb** (11 skills) — ScalarDB application development toolkit
@@ -213,7 +213,7 @@ partition all 144.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
-| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow, review completed reports or assign the analysis phases through Orca | 2 |
+| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow, review completed reports or use Orca for analysis, domain redesign and review | 2 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions before deep design; hands off to `/architect:define-requirements` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |
@@ -413,6 +413,11 @@ the tree, per-item delivery stages and an action menu that hands you the next co
 each phase's status, declared-output completion, what is running right now and its cost — and marks
 a finished phase `stale` once an upstream one changed after it, down the whole dependency chain. Both let
 you ask Claude about the selected row (`a`) and launch the generated command (`--exec`).
+
+For [orchestrated runs](docs/orchestration.md), use
+`/architect:report-status --view=orchestration --once` at the original project root.
+This separate view shows each agent's tasks, failures and measured costs. Add
+`--run=<id>` to select a particular run.
 
 To *read* the output rather than watch it, `tools/docs-site.sh` serves `reports/` as a local
 documentation site (Blume): one page per report with Mermaid rendered, the OpenAPI/AsyncAPI specs as

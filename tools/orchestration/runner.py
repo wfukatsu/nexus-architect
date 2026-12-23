@@ -7,31 +7,17 @@ from pathlib import Path
 import shutil
 import sys
 import threading
+import time
 import uuid
 
 import adapters
 from adapters import require
-from inputs import digest, safe_path, security_masking, snapshot
+from inputs import digest, safe_path, snapshot
+import metrics
+import profiles
+from review_result import validate
 from execution import load, now, save, state_path
 import file_lock
-
-
-def validate(answer, files):
-    require(isinstance(answer, dict) and set(answer) == set(adapters.SCHEMA["required"]),
-            "invalid review fields")
-    require(isinstance(answer["summary"], str) and answer["summary"].strip(), "empty review")
-    for name in ("reviewed", "limitations"):
-        require(isinstance(answer[name], list) and all(isinstance(t, str) for t in answer[name]),
-                "invalid " + name)
-    require(set(answer["reviewed"]) == set(files), "incomplete review coverage")
-    require(isinstance(answer["findings"], list), "invalid findings")
-    for finding in answer["findings"]:
-        require(isinstance(finding, dict) and set(finding) == {"severity", "path", "evidence", "issue"}
-                and all(isinstance(v, str) and v.strip() for v in finding.values())
-                and finding["severity"] in ("critical", "major", "minor")
-                and finding["path"] in files and finding["evidence"] in files[finding["path"]],
-                "invalid finding or evidence")
-    require(not security_masking.scan_text(json.dumps(answer, ensure_ascii=False)), "unsafe review result")
 
 
 def summarize(run):
@@ -46,6 +32,7 @@ def summarize(run):
     run["status"] = ("completed" if all(a["status"] == "completed" for a in run["agents"].values())
                      else "incomplete")
     run["finished_at"] = now()
+    run["metrics"] = metrics.summary(run)
 
 
 def run_review(project, args):
@@ -108,7 +95,8 @@ def run_review(project, args):
                         save(path, run)
 
             record = run["agents"][agent]
-            update(status="running", started_at=now(), attempts=record["attempts"] + 1,
+            start = time.monotonic()
+            update(status="running", started_at=now(), finished_at=None, **metrics.begin(record),
                    error=None, worker_status=None, task=None, dispatch=None)
             try:
                 if workspace:
@@ -116,7 +104,7 @@ def run_review(project, args):
                     answer = adapters.supervised(agent, files, language, args.timeout, workspace,
                                                  run["orca_run"], update)
                 else:
-                    answer = adapters.direct(agent, files, language, args.timeout)
+                    answer = adapters.direct(agent, files, language, args.timeout, update)
                 validate(answer, files)
             except (OSError, ValueError, TypeError, KeyError) as error:
                 # An ambiguous launch or monitor timeout can leave a worker alive. Never redispatch it.
@@ -125,6 +113,8 @@ def run_review(project, args):
                 update(status="unconfirmed" if unsettled else "failed", error=message, finished_at=now())
             else:
                 update(status="completed", result=answer, finished_at=now())
+            finally:
+                update(duration_s=metrics.elapsed(start))
 
         with ThreadPoolExecutor(max_workers=len(pending)) as pool:
             list(pool.map(review, pending))
@@ -148,6 +138,11 @@ def main(argv):
     analysis.add_argument("project")
     analysis.add_argument("--via", required=True, choices=["orca"])
     analysis.add_argument("--assign", action="append", default=[])
+    analysis.add_argument("--profile", choices=list(profiles.PROMPTS), default="balanced")
+    analysis.add_argument("--scope", choices=["analysis", "design", "review"], default="analysis")
+    analysis.add_argument("--reviewers")
+    analysis.add_argument("--jobs", type=int, choices=[1, 2, 3], default=3)
+    analysis.add_argument("--max-revisions", type=int, choices=range(4), default=0)
     analysis.add_argument("--lang", choices=["en", "ja"], default="en")
     analysis.add_argument("--timeout", type=int, default=900)
     analysis.add_argument("--approve")

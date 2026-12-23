@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Live dashboard for a nexus-architect project, in four views:
+# Live dashboard for a nexus-architect project:
 #
 #   product    the product pipeline's phase tree — each phase's status
 #              (pending/in_progress/completed/failed/skipped), how many of its declared
@@ -11,7 +11,7 @@
 #   backlog    the Epic -> Sub-Epic -> Issue delivery tree with each item's status and
 #              its Implemented / Reviewed / Merged stages
 #
-# Every view shares the action menu that generates the slash command to run next, the
+# These views share the action menu that generates the slash command to run next, the
 # `a` key that asks Claude about the selected row, and `?` for help. Tab switches views,
 # skipping the ones this project has nothing behind.
 #
@@ -45,6 +45,9 @@
 #              that emits an escape sequence ncurses cannot map delivers a bare Esc
 #
 # Options:
+#   --view=orchestration [--run=ID]  read-only agent and cost summary for one run
+#                      (latest by default). Supports --once, --watch, --lang and --json.
+#                      No action menu or tracker access. Ctrl-C stops refreshing.
 #   --view=product|architect|codegen|backlog|pipeline|auto
 #                      which view to open (default auto: the detected pipeline when the
 #                      project has work/pipeline-progress.json, else backlog).
@@ -123,6 +126,7 @@ EPIC=""
 PLUGIN=""
 GROUP=""
 PHASE=""
+RUN_ID=""
 
 usage() { awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; next } NR>1 { exit }' "$0"; }
 die() { echo "nexus-status: $*" >&2; exit 1; }
@@ -134,6 +138,7 @@ for arg in "$@"; do
     --watch=*|--live=*) MODE=live; INTERVAL="${arg#*=}" ;;
     --once)          MODE=once ;;
     --view=*)        VIEW="${arg#*=}" ;;
+    --run=*)         RUN_ID="${arg#*=}" ;;
     --plugin=*)      PLUGIN="${arg#*=}" ;;
     --group=*)       GROUP="${arg#*=}" ;;
     --phase=*)       PHASE="${arg#*=}" ;;
@@ -160,6 +165,20 @@ for arg in "$@"; do
 done
 
 command -v python3 >/dev/null 2>&1 || die "python3 is required"
+if [ "$VIEW" = orchestration ]; then
+  [ "$MD_REQUESTED" = 0 ] && [ "$EXEC" = 0 ] && [ -z "$PHASE$PLUGIN$EPIC$GROUP" ] ||
+    usage_die "orchestration supports --run, --lang, --json, --watch and --once"
+  options=()
+  if [ -n "$RUN_ID" ]; then options+=("--run=$RUN_ID"); fi
+  if [ -n "$LANG_OPT" ]; then options+=("--lang=$LANG_OPT"); fi
+  if [ "$JSON_OUT" = 1 ]; then
+    options+=(--json)
+  elif [ "$MODE" = live ] || { [ "$MODE" = auto ] && [ -t 1 ]; }; then
+    options+=("--watch=$INTERVAL")
+  fi
+  exec python3 "$SCRIPT_DIR/orchestration/dashboard.py" "${PROJECT_DIR:-$PWD}" ${options[@]+"${options[@]}"}
+fi
+[ -z "$RUN_ID" ] || usage_die "--run needs --view=orchestration"
 [ -f "$LIB/pipeline_status_data.py" ] || die "missing helper: $LIB/pipeline_status_data.py"
 
 case "$VIEW" in

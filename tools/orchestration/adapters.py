@@ -5,6 +5,7 @@ import re
 import subprocess
 import tempfile
 import time
+import metrics
 
 PROGRAMS = {"claude": "claude", "codex": "codex", "antigravity": "agy"}
 FOCUS = {
@@ -54,15 +55,26 @@ def prompt(agent, language):
             "context in limitations. Do not claim to have inspected source code.")
 
 
-def direct(agent, files, language, timeout):
+def direct(agent, files, language, timeout, update=None):
     with tempfile.TemporaryDirectory(prefix="nx-review-") as tmp:
         request = prompt(agent, language)
         payload = json.dumps(files, ensure_ascii=False)
         if agent == "codex":
             Path(tmp, "schema.json").write_text(SCHEMA_TEXT, encoding="utf-8")
             args = ["codex", "exec", "--ephemeral", "--ignore-user-config", "--skip-git-repo-check",
-                    "--sandbox", "read-only", "--output-schema", "schema.json", "-"]
-            return json.loads(invoke(args, tmp, request + "\n" + payload, timeout))
+                    "--sandbox", "read-only", "--json", "--output-schema", "schema.json", "-"]
+            answer = None
+            for line in invoke(args, tmp, request + "\n" + payload, timeout).splitlines():
+                event = json.loads(line)
+                require(isinstance(event, dict) and event.get("type") not in ("turn.failed", "error"),
+                        "Codex review failed")
+                if event.get("type") == "turn.completed" and update:
+                    update(usage=metrics.provider_usage(event))
+                elif event.get("type") == "item.completed" and event["item"]["type"] == "agent_message":
+                    answer = event["item"]["text"]
+                elif "type" not in event:
+                    answer = event
+            return json.loads(answer) if isinstance(answer, str) else answer
         if agent == "claude":
             args = ["claude", "-p", "--output-format", "json", "--tools", "", "--strict-mcp-config",
                     "--disable-slash-commands", "--no-session-persistence", "--json-schema", SCHEMA_TEXT]
@@ -75,6 +87,8 @@ def direct(agent, files, language, timeout):
         result = json.loads(invoke(args, tmp, data, timeout))
         require(isinstance(result, dict) and not result.get("is_error") and not result.get("error")
                 and not result.get("permission_denials"), "provider error or denied tool")
+        if update:
+            update(usage=metrics.provider_usage(result))
         return result.get("structured_output")
 
 
@@ -129,12 +143,12 @@ def orca_answer(raw, folder):
     return answer
 
 
-def supervised(agent, files, language, timeout, workspace, run, update):
+def supervised(agent, files, language, timeout, workspace, run, update, instructions=""):
     # The worker reads an isolated copy. The original project is never the Orca worktree.
     with tempfile.TemporaryDirectory(dir=workspace, prefix="nx-review-") as tmp:
         folder = Path(tmp)
         (folder / "review.json").write_text(json.dumps(files, ensure_ascii=False), encoding="utf-8")
-        spec = (prompt(agent, language) + " Input file: " + folder.name + "/review.json. "
+        spec = (prompt(agent, language) + instructions + " Input file: " + folder.name + "/review.json. "
                 "Use exactly the top-level keys of the input JSON as reviewed paths. "
                 "For each finding copy one short, contiguous, verbatim quote from the decoded "
                 "report at its path. Do not abbreviate, join excerpts or add line numbers. "
@@ -161,7 +175,7 @@ def dispatch(agent, spec, timeout, workspace, run, update):
         row = next((t for t in listing["tasks"] if t["id"] == task), None)
         require(row and row.get("dispatch_id", dispatch) == dispatch, "Orca task changed")
         state = row["status"]
-        update(worker_status=state)
+        update(worker_status=state, usage=metrics.provider_usage(row))
         if state == "completed":
             return row.get("result")
         require(state in ("pending", "ready", "dispatched", "blocked"), "Orca worker failed")

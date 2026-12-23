@@ -14,9 +14,12 @@ def now():
 
 
 def save(path, value):
+    save_text(path, json.dumps(value, indent=2, ensure_ascii=False) + "\n")
+
+
+def save_text(path, text):
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
-        json.dump(value, tmp, indent=2, ensure_ascii=False)
-        tmp.write("\n")
+        tmp.write(text)
     atomic_replace.replace(tmp.name, str(path))
 
 

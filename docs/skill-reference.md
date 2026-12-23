@@ -21,7 +21,7 @@ For a separate review of an existing project's reports, see [Independent report 
 | Command | Model | Description |
 |---------|-------|-------------|
 | `/nexus:start` | inherit | Entry point for the whole toolkit: three rounds of selection (goal; where it starts, how far it goes, focus areas; plan approval), then the product, architect, infra and scalardb skills the plan names, in order. Resumes an approved plan without asking again (--goal, --until, --focus, --replan). Typed by the user; a step whose skill is user-typed is handed over as a command |
-| `/nexus:orchestrate` | sonnet | Review reports via CLI or Orca, or route six analysis phases through Orca. Preview, approve, inspect status and retry failures (--reviewers, --via, --phase, --assign, --lang, --timeout, --resume, --run, --approve) |
+| `/nexus:orchestrate` | sonnet | Review reports via CLI or Orca, or use Orca for analysis, optional domain redesign, independent review and bounded revisions (--reviewers, --via, --phase, --assign, --profile, --scope, --jobs, --max-revisions, --lang, --timeout, --resume, --run, --approve) |
 
 ## Orchestration
 
@@ -174,7 +174,7 @@ merges).
 | `/architect:collect-delivery-metrics` | haiku | Merged pull / merge requests from GitHub (`gh`) or GitLab (`glab`) as one record per work item: author, cycle time, recorded time, size, estimate, agent involvement (`tools/lib/delivery_metrics.py`) |
 | `/architect:analyze-estimate-variance` | sonnet | Estimate against actual per member, per kind of work and with or without an agent: strengths and weaknesses on like work, estimate accuracy, the measured factors the estimators apply (`tools/lib/estimate_variance.py`) |
 | `/architect:report-token-cost` | haiku | Terminal report of the recorded actual agent cost — interactive two-pane dashboard by default (10s poll; selection above, detail/session log below), `--once`, `--follow`, `--session=ID`, `--since`, `--breakdown=tokens\|cost` (dashboard defaults to `$`, `b` toggles), `--ascii`, `--ambiguous-width=2`, `--debug`, `--md`, `--json` |
-| `/architect:report-status` | haiku | Terminal dashboard for pipeline progress: phase tree with status (`stale` once an upstream phase changed after it finished), declared-output completion, "running now" heartbeat, unmet dependencies and per-phase cost, with a next-command action menu, an ask-Claude key and `Tab` cycling its four views — Product, Architect, Code Generation, Backlog Delivery (wraps `tools/nexus-status.sh`) |
+| `/architect:report-status` | haiku | Terminal dashboard for pipeline progress: phase tree with status (`stale` once an upstream phase changed after it finished), declared-output completion, "running now" heartbeat, unmet dependencies and per-phase cost, with a next-command action menu, an ask-Claude key and `Tab` cycling its four views — Product, Architect, Code Generation, Backlog Delivery (wraps `tools/nexus-status.sh`). The separate orchestration view shows each agent’s progress, failures and measured costs. |
 
 ## Utility
 
@@ -294,7 +294,7 @@ path by their router, so they are not slash commands and have no signature here.
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
-/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
+/nexus:orchestrate <review|analysis|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
@@ -399,7 +399,7 @@ path by their router, so they are not slash commands and have no signature here.
 /architect:collect-delivery-metrics [--repo=<path>] [--provider=auto|github|gitlab] [--since=YYYY-MM-DD] [--limit=N] [--assume-human]
 /architect:analyze-estimate-variance [--members=<file.json>] [--min-n=N] [--since=YYYY-MM-DD] [--no-calibrate] [--lang=ja|en]
 /architect:report-token-cost [--once] [--follow] [--session=ID] [--since=7d] [--breakdown=tokens|cost] [--ascii] [--ambiguous-width=2] [--md] [--json] [--lang=ja|en]
-/architect:report-status [--once] [--view=product|architect|codegen|backlog] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
+/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]
 /architect:update-knowledge [--latest] [--status] [--bundle=<name>]
 /architect:revise-knowledge [--no-collect] [--doc=<path>] [--dry-run]
 /architect:doctor [project_dir] [--checkout=<path>]

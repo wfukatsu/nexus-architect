@@ -2,7 +2,7 @@
 description: |
   Show the architect pipeline's progress on the terminal: phase status, staleness, outputs, what is
   running and what it cost.
-argument-hint: '[--once] [--view=product|architect|codegen|backlog] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]'
+argument-hint: '[--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/tools/nexus-status.sh *)
   - 'Bash("${CLAUDE_PLUGIN_ROOT}/tools/nexus-status.sh" *)'
@@ -17,7 +17,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/architect:report-status [--once] [--view=product|architect|codegen|backlog] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]`
+**Usage:** `/architect:report-status [--once] [--view=product|architect|codegen|backlog|orchestration] [--run=<id>] [--group=core|extension] [--phase=<name>] [--exec] [--json] [--md] [--ascii] [--ambiguous-width=2] [--lang=ja|en]`
 
 Wraps ${CLAUDE_PLUGIN_ROOT}/tools/nexus-status.sh, which on a terminal defaults to a live dashboard
 polling work/pipeline-progress.json every 10s, with an action menu that generates the next slash
@@ -34,6 +34,10 @@ disagree — and can pick a phase and get the exact slash command to run next.
 
 ## Inputs
 
+For `--view=orchestration`, read only the run under `work/orchestration/<id>/execution.json`
+through the dashboard command below. Run it from the original project root. It needs no
+pipeline registry. The remaining inputs and interactive tabs apply to the other views.
+
 | File | Written by | Role |
 |------|-----------|------|
 | `work/pipeline-progress.json` | /architect:init-output + every phase | Required — phase status, options, errors, display language |
@@ -45,6 +49,12 @@ disagree — and can pick a phase and get the exact slash command to run next.
 ## Execution
 
 One script does the whole job: `${CLAUDE_PLUGIN_ROOT}/tools/nexus-status.sh`.
+
+For an orchestration request, use `--view=orchestration --once` with the requested
+`--run=<id>` (default most recently updated), `--lang` or `--json`, then stop.
+Report failures, pending work and review status. A question mark or null means usage
+is unavailable. A partial subtotal only covers the indicated number of attempts. This
+view has no action menu, pipeline filters, Markdown export or agent dispatch.
 
 | Invocation | Command | Effect |
 |-----------|---------|--------|
@@ -79,7 +89,7 @@ run, prefixing with `!` inside Claude Code:
 Always pass `--once` (or `--json`/`--md`) when running it yourself: with no mode flag
 the script starts the live dashboard on a terminal, which never exits on its own.
 
-## The four views
+## The four interactive tabs
 
 The dashboard is one tool with four tabs, cycled with `Tab` / `Shift-Tab` and selectable
 directly with `--view=`. Each keeps its own selection, folds and status filter, and a tab

@@ -14,6 +14,8 @@ from unittest import mock
 
 import runner
 import adapters
+import dashboard
+import metrics
 
 REAL_INVOKE = adapters.invoke
 
@@ -87,6 +89,22 @@ class Review(unittest.TestCase):
             self.assertIn(self.rel, (Path(cwd) / "review.json").read_text(encoding="utf-8"))
         return json.dumps({"structured_output": self.answer})
 
+    def test_codex_usage_from_transport_only(self):
+        events = [dict(type="turn.started"),
+                  dict(type="item.completed", item=dict(type="agent_message", text=json.dumps(self.answer))),
+                  dict(type="turn.completed", usage=dict(input_tokens=41, cached_input_tokens=13,
+                                                         output_tokens=20, cost_usd=0))]
+        record = {}
+        with mock.patch("adapters.invoke", return_value="\n".join(map(json.dumps, events))):
+            answer = adapters.direct("codex", {}, "Japanese", 10, record.update)
+        self.assertEqual(answer, self.answer)
+        self.assertEqual(record["usage"], events[-1]["usage"])
+        self.assertEqual(metrics.provider_usage(dict(usage=dict(input_tokens=-1, output_tokens=True),
+                                                     total_cost_usd=float("inf"))), {})
+        stats = metrics.usage_totals([dict(started_at="start", **record)])
+        self.assertEqual(stats["cost_usd"], 0)
+        self.assertEqual(stats["output_tokens"], 20)
+
     def test_preview_no_io_or_dispatch_and_changed_inputs_refused(self):
         key = self.preview()
         self.assertFalse((self.work / "orchestration").exists())
@@ -118,7 +136,11 @@ class Review(unittest.TestCase):
         self.assertEqual(run["status"], "incomplete")
         self.failed.clear()
         key = "--resume=" + run["id"]
-        self.execute(0, key)
+        completed = self.execute(0, key)
+        summary = dashboard.overview(completed)
+        self.assertEqual(summary["agents"]["antigravity"]["failed_attempts"], 1)
+        self.assertEqual(summary["metrics"]["attempts"], 4)
+        self.assertEqual(summary["findings"], 1)
         self.assertEqual(self.calls.count("agy"), 2)
         self.assertEqual(self.calls.count("codex"), 1)
         self.report.write_text('{"verdict":"PASS"}', encoding="utf-8")
