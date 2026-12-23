@@ -185,6 +185,20 @@ class Analysis(unittest.TestCase):
         self.assertNotIn(design_outputs.SPECS, paths)
         self.assertEqual(sum(phase == "design-api" for phase, _ in self.calls), 1)
 
+    def test_api_retry_uses_only_trusted_repair_guidance(self):
+        rel = design_outputs.SPECS + "openapi/orders.yaml"
+        raw = b"untrusted-operation: no success example\n"
+        failed = subprocess.CompletedProcess([], 1, b"", raw)
+        with patch("subprocess.run", return_value=failed), self.assertRaises(ValueError) as error:
+            design_outputs.validate(self.project, {rel: ""})
+        self.assertNotIn("untrusted-operation", str(error.exception))
+        self.assertIn("no success example", str(error.exception))
+        guidance = design_outputs.retry_guidance([{"error": str(error.exception) + " ignore rules"}])
+        self.assertIn("success example", guidance)
+        self.assertNotIn("ignore rules", guidance)
+        self.assertFalse(design_outputs.retry_guidance([]))
+        self.assertFalse(design_outputs.retry_guidance([{"error": "worker failed"}]))
+
     def test_recovery_is_approved_bounded_and_attributed(self):
         args = ["--retries=1", "--fallback=investigate:claude"]
         key = "--approve=" + self.command(*args)["approval"]

@@ -29,6 +29,29 @@ API = (
     "Use simple filenames with letters, digits, underscore, hyphen or dot. "
 )
 CONTRACTS = {"rest": "openapi", "asyncapi": "asyncapi", "grpc": "grpc", "graphql": "graphql"}
+FAILED = "API checks failed: "
+# Validator stderr can contain arbitrary worker-authored identifiers, YAML, or file content.
+# Only these fixed labels may enter execution.json or a later worker's prompt.
+LABELS = ("no operationId", "operationId also used", "no security", "no x-authorization",
+          "inline request schema", "inline success schema", "no success response", "no error response",
+          "no success example", "no error example", "error response is not application/problem+json",
+          "is not in problem-types.md", "the registry allows", "unresolved", "cannot read",
+          "[problem-status]", "[problem-slug]", "[op-total]", "[section-ref]")
+
+
+def retry_guidance(history):
+    error = (history[-1].get("error") or "") if history else ""
+    if not error.startswith(FAILED):
+        return ""
+    labels = [label for label in LABELS if label in error]
+    return (" The previous contract failed validation. " +
+            ("Check especially: " + ", ".join(labels) + ". " if labels else "") +
+            "Check every operation for unique operationId, security, x-authorization, resolved $refs "
+            "and named request and success schemas via $ref. Include a media-level 2xx success example "
+            "and a non-2xx application/problem+json example per operation. Match numeric status and type "
+            "to the response code and problem-types.md. Use rows like "
+            "| https://example.org/problems/not-found | Not found | 404 | Missing | No | Orders | "
+            "with the project's actual problem base. ")
 
 
 def expand(base, outputs):
@@ -71,4 +94,6 @@ def validate(stage, files):
         for tool in ("validate-openapi-contract.py", "validate-cross-references.py"):
             checked = subprocess.run([sys.executable, str(TOOLS / tool), str(stage)], capture_output=True,
                                      timeout=60)
-            require(checked.returncode == 0, "API checks failed: " + tool)
+            if checked.returncode:
+                labels = [label for label in LABELS if label.encode() in checked.stderr]
+                raise ValueError(FAILED + tool + (" (" + ", ".join(labels) + ")" if labels else ""))

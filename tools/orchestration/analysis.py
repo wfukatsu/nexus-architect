@@ -193,7 +193,8 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False):
                 (design_review.REVISION if revision else "") +
                 (" Use legacy analysis, minimal depth, no UI or UX phase. Create all listed Markdown "
                  "files relative to project, making directories as needed. " if run["scope"] != "full-design"
-                 else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
+                 else design_outputs.RULES + (design_outputs.API + design_outputs.retry_guidance(
+                     phase.get("history", [])) if name == "design-api" else "") +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
