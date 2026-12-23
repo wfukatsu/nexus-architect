@@ -30,6 +30,8 @@ API = (
 )
 CONTRACTS = {"rest": "openapi", "asyncapi": "asyncapi", "grpc": "grpc", "graphql": "graphql"}
 FAILED = "API checks failed: "
+INVALID = "invalid API style decisions"
+STYLE_FIELDS = ("surface_id", "scalardb_backed", *styles.STRING_FIELDS, *styles.STRING_LIST_FIELDS)
 # Validator stderr can contain arbitrary worker-authored identifiers, YAML, or file content.
 # Only these fixed labels may enter execution.json or a later worker's prompt.
 LABELS = ("no operationId", "operationId also used", "no security", "no x-authorization",
@@ -40,10 +42,22 @@ LABELS = ("no operationId", "operationId also used", "no security", "no x-author
 
 
 def retry_guidance(history):
-    error = (history[-1].get("error") or "") if history else ""
-    if not error.startswith(FAILED):
+    errors = [a.get("error") or "" for a in history]
+    guidance = ""
+    if any(error.startswith(INVALID) for error in errors):
+        guidance = (" Recheck the surfaces array before submission. Each surface_id must be unique "
+                    "and match [A-Za-z0-9][A-Za-z0-9._-]*. Use a lowercase selected_style of rest, "
+                    "graphql, hybrid, grpc or asyncapi. Set scalardb_backed to the JSON boolean false. "
+                    "Use nonempty arrays of nonempty strings for " + ", ".join(styles.STRING_LIST_FIELDS) +
+                    ". All remaining required fields must be nonempty strings, even in Japanese. ")
+    checks = [error for error in errors if error.startswith(FAILED)]
+    return guidance + contract_guidance(checks)
+
+
+def contract_guidance(checks):
+    if not checks:
         return ""
-    labels = [label for label in LABELS if label in error]
+    labels = [label for label in LABELS if any(label in error for error in checks)]
     return (" The previous contract failed validation. " +
             ("Check especially: " + ", ".join(labels) + ". " if labels else "") +
             "Check every operation for unique operationId, security, x-authorization, resolved $refs "
@@ -78,7 +92,11 @@ def expand(base, outputs):
 
 def render(files, language):
     document = json.loads(files[STYLE + ".json"])
-    require(not styles.validate_document(document), "invalid API style decisions")
+    errors = styles.validate_document(document)
+    if errors:
+        # Surface names and malformed JSON values can contain arbitrary instructions.
+        fields = [field for field in STYLE_FIELDS if any("." + field + ":" in s for s in errors)]
+        raise ValueError(INVALID + (" (" + ", ".join(fields) + ")" if fields else ""))
     protocols = {Path(p).parent.name for p in files if p.startswith(SPECS)} & set(CONTRACTS.values())
     for surface in document["surfaces"]:
         style = surface["selected_style"]

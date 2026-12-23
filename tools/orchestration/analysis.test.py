@@ -199,6 +199,20 @@ class Analysis(unittest.TestCase):
         self.assertFalse(design_outputs.retry_guidance([]))
         self.assertFalse(design_outputs.retry_guidance([{"error": "worker failed"}]))
 
+    def test_style_retry_lists_fields_without_worker_values(self):
+        malformed = {"surface_id": "untrusted-identifier", "selected_style": "REST",
+                     "scalardb_backed": False, "operations": []}
+        with self.assertRaises(ValueError) as error:
+            design_outputs.render({design_outputs.STYLE + ".json":
+                                   json.dumps({"surfaces": [malformed]})}, "en")
+        self.assertNotIn("untrusted-identifier", str(error.exception))
+        self.assertIn("operations", str(error.exception))
+        self.assertIn("selected_style", str(error.exception))
+        notes = design_outputs.retry_guidance([{"error": "API checks failed: validate-openapi-contract.py"},
+                                                {"error": "invalid API style decisions"}])
+        self.assertIn("selected_style", notes)
+        self.assertIn("success example", notes)
+
     def test_recovery_is_approved_bounded_and_attributed(self):
         args = ["--retries=1", "--fallback=investigate:claude"]
         key = "--approve=" + self.command(*args)["approval"]
