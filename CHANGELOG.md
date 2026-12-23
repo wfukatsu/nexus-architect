@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [1.3.0] - 2026-12-23
+
+Orca can now carry an Architect analysis through domain redesign, independent review and optional revisions (#534).
+
+### Added
+
+- Choose `--profile=balanced|speed|quality|cost` and set the concurrency limit with `--jobs=1|2|3` on `/nexus:orchestrate analysis`. The preview shows which sources and reports each worker will receive. See `docs/orchestration.md` and `tools/orchestration/profiles.py`.
+- Use `--scope=design` for the bounded context design and context map, or `--scope=review` to have other agents review those two reports. Set `--max-revisions=1` through `3` to allow document corrections and fresh reviews. The default is zero. Critical findings and decisions requiring human input stop automatic edits. `tools/orchestration/design_review.py` keeps the original and each revision separate.
+- Open `/architect:report-status --view=orchestration --once` to see progress, failures and measured usage by agent. Add `--run=<id>` to select a run. `tools/nexus-status.sh` shows which token counts and costs are unavailable.
+
+### Changed
+
+- `tools/orchestration/handoff.py` checks evidence against the reports and passes unanswered questions, decision rationales and report dependencies to later phases. Runs created before 1.3.0 remain available through `status`. To use the new handoff format for an older analysis, start with a fresh preview.
+- The default scope still runs six analysis phases. Standalone Claude Code and Codex workflows are unchanged.
+
 ## [1.2.0] - 2026-12-23
 
 You can now assign the six Architect analysis phases to Claude Code, Codex and Antigravity through local Orca (#531).

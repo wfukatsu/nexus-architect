@@ -7,6 +7,21 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [1.3.0] - 2026-12-23
+
+Orca で分析結果を引き継ぎ、ドメイン再設計、別の担当によるレビュー、必要に応じた修正と再レビューまで進められるようになりました（#534）。
+
+### 追加
+
+- `/nexus:orchestrate analysis` の `--profile=balanced|speed|quality|cost` で標準・速度優先・品質優先・コスト優先のいずれかを選び、`--jobs=1|2|3` で同時実行数の上限を指定できます。各担当に渡すソースとレポートはプレビューで確認できます。詳細は `docs/orchestration_ja.md` と `tools/orchestration/profiles.py` を参照してください。
+- `--scope=design` で境界づけられたコンテキストの設計書とコンテキストマップを作成します。`--scope=review` を選ぶと、設計者とは別の担当がこの 2 件をレビューします。`--max-revisions` の既定値は 0 で、1〜3 を指定するとその回数を上限に文書を修正し、再レビューします。重大な指摘や人の判断を要する事項があれば自動修正を停止します。`tools/orchestration/design_review.py` が原本と各修正版を分けて保存します。
+- `/architect:report-status --view=orchestration --once` で担当別の進捗、失敗、利用実績を確認できます。過去の実行は `--run=<id>` で選べます。`tools/nexus-status.sh` はトークン数や費用を取得できなかった場合にその旨を表示します。
+
+### 変更
+
+- `tools/orchestration/handoff.py` が引用をレポートの原文と照合し、未解決の質問、判断の根拠、レポート間の依存関係を後続の担当に引き継ぎます。旧バージョンの実行記録は引き続き `status` で参照できます。以前の分析に新しい引き継ぎ形式を適用するには、プレビューから新しく開始してください。
+- 既定の実行範囲は従来どおり分析 6 フェーズです。Claude Code 単体と Codex 単体での使い方も変わりません。
+
 ## [1.2.0] - 2026-12-23
 
 ローカルの Orca を使って、Architect の分析 6 フェーズを Claude Code、Codex、Antigravity で分担できるようになりました（#531）。
