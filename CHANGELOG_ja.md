@@ -7,6 +7,24 @@ Nexus Architect の主な変更点を記録します。
 バージョン番号は `.claude-plugin/marketplace.json` のプラグインごとのバージョンを指し、
 5 つのプラグイン（`nexus`・`product`・`architect`・`scalardb`・`infra`）は同一の番号で一括リリースされます。
 
+## [1.1.0] - 2026-12-23
+
+既存レポートの独立レビューを追加し（#530）、Windows と Python の互換性を改善しました（#510、#523、#526、#527）。プロパティテストの実行記録と依存関係の検証を見直し（#528）、インフラの参照資料も更新しました（#508、#529）。
+
+### 追加
+
+- `/nexus:orchestrate review` で、分析や設計が終わったレポートを Claude Code、Codex、Antigravity に送ってレビューできます。各 CLI を直接使う方法とローカル Orca を使う方法があります。送信対象を確認して承認し、`status` で進捗を確認できます。再試行は失敗した担当だけが対象です。元のレポートとゲート判定は変わりません。使い方は `docs/orchestration_ja.md`、実行処理は `tools/orchestration/runner.py` にあります。
+- 複数の OS で動作する Python コードの作成基準を `rules/delivery/python-portability.md` と `samples/python-portability/` にまとめました。`samples/property-testing/` には jetCheck を使ったプロパティテストの実例を追加しました。
+
+### 変更
+
+- `rules/delivery/property-testing.md` でテストライブラリに依存せず性質を記述できるようにしました。`tools/lib/property_evidence.py` と `tools/lib/dependency_policy.py` で、実際のテスト結果とビルドが解決した依存関係を検証します。
+- `knowledge/okf-k8s-tf/` の Kubernetes、GitLab CI/CD、外部シークレット管理、設計チェックリストの 4 文書を上流の資料と照合しました。
+
+### 修正
+
+- OS をまたいで共有ファイルの更新を保護するために `tools/lib/file_lock.py` を導入しました。Windows 上での Git Bash のパス変換、UTF-8 出力、プラグインの配置、Gradle プロセスの終了処理を修正しました。`.github/workflows/contracts.yml` の Windows ジョブでも全契約テストを実行します。
+
 ## [1.0.1] - 2026-12-21
 
 リポジトリでコードスキャンと Dependabot を有効にして見つかった問題の修正と、セキュリティポリシーの追加です（プルリクエスト #505、#506）。
