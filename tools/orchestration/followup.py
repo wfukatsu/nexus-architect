@@ -23,16 +23,18 @@ def downstream(run, direct):
         affected.update(added)
 
 
+TOPICS = {"identity": r"\b(?:issuer|subject|idp|oidc|identity)\b|認証|主体|会員識別|本人確認",
+          "credentials": r"password|パスワード|credential",
+          "idempotency": r"idempoten|冪等|べき等|再送記録"}
+
+
 def prioritize(run, groups):
-    patterns = {"identity": r"\b(?:issuer|subject|idp|oidc)\b|認証|主体|会員識別",
-                "credentials": r"password|パスワード|credential",
-                "idempotency": r"idempoten|冪等|べき等"}
     for group in groups:
         items = group["occurrences"]
         phases = {q["phase"] for q in items}
         text = " ".join([group["question"]] + [q["impact"] for q in items])
         critical = bool(re.search(r"\bcritical\b|重大|致命", text, re.I)) or any(
-            i["severity"] == "critical" and re.search(patterns[i["topic"]], text, re.I)
+            i["severity"] == "critical" and re.search(TOPICS[i["topic"]], text, re.I)
             for i in run.get("consistency", []))
         group["priority"] = dict(fork=any(q["impact"].startswith("design-forking:") for q in items),
                                  critical=critical, downstream=downstream(run, phases))

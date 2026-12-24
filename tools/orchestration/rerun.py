@@ -43,10 +43,18 @@ def impact(source, reports, plan, answers, force=()):
     forced = set(ordered) if "all" in force else set(force)
     require(set(force) <= set(ordered) | {"all"}, "unknown phase for --force")
     updated = list(consistency.PHASES) if source.get("consistency_spec") != plan.get("consistency_spec") else []
+    # Security is written last. Bind shared decisions to the data and API workers' preview
+    # even when their old reports could not yet cite the later question ID.
+    shared = {q["id"] for phase in consistency.PHASES
+              for q in source["phases"][phase]["handoff"]["questions"]
+              if any(re.search(pattern, q["question"] + " " + q["impact"], re.I)
+                     for pattern in followup.TOPICS.values())}
     direct, paths, references = [], {}, {}
     for name in ordered:
         paths[name] = handoff.paths(source, name)
         ids = {q["id"] for q in source["phases"][name]["handoff"]["questions"]}
+        if name in consistency.PHASES:
+            ids.update(shared)
         for path in paths[name]:
             ids.update(re.findall(r"(?<![A-Za-z0-9_-])OQ-\d+(?![A-Za-z0-9_-])", reports[path]))
         if ids.intersection(changed) or name in forced or name in updated:
