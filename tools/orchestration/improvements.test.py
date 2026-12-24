@@ -129,6 +129,35 @@ class Usage(unittest.TestCase):
         self.assertEqual(stats["models"]["claude/claude-test"]["measured"], 1)
         self.assertEqual(stats["models"]["antigravity/gemini-test"]["measured"], 0)
 
+    def test_antigravity_stream_fills_only_consistent_missing_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp).resolve()
+            task = dict(task="t", dispatch="d", orca_run="r", status="completed",
+                        started_at="2026-12-24T01:00:00Z", finished_at="2026-12-24T01:10:00Z",
+                        usage={"input_tokens": 30, "cost_usd": 0.01})
+            run = dict(via="orca", coordinator=str(workspace), agents={"antigravity": task})
+            directory = workspace / "work/orchestration/usage"
+            directory.mkdir(parents=True)
+            event = dict(task="t", dispatch="d", orca_run="r", cwd=str(workspace), event="result",
+                         timestamp=task["finished_at"], result=self.envelope)
+            path = directory / "final.jsonl"
+            def check(*events):
+                path.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
+                local_usage.supplement(run, workspace)
+            check(dict(event, event="step_update"), dict(event, dispatch="other"))
+            self.assertEqual(task.get("usage_reason"), "no_matching_counters")
+            check(event, event)
+            self.assertEqual(task.get("usage_reason"), "ambiguous")
+            check(dict(event, result=dict(self.envelope, total_cost_usd=0.02)))
+            self.assertEqual(task.get("usage_reason"), "counter_mismatch")
+            self.assertEqual(task["usage"], {"input_tokens": 30, "cost_usd": 0.01})
+            check(dict(event, event="step_update"), event)
+            self.assertEqual(task["usage"]["output_tokens"], 9)
+            self.assertEqual(task["usage"]["cost_usd"], 0.01)
+            self.assertEqual(metrics.summary(run)["measured"], 1)
+            self.assertNotIn("not for storage", json.dumps(run))
+            self.assertNotIn("usage_reason", task)
+
     def test_ambiguous_counters_are_not_attributed(self):
         with tempfile.TemporaryDirectory() as tmp:
             workspace = Path(tmp).resolve()
