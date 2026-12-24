@@ -243,6 +243,23 @@ class Analysis(unittest.TestCase):
         listing = self.command(new_key, mode="questions")
         self.assertEqual(listing["unanswered"], [])
         self.assertEqual(listing["template"]["answers"], {"OQ-001": "local"})
+        comparison = ["--baseline=" + source["id"], new_key, "--design-only"]
+        saved = {p: p.read_bytes() for p in Path(result["output"]).parent.rglob("*") if p.is_file()}
+        with patch("local_usage.supplement") as counters:
+            measured = self.command(*comparison, mode="compare")
+            counters.assert_not_called()
+        self.assertEqual(measured["mode"], "design-only")
+        self.assertNotIn("counts", measured)
+        delta = measured["design"]
+        self.assertTrue(delta["contracts_checked"])
+        self.assertEqual(delta["before"]["unanswered"], 1)
+        self.assertEqual(delta["after"]["unanswered"], 0)
+        self.assertEqual(delta["after"]["reused"], len(plan["reuse"]))
+        self.assertEqual(delta["changes"]["work/context.md"]["status"], "changed")
+        self.assertFalse(delta["same_answers"])
+        self.assertTrue(delta["same_source"])
+        self.command(*comparison, "--local-usage=" + str(self.project), mode="compare", rc=1)
+        self.assertEqual(saved, {p: p.read_bytes() for p in Path(result["output"]).parent.rglob("*") if p.is_file()})
         self.command(new_key, args[1], mode="rerun", rc=1)
         answers.write_text(json.dumps(listing["template"]), encoding="utf-8")
         self.assertEqual(self.command(new_key, args[1], mode="rerun")["status"], "unchanged")
