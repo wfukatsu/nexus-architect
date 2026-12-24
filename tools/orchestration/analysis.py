@@ -22,7 +22,9 @@ import metrics
 import profiles
 import design_review
 import design_outputs
+import consistency
 import phase_stamp
+import phase_cache
 import skill_paths
 
 SOURCE = {".java", ".kt", ".kts", ".gradle", ".properties", ".xml", ".yml", ".yaml", ".sql",
@@ -135,7 +137,9 @@ def plan_for(project, args):
                 outputs=outputs, skills=digest(kits), redactions=masked,
                 files={name: digest(body) for name, body in files.items()})
     if args.scope == "full-design":
-        plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]))
+        plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]),
+                    consistency_spec=digest(consistency.INSTRUCTION),
+                    policy_spec={n: digest(consistency.policy_prompt(n)) for n in consistency.POLICY_FILES})
     if args.retries or args.fallback:
         plan["recovery"] = profiles.recovery(args, routes, reviewers)
     return plan, files, kits
@@ -201,9 +205,12 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                 (" Use legacy analysis, minimal depth, no UI or UX phase. Create all listed Markdown "
                  "files relative to project, making directories as needed. " if run["scope"] != "full-design"
                  else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
+                 (consistency.INSTRUCTION if name in consistency.PHASES else "") +
+                 consistency.policy_prompt(name) +
                  design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
+                (handoff.REAPPLY if run.get("applied_answers") else "") +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
                 "Write in the requested language. Include YAML title, schema_version: 1, generated_at and "
                 "skill equal to the exact phase name without a slash or prefix. Put ## ELI5 after the H1. "
@@ -224,6 +231,8 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
             # deliberately omits from this worker's inputs. Keep them on the coordinator.
             put(stage, validation_inputs or {})
             design_outputs.validate(stage, files)
+            consistency.declarations(files)
+            consistency.policies(files, required_phase=name)
     return files, data
 
 
@@ -265,7 +274,7 @@ def previous(run, output):
     return prior
 
 
-def execute(path, run, workspace, sources, kits, prior):
+def execute(path, run, workspace, sources, kits, prior, cache=None):
     output = Path(run["output"])
     mutex = threading.Lock()
 
@@ -298,7 +307,7 @@ def execute(path, run, workspace, sources, kits, prior):
         try:
             scope = run["inputs"][name]
             upstream = {p: prior[p] for dep in scope["reports"] for p in handoff.paths(run, dep)}
-            upstream.update(handoff.views(run, earlier))
+            upstream.update(handoff.views(run, earlier, run.get("applied_answers"), current=name))
             checked = ({p: prior[p] for dep in earlier for p in handoff.paths(run, dep)}
                        if run["scope"] == "full-design" else None)
             return generate(workspace, run, name, sources if scope["source"] else {},
@@ -316,6 +325,8 @@ def execute(path, run, workspace, sources, kits, prior):
     run.pop("finished_at", None)
     save(path, run)
     for group in run["batches"]:
+        if cache:
+            phase_cache.restore(run, *cache, group, output, prior)
         todo = [p for p in group if run["phases"][p]["status"] != "completed"]
         if not todo:
             continue
@@ -337,9 +348,20 @@ def execute(path, run, workspace, sources, kits, prior):
                         put(output, files)
                         if name == "design-api":
                             record["artifacts"] = list(files)
+                        if "applied_answers" in run:
+                            # Preserve the original question IDs even when a worker stops asking.
+                            old = record["handoff"]["questions"]
+                            handoff.reconcile(data["questions"], old)
+                            keys = {handoff.question_key(q["question"]) for q in old}
+                            data["questions"] = [q for q in data["questions"]
+                                                 if handoff.question_key(q["question"]) not in keys]
                         record["handoff"] = handoff.assign(output, run, name, data)
+                        if "applied_answers" in run:
+                            data["questions"] = old + data["questions"]
                         stamp(output, name, "completed", outputs=list(files), summary=name + " by " + record["agent"])
                         record.update(status="completed", digest=digest([files, data]), finished_at=now())
+                        if run["scope"] == "full-design":
+                            record["verification"] = phase_cache.proof(run, name)
                         prior.update(files)
                         handoff.sync(output, run)
                     save(path, run)
@@ -348,6 +370,12 @@ def execute(path, run, workspace, sources, kits, prior):
     require(not registry_check.problems(str(output), load(output / registry_check.REGISTRY), end=True),
             "inconsistent analysis registry")
     done = all(record["status"] == "completed" for record in run["phases"].values())
+    if done and run["scope"] == "full-design":
+        if cache:
+            phase_cache.verify_bytes(run, cache[1], output)
+            import followup
+            run["question_progress"] = followup.question_progress(cache[0], run)
+        run["consistency"] = consistency.check(prior)
     if done and run["reviewers"]:
         def revise(files, findings, number):
             return revision(path, run, workspace, kits["redesign"], prior, files, findings, number)
@@ -419,6 +447,11 @@ def valid_route(plan, name, record):
     primary = plan["routes"][name]
     fallback = plan.get("recovery", {}).get("fallbacks", {}).get(name)
     attempts = record.get("history", []) + [record]
+    if record.get("reused_from"):
+        return (record["status"] == "completed" and record["attempts"] == 0
+                and record["reused_from"] == plan.get("source_run")
+                and name in plan["impact"]["reuse"] + plan["impact"].get("conditional", [])
+                and record["agent"] in (primary, fallback or primary))
     if record.get("attempts") != len(attempts) - int(record["status"] == "pending"):
         return False
     for i, attempt in enumerate(attempts):
@@ -451,7 +484,7 @@ def run_analysis(project, args):
             run = load(path)
             if getattr(args, "resume_digest", None):
                 require(digest(run) == args.resume_digest, "execution changed; preview again")
-            require(run["id"] == key and run["approval"] == approval and run["status"] == "incomplete"
+            require("source_run" not in run and run["id"] == key and run["approval"] == approval and run["status"] == "incomplete"
                     and run["output"] == str(output) and all(run.get(k) == v for k, v in plan.items())
                     and set(run["phases"]) == set(plan["routes"])
                     and all(valid_route(plan, n, run["phases"][n]) for n in plan["routes"]),
@@ -459,7 +492,7 @@ def run_analysis(project, args):
             prior = previous(run, output)
             design_review.check_resume(run, prior)
         else:
-            run = dict(plan, id=key, approval=approval, output=str(output), started_at=now(),
+            run = dict(plan, id=key, approval=approval, output=str(output), started_at=now(), cache_version=1,
                        phases={n: dict(agent=a, status="pending", attempts=0) for n, a in plan["routes"].items()})
             prior = {}
         pending = {name for name, record in run["phases"].items() if record["status"] != "completed"}

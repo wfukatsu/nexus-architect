@@ -2,6 +2,7 @@
 """Exercise Orca workflows with local workers and real report checks."""
 import contextlib
 import io
+import itertools
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ import open_questions
 import host_shell
 import api_style_decisions
 import design_outputs
+import consistency
 
 
 class Analysis(unittest.TestCase):
@@ -35,12 +37,15 @@ class Analysis(unittest.TestCase):
         for args in (["init", "-q"], ["add", "main.py"]):
             subprocess.run(["git", *args], cwd=self.project, check=True)
         self.calls = []
+        self.dispatches = itertools.count(1)
         self.received = []
         self.fail_phase = None
         self.bad_evidence = False
         self.upstream = {}
         self.sources = {}
         self.revise = True
+        self.extra_text = {}
+        self.phase_questions = {}
         self.barrier = threading.Barrier(2, timeout=10)
         for name, value in (("adapters.preflight", lambda p, agents: self.workspace),
                             ("adapters.new_run", lambda *args: "orca-run"),
@@ -62,7 +67,9 @@ class Analysis(unittest.TestCase):
         request = json.loads(spec.splitlines()[-1])
         phase = request["phase"]
         self.calls.append((phase, agent))
-        update(task="task-" + phase, dispatch=phase, worker_status="completed")
+        # A revision or retry has the same phase name but a distinct Orca dispatch.
+        attempt = "%s-%d" % (phase, next(self.dispatches))
+        update(task="task-" + attempt, dispatch="ctx-" + attempt, worker_status="completed")
         folder = workspace / request["project"]
         self.sources[phase] = (folder / "main.py").is_file()
         if self.sources[phase]:
@@ -109,12 +116,18 @@ class Analysis(unittest.TestCase):
                 body += "\n| # | type | title | status |\n|---|---|---|---|\n| 1 | `missing` | Missing | 404 |\n"
             if (folder / "work/revision.json").exists() and self.revise:
                 body += "Corrected design.\n"
+            for topic, (paths, _, _) in consistency.POLICIES.items():
+                if rel in paths:
+                    body += f"| nexus-policy | {topic} | none |\n"
+            body += self.extra_text.get(rel, "")
             path.write_bytes(b"bad" if phase == self.fail_phase else body.replace("\n", "\r\n").encode())
         handoff = dict(questions=[dict(question="登録 | 取消?", options="A / B", owner="team",
                                        role="architect", impact="analyze")],
                        decisions=[dict(decision=phase + " choice", reason="grounded",
                                        source_file=outputs[0],
                                        evidence="invention" if self.bad_evidence else "A test report.")])
+        if self.phase_questions:
+            handoff["questions"] = self.phase_questions.get(phase, [])
         (folder / "handoff.json").write_text(json.dumps(handoff), encoding="utf-8")
         return {"provenance": "worker_report", "outcome": "succeeded"}
 
@@ -157,6 +170,38 @@ class Analysis(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting answers"):
             followup.questions(run, path)
 
+    def test_referenced_question_keeps_id_across_japanese_punctuation_changes(self):
+        import handoff
+        import followup
+        original = dict(id="OQ-021", question="INV-Q1 各製品版は、公式資料で確認できるか。",
+                        owner="運用", options="対象 / 対象外", role="architect", impact="analysis")
+        run = dict(id="a" * 32, phases={"a": dict(handoff=dict(questions=[original]))},
+                   applied_answers={"OQ-021": "対象"})
+        before = followup.questions(run)[0]["template"]
+        repeated = dict(question="OQ-021 各製品版は公式資料で確認できるか。",
+                        owner="運用", options="対象 / 対象外", role="architect", impact="deploy")
+        carried = [dict(repeated), dict(repeated, question=repeated["question"][:-1] + "（上流から継続、未回答）。")]
+        with patch("handoff.audit_log.append_event") as events:
+            result = handoff.assign(".", run, "b", {"questions": carried})
+        self.assertEqual([q["id"] for q in carried], ["OQ-021", "OQ-021"])
+        events.assert_not_called()
+        self.assertEqual(followup.questions(run)[0]["template"], before)
+        run["phases"]["b"] = dict(handoff=result)
+        listing = followup.questions(run)[0]
+        self.assertEqual(listing["unanswered"], [])
+        self.assertEqual([q["impact"] for q in listing["questions"][0]["occurrences"]],
+                         ["analysis", "deploy", "deploy"])
+        for change in (dict(owner="開発"), dict(role="product"), dict(options="対象 / 未確認"),
+                       dict(question="OQ-022 各製品版は公式資料で確認できるか。"),
+                       dict(question="各製品版は公式資料で確認できるか。"),
+                       dict(question="OQ-021 各製品版は公式資料で確認できるか（本番のみ）。"),
+                       dict(question="OQ-021 各製品版は公式資料で確認できないか。")):
+            with self.subTest(change=change), patch("handoff.audit_log.append_event") as events:
+                item = dict(repeated, **change)
+                handoff.assign(".", run, "c", {"questions": [item]})
+                self.assertEqual(item["id"], "OQ-022")
+                events.assert_called_once()
+
     def full_source(self):
         args = ["--scope=full-design", "--profile=cost", "--lang=ja"]
         return self.command(*args, "--approve=" + self.command(*args)["approval"])
@@ -194,9 +239,285 @@ class Analysis(unittest.TestCase):
                 full_review.safe_edits(files, findings, {"edits": [{"index": 0, "replacement": text}]})
         self.assertEqual(files["a.md"], "one quote")
 
+    def test_rerun_order_inventory_answer_isolated_and_verified(self):
+        q = dict(question="Order and inventory consistency?", options="local / eventual",
+                 owner="sales", role="business", impact="design-forking: order")
+        self.phase_questions = {"evaluate-ddd": [q]}
+        source = self.full_source()
+        key = "--run=" + source["id"]
+        root = Path(source["output"])
+        before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        self.calls.clear()
+        self.upstream.clear()
+        self.barrier = None
+        self.phase_questions = {"evaluate-ddd": []}
+        template = self.command(key, mode="questions")["template"]
+        answers = self.project / "answers.json"
+        answers.write_text(json.dumps(template), encoding="utf-8")
+        args = [key, "--answers=" + str(answers)]
+        self.assertEqual(self.command(*args, mode="rerun")["status"], "unchanged")
+        template["answers"]["OQ-001"] = "local"
+        answers.write_text(json.dumps(template), encoding="utf-8")
+        plan = self.command(*args, mode="rerun")
+        self.assertEqual(plan["direct"], ["evaluate-ddd"])
+        self.assertIn("integrate-evaluations", plan["indirect"])
+        self.assertIn("map-domains", plan["reuse"])
+        self.assertFalse(self.calls)
+        self.source.write_text("changed", encoding="utf-8")
+        self.command(*args, "--approve=" + plan["approval"], mode="rerun", rc=1)
+        self.source.write_text("print(1)\n", encoding="utf-8")
+        self.assertFalse(self.calls)
+        result = self.command(*args, "--approve=" + plan["approval"], mode="rerun")
+        self.assertEqual([p for p, _ in self.calls], plan["order"])
+        self.assertEqual(result["metrics"]["attempts"], len(plan["order"]))
+        self.assertIn("| answered | local |", self.upstream["evaluate-ddd"])
+        self.assertNotEqual(result["output"], source["output"])
+        for phase in plan["reuse"]:
+            for rel in source["outputs"][phase]:
+                self.assertEqual((Path(result["output"]) / rel).read_bytes(), before[root / rel])
+        new_key = "--run=" + result["id"]
+        listing = self.command(new_key, mode="questions")
+        self.assertEqual(listing["unanswered"], [])
+        self.assertEqual(listing["template"]["answers"], {"OQ-001": "local"})
+        comparison = ["--baseline=" + source["id"], new_key, "--design-only"]
+        trace = Path(result["output"]) / "work/traceability.json"
+        original = trace.read_bytes()
+        self.assertNotIn(b"\r", original)
+        # Earlier Windows runs wrote the same ledger with CRLF. Comparisons are read-only.
+        trace.write_bytes(original.replace(b"\n", b"\r\n"))
+        try:
+            self.assertTrue(self.command(*comparison, mode="compare")["design"]["contracts_checked"])
+            trace.write_bytes(trace.read_bytes() + b" ")
+            self.command(*comparison, mode="compare", rc=1)
+        finally:
+            trace.write_bytes(original)
+        saved = {p: p.read_bytes() for p in Path(result["output"]).parent.rglob("*") if p.is_file()}
+        with patch("local_usage.supplement") as counters:
+            measured = self.command(*comparison, mode="compare")
+            counters.assert_not_called()
+        self.assertEqual(measured["mode"], "design-only")
+        self.assertNotIn("counts", measured)
+        delta = measured["design"]
+        self.assertTrue(delta["contracts_checked"])
+        self.assertEqual(delta["before"]["unanswered"], 1)
+        self.assertEqual(delta["after"]["unanswered"], 0)
+        self.assertEqual(delta["after"]["reused"], len(plan["reuse"]))
+        self.assertEqual(delta["changes"]["work/context.md"]["status"], "changed")
+        self.assertFalse(delta["same_answers"])
+        self.assertTrue(delta["same_source"])
+        self.command(*comparison, "--local-usage=" + str(self.project), mode="compare", rc=1)
+        self.assertEqual(saved, {p: p.read_bytes() for p in Path(result["output"]).parent.rglob("*") if p.is_file()})
+        self.command(new_key, args[1], mode="rerun", rc=1)
+        answers.write_text(json.dumps(listing["template"]), encoding="utf-8")
+        self.assertEqual(self.command(new_key, args[1], mode="rerun")["status"], "unchanged")
+        listing["template"]["answers"]["OQ-001"] = "eventual"
+        answers.write_text(json.dumps(listing["template"]), encoding="utf-8")
+        plan = self.command(new_key, args[1], mode="rerun")
+        self.fail_phase = "evaluate-ddd"
+        failed = self.command(new_key, args[1], "--approve=" + plan["approval"], mode="rerun", rc=1)
+        self.assertEqual(failed["status"], "incomplete")
+        self.command("--run=" + failed["id"], mode="questions", rc=1)
+        for p, body in before.items():
+            self.assertEqual(p.read_bytes(), body)
+        state = root.parent / "execution.json"
+        source["dependencies"]["integrate-evaluations"] = []
+        state.write_text(json.dumps(source), encoding="utf-8")
+        self.command(*args, mode="rerun", rc=1)
+
+    def test_verified_cache_and_forced_refresh(self):
+        source = self.full_source()
+        args = ["--run=" + source["id"]]
+        answers = self.project / "answers.json"
+        answers.write_text(json.dumps(self.command(*args, mode="questions")["template"]), encoding="utf-8")
+        args.append("--answers=" + str(answers))
+        preview = self.command(*args, mode="rerun")
+        self.assertEqual(len(preview.get("cache", {})), 13)
+        self.assertTrue(all(row["reusable"] for row in preview["cache"].values()))
+        full = self.command(*args, "--force=all", mode="rerun")
+        self.assertEqual(len(full["order"]), 13)
+        self.assertFalse(full["reuse"])
+        self.calls.clear()
+        args.append("--force=design-data-layer")
+        preview = self.command(*args, mode="rerun")
+        self.assertEqual(preview["cache"]["design-data-layer"]["reason"], "forced")
+        self.assertIn("design-api", preview["conditional"])
+        result = self.command(*args, "--approve=" + preview["approval"], mode="rerun")
+        self.assertEqual(self.calls, [("design-data-layer", "codex")])
+        self.assertEqual(result["metrics"]["reused"], 12)
+        self.assertEqual(result["metrics"]["attempts"], 1)
+        self.assertIn("verification", result["phases"]["design-api"])
+        self.command("--run=" + result["id"], mode="questions")
+        saved = Path(source["output"]).parent / "execution.json"
+        source["phases"]["design-data-layer"]["worker_status"] = "unknown"
+        saved.write_text(json.dumps(source), encoding="utf-8")
+        self.command(*args, mode="rerun", rc=1)
+
+    def test_refresh_invalidates_changed_shared_handoff(self):
+        source = self.full_source()
+        self.calls.clear()
+        self.barrier = None
+        args = ["--run=" + source["id"], "--force=analyze-data-model"]
+        plan = self.command(*args, mode="rerun")
+        # Cost mode withholds this report from evaluate-mmi but shares work/context.md.
+        self.assertNotIn("analyze-data-model", source["inputs"]["evaluate-mmi"]["reports"])
+        self.assertIn("evaluate-mmi", plan["conditional"])
+        self.phase_questions = {"analyze-data-model": [dict(question="Who owns migration?", options="A / B",
+                                                            owner="team", role="architect", impact="design")]}
+        result = self.command(*args, "--approve=" + plan["approval"], mode="rerun")
+        self.assertEqual(result["status"], "completed")
+        self.assertIn(("evaluate-mmi", "codex"), self.calls)
+        self.assertIn("Who owns migration?", self.upstream["evaluate-mmi"])
+
+    def test_policy_refresh_includes_the_migration_author_without_resending_source(self):
+        import rerun
+        import followup
+        source, reports = followup.source(self.project, self.full_source()["id"])
+        legacy = dict(source)
+        del legacy["policy_spec"]
+        del legacy["cache_version"]
+        legacy["phases"] = {n: {k: v for k, v in record.items() if k != "verification"}
+                            for n, record in source["phases"].items()}
+        preview = rerun.impact(legacy, reports, source, {})
+        self.assertEqual(set(preview["direct"]), set(consistency.POLICY_FILES))
+        self.assertFalse(any(p["source"] for p in preview["inputs"].values()))
+        self.assertIn("interim-admin", consistency.policy_prompt("design-microservices"))
+        self.assertNotIn("parallel-replay", consistency.policy_prompt("design-microservices"))
+
+    def test_policy_upgrade_preserves_approved_sources_and_checks_each_author(self):
+        import followup
+        import phase_cache
+        import rerun
+        from inputs import digest
+        source, reports = followup.source(self.project, self.full_source()["id"])
+        plan, _, _ = rerun.verify_plan(self.project, source)
+        self.assertIsInstance(plan["policy_spec"], dict)
+        self.assertEqual(set(plan["policy_spec"]), set(consistency.POLICY_FILES))
+        legacy_spec = digest("earlier policy")
+        legacy = dict(source, policy_spec=legacy_spec, approval=digest(dict(plan, policy_spec=legacy_spec)))
+        for name, record in legacy["phases"].items():
+            record["verification"] = phase_cache.proof(legacy, name)
+        inputs = legacy["phases"]["design-infrastructure"]["verification"]["inputs"]
+        self.assertEqual(inputs["instructions"], digest([legacy[k] for k in
+                         ("guidance", "handoff_spec", "design_spec")]))
+        current, _, _ = rerun.verify_plan(self.project, legacy)
+        preview = rerun.impact(legacy, reports, current, {})
+        self.assertEqual(set(preview["instructions_changed"]), set(consistency.POLICY_FILES))
+        self.assertFalse(any(p["source"] for p in preview["inputs"].values()))
+        with self.assertRaisesRegex(ValueError, "cannot reuse"):
+            rerun.verify_plan(self.project, dict(legacy, policy_spec=digest("changed")))
+        # Changing the prompt for one author shouldn't invalidate earlier stages.
+        updated = dict(plan, policy_spec=dict(plan["policy_spec"], **{"design-infrastructure": digest("new")}))
+        self.assertEqual(rerun.changed_policies(plan, updated), {"design-infrastructure"})
+
+    def test_legacy_design_cannot_skip_new_instructions(self):
+        import rerun
+        import followup
+        source, reports = followup.source(self.project, self.full_source()["id"])
+        legacy = dict(source)
+        del legacy["consistency_spec"]
+        del legacy["cache_version"]
+        legacy["phases"] = {n: {k: v for k, v in record.items() if k != "verification"}
+                            for n, record in source["phases"].items()}
+        plan = rerun.impact(legacy, reports, source, {}, ["design-infrastructure"])
+        for name in ("design-data-layer", "design-api", "design-security"):
+            self.assertEqual(plan["cache"][name]["reason"], "instructions_changed")
+            self.assertIn(name, plan["direct"])
+
+    def test_late_design_answers_invalidate_relevant_plans_without_sharing_retention(self):
+        self.extra_text = {
+            "reports/02_evaluation/unified-improvement-plan.md": "パスワードの再ハッシュを計画する。",
+            "reports/03_design/context-map.md": "注文不成立を通知する。",
+            "reports/03_design/transformation-plan.md": "Test administrator access."}
+        def question(text):
+            return dict(question=text, options="A / B", role="architect", owner="team", impact="design")
+        self.phase_questions = {
+            "design-api": [question("成立と取消を通知対象とするか。"), question("管理権限は誰に付与するか。")],
+            "design-security": [question("IdP とパスワードの移行先は？"), question("ログの保管期間は？")]}
+        source = self.full_source()
+        key = "--run=" + source["id"]
+        answers = self.command(key, mode="questions")["template"]
+        answers["answers"] = dict(zip(sorted(answers["answers"]),
+                                       ["success only", "admin only", "external only", "90 days"]))
+        path = self.project / "answers.json"
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        args = [key, "--answers=" + str(path)]
+        plan = self.command(*args, mode="rerun")
+        expected = {"integrate-evaluations": ("OQ-003", "external only"),
+                    "redesign": ("OQ-001", "success only"),
+                    "design-microservices": ("OQ-002", "admin only")}
+        for phase, (ref, _) in expected.items():
+            self.assertIn(phase, plan["direct"])
+            self.assertEqual(plan["references"][phase], [ref])
+        self.assertIn("investigate", plan["reuse"])
+        done = self.command(*args, "--approve=" + plan["approval"], mode="rerun")
+        for phase, (_, value) in expected.items():
+            self.assertIn(value, self.upstream[phase])
+            self.assertNotIn("90 days", self.upstream[phase])
+        next_key = "--run=" + done["id"]
+        current = self.command(next_key, mode="questions")["template"]
+        path.write_text(json.dumps(current), encoding="utf-8")
+        self.assertEqual(self.command(next_key, args[1], mode="rerun")["status"], "unchanged")
+        # A pre-fix candidate can already hold every answer while reusing the stale plans.
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        with patch("rerun.planning_references", return_value=set()):
+            previous = self.command(*args, mode="rerun")
+            self.assertNotEqual(previous["approval"], plan["approval"])
+            old = self.command(*args, "--approve=" + previous["approval"], mode="rerun")
+        old_key = "--run=" + old["id"]
+        current = self.command(old_key, mode="questions")["template"]
+        path.write_text(json.dumps(current), encoding="utf-8")
+        repair = self.command(old_key, args[1], mode="rerun")
+        self.assertFalse(repair["changed"])
+        self.assertCountEqual(repair["direct"], expected)
+        for phase, (ref, _) in expected.items():
+            self.assertEqual(repair["new_references"][phase], [ref])
+            self.assertEqual(repair["cache"][phase]["reason"], "answer_scope_changed")
+
+    def test_late_identity_decision_reaches_earlier_contract_owners(self):
+        self.phase_questions = {"design-security": [
+            dict(question="会員の認証主体はどこで管理するか。", options="IdP / DB", owner="iam",
+                 role="architect", impact="identity"),
+            dict(question="監査ログの保持期間は？", options="30 / 60", owner="ops",
+                 role="architect", impact="retention")]}
+        source = self.full_source()
+        self.calls.clear()
+        key = "--run=" + source["id"]
+        path = self.project / "answers.json"
+        answers = self.command(key, mode="questions")["template"]
+        answers["answers"].update({"OQ-001": "use issuer and subject", "OQ-002": "60 days"})
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        args = [key, "--answers=" + str(path)]
+        plan = self.command(*args, mode="rerun")
+        self.assertEqual(plan["order"], ["design-data-layer", "design-api", "design-security",
+                                         "design-infrastructure"])
+        self.assertEqual(plan["references"]["design-data-layer"], ["OQ-001"])
+        self.assertFalse(self.calls)
+        done = self.command(*args, "--approve=" + plan["approval"], mode="rerun")
+        for phase in ("design-data-layer", "design-api"):
+            self.assertIn("use issuer and subject", self.upstream[phase])
+            self.assertNotIn("60 days", self.upstream[phase])
+        self.assertEqual(done["metrics"]["reused"], 9)
+        self.assertEqual(self.command("--run=" + done["id"], mode="questions")["unanswered"], [])
+
+    def test_critical_design_conflict_blocks_even_a_clean_review(self):
+        import consistency
+        self.extra_text = {consistency.DATA: "| nexus-check | * | users | local | none |",
+                           consistency.SECURITY: "| nexus-check | * | directory | external | none |"}
+        source = self.full_source()
+        args = ["--run=" + source["id"], "--reviewers=codex,claude"]
+        preview = self.command(*args, mode="audit")
+        self.assertEqual(preview["consistency"], source["consistency"])
+        def clean(agent, files, *args, **kwargs):
+            return dict(reviewed=list(files), summary="read", limitations=[], findings=[])
+        with patch("adapters.supervised", clean):
+            audit = self.command(*args, "--approve=" + preview["approval"], mode="audit")
+        self.assertEqual(audit["stop_reason"], "design_conflict")
+        self.assertEqual(audit["review_status"], "findings")
+        self.command("--run=" + audit["id"], "--repo=example/shop", mode="delivery", rc=1)
+
     def test_full_audit_excludes_authors_and_reviews_the_patch_again(self):
         source = self.full_source()
-        args = ["--run=" + source["id"], "--reviewers=codex,claude", "--max-revisions=1"]
+        args = ["--run=" + source["id"], "--reviewers=codex,claude,antigravity", "--max-revisions=1"]
         path = source["outputs"]["design-infrastructure"][0]
         self.command(*args, "--reviewers=codex", mode="audit", rc=1)
         preview = self.command(*args, mode="audit")
@@ -220,12 +541,75 @@ class Analysis(unittest.TestCase):
             run = self.command(*args, "--approve=" + preview["approval"], mode="audit")
         self.assertEqual(run["review_status"], "clear")
         self.assertEqual(len(run["reviews"]), 2)
+        self.assertEqual(len(run["reviews"][0]["grouped_findings"][0]["opinions"]), 2)
+        self.assertEqual(run["reviews"][1]["change"]["before_round"], 0)
         self.assertIn("Corrected heading", (Path(run["latest_output"]) / path).read_text(encoding="utf-8"))
         self.assertNotIn("Corrected heading", (Path(source["output"]) / path).read_text(encoding="utf-8"))
         self.assertEqual(dashboard.overview(run)["review_rounds"], 2)
         self.command(*args, "--approve=" + preview["approval"], mode="audit", rc=1)
         blocked = self.command("--run=" + run["id"], "--repo=example/shop", mode="delivery", rc=1)
         self.assertIn("unanswered", blocked["error"])
+
+    def test_disagreement_stops_before_edit_dispatch(self):
+        source = self.full_source()
+        args = ["--run=" + source["id"], "--reviewers=codex,claude,antigravity", "--max-revisions=1"]
+        path = source["outputs"]["design-infrastructure"][0]
+        preview = self.command(*args, mode="audit")
+
+        def reviewer(agent, files, *args, **kwargs):
+            self.assertEqual(set(files), set(preview["assignments"][agent]))
+            findings = []
+            if path in files:
+                findings.append(dict(path=path, severity="minor", evidence="# Test",
+                                     issue="[edit] use " + agent + " heading"))
+            return dict(reviewed=list(files), summary="read", limitations=[], findings=findings)
+
+        with patch("adapters.supervised", reviewer), patch("full_review.propose", return_value={"edits":[]}) as edit:
+            result = self.command(*args, "--approve=" + preview["approval"], mode="audit")
+        self.assertEqual(result["stop_reason"], "human_review")
+        self.assertEqual(dashboard.overview(result)["quality"]["disagreements"], 1)
+        edit.assert_not_called()
+
+    def test_new_audit_requires_independent_evidence_to_resolve_a_critical_issue(self):
+        from consistency import DATA
+        def reviewer(agent, files, *args, prior=None, **kwargs):
+            answer = dict(reviewed=list(files), summary="read", limitations=[], findings=[])
+            if prior is None and DATA in files:
+                answer["findings"] = [dict(path=DATA, severity="critical", evidence="A test report.",
+                                           issue="[run] getProfile mapping is missing")]
+            if prior is not None:
+                answer["resolutions"] = [dict(key=k, path=DATA, evidence="getProfile uses identity_links.")
+                                         for k in prior if "identity_links" in files[DATA]]
+            return answer
+
+        def audit(source, *extra):
+            args = ["--run=" + source["id"], "--reviewers=codex,claude", *extra]
+            plan = self.command(*args, mode="audit")
+            with patch("adapters.supervised", reviewer):
+                return self.command(*args, "--approve=" + plan["approval"], mode="audit")
+        source = self.full_source()
+        before = audit(source)
+        baseline = "--baseline=" + before["id"]
+        omitted = audit(source, baseline)
+        self.assertEqual(omitted["stop_reason"], "unverified_critical")
+        self.extra_text[DATA] = "getProfile uses identity_links.\n"
+        after = audit(self.full_source(), baseline)
+        self.assertEqual(after["review_status"], "clear")
+        params = [baseline, "--run=" + after["id"]]
+        result = self.command(*params, mode="compare")
+        self.assertEqual(result["counts"]["critical"]["resolved"], 1)
+        delta = result.get("design", {})
+        self.assertEqual(delta.get("before", {}).get("run"), source["id"])
+        self.assertEqual(delta["after"]["attempts"], 13)
+        self.assertEqual(delta["changes"][DATA]["status"], "changed")
+        self.assertNotIn("getProfile uses", json.dumps(delta))
+        self.assertIsNone(delta["difference"]["cost_usd"])
+        self.assertEqual(delta["difference"]["attempts"], 0)
+        self.assertEqual(delta["changes"]["work/traceability.json"]["status"], "unchanged")
+        self.assertTrue(delta["contracts_checked"])
+        self.assertEqual(after["comparison"], json.loads(Path(result["output"]).read_text(encoding="utf-8")))
+        (Path(after["latest_output"]) / DATA).write_text("changed", encoding="utf-8")
+        self.command(*params, mode="compare", rc=1)
 
     def test_delivery_requires_answers_and_a_fresh_review_before_an_isolated_handoff(self):
         for args in (["-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "fixture"],
@@ -263,6 +647,7 @@ class Analysis(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertTrue(result["backlog"])
         self.assertIn("export-backlog", result["command"])
+        self.assertIn("--dry-run", result["command"])
         self.command(*params, "--approve=" + plan["approval"], mode="delivery", rc=1)
         ready = self.command(*params, "--approve=" + result["approval"], mode="delivery")
         self.assertEqual(ready["status"], "prepared")
@@ -273,7 +658,7 @@ class Analysis(unittest.TestCase):
         self.command(*issue, "--stage=implement", mode="delivery", rc=1)
         manifest = target / "reports/backlog/backlog-manifest.json"
         manifest.parent.mkdir()
-        item = dict(local_id="I1.1", level="issue", remote=dict(iid=10))
+        item = dict(local_id="I1.1", level="issue", remote=dict(iid=10, url="https://github.com/example/shop/issues/10"))
         def tracker():
             manifest.write_text(json.dumps(dict(platform="github", project="example/shop",
                                                 nodes=[item])), encoding="utf-8")
@@ -293,7 +678,8 @@ class Analysis(unittest.TestCase):
         tracker()
         unit = subprocess.run([sys.executable, "-B", "-c", "from change import reserve; assert reserve(1)==0"],
                               cwd=target, check=True)
-        stages = [dict(stage="unit", status="passed", command="python", exit_code=unit.returncode)]
+        stages = [dict(stage="unit", status="passed", command="python", exit_code=unit.returncode,
+                       tests=dict(run=1, passed=1, skipped=0))]
         card = dict(item="I1.1", verdict="FAIL", stages=stages)
         gate.write_text(json.dumps(card), encoding="utf-8")
         self.command(*issue, "--stage=pr", mode="delivery", rc=1)
@@ -309,6 +695,11 @@ class Analysis(unittest.TestCase):
         card["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=target,
                                                   text=True).strip()
         gate.write_text(json.dumps(card), encoding="utf-8")
+        (gate.parent / "quality-gate.json").write_text(json.dumps(card), encoding="utf-8")
+        extra = target / "uncommitted_test.py"
+        extra.write_text("assert False", encoding="utf-8")
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        extra.unlink()
         pr = self.command(*issue, "--stage=pr", mode="delivery")
         self.assertIn("review-issue", pr["command"])
         self.assertNotIn("--yes", pr["command"])
@@ -671,6 +1062,7 @@ class Analysis(unittest.TestCase):
         self.assertEqual(done["review_status"], "clear")
         self.assertEqual(len(calls), 5)
         self.assertEqual(calls[-1], ("codex", True))
+        self.assertNotEqual(done["phases"]["redesign"]["dispatch"], done["revisions"][0]["dispatch"])
         self.assertEqual(done["metrics"]["attempts"], 13)
         self.assertEqual(len(self.calls), 8)
 

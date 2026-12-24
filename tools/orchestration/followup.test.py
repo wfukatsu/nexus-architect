@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""Offline contracts for the coordinator's post-design checks."""
+import unittest
+import io
+import json
+from pathlib import Path
+import tempfile
+from unittest.mock import patch
+
+import consistency
+import comparison
+import followup
+import handoff
+from inputs import digest
+
+DATA = "reports/03_design/data-layer-design.md"
+API = "reports/03_design/api-specifications/operation-contracts.md"
+SECURITY = "reports/08_infrastructure/security-design.md"
+INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
+PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
+
+
+class Consistency(unittest.TestCase):
+    def test_public_replay_codes_and_rate_limit_owner(self):
+        docs = dict.fromkeys((DATA, API, SECURITY),
+                             "| nexus-check | * | users | external | principal+operation+key |\n"
+                             "| nexus-policy | replay-mismatch-status | 422 |\n"
+                             "| nexus-policy | replay-inflight-status | 409 |\n")
+        location = "| nexus-policy | rate-limit-location | gateway |\n"
+        docs[SECURITY] += location
+        docs[INFRA] = location
+        self.assertEqual(consistency.check(docs), [])
+        docs[DATA] = docs[DATA].replace("422", "409")
+        docs[API] = docs[API].replace("409", "422")
+        docs[INFRA] = location.replace("gateway", "application")
+        issues = consistency.check(docs)
+        self.assertEqual({i["topic"] for i in issues},
+                         {"replay-mismatch-status", "replay-inflight-status", "rate-limit-location"})
+        self.assertTrue(all(i["kind"] == "conflict" and i["severity"] == "critical" for i in issues))
+        # Agreement on the wrong code still violates the public error contract.
+        for path in (DATA, API, SECURITY):
+            docs[path] = docs[path].replace("422", "409")
+        self.assertEqual(consistency.check(docs)[0]["kind"], "unsafe")
+        self.assertIn("rate-limit-location", consistency.policy_prompt("design-infrastructure"))
+        self.assertNotIn("replay-inflight-status", consistency.policy_prompt("design-infrastructure"))
+
+    def test_registered_errors_remain_distinct_from_internal_datastore_codes(self):
+        docs = dict.fromkeys((DATA, API, SECURITY),
+                             "| nexus-check | * | users | external | principal+operation+key |\n"
+                             "| nexus-policy | replay-mismatch-status | 422 |\n"
+                             "| nexus-policy | replay-inflight-status | 409 |\n")
+        docs[DATA] += "同一キーの異内容は409ではなく422。"
+        docs[PROBLEMS] = ("| https://example.org/idempotency-key-in-flight | Pending | 409 |\n"
+                          "| https://example.org/idempotency-key-reuse | Mismatch | 422 |\n"
+                          "| https://example.org/state-conflict | Inventory | 409 |")
+        self.assertEqual(consistency.check(docs), [])
+        docs[PROBLEMS] = docs[PROBLEMS].replace("Pending | 409", "Pending | 422")
+        issue, = consistency.check(docs)
+        self.assertEqual((issue["topic"], issue["severity"]), ("replay-inflight-status", "critical"))
+        self.assertIn((PROBLEMS, 1), [(e["path"], e["line"]) for e in issue["locations"]])
+
+    def test_budget_is_a_risk_with_an_explicit_measurement_window(self):
+        docs = dict.fromkeys((DATA, API, SECURITY), "| nexus-check | * | users | external | none |")
+        row = "| nexus-policy | availability-budget | {} |"
+        docs[INFRA] = row.format("99.9/30/60")
+        issue, = consistency.check(docs)
+        self.assertEqual((issue["topic"], issue["severity"]), ("availability-budget", "major"))
+        self.assertEqual(issue["budget_minutes"], "43.2")
+        self.assertEqual(issue["locations"][0]["line"], 1)
+        for value in ("99.9/30/43.2", "99.9/31/44", "100/30/0", "none"):
+            docs[INFRA] = row.format(value)
+            self.assertEqual(consistency.check(docs), [])
+        for value in ("99.9/0/60", "101/30/60", "99.9/30/-1", "NaN/30/60", "99.9/30", "99.9/30/1e999"):
+            docs[INFRA] = row.format(value)
+            with self.assertRaises(ValueError):
+                consistency.check(docs)
+        with self.assertRaisesRegex(ValueError, "availability-budget"):
+            consistency.policies({INFRA: "| nexus-policy | rate-limit-location | none |"},
+                                 required_phase="design-infrastructure")
+
+    def test_legacy_diagram_contract_and_monthly_budget_have_line_evidence(self):
+        docs = dict.fromkeys((DATA, API, SECURITY), "| nexus-check | * | users | external | none |\n")
+        docs[DATA] += "同一キーは先行確定後に異内容なら409。待機中の409は期限切れに限定する。"
+        docs[API] += "同一キーの異内容は422とする。データ層案54行の409と相違する。"
+        docs[PROBLEMS] = ("| https://api.example/problems/idempotency-key-in-flight | 処理中 | 409 |\n"
+                          "| https://api.example/problems/idempotency-key-reuse | 内容不一致 | 422 |")
+        docs[SECURITY] += 'Ingress --> RL["PF 流量制限 DB接続前"]\nアプリ内の `PF` フィルタで検証する。'
+        docs[INFRA] = ("| INF-05 | 流量制限は入口で数え、全 replica で1つのカウンターを共有する。 |\n"
+                       "| 目標値 | 月間可用性 99.9%、RTO 60分 |\n月間可用性 99.9% は、30日の月で約43分。")
+        issues = {i["topic"]: i for i in consistency.check(docs)}
+        self.assertEqual(set(issues), {"replay-mismatch-status", "rate-limit-location", "availability-budget"})
+        self.assertTrue(all(i["severity"] == "major" for i in issues.values()))
+        for name, expected in (("rate-limit-location", [(SECURITY, 2), (INFRA, 1)]),
+                               ("replay-mismatch-status", [(DATA, 2), (API, 2)])):
+            locations = issues[name]["locations"]
+            for loc in expected:
+                self.assertIn(loc, [(row["path"], row["line"]) for row in locations])
+        self.assertEqual(issues["availability-budget"]["budget_minutes"], "43.2")
+        docs[DATA] = "同一キーは異内容なら照合不一致。API で 422 に変換する。待機中は409。\n" + docs[DATA].splitlines()[0]
+        docs[SECURITY] = docs[SECURITY].replace("PF 流量制限", "入口で全台共通の流量制限")
+        docs[INFRA] = docs[INFRA].splitlines()[0] + "\n月間可用性 99.9%、RTO 60分"
+        self.assertEqual(consistency.check(docs), [])
+
+    def test_interim_admin_policy_blocks_open_and_conflicting_migration(self):
+        plan = "reports/03_design/transformation-plan.md"
+        docs = dict.fromkeys([DATA, API, SECURITY],
+                             "| nexus-check | * | users | external | principal+operation+key |\n")
+        deny = "| nexus-policy | interim-admin | deny |\n"
+        docs[plan] = "# Migration\n" + deny.replace("deny", "allow")
+        for path in (API, SECURITY):
+            docs[path] += deny
+        issues = consistency.check(docs)
+        self.assertTrue(consistency.blocking(issues))
+        self.assertEqual(len(issues), 1)
+        self.assertEqual((issues[0]["topic"], issues[0]["kind"]), ("interim-admin", "conflict"))
+        self.assertEqual({(loc["path"], loc["line"]) for loc in issues[0]["locations"]},
+                         {(plan, 2), (API, 2), (SECURITY, 2)})
+        docs[plan] = deny
+        self.assertEqual(consistency.check(docs), [])
+        for p in (plan, API, SECURITY):
+            docs[p] = docs[p].replace("deny", "allow")
+        self.assertEqual(consistency.check(docs)[0]["kind"], "unsafe")
+        docs[plan] = ""
+        self.assertTrue(consistency.blocking(consistency.check(docs)))
+        docs[plan] = deny + deny
+        with self.assertRaises(ValueError):
+            consistency.check(docs)
+
+    def test_independent_principal_and_inflight_policies(self):
+        docs = dict.fromkeys([DATA, API, SECURITY],
+                             "| nexus-check | * | users | external | principal+operation+key |\n"
+                             "| nexus-policy | other-principal-key | independent |\n"
+                             "| nexus-policy | parallel-replay | bounded-wait |\n")
+        self.assertEqual(consistency.check(docs), [])
+        docs[API] = docs[API].replace("independent", "reject").replace("bounded-wait", "conflict")
+        issues = consistency.check(docs)
+        self.assertEqual({i["topic"] for i in issues}, {"other-principal-key", "parallel-replay"})
+        self.assertTrue(consistency.blocking(issues))
+        docs[API] = docs[DATA].replace("independent", "unknown")
+        self.assertEqual(consistency.check(docs)[0]["kind"], "insufficient")
+        docs[API] = docs[DATA].replace("independent", "bogus")
+        with self.assertRaises(ValueError):
+            consistency.check(docs)
+
+    def test_absence_of_decisions_and_equivalent_key_scope(self):
+        docs = {path: "# Proposal" for path in (DATA, API, SECURITY)}
+        self.assertEqual({i["topic"] for i in consistency.check(docs) if i["kind"] == "insufficient"},
+                         {"identity", "credentials", "idempotency"})
+        base = "| nexus-check | * | directory | external | principal+operation+key |"
+        docs = dict.fromkeys(docs, base)
+        docs[API] = base.replace("principal+operation", "operation+principal")
+        self.assertEqual(consistency.check(docs), [])
+        docs[DATA] = base + "\n" + base
+        with self.assertRaises(ValueError):
+            consistency.check(docs)
+
+    def test_missing_member_mapping_and_its_locations(self):
+        docs = {DATA: "## Tables\n| identity | users。email 一意、名前・パスワードハッシュ・役割必須 |",
+                API: "|registerUser| 利用者登録 |\n| getProfile | 本人照会 |",
+                SECURITY: "users.issuer == jwt.iss AND users.subject == jwt.sub"}
+        issues = consistency.check(docs)
+        self.assertTrue(issues)
+        identity = next(i for i in issues if i["topic"] == "identity")
+        self.assertEqual((identity["kind"], identity["severity"]), ("insufficient", "critical"))
+        self.assertIn("getProfile", identity["operations"])
+        self.assertIn((DATA, 2), [(e["path"], e["line"]) for e in identity["locations"]])
+        docs[DATA] += "\nusers (issuer, subject) UNIQUE"
+        self.assertFalse(any(i["topic"] == "identity" for i in consistency.check(docs)))
+
+    def test_scope_and_credential_conflicts_are_per_operation(self):
+        base = "| nexus-check | * | identity_links | external | principal+operation+key |\n"
+        docs = dict.fromkeys([DATA, API, SECURITY], base)
+        self.assertEqual(consistency.check(docs), [])
+        docs[API] += "| nexus-check | placeOrder | identity_links | local | operation+key |"
+        issues = consistency.check(docs)
+        self.assertEqual({i["topic"] for i in issues}, {"credentials", "idempotency"})
+        for item in issues:
+            self.assertEqual(item["operations"], ["placeOrder"])
+            self.assertEqual(item["kind"], "conflict")
+            self.assertEqual(item["severity"], "critical")
+            self.assertEqual({e["path"] for e in item["locations"]}, set(docs))
+        docs[API] = base.replace("external", "unknown")
+        self.assertEqual([i["kind"] for i in consistency.check(docs)], ["insufficient"])
+        docs[API] = base.replace("identity_links", "users")
+        self.assertEqual(consistency.check(docs)[0]["kind"], "conflict")
+
+
+class Interview(unittest.TestCase):
+    def test_carry_annotation_on_new_questions_only(self):
+        old = dict(id="OQ-109", question="ANL-Q13 価格と合計金額の通貨と税の扱いをどうするか。",
+                   options="税込の円のみ / 税別", owner="事業責任者", role="architect", impact="analysis")
+        text = "OQ-109 価格と合計金額の通貨と税の扱いをどうするか（上流から継続、未回答）。"
+        original = dict(old, id="OQ-112", question=text, impact="ddd")
+        historic = dict(phases={"first": dict(handoff=dict(questions=[old, original]))})
+        self.assertEqual(len(handoff.question_groups(historic)), 2)
+        carried = [dict(original), dict(original, owner="別部門"), dict(original, options="税込 / 非課税"),
+                   dict(original, question=text.replace("未回答", "海外のみ")),
+                   dict(original, question=text.replace("通貨", "返品時の通貨"))]
+        run = dict(phases={"first": dict(handoff=dict(questions=[old]))})
+        with patch("handoff.audit_log.append_event") as events:
+            result = handoff.assign(".", run, "second", {"questions": carried})
+        self.assertEqual(carried[0]["id"], old["id"])
+        self.assertTrue(all(q["id"] != old["id"] for q in carried[1:]))
+        self.assertEqual(events.call_count, 3)
+        self.assertEqual(original["question"], text)
+        run["phases"]["second"] = dict(handoff=result)
+        self.assertEqual([q["phase"] for q in handoff.question_groups(run)[0]["occurrences"]],
+                         ["first", "second"])
+
+    def test_repeated_labels_do_not_mint_more_ids_or_rewrite_old_forms(self):
+        old = dict(id="OQ-056", question="OQ-044 在庫行をいつ作るか。", owner="team",
+                   options="登録時 / 後日", role="architect", impact="data")
+        run = dict(id="b" * 32, phases={"a": dict(handoff=dict(questions=[old]))})
+        before = followup.questions(run)[0]["template"]
+        questions = [dict(old, question=s, impact="API") for s in (
+            "OQ-076 OQ-056 OQ-044 在庫行をいつ作るか。",
+            "OQ-056 OQ-044 在庫行をいつ作るか（本番のみ）。",
+            "OQ-056 OQ-044 在庫行をいつ作らないか。",
+            "OQ-056 OQ-044 在庫行をいつ作るか。")]
+        questions[-1]["options"] = "初期化時 / その他"
+        with patch("handoff.audit_log.append_event") as events:
+            result = handoff.assign(".", run, "b", {"questions": questions})
+        self.assertEqual(questions[0]["id"], old["id"])
+        self.assertEqual(events.call_count, 3)
+        self.assertEqual(followup.questions(run)[0]["template"], before)
+        run["phases"]["b"] = dict(handoff=result)
+        groups = handoff.question_groups(run)
+        self.assertEqual(len(groups), 4)
+        self.assertEqual([q["impact"] for q in groups[0]["occurrences"]], ["data", "API"])
+
+    def test_interim_admin_conflict_prioritizes_the_matching_question(self):
+        self.run_data["consistency"] = [dict(severity="critical", topic="interim-admin")]
+        self.run_data["phases"]["a"]["handoff"]["questions"][0]["question"] = "移行中の管理操作は？"
+        listing, _ = followup.questions(self.run_data)
+        self.assertTrue(next(g["priority"]["critical"] for g in listing["questions"]
+                             if "OQ-001" in g["ids"]))
+
+    def setUp(self):
+        def phase(key, text, impact):
+            q = dict(id=key, question=text, owner="Owner", role="architect",
+                     options="Cluster (AWS / Azure) / VM", impact=impact)
+            return dict(handoff=dict(questions=[q]))
+        self.run_data = dict(id="a" * 32, phases={
+            "a": phase("OQ-001", "Where?", "ordinary"),
+            "b": phase("OQ-002", "Consistency?", "design-forking: order"),
+            "c": phase("OQ-003", "Mapping?", "CRITICAL SEC-02"),
+            "d": phase("OQ-004", "Consistency?", "inventory")},
+            dependencies={"a": [], "b": ["a"], "c": ["b"], "d": ["c"]})
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "answers.json"
+
+    def test_priority_and_legacy_digest(self):
+        listing, _ = followup.questions(self.run_data)
+        self.assertEqual(listing["unanswered"], ["OQ-002", "OQ-003", "OQ-001"])
+        self.assertEqual(listing["template"]["questions_digest"], digest(handoff.question_groups(self.run_data)))
+        self.assertEqual(listing["questions"][0]["priority"]["downstream"], ["c"])
+
+    def test_resume_and_propagation(self):
+        log = io.StringIO()
+        with patch("sys.stderr", log):
+            followup.interview(self.run_data, self.path, io.StringIO("1\n\n:quit\n"))
+            self.assertTrue(self.path.exists())
+            self.assertEqual(followup.questions(self.run_data, self.path)[1],
+                             {"OQ-002": "Cluster (AWS / Azure)", "OQ-004": "Cluster (AWS / Azure)"})
+            followup.interview(self.run_data, self.path, io.StringIO("9\nexternal directory\n2\n"))
+        answers = followup.questions(self.run_data, self.path)[1]
+        self.assertEqual(answers["OQ-003"], "external directory")
+        self.assertEqual(answers["OQ-001"], "VM")
+        for word in ("Owner", "OQ-004", "inventory", "2. VM"):
+            self.assertIn(word, log.getvalue())
+        before = self.path.read_bytes()
+        with self.assertRaises(ValueError):
+            followup.interview(dict(self.run_data, id="b" * 32), self.path, io.StringIO(""))
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_deferred_answer_is_not_reinstated_during_resume(self):
+        self.run_data["applied_answers"] = {"OQ-003": "previous"}
+        template = followup.questions(self.run_data)[0]["template"]
+        template["answers"]["OQ-003"] = ""
+        self.path.write_text(json.dumps(template), encoding="utf-8")
+        with patch("sys.stderr", io.StringIO()):
+            listing = followup.interview(self.run_data, self.path, io.StringIO("2\n\n:quit\n"))
+        self.assertIn("OQ-003", listing["unanswered"])
+
+
+class Comparison(unittest.TestCase):
+    def setUp(self):
+        self.issue = dict(path=DATA, severity="critical", issue="[run] getProfile lacks mapping",
+                          evidence="getProfile: email only", reviewer="claude")
+        self.before = {"id": "1" * 32, "findings": [self.issue]}
+        self.after = {"id": "2" * 32, "findings": [], "coverage": {DATA: ["codex"]}, "proofs": []}
+        self.old = {DATA: self.issue["evidence"]}
+        self.new = {DATA: "getProfile: unique issuer and subject"}
+
+    def result(self):
+        return comparison.compare(self.before, self.after, self.old, self.new)
+
+    def test_operation_names_include_acronyms_and_routes(self):
+        finding = dict(issue="getURLForOrderV2 and listOrders, operationId: read-stock",
+                       evidence="POST /v1/orders/{id} getURLForOrderV2 lower_case")
+        self.assertEqual(comparison.operations(finding),
+                         {"getURLForOrderV2", "listOrders", "read-stock", "POST /v1/orders/{id}"})
+
+    def test_missing_is_not_resolved(self):
+        self.assertEqual(self.result().get("counts", {}).get("critical", {}).get("unverified"), 1)
+        self.after["proofs"] = [dict(key=comparison.key(self.issue), reviewer="codex", path=DATA,
+                                     evidence=self.new[DATA])]
+        result = self.result()
+        self.assertEqual(result["counts"]["critical"]["resolved"], 1)
+        self.assertEqual(result["items"][0]["proof"]["evidence"], self.new[DATA])
+        self.after["coverage"] = {}
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+        self.after["coverage"] = {DATA: ["codex"]}
+        self.old[DATA] += "\n" + self.new[DATA]
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+
+    def test_different_reviewer_and_ambiguous_duplicates(self):
+        changed = dict(self.issue, reviewer="codex", issue="[decision] OQ-007 getProfile needs mapping")
+        self.after["findings"] = [changed, dict(changed, path=API, severity="minor")]
+        self.new[DATA] = self.issue["evidence"]
+        result = self.result()
+        self.assertEqual([i["status"] for i in result.get("items", [])], ["continuing", "new"])
+        self.after["findings"].append(dict(changed, reviewer="antigravity"))
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+
+    def test_cosmetic_changes_do_not_prove_resolution(self):
+        self.new[DATA] = "getProfile: email only OQ-023"
+        self.after["proofs"] = [dict(key=comparison.key(self.issue), reviewer="codex", path=DATA,
+                                     evidence=self.new[DATA])]
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+
+
+if __name__ == "__main__":
+    unittest.main()

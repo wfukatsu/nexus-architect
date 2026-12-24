@@ -108,20 +108,134 @@ API 形式の報告書は JSON から生成し、REST では OpenAPI と相互�
 目標構成設計とセキュリティ設計には統合改善計画も渡し、セキュリティ設計とインフラ設計にはデータ層設計も渡します。
 重大な指摘に対する対策と検証手順を ID ごとに確認します。実行済みの記録は変わりません。
 
-コーディネーターで、完了した13工程の実行 ID を `design_id` に指定します。最初の2行はローカルで完結します。
-1行目は空の回答用ファイルを作るので初回だけ実行し、`answers` の値だけを編集します。
+### 会員識別・認証情報の保管・冪等キーの一意範囲を照合する
+
+`data-layer-design.md`、`operation-contracts.md`、`security-design.md` の判断を操作ごとに照合します。
+同じ判断には3文書で共通の名前を使います。次は認証主体と会員の対応を別表に保管する例です。
+
+| 検査 | 操作 | 会員との対応 | パスワードの保管先 | キーの一意範囲 |
+|---|---|---|---|---|
+| nexus-check | * | identity_links | external | none |
+| nexus-check | placeOrder | identity_links | external | principal+operation+key |
+
+個別の操作は共通行 `*` に優先します。対象外には `none`、未決には `unknown` を使います。
+`consistency` には矛盾（`conflict`）と根拠不足（`insufficient`）の区別、操作、文書、行番号が残ります。
+独立レビューを通過しても重大な不整合があれば引き渡しは停止します。従来の文書では
+`users.issuer` と `users.subject` を必要とする設計に対応する列が見当たらない場合など、
+特定の表記を検査します。自由記述の内容は引き続き独立レビューでも確認します。
+
+### 移行中の権限と並行再送を照合する
+
+新しい全体設計では、操作契約とセキュリティ設計の両方に
+`| nexus-policy | topic | value |` の形式で各項目を 1 行ずつ記録します。
+次の5項目を表に示す文書にも記録します。
+
+| 項目 | 照合する文書 | 値 |
+|---|---|---|
+| `interim-admin` | `transformation-plan.md` | 管理権限を検証できるまで拒否する `deny` または許可する `allow` |
+| `other-principal-key` | `data-layer-design.md` | 別主体が自分の対象に同じキー文字列を使った場合に独立して扱う `independent` または拒否する `reject` |
+| `parallel-replay` | `data-layer-design.md` | 先行処理を待つ `wait`、即時競合の `conflict`、同一キーの待機期限を設ける `bounded-wait` |
+| `replay-mismatch-status` | `data-layer-design.md` | 同一キーで内容が異なる場合の公開応答 `422` |
+| `replay-inflight-status` | `data-layer-design.md` | 同一キーの処理中に競合を返す場合の公開応答 `409` |
+
+セキュリティ設計とインフラ設計では、流量制限の実施場所 `rate-limit-location` を `gateway`、
+`application`、`both` から選びます。`infrastructure-architecture.md` の `availability-budget` には
+可用性の百分率、対象日数、復旧目標の分数をスラッシュで区切って記録します。`99.9/30/60` の場合、
+復旧に60分を使うと許容停止時間の43.2分を超えるため、リスクとして表示します。実際の停止時間は別途計測します。
+
+対象外は `none`、未決は `unknown` です。値の不一致、照合先の欠落、未決、公開応答の誤り、権限確認前の
+許可は引き渡しを止めます。可用性のリスクと、本文や図から限定的に検出した差異は主要な確認事項として示します。
+実際の認可と同時実行は実装後に試験します。旧版の記録は維持します。共通の指示ハッシュを使う旧版からの
+初回更新は5工程が対象です。以降は工程ごとに指示の変更を検査します。
+
+引き継ぎ時に元の質問IDが明記され、本文、選択肢、担当者、役割が一致する場合は、助詞「は」の直後の
+読点の有無を同一視します。保存済みの回答は維持します。再実行後の `question_progress` は回答済みへ移った
+質問、新規、継続、再確認が必要な質問を区別します。未回答が減らない場合は `stalled` を表示します。
+再実行の前に対象範囲と担当者を確認してください。回答は自動確定しません。
+
+### 質問に回答して影響範囲を確認する
+
+完了した13工程の実行 ID を `design_id` に指定します。1行目は初回だけ実行し、`answers` の値だけを
+編集します。再実行で作成した候補では、適用済みの回答が入った状態から始まります。
 
 ```bash
 python3 "$runner" questions "$project" --run="$design_id" | jq .template > answers.json
 python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json
-python3 "$runner" audit "$project" --run="$design_id" --answers=answers.json \
-  --reviewers=codex,claude --max-revisions=1
+python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json --interactive
+python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
 
 `questions` は設計の分岐に関わる質問を先に表示し、工程ごとの選択肢、担当者、影響を残します。
 明示的な質問 ID の表記を取り除いて文面が一致する場合、元の全 ID に同じ回答を反映します。
 回答は1行で記入します。空欄は未回答です。不明な ID、キーの重複、回答の矛盾、検出した機密情報、
-`run` や `questions_digest` の不一致はエラーになります。回答前のレビューでは `--answers` を省略できます。
+`run` や `questions_digest` の不一致はエラーになります。端末で `--interactive` を指定すると、
+設計の分岐、重大な指摘への影響、依存工程数の順で優先して1問ずつ提示します。番号または自由記述で
+回答し、数値そのものは `:text 42` のように入力します。Enter で保留、`:quit` で終了します。
+回答ごとに保存され、同じコマンドで再開できます。通常は標準入力を待たず JSON を返します。
+
+`rerun` は変更した質問 ID、引き継ぎや文書で参照する工程、依存工程、順序、担当、入力範囲、再利用する
+ファイルを表示します。変更がなければワーカーを起動しません。専用の作業ツリーで内容を確認し、
+承認後に同じ引数へ `--approve=<digest>` を付けて実行します。ソース・依存関係・スキル・元の成果物を
+確認し、回答を `work/context.md` に反映した別の候補を作ります。再利用したファイルはバイト単位で照合します。
+失敗時は直近の完了済み設計から再度プレビューします。次の質問と監査には候補の ID を使い、
+回答ファイルもその ID で作成してください。
+
+回答を変えずに特定の工程をやり直す場合は **設計 ID** と `--force` を指定します。複数の工程を指定する場合は
+`--force` を繰り返し、全工程をやり直す場合は `--force=all` を使います。実行前にプレビューを確認してください。
+
+```bash
+python3 "$runner" rerun "$project" --run="$design_id" --force=design-data-layer
+```
+
+`cache` には、各工程の再利用元、検査記録、判定理由が表示されます。回答が変わっていなければ、
+指定工程をやり直した後に入力が一致した後続工程（`upstream_pending`）は再利用できます。
+回答変更時は該当工程と依存工程をやり直します。ソース、スキル、指示、実行設定が元の計画と
+一致しない場合は、全体設計を新たに実行します。未検証の結果や改変済みの成果物は再利用できません。
+再利用した工程は試行数にも費用にも加算しません。
+v1.5.0 の設計を更新する場合、新たな判断表が必要な移行計画・データ層・API・セキュリティ・インフラの5工程を
+`instructions_changed` と表示します。共有する判断や質問が変わった場合は、元の報告書を
+直接受け取らない後続工程も再実行の対象になります。
+統合評価、境界再設計、移行計画では、認証・資格情報・冪等性・通知・管理権限について後の工程で
+出た質問を既存文書の語句と照合します。送信前に `references` を確認してください。保存済みの回答が
+該当する計画の担当に渡っていなければ、次のプレビューで `new_references` と `answer_scope_changed`
+を表示します。`changed` が空でも対象工程を確認し、新しい計画の承認を得ます。
+
+### 監査前に設計を比較する
+
+[EC サンプルの検証用回答](orchestration-ec-answers.ja.json) は、元の質問 ID
+42 件を 27 問に集約したものです。当初の 4 工程版では `partial: true` の 15 問を使い、残りは空欄にします。
+この入力を修正後の判定で再計算すると、上流の計画 3 工程も対象になります。
+全 13 工程版では 27 問すべてを使います。実行ごとに ID が変わり得るため、今回のテンプレートと
+質問の意味を照合してから転記し、新しい質問は未回答のまま残します。回答の適用は EC サンプルに
+限ります。ワーカーへの送信には別途承認が必要です。
+
+```bash
+python3 "$runner" compare "$project" --design-only --baseline="$partial_id" --run="$full_id"
+```
+
+一部工程を再実行した候補を含め、完了した設計の ID を 2 件指定します。成果物、契約、追跡情報を
+ローカルで検査し、ハッシュと計測値を標準出力に返します。監査記録の作成や指摘の解消判定は行いません。
+差分は `--run` から `--baseline` を引いた値です。所要時間を比較する前に、マスク済みソースが同じか
+（`same_source`）、適用した回答と ID が同じか（`same_answers`）を確認してください。
+両方を同じ Orca 作業ツリーで実行した場合は `--local-usage="$coordinator"` で利用量を補えます。
+一部のみ取得できた場合は `known_input_tokens` と `known_output_tokens` に小計を示し、
+全試行分がそろうまで合計の差分を不明とします。
+
+### 独立レビューを比較する
+
+```bash
+python3 "$runner" audit "$project" --run="$candidate_id" --reviewers=codex,claude \
+  --baseline="$earlier_audit"
+python3 "$runner" compare "$project" --baseline="$earlier_audit" --run="$later_audit"
+```
+
+初回の監査では `--baseline` を省略します。対象設計の回答は `--answers=<file>`、修正を1回許可する場合は
+`--max-revisions=1` を指定します。比較元を指定すると、各担当に渡す資料にその文書の前回指摘が加わります。
+新しい監査の実行記録に `comparison` が残ります。既存の監査同士も `compare` でローカル比較でき、
+後の監査の実行記録と同じ場所に `comparison-<前回の監査ID>.json` が保存されます。
+重要度別に解消・継続・新規・未確認の件数と根拠を確認します。解消には、対象を検査した独立レビュアーが
+修正を示す新しい箇所を一意に引用する必要があります。単なる指摘の欠落、検査範囲の制約、曖昧な対応は
+未確認です。比較元を指定した監査で重大な指摘が未確認なら、実装への引き渡しは停止します。
 
 監査のプレビューを確認し、同じ引数に `--approve=<digest>` を付けて実行します。各成果物は代替担当も含めて
 実際の作成者を除く1名以上が担当し、全員に質問と判断の記録を渡します。1名につき上限は 1 MiB です。
@@ -130,6 +244,22 @@ python3 "$runner" audit "$project" --run="$design_id" --answers=answers.json \
 判断の根拠が残っていることを検査し、再度独立レビューを行います。検査範囲の制約、重大な指摘、必要資料の不足、
 人の判断が必要な事項があれば自動修正は止まります。`completed` でも指摘が残り得ます。
 `review_status`、`stop_reason`、`unanswered` を確認してください。
+
+`cross_review` でデータ層、API、セキュリティの文書をまとめて読める担当を確認します。プレビューには
+担当候補、実行後には全対象を制約なく確認できた担当が表示されます。共通の担当がいない場合
+（`no_common_reviewer`）や容量超過（`input_limit`）は未確認です。担当を自動で追加することはありません。
+担当のない文書や上限を超える送信があれば実行を止めます。同じ箇所の指摘は担当別の意見を保持してまとめ、
+見解が異なる箇所を表示します。合意した修正は1回だけ依頼し、修正案が食い違う場合や
+進展がない場合は自動修正を止めます。
+
+```bash
+python3 "$runner" triage "$project" --run="$audit_id"
+```
+
+このコマンドは監査 ID を使い、引用行、修正を担当するスキル、影響を受ける工程をローカルで確認します。
+たとえば認証設計で引用された会員識別用の列が不足していれば、データ層設計を修正候補として示します。
+重大な指摘、担当が曖昧な指摘、判断や外部確認を伴う指摘は人に戻します。再実行には別途承認が必要です。
+レビュー本文のコマンドは実行しません。
 
 引き渡しには **監査 ID** を使います。全問回答済みで指摘・制約がなく、レビュー対象が変わっておらず、
 追跡対象のソースが確定し、GitHub の取得先・送信先が指定と一致することが条件です。
@@ -147,6 +277,22 @@ Issue のローカル ID を `implement`、`test`、`pr` に渡します。テ�
 品質ゲートの `commit` に記録します。PR レビューには同じ Issue・コミットに対する8段階の合格記録と
 単体テストの実行証跡が必要です。`prepared` は次のスキルを開始できる状態です。
 Issue 登録、プッシュ、PR 作成にはそれぞれ人の確認が残ります。自動マージは行いません。
+
+各段階の間で次の読み取り専用の検査を行います。[検証データの形式](orchestration-evidence.md)に
+従い、毎回最新のローカルファイルを渡します。これらのコマンドは GitHub に接続しません。
+
+```bash
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --stage=backlog --evidence="$draft"
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issue=I1.1.1 --stage=publish --evidence="$review"
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issue=I1.1.1 --stage=ci --evidence="$jobs"
+```
+
+`backlog` には `--dry-run` の階層案を使います。プッシュ前、PR 作成前、作成後の各時点で
+`publish` を実行し、書き込み前にそれぞれ承認を得ます。最新の PR の HEAD とジョブ一覧を
+取得して `ci` で照合し、macOS のローカル代替分を区別して報告します。
+監査を比較するときは `compare` の標準出力も保存してください。`design` には成果物と追跡情報の
+ハッシュ差分、契約検査、所要時間と利用量が含まれます。未計測値は `null` です。
+回答や対象範囲が違う場合は、実測差のすべてを再利用の効果とみなさないでください。
 
 ## 回数を限定して定期実行する
 
@@ -190,6 +336,30 @@ bash tools/nexus-status.sh "$project" --view=orchestration --run="$id" --json
 時刻、タスク ID、ディスパッチ ID が一致する記録が一意に見つかった場合だけ欠損値を補います。会話本文は出力せず、実行記録も書き換えません。
 候補が複数ある場合や未対応のエージェントは不明のままです。Claude の同梱単価表による参考額 `estimated_cost_usd` と、プロバイダーが返した `cost_usd` は区別します。
 入力トークンにはキャッシュ分を含むため、再加算しないでください。
+
+端末と JSON では、実行の進捗とレビュー結果を分けています。`quality` は未回答数、重要度別の指摘、
+前回との差分、未確認範囲、次の対応を示します。照合の記録がない旧監査は `coverage_unknown` です。
+`metrics.models` の取得率は、担当・モデル別に入力と出力の両方を取得できた試行数を重複のない試行数で割った値です。
+欠損項目と理由は `tasks[].attempt_details`、再利用元は `tasks[].reused_from` に残ります。
+担当の累計時間は並行処理で重なることがあります。
+
+Antigravity は [CLI の最終結果](https://antigravity.google/docs/cli/headless/) を使います。Orca から
+計測値が得られない場合、`--local-usage` で `<coordinator>/work/orchestration/usage/*.json` の
+Nexus 用の計測記録（各 64 KiB 以下）を照合できます。以下の識別情報と計測値だけを保存し、
+不明な項目は省略してください。会話本文や認証情報を含めないでください。作業場所、実行 ID、
+タスク ID、ディスパッチ ID、時間帯が一致する記録が複数ある場合やモデルが異なる場合は不明のままです。
+
+ローカルの収集ツールで `*.jsonl`（各 64 KiB 以下）を作る場合は、各行に同じ項目を含め、
+`"result"` と同じ階層に `"event":"result"` を付けます。照合対象は最終結果だけです。
+Orca が一部の値を報告済みなら、両方にある値がすべて一致したときだけ欠損を補います。
+計測値が異なる場合は `counter_mismatch` と表示し、元の値を保ちます。トークン数が
+すべて揃っても、提供元が料金を報告していなければ報告額は不明です。
+
+```json
+{"cwd":"/absolute/coordinator","orca_run":"run_example","task":"task_example","dispatch":"ctx_example",
+ "timestamp":"2026-12-24T02:00:00Z","result":{"model":"example","usage":{"input_tokens":120,
+ "output_tokens":40,"cache_read_tokens":80,"thinking_tokens":12}}}
+```
 
 ## 既存レポートをレビューする
 

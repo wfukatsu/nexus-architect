@@ -161,19 +161,38 @@ def main(argv):
     questions.add_argument("project")
     questions.add_argument("--run", required=True)
     questions.add_argument("--answers")
+    questions.add_argument("--interactive", action="store_true")
+    selective = commands.add_parser("rerun", allow_abbrev=False)
+    selective.add_argument("project")
+    selective.add_argument("--run", required=True)
+    selective.add_argument("--answers")
+    selective.add_argument("--force", action="append", default=[])
+    selective.add_argument("--approve")
     audit = commands.add_parser("audit", allow_abbrev=False)
     audit.add_argument("project")
     audit.add_argument("--run", required=True)
     audit.add_argument("--answers")
+    audit.add_argument("--baseline")
     audit.add_argument("--reviewers", required=True)
     audit.add_argument("--max-revisions", type=int, choices=range(4), default=0)
     audit.add_argument("--timeout", type=int, default=900)
     audit.add_argument("--approve")
+    compare = commands.add_parser("compare", allow_abbrev=False)
+    compare.add_argument("project")
+    compare.add_argument("--run", required=True)
+    compare.add_argument("--baseline", required=True)
+    compare.add_argument("--design-only", action="store_true")
+    compare.add_argument("--local-usage", type=Path)
+    triage = commands.add_parser("triage", allow_abbrev=False)
+    triage.add_argument("project")
+    triage.add_argument("--run", required=True)
     delivery = commands.add_parser("delivery", allow_abbrev=False)
     delivery.add_argument("project")
     delivery.add_argument("--run", required=True)
     delivery.add_argument("--repo", required=True)
-    delivery.add_argument("--stage", choices=["prepare", "implement", "test", "pr"], default="prepare")
+    delivery.add_argument("--stage", choices=["prepare", "backlog", "implement", "test", "pr", "publish", "ci"],
+                          default="prepare")
+    delivery.add_argument("--evidence", type=Path)
     delivery.add_argument("--issue")
     delivery.add_argument("--approve")
     status = commands.add_parser("status", allow_abbrev=False)
@@ -185,15 +204,39 @@ def main(argv):
         if args.command == "status":
             result = load(state_path(project, args.run))
         elif args.command == "questions":
+            import consistency
             import followup
-            run, _ = followup.source(project, args.run)
-            result, _ = followup.questions(run, args.answers)
-            result["status"] = "preview"
+            run, files = followup.source(project, args.run)
+            run["consistency"] = consistency.check(files)
+            if args.interactive:
+                require(args.answers and sys.stdin.isatty(), "--interactive needs --answers and a terminal")
+                result = followup.interview(run, args.answers, sys.stdin)
+                result["status"] = "saved"
+            else:
+                result, _ = followup.questions(run, args.answers)
+                result["status"] = "preview"
+        elif args.command == "rerun":
+            import rerun
+            result = rerun.execute(project, args)
         elif args.command == "audit":
             import full_review
             result = full_review.execute(project, args)
+        elif args.command == "compare":
+            import comparison
+            result = comparison.execute(project, args)
+        elif args.command == "triage":
+            import remediation
+            result = remediation.inspect(project, args.run)
         elif args.command == "delivery":
             import delivery
+            require(bool(args.evidence) == (args.stage in ("backlog", "publish", "ci")),
+                    "use --evidence=<file> only and always for backlog, publish and ci checks")
+            if args.evidence:
+                import followup
+                require(args.evidence.is_file() and not args.evidence.is_symlink()
+                        and args.evidence.stat().st_size <= 4 * 1024 * 1024, "invalid evidence file")
+                args.evidence = json.loads(args.evidence.read_text(encoding="utf-8"),
+                                           object_pairs_hook=followup.unique_keys)
             result = delivery.execute(project, args)
         elif args.command == "analysis":
             from analysis import run_analysis
@@ -204,7 +247,7 @@ def main(argv):
         else:
             result = run_review(project, args)
         print(json.dumps(result, ensure_ascii=False))
-        return int(args.command != "status" and result["status"] in ("incomplete", "stopped"))
+        return int(args.command != "status" and result["status"] in ("incomplete", "stopped", "blocked"))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1

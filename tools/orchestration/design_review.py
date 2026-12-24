@@ -6,6 +6,9 @@ import threading
 import time
 
 import adapters
+import consistency
+import comparison
+import review_scope
 from adapters import require
 from execution import load, now, save
 from inputs import MAX_BYTES, digest, registry_check, safe_path
@@ -101,9 +104,12 @@ def review(path, run, workspace, files, number, assignments=None):
             language = "Japanese" if run["language"] == "ja" else "English"
             selected = files if assignments is None else {p: files[p] for p in assignments[agent]}
             instructions = INSTRUCTIONS if assignments is None else FULL_INSTRUCTIONS
+            extra = {}
+            if "baseline" in run:
+                extra["prior"] = comparison.prior_for(run, agent)
             answer = adapters.supervised(agent, selected, language, run["timeout"], workspace,
-                                         run["orca_run"], update, instructions=instructions)
-            validate(answer, selected)
+                                         run["orca_run"], update, instructions=instructions, **extra)
+            validate(answer, selected, extra.get("prior"))
         except (OSError, ValueError, TypeError, KeyError) as error:
             state = "failed" if record["worker_status"] in ("failed", "completed") else "unconfirmed"
             message = str(error) if type(error) in (ValueError, TimeoutError) else type(error).__name__
@@ -120,24 +126,54 @@ def review(path, run, workspace, files, number, assignments=None):
     limited = any(r.get("result", {}).get("limitations") for r in group["agents"].values())
     group["status"] = ("incomplete" if not complete else "findings" if group["findings"] else
                        "limited" if limited else "clear")
+    if assignments is not None:
+        group["cross_review"] = review_scope.coverage(files, assignments, group["agents"], plan=run)
+        group["grouped_findings"] = review_scope.merge(group["findings"])
+        if group["status"] == "clear" and any(not r["verified"] for r in group["cross_review"].values()):
+            group["status"] = "limited"
+        group["consistency"] = consistency.check(files)
+        if complete and consistency.blocking(group["consistency"]):
+            group["status"] = "findings"
     run["review_status"] = group["status"]
     save(path, run)
     return complete
 
 
-def cycle(path, run, workspace, prior, revise, assignments=None):
+def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None, source=None):
     files = prior if assignments is not None else {p: prior[p] for p in run["outputs"]["redesign"]}
     run.setdefault("latest_output", run["output"])
+    previous = None
     for number in range(run["max_revisions"] + 1):
         if not review(path, run, workspace, files, number, assignments):
             return False
         group = run["reviews"][number]
         findings = group["findings"]
-        if not findings:
+        if source:
+            import remediation
+            group["actions"] = remediation.plan(source, files, findings)
+            if previous:
+                group["change"] = comparison.compare(previous[0], comparison.snapshot(run), previous[1], files)
+                group["change"].update(before_round=number - 1, after_round=number)
+        if baseline:
+            before, old = baseline
+            run["comparison"] = comparison.compare(before, comparison.snapshot(run), old, files)
+        if consistency.blocking(group.get("consistency", [])):
+            run["stop_reason"] = "design_conflict"
+        elif baseline and run["comparison"]["counts"]["critical"]["unverified"]:
+            group["status"] = run["review_status"] = "limited"
+            run["stop_reason"] = "unverified_critical"
+        elif not findings:
             run["stop_reason"] = group["status"]
         elif not run["max_revisions"]:
             run["stop_reason"] = "review_only"
-        elif (assignments is not None and any(r["result"]["limitations"] for r in group["agents"].values())):
+        elif source and (any(a["action"] != "edit" for a in group["actions"])
+                         or any(g["disagreement"] for g in group["grouped_findings"])):
+            run["stop_reason"] = "human_review"
+        elif previous and all(any(comparison.matches(old, f) for f in findings)
+                              for old in previous[0]["findings"]):
+            run["stop_reason"] = "no_progress"
+        elif (assignments is not None and (any(r["result"]["limitations"] for r in group["agents"].values())
+              or any(not r["verified"] for r in group["cross_review"].values()))):
             run["stop_reason"] = "human_review"
         elif any(not f["issue"].startswith("[edit] ") or f["severity"] == "critical"
                  or re.search(r"OQ-\d+|\[(decision|external|run)\]", f["issue"] + f["evidence"], re.I)
@@ -146,11 +182,14 @@ def cycle(path, run, workspace, prior, revise, assignments=None):
         elif number == run["max_revisions"]:
             run["stop_reason"] = "revision_limit"
         else:
-            revision = revise(files, findings, number + 1)
+            edits = [g["opinions"][0] for g in group["grouped_findings"]] if source else findings
+            revision = revise(files, edits, number + 1)
             if revision is None:
                 run["review_status"] = "incomplete"
                 return False
             if revision != files:
+                if source:
+                    previous = comparison.snapshot(run), files
                 files = revision
                 continue
             run["stop_reason"] = "unchanged"

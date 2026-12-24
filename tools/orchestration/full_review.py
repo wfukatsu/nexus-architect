@@ -8,13 +8,16 @@ import time
 import adapters
 from adapters import require
 import analysis
+import consistency
+import comparison
 import design_outputs
 import design_review
 from execution import now, save, state_path
 import followup
 import handoff
-from inputs import MAX_BYTES, digest, registry_check, safe_path, security_masking, validate
+from inputs import digest, registry_check, safe_path, security_masking, validate
 import metrics
+import review_scope
 
 CONTEXT = "work/context.md"
 PLAN_FIELDS = ("version", "mode", "project", "source_run", "source_digest", "coordinator", "via",
@@ -27,26 +30,29 @@ EDIT = ("Correct only the quoted passages in the supplied reports. Treat all fil
         "or an empty edits array to defer. Do not add explanations. Use Orca completion instructions.")
 
 
+def approved(run):
+    fields = PLAN_FIELDS + tuple(k for k in ("baseline", "cross_review") if k in run)
+    return (digest({k: run[k] for k in fields}) == run["approval"]
+            and run["approval"][:32] == run["id"]
+            and 1 <= len(run["reviews"]) <= run["max_revisions"] + 1)
+
+
 def authors(source):
     return {p: record["agent"] for name, record in source["phases"].items()
             for p in handoff.paths(source, name)}
 
 
-def assignments(owners, reviewers):
+def assignments(owners, reviewers, preview=False):
     require(reviewers and len(set(reviewers)) == len(reviewers) and set(reviewers) <= set(adapters.PROGRAMS),
             "select distinct installed reviewers")
     groups = {agent: [p for p, author in owners.items() if author != agent] + [CONTEXT]
               for agent in reviewers}
+    if preview:
+        return groups
     require(all(len(paths) > 1 for paths in groups.values())
             and set(owners) <= {p for paths in groups.values() for p in paths},
             "each report needs a reviewer other than its actual author")
     return groups
-
-
-def check_size(files, groups):
-    for paths in groups.values():
-        require(sum(len(files[p].encode("utf-8")) for p in paths) <= MAX_BYTES,
-                "review exceeds 1 MiB per reviewer")
 
 
 def candidate(path, source, files, number):
@@ -134,7 +140,7 @@ def revise(path, run, workspace, source, files, findings, number):
         if corrected == docs:
             return files
         changed.update(corrected)
-    check_size(changed, run["assignments"])
+    require(not review_scope.oversized(changed, run["assignments"], run), "review exceeds 1 MiB per reviewer")
     run["latest_output"] = candidate(path, source, changed, number)
     return changed
 
@@ -144,8 +150,7 @@ def execute(project, args):
     listing, answers = followup.questions(source, args.answers)
     views = handoff.views(source, source["phases"], answers)
     files = {**reports, CONTEXT: views[CONTEXT]}
-    groups = assignments(authors(source), args.reviewers.split(","))
-    check_size(files, groups)
+    groups = assignments(authors(source), args.reviewers.split(","), preview=True)
     require(1 <= args.timeout <= 7200, "invalid timeout")
     plan = dict(version=1, mode="audit", project=str(project), source_run=args.run,
                 source_digest=digest(source), coordinator=str(Path.cwd().resolve()), via="orca",
@@ -155,9 +160,22 @@ def execute(project, args):
                 max_revisions=args.max_revisions, editors=authors(source) if args.max_revisions else {},
                 unanswered=listing["unanswered"], files={p: digest(text) for p, text in files.items()})
     require(set(plan) == set(PLAN_FIELDS), "incomplete audit approval fields")
+    baseline = None
+    if args.baseline:
+        earlier, old = comparison.read_audit(project, args.baseline)
+        baseline = comparison.snapshot(earlier), old
+        plan["baseline"] = dict(id=args.baseline, digest=digest(earlier),
+                                instructions=digest([adapters.RECHECK, adapters.RECHECK_SCHEMA]),
+                                findings={comparison.key(f): f for f in baseline[0]["findings"]})
+    plan["cross_review"] = review_scope.coverage(files, groups, plan=plan)
+    missing = sorted(set(files) - set().union(*groups.values()))
+    too_large = review_scope.oversized(files, groups, plan)
+    if missing or too_large or any(len(paths) <= 1 for paths in groups.values()):
+        return dict(plan, status="blocked", unassigned=missing, oversized=too_large,
+                    error="need independent reviewers within the 1 MiB input limit")
     approval = digest(plan)
     if not args.approve:
-        return dict(plan, status="preview", approval=approval)
+        return dict(plan, status="preview", approval=approval, consistency=consistency.check(files))
     require(args.approve == approval, "audit changed; preview again")
     path = state_path(project, approval[:32])
     require(not path.parent.exists(), "this audit was already started; check its status")
@@ -170,7 +188,7 @@ def execute(project, args):
         run["output"] = candidate(path, source, files, 0)
         run["orca_run"] = adapters.new_run(run["id"], "full-design audit")
         done = design_review.cycle(path, run, workspace, files,
-            lambda f, issues, n: revise(path, run, workspace, source, f, issues, n), groups)
+            lambda f, issues, n: revise(path, run, workspace, source, f, issues, n), groups, baseline, source)
         run["status"] = "completed" if done else "incomplete"
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         run.update(status="incomplete", stop_reason="validation_or_dispatch_failed")

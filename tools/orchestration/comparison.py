@@ -1,0 +1,203 @@
+"""Compare full designs and, separately, their independent reviews."""
+from collections import Counter
+from pathlib import Path
+import re
+
+from adapters import require
+from inputs import digest, safe_path, MAX_BYTES
+from execution import load, state_path, save
+import review_result
+import metrics
+
+STATUSES = ("resolved", "continuing", "new", "unverified")
+
+
+def key(finding):
+    """A pointer for reviewer attestations, never a cross-run matching rule."""
+    return digest(finding)[:24]
+
+
+def prior_for(run, agent):
+    if "baseline" not in run:
+        return None
+    return {k: f for k, f in run["baseline"]["findings"].items() if f["path"] in run["assignments"][agent]}
+
+
+def normalized(text):
+    return re.sub(r"\s+|\[(?:decision|edit|external|run)\]|\b[A-Z]+-\d+\b", "", text).casefold()
+
+
+def operations(finding):
+    text = finding["issue"] + " " + finding["evidence"]
+    names = set(re.findall(r"\b[a-z]+[A-Z][A-Za-z0-9]*\b|"
+                           r"\b(?:GET|POST|PUT|PATCH|DELETE)\s+/[\w/{}.-]+", text))
+    return (names - {"operationId"}) | set(re.findall(r"operationId[\s:=]+([\w.-]+)", text))
+
+
+def matches(a, b):
+    if a["path"] != b["path"]:
+        return False
+    left, right = operations(a), operations(b)
+    if left and right and not left.intersection(right):
+        return False
+    return (normalized(a["issue"]) == normalized(b["issue"])
+            or normalized(a["evidence"]) == normalized(b["evidence"]))
+
+
+def proof_for(item, after, old, new):
+    path = item["path"]
+    proofs = [p for p in after.get("proofs", []) if p["key"] == key(item)
+              and p["path"] == path and p["reviewer"] in after["coverage"].get(path, [])
+              and normalized(p["evidence"]) not in normalized(old[path])
+              and new.get(path, "").count(p["evidence"]) == 1]
+    return proofs[0] if proofs else None
+
+
+def compare(before, after, old, new):
+    left, right = before["findings"], after["findings"]
+    links = [[i for i, b in enumerate(right) if matches(a, b)] for a in left]
+    claims = Counter(i for indexes in links for i in indexes)
+    items = []
+    for a, indexes in zip(left, links):
+        row = dict(status="unverified", severity=a["severity"], before=a)
+        if a["path"] in after["coverage"] and len(indexes) == 1 and claims[indexes[0]] == 1:
+            row.update(status="continuing", after=right[indexes[0]])
+        elif indexes:
+            row["candidates"] = [right[i] for i in indexes]
+        elif proof := proof_for(a, after, old, new):
+            row.update(status="resolved", proof=proof)
+        items.append(row)
+    for i, b in enumerate(right):
+        if not claims[i]:
+            items.append(dict(status="new", severity=b["severity"], after=b))
+    counts = {level: dict.fromkeys(STATUSES, 0) for level in ("critical", "major", "minor")}
+    for item in items:
+        counts[item["severity"]][item["status"]] += 1
+    return dict(before=before["id"], after=after["id"], counts=counts, items=items)
+
+
+def snapshot(run):
+    group = run["reviews"][-1]
+    coverage, proofs = {}, []
+    for agent, record in group["agents"].items():
+        if record["status"] != "completed" or record["result"]["limitations"]:
+            continue
+        answer = record["result"]
+        for path in answer["reviewed"]:
+            coverage.setdefault(path, []).append(agent)
+        proofs.extend(dict(p, reviewer=agent) for p in answer.get("resolutions", []))
+    return dict(id=run["id"], findings=group["findings"], coverage=coverage, proofs=proofs)
+
+
+def read_audit(project, audit_id):
+    """Validate the source, review assignments and exact final snapshot before comparing."""
+    import followup
+    import full_review
+    path = state_path(project, audit_id)
+    run = load(path)
+    require(run["mode"] == "audit" and run["status"] == "completed" and run["id"] == audit_id
+            and run["project"] == str(project) and full_review.approved(run), "invalid audit")
+    source, _ = followup.source(project, run["source_run"])
+    require(digest(source) == run["source_digest"], "audit source changed")
+    groups = full_review.assignments(full_review.authors(source), run["reviewers"])
+    group = run["reviews"][-1]
+    folder = safe_path(path.parent, "candidates/%02d" % (len(run["reviews"]) - 1))
+    require(groups == run["assignments"] and set(groups) == set(group["agents"])
+            and str(folder) == run["latest_output"], "audit scope changed")
+    files = {}
+    for rel in run["files"]:
+        file = safe_path(folder, rel)
+        require(file.is_file() and file.stat().st_nlink == 1 and file.stat().st_size <= MAX_BYTES,
+                "missing or unsafe audit artifact")
+        files[rel] = file.read_bytes().decode("utf-8")
+    require(digest(files) == group["input_digest"], "audit artifacts changed")
+    findings = []
+    for agent, record in group["agents"].items():
+        require(record["status"] == "completed", "unfinished audit")
+        review_result.validate(record["result"], {p: files[p] for p in groups[agent]},
+                               prior_for(run, agent))
+        findings.extend(dict(f, reviewer=agent) for f in record["result"]["findings"])
+    require(group["findings"] == findings, "audit findings changed")
+    return run, files
+
+
+def measure(source, folder, files, unanswered):
+    """Report aggregate measurements only, keeping partial totals separate."""
+    import design_outputs
+    import handoff
+
+    trace = safe_path(folder, handoff.TRACE)
+    expected = handoff.views(source, source["phases"])[handoff.TRACE]
+    # Older Windows coordinators wrote CRLF. Accept only the two exact serializations.
+    require(trace.is_file() and trace.stat().st_nlink == 1 and
+            trace.read_bytes() in (expected.encode(), expected.replace("\n", "\r\n").encode()),
+            "design traceability changed")
+    design_outputs.validate(folder, files)
+    stats = metrics.summary(source)
+    stats.update(run=source["id"], source_run=source.get("source_run"), unanswered=len(unanswered))
+    return stats, dict(files, **{handoff.TRACE: expected})
+
+
+def design_delta(before, after):
+    import design_outputs
+
+    left, original = before
+    right, candidate = after
+    changes = {}
+    for path in sorted(original.keys() | candidate.keys()):
+        first = digest(original[path]) if path in original else None
+        last = digest(candidate[path]) if path in candidate else None
+        status = ("added" if first is None else "removed" if last is None else
+                  "unchanged" if first == last else "changed")
+        changes[path] = dict(status=status, before=first, after=last)
+    difference = {k: right[k] - left[k] if left[k] is not None and right[k] is not None else None
+                  for k in ("attempts", "reused", "wall_s", "input_tokens", "output_tokens",
+                            "cost_usd", "estimated_cost_usd")}
+    return dict(before=left, after=right, difference=difference, changes=changes,
+                contracts_checked=all(any(p.startswith(design_outputs.SPECS + "openapi/") for p in files)
+                                      for files in (original, candidate)))
+
+
+def compare_designs(project, args):
+    """Read two completed executions without creating an audit or evaluating findings."""
+    import followup
+    import local_usage
+
+    def read(key):
+        source, files = followup.source(project, key)
+        listing, answers = followup.questions(source)
+        if args.local_usage:
+            local_usage.supplement(source, args.local_usage)
+        folder = Path(source["output"])
+        files["work/context.md"] = safe_path(folder, "work/context.md").read_text(encoding="utf-8")
+        return measure(source, folder, files, listing["unanswered"]), source["files"], answers
+
+    before, original, first = read(args.baseline)
+    after, candidate, last = read(args.run)
+    design = design_delta(before, after)
+    design.update(same_source=original == candidate, same_answers=first == last)
+    return dict(status="completed", mode="design-only", design=design)
+
+
+def execute(project, args):
+    import followup
+
+    require(args.baseline != args.run, "select two different runs")
+    if args.design_only:
+        return compare_designs(project, args)
+    require(not args.local_usage, "use --local-usage with --design-only")
+    before, old = read_audit(project, args.baseline)
+    after, new = read_audit(project, args.run)
+    right = snapshot(after)
+    if after.get("baseline", {}).get("digest") != digest(before):
+        right["proofs"] = []
+    result = compare(snapshot(before), right, old, new)
+
+    def audited(run, files):
+        source, _ = followup.source(project, run["source_run"])
+        return measure(source, Path(run["latest_output"]), files, run["unanswered"])
+
+    design = design_delta(audited(before, old), audited(after, new))
+    path = safe_path(state_path(project, args.run).parent, "comparison-" + args.baseline + ".json")
+    save(path, result)
+    return dict(result, status="completed", output=str(path), design=design)

@@ -18,7 +18,7 @@ def save(path, value):
 
 
 def save_text(path, text):
-    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False) as tmp:
         tmp.write(text)
     atomic_replace.replace(tmp.name, str(path))
 

@@ -146,21 +146,148 @@ target architecture and security. The last two also receive the integrated impro
 Security and infrastructure receive the data design. Check each critical finding against
 the mitigation and verification steps. Existing snapshots keep their original inputs.
 
-From the coordinator, use the completed 13-phase ID as `design_id`. The first two commands
-are local. The first writes an empty answer form. Save it once and edit only `answers`.
+### Check identity, credentials and idempotency
+
+The coordinator compares decision rows in `data-layer-design.md`, `operation-contracts.md`
+and `security-design.md`. Use the same names for the same decision in all three documents.
+The following example uses a dedicated table to link identities.
+
+| Check | Operation | Identity mapping | Password owner | Unique key scope |
+|---|---|---|---|---|
+| nexus-check | * | identity_links | external | none |
+| nexus-check | placeOrder | identity_links | external | principal+operation+key |
+
+An operation overrides `*`. Use `none` for inapplicable decisions and `unknown` for pending
+ones. The `consistency` results distinguish `conflict` from `insufficient` evidence, with
+operation IDs and line numbers. Critical findings block delivery even after a clear provider
+review. Older reports support limited checks for explicit patterns such as a required
+`users.issuer` and `users.subject` mapping missing in the data design. Free-form prose still
+needs independent review.
+
+### Check access during migration and concurrent retries
+
+New full designs declare one `| nexus-policy | topic | value |` row per applicable
+topic in each listed file. The API and security reports declare these five topics
+alongside the additional report in each row.
+
+| Topic | Additional report | Values |
+|---|---|---|
+| `interim-admin` | `transformation-plan.md` | `deny` or `allow` before the administrator role can be verified |
+| `other-principal-key` | `data-layer-design.md` | `independent` or `reject` when another principal uses the same key text on their own resource |
+| `parallel-replay` | `data-layer-design.md` | `wait`, `conflict` immediately, or `bounded-wait` with a key-specific timeout |
+| `replay-mismatch-status` | `data-layer-design.md` | `422` for the same key with different content |
+| `replay-inflight-status` | `data-layer-design.md` | `409` for a same-key request still in progress, if exposed |
+
+Security and infrastructure authors also declare `rate-limit-location` as `gateway`,
+`application` or `both`. In `infrastructure-architecture.md`, record `availability-budget`
+as availability percent, window in days and recovery target in minutes, separated by slashes.
+For example, `99.9/30/60` flags a risk because one 60-minute recovery could exceed the
+43.2-minute allowance. An actual outage requires separate evidence.
+
+Use `none` for an inapplicable topic and `unknown` for an open decision. A disagreement,
+missing counterpart, unresolved value, wrong public replay code or unverified administrator
+access set to `allow` blocks delivery. Availability risks and narrow checks of prose or
+diagrams appear as major findings for review. Run authorization and concurrency tests
+against the implementation. Older evidence stays readable. The first refresh of a joint
+policy digest covers all five policy authors. Later previews compare each author's digest.
+
+For a question citing its original ID, the coordinator accepts an optional Japanese comma
+after the topic particle when wording, options, owner and role agree. Saved forms keep
+their original IDs. On a completed rerun, `question_progress` lists newly answered, new,
+carried and reopened groups. If outstanding work has not decreased, `stalled` asks the
+operator to check ownership and scope before another run. No answer is inferred.
+
+### Collect answers and preview their impact
+
+Use the completed 13-phase ID as `design_id`. Save the form once and edit only `answers`.
+An existing candidate pre-fills its applied answers.
 
 ```bash
 python3 "$runner" questions "$project" --run="$design_id" | jq .template > answers.json
 python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json
-python3 "$runner" audit "$project" --run="$design_id" --answers=answers.json \
-  --reviewers=codex,claude --max-revisions=1
+python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json --interactive
+python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
 
 `questions` shows the choices, owners and impact of each occurrence, with decisions that
 change the design first. Questions with the same wording after removal of explicit ID labels
 share one answer across their original IDs. Enter a single line per answer. Empty values
 stay unresolved. Unknown IDs, duplicate keys, conflicting answers, detected secrets and
-mismatched `run` or `questions_digest` are rejected. Omit `--answers` for an unanswered audit.
+mismatched `run` or `questions_digest` are rejected. The optional terminal interview orders
+questions by design forks, critical impact and downstream phase count. Enter a choice number
+or free text. Use `:text 42` for a literal number, Enter to defer and `:quit` to stop.
+Each answer is saved immediately. Repeat the same command to resume. Without `--interactive`
+the command prints JSON and never reads stdin.
+
+`rerun` previews changed IDs, phases naming them in handoffs or reports, dependent phases,
+agents, input scopes and reusable files. An unchanged answer set dispatches no workers.
+Check the preview in the coordinator worktree. Repeat with its `--approve=<digest>` only
+after approval. The runner checks the source, phase graph, skills and original reports,
+then writes a separate candidate with the answers in `work/context.md`. It verifies the
+retained report bytes. On failure use the last completed design for a fresh preview.
+Use the candidate ID for further questions and audit. Answer files belong to a single run.
+
+To refresh a phase without changing answers, use the **design ID**. Repeat `--force` for
+several phases or use `--force=all` for a full refresh. Preview before approving.
+
+```bash
+python3 "$runner" rerun "$project" --run="$design_id" --force=design-data-layer
+```
+
+Inspect `cache` for the previous run, checks and reason per phase. A forced phase runs
+again. With unchanged answers, a downstream phase marked `upstream_pending` can still
+reuse its outputs if its actual inputs match after the refresh. Changed answers invalidate
+the affected phases and their dependents. An incompatible source snapshot, skill bundle,
+instruction set or execution plan requires a fresh full design. Unverified results and
+modified artifacts cannot be reused. Reuse adds no provider attempts or charges.
+When upgrading a v1.5.0 design, the preview marks migration planning, data, API, security and infrastructure
+`instructions_changed` because they need the new decision table. Changes to shared decisions
+and questions can also invalidate a later phase that never received the original report.
+For integration, redesign and transformation planning, the preview also matches late questions
+to existing report text about identity, credentials, replay keys, notification or administrator
+permissions. Inspect `references` before dispatch. If an earlier run stored an answer without
+passing it to an affected planner, the next preview shows `new_references` and
+`answer_scope_changed`. Recheck the phase list and obtain a new approval even when `changed` is empty.
+
+### Compare two designs before review
+
+The [EC sample decisions](orchestration-ec-answers.ja.json) group the
+42 original question IDs into 27 answers. Use only the 15 entries with `partial: true`
+in the original four-phase scenario. Leave the rest blank. The full scenario uses all 27.
+The original partial preview now also selects three upstream planning phases on that EC input.
+Check the question and its meaning against the current run's template before copying an
+answer. IDs can change between runs. Keep new questions open. These sample decisions
+are scoped to the EC exercise and confer no authority to dispatch workers.
+
+```bash
+python3 "$runner" compare "$project" --design-only --baseline="$partial_id" --run="$full_id"
+```
+
+Use two completed full-design IDs, including selective reruns. The local check verifies
+both report sets, contracts and traceability, then prints hashes and measurements to stdout.
+It never writes an audit or marks a finding resolved. Differences are later minus earlier.
+Check `same_source` (masked snapshots) and `same_answers` (applied ID-to-answer maps)
+before interpreting the timings. With `--local-usage="$coordinator"` both runs must belong
+to the same Orca worktree. Partial token totals appear under `known_input_tokens` and
+`known_output_tokens`. Their differences stay unknown until all attempts are measured.
+
+### Compare independent audits
+
+```bash
+python3 "$runner" audit "$project" --run="$candidate_id" --reviewers=codex,claude \
+  --baseline="$earlier_audit"
+python3 "$runner" compare "$project" --baseline="$earlier_audit" --run="$later_audit"
+```
+
+For a first audit omit `--baseline`. Optionally provide `--answers=<file>` for that design
+and `--max-revisions=1` for one correction round. A baseline adds the earlier findings
+for each assigned path to the approved payload. The later audit saves `comparison` in its
+execution record. The local `compare` command also works on existing audits and writes
+`comparison-<earlier-id>.json` beside the later record. Review the counts by severity,
+the original citations and any proof. Only an independent review with coverage and a
+unique new quote confirming the fix can resolve an earlier issue. Missing findings,
+limited coverage and ambiguous matches stay unverified. Unverified critical findings
+stop a baseline audit from clearing delivery.
 
 Check the audit preview, then repeat with its `--approve=<digest>`. Each artifact goes to at
 least one reviewer other than its actual author, including after fallback. Every reviewer
@@ -171,6 +298,23 @@ Each new candidate under `work/orchestration/<audit-id>/candidates/` must preser
 evidence, pass validation and undergo another independent review. Limitations, critical
 findings, missing inputs and decisions stop automatic correction. A completed audit can
 still have findings. Read `review_status`, `stop_reason` and `unanswered`.
+
+Check `cross_review` for reviewers who can read the data, API and security documents
+together. The preview lists eligible reviewers. A completed round lists verified reviewers
+only when they reviewed the entire set without limitations. Gaps such as `no_common_reviewer`
+or `input_limit` remain unverified. No reviewer is added automatically. An unassigned file or
+an oversized submission blocks dispatch. Matching citations are grouped with the individual
+opinions and any disagreement. Identical edits go to the author once. Conflicting edits or
+a round with no progress stop the correction loop.
+
+```bash
+python3 "$runner" triage "$project" --run="$audit_id"
+```
+
+This local command maps each finding to a line, target skill and affected phases. For
+example, a missing member mapping cited in security design can belong to data design.
+Critical findings, ambiguous ownership, decisions and external checks go to a person.
+A suggested rerun needs separate approval. The runner never executes text from a review.
 
 Use the **audit ID** for delivery. A clear review with every question answered, unchanged
 reviewed content, clean tracked source and matching GitHub fetch and push URLs are required.
@@ -189,6 +333,23 @@ backlog before posting to GitHub. Use the resulting manifest's local Issue ID fo
 PR review requires a passing eight-stage gate for that Issue and commit, including unit test
 evidence. `prepared` means the next skill may start. Tracker writes, push and PR creation
 retain their human checks. No stage merges.
+
+Use the read-only checks below between those stages. Each reads a fresh local snapshot
+described in [Delivery evidence](orchestration-evidence.md). The runner does not access GitHub.
+
+```bash
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --stage=backlog --evidence="$draft"
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issue=I1.1.1 --stage=publish --evidence="$review"
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issue=I1.1.1 --stage=ci --evidence="$jobs"
+```
+
+Start with the `--dry-run` hierarchy. Run `publish` before push, again before opening a PR,
+and once more after creation to check its link. Each write needs its own confirmation.
+Use `ci` after refreshing the PR head and job list. Identify any local macOS results separately.
+When comparing two audits, save the `compare` command's JSON output for the `design` section.
+It includes changed report and traceability hashes, contract checks, elapsed time and usage.
+Missing measurements stay `null`. Compare the same answers and scope before attributing
+differences to reuse.
 
 ## Schedule bounded runs
 
@@ -242,6 +403,32 @@ IDs, accepts a single match and leaves the run file unchanged. Session text stay
 Missing or ambiguous matches and unsupported agents remain unknown. Claude estimates use
 the bundled pricing table and appear as `estimated_cost_usd`, separate from provider-reported
 `cost_usd`. Input tokens include cached tokens. Do not add cached input again.
+
+The terminal and JSON views separate execution progress from review status. `quality` shows
+unanswered questions, severity counts, changes, unverified scopes and the next human step.
+Older audits without a coverage record show `coverage_unknown`. `metrics.models` counts
+attempts with both input and output tokens over distinct attempts for each agent and model.
+See `tasks[].attempt_details` for missing fields and reasons. Reused tasks display their
+source run. Agent times add up the individual attempts, which can overlap.
+
+For Antigravity use the final [headless CLI result](https://antigravity.google/docs/cli/headless/).
+If Orca omits counters, `--local-usage` also accepts a local Nexus record under
+`<coordinator>/work/orchestration/usage/*.json` (up to 64 KiB each). Store only
+the routing fields and counters shown below. Omit unknown fields. Never copy session text
+or credentials. Exactly one record must match the workspace, run, task, dispatch and time
+window. An ambiguous match or model mismatch leaves the measurements unknown.
+
+A local collector can also write `*.jsonl` files of up to 64 KiB. Use the same fields
+on each line and include `"event":"result"` alongside `"result"`. Only final events
+count. If Orca already reported part of the usage, the local record can fill gaps
+only when every shared value agrees. A `counter_mismatch` preserves the original
+measurements. An absent provider charge stays unknown even when token counts are complete.
+
+```json
+{"cwd":"/absolute/coordinator","orca_run":"run_example","task":"task_example","dispatch":"ctx_example",
+ "timestamp":"2026-12-24T02:00:00Z","result":{"model":"example","usage":{"input_tokens":120,
+ "output_tokens":40,"cache_read_tokens":80,"thinking_tokens":12}}}
+```
 
 ## Try a review
 
