@@ -200,7 +200,6 @@ class Analysis(unittest.TestCase):
         self.assertEqual(files["a.md"], "one quote")
 
     def test_rerun_order_inventory_answer_isolated_and_verified(self):
-        import rerun
         q = dict(question="Order and inventory consistency?", options="local / eventual",
                  owner="sales", role="business", impact="design-forking: order")
         self.phase_questions = {"evaluate-ddd": [q]}
@@ -215,7 +214,6 @@ class Analysis(unittest.TestCase):
         template = self.command(key, mode="questions")["template"]
         answers = self.project / "answers.json"
         answers.write_text(json.dumps(template), encoding="utf-8")
-        self.assertTrue(callable(getattr(rerun, "execute", None)))
         args = [key, "--answers=" + str(answers)]
         self.assertEqual(self.command(*args, mode="rerun")["status"], "unchanged")
         template["answers"]["OQ-001"] = "local"

@@ -207,6 +207,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                  design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
+                (handoff.REAPPLY if "applied_answers" in run else "") +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
                 "Write in the requested language. Include YAML title, schema_version: 1, generated_at and "
                 "skill equal to the exact phase name without a slash or prefix. Put ## ELI5 after the H1. "
@@ -302,7 +303,7 @@ def execute(path, run, workspace, sources, kits, prior):
         try:
             scope = run["inputs"][name]
             upstream = {p: prior[p] for dep in scope["reports"] for p in handoff.paths(run, dep)}
-            upstream.update(handoff.views(run, earlier))
+            upstream.update(handoff.views(run, earlier, run.get("applied_answers"), current=name))
             checked = ({p: prior[p] for dep in earlier for p in handoff.paths(run, dep)}
                        if run["scope"] == "full-design" else None)
             return generate(workspace, run, name, sources if scope["source"] else {},
@@ -341,7 +342,15 @@ def execute(path, run, workspace, sources, kits, prior):
                         put(output, files)
                         if name == "design-api":
                             record["artifacts"] = list(files)
+                        if "applied_answers" in run:
+                            # Preserve the original question IDs even when a worker stops asking.
+                            old = record["handoff"]["questions"]
+                            keys = {handoff.question_key(q["question"]) for q in old}
+                            data["questions"] = [q for q in data["questions"]
+                                                 if handoff.question_key(q["question"]) not in keys]
                         record["handoff"] = handoff.assign(output, run, name, data)
+                        if "applied_answers" in run:
+                            data["questions"] = old + data["questions"]
                         stamp(output, name, "completed", outputs=list(files), summary=name + " by " + record["agent"])
                         record.update(status="completed", digest=digest([files, data]), finished_at=now())
                         prior.update(files)
@@ -425,6 +434,10 @@ def valid_route(plan, name, record):
     primary = plan["routes"][name]
     fallback = plan.get("recovery", {}).get("fallbacks", {}).get(name)
     attempts = record.get("history", []) + [record]
+    if record.get("reused_from"):
+        return (record["status"] == "completed" and record["attempts"] == 0
+                and record["reused_from"] == plan.get("source_run") and name in plan["impact"]["reuse"]
+                and record["agent"] in (primary, fallback or primary))
     if record.get("attempts") != len(attempts) - int(record["status"] == "pending"):
         return False
     for i, attempt in enumerate(attempts):
@@ -457,7 +470,7 @@ def run_analysis(project, args):
             run = load(path)
             if getattr(args, "resume_digest", None):
                 require(digest(run) == args.resume_digest, "execution changed; preview again")
-            require(run["id"] == key and run["approval"] == approval and run["status"] == "incomplete"
+            require("source_run" not in run and run["id"] == key and run["approval"] == approval and run["status"] == "incomplete"
                     and run["output"] == str(output) and all(run.get(k) == v for k, v in plan.items())
                     and set(run["phases"]) == set(plan["routes"])
                     and all(valid_route(plan, n, run["phases"][n]) for n in plan["routes"]),

@@ -153,7 +153,9 @@ def questions(run, filename=None):
                     answers={g["ids"][0]: "" for g in groups})
     # Keep v1.5.0 answer digests independent of presentation order and ranking.
     prioritize(run, groups)
-    submitted = {}
+    submitted = run.get("applied_answers", {})
+    for group in groups:
+        template["answers"][group["ids"][0]] = submitted.get(group["ids"][0], "")
     if filename:
         path = Path(filename)
         require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 65536,
