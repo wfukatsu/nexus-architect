@@ -106,7 +106,7 @@ def summary(run):
     result["models"] = {k: usage_totals(records) for k, records in models.items()}
     if run.get("mode") == "analysis":
         result["reused"] = sum(bool(p.get("reused_from")) for p in run["phases"].values())
-    if run.get("finished_at"):
+    if run.get("finished_at") and run.get("started_at"):
         start, end = (datetime.datetime.fromisoformat(run[k]) for k in ("started_at", "finished_at"))
         result["wall_s"] = round((end - start).total_seconds(), 3)
     return result

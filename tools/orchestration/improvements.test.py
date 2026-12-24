@@ -149,12 +149,15 @@ class Dashboard(unittest.TestCase):
                     history=[dict(agent="antigravity", status="failed", started_at="earlier",
                                   usage={}, usage_reason="ambiguous")])
         reused = dict(agent="codex", status="completed", attempts=0, reused_from="earlier")
-        run = dict(id="old", mode="analysis", status="completed", routes={"a":"antigravity","b":"codex"},
+        run = dict(id="old", mode="analysis", status="completed", finished_at="2026-01-02T00:00:02Z",
+                   routes={"a": "antigravity", "b": "codex"},
                    phases={"a":task,"b":reused})
         view = dashboard.overview(run)
         self.assertEqual(view["tasks"][0].get("fallback"), True)
         self.assertEqual(view["agents"]["codex"]["reused"], 1)
         self.assertEqual(view["agents"]["antigravity"]["failed_attempts"], 1)
+        self.assertEqual(view["progress"], dict(completed=2, total=2, fallback=1, retries=1, reused=1))
+        self.assertIsNone(view["seconds"])
         self.assertIsNone(view["quality"]["unanswered"])
         rendered = dashboard.render(view,"en")
         for part in ("ambiguous", "claude-test", "1/1", "reused", "fallback"):
