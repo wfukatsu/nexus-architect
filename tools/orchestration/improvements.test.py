@@ -12,6 +12,7 @@ import review_scope
 import metrics
 import local_usage
 import adapters
+import dashboard
 
 D, A, S = consistency.DOCUMENTS
 
@@ -122,6 +123,42 @@ class Usage(unittest.TestCase):
             task["task"] = "other"
             local_usage.supplement(run, workspace)
             self.assertFalse(task["usage"])
+
+
+class Dashboard(unittest.TestCase):
+    def test_quality_is_distinct_from_completion(self):
+        finding = dict(severity="critical", issue="private finding", evidence="private evidence", path=S)
+        audit = dict(id="1"*32, mode="audit", status="completed", review_status="findings",
+                     stop_reason="design_conflict", unanswered=["OQ-001"],
+                     comparison=dict(counts={"critical": {"unverified": 1}}),
+                     reviews=[dict(agents={}, findings=[finding],
+                                   cross_review={"identity": {"verified": [], "reasons": ["input_limit"]}},
+                                   actions=[dict(skill="design-data-layer", action="human")])])
+        view = dashboard.overview(audit)
+        self.assertEqual(view.get("quality", {}).get("unanswered"), 1)
+        self.assertEqual(view["quality"]["severity"]["critical"], 1)
+        self.assertEqual(view["quality"]["unverified"], ["identity"])
+        self.assertEqual(view["quality"]["next"], "human_review")
+        self.assertNotIn("private", json.dumps(view))
+        self.assertIn("design-data-layer", dashboard.render(view, "ja"))
+        self.assertIn("unverified", dashboard.render(view, "en"))
+
+    def test_cache_fallback_and_legacy_usage(self):
+        task = dict(agent="claude", status="completed", attempts=2, started_at="2026-01-02T00:00:00Z",
+                    duration_s=1, usage={"model": "claude-test", "input_tokens": 18, "output_tokens": 3},
+                    history=[dict(agent="antigravity", status="failed", started_at="earlier",
+                                  usage={}, usage_reason="ambiguous")])
+        reused = dict(agent="codex", status="completed", attempts=0, reused_from="earlier")
+        run = dict(id="old", mode="analysis", status="completed", routes={"a":"antigravity","b":"codex"},
+                   phases={"a":task,"b":reused})
+        view = dashboard.overview(run)
+        self.assertEqual(view["tasks"][0].get("fallback"), True)
+        self.assertEqual(view["agents"]["codex"]["reused"], 1)
+        self.assertEqual(view["agents"]["antigravity"]["failed_attempts"], 1)
+        self.assertIsNone(view["quality"]["unanswered"])
+        rendered = dashboard.render(view,"en")
+        for part in ("ambiguous", "claude-test", "1/1", "reused", "fallback"):
+            self.assertIn(part, rendered)
 
 
 if __name__ == "__main__":
