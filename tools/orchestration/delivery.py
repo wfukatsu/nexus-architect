@@ -225,7 +225,13 @@ def execute(project, args):
                 if stage == "pr":
                     require(previous["gate"] == plan["gate"] and previous["branch"] == plan["branch"],
                             "reviewed branch or gate changed")
-            return delivery_evidence.publication(plan, args.evidence, ci=args.stage == "ci")
+            tests = delivery_evidence.test_history(args.evidence["tests"], plan["head"])
+            red, green = tests["red"]["commit"], tests["green"]["commit"]
+            require(red != base, "red test must belong to the Issue branch")
+            for parent, child in ((base, red), (red, green), (green, plan["head"])):
+                git(workspace, "merge-base", "--is-ancestor", parent, child)
+            result = delivery_evidence.publication(plan, args.evidence, ci=args.stage == "ci")
+            return dict(result, tests=tests)
     approval = digest(plan)
     if not args.approve:
         return dict(plan, status="preview", approval=approval)

@@ -7,7 +7,20 @@ import metrics
 
 
 def test_history(records, head):
-    return {}
+    """Allow a red assertion failure, never an empty selection or a compile failure."""
+    result = {}
+    for stage in ("red", "green", "regression"):
+        row = records[stage]
+        require(re.fullmatch("[0-9a-f]{40}", row["commit"]) and re.fullmatch("[0-9a-f]{64}", row["log_sha256"])
+                and type(row["run"]) is int and row["run"] > 0 and type(row["failed"]) is int
+                and type(row["exit_code"]) is int and 0 <= row["failed"] <= row["run"]
+                and (row["exit_code"] > 0 and row["failed"] > 0 if stage == "red"
+                     else row["exit_code"] == row["failed"] == 0), "invalid " + stage + " test result")
+        result[stage] = {k: row[k] for k in ("commit", "exit_code", "run", "failed", "log_sha256")}
+    require(records["red"]["test"].strip() and records["red"]["test"] == records["green"]["test"]
+            and result["red"]["commit"] != result["green"]["commit"]
+            and result["regression"]["commit"] == head, "test or commit mismatch")
+    return result
 
 
 def publication(plan, evidence, ci=False):
