@@ -15,7 +15,7 @@ import design_review
 from execution import now, save, state_path
 import followup
 import handoff
-from inputs import MAX_BYTES, digest, registry_check, safe_path, security_masking, validate
+from inputs import digest, registry_check, safe_path, security_masking, validate
 import metrics
 import review_scope
 
@@ -53,16 +53,6 @@ def assignments(owners, reviewers, preview=False):
             and set(owners) <= {p for paths in groups.values() for p in paths},
             "each report needs a reviewer other than its actual author")
     return groups
-
-
-def oversized(files, plan):
-    over = []
-    for agent, paths in plan["assignments"].items():
-        prior = comparison.prior_for(plan, agent)
-        size = len(json.dumps(prior, ensure_ascii=False).encode()) if prior is not None else 0
-        if size + sum(len(files[p].encode()) for p in paths) > MAX_BYTES:
-            over.append(agent)
-    return over
 
 
 def candidate(path, source, files, number):
@@ -150,7 +140,7 @@ def revise(path, run, workspace, source, files, findings, number):
         if corrected == docs:
             return files
         changed.update(corrected)
-    require(not oversized(changed, run), "review exceeds 1 MiB per reviewer")
+    require(not review_scope.oversized(changed, run["assignments"], run), "review exceeds 1 MiB per reviewer")
     run["latest_output"] = candidate(path, source, changed, number)
     return changed
 
@@ -179,7 +169,7 @@ def execute(project, args):
                                 findings={comparison.key(f): f for f in baseline[0]["findings"]})
     plan["cross_review"] = review_scope.coverage(files, groups, plan=plan)
     missing = sorted(set(files) - set().union(*groups.values()))
-    too_large = oversized(files, plan)
+    too_large = review_scope.oversized(files, groups, plan)
     if missing or too_large or any(len(paths) <= 1 for paths in groups.values()):
         return dict(plan, status="blocked", unassigned=missing, oversized=too_large,
                     error="need independent reviewers within the 1 MiB input limit")

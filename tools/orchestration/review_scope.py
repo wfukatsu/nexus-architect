@@ -6,13 +6,19 @@ from consistency import DATA, API, SECURITY
 from inputs import MAX_BYTES
 
 
-def coverage(files, groups, records=None, limit=MAX_BYTES, plan=None):
-    """A preview can name eligible reviewers, only a completed review can prove coverage."""
-    sizes = {}
+def oversized(files, groups, plan=None, limit=MAX_BYTES):
+    over = []
     for agent, paths in groups.items():
         prior = comparison.prior_for(plan or {}, agent)
         extra = len(json.dumps(prior, ensure_ascii=False).encode()) if prior is not None else 0
-        sizes[agent] = extra + sum(len(files[p].encode()) for p in paths)
+        if extra + sum(len(files[p].encode()) for p in paths) > limit:
+            over.append(agent)
+    return over
+
+
+def coverage(files, groups, records=None, limit=MAX_BYTES, plan=None):
+    """A preview can name eligible reviewers, only a completed review can prove coverage."""
+    over = oversized(files, groups, plan, limit)
     contracts = sorted(p for p in files if "/api-specifications/" in p and not p.endswith(".md"))
     scopes = {"identity": [DATA, API, SECURITY, *contracts],
               "data_api": [DATA, API, *contracts], "data_security": [DATA, SECURITY],
@@ -20,7 +26,7 @@ def coverage(files, groups, records=None, limit=MAX_BYTES, plan=None):
     result = {}
     for name, paths in scopes.items():
         common = [a for a, assigned in groups.items() if set(paths).issubset(assigned)]
-        eligible = [a for a in common if sizes[a] <= limit]
+        eligible = [a for a in common if a not in over]
         verified = []
         reasons = []
         if not set(paths).issubset(files):

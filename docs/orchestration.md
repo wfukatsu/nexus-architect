@@ -207,6 +207,9 @@ reuse its outputs if its actual inputs match after the refresh. Changed answers 
 the affected phases and their dependents. An incompatible source snapshot, skill bundle,
 instruction set or execution plan requires a fresh full design. Unverified results and
 modified artifacts cannot be reused. Reuse adds no provider attempts or charges.
+When upgrading a v1.5.0 design, the preview marks the data, API and security phases
+`instructions_changed` because they need the new decision table. Changes to shared decisions
+and questions can also invalidate a later phase that never received the original report.
 
 ### Compare independent audits
 
@@ -241,7 +244,8 @@ together. The preview lists eligible reviewers. A completed round lists verified
 only when they reviewed the entire set without limitations. Gaps such as `no_common_reviewer`
 or `input_limit` remain unverified. No reviewer is added automatically. An unassigned file or
 an oversized submission blocks dispatch. Matching citations are grouped with the individual
-opinions and any disagreement. A round with no progress stops the correction loop.
+opinions and any disagreement. Identical edits go to the author once. Conflicting edits or
+a round with no progress stop the correction loop.
 
 ```bash
 python3 "$runner" triage "$project" --run="$audit_id"
