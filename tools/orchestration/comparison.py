@@ -29,7 +29,7 @@ def normalized(text):
 
 def operations(finding):
     text = finding["issue"] + " " + finding["evidence"]
-    names = set(re.findall(r"\b[a-z]+(?:[A-Z][A-Za-z0-9]*)+\b|"
+    names = set(re.findall(r"\b[a-z]+[A-Z][A-Za-z0-9]*\b|"
                            r"\b(?:GET|POST|PUT|PATCH|DELETE)\s+/[\w/{}.-]+", text))
     return (names - {"operationId"}) | set(re.findall(r"operationId[\s:=]+([\w.-]+)", text))
 

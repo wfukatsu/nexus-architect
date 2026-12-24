@@ -296,6 +296,12 @@ class Comparison(unittest.TestCase):
     def result(self):
         return comparison.compare(self.before, self.after, self.old, self.new)
 
+    def test_operation_names_include_acronyms_and_routes(self):
+        finding = dict(issue="getURLForOrderV2 and listOrders, operationId: read-stock",
+                       evidence="POST /v1/orders/{id} getURLForOrderV2 lower_case")
+        self.assertEqual(comparison.operations(finding),
+                         {"getURLForOrderV2", "listOrders", "read-stock", "POST /v1/orders/{id}"})
+
     def test_missing_is_not_resolved(self):
         self.assertEqual(self.result().get("counts", {}).get("critical", {}).get("unverified"), 1)
         self.after["proofs"] = [dict(key=comparison.key(self.issue), reviewer="codex", path=DATA,
