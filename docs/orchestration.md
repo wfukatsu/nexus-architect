@@ -274,6 +274,23 @@ PR review requires a passing eight-stage gate for that Issue and commit, includi
 evidence. `prepared` means the next skill may start. Tracker writes, push and PR creation
 retain their human checks. No stage merges.
 
+Use the read-only checks below between those stages. Each reads a fresh local snapshot
+described in [Delivery evidence](orchestration-evidence.md). The runner does not access GitHub.
+
+```bash
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --stage=backlog --evidence="$draft"
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issue=I1.1.1 --stage=publish --evidence="$review"
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issue=I1.1.1 --stage=ci --evidence="$jobs"
+```
+
+Start with the `--dry-run` hierarchy. Run `publish` before push, again before opening a PR,
+and once more after creation to check its link. Each write needs its own confirmation.
+Use `ci` after refreshing the PR head and job list. Identify any local macOS results separately.
+When comparing two audits, save the `compare` command's JSON output for the `design` section.
+It includes changed report and traceability hashes, contract checks, elapsed time and usage.
+Missing measurements stay `null`. Compare the same answers and scope before attributing
+differences to reuse.
+
 ## Schedule bounded runs
 
 ```bash

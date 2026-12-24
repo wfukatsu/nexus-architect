@@ -224,6 +224,22 @@ Issue のローカル ID を `implement`、`test`、`pr` に渡します。テ�
 単体テストの実行証跡が必要です。`prepared` は次のスキルを開始できる状態です。
 Issue 登録、プッシュ、PR 作成にはそれぞれ人の確認が残ります。自動マージは行いません。
 
+各段階の間で次の読み取り専用の検査を行います。[検証データの形式](orchestration-evidence.md)に
+従い、毎回最新のローカルファイルを渡します。これらのコマンドは GitHub に接続しません。
+
+```bash
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --stage=backlog --evidence="$draft"
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issue=I1.1.1 --stage=publish --evidence="$review"
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issue=I1.1.1 --stage=ci --evidence="$jobs"
+```
+
+`backlog` には `--dry-run` の階層案を使います。プッシュ前、PR 作成前、作成後の各時点で
+`publish` を実行し、書き込み前にそれぞれ承認を得ます。最新の PR の HEAD とジョブ一覧を
+取得して `ci` で照合し、macOS のローカル代替分を区別して報告します。
+監査を比較するときは `compare` の標準出力も保存してください。`design` には成果物と追跡情報の
+ハッシュ差分、契約検査、所要時間と利用量が含まれます。未計測値は `null` です。
+回答や対象範囲が違う場合は、実測差のすべてを再利用の効果とみなさないでください。
+
 ## 回数を限定して定期実行する
 
 ```bash
