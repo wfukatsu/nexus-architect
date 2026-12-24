@@ -4,6 +4,7 @@ import unittest
 
 import consistency
 import remediation
+import review_scope
 
 D, A, S = consistency.DOCUMENTS
 
@@ -32,6 +33,32 @@ class Routing(unittest.TestCase):
             self.assertEqual(row[0].get("action"), "human")
         self.files[D] *= 2
         self.assertEqual(remediation.plan(self.source, self.files, [finding])[0]["action"], "human")
+
+
+class Coverage(unittest.TestCase):
+    def test_three_authors_and_restricted_input(self):
+        files = dict.fromkeys((D, A, S), "text")
+        groups = {"claude": [D, A, S], "codex": [S], "antigravity": [D, A]}
+        matrix = review_scope.coverage(files, groups)
+        self.assertEqual(matrix.get("identity", {}).get("eligible"), ["claude"])
+        groups["claude"].remove(A)
+        gap = review_scope.coverage(files, groups)["identity"]
+        self.assertFalse(gap["eligible"])
+        self.assertIn("no_common_reviewer", gap["reasons"])
+        groups["claude"].append(A)
+        huge = review_scope.coverage(files, groups, limit=10)["identity"]
+        self.assertIn("input_limit", huge["reasons"])
+        self.assertFalse(huge["eligible"])
+        records = {"claude": dict(status="completed", result=dict(reviewed=list(files), limitations=["partial"]))}
+        self.assertFalse(review_scope.coverage(files, groups, records)["identity"]["verified"])
+
+    def test_merge_preserves_conflicting_opinions(self):
+        f = dict(path=A, evidence="replay receipt", issue="[run] add receipt", severity="major")
+        result = review_scope.merge([dict(f, reviewer="codex"), dict(f, reviewer="claude"),
+                                     dict(f, reviewer="antigravity", severity="critical", issue="[decision] remove")])
+        self.assertEqual(len(result), 1)
+        self.assertTrue(result[0]["disagreement"])
+        self.assertEqual(len(result[0]["opinions"]), 3)
 
 
 if __name__ == "__main__":
