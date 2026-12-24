@@ -46,7 +46,8 @@ def proof_for(item, after, old, new):
     path = item["path"]
     proofs = [p for p in after.get("proofs", []) if p["key"] == key(item)
               and p["path"] == path and p["reviewer"] in after["coverage"].get(path, [])
-              and p["evidence"] not in old[path] and new.get(path, "").count(p["evidence"]) == 1]
+              and normalized(p["evidence"]) not in normalized(old[path])
+              and new.get(path, "").count(p["evidence"]) == 1]
     return proofs[0] if proofs else None
 
 

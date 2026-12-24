@@ -66,13 +66,16 @@ def legacy(files):
             [mapping, members or dict(path=DATA, line=None)], True)
     local = locate(DATA, r"password[_ ]?hash|パスワードハッシュ")
     external = locate(SECURITY, r"(?:password|パスワード).*(?:external IdP|外部 IdP).*(?:only|完全移譲)")
-    if local and external:
-        gap("credentials", r"register|password|signup|パスワード", [local, external])
     personal = locate(DATA, r"\(\s*(?:user_id|principal)\s*,\s*request_?key\s*\)")
     shared = locate(SECURITY, r"\(\s*operation\s*,\s*key\s*\).*(?:unique|一意)")
-    if personal and shared:
-        # Separate storage layers can deliberately enforce different constraints.
-        gap("idempotency", r"必須|required|idempotency", [personal, shared])
+    if not mapping:
+        gap("identity", r"本人|主体|users\.|customer|admin|profile|register", [dict(path=SECURITY, line=None)])
+    # Prose may describe a migration period or two separate storage layers.
+    # Cite the relevant statements but leave agreement to the independent audit.
+    gap("credentials", r"register|password|signup|パスワード",
+        [local or dict(path=DATA, line=None), external or dict(path=SECURITY, line=None)])
+    gap("idempotency", r"必須|required|idempotency",
+        [personal or dict(path=DATA, line=None), shared or dict(path=SECURITY, line=None)])
     return issues
 
 
@@ -81,7 +84,7 @@ def check(files):
     operations = sorted({op for table in rows.values() for op in table})
     if not operations:
         return legacy(files)
-    issues = [] if all(rows.values()) else legacy(files)
+    issues = []
     for operation in operations:
         for topic in TOPICS:
             values, locations = set(), []
@@ -90,9 +93,12 @@ def check(files):
                 value = row.get(topic, "unknown")
                 locations.append(dict(path=path, line=number, value=value))
                 if value != "unknown":
-                    values.add(value)
+                    # Column order affects indexes but leaves uniqueness unchanged.
+                    values.add(tuple(sorted(value.split("+"))) if topic == "idempotency" else value)
             if len(values) > 1:
                 issues.append(finding(topic, "conflict", [operation], locations, True))
             elif any(loc["value"] == "unknown" for loc in locations):
-                issues.append(finding(topic, "insufficient", [operation], locations, False))
+                missing_mapping = (topic == "identity" and locations[0]["value"] == "unknown"
+                                   and locations[2]["value"] not in ("none", "unknown"))
+                issues.append(finding(topic, "insufficient", [operation], locations, missing_mapping))
     return issues

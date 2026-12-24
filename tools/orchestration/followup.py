@@ -102,6 +102,7 @@ def interview(run, filename, stream):
     require(not path.is_symlink(), "unsafe answers file")
     listing, answers = questions(run, path if path.exists() else None)
     template = listing["template"]
+    template["answers"] = {k: answers.get(k, "") for k in template["answers"]}
     template["answers"].update(answers)
 
     def checkpoint():
