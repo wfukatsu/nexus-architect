@@ -49,9 +49,9 @@ def merge(findings):
         group = groups.setdefault(citation, dict(path=item["path"], evidence=item["evidence"],
                                                   opinions=[], disagreement=False))
         opinions = group["opinions"]
-        if any(o["reviewer"] != item["reviewer"] and
-               (o["severity"] != item["severity"] or comparison.normalized(o["issue"]) !=
-                comparison.normalized(item["issue"])) for o in opinions):
+        # Action tags and identifiers matter for edits, even when a cross-run match ignores them.
+        if any(o["severity"] != item["severity"] or o["issue"].split() != item["issue"].split()
+               for o in opinions):
             group["disagreement"] = True
         opinions.append(item)
     return list(groups.values())

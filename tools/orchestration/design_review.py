@@ -166,7 +166,8 @@ def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None, 
             run["stop_reason"] = group["status"]
         elif not run["max_revisions"]:
             run["stop_reason"] = "review_only"
-        elif source and any(a["action"] != "edit" for a in group["actions"]):
+        elif source and (any(a["action"] != "edit" for a in group["actions"])
+                         or any(g["disagreement"] for g in group["grouped_findings"])):
             run["stop_reason"] = "human_review"
         elif previous and all(any(comparison.matches(old, f) for f in findings)
                               for old in previous[0]["findings"]):
@@ -181,7 +182,8 @@ def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None, 
         elif number == run["max_revisions"]:
             run["stop_reason"] = "revision_limit"
         else:
-            revision = revise(files, findings, number + 1)
+            edits = [g["opinions"][0] for g in group["grouped_findings"]] if source else findings
+            revision = revise(files, edits, number + 1)
             if revision is None:
                 run["review_status"] = "incomplete"
                 return False
