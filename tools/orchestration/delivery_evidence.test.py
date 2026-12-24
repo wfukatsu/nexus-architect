@@ -209,16 +209,18 @@ class LocalDelivery(unittest.TestCase):
         git = delivery.git
 
         def commit(path, filename, body):
-            (path / filename).write_text(body, encoding="utf-8")
+            (path / filename).write_bytes(body.encode("utf-8"))
             git(path, "add", filename)
             git(path, "-c", "user.name=fixture", "-c", "user.email=test@example.org",
                 "commit", "-qm", "fixture")
             return git(path, "rev-parse", "HEAD")
 
         git(project, "init", "-q")
+        git(project, "config", "core.autocrlf", "false")
         git(project, "remote", "add", "origin", f"https://github.com/{REPO}.git")
-        commit(project, "shop.py", "stock = 0\n")
-        source = dict(files={"shop.py": delivery.digest("stock = 0\n")},
+        initial = "stock = 0\r\n"
+        commit(project, "shop.py", initial)
+        source = dict(files={"shop.py": delivery.digest(initial)},
                       phases={"redesign": {"handoff": {"decisions": [
                           dict(source_file=REPORT, decision="Require stock", reason="Limit", evidence="units")]}}})
         # The analysis suite covers the full audit. Supply just its handoff here.

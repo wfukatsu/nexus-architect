@@ -128,7 +128,9 @@ def measure(source, folder, files, unanswered):
 
     trace = safe_path(folder, handoff.TRACE)
     expected = handoff.views(source, source["phases"])[handoff.TRACE]
-    require(trace.is_file() and trace.stat().st_nlink == 1 and trace.read_bytes() == expected.encode(),
+    # Older Windows coordinators wrote CRLF. Accept only the two exact serializations.
+    require(trace.is_file() and trace.stat().st_nlink == 1 and
+            trace.read_bytes() in (expected.encode(), expected.replace("\n", "\r\n").encode()),
             "design traceability changed")
     design_outputs.validate(folder, files)
     stats = metrics.summary(source)

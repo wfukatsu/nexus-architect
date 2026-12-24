@@ -280,6 +280,17 @@ class Analysis(unittest.TestCase):
         self.assertEqual(listing["unanswered"], [])
         self.assertEqual(listing["template"]["answers"], {"OQ-001": "local"})
         comparison = ["--baseline=" + source["id"], new_key, "--design-only"]
+        trace = Path(result["output"]) / "work/traceability.json"
+        original = trace.read_bytes()
+        self.assertNotIn(b"\r", original)
+        # Earlier Windows runs wrote the same ledger with CRLF. Comparisons are read-only.
+        trace.write_bytes(original.replace(b"\n", b"\r\n"))
+        try:
+            self.assertTrue(self.command(*comparison, mode="compare")["design"]["contracts_checked"])
+            trace.write_bytes(trace.read_bytes() + b" ")
+            self.command(*comparison, mode="compare", rc=1)
+        finally:
+            trace.write_bytes(original)
         saved = {p: p.read_bytes() for p in Path(result["output"]).parent.rglob("*") if p.is_file()}
         with patch("local_usage.supplement") as counters:
             measured = self.command(*comparison, mode="compare")
