@@ -57,6 +57,8 @@ def usage_totals(entries):
 
 def summary(run):
     result = usage_totals(task for _, _, task in tasks(run))
+    if run.get("mode") == "analysis":
+        result["reused"] = sum(bool(p.get("reused_from")) for p in run["phases"].values())
     if run.get("finished_at"):
         start, end = (datetime.datetime.fromisoformat(run[k]) for k in ("started_at", "finished_at"))
         result["wall_s"] = round((end - start).total_seconds(), 3)

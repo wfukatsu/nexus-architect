@@ -10,6 +10,7 @@ from execution import now, save, state_path
 import file_lock
 import followup
 import handoff
+import phase_cache
 from inputs import digest, safe_path
 
 
@@ -25,37 +26,43 @@ def verify_plan(project, source):
     original = dict(plan, coordinator=source["coordinator"])
     if "consistency_spec" not in source:  # v1.5.0, before the decision table was requested.
         original.pop("consistency_spec")
-    require(all(source.get(k) == v for k, v in original.items())
-            and digest(original) == source["approval"], "source, skills or dependencies changed; run full-design")
+    different = [k for k, v in original.items() if source.get(k) != v]
+    require(not different and digest(original) == source["approval"],
+            "cannot reuse this design; run full-design after changes to " + (", ".join(different) or "approval"))
     if "source_run" in source:
         require(digest(source["applied_answers"]) == source["impact"]["answers_digest"]
                 and digest(source["impact"]) == source["rerun_approval"], "candidate inputs changed")
     return plan, sources, kits
 
 
-def impact(source, reports, plan, answers):
+def impact(source, reports, plan, answers, force=()):
     changed = sorted(k for k in set(answers) | set(source.get("applied_answers", {}))
                      if answers.get(k) != source.get("applied_answers", {}).get(k))
     ordered = [name for batch in plan["batches"] for name in batch]
+    forced = set(ordered) if "all" in force else set(force)
+    require(set(force) <= set(ordered) | {"all"}, "unknown phase for --force")
     direct, paths, references = [], {}, {}
     for name in ordered:
         paths[name] = handoff.paths(source, name)
         ids = {q["id"] for q in source["phases"][name]["handoff"]["questions"]}
         for path in paths[name]:
             ids.update(re.findall(r"(?<![A-Za-z0-9_-])OQ-\d+(?![A-Za-z0-9_-])", reports[path]))
-        if ids.intersection(changed):
+        if ids.intersection(changed) or name in forced:
             direct.append(name)
         references[name] = sorted(ids.intersection(set(answers) | set(changed)))
     indirect = followup.downstream(source, direct)
     order = [n for n in ordered if n in direct or n in indirect]
     require(not changed or order, "cannot trace changed answers to phases")
-    return dict(mode="rerun", source_run=source["id"], source_digest=digest(source),
+    preview = dict(mode="rerun", source_run=source["id"], source_digest=digest(source),
                 project=plan["project"], coordinator=plan["coordinator"], plan_digest=digest(plan),
                 instructions=digest(handoff.REAPPLY), changed=changed, answers_digest=digest(answers),
                 direct=direct, indirect=indirect, order=order, artifacts=paths, references=references,
                 reuse=[n for n in ordered if n not in order],
                 routes={n: plan["routes"][n] for n in order},
                 inputs={n: plan["inputs"][n] for n in order}, recovery=plan.get("recovery", {}))
+    preview["conditional"] = indirect if forced and not changed else []
+    preview["cache"] = phase_cache.decisions(source, preview, forced)
+    return preview
 
 
 def candidate_inputs(source, preview, reports):
@@ -63,9 +70,7 @@ def candidate_inputs(source, preview, reports):
     for name, agent in source["routes"].items():
         parent = source["phases"][name]
         if name in preview["reuse"]:
-            phases[name] = dict(agent=parent["agent"], status="completed", attempts=0,
-                                reused_from=source["id"], digest=parent["digest"], handoff=parent["handoff"],
-                                artifacts=preview["artifacts"][name])
+            phases[name] = phase_cache.reused(source, name, preview)
             prior.update({p: reports[p] for p in preview["artifacts"][name]})
         else:
             phases[name] = dict(agent=agent, status="pending", attempts=0,
@@ -79,7 +84,8 @@ def execute(project, args):
     require(all(safe_path(project, "work/orchestration/" + args.run + "/output/" + p).read_bytes()
                 == body.encode("utf-8") for p, body in reports.items()), "original report bytes changed")
     _, answers = followup.questions(source, args.answers)
-    preview = impact(source, reports, plan, answers)
+    require(args.answers or args.force, "provide --answers or --force")
+    preview = impact(source, reports, plan, answers, args.force)
     approval = digest(preview)
     if not args.approve:
         return dict(preview, status="preview" if preview["order"] else "unchanged", approval=approval)
@@ -93,7 +99,7 @@ def execute(project, args):
         path = state_path(project, key)
         output = safe_path(path.parent, "output")
         phases, prior = candidate_inputs(source, preview, reports)
-        run = dict(plan, approval=digest(plan), id=key, started_at=now(), output=str(output),
+        run = dict(plan, approval=digest(plan), id=key, started_at=now(), output=str(output), cache_version=1,
                    phases=phases, source_run=args.run, impact=preview, applied_answers=answers,
                    rerun_approval=approval, status="running")
         path.parent.mkdir(mode=0o700)
@@ -106,10 +112,7 @@ def execute(project, args):
                 analysis.stamp(output, name, "completed", outputs=preview["artifacts"][name],
                                summary="Reused from " + args.run)
             run["orca_run"] = adapters.new_run(key, "selective full-design")
-            result = analysis.execute(path, run, workspace, sources, kits, dict(prior))
-            require(all(safe_path(output, p).read_bytes() == data.encode("utf-8")
-                        for p, data in prior.items()), "reused file changed")
-            return result
+            return analysis.execute(path, run, workspace, sources, kits, prior, cache=(source, reports))
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             run.update(status="incomplete", finished_at=now(), stop_reason="rerun_failed")
             save(path, run)

@@ -24,6 +24,7 @@ import design_review
 import design_outputs
 import consistency
 import phase_stamp
+import phase_cache
 import skill_paths
 
 SOURCE = {".java", ".kt", ".kts", ".gradle", ".properties", ".xml", ".yml", ".yaml", ".sql",
@@ -207,7 +208,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                  design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
-                (handoff.REAPPLY if "applied_answers" in run else "") +
+                (handoff.REAPPLY if run.get("applied_answers") else "") +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
                 "Write in the requested language. Include YAML title, schema_version: 1, generated_at and "
                 "skill equal to the exact phase name without a slash or prefix. Put ## ELI5 after the H1. "
@@ -270,7 +271,7 @@ def previous(run, output):
     return prior
 
 
-def execute(path, run, workspace, sources, kits, prior):
+def execute(path, run, workspace, sources, kits, prior, cache=None):
     output = Path(run["output"])
     mutex = threading.Lock()
 
@@ -321,6 +322,8 @@ def execute(path, run, workspace, sources, kits, prior):
     run.pop("finished_at", None)
     save(path, run)
     for group in run["batches"]:
+        if cache:
+            phase_cache.restore(run, *cache, group, output, prior)
         todo = [p for p in group if run["phases"][p]["status"] != "completed"]
         if not todo:
             continue
@@ -353,6 +356,8 @@ def execute(path, run, workspace, sources, kits, prior):
                             data["questions"] = old + data["questions"]
                         stamp(output, name, "completed", outputs=list(files), summary=name + " by " + record["agent"])
                         record.update(status="completed", digest=digest([files, data]), finished_at=now())
+                        if run["scope"] == "full-design":
+                            record["verification"] = phase_cache.proof(run, name)
                         prior.update(files)
                         handoff.sync(output, run)
                     save(path, run)
@@ -362,6 +367,8 @@ def execute(path, run, workspace, sources, kits, prior):
             "inconsistent analysis registry")
     done = all(record["status"] == "completed" for record in run["phases"].values())
     if done and run["scope"] == "full-design":
+        if cache:
+            phase_cache.verify_bytes(run, cache[1], output)
         run["consistency"] = consistency.check(prior)
     if done and run["reviewers"]:
         def revise(files, findings, number):
@@ -436,7 +443,8 @@ def valid_route(plan, name, record):
     attempts = record.get("history", []) + [record]
     if record.get("reused_from"):
         return (record["status"] == "completed" and record["attempts"] == 0
-                and record["reused_from"] == plan.get("source_run") and name in plan["impact"]["reuse"]
+                and record["reused_from"] == plan.get("source_run")
+                and name in plan["impact"]["reuse"] + plan["impact"].get("conditional", [])
                 and record["agent"] in (primary, fallback or primary))
     if record.get("attempts") != len(attempts) - int(record["status"] == "pending"):
         return False
@@ -478,7 +486,7 @@ def run_analysis(project, args):
             prior = previous(run, output)
             design_review.check_resume(run, prior)
         else:
-            run = dict(plan, id=key, approval=approval, output=str(output), started_at=now(),
+            run = dict(plan, id=key, approval=approval, output=str(output), started_at=now(), cache_version=1,
                        phases={n: dict(agent=a, status="pending", attempts=0) for n, a in plan["routes"].items()})
             prior = {}
         pending = {name for name, record in run["phases"].items() if record["status"] != "completed"}
