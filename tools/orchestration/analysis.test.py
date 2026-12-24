@@ -284,6 +284,36 @@ class Analysis(unittest.TestCase):
         saved.write_text(json.dumps(source), encoding="utf-8")
         self.command(*args, mode="rerun", rc=1)
 
+    def test_refresh_invalidates_changed_shared_handoff(self):
+        source = self.full_source()
+        self.calls.clear()
+        self.barrier = None
+        args = ["--run=" + source["id"], "--force=analyze-data-model"]
+        plan = self.command(*args, mode="rerun")
+        # Cost mode withholds this report from evaluate-mmi but shares work/context.md.
+        self.assertNotIn("analyze-data-model", source["inputs"]["evaluate-mmi"]["reports"])
+        self.assertIn("evaluate-mmi", plan["conditional"])
+        self.phase_questions = {"analyze-data-model": [dict(question="Who owns migration?", options="A / B",
+                                                            owner="team", role="architect", impact="design")]}
+        result = self.command(*args, "--approve=" + plan["approval"], mode="rerun")
+        self.assertEqual(result["status"], "completed")
+        self.assertIn(("evaluate-mmi", "codex"), self.calls)
+        self.assertIn("Who owns migration?", self.upstream["evaluate-mmi"])
+
+    def test_legacy_design_cannot_skip_new_instructions(self):
+        import rerun
+        import followup
+        source, reports = followup.source(self.project, self.full_source()["id"])
+        legacy = dict(source)
+        del legacy["consistency_spec"]
+        del legacy["cache_version"]
+        legacy["phases"] = {n: {k: v for k, v in record.items() if k != "verification"}
+                            for n, record in source["phases"].items()}
+        plan = rerun.impact(legacy, reports, source, {}, ["design-infrastructure"])
+        for name in ("design-data-layer", "design-api", "design-security"):
+            self.assertEqual(plan["cache"][name]["reason"], "instructions_changed")
+            self.assertIn(name, plan["direct"])
+
     def test_critical_design_conflict_blocks_even_a_clean_review(self):
         import consistency
         self.extra_text = {consistency.DATA: "| nexus-check | * | users | local | none |",
