@@ -123,7 +123,7 @@ def review(path, run, workspace, files, number, assignments=None):
                        "limited" if limited else "clear")
     if assignments is not None:
         group["consistency"] = consistency.check(files)
-        if complete and any(i["severity"] == "critical" for i in group["consistency"]):
+        if complete and consistency.blocking(group["consistency"]):
             group["status"] = "findings"
     run["review_status"] = group["status"]
     save(path, run)
@@ -138,7 +138,7 @@ def cycle(path, run, workspace, prior, revise, assignments=None):
             return False
         group = run["reviews"][number]
         findings = group["findings"]
-        if any(i["severity"] == "critical" for i in group.get("consistency", [])):
+        if consistency.blocking(group.get("consistency", [])):
             run["stop_reason"] = "design_conflict"
         elif not findings:
             run["stop_reason"] = group["status"]

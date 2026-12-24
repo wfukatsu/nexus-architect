@@ -39,6 +39,10 @@ def finding(topic, kind, operations, locations, blocking):
                 operations=operations, locations=locations)
 
 
+def blocking(issues):
+    return any(i["severity"] == "critical" for i in issues)
+
+
 def legacy(files):
     """Only use concrete signals in pre-table designs. Silence cannot prove agreement."""
     def locate(path, pattern):
