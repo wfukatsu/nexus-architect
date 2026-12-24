@@ -256,6 +256,34 @@ class Analysis(unittest.TestCase):
         state.write_text(json.dumps(source), encoding="utf-8")
         self.command(*args, mode="rerun", rc=1)
 
+    def test_verified_cache_and_forced_refresh(self):
+        source = self.full_source()
+        args = ["--run=" + source["id"]]
+        answers = self.project / "answers.json"
+        answers.write_text(json.dumps(self.command(*args, mode="questions")["template"]), encoding="utf-8")
+        args.append("--answers=" + str(answers))
+        preview = self.command(*args, mode="rerun")
+        self.assertEqual(len(preview.get("cache", {})), 13)
+        self.assertTrue(all(row["reusable"] for row in preview["cache"].values()))
+        full = self.command(*args, "--force=all", mode="rerun")
+        self.assertEqual(len(full["order"]), 13)
+        self.assertFalse(full["reuse"])
+        self.calls.clear()
+        args.append("--force=design-data-layer")
+        preview = self.command(*args, mode="rerun")
+        self.assertEqual(preview["cache"]["design-data-layer"]["reason"], "forced")
+        self.assertIn("design-api", preview["conditional"])
+        result = self.command(*args, "--approve=" + preview["approval"], mode="rerun")
+        self.assertEqual(self.calls, [("design-data-layer", "codex")])
+        self.assertEqual(result["metrics"]["reused"], 12)
+        self.assertEqual(result["metrics"]["attempts"], 1)
+        self.assertIn("verification", result["phases"]["design-api"])
+        self.command("--run=" + result["id"], mode="questions")
+        saved = Path(source["output"]).parent / "execution.json"
+        source["phases"]["design-data-layer"]["worker_status"] = "unknown"
+        saved.write_text(json.dumps(source), encoding="utf-8")
+        self.command(*args, mode="rerun", rc=1)
+
     def test_critical_design_conflict_blocks_even_a_clean_review(self):
         import consistency
         self.extra_text = {consistency.DATA: "| nexus-check | * | users | local | none |",
