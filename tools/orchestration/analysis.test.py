@@ -503,7 +503,7 @@ class Analysis(unittest.TestCase):
         self.command(*issue, "--stage=implement", mode="delivery", rc=1)
         manifest = target / "reports/backlog/backlog-manifest.json"
         manifest.parent.mkdir()
-        item = dict(local_id="I1.1", level="issue", remote=dict(iid=10))
+        item = dict(local_id="I1.1", level="issue", remote=dict(iid=10, url="https://github.com/example/shop/issues/10"))
         def tracker():
             manifest.write_text(json.dumps(dict(platform="github", project="example/shop",
                                                 nodes=[item])), encoding="utf-8")
@@ -523,7 +523,8 @@ class Analysis(unittest.TestCase):
         tracker()
         unit = subprocess.run([sys.executable, "-B", "-c", "from change import reserve; assert reserve(1)==0"],
                               cwd=target, check=True)
-        stages = [dict(stage="unit", status="passed", command="python", exit_code=unit.returncode)]
+        stages = [dict(stage="unit", status="passed", command="python", exit_code=unit.returncode,
+                       tests=dict(run=1, passed=1, skipped=0))]
         card = dict(item="I1.1", verdict="FAIL", stages=stages)
         gate.write_text(json.dumps(card), encoding="utf-8")
         self.command(*issue, "--stage=pr", mode="delivery", rc=1)
@@ -539,6 +540,7 @@ class Analysis(unittest.TestCase):
         card["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=target,
                                                   text=True).strip()
         gate.write_text(json.dumps(card), encoding="utf-8")
+        (gate.parent / "quality-gate.json").write_text(json.dumps(card), encoding="utf-8")
         pr = self.command(*issue, "--stage=pr", mode="delivery")
         self.assertIn("review-issue", pr["command"])
         self.assertNotIn("--yes", pr["command"])

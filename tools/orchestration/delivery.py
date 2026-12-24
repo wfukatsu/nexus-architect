@@ -86,6 +86,8 @@ def gate(root, issue, head):
     path = safe_path(root, "reports/09_verification/quality-gate-" + issue + ".json")
     require(path.is_file(), "run the item quality gate before requesting a PR")
     card = load(path)
+    shared = safe_path(root, "reports/09_verification/quality-gate.json")
+    require(shared.is_file() and load(shared) == card, "shared and item gate results must match")
     stages = card.get("stages", [])
     require(card.get("item") == issue and card.get("verdict") == "PASS" and not card.get("blocking")
             and card.get("commit") == head, "need a passing gate for this Issue and commit")
@@ -97,7 +99,12 @@ def gate(root, issue, head):
         require((skip or passed) and not (item.get("findings") or {}).get("critical"),
                 "failed, unverified or incomplete quality gate")
         if item["stage"] == "unit":
-            require(passed and item.get("command") and item.get("exit_code") == 0, "missing unit test evidence")
+            tests = item.get("tests", {})
+            require(passed and isinstance(item.get("command"), str) and item["command"].strip()
+                    and type(item.get("exit_code")) is int and item["exit_code"] == 0
+                    and type(tests.get("run")) is int and type(tests.get("passed")) is int
+                    and tests["run"] == tests["passed"] > 0 and tests.get("skipped", 0) == 0,
+                    "need a nonempty passing unit suite for this Issue and commit")
         require(item["stage"] not in completed, "duplicate gate stage")
         completed.add(item["stage"])
     require({"build", "unit", "contract", "integration", "sast", "api-security"} <= completed
@@ -126,7 +133,12 @@ def issue_step(workspace, args, plan, receipt):
     require(len(items) == 1 and (items[0].get("remote") or {}).get("iid")
             and (items[0].get("impl") or {}).get("status") not in ("done", "blocked"),
             "Issue missing, blocked or already done")
-    plan.update(issue=args.issue, manifest=digest(manifest), head=git(workspace, "rev-parse", "HEAD"))
+    remote = items[0]["remote"]
+    require(type(remote["iid"]) is int and remote["iid"] > 0
+            and remote.get("url") == f'https://github.com/{args.repo}/issues/{remote["iid"]}',
+            "Issue does not match the approved GitHub repository")
+    plan.update(issue=args.issue, number=remote["iid"], manifest=digest(manifest),
+                head=git(workspace, "rev-parse", "HEAD"))
     if args.stage == "implement":
         plan["command"] = "/architect:implement-backlog " + args.issue
     elif args.stage == "test":
@@ -139,7 +151,11 @@ def issue_step(workspace, args, plan, receipt):
                                                                 "--untracked-files=no"),
                 "need a committed implementation in review with no existing PR")
         branch = git(workspace, "branch", "--show-current")
-        require(branch and branch == impl.get("branch", branch), "checkout does not match Issue branch")
+        require(branch and branch == impl.get("branch"), "checkout does not match Issue branch")
+        git(workspace, "merge-base", "--is-ancestor", receipt["base"], plan["head"])
+        plan.update(branch=branch, changes=git(workspace, "diff", "--name-only", receipt["base"], plan["head"],
+                                               "--").splitlines())
+        require(plan["changes"], "empty implementation")
         plan["gate"] = gate(workspace, args.issue, plan["head"])
         plan["command"] = "/architect:review-issue " + args.issue
 

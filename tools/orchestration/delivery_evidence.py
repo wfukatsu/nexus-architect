@@ -3,10 +3,27 @@ import re
 
 from adapters import require
 from inputs import digest, security_masking
+import metrics
 
 
 def workers(records, issue, head):
-    return {}
+    """Keep only attribution from the Orca receipts. Never guess a missing model."""
+    roles, tasks, dispatches = {}, set(), set()
+    for row in records:
+        role, agent = row["role"], row["agent"]
+        task, dispatch = row["taskId"], row["dispatchId"]
+        settings = row.get("workerSettings") or {}
+        model = metrics.model_id((settings.get("runtime") or {}).get("model"))
+        require(row["outcome"] == "succeeded" and row["item"] == issue and row["commit"] == head
+                and agent in ("codex", "claude", "antigravity") and role not in roles and model
+                and re.fullmatch(r"task_[\w-]+", task) and re.fullmatch(r"ctx_[\w-]+", dispatch)
+                and task not in tasks and dispatch not in dispatches, "unconfirmed, stale or duplicate worker")
+        roles[role] = dict(agent=agent, model=model, task=task, dispatch=dispatch)
+        tasks.add(task)
+        dispatches.add(dispatch)
+    require(set(roles) == {"implement", "test", "review"}
+            and roles["implement"]["agent"] != roles["review"]["agent"], "need independent code review")
+    return roles
 
 
 def github_issue(repo, number, url):
