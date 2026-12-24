@@ -118,7 +118,7 @@ class Publication(unittest.TestCase):
     def setUp(self):
         self.plan = dict(head=HEAD, repo=REPO, issue=ISSUE, number=9, branch="feature/stock",
                          changes=["Inventory.java"], gate="reviewed-gate")
-        self.pr = dict(number=13, html_url=f"https://github.com/{REPO}/pull/13", state="open",
+        self.pr = dict(number=13, html_url=f"https://github.com/{REPO}/pull/13", state="open", body="Closes #9",
                        head=dict(sha=HEAD, ref="feature/stock", repo=dict(full_name=REPO)),
                        base=dict(ref="main", repo=dict(full_name=REPO)))
         self.data = dict(workers=[worker("implement", "codex"), worker("test", "antigravity"),
@@ -135,6 +135,9 @@ class Publication(unittest.TestCase):
         self.assertEqual(evidence.publication(self.plan, self.data)["next"], "confirm_pr")
         self.data.update(pulls=[self.pr])
         self.assertEqual(evidence.publication(self.plan, self.data)["next"], "existing_pr")
+        for body in ("Closes #90", "Refs #9", "Closes other/shop#9", "Closes #9\nCloses #10"):
+            with self.subTest(body=body), self.assertRaises(ValueError):
+                evidence.publication(self.plan, dict(self.data, pulls=[dict(self.pr, body=body)]))
         for bad in (dict(remote_head="b" * 40), dict(pulls=[self.pr, self.pr]),
                     dict(review=dict(self.data["review"], unresolved_critical=1)),
                     dict(review=dict(self.data["review"], files=["unrelated"])),

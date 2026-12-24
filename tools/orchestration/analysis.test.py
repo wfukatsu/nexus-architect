@@ -541,6 +541,10 @@ class Analysis(unittest.TestCase):
                                                   text=True).strip()
         gate.write_text(json.dumps(card), encoding="utf-8")
         (gate.parent / "quality-gate.json").write_text(json.dumps(card), encoding="utf-8")
+        extra = target / "uncommitted_test.py"
+        extra.write_text("assert False", encoding="utf-8")
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        extra.unlink()
         pr = self.command(*issue, "--stage=pr", mode="delivery")
         self.assertIn("review-issue", pr["command"])
         self.assertNotIn("--yes", pr["command"])
