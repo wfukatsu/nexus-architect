@@ -26,7 +26,8 @@ of open and closed Issues. Repeat after registration and before retrying a parti
 
 Use the export skill's `E1` → `SE1.1` → `I1.1.1` numbering, `type:<level>` and `status:todo`
 seed labels. Copy decision IDs and report paths from `work/orchestration-handoff.json`.
-Each Issue must reference at least one of those decisions and its report. Compare `pending`
+Each Issue must reference at least one of those decisions and its report. Put each
+acceptance criterion on a separate checkbox line with the complete wording. Compare `pending`
 and `registered` with the intended destination. Resolve ambiguous matches before exporting.
 Ask for separate confirmation of the content and repository before the first write.
 
@@ -36,6 +37,9 @@ Use the approved worktree and the local Issue ID. Keep the `implement`, `test` a
 receipts in `work/delivery/<id>/`. Run tests on the committed implementation. Save matching
 shared and item quality gates with the full tested commit, all eight stages and a successful
 unit command with positive counts. Commit fixes and repeat testing and review if HEAD changes.
+Publication checks compare the parent ID, title, body, acceptance tests, report paths and
+decision references against all three receipts. If the scope changes, repeat the stages
+with the new requirements. Older receipts without `issue_scope` also need fresh approvals.
 
 Supply the following fields for both `publish` and `ci`.
 

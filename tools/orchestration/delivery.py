@@ -138,7 +138,11 @@ def issue_step(workspace, args, plan, receipt):
     require(type(remote["iid"]) is int and remote["iid"] > 0
             and remote.get("url") == f'https://github.com/{args.repo}/issues/{remote["iid"]}',
             "Issue does not match the approved GitHub repository")
-    plan.update(issue=args.issue, number=remote["iid"], manifest=digest(manifest),
+    # Lifecycle metadata (branch, status, PR) changes as the work moves forward.
+    # Keep the requirements and acceptance tests bound to every approved stage.
+    scope = {k: items[0].get(k) for k in ("parent_local_id", "title", "body", "acceptance_tests",
+                                        "source_reports", "traceability")}
+    plan.update(issue=args.issue, number=remote["iid"], manifest=digest(manifest), issue_scope=digest(scope),
                 head=git(workspace, "rev-parse", "HEAD"))
     if args.stage == "implement":
         plan["command"] = "/architect:implement-backlog " + args.issue
@@ -218,7 +222,7 @@ def execute(project, args):
             for stage in ("implement", "test", "pr"):
                 previous = load(safe_path(receipts, stage + ".json"))
                 require(previous["stage"] == stage and all(previous[k] == plan[k] for k in
-                        ("project", "workspace", "run", "audit", "repo", "base", "issue", "number")),
+                        ("project", "workspace", "run", "audit", "repo", "base", "issue", "number", "issue_scope")),
                         "different approved delivery target")
                 if stage == "implement":
                     git(workspace, "merge-base", "--is-ancestor", previous["head"], plan["head"])

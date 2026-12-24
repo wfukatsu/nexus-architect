@@ -157,8 +157,9 @@ def backlog(receipt, manifest, existing):
             refs = set(node["traceability"]).intersection(links)
             require(refs and all(links[k] in reports for k in refs), "missing source decision")
             tests = node.get("acceptance_tests", [])
+            lines = {line.strip() for line in node["body"].splitlines()}
             require(tests and all(t["criterion"].strip() and t["test"].strip()
-                                  and "- [ ] " + t["criterion"] in node["body"] for t in tests),
+                                  and "- [ ] " + t["criterion"].strip() in lines for t in tests),
                     "missing acceptance criterion or test")
         candidates = index.get(title, [])
         require(len(candidates) <= 1, "multiple matching Issues")

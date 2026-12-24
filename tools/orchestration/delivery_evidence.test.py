@@ -304,7 +304,7 @@ class LocalDelivery(unittest.TestCase):
         for conclusion, expected in (("failure", "blocked"), ("success", "verified")):
             data.update(expected_jobs=["contracts"], jobs=[dict(job, conclusion=conclusion)])
             snapshot.write_text(json.dumps(data), encoding="utf-8")
-            self.assertEqual(check("ci", file_arg)["status"], expected)
+            self.assertEqual(check("ci", file_arg, rc=int(expected == "blocked"))["status"], expected)
         check("ci", file_arg, "--approve=unexpected", rc=1)
         (target / "work/delivery" / ISSUE / "test.json").unlink()
         check("publish", file_arg, rc=1)
