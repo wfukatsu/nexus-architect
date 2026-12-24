@@ -108,20 +108,64 @@ API 形式の報告書は JSON から生成し、REST では OpenAPI と相互�
 目標構成設計とセキュリティ設計には統合改善計画も渡し、セキュリティ設計とインフラ設計にはデータ層設計も渡します。
 重大な指摘に対する対策と検証手順を ID ごとに確認します。実行済みの記録は変わりません。
 
-コーディネーターで、完了した13工程の実行 ID を `design_id` に指定します。最初の2行はローカルで完結します。
-1行目は空の回答用ファイルを作るので初回だけ実行し、`answers` の値だけを編集します。
+### 会員識別・認証情報の保管・冪等キーの一意範囲を照合する
+
+`data-layer-design.md`、`operation-contracts.md`、`security-design.md` の判断を操作ごとに照合します。
+同じ判断には3文書で共通の名前を使います。次は認証主体と会員の対応を別表に保管する例です。
+
+| 検査 | 操作 | 会員との対応 | パスワードの保管先 | キーの一意範囲 |
+|---|---|---|---|---|
+| nexus-check | * | identity_links | external | none |
+| nexus-check | placeOrder | identity_links | external | principal+operation+key |
+
+個別の操作は共通行 `*` に優先します。対象外には `none`、未決には `unknown` を使います。
+`consistency` には矛盾（`conflict`）と根拠不足（`insufficient`）の区別、操作、文書、行番号が残ります。
+独立レビューを通過しても重大な不整合があれば引き渡しは停止します。従来の文書では
+`users.issuer` と `users.subject` を必要とする設計に対応する列が見当たらない場合など、
+特定の表記を検査します。自由記述の内容は引き続き独立レビューでも確認します。
+
+### 質問に回答して影響範囲を確認する
+
+完了した13工程の実行 ID を `design_id` に指定します。1行目は初回だけ実行し、`answers` の値だけを
+編集します。再実行で作成した候補では、適用済みの回答が入った状態から始まります。
 
 ```bash
 python3 "$runner" questions "$project" --run="$design_id" | jq .template > answers.json
 python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json
-python3 "$runner" audit "$project" --run="$design_id" --answers=answers.json \
-  --reviewers=codex,claude --max-revisions=1
+python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json --interactive
+python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
 
 `questions` は設計の分岐に関わる質問を先に表示し、工程ごとの選択肢、担当者、影響を残します。
 明示的な質問 ID の表記を取り除いて文面が一致する場合、元の全 ID に同じ回答を反映します。
 回答は1行で記入します。空欄は未回答です。不明な ID、キーの重複、回答の矛盾、検出した機密情報、
-`run` や `questions_digest` の不一致はエラーになります。回答前のレビューでは `--answers` を省略できます。
+`run` や `questions_digest` の不一致はエラーになります。端末で `--interactive` を指定すると、
+設計の分岐、重大な指摘への影響、依存工程数の順で優先して1問ずつ提示します。番号または自由記述で
+回答し、数値そのものは `:text 42` のように入力します。Enter で保留、`:quit` で終了します。
+回答ごとに保存され、同じコマンドで再開できます。通常は標準入力を待たず JSON を返します。
+
+`rerun` は変更した質問 ID、引き継ぎや文書で参照する工程、依存工程、順序、担当、入力範囲、再利用する
+ファイルを表示します。変更がなければワーカーを起動しません。専用の作業ツリーで内容を確認し、
+承認後に同じ引数へ `--approve=<digest>` を付けて実行します。ソース・依存関係・スキル・元の成果物を
+確認し、回答を `work/context.md` に反映した別の候補を作ります。再利用したファイルはバイト単位で照合します。
+失敗時は直近の完了済み設計から再度プレビューします。次の質問と監査には候補の ID を使い、
+回答ファイルもその ID で作成してください。
+
+### 独立レビューを比較する
+
+```bash
+python3 "$runner" audit "$project" --run="$candidate_id" --reviewers=codex,claude \
+  --baseline="$earlier_audit"
+python3 "$runner" compare "$project" --baseline="$earlier_audit" --run="$later_audit"
+```
+
+初回の監査では `--baseline` を省略します。対象設計の回答は `--answers=<file>`、修正を1回許可する場合は
+`--max-revisions=1` を指定します。比較元を指定すると、各担当に渡す資料にその文書の前回指摘が加わります。
+新しい監査の実行記録に `comparison` が残ります。既存の監査同士も `compare` でローカル比較でき、
+後の監査の実行記録と同じ場所に `comparison-<前回の監査ID>.json` が保存されます。
+重要度別に解消・継続・新規・未確認の件数と根拠を確認します。解消には、対象を検査した独立レビュアーが
+修正を示す新しい箇所を一意に引用する必要があります。単なる指摘の欠落、検査範囲の制約、曖昧な対応は
+未確認です。比較元を指定した監査で重大な指摘が未確認なら、実装への引き渡しは停止します。
 
 監査のプレビューを確認し、同じ引数に `--approve=<digest>` を付けて実行します。各成果物は代替担当も含めて
 実際の作成者を除く1名以上が担当し、全員に質問と判断の記録を渡します。1名につき上限は 1 MiB です。

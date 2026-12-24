@@ -146,21 +146,71 @@ target architecture and security. The last two also receive the integrated impro
 Security and infrastructure receive the data design. Check each critical finding against
 the mitigation and verification steps. Existing snapshots keep their original inputs.
 
-From the coordinator, use the completed 13-phase ID as `design_id`. The first two commands
-are local. The first writes an empty answer form. Save it once and edit only `answers`.
+### Check identity, credentials and idempotency
+
+The coordinator compares decision rows in `data-layer-design.md`, `operation-contracts.md`
+and `security-design.md`. Use the same names for the same decision in all three documents.
+The following example uses a dedicated table to link identities.
+
+| Check | Operation | Identity mapping | Password owner | Unique key scope |
+|---|---|---|---|---|
+| nexus-check | * | identity_links | external | none |
+| nexus-check | placeOrder | identity_links | external | principal+operation+key |
+
+An operation overrides `*`. Use `none` for inapplicable decisions and `unknown` for pending
+ones. The `consistency` results distinguish `conflict` from `insufficient` evidence, with
+operation IDs and line numbers. Critical findings block delivery even after a clear provider
+review. Older reports support limited checks for explicit patterns such as a required
+`users.issuer` and `users.subject` mapping missing in the data design. Free-form prose still
+needs independent review.
+
+### Collect answers and preview their impact
+
+Use the completed 13-phase ID as `design_id`. Save the form once and edit only `answers`.
+An existing candidate pre-fills its applied answers.
 
 ```bash
 python3 "$runner" questions "$project" --run="$design_id" | jq .template > answers.json
 python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json
-python3 "$runner" audit "$project" --run="$design_id" --answers=answers.json \
-  --reviewers=codex,claude --max-revisions=1
+python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json --interactive
+python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
 
 `questions` shows the choices, owners and impact of each occurrence, with decisions that
 change the design first. Questions with the same wording after removal of explicit ID labels
 share one answer across their original IDs. Enter a single line per answer. Empty values
 stay unresolved. Unknown IDs, duplicate keys, conflicting answers, detected secrets and
-mismatched `run` or `questions_digest` are rejected. Omit `--answers` for an unanswered audit.
+mismatched `run` or `questions_digest` are rejected. The optional terminal interview orders
+questions by design forks, critical impact and downstream phase count. Enter a choice number
+or free text. Use `:text 42` for a literal number, Enter to defer and `:quit` to stop.
+Each answer is saved immediately. Repeat the same command to resume. Without `--interactive`
+the command prints JSON and never reads stdin.
+
+`rerun` previews changed IDs, phases naming them in handoffs or reports, dependent phases,
+agents, input scopes and reusable files. An unchanged answer set dispatches no workers.
+Check the preview in the coordinator worktree. Repeat with its `--approve=<digest>` only
+after approval. The runner checks the source, phase graph, skills and original reports,
+then writes a separate candidate with the answers in `work/context.md`. It verifies the
+retained report bytes. On failure use the last completed design for a fresh preview.
+Use the candidate ID for further questions and audit. Answer files belong to a single run.
+
+### Compare independent audits
+
+```bash
+python3 "$runner" audit "$project" --run="$candidate_id" --reviewers=codex,claude \
+  --baseline="$earlier_audit"
+python3 "$runner" compare "$project" --baseline="$earlier_audit" --run="$later_audit"
+```
+
+For a first audit omit `--baseline`. Optionally provide `--answers=<file>` for that design
+and `--max-revisions=1` for one correction round. A baseline adds the earlier findings
+for each assigned path to the approved payload. The later audit saves `comparison` in its
+execution record. The local `compare` command also works on existing audits and writes
+`comparison-<earlier-id>.json` beside the later record. Review the counts by severity,
+the original citations and any proof. Only an independent review with coverage and a
+unique new quote confirming the fix can resolve an earlier issue. Missing findings,
+limited coverage and ambiguous matches stay unverified. Unverified critical findings
+stop a baseline audit from clearing delivery.
 
 Check the audit preview, then repeat with its `--approve=<digest>`. Each artifact goes to at
 least one reviewer other than its actual author, including after fallback. Every reviewer

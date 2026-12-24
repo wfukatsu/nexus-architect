@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|questions|audit|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--repo=<owner/name>] [--stage=prepare|implement|test|pr] [--issue=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|questions|rerun|audit|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--interactive] [--baseline=<audit-id>] [--repo=<owner/name>] [--stage=prepare|implement|test|pr] [--issue=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|audit|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--repo=<owner/name>] [--stage=prepare|implement|test|pr] [--issue=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--interactive] [--baseline=<audit-id>] [--repo=<owner/name>] [--stage=prepare|implement|test|pr] [--issue=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -33,7 +33,8 @@ Keep the original reports, workflow plan, pipeline registry and design verdict u
 | Requirement | When |
 |---|---|
 | A Git project with tracked source files and a dedicated local Orca coordinator | Analysis |
-| Completed full-design execution and its original output | Questions and audit |
+| Completed full-design execution and its original output | Questions, rerun and audit |
+| Two completed full-design audits in the same project | Compare |
 | Clear audit, all answers, clean source and matching GitHub origin | Delivery preparation |
 | A project with completed architect core phases and their reports | Review |
 | Python 3 and the project's normal report validation tools | Preview and execution |
@@ -51,14 +52,29 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/runner.py" status "<project_d
 For `questions`, pass the full-design ID in `--run`. Present design-forking questions first,
 keeping every ID, option, owner and impact. Use the returned `template` to record only the
 user's verbatim answers. Leave other values empty. Pass that file with `--answers` to check
-the mapping locally. This command never dispatches a worker. Stop after reporting the result.
+the mapping locally. With `--interactive`, ask one question at a time in the displayed order.
+Use the numbered options or accept free text. Save each explicit answer in the named file,
+leave deferred entries blank and skip answered entries on resume. In a terminal the runner
+can conduct this interview directly. In chat use the JSON preview and `AskUserQuestion`.
+This command never dispatches a worker. Stop after reporting the result.
+
+For `rerun`, pass the completed design ID and `--answers=<file>`. Show changed IDs, direct
+and indirect effects, retained paths, the ordered phases, agents and inputs. Stop on
+`unchanged`. Use Step 2 for a changed plan. Preserve the original run. Use the new design
+ID for questions and audit. Start a fresh preview from the last completed design on failure.
 
 For `audit`, pass the same full-design ID and optional answers, the explicitly requested
 `--reviewers`, `--timeout` and `--max-revisions` (0–3). Use the local Orca coordinator.
 Show all assigned paths and editors, including the question table received by every reviewer.
 An author cannot review their own artifact. Local edits go to the original author, in
 new candidate directories. Changes that need a decision, external input, a new run or
-resolution of critical findings stop the loop. Never infer acceptance from completion.
+resolution of critical findings stop the loop. Report `consistency` separately, including
+missing evidence, operations and source lines. With `--baseline=<audit-id>` show which
+earlier findings each reviewer will receive. Never infer acceptance from completion.
+
+For `compare`, use the earlier audit ID in `--baseline` and the later audit ID in `--run`.
+Report the local comparison path and counts by severity. A finding missing from the later
+review stays unverified without independent evidence. Stop after reporting the result.
 
 For `delivery`, use the **audit** ID, `--repo=<owner/name>` and `--stage=prepare` (default).
 For subsequent stages add `--issue=<local-id>`. Show the exact destination, draft work,
