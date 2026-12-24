@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """Offline review routing, cache and monitoring contracts."""
 import unittest
+from unittest.mock import patch
+from pathlib import Path
+import json
+import tempfile
 
 import consistency
 import remediation
 import review_scope
+import metrics
+import local_usage
+import adapters
 
 D, A, S = consistency.DOCUMENTS
 
@@ -59,6 +66,58 @@ class Coverage(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertTrue(result[0]["disagreement"])
         self.assertEqual(len(result[0]["opinions"]), 3)
+
+
+class Usage(unittest.TestCase):
+    def setUp(self):
+        self.envelope = dict(model="gemini-test", response="not for storage",
+                             usage=dict(input_tokens=30, output_tokens=9, cache_read_tokens=21,
+                                        thinking_tokens=4, total_tokens=39, secret="excluded"))
+
+    def test_antigravity_final_event_counts_cached_input_once(self):
+        result = metrics.provider_usage(dict(event="result", result=self.envelope))
+        self.assertEqual(result, dict(input_tokens=30, output_tokens=9, cached_input_tokens=21,
+                                      thinking_tokens=4, model="gemini-test"))
+        self.assertNotIn("cost_usd", result)
+        self.assertEqual(metrics.provider_usage(dict(event="step_update", step_update=self.envelope)), {})
+
+    def test_model_coverage_deduplicates_dispatch_and_separates_estimates(self):
+        first = dict(started_at="1", dispatch="d1", agent="claude", status="failed", usage={
+            "input_tokens": 11, "output_tokens": 4, "estimated_cost_usd": 0.2, "model": "claude-test"})
+        second = dict(started_at="2", dispatch="d2", status="completed", history=[first, first],
+                      usage={"model": "gemini-test", "cost_usd": 0.03})
+        run = dict(agents={"antigravity": second})
+        stats = metrics.summary(run)
+        self.assertEqual(stats["attempts"], 2)
+        self.assertIsNone(stats["cost_usd"])
+        self.assertEqual(stats["known_cost_usd"], 0.03)
+        self.assertEqual(stats["known_estimated_cost_usd"], 0.2)
+        self.assertEqual(stats["models"]["claude/claude-test"]["measured"], 1)
+        self.assertEqual(stats["models"]["antigravity/gemini-test"]["measured"], 0)
+
+    def test_ambiguous_counters_are_not_attributed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            workspace = Path(tmp).resolve()
+            task = dict(task="t", dispatch="d", orca_run="r", status="completed",
+                        started_at="2026-12-24T01:00:00Z", finished_at="2026-12-24T01:10:00Z", usage={})
+            run = dict(via="orca", coordinator=str(workspace), agents={"antigravity":task})
+            directory = workspace / "work/orchestration/usage"
+            directory.mkdir(parents=True)
+            data = dict(task="t", dispatch="d", orca_run="r", cwd=str(workspace),
+                        timestamp=task["finished_at"], result=self.envelope)
+            for name in ("a", "b"):
+                (directory / (name + ".json")).write_text(json.dumps(data), encoding="utf-8")
+            local_usage.supplement(run, workspace)
+            self.assertEqual(task.get("usage_reason"), "ambiguous")
+            self.assertFalse(task["usage"])
+            (directory / "b.json").unlink()
+            local_usage.supplement(run, workspace)
+            self.assertEqual(task["usage"]["model"], "gemini-test")
+            self.assertNotIn("not for storage", json.dumps(run))
+            task["usage"] = {}
+            task["task"] = "other"
+            local_usage.supplement(run, workspace)
+            self.assertFalse(task["usage"])
 
 
 if __name__ == "__main__":
