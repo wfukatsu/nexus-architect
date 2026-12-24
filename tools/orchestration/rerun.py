@@ -58,6 +58,21 @@ def impact(source, reports, plan, answers):
                 inputs={n: plan["inputs"][n] for n in order}, recovery=plan.get("recovery", {}))
 
 
+def candidate_inputs(source, preview, reports):
+    phases, prior = {}, {}
+    for name, agent in source["routes"].items():
+        parent = source["phases"][name]
+        if name in preview["reuse"]:
+            phases[name] = dict(agent=parent["agent"], status="completed", attempts=0,
+                                reused_from=source["id"], digest=parent["digest"], handoff=parent["handoff"],
+                                artifacts=preview["artifacts"][name])
+            prior.update({p: reports[p] for p in preview["artifacts"][name]})
+        else:
+            phases[name] = dict(agent=agent, status="pending", attempts=0,
+                                handoff=dict(questions=parent["handoff"]["questions"], decisions=[]))
+    return phases, prior
+
+
 def execute(project, args):
     source, reports = followup.source(project, args.run)
     plan, sources, kits = verify_plan(project, source)
@@ -77,18 +92,7 @@ def execute(project, args):
         key = uuid.uuid4().hex
         path = state_path(project, key)
         output = safe_path(path.parent, "output")
-        phases = {}
-        prior = {}
-        for name, agent in plan["routes"].items():
-            parent = source["phases"][name]
-            if name in preview["reuse"]:
-                phases[name] = dict(agent=parent["agent"], status="completed", attempts=0,
-                                    reused_from=args.run, digest=parent["digest"], handoff=parent["handoff"],
-                                    artifacts=preview["artifacts"][name])
-                prior.update({p: reports[p] for p in preview["artifacts"][name]})
-            else:
-                phases[name] = dict(agent=agent, status="pending", attempts=0,
-                                    handoff=dict(questions=parent["handoff"]["questions"], decisions=[]))
+        phases, prior = candidate_inputs(source, preview, reports)
         run = dict(plan, approval=digest(plan), id=key, started_at=now(), output=str(output),
                    phases=phases, source_run=args.run, impact=preview, applied_answers=answers,
                    rerun_approval=approval, status="running")
