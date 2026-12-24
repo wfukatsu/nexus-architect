@@ -20,8 +20,8 @@ def begin(record):
     history = list(record.get("history", []))
     if record.get("attempts"):
         history.append({k: record[k] for k in ("agent", "status", "worker_status", "task", "dispatch", "orca_run", "started_at",
-                        "finished_at", "duration_s", "error", "usage", "input_bytes") if k in record})
-    return dict(history=history, usage={}, duration_s=None, attempts=record.get("attempts", 0) + 1)
+                        "finished_at", "duration_s", "error", "diagnostics", "usage", "input_bytes") if k in record})
+    return dict(history=history, usage={}, duration_s=None, diagnostics=None, attempts=record.get("attempts", 0) + 1)
 
 
 def elapsed(start):
@@ -31,9 +31,9 @@ def elapsed(start):
 def tasks(run):
     for agent, entry in run.get("agents", {}).items():
         yield "review", agent, entry
-    if run.get("mode") != "analysis":
+    if run.get("mode") not in ("analysis", "audit"):
         return
-    for phase, entry in run["phases"].items():
+    for phase, entry in run.get("phases", {}).items():
         yield phase, entry["agent"], entry
     for number, review in enumerate(run.get("reviews", [])):
         for agent, entry in review["agents"].items():

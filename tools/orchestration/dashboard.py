@@ -45,6 +45,9 @@ def overview(run):
         tasks.append(dict(name=label, agent=agent, status=record["status"],
                           attempts=record.get("attempts", 0), seconds=seconds(record, current),
                           error=record.get("error"), usage=record.get("usage", {}),
+                          diagnostics=[dict(attempt=i, agent=t.get("agent", agent), **t["diagnostics"])
+                                       for i, t in enumerate(record.get("history", []) + [record], 1)
+                                       if t.get("diagnostics")],
                           failed_attempts=sum(t["status"] in ("failed", "unconfirmed")
                                               for t in record.get("history", []) + [record])))
         for attempt in record.get("history", []) + [record]:

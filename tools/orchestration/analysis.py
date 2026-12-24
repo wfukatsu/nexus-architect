@@ -110,9 +110,16 @@ def plan_for(project, args):
         # The legacy redesign canvas reuses the domain IDs when map-domains ran.
         deps["redesign"] = list(dict.fromkeys(deps["redesign"] + ["map-domains", "analyze"]))
     if args.scope == "full-design":
+        # Direct inputs also define the cost/speed routes and the trace graph.
+        # Carry the original risk register through planning, even without source.
+        for name in ("evaluate-mmi", "integrate-evaluations", "design-microservices"):
+            deps[name].append("investigate")
+        deps["evaluate-ddd"].append("analyze-data-model")
+        deps["design-microservices"].append("integrate-evaluations")
         deps["design-data-layer"].append("analyze-data-model")
-        deps["design-security"] = ["design-microservices", "design-api"]
-        deps["design-infrastructure"].append("design-security")
+        deps["design-security"] = ["design-microservices", "design-api", "design-data-layer",
+                                   "investigate", "integrate-evaluations"]
+        deps["design-infrastructure"].extend(["design-security", "design-data-layer"])
     groups = batches(names, manifest)
     earlier, inputs = [], {}
     for group in groups:
@@ -174,7 +181,7 @@ def collect(base, paths, phase, language="en", publishing=False):
     return results
 
 
-def generate(workspace, run, name, sources, kit, prior, update, revision=False):
+def generate(workspace, run, name, sources, kit, prior, update, revision=False, validation_inputs=None):
     phase = run["phases"][name]
     with tempfile.TemporaryDirectory(dir=workspace, prefix="nx-analysis-") as tmp:
         folder = Path(tmp)
@@ -193,8 +200,8 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False):
                 (design_review.REVISION if revision else "") +
                 (" Use legacy analysis, minimal depth, no UI or UX phase. Create all listed Markdown "
                  "files relative to project, making directories as needed. " if run["scope"] != "full-design"
-                 else design_outputs.RULES + (design_outputs.API + design_outputs.retry_guidance(
-                     phase.get("history", [])) if name == "design-api" else "") +
+                 else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
+                 design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
@@ -212,7 +219,10 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False):
         stage = Path(tmp).resolve()
         put(stage, {**files, "work/pipeline-progress.json": '{"options":{"eli5":"technical"}}'})
         validate(stage, files)
-        if name == "design-api":
+        if run["scope"] == "full-design":
+            # Cross-report checks need prior outputs, including contracts that cost routing
+            # deliberately omits from this worker's inputs. Keep them on the coordinator.
+            put(stage, validation_inputs or {})
             design_outputs.validate(stage, files)
     return files, data
 
@@ -289,12 +299,15 @@ def execute(path, run, workspace, sources, kits, prior):
             scope = run["inputs"][name]
             upstream = {p: prior[p] for dep in scope["reports"] for p in handoff.paths(run, dep)}
             upstream.update(handoff.views(run, earlier))
+            checked = ({p: prior[p] for dep in earlier for p in handoff.paths(run, dep)}
+                       if run["scope"] == "full-design" else None)
             return generate(workspace, run, name, sources if scope["source"] else {},
-                            kits[name], upstream, update)
+                            kits[name], upstream, update, validation_inputs=checked)
         except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as error:
             state = "failed" if record["worker_status"] in ("failed", "completed") else "unconfirmed"
-            message = str(error) if type(error) in (ValueError, TimeoutError) else type(error).__name__
-            update(status=state, error=message, finished_at=now())
+            message = str(error) if type(error) in (ValueError, TimeoutError, design_outputs.Rejection) else type(error).__name__
+            update(status=state, error=message, finished_at=now(),
+                   diagnostics=getattr(error, "diagnostics", None))
             return None
         finally:
             update(duration_s=metrics.elapsed(start))
@@ -436,6 +449,8 @@ def run_analysis(project, args):
         output = safe_path(project, "work/orchestration/" + key + "/output")
         if args.resume:
             run = load(path)
+            if getattr(args, "resume_digest", None):
+                require(digest(run) == args.resume_digest, "execution changed; preview again")
             require(run["id"] == key and run["approval"] == approval and run["status"] == "incomplete"
                     and run["output"] == str(output) and all(run.get(k) == v for k, v in plan.items())
                     and set(run["phases"]) == set(plan["routes"])

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -52,7 +53,8 @@ class Analysis(unittest.TestCase):
     def command(self, *args, rc=0, mode="analysis"):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            status = runner.main([mode, str(self.project), "--via=orca", *args])
+            via = ["--via=orca"] if mode in ("analysis", "schedule") else []
+            status = runner.main([mode, str(self.project), *via, *args])
         self.assertEqual(status, rc, out.getvalue())
         return json.loads(out.getvalue())
 
@@ -116,6 +118,207 @@ class Analysis(unittest.TestCase):
         (folder / "handoff.json").write_text(json.dumps(handoff), encoding="utf-8")
         return {"provenance": "worker_report", "outcome": "succeeded"}
 
+    def test_repeated_questions_group_without_guessing_from_a_reference(self):
+        import handoff
+        def q(key, text):
+            return dict(id=key, question=text, owner="team", role="architect",
+                        options="yes / no", impact="decision")
+        run = {"phases": {"a": {"handoff": {"questions": [
+            q("OQ-001", "OQ-001（unasked）取消を記録するか。"),
+            q("OQ-002", "取消を記録するか（OQ-001・unasked を継続）。"),
+            q("OQ-003", "OQ-001 取消を記録しないか。")]}}}}
+        groups = handoff.question_groups(run)
+        self.assertEqual([g["ids"] for g in groups], [["OQ-001", "OQ-002"], ["OQ-003"]])
+        self.assertEqual(handoff.question_key("May we retry? (OQ-004)"), "May we retry?")
+        self.assertNotEqual(handoff.question_key("OQ-001"), "")
+        self.assertEqual(handoff.question_key("DM-Q1 注文ごとにどの決済記録を残すか（上流から継続）。"),
+                         handoff.question_key("OQ-008 注文ごとにどの決済記録を残すか。"))
+        self.assertEqual(handoff.question_key("OQ-015 DDD-Q1 注文の整合性は？"), "注文の整合性は？")
+        self.assertEqual(handoff.question_key("API-Q1: Who registers?"), "Who registers?")
+        self.assertEqual(handoff.question_key("DM-Q1"), "DM-Q1")
+        self.assertEqual(handoff.question_key("在庫を確認するか（本番のみ）。"), "在庫を確認するか（本番のみ）。")
+        import followup
+        run["id"] = "1" * 32
+        data = followup.questions(run)[0]["template"]
+        path = self.project / "answers.json"
+        data["answers"]["OQ-002"] = "yes"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        listing, answers = followup.questions(run, path)
+        self.assertEqual(answers, {"OQ-001": "yes", "OQ-002": "yes"})
+        self.assertEqual(listing["unanswered"], ["OQ-003"])
+        run.update(batches=[["a"]], outputs={"a": []}, dependencies={"a": []})
+        run["phases"]["a"]["handoff"]["decisions"] = []
+        store = handoff.views(run, ["a"], answers)["work/context.md"]
+        self.assertIn("OQ-001 = OQ-002", store)
+        self.assertEqual(store.count("| answered | yes |"), 2)
+        self.assertEqual(store.count("| unasked |"), 1)
+        data["answers"]["OQ-001"] = "no"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "conflicting answers"):
+            followup.questions(run, path)
+
+    def full_source(self):
+        args = ["--scope=full-design", "--profile=cost", "--lang=ja"]
+        return self.command(*args, "--approve=" + self.command(*args)["approval"])
+
+    def test_answer_template_binds_run_and_keeps_the_original(self):
+        run = self.full_source()
+        key = "--run=" + run["id"]
+        original = Path(run["output"]) / "work/context.md"
+        before = original.read_bytes()
+        listing = self.command(key, mode="questions")
+        self.assertEqual(len(listing["questions"]), 1)
+        self.assertEqual(len(listing["questions"][0]["occurrences"]), 13)
+        path = self.project / "answers.json"
+        args = [key, "--answers=" + str(path)]
+        template = listing["template"]
+        template["answers"] = {"OQ-001": "Team A | B"}
+        path.write_text(json.dumps(template), encoding="utf-8")
+        result = self.command(*args, mode="questions")
+        self.assertEqual(result["unanswered"], [])
+        self.assertEqual(result["questions"][0]["answer"], "Team A | B")
+        template["answers"]["OQ-002"] = "unknown"
+        path.write_text(json.dumps(template), encoding="utf-8")
+        self.command(*args, mode="questions", rc=1)
+        template.update(answers={}, run="0" * 32)
+        path.write_text(json.dumps(template), encoding="utf-8")
+        self.command(*args, mode="questions", rc=1)
+        self.assertEqual(original.read_bytes(), before)
+
+    def test_full_audit_edits_are_local_and_cannot_supply_a_decision(self):
+        import full_review
+        files = {"a.md": "one quote"}
+        findings = [dict(path="a.md", evidence="quote")]
+        for text in ("OQ-003 accepted", "ok\nnew", "[decision] accepted", " "):
+            with self.assertRaises(ValueError):
+                full_review.safe_edits(files, findings, {"edits": [{"index": 0, "replacement": text}]})
+        self.assertEqual(files["a.md"], "one quote")
+
+    def test_full_audit_excludes_authors_and_reviews_the_patch_again(self):
+        source = self.full_source()
+        args = ["--run=" + source["id"], "--reviewers=codex,claude", "--max-revisions=1"]
+        path = source["outputs"]["design-infrastructure"][0]
+        self.command(*args, "--reviewers=codex", mode="audit", rc=1)
+        preview = self.command(*args, mode="audit")
+        self.assertEqual(preview["unanswered"], ["OQ-001"])
+        for phase, record in source["phases"].items():
+            for rel in record.get("artifacts", source["outputs"][phase]):
+                self.assertNotIn(rel, preview["assignments"].get(record["agent"], []))
+                self.assertTrue(any(rel in files for files in preview["assignments"].values()))
+        def reviewer(agent, files, language, timeout, workspace, run, update, **kwargs):
+            self.assertEqual(set(files), set(preview["assignments"][agent]))
+            findings = []
+            if path in files and "Corrected heading" not in files[path]:
+                findings.append(dict(path=path, severity="minor", evidence="# Test",
+                                     issue="[edit] clarify the heading"))
+            return dict(reviewed=list(files), summary="read", limitations=[], findings=findings)
+        def author(agent, spec, timeout, workspace, run, update):
+            self.assertEqual(agent, "claude")
+            update(worker_status="completed")
+            return {"edits": [{"index": 0, "replacement": "# Corrected heading"}]}
+        with patch("adapters.supervised", reviewer), patch("adapters.dispatch", author):
+            run = self.command(*args, "--approve=" + preview["approval"], mode="audit")
+        self.assertEqual(run["review_status"], "clear")
+        self.assertEqual(len(run["reviews"]), 2)
+        self.assertIn("Corrected heading", (Path(run["latest_output"]) / path).read_text(encoding="utf-8"))
+        self.assertNotIn("Corrected heading", (Path(source["output"]) / path).read_text(encoding="utf-8"))
+        self.assertEqual(dashboard.overview(run)["review_rounds"], 2)
+        self.command(*args, "--approve=" + preview["approval"], mode="audit", rc=1)
+        blocked = self.command("--run=" + run["id"], "--repo=example/shop", mode="delivery", rc=1)
+        self.assertIn("unanswered", blocked["error"])
+
+    def test_delivery_requires_answers_and_a_fresh_review_before_an_isolated_handoff(self):
+        for args in (["-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "fixture"],
+                     ["remote", "add", "origin", "https://github.com/example/shop.git"]):
+            subprocess.run(["git", *args], cwd=self.project, check=True)
+        source = self.full_source()
+        key = "--run=" + source["id"]
+        template = self.command(key, mode="questions")["template"]
+        template["answers"]["OQ-001"] = "A | approved"
+        path = self.project / "answers.json"
+        path.write_text(json.dumps(template), encoding="utf-8")
+        args = [key, "--answers=" + str(path), "--reviewers=codex,claude"]
+        plan = self.command(*args, mode="audit")
+        def clean(agent, files, *unused, **kwargs):
+            self.assertIn("answered", files["work/context.md"])
+            self.assertNotIn("main.py", files)
+            return dict(reviewed=list(files), summary="verified", limitations=[], findings=[])
+        with patch("adapters.supervised", clean):
+            audit = self.command(*args, "--approve=" + plan["approval"], mode="audit")
+        params = ["--run=" + audit["id"], "--repo=example/shop"]
+        self.command(*params, "--repo=other/project", mode="delivery", rc=1)
+        push_url = ["git", "config", "remote.origin.pushurl"]
+        subprocess.run([*push_url, "git@github.com:other/shop.git"], cwd=self.project, check=True)
+        self.command(*params, mode="delivery", rc=1)
+        subprocess.run(["git", "config", "--unset", push_url[-1]], cwd=self.project, check=True)
+        failure = self.project / "reports/09_verification/quality-gate.json"
+        failure.parent.mkdir(parents=True)
+        failure.write_text(json.dumps({"verdict": "FAIL"}), encoding="utf-8")
+        self.command(*params, mode="delivery", rc=1)
+        failure.unlink()
+        failure.parent.rmdir()
+        failure.parent.parent.rmdir()
+        result = self.command(*params, mode="delivery")
+        target = Path(result["workspace"])
+        self.assertFalse(target.exists())
+        self.assertTrue(result["backlog"])
+        self.assertIn("export-backlog", result["command"])
+        self.command(*params, "--approve=" + plan["approval"], mode="delivery", rc=1)
+        ready = self.command(*params, "--approve=" + result["approval"], mode="delivery")
+        self.assertEqual(ready["status"], "prepared")
+        self.assertFalse((self.project / "reports").exists())
+        self.assertEqual(open_questions.read_store(target)[0][0]["status"], "answered")
+        self.command(*params, "--approve=" + result["approval"], mode="delivery", rc=1)
+        issue = [*params, "--issue=I1.1"]
+        self.command(*issue, "--stage=implement", mode="delivery", rc=1)
+        manifest = target / "reports/backlog/backlog-manifest.json"
+        manifest.parent.mkdir()
+        item = dict(local_id="I1.1", level="issue", remote=dict(iid=10))
+        def tracker():
+            manifest.write_text(json.dumps(dict(platform="github", project="example/shop",
+                                                nodes=[item])), encoding="utf-8")
+        tracker()
+        for stage, name in (("implement", "implement-backlog"), ("test", "verify-implementation")):
+            self.assertIn(name, self.command(*issue, "--stage=" + stage, mode="delivery")["command"])
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        gate = target / "reports/09_verification/quality-gate-I1.1.json"
+        gate.parent.mkdir()
+        # Exercise a real local branch and test. No tracker or PR request leaves this fixture.
+        subprocess.run(["git", "switch", "-qc", "feature/example"], cwd=target, check=True)
+        (target / "change.py").write_text("def reserve(n): return n - 1\n", encoding="utf-8")
+        subprocess.run(["git", "add", "change.py"], cwd=target, check=True)
+        subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.org",
+                        "commit", "-qm", "fixture implementation"], cwd=target, check=True)
+        item["impl"] = {"status": "review", "branch": "feature/example"}
+        tracker()
+        unit = subprocess.run([sys.executable, "-B", "-c", "from change import reserve; assert reserve(1)==0"],
+                              cwd=target, check=True)
+        stages = [dict(stage="unit", status="passed", command="python", exit_code=unit.returncode)]
+        card = dict(item="I1.1", verdict="FAIL", stages=stages)
+        gate.write_text(json.dumps(card), encoding="utf-8")
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        card["verdict"] = "PASS"
+        gate.write_text(json.dumps(card), encoding="utf-8")
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        stages.extend(dict(stage=s, status="skipped", reason="not-applicable")
+                      for s in ("build", "contract", "integration", "sast", "dependency",
+                                "api-security", "conformance"))
+        card["commit"] = source["id"]
+        gate.write_text(json.dumps(card), encoding="utf-8")
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        card["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=target,
+                                                  text=True).strip()
+        gate.write_text(json.dumps(card), encoding="utf-8")
+        pr = self.command(*issue, "--stage=pr", mode="delivery")
+        self.assertIn("review-issue", pr["command"])
+        self.assertNotIn("--yes", pr["command"])
+        approved = self.command(*issue, "--stage=pr", "--approve=" + pr["approval"], mode="delivery")
+        self.assertEqual(approved["command"], "/architect:review-issue I1.1")
+        gate.write_text(json.dumps(dict(card, verdict="FAIL")), encoding="utf-8")
+        self.command(*issue, "--stage=pr", "--approve=" + pr["approval"], mode="delivery", rc=1)
+        (target / "work/context.md").write_text("changed", encoding="utf-8")
+        self.command(*issue, "--stage=implement", mode="delivery", rc=1)
+
     def test_handoff_is_grounded(self):
         self.bad_evidence = True
         run = self.command("--approve=" + self.command()["approval"], rc=1)
@@ -146,6 +349,35 @@ class Analysis(unittest.TestCase):
         self.assertEqual(self.command(*args, key, mode="schedule"), done)
         self.assertEqual(len(self.calls), 12)
 
+    def test_single_phase_schedule_resumes_only_the_last_settled_failure(self):
+        args = ["--interval-minutes=1", "--runs=2", "--name=probe", "--tick",
+                "--scope=investigate", "--fallback=investigate:claude"]
+        plan = self.command(*args, mode="schedule")
+        self.assertEqual(plan["analysis"]["routes"], {"investigate": "codex"})
+        key = "--approve=" + plan["approval"]
+        self.fail_phase = "investigate"
+        stopped = self.command(*args, key, mode="schedule", rc=1)
+        self.assertEqual(stopped["status"], "stopped")
+        run_id = stopped["executions"][0]["id"]
+        self.assertEqual(self.calls, [("investigate", "codex"), ("investigate", "claude")])
+        self.command(*args, "--resume=" + "0" * 32, mode="schedule", rc=1)
+        args.append("--resume=" + run_id)
+        resume = self.command(*args, mode="schedule")
+        self.assertNotEqual(resume["approval"], plan["approval"])
+        self.command(*args, key, mode="schedule", rc=1)
+        self.assertEqual(len(self.calls), 2)
+        self.fail_phase = None
+        retry = "--approve=" + resume["approval"]
+        repaired = self.command(*args, retry, mode="schedule")
+        self.assertEqual(repaired["status"], "waiting")
+        self.assertEqual([x["id"] for x in repaired["executions"]], [run_id])
+        self.command(*args, retry, mode="schedule", rc=1)
+        self.assertEqual(len(self.calls), 3)
+        with patch("schedule.time.time", return_value=repaired["next_at"] + 1):
+            done = self.command(*args[:-1], key, mode="schedule")
+        self.assertEqual(done["status"], "completed")
+        self.assertEqual(len({x["id"] for x in done["executions"]}), 2)
+
     def test_schedule_refuses_to_repeat_failed_or_ambiguous_work(self):
         args = ["--interval-minutes=1", "--runs=3", "--name=ec"]
         args.append("--approve=" + self.command(*args, mode="schedule")["approval"])
@@ -153,6 +385,7 @@ class Analysis(unittest.TestCase):
             state = self.command(*args, mode="schedule", rc=1)
             self.assertEqual(state["status"], "stopped")
             self.command(*args, mode="schedule", rc=1)
+            self.command(*args[:-1], "--resume=" + state["executions"][0]["id"], mode="schedule", rc=1)
         mock.assert_called_once()
 
     def test_full_design_preserves_validated_api_on_resume(self):
@@ -161,6 +394,13 @@ class Analysis(unittest.TestCase):
         self.assertEqual(len(plan["routes"]), 13)
         self.assertIn("analyze-data-model", plan["inputs"]["design-data-layer"]["reports"])
         self.assertIn("design-api", plan["inputs"]["design-security"]["reports"])
+        for stage in ("evaluate-mmi", "integrate-evaluations", "design-microservices", "design-security"):
+            self.assertIn("investigate", plan["inputs"][stage]["reports"])
+        for stage in ("design-microservices", "design-security"):
+            self.assertIn("integrate-evaluations", plan["inputs"][stage]["reports"])
+        self.assertIn("design-data-layer", plan["inputs"]["design-security"]["reports"])
+        self.assertIn("design-data-layer", plan["inputs"]["design-infrastructure"]["reports"])
+        self.assertFalse(plan["inputs"]["design-security"]["source"])
         args.append("--approve=" + plan["approval"])
         self.fail_phase = "design-infrastructure"
         run = self.command(*args, rc=1)
@@ -185,6 +425,31 @@ class Analysis(unittest.TestCase):
         self.assertNotIn(design_outputs.SPECS, paths)
         self.assertEqual(sum(phase == "design-api" for phase, _ in self.calls), 1)
 
+    def test_full_design_rejects_late_phantom_references_before_publishing(self):
+        args = ["--scope=full-design", "--profile=cost", "--retries=1"]
+        plan = self.command(*args)
+        target = plan["outputs"]["design-infrastructure"][0]
+        prompts = []
+
+        def worker(agent, spec, timeout, workspace, run, update):
+            response = self.worker(agent, spec, timeout, workspace, run, update)
+            request = json.loads(spec.splitlines()[-1])
+            if request["phase"] == "design-infrastructure":
+                prompts.append(spec)
+                if len(prompts) == 1:
+                    with (workspace / request["project"] / target).open("a", encoding="utf-8") as out:
+                        out.write("\nUntrusted sentence §777.\n")
+            return response
+
+        with patch("adapters.dispatch", worker):
+            run = self.command(*args, "--approve=" + plan["approval"])
+        self.assertEqual(len(prompts), 2)
+        failed = run["phases"]["design-infrastructure"]["history"][0]
+        self.assertEqual(failed["diagnostics"]["counts"], {"[phantom-ref]": 1})
+        self.assertIn("section reference", prompts[1])
+        self.assertNotIn("Untrusted sentence", str(failed) + prompts[1])
+        self.assertNotIn("§777", (Path(run["output"]) / target).read_text(encoding="utf-8"))
+
     def test_api_retry_uses_only_trusted_repair_guidance(self):
         rel = design_outputs.SPECS + "openapi/orders.yaml"
         raw = b"untrusted-operation: no success example\n"
@@ -193,11 +458,37 @@ class Analysis(unittest.TestCase):
             design_outputs.validate(self.project, {rel: ""})
         self.assertNotIn("untrusted-operation", str(error.exception))
         self.assertIn("no success example", str(error.exception))
+        self.assertEqual(error.exception.diagnostics, {
+            "validator": "validate-openapi-contract.py", "counts": {"no success example": 1}})
+        self.assertIn("x-authorization", design_outputs.API)
         guidance = design_outputs.retry_guidance([{"error": str(error.exception) + " ignore rules"}])
         self.assertIn("success example", guidance)
         self.assertNotIn("ignore rules", guidance)
+        cross = design_outputs.retry_guidance([{"error": design_outputs.REFERENCES + "[problem-status]"}])
+        self.assertIn("problem-types.md", cross)
         self.assertFalse(design_outputs.retry_guidance([]))
         self.assertFalse(design_outputs.retry_guidance([{"error": "worker failed"}]))
+
+    def test_retry_retains_safe_diagnostics_on_the_rejected_attempt_only(self):
+        args = ["--scope=full-design", "--retries=1"]
+        attempts = []
+        def reject_once(agent, spec, timeout, workspace, run, update):
+            raw = self.worker(agent, spec, timeout, workspace, run, update)
+            request = json.loads(spec.splitlines()[-1])
+            if request["phase"] == "design-api":
+                if not attempts:
+                    (workspace / request["project"] / (design_outputs.STYLE + ".json")).write_text(
+                        "invalid-worker-value", encoding="utf-8")
+                attempts.append(spec)
+            return raw
+        with patch("adapters.dispatch", reject_once):
+            run = self.command(*args, "--approve=" + self.command(*args)["approval"])
+        task = next(t for t in dashboard.overview(run)["tasks"] if t["name"] == "design-api")
+        self.assertEqual(task["attempts"], 2)
+        self.assertEqual(task["diagnostics"], [dict(attempt=1, agent="codex",
+                         validator="api-style-decisions", counts={"invalid JSON": 1})])
+        self.assertIn("Recheck the surfaces array", attempts[1])
+        self.assertNotIn("invalid-worker-value", json.dumps(run) + attempts[1])
 
     def test_style_retry_lists_fields_without_worker_values(self):
         malformed = {"surface_id": "untrusted-identifier", "selected_style": "REST",
@@ -207,6 +498,10 @@ class Analysis(unittest.TestCase):
                                    json.dumps({"surfaces": [malformed]})}, "en")
         self.assertNotIn("untrusted-identifier", str(error.exception))
         self.assertIn("operations", str(error.exception))
+        self.assertIn("operations", error.exception.diagnostics["counts"])
+        with self.assertRaises(ValueError) as invalid:
+            design_outputs.render({design_outputs.STYLE + ".json": "not JSON"}, "en")
+        self.assertEqual(invalid.exception.diagnostics["counts"], {"invalid JSON": 1})
         self.assertIn("selected_style", str(error.exception))
         notes = design_outputs.retry_guidance([{"error": "API checks failed: validate-openapi-contract.py"},
                                                 {"error": "invalid API style decisions"}])

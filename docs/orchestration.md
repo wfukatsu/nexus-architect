@@ -6,6 +6,22 @@
 `/nexus:start`, `/architect:pipeline`, standalone Codex and Claude Code sessions and the Omnigent
 loader keep their existing behaviour. No provider discovery runs on those paths.
 
+## Check a standalone installation
+
+In a project with `work/pipeline-progress.json`, run
+`/architect:report-status --once --view=architect --phase=investigate` in Claude Code.
+In Codex, ask it to read `skills/architect/report/report-status/SKILL.md` in the
+installation and run the same command from the project. Compare both answers with
+`"$plugin_root/tools/nexus-status.sh" --view=architect --phase=investigate --json`,
+where `plugin_root` is the installed Architect directory. The phase and output count
+should match. No worker starts and no orchestration state is created.
+
+- If Claude Code reports `Prompt is too long` with many MCP tools loaded, retry this
+  read-only check with `claude -p '/architect:report-status --once --view=architect --phase=investigate' --strict-mcp-config --mcp-config '{"mcpServers":{}}'`.
+  This limits MCP servers for that invocation only. Use the normal tool set for skills that need it.
+- If Codex warns about the skills context budget, give it the explicit skill path above.
+  The warning concerns discovery. Check the command result before relying on the answer.
+
 ## Run the analysis profile
 
 Use the [local Orca setup](#local-orca) below. From the coordinator worktree, preview a Git project
@@ -123,6 +139,57 @@ confirmed worker failures and rejected outputs after worker completion. An uncer
 or an unconfirmed timeout blocks both automatic retry and resume. The dashboard attributes
 each attempt to its actual agent. A manual resume starts a new attempt budget for failed phases.
 
+## Review the complete design and prepare delivery
+
+In new `full-design` runs, even the cost profile passes the investigation to MMI, integration,
+target architecture and security. The last two also receive the integrated improvement plan.
+Security and infrastructure receive the data design. Check each critical finding against
+the mitigation and verification steps. Existing snapshots keep their original inputs.
+
+From the coordinator, use the completed 13-phase ID as `design_id`. The first two commands
+are local. The first writes an empty answer form. Save it once and edit only `answers`.
+
+```bash
+python3 "$runner" questions "$project" --run="$design_id" | jq .template > answers.json
+python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json
+python3 "$runner" audit "$project" --run="$design_id" --answers=answers.json \
+  --reviewers=codex,claude --max-revisions=1
+```
+
+`questions` shows the choices, owners and impact of each occurrence, with decisions that
+change the design first. Questions with the same wording after removal of explicit ID labels
+share one answer across their original IDs. Enter a single line per answer. Empty values
+stay unresolved. Unknown IDs, duplicate keys, conflicting answers, detected secrets and
+mismatched `run` or `questions_digest` are rejected. Omit `--answers` for an unanswered audit.
+
+Check the audit preview, then repeat with its `--approve=<digest>`. Each artifact goes to at
+least one reviewer other than its actual author, including after fallback. Every reviewer
+gets the question and decision record. The limit is 1 MiB per reviewer. Source stays local.
+The default of zero revisions reports findings only. With a limit of 1–3, only local
+`[edit]` findings on unique single-line passages of editable Markdown can go to the authors.
+Each new candidate under `work/orchestration/<audit-id>/candidates/` must preserve cited
+evidence, pass validation and undergo another independent review. Limitations, critical
+findings, missing inputs and decisions stop automatic correction. A completed audit can
+still have findings. Read `review_status`, `stop_reason` and `unanswered`.
+
+Use the **audit ID** for delivery. A clear review with every question answered, unchanged
+reviewed content, clean tracked source and matching GitHub fetch and push URLs are required.
+Preview each stage separately and repeat only the chosen stage with its approval digest.
+
+```bash
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --stage=implement --issue=I1.1
+```
+
+The runner prepares local handoffs. The approved `prepare` stage creates a sibling Git worktree
+at the reviewed source revision with reports, answers, traceability and draft backlog inputs.
+Use `/nexus:orchestrate delivery` to invoke the indicated Architect skill there. Confirm the
+backlog before posting to GitHub. Use the resulting manifest's local Issue ID for `implement`,
+`test` and `pr`. The test stage records the full tested HEAD in the item gate's `commit` field.
+PR review requires a passing eight-stage gate for that Issue and commit, including unit test
+evidence. `prepared` means the next skill may start. Tracker writes, push and PR creation
+retain their human checks. No stage merges.
+
 ## Schedule bounded runs
 
 ```bash
@@ -139,9 +206,21 @@ the same Orca environment. Each invocation runs at most one due occurrence. Use 
 paths. State and an exclusive lock live under `work/orchestration/schedule-<name>.*`.
 Repeated calls cannot exceed the approved count. Changed inputs invalidate approval.
 Failures, interruptions or an unresolved review stop further automatic dispatch.
-Inspect the execution IDs before previewing a new schedule with a new name.
+Use `--scope=investigate` for a one-phase check, including retries and fallback.
+To repair the last occurrence after a confirmed failure, append `--resume=<execution-id>`
+to the schedule arguments and preview again without `--approve`. Check the recipients and
+additional attempts, then repeat with the new approval. This reuses the same occurrence,
+preserves completed phases and returns after the repair. Continue the original schedule
+with its original approval. An unknown dispatch or interrupted reservation needs manual
+inspection. A normal tick cannot replay it.
 
 ## Monitor agents
+
+For rejected API style documents and contract checks, the JSON view keeps the attempt,
+agent, validator and counts of recognized failure labels in `tasks[].diagnostics`.
+Counts describe diagnostic occurrences, not the number of affected operations.
+Raw validator output stays out of the record. Local usage matching includes rejected
+outputs when Orca confirms that the worker completed.
 
 ```bash
 bash tools/nexus-status.sh "$project" --view=orchestration --watch=5

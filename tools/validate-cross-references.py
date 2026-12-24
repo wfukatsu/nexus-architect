@@ -125,6 +125,12 @@ def check_problem_types(root):
 # --- 4. phantom section self-references ----------------------------------------
 
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+# A report may define a short name for another document, e.g. ENV = rules/infra/environments.md.
+# This identifies the citation's scope only. Never open a path supplied by the report.
+FILE_ALIAS = re.compile(
+    r"(?<![\w-])([A-Z][A-Z0-9_-]{1,23})\s*=\s*(?:キットの\s*)?`?"
+    r"((?:rules|docs|reports|knowledge|work)/[\w./-]+\.md)(?![\w/-])")
+ALIAS_BEFORE = re.compile(r"(?<![\w-])([A-Z][A-Z0-9_-]{1,23})\s+$")
 # A § right after an external standard's identifier cites that standard, not this file:
 # RFC 9457 §3.1, ISO/IEC 27001 §5, NIST SP 800-63B §5.1.1, OWASP ASVS 4.0 §2, PCI DSS 4.0 §8.3,
 # and in a Japanese report the same with the possessive particle between the two.
@@ -161,13 +167,19 @@ def check_section_refs(root):
         if not headings:
             headings = set()
         rel = os.path.relpath(path, root).replace(os.sep, "/")
+        aliases = set()
         for i, line in unfenced_lines(text):
+            aliases.update(name for name, target in FILE_ALIAS.findall(line)
+                           if target != rel and ".." not in target.split("/"))
             for m in re.finditer(r"§\s*(\d+(?:\.\d+)*)", line):
                 # a §-ref qualified by a file name refers to that file, not this one
                 before = line[: m.start()]
                 if any(tok in before for tok in
                        (".md", ".html", ".yaml", ".yml", ".json", ".graphqls",
                         "@rules", "@docs")):
+                    continue
+                alias = ALIAS_BEFORE.search(before)
+                if alias and alias[1] in aliases:
                     continue
                 # nor does one that cites an external standard
                 if STANDARD_BEFORE.search(before[-60:]):

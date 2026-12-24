@@ -139,7 +139,8 @@ def main(argv):
     analysis.add_argument("--via", required=True, choices=["orca"])
     analysis.add_argument("--assign", action="append", default=[])
     analysis.add_argument("--profile", choices=list(profiles.PROMPTS), default="balanced")
-    analysis.add_argument("--scope", choices=["analysis", "design", "review", "full-design"], default="analysis")
+    analysis.add_argument("--scope", choices=["investigate", "analysis", "design", "review", "full-design"],
+                          default="analysis")
     analysis.add_argument("--retries", type=int, choices=range(3), default=0)
     analysis.add_argument("--fallback", action="append", default=[])
     analysis.add_argument("--reviewers")
@@ -155,6 +156,26 @@ def main(argv):
     schedule.add_argument("--interval-minutes", required=True, type=int)
     schedule.add_argument("--runs", required=True, type=int)
     schedule.add_argument("--tick", action="store_true")
+    schedule.add_argument("--resume")
+    questions = commands.add_parser("questions", allow_abbrev=False)
+    questions.add_argument("project")
+    questions.add_argument("--run", required=True)
+    questions.add_argument("--answers")
+    audit = commands.add_parser("audit", allow_abbrev=False)
+    audit.add_argument("project")
+    audit.add_argument("--run", required=True)
+    audit.add_argument("--answers")
+    audit.add_argument("--reviewers", required=True)
+    audit.add_argument("--max-revisions", type=int, choices=range(4), default=0)
+    audit.add_argument("--timeout", type=int, default=900)
+    audit.add_argument("--approve")
+    delivery = commands.add_parser("delivery", allow_abbrev=False)
+    delivery.add_argument("project")
+    delivery.add_argument("--run", required=True)
+    delivery.add_argument("--repo", required=True)
+    delivery.add_argument("--stage", choices=["prepare", "implement", "test", "pr"], default="prepare")
+    delivery.add_argument("--issue")
+    delivery.add_argument("--approve")
     status = commands.add_parser("status", allow_abbrev=False)
     status.add_argument("project")
     status.add_argument("--run", required=True)
@@ -163,6 +184,17 @@ def main(argv):
         project = Path(args.project).resolve(strict=True)
         if args.command == "status":
             result = load(state_path(project, args.run))
+        elif args.command == "questions":
+            import followup
+            run, _ = followup.source(project, args.run)
+            result, _ = followup.questions(run, args.answers)
+            result["status"] = "preview"
+        elif args.command == "audit":
+            import full_review
+            result = full_review.execute(project, args)
+        elif args.command == "delivery":
+            import delivery
+            result = delivery.execute(project, args)
         elif args.command == "analysis":
             from analysis import run_analysis
             result = run_analysis(project, args)

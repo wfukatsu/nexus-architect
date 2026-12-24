@@ -15,6 +15,9 @@ STYLE = PREFIX + "api-style-decisions"
 RULES = (
     " Use the non-ScalarDB data layer. Produce design documents only. "
     "If an external version, environment or policy cannot be verified offline, record it as unasked. "
+    "When the investigation is supplied, trace every critical issue by ID to a mitigation and a "
+    "verification step in the improvement plan, transformation plan or security design you own. "
+    "Flag any unresolved critical issue explicitly. "
     "Do not invent verification or perform deployment. For infrastructure first read "
     "knowledge/okf-k8s-tf/index.md in the kit and distinguish observed facts from proposals. "
 )
@@ -27,9 +30,15 @@ API = (
     "and the selected contracts. Use openapi/*.yaml for REST, asyncapi/*.yaml for events, "
     "grpc/*.proto for gRPC and graphql/*.md for GraphQL operation inventories. "
     "Use simple filenames with letters, digits, underscore, hyphen or dot. "
+    "Use unique surface_id strings, lowercase selected_style and nonempty string arrays. "
+    "For REST, give each operation a unique operationId, security and x-authorization. "
+    "Reference named request and success schemas via $ref. Provide media-level examples for "
+    "a success and an application/problem+json error per operation. Check the problem URI "
+    "and numeric status against both the registry and the response code. "
 )
 CONTRACTS = {"rest": "openapi", "asyncapi": "asyncapi", "grpc": "grpc", "graphql": "graphql"}
 FAILED = "API checks failed: "
+REFERENCES = "Cross-reference checks failed: "
 INVALID = "invalid API style decisions"
 STYLE_FIELDS = ("surface_id", "scalardb_backed", *styles.STRING_FIELDS, *styles.STRING_LIST_FIELDS)
 # Validator stderr can contain arbitrary worker-authored identifiers, YAML, or file content.
@@ -38,7 +47,14 @@ LABELS = ("no operationId", "operationId also used", "no security", "no x-author
           "inline request schema", "inline success schema", "no success response", "no error response",
           "no success example", "no error example", "error response is not application/problem+json",
           "is not in problem-types.md", "the registry allows", "unresolved", "cannot read",
-          "[problem-status]", "[problem-slug]", "[op-total]", "[section-ref]")
+          "[problem-status]", "[problem-slug]", "[op-total]", "[phantom-ref]", "[ns-variant]", "[schema-count]")
+
+
+class Rejection(ValueError):
+    """Persist counts of trusted checks, never a worker's file contents or stderr."""
+    def __init__(self, validator, message, counts):
+        super().__init__(message + (" (" + ", ".join(counts) + ")" if counts else ""))
+        self.diagnostics = {"validator": validator, "counts": counts or {"unclassified": 1}}
 
 
 def retry_guidance(history):
@@ -50,7 +66,11 @@ def retry_guidance(history):
                     "graphql, hybrid, grpc or asyncapi. Set scalardb_backed to the JSON boolean false. "
                     "Use nonempty arrays of nonempty strings for " + ", ".join(styles.STRING_LIST_FIELDS) +
                     ". All remaining required fields must be nonempty strings, even in Japanese. ")
-    checks = [error for error in errors if error.startswith(FAILED)]
+    checks = [error for error in errors if error.startswith(FAILED) or
+              (error.startswith(REFERENCES) and any(tag in error for tag in ("[problem-status]", "[problem-slug]")))]
+    if any(error.startswith(REFERENCES) for error in errors):
+        guidance += (" Recheck each section reference against its numbered heading. Qualify external "
+                     "references with the Markdown filename. Check totals against the supplied contracts. ")
     return guidance + contract_guidance(checks)
 
 
@@ -91,12 +111,15 @@ def expand(base, outputs):
 
 
 def render(files, language):
-    document = json.loads(files[STYLE + ".json"])
+    try:
+        document = json.loads(files[STYLE + ".json"])
+    except (ValueError, RecursionError):
+        raise Rejection("api-style-decisions", INVALID, {"invalid JSON": 1}) from None
     errors = styles.validate_document(document)
     if errors:
         # Surface names and malformed JSON values can contain arbitrary instructions.
-        fields = [field for field in STYLE_FIELDS if any("." + field + ":" in s for s in errors)]
-        raise ValueError(INVALID + (" (" + ", ".join(fields) + ")" if fields else ""))
+        counts = {field: sum("." + field + ":" in s for s in errors) for field in STYLE_FIELDS}
+        raise Rejection("api-style-decisions", INVALID, {k: v for k, v in counts.items() if v})
     protocols = {Path(p).parent.name for p in files if p.startswith(SPECS)} & set(CONTRACTS.values())
     for surface in document["surfaces"]:
         style = surface["selected_style"]
@@ -108,10 +131,12 @@ def render(files, language):
 
 def validate(stage, files):
     """Use trusted validators only on the coordinator's private copy."""
+    checks = [("validate-cross-references.py", REFERENCES)]
     if any(p.startswith(SPECS + "openapi/") for p in files):
-        for tool in ("validate-openapi-contract.py", "validate-cross-references.py"):
-            checked = subprocess.run([sys.executable, str(TOOLS / tool), str(stage)], capture_output=True,
-                                     timeout=60)
-            if checked.returncode:
-                labels = [label for label in LABELS if label.encode() in checked.stderr]
-                raise ValueError(FAILED + tool + (" (" + ", ".join(labels) + ")" if labels else ""))
+        checks.insert(0, ("validate-openapi-contract.py", FAILED))
+    for tool, prefix in checks:
+        checked = subprocess.run([sys.executable, str(TOOLS / tool), str(stage)], capture_output=True,
+                                 timeout=60)
+        if checked.returncode:
+            counts = {label: checked.stderr.count(label.encode()) for label in LABELS}
+            raise Rejection(tool, prefix + tool, {k: v for k, v in counts.items() if v})

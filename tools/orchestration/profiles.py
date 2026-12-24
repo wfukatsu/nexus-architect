@@ -20,7 +20,9 @@ def routing(args, names):
         # Keep the analysis manifest's parallel pairs together.
         routes = {"investigate": routes.pop("investigate"), "analyze": routes.pop("analyze"),
                   "analyze-data-model": "codex", **routes}
-    if args.scope != "analysis":
+    if args.scope == "investigate":
+        routes = {"investigate": routes["investigate"]}
+    elif args.scope != "analysis":
         routes["redesign"] = "claude"
     if args.scope == "full-design":
         routes.update(DESIGN)
