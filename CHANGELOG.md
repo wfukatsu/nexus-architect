@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [1.6.0] - 2026-12-25
+
+The optional Orca workflow now shows how answers change a design, what an independent review verified and which evidence supports a delivery decision (#553).
+
+### Added
+
+- Use `/nexus:orchestrate questions --interactive` to answer priority questions and resume an interview. Preview `rerun` to see which phases a change affects, which results can be reused and what will be sent. See `docs/orchestration.md`.
+- Use `compare --design-only` to compare two designs or compare independent audits with cited evidence. Use `triage` to separate edits, skill reruns and decisions requiring a person. The dashboard in `tools/nexus-status.sh` shows review coverage, disagreements, unanswered questions and usage by model.
+- Use the read-only `backlog`, `publish` and `ci` stages of `delivery` to check Issue hierarchy, tests, review, existing PRs and job results against the selected repository and commit. `docs/orchestration-evidence.md` describes the required records and approvals.
+
+### Fixed
+
+- `tools/orchestration/consistency.py` flags conflicting identity, replay and rate limit decisions and warns when recovery time exceeds the availability budget. Missing review evidence leaves prior findings unverified.
+- Changing an Issue’s approved requirements invalidates its delivery evidence. Optional local usage reconciliation accepts matching Antigravity final events, preserves provider charges and keeps missing totals unknown.
+
 ## [1.5.0] - 2026-12-24
 
 The optional Orca workflow now connects independent design reviews to human-approved backlog delivery (#538).
