@@ -60,6 +60,21 @@ class Backlog(unittest.TestCase):
             evidence.backlog(self.receipt, self.manifest, existing)
 
 
+class SampleAnswers(unittest.TestCase):
+    def test_sample_scenarios_preserve_unanswered_groups(self):
+        path = Path(__file__).resolve().parents[2] / "samples/ec-monolith/orchestration-answers.ja.json"
+        sample = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(sample["scope"], "ec-monolith")
+        groups = sample["questions"]
+        self.assertEqual(len(groups), 27)
+        self.assertCountEqual([k for g in groups for k in g["ids"]], [f"OQ-{i:03d}" for i in range(1, 43)])
+        partial = [k for g in groups if g["partial"] for k in g["ids"]]
+        self.assertCountEqual(partial, [f"OQ-{i:03d}" for i in range(28, 43)])
+        for group in groups:
+            self.assertTrue(group["ids"] and group["question"].strip() and group["answer"].strip())
+            self.assertFalse(evidence.security_masking.scan_text(group["answer"]))
+
+
 def passing_card():
     stages = [dict(stage="unit", status="passed", command="gradle test", exit_code=0,
                    tests=dict(run=3, passed=3, skipped=0))]
