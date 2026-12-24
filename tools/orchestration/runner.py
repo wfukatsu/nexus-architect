@@ -234,7 +234,7 @@ def main(argv):
         else:
             result = run_review(project, args)
         print(json.dumps(result, ensure_ascii=False))
-        return int(args.command != "status" and result["status"] in ("incomplete", "stopped"))
+        return int(args.command != "status" and result["status"] in ("incomplete", "stopped", "blocked"))
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1

@@ -8,6 +8,7 @@ import time
 import adapters
 import consistency
 import comparison
+import review_scope
 from adapters import require
 from execution import load, now, save
 from inputs import MAX_BYTES, digest, registry_check, safe_path
@@ -126,6 +127,10 @@ def review(path, run, workspace, files, number, assignments=None):
     group["status"] = ("incomplete" if not complete else "findings" if group["findings"] else
                        "limited" if limited else "clear")
     if assignments is not None:
+        group["cross_review"] = review_scope.coverage(files, assignments, group["agents"], plan=run)
+        group["grouped_findings"] = review_scope.merge(group["findings"])
+        if group["status"] == "clear" and any(not r["verified"] for r in group["cross_review"].values()):
+            group["status"] = "limited"
         group["consistency"] = consistency.check(files)
         if complete and consistency.blocking(group["consistency"]):
             group["status"] = "findings"
@@ -166,7 +171,8 @@ def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None, 
         elif previous and all(any(comparison.matches(old, f) for f in findings)
                               for old in previous[0]["findings"]):
             run["stop_reason"] = "no_progress"
-        elif (assignments is not None and any(r["result"]["limitations"] for r in group["agents"].values())):
+        elif (assignments is not None and (any(r["result"]["limitations"] for r in group["agents"].values())
+              or any(not r["verified"] for r in group["cross_review"].values()))):
             run["stop_reason"] = "human_review"
         elif any(not f["issue"].startswith("[edit] ") or f["severity"] == "critical"
                  or re.search(r"OQ-\d+|\[(decision|external|run)\]", f["issue"] + f["evidence"], re.I)

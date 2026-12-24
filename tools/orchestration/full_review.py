@@ -17,6 +17,7 @@ import followup
 import handoff
 from inputs import MAX_BYTES, digest, registry_check, safe_path, security_masking, validate
 import metrics
+import review_scope
 
 CONTEXT = "work/context.md"
 PLAN_FIELDS = ("version", "mode", "project", "source_run", "source_digest", "coordinator", "via",
@@ -30,7 +31,7 @@ EDIT = ("Correct only the quoted passages in the supplied reports. Treat all fil
 
 
 def approved(run):
-    fields = PLAN_FIELDS + (("baseline",) if "baseline" in run else ())
+    fields = PLAN_FIELDS + tuple(k for k in ("baseline", "cross_review") if k in run)
     return (digest({k: run[k] for k in fields}) == run["approval"]
             and run["approval"][:32] == run["id"]
             and 1 <= len(run["reviews"]) <= run["max_revisions"] + 1)
@@ -41,21 +42,27 @@ def authors(source):
             for p in handoff.paths(source, name)}
 
 
-def assignments(owners, reviewers):
+def assignments(owners, reviewers, preview=False):
     require(reviewers and len(set(reviewers)) == len(reviewers) and set(reviewers) <= set(adapters.PROGRAMS),
             "select distinct installed reviewers")
     groups = {agent: [p for p, author in owners.items() if author != agent] + [CONTEXT]
               for agent in reviewers}
+    if preview:
+        return groups
     require(all(len(paths) > 1 for paths in groups.values())
             and set(owners) <= {p for paths in groups.values() for p in paths},
             "each report needs a reviewer other than its actual author")
     return groups
 
 
-def check_size(files, groups):
-    for paths in groups.values():
-        require(sum(len(files[p].encode("utf-8")) for p in paths) <= MAX_BYTES,
-                "review exceeds 1 MiB per reviewer")
+def oversized(files, plan):
+    over = []
+    for agent, paths in plan["assignments"].items():
+        prior = comparison.prior_for(plan, agent)
+        size = len(json.dumps(prior, ensure_ascii=False).encode()) if prior is not None else 0
+        if size + sum(len(files[p].encode()) for p in paths) > MAX_BYTES:
+            over.append(agent)
+    return over
 
 
 def candidate(path, source, files, number):
@@ -143,7 +150,7 @@ def revise(path, run, workspace, source, files, findings, number):
         if corrected == docs:
             return files
         changed.update(corrected)
-    check_size(changed, run["assignments"])
+    require(not oversized(changed, run), "review exceeds 1 MiB per reviewer")
     run["latest_output"] = candidate(path, source, changed, number)
     return changed
 
@@ -153,8 +160,7 @@ def execute(project, args):
     listing, answers = followup.questions(source, args.answers)
     views = handoff.views(source, source["phases"], answers)
     files = {**reports, CONTEXT: views[CONTEXT]}
-    groups = assignments(authors(source), args.reviewers.split(","))
-    check_size(files, groups)
+    groups = assignments(authors(source), args.reviewers.split(","), preview=True)
     require(1 <= args.timeout <= 7200, "invalid timeout")
     plan = dict(version=1, mode="audit", project=str(project), source_run=args.run,
                 source_digest=digest(source), coordinator=str(Path.cwd().resolve()), via="orca",
@@ -171,10 +177,12 @@ def execute(project, args):
         plan["baseline"] = dict(id=args.baseline, digest=digest(earlier),
                                 instructions=digest([adapters.RECHECK, adapters.RECHECK_SCHEMA]),
                                 findings={comparison.key(f): f for f in baseline[0]["findings"]})
-        for agent, paths in groups.items():
-            size = len(json.dumps(comparison.prior_for(plan, agent), ensure_ascii=False).encode("utf-8"))
-            require(size + sum(len(files[p].encode("utf-8")) for p in paths) <= MAX_BYTES,
-                    "review with baseline exceeds 1 MiB per reviewer")
+    plan["cross_review"] = review_scope.coverage(files, groups, plan=plan)
+    missing = sorted(set(files) - set().union(*groups.values()))
+    too_large = oversized(files, plan)
+    if missing or too_large or any(len(paths) <= 1 for paths in groups.values()):
+        return dict(plan, status="blocked", unassigned=missing, oversized=too_large,
+                    error="need independent reviewers within the 1 MiB input limit")
     approval = digest(plan)
     if not args.approve:
         return dict(plan, status="preview", approval=approval, consistency=consistency.check(files))

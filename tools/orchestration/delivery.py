@@ -16,6 +16,7 @@ from inputs import MAX_BYTES, TOOLS, digest, registry_check, safe_path, validate
 import host_shell
 import open_questions
 import review_result
+import review_scope
 
 
 def git(root, *args):
@@ -56,6 +57,8 @@ def reviewed(project, key):
             "answer store changed or incomplete")
     last = audit["reviews"][-1]
     groups = full_review.assignments(full_review.authors(source), audit["reviewers"])
+    coverage = review_scope.coverage(files, groups, last["agents"], plan=audit)
+    require(all(item["verified"] for item in coverage.values()), "missing independent cross-review")
     require(audit["assignments"] == groups and set(last["agents"]) == set(groups)
             and last["status"] == "clear" and not last["findings"]
             and last["input_digest"] == digest(files), "reviewed files or reviewers changed")
