@@ -176,6 +176,8 @@ def dispatch(agent, spec, timeout, workspace, run, update):
                  timeout=timeout)
     task, dispatch = start["taskId"], start["dispatchId"]
     require(task and dispatch and start["runId"] == run, "unconfirmed Orca dispatch")
+    # Some Orca builds expose the admitted model only on the launch receipt.
+    admitted = metrics.provider_usage(start).get("model")
     update(task=task, dispatch=dispatch)
     require(start.get("state") in ("ready", "starting", "outcome_unknown"),
             "Orca failed to start worker")
@@ -187,7 +189,10 @@ def dispatch(agent, spec, timeout, workspace, run, update):
         row = next((t for t in listing["tasks"] if t["id"] == task), None)
         require(row and row.get("dispatch_id", dispatch) == dispatch, "Orca task changed")
         state = row["status"]
-        update(worker_status=state, usage=metrics.provider_usage(row))
+        usage = metrics.provider_usage(row)
+        if admitted:
+            usage.setdefault("model", admitted)
+        update(worker_status=state, usage=usage)
         if state == "completed":
             return row.get("result")
         require(state in ("pending", "ready", "dispatched", "blocked"), "Orca worker failed")

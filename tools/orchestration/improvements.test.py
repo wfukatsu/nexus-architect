@@ -80,6 +80,10 @@ class Usage(unittest.TestCase):
                                       thinking_tokens=4, model="gemini-test"))
         self.assertNotIn("cost_usd", result)
         self.assertEqual(metrics.provider_usage(dict(event="step_update", step_update=self.envelope)), {})
+        updates = {}
+        with patch("adapters.invoke", return_value=json.dumps(dict(self.envelope, structured_output={}))):
+            adapters.direct("antigravity", {}, "Japanese", 4, updates.update)
+        self.assertEqual(updates["usage"], result)
 
     def test_model_coverage_deduplicates_dispatch_and_separates_estimates(self):
         first = dict(started_at="1", dispatch="d1", agent="claude", status="failed", usage={

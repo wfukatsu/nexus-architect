@@ -20,7 +20,11 @@ def timestamp(value):
 
 
 def candidates(agent, cwd, start, end):
-    if agent == "claude":
+    if agent == "antigravity":
+        directory = Path(cwd) / "work/orchestration/usage"
+        if directory.resolve() == directory:
+            yield from directory.glob("*.json")
+    elif agent == "claude":
         home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
         directory = home / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", cwd)
         if directory.parent.resolve() == directory.resolve().parent and not directory.is_symlink():
@@ -63,6 +67,9 @@ def claude_totals(messages):
             estimate += PRICING.cost(usage, model)
     if priced:
         result.update(estimated_cost_usd=round(estimate, 9), pricing_version=PRICING.version)
+    models = {metrics.model_id(model) for model, _ in messages.values()}
+    if len(models) == 1 and None not in models:
+        result["model"] = models.pop()
     return result
 
 
@@ -74,7 +81,16 @@ def measure(path, agent, attempt, cwd):
     ids = [attempt[k] for k in ("task", "dispatch")]
     if not all(isinstance(s, str) and s for s in ids):
         return {}
+    if agent == "antigravity":
+        if path.stat().st_size > 65536 or not attempt.get("orca_run"):
+            return {}
+        event = json.loads(path.read_text(encoding="utf-8"))
+        if (event.get("cwd") != cwd or any(event.get(k) != attempt[k] for k in ("task", "dispatch", "orca_run"))
+                or not start <= timestamp(event["timestamp"]) <= end + 30):
+            return {}
+        return metrics.provider_usage(event.get("result"))
     anchored, messages, total = False, {}, {}
+    models = set()
     with path.open("rb") as stream:
         for line in stream:
             # Ignore tool outputs, instructions and other events. Only counters leave this function.
@@ -82,6 +98,10 @@ def measure(path, agent, attempt, cwd):
                 continue
             event = json.loads(line)
             kind, payload = event.get("type"), event.get("payload", {})
+            if agent == "codex" and kind == "turn_context":
+                if start <= timestamp(event["timestamp"]) <= end + 30:
+                    models.add(metrics.model_id(payload.get("model")))
+                continue
             user = ((agent == "claude" and kind == "user") or
                     (agent == "codex" and kind == "response_item" and payload.get("role") == "user"))
             counter = ((agent == "codex" and kind == "event_msg" and payload.get("type") == "token_count")
@@ -114,6 +134,8 @@ def measure(path, agent, attempt, cwd):
                 message = event["message"]
                 # One streamed response may have multiple content blocks with the same ID.
                 messages[message["id"]] = (message["model"], message["usage"])
+    if total and len(models) == 1 and None not in models:
+        total["model"] = models.pop()
     return claude_totals(messages) if messages else total
 
 
@@ -125,13 +147,20 @@ def supplement(run, workspace):
         for record in task.get("history", []) + [task]:
             settled = (record.get("status") == "completed" or
                        (record.get("status") == "failed" and record.get("worker_status") == "completed"))
-            if not settled or record.get("usage"):
+            if not settled or record.get("reused_from") or set(record.get("usage", {})) - {"model"}:
                 continue
             try:
                 start, end = (timestamp(record[k]) for k in ("started_at", "finished_at"))
                 matches = [sample for path in candidates(record.get("agent", agent), cwd, start, end)
                            if (sample := measure(path, record.get("agent", agent), record, cwd))]
                 if len(matches) == 1:
-                    record["usage"] = dict(matches[0], source="local-session")
+                    model = record.get("usage", {}).get("model")
+                    if model and matches[0].get("model", model) != model:
+                        record["usage_reason"] = "model_mismatch"
+                        continue
+                    record["usage"] = dict(record.get("usage", {}), **matches[0], source="local-session")
+                    record.pop("usage_reason", None)
+                else:
+                    record["usage_reason"] = "ambiguous" if matches else "no_matching_counters"
             except (OSError, ValueError, TypeError, KeyError, AttributeError, sqlite3.Error):
-                continue
+                record["usage_reason"] = "counters_unavailable"
