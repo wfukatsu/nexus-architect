@@ -59,6 +59,11 @@ class Backlog(unittest.TestCase):
         with self.assertRaises(ValueError):
             evidence.backlog(self.receipt, self.manifest, existing)
 
+    def test_acceptance_criterion_must_match_the_complete_checkbox(self):
+        self.manifest["nodes"][-1]["body"] = "- [ ] Reject zero units only for guests"
+        with self.assertRaisesRegex(ValueError, "acceptance"):
+            evidence.backlog(self.receipt, self.manifest, [])
+
 
 class SampleAnswers(unittest.TestCase):
     def test_sample_scenarios_preserve_unanswered_groups(self):
@@ -275,6 +280,32 @@ class LocalDelivery(unittest.TestCase):
         self.assertEqual(check("publish", file_arg)["next"], "confirm_push")
         check("ci", file_arg, rc=1)
         check("publish", file_arg, "--approve=x", rc=1)
+        # The Issue can gain implementation and PR metadata, but its approved scope cannot change.
+        saved = item["body"]
+        item["body"] = "- [ ] Allow zero units"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        check("publish", file_arg, rc=1)
+        item["body"] = saved
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        data["remote_head"] = head
+        snapshot.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(check("publish", file_arg)["next"], "confirm_pr")
+        url = f"https://github.com/{REPO}/pull/13"
+        data["pulls"] = [dict(number=13, html_url=url, state="open", body="Closes #9",
+                              head=dict(sha=head, ref="feature/stock", repo=dict(full_name=REPO)),
+                              base=dict(ref="main", repo=dict(full_name=REPO)))]
+        item["pr"] = dict(url=url)
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        snapshot.write_text(json.dumps(data), encoding="utf-8")
+        for _ in range(2):
+            self.assertEqual(check("publish", file_arg)["next"], "existing_pr")
+        job = dict(id=19, name="contracts", run_id=11, head_sha=head, status="completed",
+                   html_url=f"https://github.com/{REPO}/actions/runs/11/job/19")
+        for conclusion, expected in (("failure", "blocked"), ("success", "verified")):
+            data.update(expected_jobs=["contracts"], jobs=[dict(job, conclusion=conclusion)])
+            snapshot.write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(check("ci", file_arg)["status"], expected)
+        check("ci", file_arg, "--approve=unexpected", rc=1)
         (target / "work/delivery" / ISSUE / "test.json").unlink()
         check("publish", file_arg, rc=1)
         self.assertEqual(git(project, "rev-parse", "HEAD"), receipt["base"])
