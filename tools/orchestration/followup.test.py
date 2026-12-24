@@ -104,6 +104,27 @@ class Consistency(unittest.TestCase):
 
 
 class Interview(unittest.TestCase):
+    def test_carry_annotation_on_new_questions_only(self):
+        old = dict(id="OQ-109", question="ANL-Q13 価格と合計金額の通貨と税の扱いをどうするか。",
+                   options="税込の円のみ / 税別", owner="事業責任者", role="architect", impact="analysis")
+        text = "OQ-109 価格と合計金額の通貨と税の扱いをどうするか（上流から継続、未回答）。"
+        original = dict(old, id="OQ-112", question=text, impact="ddd")
+        historic = dict(phases={"first": dict(handoff=dict(questions=[old, original]))})
+        self.assertEqual(len(handoff.question_groups(historic)), 2)
+        carried = [dict(original), dict(original, owner="別部門"), dict(original, options="税込 / 非課税"),
+                   dict(original, question=text.replace("未回答", "海外のみ")),
+                   dict(original, question=text.replace("通貨", "返品時の通貨"))]
+        run = dict(phases={"first": dict(handoff=dict(questions=[old]))})
+        with patch("handoff.audit_log.append_event") as events:
+            result = handoff.assign(".", run, "second", {"questions": carried})
+        self.assertEqual(carried[0]["id"], old["id"])
+        self.assertTrue(all(q["id"] != old["id"] for q in carried[1:]))
+        self.assertEqual(events.call_count, 3)
+        self.assertEqual(original["question"], text)
+        run["phases"]["second"] = dict(handoff=result)
+        self.assertEqual([q["phase"] for q in handoff.question_groups(run)[0]["occurrences"]],
+                         ["first", "second"])
+
     def test_repeated_labels_do_not_mint_more_ids_or_rewrite_old_forms(self):
         old = dict(id="OQ-056", question="OQ-044 在庫行をいつ作るか。", owner="team",
                    options="登録時 / 後日", role="architect", impact="data")

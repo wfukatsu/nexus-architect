@@ -78,20 +78,24 @@ def question_groups(run):
         int(g["ids"][0][3:])))
 
 
+CARRY_NOTE = re.compile(r"\s*[（(]上流から継続[、,]\s*未回答[)）](?=[。?？]?$)")
+
+
 def carry_key(question):
     """Match copied labels only on new handoffs. Stored forms keep their historical digest."""
     text = re.sub(r"^(?:OQ-\d+[\s:：]+)+", "", question["question"].strip())
-    return (question_key(text), question["options"], question["owner"], question["role"])
+    return (question_key(CARRY_NOTE.sub("", text)), question["options"], question["owner"], question["role"])
 
 
 def reconcile(questions, previous):
-    """Retain the original wording when the worker has only prefixed more question IDs."""
+    """Retain the original wording when a worker added only IDs or a carry-over note."""
     known = {}
     for old in previous:
         known.setdefault(carry_key(old), old["question"])
     for q in questions:
         key = carry_key(q)
-        if re.match(r"^OQ-\d+[\s:：]+OQ-\d+[\s:：]+", q["question"].strip()):
+        text = q["question"].strip()
+        if re.match(r"^OQ-\d+[\s:：]+OQ-\d+[\s:：]+", text) or CARRY_NOTE.search(text):
             q["question"] = known.get(key, q["question"])
         known.setdefault(key, q["question"])
 
