@@ -8,6 +8,7 @@ import tempfile
 from unittest.mock import patch
 
 import consistency
+import comparison
 import followup
 import handoff
 from inputs import digest
@@ -88,6 +89,41 @@ class Interview(unittest.TestCase):
         with self.assertRaises(ValueError):
             followup.interview(dict(self.run_data, id="b" * 32), self.path, io.StringIO(""))
         self.assertEqual(self.path.read_bytes(), before)
+
+
+class Comparison(unittest.TestCase):
+    def setUp(self):
+        self.issue = dict(path=DATA, severity="critical", issue="[run] getProfile lacks mapping",
+                          evidence="getProfile: email only", reviewer="claude")
+        self.before = {"id": "1" * 32, "findings": [self.issue]}
+        self.after = {"id": "2" * 32, "findings": [], "coverage": {DATA: ["codex"]}, "proofs": []}
+        self.old = {DATA: self.issue["evidence"]}
+        self.new = {DATA: "getProfile: unique issuer and subject"}
+
+    def result(self):
+        return comparison.compare(self.before, self.after, self.old, self.new)
+
+    def test_missing_is_not_resolved(self):
+        self.assertEqual(self.result().get("counts", {}).get("critical", {}).get("unverified"), 1)
+        self.after["proofs"] = [dict(key=comparison.key(self.issue), reviewer="codex", path=DATA,
+                                     evidence=self.new[DATA])]
+        result = self.result()
+        self.assertEqual(result["counts"]["critical"]["resolved"], 1)
+        self.assertEqual(result["items"][0]["proof"]["evidence"], self.new[DATA])
+        self.after["coverage"] = {}
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+        self.after["coverage"] = {DATA: ["codex"]}
+        self.old[DATA] += "\n" + self.new[DATA]
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+
+    def test_different_reviewer_and_ambiguous_duplicates(self):
+        changed = dict(self.issue, reviewer="codex", issue="[decision] OQ-007 getProfile needs mapping")
+        self.after["findings"] = [changed, dict(changed, path=API, severity="minor")]
+        self.new[DATA] = self.issue["evidence"]
+        result = self.result()
+        self.assertEqual([i["status"] for i in result.get("items", [])], ["continuing", "new"])
+        self.after["findings"].append(dict(changed, reviewer="antigravity"))
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
 
 
 if __name__ == "__main__":
