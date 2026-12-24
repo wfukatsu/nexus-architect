@@ -318,6 +318,32 @@ class Analysis(unittest.TestCase):
             self.assertEqual(plan["cache"][name]["reason"], "instructions_changed")
             self.assertIn(name, plan["direct"])
 
+    def test_late_identity_decision_reaches_earlier_contract_owners(self):
+        self.phase_questions = {"design-security": [
+            dict(question="会員の認証主体はどこで管理するか。", options="IdP / DB", owner="iam",
+                 role="architect", impact="identity"),
+            dict(question="監査ログの保持期間は？", options="30 / 60", owner="ops",
+                 role="architect", impact="retention")]}
+        source = self.full_source()
+        self.calls.clear()
+        key = "--run=" + source["id"]
+        path = self.project / "answers.json"
+        answers = self.command(key, mode="questions")["template"]
+        answers["answers"].update({"OQ-001": "use issuer and subject", "OQ-002": "60 days"})
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        args = [key, "--answers=" + str(path)]
+        plan = self.command(*args, mode="rerun")
+        self.assertEqual(plan["order"], ["design-data-layer", "design-api", "design-security",
+                                         "design-infrastructure"])
+        self.assertEqual(plan["references"]["design-data-layer"], ["OQ-001"])
+        self.assertFalse(self.calls)
+        done = self.command(*args, "--approve=" + plan["approval"], mode="rerun")
+        for phase in ("design-data-layer", "design-api"):
+            self.assertIn("use issuer and subject", self.upstream[phase])
+            self.assertNotIn("60 days", self.upstream[phase])
+        self.assertEqual(done["metrics"]["reused"], 9)
+        self.assertEqual(self.command("--run=" + done["id"], mode="questions")["unanswered"], [])
+
     def test_critical_design_conflict_blocks_even_a_clean_review(self):
         import consistency
         self.extra_text = {consistency.DATA: "| nexus-check | * | users | local | none |",
