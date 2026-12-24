@@ -335,6 +335,41 @@ class Analysis(unittest.TestCase):
             self.assertEqual(plan["cache"][name]["reason"], "instructions_changed")
             self.assertIn(name, plan["direct"])
 
+    def test_late_design_answers_invalidate_relevant_plans_without_sharing_retention(self):
+        self.extra_text = {
+            "reports/02_evaluation/unified-improvement-plan.md": "パスワードの再ハッシュを計画する。",
+            "reports/03_design/context-map.md": "注文不成立を通知する。",
+            "reports/03_design/transformation-plan.md": "Test administrator access."}
+        def question(text):
+            return dict(question=text, options="A / B", role="architect", owner="team", impact="design")
+        self.phase_questions = {
+            "design-api": [question("成立と取消を通知対象とするか。"), question("管理権限は誰に付与するか。")],
+            "design-security": [question("IdP とパスワードの移行先は？"), question("ログの保管期間は？")]}
+        source = self.full_source()
+        key = "--run=" + source["id"]
+        answers = self.command(key, mode="questions")["template"]
+        answers["answers"] = dict(zip(sorted(answers["answers"]),
+                                       ["success only", "admin only", "external only", "90 days"]))
+        path = self.project / "answers.json"
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        args = [key, "--answers=" + str(path)]
+        plan = self.command(*args, mode="rerun")
+        expected = {"integrate-evaluations": ("OQ-003", "external only"),
+                    "redesign": ("OQ-001", "success only"),
+                    "design-microservices": ("OQ-002", "admin only")}
+        for phase, (ref, _) in expected.items():
+            self.assertIn(phase, plan["direct"])
+            self.assertEqual(plan["references"][phase], [ref])
+        self.assertIn("investigate", plan["reuse"])
+        done = self.command(*args, "--approve=" + plan["approval"], mode="rerun")
+        for phase, (_, value) in expected.items():
+            self.assertIn(value, self.upstream[phase])
+            self.assertNotIn("90 days", self.upstream[phase])
+        next_key = "--run=" + done["id"]
+        current = self.command(next_key, mode="questions")["template"]
+        path.write_text(json.dumps(current), encoding="utf-8")
+        self.assertEqual(self.command(next_key, args[1], mode="rerun")["status"], "unchanged")
+
     def test_late_identity_decision_reaches_earlier_contract_owners(self):
         self.phase_questions = {"design-security": [
             dict(question="会員の認証主体はどこで管理するか。", options="IdP / DB", owner="iam",
