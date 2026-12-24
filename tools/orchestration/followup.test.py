@@ -19,6 +19,18 @@ SECURITY = "reports/08_infrastructure/security-design.md"
 
 
 class Consistency(unittest.TestCase):
+    def test_absence_of_decisions_and_equivalent_key_scope(self):
+        docs = {path: "# Proposal" for path in (DATA, API, SECURITY)}
+        self.assertEqual({i["topic"] for i in consistency.check(docs) if i["kind"] == "insufficient"},
+                         {"identity", "credentials", "idempotency"})
+        base = "| nexus-check | * | directory | external | principal+operation+key |"
+        docs = dict.fromkeys(docs, base)
+        docs[API] = base.replace("principal+operation", "operation+principal")
+        self.assertEqual(consistency.check(docs), [])
+        docs[DATA] = base + "\n" + base
+        with self.assertRaises(ValueError):
+            consistency.check(docs)
+
     def test_missing_member_mapping_and_its_locations(self):
         docs = {DATA: "## Tables\n| identity | users。email 一意、名前・パスワードハッシュ・役割必須 |",
                 API: "|registerUser| 利用者登録 |\n| getProfile | 本人照会 |",
@@ -90,6 +102,15 @@ class Interview(unittest.TestCase):
             followup.interview(dict(self.run_data, id="b" * 32), self.path, io.StringIO(""))
         self.assertEqual(self.path.read_bytes(), before)
 
+    def test_deferred_answer_is_not_reinstated_during_resume(self):
+        self.run_data["applied_answers"] = {"OQ-003": "previous"}
+        template = followup.questions(self.run_data)[0]["template"]
+        template["answers"]["OQ-003"] = ""
+        self.path.write_text(json.dumps(template), encoding="utf-8")
+        with patch("sys.stderr", io.StringIO()):
+            listing = followup.interview(self.run_data, self.path, io.StringIO("2\n\n:quit\n"))
+        self.assertIn("OQ-003", listing["unanswered"])
+
 
 class Comparison(unittest.TestCase):
     def setUp(self):
@@ -123,6 +144,12 @@ class Comparison(unittest.TestCase):
         result = self.result()
         self.assertEqual([i["status"] for i in result.get("items", [])], ["continuing", "new"])
         self.after["findings"].append(dict(changed, reviewer="antigravity"))
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+
+    def test_cosmetic_changes_do_not_prove_resolution(self):
+        self.new[DATA] = "getProfile: email only OQ-023"
+        self.after["proofs"] = [dict(key=comparison.key(self.issue), reviewer="codex", path=DATA,
+                                     evidence=self.new[DATA])]
         self.assertEqual(self.result()["items"][0]["status"], "unverified")
 
 
