@@ -42,6 +42,7 @@ class Analysis(unittest.TestCase):
         self.sources = {}
         self.revise = True
         self.extra_text = {}
+        self.phase_questions = {}
         self.barrier = threading.Barrier(2, timeout=10)
         for name, value in (("adapters.preflight", lambda p, agents: self.workspace),
                             ("adapters.new_run", lambda *args: "orca-run"),
@@ -117,6 +118,8 @@ class Analysis(unittest.TestCase):
                        decisions=[dict(decision=phase + " choice", reason="grounded",
                                        source_file=outputs[0],
                                        evidence="invention" if self.bad_evidence else "A test report.")])
+        if self.phase_questions:
+            handoff["questions"] = self.phase_questions.get(phase, [])
         (folder / "handoff.json").write_text(json.dumps(handoff), encoding="utf-8")
         return {"provenance": "worker_report", "outcome": "succeeded"}
 
@@ -195,6 +198,65 @@ class Analysis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 full_review.safe_edits(files, findings, {"edits": [{"index": 0, "replacement": text}]})
         self.assertEqual(files["a.md"], "one quote")
+
+    def test_rerun_order_inventory_answer_isolated_and_verified(self):
+        import rerun
+        q = dict(question="Order and inventory consistency?", options="local / eventual",
+                 owner="sales", role="business", impact="design-forking: order")
+        self.phase_questions = {"evaluate-ddd": [q]}
+        source = self.full_source()
+        key = "--run=" + source["id"]
+        root = Path(source["output"])
+        before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+        self.calls.clear()
+        self.upstream.clear()
+        self.barrier = None
+        self.phase_questions = {"evaluate-ddd": []}
+        template = self.command(key, mode="questions")["template"]
+        answers = self.project / "answers.json"
+        answers.write_text(json.dumps(template), encoding="utf-8")
+        self.assertTrue(callable(getattr(rerun, "execute", None)))
+        args = [key, "--answers=" + str(answers)]
+        self.assertEqual(self.command(*args, mode="rerun")["status"], "unchanged")
+        template["answers"]["OQ-001"] = "local"
+        answers.write_text(json.dumps(template), encoding="utf-8")
+        plan = self.command(*args, mode="rerun")
+        self.assertEqual(plan["direct"], ["evaluate-ddd"])
+        self.assertIn("integrate-evaluations", plan["indirect"])
+        self.assertIn("map-domains", plan["reuse"])
+        self.assertFalse(self.calls)
+        self.source.write_text("changed", encoding="utf-8")
+        self.command(*args, "--approve=" + plan["approval"], mode="rerun", rc=1)
+        self.source.write_text("print(1)\n", encoding="utf-8")
+        self.assertFalse(self.calls)
+        result = self.command(*args, "--approve=" + plan["approval"], mode="rerun")
+        self.assertEqual([p for p, _ in self.calls], plan["order"])
+        self.assertEqual(result["metrics"]["attempts"], len(plan["order"]))
+        self.assertIn("| answered | local |", self.upstream["evaluate-ddd"])
+        self.assertNotEqual(result["output"], source["output"])
+        for phase in plan["reuse"]:
+            for rel in source["outputs"][phase]:
+                self.assertEqual((Path(result["output"]) / rel).read_bytes(), before[root / rel])
+        new_key = "--run=" + result["id"]
+        listing = self.command(new_key, mode="questions")
+        self.assertEqual(listing["unanswered"], [])
+        self.assertEqual(listing["template"]["answers"], {"OQ-001": "local"})
+        self.command(new_key, args[1], mode="rerun", rc=1)
+        answers.write_text(json.dumps(listing["template"]), encoding="utf-8")
+        self.assertEqual(self.command(new_key, args[1], mode="rerun")["status"], "unchanged")
+        listing["template"]["answers"]["OQ-001"] = "eventual"
+        answers.write_text(json.dumps(listing["template"]), encoding="utf-8")
+        plan = self.command(new_key, args[1], mode="rerun")
+        self.fail_phase = "evaluate-ddd"
+        failed = self.command(new_key, args[1], "--approve=" + plan["approval"], mode="rerun", rc=1)
+        self.assertEqual(failed["status"], "incomplete")
+        self.command("--run=" + failed["id"], mode="questions", rc=1)
+        for p, body in before.items():
+            self.assertEqual(p.read_bytes(), body)
+        state = root.parent / "execution.json"
+        source["dependencies"]["integrate-evaluations"] = []
+        state.write_text(json.dumps(source), encoding="utf-8")
+        self.command(*args, mode="rerun", rc=1)
 
     def test_critical_design_conflict_blocks_even_a_clean_review(self):
         import consistency
