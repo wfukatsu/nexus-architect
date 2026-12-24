@@ -43,6 +43,10 @@ def publication(plan, evidence, ci=False):
         return dict(result, next="confirm_push" if remote is None else "confirm_pr")
     pr = prs[0]
     number = pr["number"]
+    body = pr.get("body") or ""
+    closes = re.findall(r"(?i)\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s+(?:[\w.-]+/[\w.-]+)?#\d+\b", body)
+    require(closes == [f"Closes #{plan['number']}"] and closes[0] in body.splitlines(),
+            "expected one Closes line for the selected Issue")
     require(remote == head and type(number) is int and number > 0 and pr["state"] == "open"
             and pr["html_url"] == f"https://github.com/{repo}/pull/{number}"
             and pr["head"]["sha"] == head and pr["head"]["ref"] == branch and pr["base"]["ref"] == base

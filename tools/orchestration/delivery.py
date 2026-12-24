@@ -149,8 +149,10 @@ def issue_step(workspace, args, plan, receipt):
         impl = items[0].get("impl") or {}
         require((args.stage != "pr" or not items[0].get("pr")) and impl.get("status") == "review"
                 and plan["head"] != receipt["base"] and not git(workspace, "status", "--porcelain",
-                                                                "--untracked-files=no"),
-                "need a committed implementation in review with no existing PR")
+                                                                "--untracked-files=no")
+                and not git(workspace, "ls-files", "--others", "--exclude-standard", "--", ".",
+                            ":(exclude)work", ":(exclude)reports"),
+                "need a clean, committed implementation in review on the selected Issue")
         branch = git(workspace, "branch", "--show-current")
         require(branch and branch == impl.get("branch"), "checkout does not match Issue branch")
         git(workspace, "merge-base", "--is-ancestor", receipt["base"], plan["head"])

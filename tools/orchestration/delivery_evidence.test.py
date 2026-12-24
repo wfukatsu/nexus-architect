@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Offline evidence contracts for the EC delivery rehearsal. No tracker writes."""
+import contextlib
 import copy
+import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import delivery
 import delivery_evidence as evidence
+import runner
 
 REPO = "example/shop"
 REPORT = "reports/03_design/data-layer-design.md"
@@ -173,6 +177,92 @@ class Publication(unittest.TestCase):
                        dict(steps=[{}]), dict(status="completed", conclusion="failure")):
             with self.subTest(fields=fields), self.assertRaises(ValueError):
                 evidence.publication(self.plan, dict(self.data, jobs=[dict(job, **fields)]), ci=True)
+
+
+class LocalDelivery(unittest.TestCase):
+    def test_read_only_checks_and_receipts_in_real_worktree(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        project, snapshot = root / "shop", root / "snapshot.json"
+        project.mkdir()
+        git = delivery.git
+
+        def commit(path, filename, body):
+            (path / filename).write_text(body, encoding="utf-8")
+            git(path, "add", filename)
+            git(path, "-c", "user.name=fixture", "-c", "user.email=test@example.org",
+                "commit", "-qm", "fixture")
+            return git(path, "rev-parse", "HEAD")
+
+        git(project, "init", "-q")
+        git(project, "remote", "add", "origin", f"https://github.com/{REPO}.git")
+        commit(project, "shop.py", "stock = 0\n")
+        source = dict(files={"shop.py": delivery.digest("stock = 0\n")},
+                      phases={"redesign": {"handoff": {"decisions": [
+                          dict(source_file=REPORT, decision="Require stock", reason="Limit", evidence="units")]}}})
+        # The analysis suite covers the full audit. Supply just its handoff here.
+        review = patch("delivery.reviewed", return_value=(source, {REPORT: "units", "work/context.md": ""}, "audit"))
+        review.start()
+        self.addCleanup(review.stop)
+
+        def check(stage, *extra, rc=0):
+            args = ["delivery", str(project), "--repo=" + REPO, "--run=" + "a" * 32, "--stage=" + stage]
+            if stage not in ("prepare", "backlog"):
+                args.append("--issue=" + ISSUE)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = runner.main([*args, *extra])
+            self.assertEqual(rc, code, out.getvalue())
+            return json.loads(out.getvalue())
+
+        def approve(stage):
+            return check(stage, "--approve=" + check(stage)["approval"])
+
+        receipt = approve("prepare")
+        target = Path(receipt["workspace"])
+        manifest = hierarchy()
+        for node in manifest["nodes"]:
+            node["traceability"] = [receipt["backlog"][0]["id"]]
+        snapshot.write_text(json.dumps(dict(manifest=manifest, existing=[])), encoding="utf-8")
+        file_arg = "--evidence=" + str(snapshot)
+        before = sorted(target.rglob("*"))
+        check("backlog", rc=1)
+        check("backlog", file_arg, "--approve=x", rc=1)
+        self.assertEqual(check("backlog", file_arg)["pending"], ["E1", "SE1.1", ISSUE])
+        self.assertEqual(before, sorted(target.rglob("*")))
+        item = manifest["nodes"][-1]
+        item["remote"] = dict(iid=9, url=f"https://github.com/{REPO}/issues/9")
+        path = target / "reports/backlog/backlog-manifest.json"
+        path.parent.mkdir()
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        approve("implement")
+        git(target, "switch", "-qc", "feature/stock")
+        red = commit(target, "check.py", "from shop import stock\nassert stock > 0\n")
+        head = commit(target, "shop.py", "stock = 1\n")
+        item["impl"] = dict(status="review", branch="feature/stock")
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        approve("test")
+        gate = path.parent.parent / "09_verification"
+        gate.mkdir()
+        for suffix in ("", "-" + ISSUE):
+            (gate / ("quality-gate" + suffix + ".json")).write_text(
+                json.dumps(dict(passing_card(), commit=head)), encoding="utf-8")
+        approve("pr")
+        roles = [("implement", "codex"), ("test", "antigravity"), ("review", "claude")]
+        tests = dict(commit=head, exit_code=0, failed=0, run=1, test="check", log_sha256="e" * 64)
+        data = dict(tests=dict(red=dict(tests, commit=red, failed=1, exit_code=1, log_sha256="d" * 64),
+                               green=tests, regression=tests),
+                    workers=[dict(worker(*role), commit=head) for role in roles],
+                    review=dict(item=ISSUE, commit=head, verdict="PASS", unresolved_critical=0, blocking=[],
+                                files=["check.py", "shop.py"]), remote_head=None, pulls=[], base_branch="main")
+        snapshot.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(check("publish", file_arg)["next"], "confirm_push")
+        check("ci", file_arg, rc=1)
+        check("publish", file_arg, "--approve=x", rc=1)
+        (target / "work/delivery" / ISSUE / "test.json").unlink()
+        check("publish", file_arg, rc=1)
+        self.assertEqual(git(project, "rev-parse", "HEAD"), receipt["base"])
 
 
 if __name__ == "__main__":
