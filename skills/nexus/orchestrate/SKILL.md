@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -66,7 +66,8 @@ Use the same timeout and resume options as for review. Forward the requested opt
 - `--profile=balanced` keeps the usual routes. `speed` uses Codex with shorter inputs, `cost`
   also omits source for synthesis and design, and `quality` asks for cross-checks and defaults
   to two independent reviewers in review scope. The profiles are preferences, not guarantees.
-- `--scope=analysis` stops after six phases. `design` adds `redesign`. `review` adds a separate
+- `--scope=investigate` runs the first phase alone for a small check of the installation.
+  `--scope=analysis` stops after six phases. `design` adds `redesign`. `review` adds a separate
   review of the two redesign reports. Only in that scope may the user specify `--reviewers`
   excluding the design author and `--max-revisions` from 0 (default) to 3.
 - `--jobs` bounds concurrent workers within a batch from 1 to 3 (default 3).
@@ -76,10 +77,13 @@ Use the same timeout and resume options as for review. Forward the requested opt
   A requested `--fallback=<phase>:<agent>` adds one final attempt by that agent. Show every
   possible recipient and attempt limit before approval. Never repeat an ambiguous dispatch.
 
-For `schedule`, replace `analysis` with `schedule`, omit resume and add the requested
+For `schedule`, replace `analysis` with `schedule` and add the requested
 `--name=<schedule>`, `--interval-minutes=<minutes>` and `--runs=<count>`. Preview the entire
 schedule. Explain that it runs immediately on approval and waits between runs in this terminal.
 Pass `--tick` for a single scheduler invocation. Never install a background service implicitly.
+To repair a stopped schedule, preview the same arguments with `--resume=<last-execution-id>`.
+Confirm a new approval for that occurrence. A repair returns immediately after the attempt.
+Only resume confirmed failures. Keep the original schedule approval for subsequent ticks.
 
 Show the phase order, profile, routes, input scopes, source file list, masked line numbers,
 reviewers and revision limit. Explain that later workers receive the questions, rationales and

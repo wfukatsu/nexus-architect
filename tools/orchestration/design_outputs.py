@@ -27,6 +27,11 @@ API = (
     "and the selected contracts. Use openapi/*.yaml for REST, asyncapi/*.yaml for events, "
     "grpc/*.proto for gRPC and graphql/*.md for GraphQL operation inventories. "
     "Use simple filenames with letters, digits, underscore, hyphen or dot. "
+    "Use unique surface_id strings, lowercase selected_style and nonempty string arrays. "
+    "For REST, give each operation a unique operationId, security and x-authorization. "
+    "Reference named request and success schemas via $ref. Provide media-level examples for "
+    "a success and an application/problem+json error per operation. Check the problem URI "
+    "and numeric status against both the registry and the response code. "
 )
 CONTRACTS = {"rest": "openapi", "asyncapi": "asyncapi", "grpc": "grpc", "graphql": "graphql"}
 FAILED = "API checks failed: "
@@ -39,6 +44,13 @@ LABELS = ("no operationId", "operationId also used", "no security", "no x-author
           "no success example", "no error example", "error response is not application/problem+json",
           "is not in problem-types.md", "the registry allows", "unresolved", "cannot read",
           "[problem-status]", "[problem-slug]", "[op-total]", "[section-ref]")
+
+
+class Rejection(ValueError):
+    """Persist counts of trusted checks, never a worker's file contents or stderr."""
+    def __init__(self, validator, message, counts):
+        super().__init__(message + (" (" + ", ".join(counts) + ")" if counts else ""))
+        self.diagnostics = {"validator": validator, "counts": counts or {"unclassified": 1}}
 
 
 def retry_guidance(history):
@@ -91,12 +103,15 @@ def expand(base, outputs):
 
 
 def render(files, language):
-    document = json.loads(files[STYLE + ".json"])
+    try:
+        document = json.loads(files[STYLE + ".json"])
+    except (ValueError, RecursionError):
+        raise Rejection("api-style-decisions", INVALID, {"invalid JSON": 1}) from None
     errors = styles.validate_document(document)
     if errors:
         # Surface names and malformed JSON values can contain arbitrary instructions.
-        fields = [field for field in STYLE_FIELDS if any("." + field + ":" in s for s in errors)]
-        raise ValueError(INVALID + (" (" + ", ".join(fields) + ")" if fields else ""))
+        counts = {field: sum("." + field + ":" in s for s in errors) for field in STYLE_FIELDS}
+        raise Rejection("api-style-decisions", INVALID, {k: v for k, v in counts.items() if v})
     protocols = {Path(p).parent.name for p in files if p.startswith(SPECS)} & set(CONTRACTS.values())
     for surface in document["surfaces"]:
         style = surface["selected_style"]
@@ -113,5 +128,5 @@ def validate(stage, files):
             checked = subprocess.run([sys.executable, str(TOOLS / tool), str(stage)], capture_output=True,
                                      timeout=60)
             if checked.returncode:
-                labels = [label for label in LABELS if label.encode() in checked.stderr]
-                raise ValueError(FAILED + tool + (" (" + ", ".join(labels) + ")" if labels else ""))
+                counts = {label: checked.stderr.count(label.encode()) for label in LABELS}
+                raise Rejection(tool, FAILED + tool, {k: v for k, v in counts.items() if v})

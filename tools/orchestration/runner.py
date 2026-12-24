@@ -139,7 +139,8 @@ def main(argv):
     analysis.add_argument("--via", required=True, choices=["orca"])
     analysis.add_argument("--assign", action="append", default=[])
     analysis.add_argument("--profile", choices=list(profiles.PROMPTS), default="balanced")
-    analysis.add_argument("--scope", choices=["analysis", "design", "review", "full-design"], default="analysis")
+    analysis.add_argument("--scope", choices=["investigate", "analysis", "design", "review", "full-design"],
+                          default="analysis")
     analysis.add_argument("--retries", type=int, choices=range(3), default=0)
     analysis.add_argument("--fallback", action="append", default=[])
     analysis.add_argument("--reviewers")
@@ -155,6 +156,7 @@ def main(argv):
     schedule.add_argument("--interval-minutes", required=True, type=int)
     schedule.add_argument("--runs", required=True, type=int)
     schedule.add_argument("--tick", action="store_true")
+    schedule.add_argument("--resume")
     status = commands.add_parser("status", allow_abbrev=False)
     status.add_argument("project")
     status.add_argument("--run", required=True)

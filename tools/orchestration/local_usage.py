@@ -123,7 +123,9 @@ def supplement(run, workspace):
     require(run.get("via") == "orca" and run.get("coordinator") == cwd, "wrong Orca workspace")
     for _, agent, task in metrics.tasks(run):
         for record in task.get("history", []) + [task]:
-            if record.get("status") != "completed" or record.get("usage"):
+            settled = (record.get("status") == "completed" or
+                       (record.get("status") == "failed" and record.get("worker_status") == "completed"))
+            if not settled or record.get("usage"):
                 continue
             try:
                 start, end = (timestamp(record[k]) for k in ("started_at", "finished_at"))

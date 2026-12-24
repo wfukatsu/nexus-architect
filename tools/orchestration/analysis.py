@@ -293,8 +293,9 @@ def execute(path, run, workspace, sources, kits, prior):
                             kits[name], upstream, update)
         except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as error:
             state = "failed" if record["worker_status"] in ("failed", "completed") else "unconfirmed"
-            message = str(error) if type(error) in (ValueError, TimeoutError) else type(error).__name__
-            update(status=state, error=message, finished_at=now())
+            message = str(error) if type(error) in (ValueError, TimeoutError, design_outputs.Rejection) else type(error).__name__
+            update(status=state, error=message, finished_at=now(),
+                   diagnostics=getattr(error, "diagnostics", None))
             return None
         finally:
             update(duration_s=metrics.elapsed(start))
@@ -436,6 +437,8 @@ def run_analysis(project, args):
         output = safe_path(project, "work/orchestration/" + key + "/output")
         if args.resume:
             run = load(path)
+            if getattr(args, "resume_digest", None):
+                require(digest(run) == args.resume_digest, "execution changed; preview again")
             require(run["id"] == key and run["approval"] == approval and run["status"] == "incomplete"
                     and run["output"] == str(output) and all(run.get(k) == v for k, v in plan.items())
                     and set(run["phases"]) == set(plan["routes"])

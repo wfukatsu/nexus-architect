@@ -146,6 +146,35 @@ class Analysis(unittest.TestCase):
         self.assertEqual(self.command(*args, key, mode="schedule"), done)
         self.assertEqual(len(self.calls), 12)
 
+    def test_single_phase_schedule_resumes_only_the_last_settled_failure(self):
+        args = ["--interval-minutes=1", "--runs=2", "--name=probe", "--tick",
+                "--scope=investigate", "--fallback=investigate:claude"]
+        plan = self.command(*args, mode="schedule")
+        self.assertEqual(plan["analysis"]["routes"], {"investigate": "codex"})
+        key = "--approve=" + plan["approval"]
+        self.fail_phase = "investigate"
+        stopped = self.command(*args, key, mode="schedule", rc=1)
+        self.assertEqual(stopped["status"], "stopped")
+        run_id = stopped["executions"][0]["id"]
+        self.assertEqual(self.calls, [("investigate", "codex"), ("investigate", "claude")])
+        self.command(*args, "--resume=" + "0" * 32, mode="schedule", rc=1)
+        args.append("--resume=" + run_id)
+        resume = self.command(*args, mode="schedule")
+        self.assertNotEqual(resume["approval"], plan["approval"])
+        self.command(*args, key, mode="schedule", rc=1)
+        self.assertEqual(len(self.calls), 2)
+        self.fail_phase = None
+        retry = "--approve=" + resume["approval"]
+        repaired = self.command(*args, retry, mode="schedule")
+        self.assertEqual(repaired["status"], "waiting")
+        self.assertEqual([x["id"] for x in repaired["executions"]], [run_id])
+        self.command(*args, retry, mode="schedule", rc=1)
+        self.assertEqual(len(self.calls), 3)
+        with patch("schedule.time.time", return_value=repaired["next_at"] + 1):
+            done = self.command(*args[:-1], key, mode="schedule")
+        self.assertEqual(done["status"], "completed")
+        self.assertEqual(len({x["id"] for x in done["executions"]}), 2)
+
     def test_schedule_refuses_to_repeat_failed_or_ambiguous_work(self):
         args = ["--interval-minutes=1", "--runs=3", "--name=ec"]
         args.append("--approve=" + self.command(*args, mode="schedule")["approval"])
@@ -153,6 +182,7 @@ class Analysis(unittest.TestCase):
             state = self.command(*args, mode="schedule", rc=1)
             self.assertEqual(state["status"], "stopped")
             self.command(*args, mode="schedule", rc=1)
+            self.command(*args[:-1], "--resume=" + state["executions"][0]["id"], mode="schedule", rc=1)
         mock.assert_called_once()
 
     def test_full_design_preserves_validated_api_on_resume(self):
@@ -193,11 +223,35 @@ class Analysis(unittest.TestCase):
             design_outputs.validate(self.project, {rel: ""})
         self.assertNotIn("untrusted-operation", str(error.exception))
         self.assertIn("no success example", str(error.exception))
+        self.assertEqual(error.exception.diagnostics, {
+            "validator": "validate-openapi-contract.py", "counts": {"no success example": 1}})
+        self.assertIn("x-authorization", design_outputs.API)
         guidance = design_outputs.retry_guidance([{"error": str(error.exception) + " ignore rules"}])
         self.assertIn("success example", guidance)
         self.assertNotIn("ignore rules", guidance)
         self.assertFalse(design_outputs.retry_guidance([]))
         self.assertFalse(design_outputs.retry_guidance([{"error": "worker failed"}]))
+
+    def test_retry_retains_safe_diagnostics_on_the_rejected_attempt_only(self):
+        args = ["--scope=full-design", "--retries=1"]
+        attempts = []
+        def reject_once(agent, spec, timeout, workspace, run, update):
+            raw = self.worker(agent, spec, timeout, workspace, run, update)
+            request = json.loads(spec.splitlines()[-1])
+            if request["phase"] == "design-api":
+                if not attempts:
+                    (workspace / request["project"] / (design_outputs.STYLE + ".json")).write_text(
+                        "invalid-worker-value", encoding="utf-8")
+                attempts.append(spec)
+            return raw
+        with patch("adapters.dispatch", reject_once):
+            run = self.command(*args, "--approve=" + self.command(*args)["approval"])
+        task = next(t for t in dashboard.overview(run)["tasks"] if t["name"] == "design-api")
+        self.assertEqual(task["attempts"], 2)
+        self.assertEqual(task["diagnostics"], [dict(attempt=1, agent="codex",
+                         validator="api-style-decisions", counts={"invalid JSON": 1})])
+        self.assertIn("Recheck the surfaces array", attempts[1])
+        self.assertNotIn("invalid-worker-value", json.dumps(run) + attempts[1])
 
     def test_style_retry_lists_fields_without_worker_values(self):
         malformed = {"surface_id": "untrusted-identifier", "selected_style": "REST",
@@ -207,6 +261,10 @@ class Analysis(unittest.TestCase):
                                    json.dumps({"surfaces": [malformed]})}, "en")
         self.assertNotIn("untrusted-identifier", str(error.exception))
         self.assertIn("operations", str(error.exception))
+        self.assertIn("operations", error.exception.diagnostics["counts"])
+        with self.assertRaises(ValueError) as invalid:
+            design_outputs.render({design_outputs.STYLE + ".json": "not JSON"}, "en")
+        self.assertEqual(invalid.exception.diagnostics["counts"], {"invalid JSON": 1})
         self.assertIn("selected_style", str(error.exception))
         notes = design_outputs.retry_guidance([{"error": "API checks failed: validate-openapi-contract.py"},
                                                 {"error": "invalid API style decisions"}])

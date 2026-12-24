@@ -120,6 +120,20 @@ class Review(unittest.TestCase):
         self.assertFalse(meter([dict(codex, payload=dict(role="assistant", content="ctx_123 task-10")),
                                 total], "codex"))
 
+    def test_rejected_artifact_uses_only_settled_and_matching_local_counters(self):
+        failed = dict(status="failed", worker_status="completed", agent="codex", usage={},
+                      started_at="2026-12-23T10:00:00Z", finished_at="2026-12-23T10:10:00Z")
+        unknown = dict(failed, worker_status=None)
+        current = dict(failed, status="completed", usage={"input_tokens": 9}, history=[failed, unknown])
+        run = dict(via="orca", coordinator=str(self.workspace), agents={"codex": current})
+        with mock.patch("local_usage.candidates", return_value=["one"]), \
+                mock.patch("local_usage.measure", return_value={"input_tokens": 2}) as measure:
+            local_usage.supplement(run, self.workspace)
+        measure.assert_called_once()
+        self.assertEqual(failed["usage"]["input_tokens"], 2)
+        self.assertFalse(unknown["usage"])
+        self.assertEqual(current["usage"], {"input_tokens": 9})
+
     def test_codex_usage_from_transport_only(self):
         events = [dict(type="turn.started"),
                   dict(type="item.completed", item=dict(type="agent_message", text=json.dumps(self.answer))),

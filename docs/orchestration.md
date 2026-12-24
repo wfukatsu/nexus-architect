@@ -155,9 +155,21 @@ the same Orca environment. Each invocation runs at most one due occurrence. Use 
 paths. State and an exclusive lock live under `work/orchestration/schedule-<name>.*`.
 Repeated calls cannot exceed the approved count. Changed inputs invalidate approval.
 Failures, interruptions or an unresolved review stop further automatic dispatch.
-Inspect the execution IDs before previewing a new schedule with a new name.
+Use `--scope=investigate` for a one-phase check, including retries and fallback.
+To repair the last occurrence after a confirmed failure, append `--resume=<execution-id>`
+to the schedule arguments and preview again without `--approve`. Check the recipients and
+additional attempts, then repeat with the new approval. This reuses the same occurrence,
+preserves completed phases and returns after the repair. Continue the original schedule
+with its original approval. An unknown dispatch or interrupted reservation needs manual
+inspection. A normal tick cannot replay it.
 
 ## Monitor agents
+
+For rejected API style documents and contract checks, the JSON view keeps the attempt,
+agent, validator and counts of recognized failure labels in `tasks[].diagnostics`.
+Counts describe diagnostic occurrences, not the number of affected operations.
+Raw validator output stays out of the record. Local usage matching includes rejected
+outputs when Orca confirms that the worker completed.
 
 ```bash
 bash tools/nexus-status.sh "$project" --view=orchestration --watch=5
