@@ -29,7 +29,11 @@ TOPICS = {"identity": r"\b(?:issuer|subject|idp|oidc|identity)\b|認証|主体|�
 PRIORITY_TOPICS = dict(TOPICS, **{
     "interim-admin": r"管理(?:者|権限|操作)|\badmin(?:istrator)?s?\b",
     "other-principal-key": TOPICS["idempotency"],
-    "parallel-replay": TOPICS["idempotency"]})
+    "parallel-replay": TOPICS["idempotency"],
+    "replay-mismatch-status": TOPICS["idempotency"] + r"|同一キー|key reuse",
+    "replay-inflight-status": TOPICS["idempotency"] + r"|キー待機|in[- ]flight",
+    "rate-limit-location": r"流量制限|レート制限|rate[- ]limit",
+    "availability-budget": r"可用性|停止予算|復旧|availability|\brto\b"})
 
 
 def prioritize(run, groups):
@@ -38,7 +42,8 @@ def prioritize(run, groups):
         phases = {q["phase"] for q in items}
         text = " ".join([group["question"]] + [q["impact"] for q in items])
         critical = bool(re.search(r"\bcritical\b|重大|致命", text, re.I)) or any(
-            i["severity"] == "critical" and re.search(PRIORITY_TOPICS[i["topic"]], text, re.I)
+            i["severity"] == "critical" and i["topic"] in PRIORITY_TOPICS
+            and re.search(PRIORITY_TOPICS[i["topic"]], text, re.I)
             for i in run.get("consistency", []))
         group["priority"] = dict(fork=any(q["impact"].startswith("design-forking:") for q in items),
                                  critical=critical, downstream=downstream(run, phases))
@@ -48,6 +53,21 @@ def prioritize(run, groups):
         return (not priority["fork"], not priority["critical"], -len(priority["downstream"]),
                 int(group["ids"][0][3:]))
     groups.sort(key=rank)
+
+
+def question_progress(before, after):
+    """Compare stable question groups. A worker cannot resolve a question by omitting it."""
+    def state(run):
+        answers = run.get("applied_answers", {})
+        return {g["ids"][0]: any(answers.get(k) for k in g["ids"]) for g in handoff.question_groups(run)}
+
+    original, current = state(before), state(after)
+    require(original.keys() <= current.keys(), "lost a prior question on rerun")
+    pending = {k for k, answered in current.items() if not answered}
+    previous = {k for k, answered in original.items() if not answered}
+    return dict(answered=sorted(previous - pending), new=sorted(pending - original.keys()),
+                carried=sorted(previous & pending), reopened=sorted((pending & original.keys()) - previous),
+                pending=len(pending), stalled=bool(pending) and len(pending) >= len(previous))
 
 
 def choices(group):

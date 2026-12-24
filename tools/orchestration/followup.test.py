@@ -44,6 +44,21 @@ class Consistency(unittest.TestCase):
         self.assertIn("rate-limit-location", consistency.policy_prompt("design-infrastructure"))
         self.assertNotIn("replay-inflight-status", consistency.policy_prompt("design-infrastructure"))
 
+    def test_registered_errors_remain_distinct_from_internal_datastore_codes(self):
+        docs = dict.fromkeys((DATA, API, SECURITY),
+                             "| nexus-check | * | users | external | principal+operation+key |\n"
+                             "| nexus-policy | replay-mismatch-status | 422 |\n"
+                             "| nexus-policy | replay-inflight-status | 409 |\n")
+        docs[DATA] += "同一キーの異内容は409ではなく422。"
+        docs[PROBLEMS] = ("| https://example.org/idempotency-key-in-flight | Pending | 409 |\n"
+                          "| https://example.org/idempotency-key-reuse | Mismatch | 422 |\n"
+                          "| https://example.org/state-conflict | Inventory | 409 |")
+        self.assertEqual(consistency.check(docs), [])
+        docs[PROBLEMS] = docs[PROBLEMS].replace("Pending | 409", "Pending | 422")
+        issue, = consistency.check(docs)
+        self.assertEqual((issue["topic"], issue["severity"]), ("replay-inflight-status", "critical"))
+        self.assertIn((PROBLEMS, 1), [(e["path"], e["line"]) for e in issue["locations"]])
+
     def test_budget_is_a_risk_with_an_explicit_measurement_window(self):
         docs = dict.fromkeys((DATA, API, SECURITY), "| nexus-check | * | users | external | none |")
         row = "| nexus-policy | availability-budget | {} |"

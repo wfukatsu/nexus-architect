@@ -18,8 +18,12 @@ def fingerprint(run, name):
     instructions = [run[k] for k in ("guidance", "handoff_spec", "design_spec")]
     if name in consistency.PHASES:
         instructions.append(run.get("consistency_spec"))
-    if name in consistency.POLICY_FILES and "policy_spec" in run:
-        instructions.append(run["policy_spec"])
+    policy = run.get("policy_spec")
+    if isinstance(policy, dict) and name in policy:
+        instructions.append(policy[name])
+    elif isinstance(policy, str) and name in ("design-microservices", *consistency.PHASES):
+        # Older proofs used a single hash for these four authors only.
+        instructions.append(policy)
     return dict(source=digest(run["files"]), upstream=digest({n: run["phases"][n]["digest"] for n in deps}),
                 shared=digest(shared), answers=digest({k: answers[k] for k in ids if k in answers}),
                 skills=run["skills"], instructions=digest(instructions),

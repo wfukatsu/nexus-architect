@@ -139,7 +139,7 @@ def plan_for(project, args):
     if args.scope == "full-design":
         plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]),
                     consistency_spec=digest(consistency.INSTRUCTION),
-                    policy_spec=digest({n: consistency.policy_prompt(n) for n in consistency.POLICY_FILES}))
+                    policy_spec={n: digest(consistency.policy_prompt(n)) for n in consistency.POLICY_FILES})
     if args.retries or args.fallback:
         plan["recovery"] = profiles.recovery(args, routes, reviewers)
     return plan, files, kits
@@ -373,6 +373,8 @@ def execute(path, run, workspace, sources, kits, prior, cache=None):
     if done and run["scope"] == "full-design":
         if cache:
             phase_cache.verify_bytes(run, cache[1], output)
+            import followup
+            run["question_progress"] = followup.question_progress(cache[0], run)
         run["consistency"] = consistency.check(prior)
     if done and run["reviewers"]:
         def revise(files, findings, number):

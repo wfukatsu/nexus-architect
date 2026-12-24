@@ -87,15 +87,27 @@ def carry_key(question):
     return (question_key(CARRY_NOTE.sub("", text)), question["options"], question["owner"], question["role"])
 
 
+def referenced_key(ref, key):
+    """Allow the optional Japanese topic pause only for an explicit, matching source ID."""
+    text, options, owner, role = key
+    return ref, re.sub(r"(?<=は)、(?=[ぁ-んァ-ヶ一-龯])", "", text), options, owner, role
+
+
 def reconcile(questions, previous):
-    """Retain the original wording when a worker added only IDs or a carry-over note."""
-    known = {}
+    """Retain source wording for copied labels, notes and referenced punctuation variants."""
+    known, references = {}, {}
     for old in previous:
-        known.setdefault(carry_key(old), old["question"])
+        key = carry_key(old)
+        known.setdefault(key, old["question"])
+        references.setdefault(referenced_key(old["id"], key), old["question"])
     for q in questions:
         key = carry_key(q)
         text = q["question"].strip()
-        if re.match(r"^OQ-\d+[\s:：]+OQ-\d+[\s:：]+", text) or CARRY_NOTE.search(text):
+        ref = re.match(r"^(OQ-\d+)[\s:：]+", text)
+        if ref and key not in known:
+            q["question"] = references.get(referenced_key(ref[1], key), q["question"])
+            key = carry_key(q)
+        elif re.match(r"^OQ-\d+[\s:：]+OQ-\d+[\s:：]+", text) or CARRY_NOTE.search(text):
             q["question"] = known.get(key, q["question"])
         known.setdefault(key, q["question"])
 

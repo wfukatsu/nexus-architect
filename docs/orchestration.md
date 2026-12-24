@@ -167,21 +167,35 @@ needs independent review.
 ### Check access during migration and concurrent retries
 
 New full designs declare one `| nexus-policy | topic | value |` row per applicable
-topic in each listed file. The API and security reports declare all three.
+topic in each listed file. The API and security reports declare these five topics
+alongside the additional report in each row.
 
 | Topic | Additional report | Values |
 |---|---|---|
 | `interim-admin` | `transformation-plan.md` | `deny` or `allow` before the administrator role can be verified |
 | `other-principal-key` | `data-layer-design.md` | `independent` or `reject` when another principal uses the same key text on their own resource |
 | `parallel-replay` | `data-layer-design.md` | `wait`, `conflict` immediately, or `bounded-wait` with a key-specific timeout |
+| `replay-mismatch-status` | `data-layer-design.md` | `422` for the same key with different content |
+| `replay-inflight-status` | `data-layer-design.md` | `409` for a same-key request still in progress, if exposed |
+
+Security and infrastructure authors also declare `rate-limit-location` as `gateway`,
+`application` or `both`. In `infrastructure-architecture.md`, record `availability-budget`
+as availability percent, window in days and recovery target in minutes, separated by slashes.
+For example, `99.9/30/60` flags a risk because one 60-minute recovery could exceed the
+43.2-minute allowance. An actual outage requires separate evidence.
 
 Use `none` for an inapplicable topic and `unknown` for an open decision. A disagreement,
-missing counterpart, unresolved value or unverified administrator access set to `allow`
-blocks delivery. The declaration check leaves the actual authorization and concurrency
-tests to the implementation team. Older evidence stays readable. Its rerun preview marks
-the four authors with changed instructions. When a new handoff repeats a chain of question
-IDs, the coordinator reuses the existing wording only for matching question text, options,
-owner and role. It preserves older answer forms.
+missing counterpart, unresolved value, wrong public replay code or unverified administrator
+access set to `allow` blocks delivery. Availability risks and narrow checks of prose or
+diagrams appear as major findings for review. Run authorization and concurrency tests
+against the implementation. Older evidence stays readable. The first refresh of a joint
+policy digest covers all five policy authors. Later previews compare each author's digest.
+
+For a question citing its original ID, the coordinator accepts an optional Japanese comma
+after the topic particle when wording, options, owner and role agree. Saved forms keep
+their original IDs. On a completed rerun, `question_progress` lists newly answered, new,
+carried and reopened groups. If outstanding work has not decreased, `stalled` asks the
+operator to check ownership and scope before another run. No answer is inferred.
 
 ### Collect answers and preview their impact
 
@@ -226,7 +240,7 @@ reuse its outputs if its actual inputs match after the refresh. Changed answers 
 the affected phases and their dependents. An incompatible source snapshot, skill bundle,
 instruction set or execution plan requires a fresh full design. Unverified results and
 modified artifacts cannot be reused. Reuse adds no provider attempts or charges.
-When upgrading a v1.5.0 design, the preview marks the data, API and security phases
+When upgrading a v1.5.0 design, the preview marks migration planning, data, API, security and infrastructure
 `instructions_changed` because they need the new decision table. Changes to shared decisions
 and questions can also invalidate a later phase that never received the original report.
 For integration, redesign and transformation planning, the preview also matches late questions

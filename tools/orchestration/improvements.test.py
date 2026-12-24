@@ -37,6 +37,12 @@ class Routing(unittest.TestCase):
         restored = followup.question_progress(current, sample(previous + [(3, "Currency?")], {}))
         self.assertEqual(restored["reopened"], ["OQ-001"])
         self.assertFalse(followup.question_progress(before, sample(previous, {"OQ-002": "yes"}))["stalled"])
+        run = dict(id=current["id"], status="completed", mode="analysis", phases={},
+                   question_progress=followup.question_progress(before, current))
+        view = dashboard.overview(run)
+        self.assertIn("新規 1", dashboard.render(view, "ja"))
+        self.assertIn("did not decrease", dashboard.render(view, "en"))
+        self.assertNotIn("OQ-", json.dumps(view))
 
     def setUp(self):
         self.source = dict(phases={n: {"agent": "codex"} for n in ("design-data-layer", "design-security")},

@@ -66,7 +66,11 @@ def quality(run, latest, findings):
         action = "approve_delivery"
     else:
         action = "inspect_results"
+    questions = run.get("question_progress", {})
+    delta = ({key: len(questions[key]) for key in ("new", "carried", "answered", "reopened")}
+             if questions else {})
     return dict(unanswered=unanswered, severity=severity, design_conflicts=conflicts,
+                question_counts=delta, stalled=bool(questions.get("stalled")),
                 groups=len(groups) if "grouped_findings" in latest else None,
                 disagreements=sum(bool(g["disagreement"]) for g in groups),
                 unverified=unverified, reasons={k: s.get("reasons", []) for k, s in scopes.items()
@@ -200,6 +204,13 @@ def render(data, lang):
                  + ("  未回答 " if ja else "  unanswered ") + pending
                  + ("  指摘 " if ja else "  findings ") + str(data["findings"]) + "  "
                  + "  ".join(f"{s} {n}" for s, n in q["severity"].items()))
+    if q["question_counts"]:
+        counts = q["question_counts"]
+        labels = ("新規", "継続", "回答済みへ移行", "再確認") if ja else ("new", "carried", "answered", "reopened")
+        lines.append("  ".join(f"{label} {n}" for label, n in zip(labels, counts.values())))
+        if q["stalled"]:
+            lines.append("未回答が減っていません。再実行前に質問と担当を確認してください。" if ja else
+                         "Open questions did not decrease. Check the decisions and owners before another run.")
     if q["groups"] is not None:
         lines.append(("引用箇所 " if ja else "Citations ") + str(q["groups"])
                      + ("  意見の相違 " if ja else "  disagreements ") + str(q["disagreements"]))

@@ -1,5 +1,6 @@
 """Cross-check the design decisions used for implementation."""
 import re
+from decimal import Decimal
 
 DATA = "reports/03_design/data-layer-design.md"
 API = "reports/03_design/api-specifications/operation-contracts.md"
@@ -8,7 +9,11 @@ DOCUMENTS = (DATA, API, SECURITY)
 PHASES = ("design-data-layer", "design-api", "design-security")
 TOPICS = ("identity", "credentials", "idempotency")
 MIGRATION = "reports/03_design/transformation-plan.md"
+INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
+PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 POLICY_FILES = dict(zip(("design-microservices", *PHASES), (MIGRATION, *DOCUMENTS)))
+POLICY_FILES["design-infrastructure"] = INFRA
+REPLAY_CODES = {"replay-mismatch-status": "422", "replay-inflight-status": "409"}
 POLICIES = {
     "interim-admin": ((MIGRATION, API, SECURITY), ("deny", "allow"),
                       "access before the new administrator role can be verified"),
@@ -17,6 +22,18 @@ POLICIES = {
     "parallel-replay": (DOCUMENTS, ("wait", "conflict", "bounded-wait"),
                         "same principal and key in flight: wait for completion, immediate conflict, "
                         "or wait and return a conflict only on a key-specific timeout"),
+    "replay-mismatch-status": (DOCUMENTS, ("422", "409"),
+                               "public HTTP response to the same key with different content, "
+                               "422 idempotency-key-reuse under the API error standard"),
+    "replay-inflight-status": (DOCUMENTS, ("409", "422"),
+                               "public HTTP response to an outstanding same-key request, "
+                               "409 idempotency-key-in-flight, none if no such response"),
+    "rate-limit-location": ((SECURITY, INFRA), ("gateway", "application", "both"),
+                            "where the shared rate limit is enforced, including diagrams"),
+    "availability-budget": ((INFRA,), (),
+                            "production availability percent/window days/RTO minutes as three "
+                            "numbers e.g. 99.9/30/60. Use unknown if the window is unspecified. "
+                            "Compare recovery time with the allowed downtime for that window"),
 }
 
 
@@ -24,7 +41,7 @@ def policy_prompt(phase):
     path = POLICY_FILES.get(phase)
     if not path:
         return ""
-    items = [f"{key} ({meaning}): {' / '.join(options)}"
+    items = [f"{key} ({meaning})" + (": " + " / ".join(options) if options else "")
              for key, (paths, options, meaning) in POLICIES.items() if path in paths]
     return (f" In {path} include a Markdown table with header | nexus-policy | topic | value |. "
             "Use one row per topic, starting with nexus-policy. Choose one literal token per row. "
@@ -34,8 +51,25 @@ def policy_prompt(phase):
             + ". ".join(items) + ". ")
 
 
-def policies(files, required_phase=None):
-    """Parse explicit decisions only. Unrelated prose and historical contracts stay untouched."""
+def valid_budget(value):
+    if not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,9})?/[0-9]{1,4}/[0-9]{1,9}(?:\.[0-9]{1,9})?", value):
+        return False
+    percent, days, _ = map(Decimal, value.split("/"))
+    return 0 < percent <= 100 and days > 0
+
+
+def budget_risk(value, locations):
+    # A single recovery at its upper bound could consume the whole budget.
+    # This does not establish that an outage occurred or the SLO was breached.
+    percent, days, minutes = map(Decimal, value.split("/"))
+    budget = days * 1440 * (100 - percent) / 100
+    if minutes > budget:
+        return dict(finding("availability-budget", "risk", ["*"], locations, False),
+                    budget_minutes=format(budget.normalize(), "f"), rto_minutes=str(minutes))
+    return None
+
+
+def policy_rows(files):
     rows = {name: {} for name in POLICIES}
     for path in POLICY_FILES.values():
         for line, raw in enumerate(files.get(path, "").splitlines(), 1):
@@ -46,9 +80,16 @@ def policies(files, required_phase=None):
                 raise ValueError(f"invalid nexus-policy row in {path}:{line}")
             _, name, value = cells
             paths, choices, _ = POLICIES[name]
-            if path not in paths or path in rows[name] or value not in (*choices, "none", "unknown"):
+            valid = value in (*choices, "none", "unknown") or (name == "availability-budget" and valid_budget(value))
+            if path not in paths or path in rows[name] or not valid:
                 raise ValueError(f"invalid or duplicate nexus-policy value in {path}:{line}")
             rows[name][path] = dict(path=path, line=line, value=value)
+    return rows
+
+
+def policies(files, required_phase=None):
+    """Require new fields at generation. Do not invalidate older files that omit the topic."""
+    rows = policy_rows(files)
     issues = []
     for name, rows_by_path in rows.items():
         paths = POLICIES[name][0]
@@ -63,11 +104,19 @@ def policies(files, required_phase=None):
             kind = "conflict"
         elif "unknown" in values:
             kind = "insufficient"
+        elif name in REPLAY_CODES and values - {"none", REPLAY_CODES[name]}:
+            kind = "unsafe"
         elif name == "interim-admin" and "allow" in values:
             kind = "unsafe"
         else:
+            if name == "availability-budget" and "none" not in values:
+                risk = budget_risk(locations[0]["value"], locations)
+                if risk:
+                    issues.append(risk)
             continue
-        issues.append(finding(name, kind, ["*"], locations, True))
+        issues.append(finding(name, kind, ["*"], locations, name != "availability-budget"))
+    if required_phase is None:
+        issues.extend(operational_evidence(files, rows, {i["topic"] for i in issues}))
     return issues
 
 
@@ -106,6 +155,85 @@ def finding(topic, kind, operations, locations, blocking):
 
 def blocking(issues):
     return any(i["severity"] == "critical" for i in issues)
+
+
+def registered_codes(text):
+    for number, line in enumerate(text.splitlines(), 1):
+        cells = [s.strip(" \t`") for s in line.strip().strip("|").split("|")]
+        for index, cell in enumerate(cells[:2]):
+            match = re.search(r"(?:^|/)idempotency-key-(reuse|in-flight)$", cell)
+            if match:
+                topic = "replay-mismatch-status" if match[1] == "reuse" else "replay-inflight-status"
+                status = next((s for s in cells[index+1:index+3] if re.fullmatch(r"[45][0-9]{2}", s)), None)
+                if status:
+                    yield topic, dict(path=PROBLEMS, line=number, value=status)
+
+
+def prose_evidence(files):
+    for path in (DATA, API):
+        for number, line in enumerate(files.get(path, "").splitlines(), 1):
+            # Capture only the direct assertion. A later sentence may cite a rejected alternative.
+            if not re.search(r"キー|\bkey\b", line, re.I):
+                continue
+            match = re.search(r"(?:異内容(?:なら|は)|different (?:content|body) returns )\s*"
+                              r"(?:HTTP\s*)?(409|422)(?![0-9]|\s*ではなく)", line.replace("`", ""), re.I)
+            if match:
+                yield "replay-mismatch-status", dict(path=path, line=number, value=match[1])
+    for path in (SECURITY, INFRA):
+        text = files.get(path, "")
+        # Only resolve diagram abbreviations explicitly defined as local to the application.
+        app = {"app", "application", "アプリ"}
+        app.update(s.lower() for s in re.findall(r"アプリ内の\s*`(\w+)`", text))
+        for number, line in enumerate(text.splitlines(), 1):
+            node = re.search(r'\["(\w+)\s+(?:流量制限|rate limit)', line, re.I)
+            if re.search(r"流量制限は入口で数え|rate limit enforced at the gateway", line, re.I) or (
+                    node and node[1].lower() in ("gateway", "ingress", "入口")):
+                yield "rate-limit-location", dict(path=path, line=number, value="gateway")
+            elif node and node[1].lower() in app:
+                yield "rate-limit-location", dict(path=path, line=number, value="application")
+
+
+def operational_evidence(files, rows, flagged):
+    """Only direct policy-to-registry conflicts block. Leave prose to independent review."""
+    evidence = {topic: {(loc["path"], loc["value"]): loc for loc in rows[topic].values()}
+                for topic in (*REPLAY_CODES, "rate-limit-location")}
+    for topic, loc in registered_codes(files.get(PROBLEMS, "")):
+        if topic not in flagged and API in rows[topic] and loc["value"] != rows[topic][API]["value"]:
+            yield finding(topic, "conflict", ["*"], [*rows[topic].values(), loc], True)
+            flagged.add(topic)
+        evidence[topic].setdefault((loc["path"], loc["value"]), loc)
+    for topic, loc in prose_evidence(files):
+        evidence[topic].setdefault((loc["path"], loc["value"]), loc)
+    for topic, sources in evidence.items():
+        values = {row["value"] for row in sources.values()}
+        if topic not in flagged and len(values) > 1 and "both" not in values:
+            yield finding(topic, "conflict", ["*"], list(sources.values()), False)
+    if "availability-budget" not in flagged:
+        risk = monthly_risk(files.get(INFRA, ""))
+        if risk:
+            yield risk
+
+
+def monthly_risk(text):
+    """Do not assume a 30-day month. Require the target and a matching explicit window."""
+    targets, windows = {}, {}
+    for number, line in enumerate(text.splitlines(), 1):
+        match = re.search(r"(?:月間可用性|monthly availability)\s*([0-9.]+)%", line, re.I)
+        if not match:
+            continue
+        window = re.search(r"(?<![0-9.])([0-9]{1,2})(?:日の月|[- ]day month)", line, re.I)
+        rto = re.search(r"\bRTO\s*([0-9.]+)\s*(?:分|min\b|minutes\b)", line, re.I)
+        if window and 28 <= int(window[1]) <= 31:
+            windows[(match[1], window[1])] = number
+        if rto:
+            targets[(match[1], rto[1])] = number
+    if len(targets) == len(windows) == 1:
+        ((percent, rto), start), = targets.items()
+        ((reference, days), end), = windows.items()
+        value = f"{percent}/{days}/{rto}"
+        if percent == reference and valid_budget(value):
+            return budget_risk(value, [dict(path=INFRA, line=n) for n in dict.fromkeys((start, end))])
+    return None
 
 
 def legacy(files):
