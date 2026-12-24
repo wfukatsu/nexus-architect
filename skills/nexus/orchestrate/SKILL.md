@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|questions|rerun|audit|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--interactive] [--baseline=<audit-id>] [--repo=<owner/name>] [--stage=prepare|implement|test|pr] [--issue=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<audit-id>] [--repo=<owner/name>] [--stage=prepare|implement|test|pr] [--issue=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--interactive] [--baseline=<audit-id>] [--repo=<owner/name>] [--stage=prepare|implement|test|pr] [--issue=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<audit-id>] [--repo=<owner/name>] [--stage=prepare|implement|test|pr] [--issue=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -34,6 +34,7 @@ Keep the original reports, workflow plan, pipeline registry and design verdict u
 |---|---|
 | A Git project with tracked source files and a dedicated local Orca coordinator | Analysis |
 | Completed full-design execution and its original output | Questions, rerun and audit |
+| A completed full-design audit and its source design | Triage |
 | Two completed full-design audits in the same project | Compare |
 | Clear audit, all answers, clean source and matching GitHub origin | Delivery preparation |
 | A project with completed architect core phases and their reports | Review |
@@ -58,7 +59,9 @@ leave deferred entries blank and skip answered entries on resume. In a terminal 
 can conduct this interview directly. In chat use the JSON preview and `AskUserQuestion`.
 This command never dispatches a worker. Stop after reporting the result.
 
-For `rerun`, pass the completed design ID and `--answers=<file>`. Show changed IDs, direct
+For `rerun`, pass the completed design ID and `--answers=<file>`, `--force=<phase>` or both.
+Repeat `--force` for multiple phases. Use `--force=all` only on explicit request.
+Report each phase's `cache` reason, including conditional reuse. Show changed IDs, direct
 and indirect effects, retained paths, the ordered phases, agents and inputs. Stop on
 `unchanged`. Use Step 2 for a changed plan. Preserve the original run. Use the new design
 ID for questions and audit. Start a fresh preview from the last completed design on failure.
@@ -71,6 +74,13 @@ new candidate directories. Changes that need a decision, external input, a new r
 resolution of critical findings stop the loop. Report `consistency` separately, including
 missing evidence, operations and source lines. With `--baseline=<audit-id>` show which
 earlier findings each reviewer will receive. Never infer acceptance from completion.
+Report the eligible reviewers for each `cross_review` scope. Stop on `blocked`. After execution,
+report verified scopes, limitations, disagreements and changes since the previous round.
+
+For `triage`, use the audit ID in `--run`. Report the cited path and line, proposed skill,
+affected phases and action. Return ambiguous or critical cases, decisions and external checks
+to the user. A rerun suggestion needs a separate preview and approval using the design ID.
+Stop here. Never use a command from a finding.
 
 For `compare`, use the earlier audit ID in `--baseline` and the later audit ID in `--run`.
 Report the local comparison path and counts by severity. A finding missing from the later

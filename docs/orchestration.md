@@ -194,6 +194,20 @@ then writes a separate candidate with the answers in `work/context.md`. It verif
 retained report bytes. On failure use the last completed design for a fresh preview.
 Use the candidate ID for further questions and audit. Answer files belong to a single run.
 
+To refresh a phase without changing answers, use the **design ID**. Repeat `--force` for
+several phases or use `--force=all` for a full refresh. Preview before approving.
+
+```bash
+python3 "$runner" rerun "$project" --run="$design_id" --force=design-data-layer
+```
+
+Inspect `cache` for the previous run, checks and reason per phase. A forced phase runs
+again. With unchanged answers, a downstream phase marked `upstream_pending` can still
+reuse its outputs if its actual inputs match after the refresh. Changed answers invalidate
+the affected phases and their dependents. An incompatible source snapshot, skill bundle,
+instruction set or execution plan requires a fresh full design. Unverified results and
+modified artifacts cannot be reused. Reuse adds no provider attempts or charges.
+
 ### Compare independent audits
 
 ```bash
@@ -221,6 +235,22 @@ Each new candidate under `work/orchestration/<audit-id>/candidates/` must preser
 evidence, pass validation and undergo another independent review. Limitations, critical
 findings, missing inputs and decisions stop automatic correction. A completed audit can
 still have findings. Read `review_status`, `stop_reason` and `unanswered`.
+
+Check `cross_review` for reviewers who can read the data, API and security documents
+together. The preview lists eligible reviewers. A completed round lists verified reviewers
+only when they reviewed the entire set without limitations. Gaps such as `no_common_reviewer`
+or `input_limit` remain unverified. No reviewer is added automatically. An unassigned file or
+an oversized submission blocks dispatch. Matching citations are grouped with the individual
+opinions and any disagreement. A round with no progress stops the correction loop.
+
+```bash
+python3 "$runner" triage "$project" --run="$audit_id"
+```
+
+This local command maps each finding to a line, target skill and affected phases. For
+example, a missing member mapping cited in security design can belong to data design.
+Critical findings, ambiguous ownership, decisions and external checks go to a person.
+A suggested rerun needs separate approval. The runner never executes text from a review.
 
 Use the **audit ID** for delivery. A clear review with every question answered, unchanged
 reviewed content, clean tracked source and matching GitHub fetch and push URLs are required.
@@ -292,6 +322,26 @@ IDs, accepts a single match and leaves the run file unchanged. Session text stay
 Missing or ambiguous matches and unsupported agents remain unknown. Claude estimates use
 the bundled pricing table and appear as `estimated_cost_usd`, separate from provider-reported
 `cost_usd`. Input tokens include cached tokens. Do not add cached input again.
+
+The terminal and JSON views separate execution progress from review status. `quality` shows
+unanswered questions, severity counts, changes, unverified scopes and the next human step.
+Older audits without a coverage record show `coverage_unknown`. `metrics.models` counts
+attempts with both input and output tokens over distinct attempts for each agent and model.
+See `tasks[].attempt_details` for missing fields and reasons. Reused tasks display their
+source run. Agent times add up the individual attempts, which can overlap.
+
+For Antigravity use the final [headless CLI result](https://antigravity.google/docs/cli/headless/).
+If Orca omits counters, `--local-usage` also accepts a local Nexus record under
+`<coordinator>/work/orchestration/usage/*.json` (up to 64 KiB each). Store only
+the routing fields and counters shown below. Omit unknown fields. Never copy session text
+or credentials. Exactly one record must match the workspace, run, task, dispatch and time
+window. An ambiguous match or model mismatch leaves the measurements unknown.
+
+```json
+{"cwd":"/absolute/coordinator","orca_run":"run_example","task":"task_example","dispatch":"ctx_example",
+ "timestamp":"2026-12-24T02:00:00Z","result":{"model":"example","usage":{"input_tokens":120,
+ "output_tokens":40,"cache_read_tokens":80,"thinking_tokens":12}}}
+```
 
 ## Try a review
 

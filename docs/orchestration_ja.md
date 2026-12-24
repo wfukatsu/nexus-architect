@@ -151,6 +151,19 @@ python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 失敗時は直近の完了済み設計から再度プレビューします。次の質問と監査には候補の ID を使い、
 回答ファイルもその ID で作成してください。
 
+回答を変えずに特定の工程をやり直す場合は **設計 ID** と `--force` を指定します。複数の工程を指定する場合は
+`--force` を繰り返し、全工程をやり直す場合は `--force=all` を使います。実行前にプレビューを確認してください。
+
+```bash
+python3 "$runner" rerun "$project" --run="$design_id" --force=design-data-layer
+```
+
+`cache` には、各工程の再利用元、検査記録、判定理由が表示されます。回答が変わっていなければ、
+指定工程をやり直した後に入力が一致した後続工程（`upstream_pending`）は再利用できます。
+回答変更時は該当工程と依存工程をやり直します。ソース、スキル、指示、実行設定が元の計画と
+一致しない場合は、全体設計を新たに実行します。未検証の結果や改変済みの成果物は再利用できません。
+再利用した工程は試行数にも費用にも加算しません。
+
 ### 独立レビューを比較する
 
 ```bash
@@ -174,6 +187,21 @@ python3 "$runner" compare "$project" --baseline="$earlier_audit" --run="$later_a
 判断の根拠が残っていることを検査し、再度独立レビューを行います。検査範囲の制約、重大な指摘、必要資料の不足、
 人の判断が必要な事項があれば自動修正は止まります。`completed` でも指摘が残り得ます。
 `review_status`、`stop_reason`、`unanswered` を確認してください。
+
+`cross_review` でデータ層、API、セキュリティの文書をまとめて読める担当を確認します。プレビューには
+担当候補、実行後には全対象を制約なく確認できた担当が表示されます。共通の担当がいない場合
+（`no_common_reviewer`）や容量超過（`input_limit`）は未確認です。担当を自動で追加することはありません。
+担当のない文書や上限を超える送信があれば実行を止めます。同じ箇所の指摘は担当別の意見を保持してまとめ、
+見解が異なる箇所を表示します。修正に進展がなければ再レビューを止めます。
+
+```bash
+python3 "$runner" triage "$project" --run="$audit_id"
+```
+
+このコマンドは監査 ID を使い、引用行、修正を担当するスキル、影響を受ける工程をローカルで確認します。
+たとえば認証設計で引用された会員識別用の列が不足していれば、データ層設計を修正候補として示します。
+重大な指摘、担当が曖昧な指摘、判断や外部確認を伴う指摘は人に戻します。再実行には別途承認が必要です。
+レビュー本文のコマンドは実行しません。
 
 引き渡しには **監査 ID** を使います。全問回答済みで指摘・制約がなく、レビュー対象が変わっておらず、
 追跡対象のソースが確定し、GitHub の取得先・送信先が指定と一致することが条件です。
@@ -234,6 +262,24 @@ bash tools/nexus-status.sh "$project" --view=orchestration --run="$id" --json
 時刻、タスク ID、ディスパッチ ID が一致する記録が一意に見つかった場合だけ欠損値を補います。会話本文は出力せず、実行記録も書き換えません。
 候補が複数ある場合や未対応のエージェントは不明のままです。Claude の同梱単価表による参考額 `estimated_cost_usd` と、プロバイダーが返した `cost_usd` は区別します。
 入力トークンにはキャッシュ分を含むため、再加算しないでください。
+
+端末と JSON では、実行の進捗とレビュー結果を分けています。`quality` は未回答数、重要度別の指摘、
+前回との差分、未確認範囲、次の対応を示します。照合の記録がない旧監査は `coverage_unknown` です。
+`metrics.models` の取得率は、担当・モデル別に入力と出力の両方を取得できた試行数を重複のない試行数で割った値です。
+欠損項目と理由は `tasks[].attempt_details`、再利用元は `tasks[].reused_from` に残ります。
+担当の累計時間は並行処理で重なることがあります。
+
+Antigravity は [CLI の最終結果](https://antigravity.google/docs/cli/headless/) を使います。Orca から
+計測値が得られない場合、`--local-usage` で `<coordinator>/work/orchestration/usage/*.json` の
+Nexus 用の計測記録（各 64 KiB 以下）を照合できます。以下の識別情報と計測値だけを保存し、
+不明な項目は省略してください。会話本文や認証情報を含めないでください。作業場所、実行 ID、
+タスク ID、ディスパッチ ID、時間帯が一致する記録が複数ある場合やモデルが異なる場合は不明のままです。
+
+```json
+{"cwd":"/absolute/coordinator","orca_run":"run_example","task":"task_example","dispatch":"ctx_example",
+ "timestamp":"2026-12-24T02:00:00Z","result":{"model":"example","usage":{"input_tokens":120,
+ "output_tokens":40,"cache_read_tokens":80,"thinking_tokens":12}}}
+```
 
 ## 既存レポートをレビューする
 
