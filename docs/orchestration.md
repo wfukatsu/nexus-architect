@@ -6,6 +6,22 @@
 `/nexus:start`, `/architect:pipeline`, standalone Codex and Claude Code sessions and the Omnigent
 loader keep their existing behaviour. No provider discovery runs on those paths.
 
+## Check a standalone installation
+
+In a project with `work/pipeline-progress.json`, run
+`/architect:report-status --once --view=architect --phase=investigate` in Claude Code.
+In Codex, ask it to read `skills/architect/report/report-status/SKILL.md` in the
+installation and run the same command from the project. Compare both answers with
+`"$plugin_root/tools/nexus-status.sh" --view=architect --phase=investigate --json`,
+where `plugin_root` is the installed Architect directory. The phase and output count
+should match. No worker starts and no orchestration state is created.
+
+- If Claude Code reports `Prompt is too long` with many MCP tools loaded, retry this
+  read-only check with `claude -p '/architect:report-status --once --view=architect --phase=investigate' --strict-mcp-config --mcp-config '{"mcpServers":{}}'`.
+  This limits MCP servers for that invocation only. Use the normal tool set for skills that need it.
+- If Codex warns about the skills context budget, give it the explicit skill path above.
+  The warning concerns discovery. Check the command result before relying on the answer.
+
 ## Run the analysis profile
 
 Use the [local Orca setup](#local-orca) below. From the coordinator worktree, preview a Git project

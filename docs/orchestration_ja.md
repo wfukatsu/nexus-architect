@@ -2,6 +2,21 @@
 
 `/nexus:orchestrate` では、Orca で分析・ドメイン再設計・レビューを分担するか、既存レポートを指定した AI にレビューさせるかを選べます。Claude Code 単体、Codex 単体、Omnigent での実行方法は変わりません。通常の `/nexus:start` や `/architect:pipeline` では追加の CLI を探したり起動したりしません。
 
+## 単体での動作確認
+
+`work/pipeline-progress.json` のあるプロジェクトで、Claude Code から
+`/architect:report-status --once --view=architect --phase=investigate` を実行します。
+Codex ではインストール先の `skills/architect/report/report-status/SKILL.md` を読ませ、
+同じプロジェクトで同じ指定をします。Architect のインストール先を `plugin_root` とし、
+`"$plugin_root/tools/nexus-status.sh" --view=architect --phase=investigate --json`
+と工程の状態・出力件数が一致することを確認します。ワーカーは起動せず、Orca の実行記録も作りません。
+
+- MCP ツールが多い環境で Claude Code が `Prompt is too long` を返した場合は、
+  `claude -p '/architect:report-status --once --view=architect --phase=investigate' --strict-mcp-config --mcp-config '{"mcpServers":{}}'`
+  でこの読み取り専用の確認を再実行できます。MCP サーバーを制限するのはこの呼び出しだけです。
+- Codex でスキル一覧の容量警告が出る場合は、上記のスキルのパスを明示します。
+  スキルを自動検出できない場合もあるため、実際のコマンドの結果と照合してください。
+
 ## 分析を分担する
 
 ローカル Orca の専用 worktree にあるコーディネーターから、別の場所にある Git プロジェクトを指定します。`runner` と `project` はいずれも絶対パスです。
