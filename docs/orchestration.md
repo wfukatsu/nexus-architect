@@ -164,6 +164,25 @@ review. Older reports support limited checks for explicit patterns such as a req
 `users.issuer` and `users.subject` mapping missing in the data design. Free-form prose still
 needs independent review.
 
+### Check access during migration and concurrent retries
+
+New full designs declare one `| nexus-policy | topic | value |` row per applicable
+topic in each listed file. The API and security reports declare all three.
+
+| Topic | Additional report | Values |
+|---|---|---|
+| `interim-admin` | `transformation-plan.md` | `deny` or `allow` before the administrator role can be verified |
+| `other-principal-key` | `data-layer-design.md` | `independent` or `reject` when another principal uses the same key text on their own resource |
+| `parallel-replay` | `data-layer-design.md` | `wait`, `conflict` immediately, or `bounded-wait` with a key-specific timeout |
+
+Use `none` for an inapplicable topic and `unknown` for an open decision. A disagreement,
+missing counterpart, unresolved value or unverified administrator access set to `allow`
+blocks delivery. The declaration check leaves the actual authorization and concurrency
+tests to the implementation team. Older evidence stays readable. Its rerun preview marks
+the four authors with changed instructions. When a new handoff repeats a chain of question
+IDs, the coordinator reuses the existing wording only for matching question text, options,
+owner and role. It preserves older answer forms.
+
 ### Collect answers and preview their impact
 
 Use the completed 13-phase ID as `design_id`. Save the form once and edit only `answers`.

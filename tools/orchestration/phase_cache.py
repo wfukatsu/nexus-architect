@@ -18,6 +18,8 @@ def fingerprint(run, name):
     instructions = [run[k] for k in ("guidance", "handoff_spec", "design_spec")]
     if name in consistency.PHASES:
         instructions.append(run.get("consistency_spec"))
+    if name in consistency.POLICY_FILES and "policy_spec" in run:
+        instructions.append(run["policy_spec"])
     return dict(source=digest(run["files"]), upstream=digest({n: run["phases"][n]["digest"] for n in deps}),
                 shared=digest(shared), answers=digest({k: answers[k] for k in ids if k in answers}),
                 skills=run["skills"], instructions=digest(instructions),

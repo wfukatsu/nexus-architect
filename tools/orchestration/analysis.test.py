@@ -20,6 +20,7 @@ import open_questions
 import host_shell
 import api_style_decisions
 import design_outputs
+import consistency
 
 
 class Analysis(unittest.TestCase):
@@ -115,6 +116,9 @@ class Analysis(unittest.TestCase):
                 body += "\n| # | type | title | status |\n|---|---|---|---|\n| 1 | `missing` | Missing | 404 |\n"
             if (folder / "work/revision.json").exists() and self.revise:
                 body += "Corrected design.\n"
+            for topic, (paths, _, _) in consistency.POLICIES.items():
+                if rel in paths:
+                    body += f"| nexus-policy | {topic} | none |\n"
             body += self.extra_text.get(rel, "")
             path.write_bytes(b"bad" if phase == self.fail_phase else body.replace("\n", "\r\n").encode())
         handoff = dict(questions=[dict(question="登録 | 取消?", options="A / B", owner="team",
@@ -320,6 +324,21 @@ class Analysis(unittest.TestCase):
         self.assertEqual(result["status"], "completed")
         self.assertIn(("evaluate-mmi", "codex"), self.calls)
         self.assertIn("Who owns migration?", self.upstream["evaluate-mmi"])
+
+    def test_policy_refresh_includes_the_migration_author_without_resending_source(self):
+        import rerun
+        import followup
+        source, reports = followup.source(self.project, self.full_source()["id"])
+        legacy = dict(source)
+        del legacy["policy_spec"]
+        del legacy["cache_version"]
+        legacy["phases"] = {n: {k: v for k, v in record.items() if k != "verification"}
+                            for n, record in source["phases"].items()}
+        preview = rerun.impact(legacy, reports, source, {})
+        self.assertEqual(set(preview["direct"]), set(consistency.POLICY_FILES))
+        self.assertFalse(any(p["source"] for p in preview["inputs"].values()))
+        self.assertIn("interim-admin", consistency.policy_prompt("design-microservices"))
+        self.assertNotIn("parallel-replay", consistency.policy_prompt("design-microservices"))
 
     def test_legacy_design_cannot_skip_new_instructions(self):
         import rerun

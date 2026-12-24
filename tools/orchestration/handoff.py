@@ -78,8 +78,27 @@ def question_groups(run):
         int(g["ids"][0][3:])))
 
 
+def carry_key(question):
+    """Match copied labels only on new handoffs. Stored forms keep their historical digest."""
+    text = re.sub(r"^(?:OQ-\d+[\s:：]+)+", "", question["question"].strip())
+    return (question_key(text), question["options"], question["owner"], question["role"])
+
+
+def reconcile(questions, previous):
+    """Retain the original wording when the worker has only prefixed more question IDs."""
+    known = {}
+    for old in previous:
+        known.setdefault(carry_key(old), old["question"])
+    for q in questions:
+        key = carry_key(q)
+        if re.match(r"^OQ-\d+[\s:：]+OQ-\d+[\s:：]+", q["question"].strip()):
+            q["question"] = known.get(key, q["question"])
+        known.setdefault(key, q["question"])
+
+
 def assign(output, run, name, data):
     groups = question_groups(run)
+    reconcile(data["questions"], (q for g in groups for q in g["occurrences"]))
     known = {g["question"]: g["ids"][0] for g in groups}
     index = max((int(k[3:]) for g in groups for k in g["ids"]), default=0)
     for question in data["questions"]:

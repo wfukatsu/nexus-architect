@@ -19,6 +19,47 @@ SECURITY = "reports/08_infrastructure/security-design.md"
 
 
 class Consistency(unittest.TestCase):
+    def test_interim_admin_policy_blocks_open_and_conflicting_migration(self):
+        plan = "reports/03_design/transformation-plan.md"
+        docs = dict.fromkeys([DATA, API, SECURITY],
+                             "| nexus-check | * | users | external | principal+operation+key |\n")
+        deny = "| nexus-policy | interim-admin | deny |\n"
+        docs[plan] = "# Migration\n" + deny.replace("deny", "allow")
+        for path in (API, SECURITY):
+            docs[path] += deny
+        issues = consistency.check(docs)
+        self.assertTrue(consistency.blocking(issues))
+        self.assertEqual(len(issues), 1)
+        self.assertEqual((issues[0]["topic"], issues[0]["kind"]), ("interim-admin", "conflict"))
+        self.assertEqual({(loc["path"], loc["line"]) for loc in issues[0]["locations"]},
+                         {(plan, 2), (API, 2), (SECURITY, 2)})
+        docs[plan] = deny
+        self.assertEqual(consistency.check(docs), [])
+        for p in (plan, API, SECURITY):
+            docs[p] = docs[p].replace("deny", "allow")
+        self.assertEqual(consistency.check(docs)[0]["kind"], "unsafe")
+        docs[plan] = ""
+        self.assertTrue(consistency.blocking(consistency.check(docs)))
+        docs[plan] = deny + deny
+        with self.assertRaises(ValueError):
+            consistency.check(docs)
+
+    def test_independent_principal_and_inflight_policies(self):
+        docs = dict.fromkeys([DATA, API, SECURITY],
+                             "| nexus-check | * | users | external | principal+operation+key |\n"
+                             "| nexus-policy | other-principal-key | independent |\n"
+                             "| nexus-policy | parallel-replay | bounded-wait |\n")
+        self.assertEqual(consistency.check(docs), [])
+        docs[API] = docs[API].replace("independent", "reject").replace("bounded-wait", "conflict")
+        issues = consistency.check(docs)
+        self.assertEqual({i["topic"] for i in issues}, {"other-principal-key", "parallel-replay"})
+        self.assertTrue(consistency.blocking(issues))
+        docs[API] = docs[DATA].replace("independent", "unknown")
+        self.assertEqual(consistency.check(docs)[0]["kind"], "insufficient")
+        docs[API] = docs[DATA].replace("independent", "bogus")
+        with self.assertRaises(ValueError):
+            consistency.check(docs)
+
     def test_absence_of_decisions_and_equivalent_key_scope(self):
         docs = {path: "# Proposal" for path in (DATA, API, SECURITY)}
         self.assertEqual({i["topic"] for i in consistency.check(docs) if i["kind"] == "insufficient"},
@@ -63,6 +104,34 @@ class Consistency(unittest.TestCase):
 
 
 class Interview(unittest.TestCase):
+    def test_repeated_labels_do_not_mint_more_ids_or_rewrite_old_forms(self):
+        old = dict(id="OQ-056", question="OQ-044 在庫行をいつ作るか。", owner="team",
+                   options="登録時 / 後日", role="architect", impact="data")
+        run = dict(id="b" * 32, phases={"a": dict(handoff=dict(questions=[old]))})
+        before = followup.questions(run)[0]["template"]
+        questions = [dict(old, question=s, impact="API") for s in (
+            "OQ-076 OQ-056 OQ-044 在庫行をいつ作るか。",
+            "OQ-056 OQ-044 在庫行をいつ作るか（本番のみ）。",
+            "OQ-056 OQ-044 在庫行をいつ作らないか。",
+            "OQ-056 OQ-044 在庫行をいつ作るか。")]
+        questions[-1]["options"] = "初期化時 / その他"
+        with patch("handoff.audit_log.append_event") as events:
+            result = handoff.assign(".", run, "b", {"questions": questions})
+        self.assertEqual(questions[0]["id"], old["id"])
+        self.assertEqual(events.call_count, 3)
+        self.assertEqual(followup.questions(run)[0]["template"], before)
+        run["phases"]["b"] = dict(handoff=result)
+        groups = handoff.question_groups(run)
+        self.assertEqual(len(groups), 4)
+        self.assertEqual([q["impact"] for q in groups[0]["occurrences"]], ["data", "API"])
+
+    def test_interim_admin_conflict_prioritizes_the_matching_question(self):
+        self.run_data["consistency"] = [dict(severity="critical", topic="interim-admin")]
+        self.run_data["phases"]["a"]["handoff"]["questions"][0]["question"] = "移行中の管理操作は？"
+        listing, _ = followup.questions(self.run_data)
+        self.assertTrue(next(g["priority"]["critical"] for g in listing["questions"]
+                             if "OQ-001" in g["ids"]))
+
     def setUp(self):
         def phase(key, text, impact):
             q = dict(id=key, question=text, owner="Owner", role="architect",

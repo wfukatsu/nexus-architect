@@ -26,6 +26,10 @@ def downstream(run, direct):
 TOPICS = {"identity": r"\b(?:issuer|subject|idp|oidc|identity)\b|認証|主体|会員識別|本人確認",
           "credentials": r"password|パスワード|credential",
           "idempotency": r"idempoten|冪等|べき等|再送記録"}
+PRIORITY_TOPICS = dict(TOPICS, **{
+    "interim-admin": r"管理(?:者|権限|操作)|\badmin(?:istrator)?s?\b",
+    "other-principal-key": TOPICS["idempotency"],
+    "parallel-replay": TOPICS["idempotency"]})
 
 
 def prioritize(run, groups):
@@ -34,7 +38,7 @@ def prioritize(run, groups):
         phases = {q["phase"] for q in items}
         text = " ".join([group["question"]] + [q["impact"] for q in items])
         critical = bool(re.search(r"\bcritical\b|重大|致命", text, re.I)) or any(
-            i["severity"] == "critical" and re.search(TOPICS[i["topic"]], text, re.I)
+            i["severity"] == "critical" and re.search(PRIORITY_TOPICS[i["topic"]], text, re.I)
             for i in run.get("consistency", []))
         group["priority"] = dict(fork=any(q["impact"].startswith("design-forking:") for q in items),
                                  critical=critical, downstream=downstream(run, phases))

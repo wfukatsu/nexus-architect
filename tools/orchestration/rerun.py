@@ -44,6 +44,8 @@ def verify_plan(project, source):
     original = dict(plan, coordinator=source["coordinator"])
     if "consistency_spec" not in source:  # v1.5.0, before the decision table was requested.
         original.pop("consistency_spec")
+    if "policy_spec" not in source:
+        original.pop("policy_spec")
     different = [k for k, v in original.items() if source.get(k) != v]
     require(not different and digest(original) == source["approval"],
             "cannot reuse this design; run full-design after changes to " + (", ".join(different) or "approval"))
@@ -60,6 +62,8 @@ def impact(source, reports, plan, answers, force=()):
     forced = set(ordered) if "all" in force else set(force)
     require(set(force) <= set(ordered) | {"all"}, "unknown phase for --force")
     updated = list(consistency.PHASES) if source.get("consistency_spec") != plan.get("consistency_spec") else []
+    if source.get("policy_spec") != plan.get("policy_spec"):
+        updated = [n for n in ordered if n in consistency.POLICY_FILES or n in updated]
     # Security is written last. Bind shared decisions to the data and API workers' preview
     # even when their old reports could not yet cite the later question ID.
     shared = {q["id"] for phase in consistency.PHASES

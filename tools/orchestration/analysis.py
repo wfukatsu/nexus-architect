@@ -138,7 +138,8 @@ def plan_for(project, args):
                 files={name: digest(body) for name, body in files.items()})
     if args.scope == "full-design":
         plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]),
-                    consistency_spec=digest(consistency.INSTRUCTION))
+                    consistency_spec=digest(consistency.INSTRUCTION),
+                    policy_spec=digest({n: consistency.policy_prompt(n) for n in consistency.POLICY_FILES}))
     if args.retries or args.fallback:
         plan["recovery"] = profiles.recovery(args, routes, reviewers)
     return plan, files, kits
@@ -205,6 +206,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                  "files relative to project, making directories as needed. " if run["scope"] != "full-design"
                  else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
                  (consistency.INSTRUCTION if name in consistency.PHASES else "") +
+                 consistency.policy_prompt(name) +
                  design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
@@ -230,6 +232,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
             put(stage, validation_inputs or {})
             design_outputs.validate(stage, files)
             consistency.declarations(files)
+            consistency.policies(files, required_phase=name)
     return files, data
 
 
@@ -348,6 +351,7 @@ def execute(path, run, workspace, sources, kits, prior, cache=None):
                         if "applied_answers" in run:
                             # Preserve the original question IDs even when a worker stops asking.
                             old = record["handoff"]["questions"]
+                            handoff.reconcile(data["questions"], old)
                             keys = {handoff.question_key(q["question"]) for q in old}
                             data["questions"] = [q for q in data["questions"]
                                                  if handoff.question_key(q["question"]) not in keys]
