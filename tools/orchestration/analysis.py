@@ -204,7 +204,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                 (" Use legacy analysis, minimal depth, no UI or UX phase. Create all listed Markdown "
                  "files relative to project, making directories as needed. " if run["scope"] != "full-design"
                  else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
-                 (consistency.INSTRUCTION if name in ("design-data-layer", "design-api", "design-security") else "") +
+                 (consistency.INSTRUCTION if name in consistency.PHASES else "") +
                  design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +

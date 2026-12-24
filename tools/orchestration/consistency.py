@@ -5,6 +5,7 @@ DATA = "reports/03_design/data-layer-design.md"
 API = "reports/03_design/api-specifications/operation-contracts.md"
 SECURITY = "reports/08_infrastructure/security-design.md"
 DOCUMENTS = (DATA, API, SECURITY)
+PHASES = ("design-data-layer", "design-api", "design-security")
 TOPICS = ("identity", "credentials", "idempotency")
 INSTRUCTION = (
     " In data-layer-design.md, operation-contracts.md and security-design.md include a Markdown "

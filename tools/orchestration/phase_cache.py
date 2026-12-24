@@ -1,18 +1,26 @@
 """Proofs for reuse within one validated project and one approved execution plan."""
 from adapters import require
 from inputs import digest, safe_path
+import consistency
 import handoff
 
 
 def fingerprint(run, name):
     """Signed-off inputs and coordinator-verified predecessor results, never prompt text."""
     deps = run["inputs"][name]["reports"]
+    # The reports can be a subset, but every earlier batch contributes decisions and trace nodes.
+    batch = next(i for i, group in enumerate(run["batches"]) if name in group)
+    earlier = [n for group in run["batches"][:batch] for n in group]
+    shared = {n: [handoff.paths(run, n), run["phases"][n]["handoff"]] for n in earlier}
     answers = run.get("applied_answers", {})
-    ids = {q["id"] for n in [name, *deps] for q in run["phases"][n]["handoff"]["questions"]}
+    ids = {q["id"] for n in [name, *earlier] for q in run["phases"][n]["handoff"]["questions"]}
+    ids.update(run.get("impact", {}).get("references", {}).get(name, []))
+    instructions = [run[k] for k in ("guidance", "handoff_spec", "design_spec")]
+    if name in consistency.PHASES:
+        instructions.append(run.get("consistency_spec"))
     return dict(source=digest(run["files"]), upstream=digest({n: run["phases"][n]["digest"] for n in deps}),
-                answers=digest({k: answers[k] for k in ids if k in answers}),
-                skills=run["skills"], instructions=digest([run.get(k) for k in
-                    ("guidance", "handoff_spec", "design_spec", "consistency_spec")]),
+                shared=digest(shared), answers=digest({k: answers[k] for k in ids if k in answers}),
+                skills=run["skills"], instructions=digest(instructions),
                 settings=digest([run[k] for k in ("profile", "language", "routes", "inputs",
                                                    "dependencies", "timeout", "jobs")] + [run.get("recovery")]))
 
@@ -39,7 +47,9 @@ def decisions(source, preview, forced):
                 previous = proof(source, name)
             require(previous == proof(source, name), "missing or changed validation proof")
         require(previous["result"] == record["digest"], "changed cached artifact")
-        reason = ("forced" if name in forced else "answer_changed" if name in preview["direct"] else
+        reason = ("forced" if name in forced else
+                  "instructions_changed" if name in preview["instructions_changed"] else
+                  "answer_changed" if name in preview["direct"] else
                   "upstream_pending" if name in preview["indirect"] else "verified_inputs")
         result[name] = dict(reusable=reason == "verified_inputs", reason=reason,
                             source_run=source["id"], verification=previous)

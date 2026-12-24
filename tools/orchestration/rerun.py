@@ -6,6 +6,7 @@ import uuid
 import adapters
 from adapters import require
 import analysis
+import consistency
 from execution import now, save, state_path
 import file_lock
 import followup
@@ -41,16 +42,22 @@ def impact(source, reports, plan, answers, force=()):
     ordered = [name for batch in plan["batches"] for name in batch]
     forced = set(ordered) if "all" in force else set(force)
     require(set(force) <= set(ordered) | {"all"}, "unknown phase for --force")
+    updated = list(consistency.PHASES) if source.get("consistency_spec") != plan.get("consistency_spec") else []
     direct, paths, references = [], {}, {}
     for name in ordered:
         paths[name] = handoff.paths(source, name)
         ids = {q["id"] for q in source["phases"][name]["handoff"]["questions"]}
         for path in paths[name]:
             ids.update(re.findall(r"(?<![A-Za-z0-9_-])OQ-\d+(?![A-Za-z0-9_-])", reports[path]))
-        if ids.intersection(changed) or name in forced:
+        if ids.intersection(changed) or name in forced or name in updated:
             direct.append(name)
         references[name] = sorted(ids.intersection(set(answers) | set(changed)))
     indirect = followup.downstream(source, direct)
+    if forced or updated:
+        # Include every possible consumer in the approved plan before the worker can change a handoff.
+        first = next(i for i, batch in enumerate(plan["batches"]) if (forced | set(updated)).intersection(batch))
+        later = {n for batch in plan["batches"][first + 1:] for n in batch}
+        indirect = [n for n in ordered if n not in direct and (n in indirect or n in later)]
     order = [n for n in ordered if n in direct or n in indirect]
     require(not changed or order, "cannot trace changed answers to phases")
     preview = dict(mode="rerun", source_run=source["id"], source_digest=digest(source),
@@ -60,7 +67,8 @@ def impact(source, reports, plan, answers, force=()):
                 reuse=[n for n in ordered if n not in order],
                 routes={n: plan["routes"][n] for n in order},
                 inputs={n: plan["inputs"][n] for n in order}, recovery=plan.get("recovery", {}))
-    preview["conditional"] = indirect if forced and not changed else []
+    preview["instructions_changed"] = updated
+    preview["conditional"] = indirect if (forced or updated) and not changed else []
     preview["cache"] = phase_cache.decisions(source, preview, forced)
     return preview
 
