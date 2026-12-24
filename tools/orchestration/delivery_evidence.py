@@ -6,6 +6,10 @@ from inputs import digest, security_masking
 import metrics
 
 
+def test_history(records, head):
+    return {}
+
+
 def publication(plan, evidence, ci=False):
     """Inspect snapshots only. A successful check never pushes, opens or merges a PR."""
     repo, head, branch = plan["repo"], plan["head"], plan["branch"]

@@ -102,6 +102,17 @@ class Item(unittest.TestCase):
             with self.subTest(fields=fields), self.assertRaises(ValueError):
                 evidence.workers([*workers[:2], dict(workers[-1], **fields)], ISSUE, HEAD)
 
+    def test_require_actual_failing_test_and_passing_rerun(self):
+        red = dict(commit="b" * 40, exit_code=1, test="zeroUnits", failed=1, run=1, log_sha256="1" * 64)
+        green = dict(red, exit_code=0, failed=0, commit="c" * 40, log_sha256="2" * 64)
+        regression = dict(green, commit=HEAD, run=3, log_sha256="3" * 64)
+        records = dict(red=red, green=green, regression=regression)
+        self.assertEqual(evidence.test_history(records, HEAD).get("regression", {}).get("run"), 3)
+        for stage, change in (("red", {"failed": 0}), ("green", {"test": "different"}),
+                              ("regression", {"run": 0}), ("regression", {"commit": "c" * 40})):
+            with self.subTest(stage=stage), self.assertRaises(ValueError):
+                evidence.test_history(dict(records, **{stage: dict(records[stage], **change)}), HEAD)
+
 
 class Publication(unittest.TestCase):
     def setUp(self):
