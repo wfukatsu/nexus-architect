@@ -62,7 +62,7 @@ class Backlog(unittest.TestCase):
 
 class SampleAnswers(unittest.TestCase):
     def test_sample_scenarios_preserve_unanswered_groups(self):
-        path = Path(__file__).resolve().parents[2] / "samples/ec-monolith/orchestration-answers.ja.json"
+        path = Path(__file__).resolve().parents[2] / "docs/orchestration-ec-answers.ja.json"
         sample = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(sample["scope"], "ec-monolith")
         groups = sample["questions"]

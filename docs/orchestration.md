@@ -213,7 +213,7 @@ and questions can also invalidate a later phase that never received the original
 
 ### Compare two designs before review
 
-The [EC sample decisions](../samples/ec-monolith/orchestration-answers.ja.json) group the
+The [EC sample decisions](orchestration-ec-answers.ja.json) group the
 42 original question IDs into 27 answers. Use only the 15 entries with `partial: true`
 in the four-phase scenario. Leave the rest blank. The full scenario uses all 27.
 Check the question and its meaning against the current run's template before copying an
