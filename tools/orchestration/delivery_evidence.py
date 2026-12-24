@@ -5,6 +5,10 @@ from adapters import require
 from inputs import digest, security_masking
 
 
+def workers(records, issue, head):
+    return {}
+
+
 def github_issue(repo, number, url):
     require(type(number) is int and number > 0 and url == f"https://github.com/{repo}/issues/{number}",
             "Issue URL does not match the approved repository and number")

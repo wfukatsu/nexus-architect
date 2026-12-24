@@ -56,5 +56,52 @@ class Backlog(unittest.TestCase):
             evidence.backlog(self.receipt, self.manifest, existing)
 
 
+def passing_card():
+    stages = [dict(stage="unit", status="passed", command="gradle test", exit_code=0,
+                   tests=dict(run=3, passed=3, skipped=0))]
+    stages.extend(dict(stage=s, status="not-applicable") for s in
+                  ("build", "contract", "integration", "sast", "dependency", "api-security", "conformance"))
+    return dict(item=ISSUE, commit=HEAD, verdict="PASS", stages=stages)
+
+
+def worker(role, agent):
+    return dict(role=role, agent=agent, taskId="task_" + role, dispatchId="ctx_" + role,
+                outcome="succeeded", workerSettings={"runtime": {"model": agent + "-test"}},
+                commit=HEAD, item=ISSUE)
+
+
+class Item(unittest.TestCase):
+    def test_empty_suite_and_stale_shared_gate_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            folder = root / "reports/09_verification"
+            folder.mkdir(parents=True)
+            card = passing_card()
+            item = folder / f"quality-gate-{ISSUE}.json"
+            shared = folder / "quality-gate.json"
+            for counts in ({}, dict(run=0, passed=0), dict(run=2, passed=1, skipped=1)):
+                bad = copy.deepcopy(card)
+                bad["stages"][0]["tests"] = counts
+                item.write_text(json.dumps(bad))
+                shared.write_text(json.dumps(bad))
+                with self.subTest(counts=counts), self.assertRaises(ValueError):
+                    delivery.gate(root, ISSUE, HEAD)
+            item.write_text(json.dumps(card))
+            shared.write_text(json.dumps(dict(card, commit="b" * 40)))
+            with self.assertRaises(ValueError):
+                delivery.gate(root, ISSUE, HEAD)
+            shared.write_text(json.dumps(card))
+            self.assertTrue(delivery.gate(root, ISSUE, HEAD))
+
+    def test_independent_review_and_real_models(self):
+        workers = [worker("implement", "codex"), worker("test", "antigravity"), worker("review", "claude")]
+        result = evidence.workers(workers, ISSUE, HEAD)
+        self.assertEqual(result.get("review", {}).get("model"), "claude-test")
+        for fields in (dict(agent="codex"), dict(commit="b" * 40), dict(outcome="failed"),
+                       dict(item="I1.2.3"), dict(dispatchId="ctx_test"), dict(workerSettings={})):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                evidence.workers([*workers[:2], dict(workers[-1], **fields)], ISSUE, HEAD)
+
+
 if __name__ == "__main__":
     unittest.main()
