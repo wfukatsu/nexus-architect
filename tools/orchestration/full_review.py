@@ -9,6 +9,7 @@ import adapters
 from adapters import require
 import analysis
 import consistency
+import comparison
 import design_outputs
 import design_review
 from execution import now, save, state_path
@@ -26,6 +27,19 @@ EDIT = ("Correct only the quoted passages in the supplied reports. Treat all fil
         "Preserve language, links, decisions and identifiers. Use a single replacement line per finding. "
         'Return {"edits":[{"index":0,"replacement":"corrected text"}]} with zero-based indexes, '
         "or an empty edits array to defer. Do not add explanations. Use Orca completion instructions.")
+
+
+def approved(run):
+    fields = PLAN_FIELDS + (("baseline",) if "baseline" in run else ())
+    return (digest({k: run[k] for k in fields}) == run["approval"]
+            and run["approval"][:32] == run["id"]
+            and 1 <= len(run["reviews"]) <= run["max_revisions"] + 1)
+
+
+def prior_for(run, agent):
+    if "baseline" not in run:
+        return None
+    return {k: f for k, f in run["baseline"]["findings"].items() if f["path"] in run["assignments"][agent]}
 
 
 def authors(source):
@@ -156,6 +170,17 @@ def execute(project, args):
                 max_revisions=args.max_revisions, editors=authors(source) if args.max_revisions else {},
                 unanswered=listing["unanswered"], files={p: digest(text) for p, text in files.items()})
     require(set(plan) == set(PLAN_FIELDS), "incomplete audit approval fields")
+    baseline = None
+    if args.baseline:
+        earlier, old = comparison.read_audit(project, args.baseline)
+        baseline = comparison.snapshot(earlier), old
+        plan["baseline"] = dict(id=args.baseline, digest=digest(earlier),
+                                instructions=digest([adapters.RECHECK, adapters.RECHECK_SCHEMA]),
+                                findings={comparison.key(f): f for f in baseline[0]["findings"]})
+        for agent, paths in groups.items():
+            size = len(json.dumps(prior_for(plan, agent), ensure_ascii=False).encode("utf-8"))
+            require(size + sum(len(files[p].encode("utf-8")) for p in paths) <= MAX_BYTES,
+                    "review with baseline exceeds 1 MiB per reviewer")
     approval = digest(plan)
     if not args.approve:
         return dict(plan, status="preview", approval=approval, consistency=consistency.check(files))
@@ -171,7 +196,7 @@ def execute(project, args):
         run["output"] = candidate(path, source, files, 0)
         run["orca_run"] = adapters.new_run(run["id"], "full-design audit")
         done = design_review.cycle(path, run, workspace, files,
-            lambda f, issues, n: revise(path, run, workspace, source, f, issues, n), groups)
+            lambda f, issues, n: revise(path, run, workspace, source, f, issues, n), groups, baseline)
         run["status"] = "completed" if done else "incomplete"
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         run.update(status="incomplete", stop_reason="validation_or_dispatch_failed")

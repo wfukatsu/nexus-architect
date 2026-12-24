@@ -171,10 +171,15 @@ def main(argv):
     audit.add_argument("project")
     audit.add_argument("--run", required=True)
     audit.add_argument("--answers")
+    audit.add_argument("--baseline")
     audit.add_argument("--reviewers", required=True)
     audit.add_argument("--max-revisions", type=int, choices=range(4), default=0)
     audit.add_argument("--timeout", type=int, default=900)
     audit.add_argument("--approve")
+    compare = commands.add_parser("compare", allow_abbrev=False)
+    compare.add_argument("project")
+    compare.add_argument("--run", required=True)
+    compare.add_argument("--baseline", required=True)
     delivery = commands.add_parser("delivery", allow_abbrev=False)
     delivery.add_argument("project")
     delivery.add_argument("--run", required=True)
@@ -208,6 +213,9 @@ def main(argv):
         elif args.command == "audit":
             import full_review
             result = full_review.execute(project, args)
+        elif args.command == "compare":
+            import comparison
+            result = comparison.execute(project, args)
         elif args.command == "delivery":
             import delivery
             result = delivery.execute(project, args)

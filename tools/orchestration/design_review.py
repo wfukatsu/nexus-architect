@@ -7,6 +7,7 @@ import time
 
 import adapters
 import consistency
+import comparison
 from adapters import require
 from execution import load, now, save
 from inputs import MAX_BYTES, digest, registry_check, safe_path
@@ -102,9 +103,13 @@ def review(path, run, workspace, files, number, assignments=None):
             language = "Japanese" if run["language"] == "ja" else "English"
             selected = files if assignments is None else {p: files[p] for p in assignments[agent]}
             instructions = INSTRUCTIONS if assignments is None else FULL_INSTRUCTIONS
+            extra = {}
+            if "baseline" in run:
+                import full_review
+                extra["prior"] = full_review.prior_for(run, agent)
             answer = adapters.supervised(agent, selected, language, run["timeout"], workspace,
-                                         run["orca_run"], update, instructions=instructions)
-            validate(answer, selected)
+                                         run["orca_run"], update, instructions=instructions, **extra)
+            validate(answer, selected, extra.get("prior"))
         except (OSError, ValueError, TypeError, KeyError) as error:
             state = "failed" if record["worker_status"] in ("failed", "completed") else "unconfirmed"
             message = str(error) if type(error) in (ValueError, TimeoutError) else type(error).__name__
@@ -130,7 +135,7 @@ def review(path, run, workspace, files, number, assignments=None):
     return complete
 
 
-def cycle(path, run, workspace, prior, revise, assignments=None):
+def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None):
     files = prior if assignments is not None else {p: prior[p] for p in run["outputs"]["redesign"]}
     run.setdefault("latest_output", run["output"])
     for number in range(run["max_revisions"] + 1):
@@ -138,8 +143,14 @@ def cycle(path, run, workspace, prior, revise, assignments=None):
             return False
         group = run["reviews"][number]
         findings = group["findings"]
+        if baseline:
+            before, old = baseline
+            run["comparison"] = comparison.compare(before, comparison.snapshot(run), old, files)
         if consistency.blocking(group.get("consistency", [])):
             run["stop_reason"] = "design_conflict"
+        elif baseline and run["comparison"]["counts"]["critical"]["unverified"]:
+            group["status"] = run["review_status"] = "limited"
+            run["stop_reason"] = "unverified_critical"
         elif not findings:
             run["stop_reason"] = group["status"]
         elif not run["max_revisions"]:

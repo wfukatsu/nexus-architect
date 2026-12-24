@@ -305,6 +305,38 @@ class Analysis(unittest.TestCase):
         blocked = self.command("--run=" + run["id"], "--repo=example/shop", mode="delivery", rc=1)
         self.assertIn("unanswered", blocked["error"])
 
+    def test_new_audit_requires_independent_evidence_to_resolve_a_critical_issue(self):
+        from consistency import DATA
+        def reviewer(agent, files, *args, prior=None, **kwargs):
+            answer = dict(reviewed=list(files), summary="read", limitations=[], findings=[])
+            if prior is None and DATA in files:
+                answer["findings"] = [dict(path=DATA, severity="critical", evidence="A test report.",
+                                           issue="[run] getProfile mapping is missing")]
+            if prior is not None:
+                answer["resolutions"] = [dict(key=k, path=DATA, evidence="getProfile uses identity_links.")
+                                         for k in prior if "identity_links" in files[DATA]]
+            return answer
+
+        def audit(source, *extra):
+            args = ["--run=" + source["id"], "--reviewers=codex,claude", *extra]
+            plan = self.command(*args, mode="audit")
+            with patch("adapters.supervised", reviewer):
+                return self.command(*args, "--approve=" + plan["approval"], mode="audit")
+        source = self.full_source()
+        before = audit(source)
+        baseline = "--baseline=" + before["id"]
+        omitted = audit(source, baseline)
+        self.assertEqual(omitted["stop_reason"], "unverified_critical")
+        self.extra_text[DATA] = "getProfile uses identity_links.\n"
+        after = audit(self.full_source(), baseline)
+        self.assertEqual(after["review_status"], "clear")
+        params = [baseline, "--run=" + after["id"]]
+        result = self.command(*params, mode="compare")
+        self.assertEqual(result["counts"]["critical"]["resolved"], 1)
+        self.assertEqual(after["comparison"], json.loads(Path(result["output"]).read_text(encoding="utf-8")))
+        (Path(after["latest_output"]) / DATA).write_text("changed", encoding="utf-8")
+        self.command(*params, mode="compare", rc=1)
+
     def test_delivery_requires_answers_and_a_fresh_review_before_an_isolated_handoff(self):
         for args in (["-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "fixture"],
                      ["remote", "add", "origin", "https://github.com/example/shop.git"]):

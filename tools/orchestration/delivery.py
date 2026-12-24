@@ -36,9 +36,7 @@ def reviewed(project, key):
             and audit["status"] == "completed" and audit["review_status"] == "clear"
             and audit["stop_reason"] == "clear", "design needs a completed, clear independent review")
     require(not audit["unanswered"], "design has unanswered questions")
-    require(digest({k: audit[k] for k in full_review.PLAN_FIELDS}) == audit["approval"]
-            and audit["approval"][:32] == key and 1 <= len(audit["reviews"]) <= audit["max_revisions"] + 1,
-            "audit plan or revision count changed")
+    require(full_review.approved(audit), "audit plan or revision count changed")
     source, original = followup.source(project, audit["source_run"])
     require(digest(source) == audit["source_digest"], "analysis changed since review")
     folder = safe_path(state_path(project, key).parent, "candidates/%02d" % (len(audit["reviews"]) - 1))
@@ -63,7 +61,7 @@ def reviewed(project, key):
     for agent, paths in groups.items():
         record = last["agents"][agent]
         answer = record["result"]
-        review_result.validate(answer, {p: files[p] for p in paths})
+        review_result.validate(answer, {p: files[p] for p in paths}, full_review.prior_for(audit, agent))
         require(record["status"] == "completed" and not answer["findings"] and not answer["limitations"],
                 "unresolved review")
     files[handoff.TRACE] = handoff.views(source, source["phases"])[handoff.TRACE]
