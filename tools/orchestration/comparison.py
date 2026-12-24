@@ -15,6 +15,12 @@ def key(finding):
     return digest(finding)[:24]
 
 
+def prior_for(run, agent):
+    if "baseline" not in run:
+        return None
+    return {k: f for k, f in run["baseline"]["findings"].items() if f["path"] in run["assignments"][agent]}
+
+
 def normalized(text):
     return re.sub(r"\s+|\[(?:decision|edit|external|run)\]|\b[A-Z]+-\d+\b", "", text).casefold()
 
@@ -106,7 +112,7 @@ def read_audit(project, audit_id):
     for agent, record in group["agents"].items():
         require(record["status"] == "completed", "unfinished audit")
         review_result.validate(record["result"], {p: files[p] for p in groups[agent]},
-                               full_review.prior_for(run, agent))
+                               prior_for(run, agent))
         findings.extend(dict(f, reviewer=agent) for f in record["result"]["findings"])
     require(group["findings"] == findings, "audit findings changed")
     return run, files

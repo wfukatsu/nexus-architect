@@ -36,12 +36,6 @@ def approved(run):
             and 1 <= len(run["reviews"]) <= run["max_revisions"] + 1)
 
 
-def prior_for(run, agent):
-    if "baseline" not in run:
-        return None
-    return {k: f for k, f in run["baseline"]["findings"].items() if f["path"] in run["assignments"][agent]}
-
-
 def authors(source):
     return {p: record["agent"] for name, record in source["phases"].items()
             for p in handoff.paths(source, name)}
@@ -178,7 +172,7 @@ def execute(project, args):
                                 instructions=digest([adapters.RECHECK, adapters.RECHECK_SCHEMA]),
                                 findings={comparison.key(f): f for f in baseline[0]["findings"]})
         for agent, paths in groups.items():
-            size = len(json.dumps(prior_for(plan, agent), ensure_ascii=False).encode("utf-8"))
+            size = len(json.dumps(comparison.prior_for(plan, agent), ensure_ascii=False).encode("utf-8"))
             require(size + sum(len(files[p].encode("utf-8")) for p in paths) <= MAX_BYTES,
                     "review with baseline exceeds 1 MiB per reviewer")
     approval = digest(plan)

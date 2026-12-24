@@ -5,6 +5,7 @@ import subprocess
 
 from adapters import require
 import analysis
+import comparison
 import consistency
 import design_outputs
 from execution import load, save, state_path
@@ -61,7 +62,7 @@ def reviewed(project, key):
     for agent, paths in groups.items():
         record = last["agents"][agent]
         answer = record["result"]
-        review_result.validate(answer, {p: files[p] for p in paths}, full_review.prior_for(audit, agent))
+        review_result.validate(answer, {p: files[p] for p in paths}, comparison.prior_for(audit, agent))
         require(record["status"] == "completed" and not answer["findings"] and not answer["limitations"],
                 "unresolved review")
     files[handoff.TRACE] = handoff.views(source, source["phases"])[handoff.TRACE]

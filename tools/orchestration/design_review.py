@@ -105,8 +105,7 @@ def review(path, run, workspace, files, number, assignments=None):
             instructions = INSTRUCTIONS if assignments is None else FULL_INSTRUCTIONS
             extra = {}
             if "baseline" in run:
-                import full_review
-                extra["prior"] = full_review.prior_for(run, agent)
+                extra["prior"] = comparison.prior_for(run, agent)
             answer = adapters.supervised(agent, selected, language, run["timeout"], workspace,
                                          run["orca_run"], update, instructions=instructions, **extra)
             validate(answer, selected, extra.get("prior"))
