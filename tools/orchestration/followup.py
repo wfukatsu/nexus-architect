@@ -11,6 +11,10 @@ from inputs import digest, safe_path, security_masking
 import profiles
 
 
+def interview(run, filename, stream):
+    return None
+
+
 def source(project, key):
     run = load(state_path(project, key))
     output = safe_path(project, "work/orchestration/" + key + "/output")
