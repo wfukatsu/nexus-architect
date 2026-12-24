@@ -180,6 +180,9 @@ def main(argv):
     compare.add_argument("project")
     compare.add_argument("--run", required=True)
     compare.add_argument("--baseline", required=True)
+    triage = commands.add_parser("triage", allow_abbrev=False)
+    triage.add_argument("project")
+    triage.add_argument("--run", required=True)
     delivery = commands.add_parser("delivery", allow_abbrev=False)
     delivery.add_argument("project")
     delivery.add_argument("--run", required=True)
@@ -216,6 +219,9 @@ def main(argv):
         elif args.command == "compare":
             import comparison
             result = comparison.execute(project, args)
+        elif args.command == "triage":
+            import remediation
+            result = remediation.inspect(project, args.run)
         elif args.command == "delivery":
             import delivery
             result = delivery.execute(project, args)

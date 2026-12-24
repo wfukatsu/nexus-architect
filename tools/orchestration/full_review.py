@@ -190,7 +190,7 @@ def execute(project, args):
         run["output"] = candidate(path, source, files, 0)
         run["orca_run"] = adapters.new_run(run["id"], "full-design audit")
         done = design_review.cycle(path, run, workspace, files,
-            lambda f, issues, n: revise(path, run, workspace, source, f, issues, n), groups, baseline)
+            lambda f, issues, n: revise(path, run, workspace, source, f, issues, n), groups, baseline, source)
         run["status"] = "completed" if done else "incomplete"
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         run.update(status="incomplete", stop_reason="validation_or_dispatch_failed")

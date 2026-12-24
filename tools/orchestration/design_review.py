@@ -134,14 +134,21 @@ def review(path, run, workspace, files, number, assignments=None):
     return complete
 
 
-def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None):
+def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None, source=None):
     files = prior if assignments is not None else {p: prior[p] for p in run["outputs"]["redesign"]}
     run.setdefault("latest_output", run["output"])
+    previous = None
     for number in range(run["max_revisions"] + 1):
         if not review(path, run, workspace, files, number, assignments):
             return False
         group = run["reviews"][number]
         findings = group["findings"]
+        if source:
+            import remediation
+            group["actions"] = remediation.plan(source, files, findings)
+            if previous:
+                group["change"] = comparison.compare(previous[0], comparison.snapshot(run), previous[1], files)
+                group["change"].update(before_round=number - 1, after_round=number)
         if baseline:
             before, old = baseline
             run["comparison"] = comparison.compare(before, comparison.snapshot(run), old, files)
@@ -154,6 +161,11 @@ def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None):
             run["stop_reason"] = group["status"]
         elif not run["max_revisions"]:
             run["stop_reason"] = "review_only"
+        elif source and any(a["action"] != "edit" for a in group["actions"]):
+            run["stop_reason"] = "human_review"
+        elif previous and all(any(comparison.matches(old, f) for f in findings)
+                              for old in previous[0]["findings"]):
+            run["stop_reason"] = "no_progress"
         elif (assignments is not None and any(r["result"]["limitations"] for r in group["agents"].values())):
             run["stop_reason"] = "human_review"
         elif any(not f["issue"].startswith("[edit] ") or f["severity"] == "critical"
@@ -168,6 +180,8 @@ def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None):
                 run["review_status"] = "incomplete"
                 return False
             if revision != files:
+                if source:
+                    previous = comparison.snapshot(run), files
                 files = revision
                 continue
             run["stop_reason"] = "unchanged"
