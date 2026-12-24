@@ -2,6 +2,7 @@
 """Exercise Orca workflows with local workers and real report checks."""
 import contextlib
 import io
+import itertools
 import json
 import os
 from pathlib import Path
@@ -35,6 +36,7 @@ class Analysis(unittest.TestCase):
         for args in (["init", "-q"], ["add", "main.py"]):
             subprocess.run(["git", *args], cwd=self.project, check=True)
         self.calls = []
+        self.dispatches = itertools.count(1)
         self.received = []
         self.fail_phase = None
         self.bad_evidence = False
@@ -64,7 +66,9 @@ class Analysis(unittest.TestCase):
         request = json.loads(spec.splitlines()[-1])
         phase = request["phase"]
         self.calls.append((phase, agent))
-        update(task="task-" + phase, dispatch=phase, worker_status="completed")
+        # A revision or retry has the same phase name but a distinct Orca dispatch.
+        attempt = "%s-%d" % (phase, next(self.dispatches))
+        update(task="task-" + attempt, dispatch="ctx-" + attempt, worker_status="completed")
         folder = workspace / request["project"]
         self.sources[phase] = (folder / "main.py").is_file()
         if self.sources[phase]:
@@ -861,6 +865,7 @@ class Analysis(unittest.TestCase):
         self.assertEqual(done["review_status"], "clear")
         self.assertEqual(len(calls), 5)
         self.assertEqual(calls[-1], ("codex", True))
+        self.assertNotEqual(done["phases"]["redesign"]["dispatch"], done["revisions"][0]["dispatch"])
         self.assertEqual(done["metrics"]["attempts"], 13)
         self.assertEqual(len(self.calls), 8)
 
