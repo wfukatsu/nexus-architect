@@ -103,5 +103,63 @@ class Item(unittest.TestCase):
                 evidence.workers([*workers[:2], dict(workers[-1], **fields)], ISSUE, HEAD)
 
 
+class Publication(unittest.TestCase):
+    def setUp(self):
+        self.plan = dict(head=HEAD, repo=REPO, issue=ISSUE, number=9, branch="feature/stock",
+                         changes=["Inventory.java"], gate="reviewed-gate")
+        self.pr = dict(number=13, html_url=f"https://github.com/{REPO}/pull/13", state="open",
+                       head=dict(sha=HEAD, ref="feature/stock", repo=dict(full_name=REPO)),
+                       base=dict(ref="main", repo=dict(full_name=REPO)))
+        self.data = dict(workers=[worker("implement", "codex"), worker("test", "antigravity"),
+                                  worker("review", "claude")],
+                         review=dict(item=ISSUE, commit=HEAD, unresolved_critical=0, blocking=[],
+                                     files=["Inventory.java"], verdict="PASS"),
+                         pulls=[], base_branch="main", remote_head=None)
+        self.job = dict(id=15, name="tests", run_id=11, head_sha=HEAD, status="completed", conclusion="success",
+                        html_url=f"https://github.com/{REPO}/actions/runs/11/job/15", labels=["ubuntu-latest"])
+
+    def test_separate_human_steps_and_no_duplicate(self):
+        self.assertEqual(evidence.publication(self.plan, self.data).get("next"), "confirm_push")
+        self.data.update(remote_head=HEAD)
+        self.assertEqual(evidence.publication(self.plan, self.data)["next"], "confirm_pr")
+        self.data.update(pulls=[self.pr])
+        self.assertEqual(evidence.publication(self.plan, self.data)["next"], "existing_pr")
+        for bad in (dict(remote_head="b" * 40), dict(pulls=[self.pr, self.pr]),
+                    dict(review=dict(self.data["review"], unresolved_critical=1)),
+                    dict(review=dict(self.data["review"], files=["unrelated"])),
+                    dict(pulls=[dict(self.pr, head=dict(self.pr["head"], sha="b" * 40))])):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                evidence.publication(self.plan, dict(self.data, **bad))
+
+    def test_commit_and_job_identity_and_reruns(self):
+        self.data.update(remote_head=HEAD, pulls=[self.pr], expected_jobs=["tests"], jobs=[self.job])
+        self.assertEqual(evidence.publication(self.plan, self.data, ci=True).get("status"), "verified")
+        for jobs in ([], [dict(self.job, head_sha="f" * 40)], [dict(self.job, run_id=12)],
+                     [dict(self.job, html_url="https://example.org")], [self.job, self.job]):
+            with self.subTest(jobs=jobs), self.assertRaises(ValueError):
+                evidence.publication(self.plan, dict(self.data, jobs=jobs), ci=True)
+        for conclusion in ("failure", "cancelled", "skipped", None):
+            result = evidence.publication(self.plan, dict(self.data, jobs=[dict(self.job, conclusion=conclusion)]),
+                                          ci=True)
+            self.assertEqual(result["status"], "blocked")
+
+    def test_macos_substitution_only_for_unassigned_capacity(self):
+        job = dict(self.job, labels=["macos-latest"], status="queued", conclusion=None, steps=[], runner_name=None)
+        local = dict(commit=HEAD, job_id=job["id"], platform="Darwin", exit_code=0,
+                     command="bash gradlew test", log_sha256="c" * 64, shortage="capacity")
+        self.data.update(remote_head=HEAD, pulls=[self.pr], jobs=[job], expected_jobs=["tests"], local=[local])
+        result = evidence.publication(self.plan, self.data, ci=True)
+        self.assertEqual(result.get("status"), "verified")
+        self.assertEqual(result["jobs"][0]["source"], "local_macos")
+        self.assertIsNone(result["jobs"][0]["conclusion"])
+        for fields in (dict(commit="b" * 40), dict(platform="Linux"), dict(exit_code=1), dict(shortage="")):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                evidence.publication(self.plan, dict(self.data, local=[dict(local, **fields)]), ci=True)
+        for fields in (dict(labels=["ubuntu-latest"]), dict(runner_name="assigned"),
+                       dict(steps=[{}]), dict(status="completed", conclusion="failure")):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                evidence.publication(self.plan, dict(self.data, jobs=[dict(job, **fields)]), ci=True)
+
+
 if __name__ == "__main__":
     unittest.main()

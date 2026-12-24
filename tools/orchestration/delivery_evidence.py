@@ -6,6 +6,10 @@ from inputs import digest, security_masking
 import metrics
 
 
+def publication(plan, evidence, ci=False):
+    return {}
+
+
 def workers(records, issue, head):
     """Keep only attribution from the Orca receipts. Never guess a missing model."""
     roles, tasks, dispatches = {}, set(), set()
