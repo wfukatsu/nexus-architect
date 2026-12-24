@@ -15,6 +15,23 @@ import phase_cache
 from inputs import digest, safe_path
 
 
+PLANNING = {"integrate-evaluations", "redesign", "design-microservices"}
+PLAN_TOPICS = (
+    followup.TOPICS["identity"] + "|" + followup.TOPICS["credentials"],
+    followup.TOPICS["idempotency"],
+    r"通知|\bnotif(?:y|ies|ied|ication|ications)\b",
+    r"管理(?:者|権限|操作)|\badmin(?:istrator)?s?\b",
+)
+
+
+def planning_references(source, text):
+    """Late decisions can supersede proposals made before the question had an ID."""
+    patterns = [pattern for pattern in PLAN_TOPICS if re.search(pattern, text, re.I)]
+    return {q["id"] for phase in consistency.PHASES
+            for q in source["phases"][phase]["handoff"]["questions"]
+            if any(re.search(pattern, q["question"], re.I) for pattern in patterns)}
+
+
 def verify_plan(project, source):
     """Rebuild the approved manifest, source snapshot, bundles and provider routes."""
     recovery = source.get("recovery", {})
@@ -49,7 +66,7 @@ def impact(source, reports, plan, answers, force=()):
               for q in source["phases"][phase]["handoff"]["questions"]
               if any(re.search(pattern, q["question"] + " " + q["impact"], re.I)
                      for pattern in followup.TOPICS.values())}
-    direct, paths, references = [], {}, {}
+    direct, paths, references, new_references = [], {}, {}, {}
     for name in ordered:
         paths[name] = handoff.paths(source, name)
         ids = {q["id"] for q in source["phases"][name]["handoff"]["questions"]}
@@ -57,7 +74,15 @@ def impact(source, reports, plan, answers, force=()):
             ids.update(shared)
         for path in paths[name]:
             ids.update(re.findall(r"(?<![A-Za-z0-9_-])OQ-\d+(?![A-Za-z0-9_-])", reports[path]))
-        if ids.intersection(changed) or name in forced or name in updated:
+        if name in PLANNING:
+            linked = planning_references(source, "\n".join(reports[path] for path in paths[name]))
+            ids.update(linked)
+            # An older candidate may have stored the answer without forwarding it to this author.
+            previous = source.get("impact", {}).get("references", {}).get(name, [])
+            missing = linked.intersection(answers).difference(previous, changed)
+            if missing:
+                new_references[name] = sorted(missing)
+        if ids.intersection(changed) or name in new_references or name in forced or name in updated:
             direct.append(name)
         references[name] = sorted(ids.intersection(set(answers) | set(changed)))
     indirect = followup.downstream(source, direct)
@@ -76,6 +101,8 @@ def impact(source, reports, plan, answers, force=()):
                 routes={n: plan["routes"][n] for n in order},
                 inputs={n: plan["inputs"][n] for n in order}, recovery=plan.get("recovery", {}))
     preview["instructions_changed"] = updated
+    if new_references:
+        preview["new_references"] = new_references
     preview["conditional"] = indirect if (forced or updated) and not changed else []
     preview["cache"] = phase_cache.decisions(source, preview, forced)
     return preview

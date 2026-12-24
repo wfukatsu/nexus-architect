@@ -210,12 +210,18 @@ modified artifacts cannot be reused. Reuse adds no provider attempts or charges.
 When upgrading a v1.5.0 design, the preview marks the data, API and security phases
 `instructions_changed` because they need the new decision table. Changes to shared decisions
 and questions can also invalidate a later phase that never received the original report.
+For integration, redesign and transformation planning, the preview also matches late questions
+to existing report text about identity, credentials, replay keys, notification or administrator
+permissions. Inspect `references` before dispatch. If an earlier run stored an answer without
+passing it to an affected planner, the next preview shows `new_references` and
+`answer_scope_changed`. Recheck the phase list and obtain a new approval even when `changed` is empty.
 
 ### Compare two designs before review
 
 The [EC sample decisions](orchestration-ec-answers.ja.json) group the
 42 original question IDs into 27 answers. Use only the 15 entries with `partial: true`
-in the four-phase scenario. Leave the rest blank. The full scenario uses all 27.
+in the original four-phase scenario. Leave the rest blank. The full scenario uses all 27.
+The original partial preview now also selects three upstream planning phases on that EC input.
 Check the question and its meaning against the current run's template before copying an
 answer. IDs can change between runs. Keep new questions open. These sample decisions
 are scoped to the EC exercise and confer no authority to dispatch workers.

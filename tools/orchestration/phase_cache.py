@@ -49,6 +49,7 @@ def decisions(source, preview, forced):
         require(previous["result"] == record["digest"], "changed cached artifact")
         reason = ("forced" if name in forced else
                   "instructions_changed" if name in preview["instructions_changed"] else
+                  "answer_scope_changed" if name in preview.get("new_references", {}) else
                   "answer_changed" if name in preview["direct"] else
                   "upstream_pending" if name in preview["indirect"] else "verified_inputs")
         result[name] = dict(reusable=reason == "verified_inputs", reason=reason,

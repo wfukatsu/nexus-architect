@@ -62,7 +62,8 @@ This command never dispatches a worker. Stop after reporting the result.
 For `rerun`, pass the completed design ID and `--answers=<file>`, `--force=<phase>` or both.
 Repeat `--force` for multiple phases. Use `--force=all` only on explicit request.
 Report each phase's `cache` reason, including conditional reuse. Point out shared answers in
-`references` sent to the data, API and security designers. Show changed IDs, direct
+`references` sent to planning, data, API and security authors. Show `new_references` for
+previously answered questions reaching a plan for the first time. Show changed IDs, direct
 and indirect effects, retained paths, the ordered phases, agents and inputs. Stop on
 `unchanged`. Use Step 2 for a changed plan. Preserve the original run. Use the new design
 ID for questions and audit. Start a fresh preview from the last completed design on failure.

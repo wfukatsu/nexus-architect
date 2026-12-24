@@ -369,6 +369,21 @@ class Analysis(unittest.TestCase):
         current = self.command(next_key, mode="questions")["template"]
         path.write_text(json.dumps(current), encoding="utf-8")
         self.assertEqual(self.command(next_key, args[1], mode="rerun")["status"], "unchanged")
+        # A pre-fix candidate can already hold every answer while reusing the stale plans.
+        path.write_text(json.dumps(answers), encoding="utf-8")
+        with patch("rerun.planning_references", return_value=set()):
+            previous = self.command(*args, mode="rerun")
+            self.assertNotEqual(previous["approval"], plan["approval"])
+            old = self.command(*args, "--approve=" + previous["approval"], mode="rerun")
+        old_key = "--run=" + old["id"]
+        current = self.command(old_key, mode="questions")["template"]
+        path.write_text(json.dumps(current), encoding="utf-8")
+        repair = self.command(old_key, args[1], mode="rerun")
+        self.assertFalse(repair["changed"])
+        self.assertCountEqual(repair["direct"], expected)
+        for phase, (ref, _) in expected.items():
+            self.assertEqual(repair["new_references"][phase], [ref])
+            self.assertEqual(repair["cache"][phase]["reason"], "answer_scope_changed")
 
     def test_late_identity_decision_reaches_earlier_contract_owners(self):
         self.phase_questions = {"design-security": [
