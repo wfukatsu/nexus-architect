@@ -1,18 +1,120 @@
 """Resolve an immutable full-design run and explicit answers for its downstream work."""
 import json
 from pathlib import Path
+import re
+import sys
 
 import adapters
 from adapters import require
 import analysis
-from execution import load, state_path
+from execution import load, save_text, state_path
 import handoff
 from inputs import digest, safe_path, security_masking
 import profiles
 
 
+def downstream(run, direct):
+    affected = set(direct)
+    while True:
+        added = {name for name, deps in run.get("dependencies", {}).items()
+                 if affected.intersection(deps + run.get("inputs", {}).get(name, {}).get("reports", []))}
+        if added <= affected:
+            return [name for name in run["phases"] if name in affected - set(direct)]
+        affected.update(added)
+
+
+def prioritize(run, groups):
+    patterns = {"identity": r"\b(?:issuer|subject|idp|oidc)\b|認証|主体|会員識別",
+                "credentials": r"password|パスワード|credential",
+                "idempotency": r"idempoten|冪等|べき等"}
+    for group in groups:
+        items = group["occurrences"]
+        phases = {q["phase"] for q in items}
+        text = " ".join([group["question"]] + [q["impact"] for q in items])
+        critical = bool(re.search(r"\bcritical\b|重大|致命", text, re.I)) or any(
+            i["severity"] == "critical" and re.search(patterns[i["topic"]], text, re.I)
+            for i in run.get("consistency", []))
+        group["priority"] = dict(fork=any(q["impact"].startswith("design-forking:") for q in items),
+                                 critical=critical, downstream=downstream(run, phases))
+
+    def rank(group):
+        priority = group["priority"]
+        return (not priority["fork"], not priority["critical"], -len(priority["downstream"]),
+                int(group["ids"][0][3:]))
+    groups.sort(key=rank)
+
+
+def choices(group):
+    result = []
+    for q in group["occurrences"]:
+        # Only a spaced slash outside parentheses separates alternatives.
+        tokens = re.split(r"(\s+/\s+|[（()）])", q["options"])
+        option, depth = "", 0
+        for token in tokens:
+            if token.strip() == "/" and depth == 0:
+                result.append(option.strip())
+                option = ""
+            else:
+                option += token
+                depth += int(token in ("(", "（")) - int(token in (")", "）"))
+        result.append(option.strip())
+    return list(dict.fromkeys(v for v in result if v))
+
+
+def valid_answer(value):
+    return (isinstance(value, str) and value.strip() and value.replace("\u3000", " ").isprintable()
+            and not value.endswith("\\") and not security_masking.scan_text(value))
+
+
 def interview(run, filename, stream):
-    return None
+    path = Path(filename)
+    require(not path.is_symlink(), "unsafe answers file")
+    listing, answers = questions(run, path if path.exists() else None)
+    template = listing["template"]
+    template["answers"].update(answers)
+
+    def checkpoint():
+        text = json.dumps(template, indent=2, ensure_ascii=False) + "\n"
+        require(len(text.encode("utf-8")) <= 65536, "answers file too large")
+        save_text(path, text)
+
+    if not path.exists():
+        checkpoint()
+    for group in listing["questions"]:
+        if "answer" in group:
+            continue
+        print("\n" + ", ".join(group["ids"]), group["question"], file=sys.stderr)
+        priority = group["priority"]
+        print("Design fork: %s / Critical: %s / Downstream: %s" %
+              (priority["fork"], priority["critical"], ", ".join(priority["downstream"])), file=sys.stderr)
+        for q in group["occurrences"]:
+            print(q["phase"], q["role"], q["owner"], q["impact"], file=sys.stderr)
+        options = choices(group)
+        for number, option in enumerate(options, 1):
+            print("%d. %s" % (number, option), file=sys.stderr)
+        while True:
+            print("番号または自由記述 / number or text (Enter: defer, :quit: save and exit) > ",
+                  end="", file=sys.stderr, flush=True)
+            line = stream.readline()
+            if not line or line.strip() == ":quit":
+                return questions(run, path)[0]
+            value = line.rstrip("\r\n")
+            if not value.strip():
+                break
+            if value.strip().isdecimal():
+                if len(value.strip()) > 5 or not 1 <= int(value) <= len(options):
+                    print("Invalid choice.", file=sys.stderr)
+                    continue
+                value = options[int(value) - 1]
+            elif value.startswith(":text "):
+                value = value[6:]
+            if not valid_answer(value):
+                print("Use one line without secrets.", file=sys.stderr)
+                continue
+            template["answers"].update(dict.fromkeys(group["ids"], value))
+            checkpoint()
+            break
+    return questions(run, path)[0]
 
 
 def source(project, key):
@@ -43,6 +145,8 @@ def questions(run, filename=None):
     groups = handoff.question_groups(run)
     template = dict(run=run["id"], questions_digest=digest(groups),
                     answers={g["ids"][0]: "" for g in groups})
+    # Keep v1.5.0 answer digests independent of presentation order and ranking.
+    prioritize(run, groups)
     submitted = {}
     if filename:
         path = Path(filename)
@@ -58,8 +162,7 @@ def questions(run, filename=None):
     answers, unanswered = {}, []
     for group in groups:
         values = [submitted[k] for k in group["ids"] if k in submitted and submitted[k] != ""]
-        require(all(isinstance(v, str) and v.strip() and v.replace("\u3000", " ").isprintable()
-                    and not v.endswith("\\") and not security_masking.scan_text(v) for v in values),
+        require(all(valid_answer(v) for v in values),
                 "use single-line, non-sensitive answers")
         require(len(set(values)) <= 1, "conflicting answers for repeated question IDs")
         if values:

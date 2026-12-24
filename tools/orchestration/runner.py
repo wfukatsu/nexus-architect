@@ -161,6 +161,7 @@ def main(argv):
     questions.add_argument("project")
     questions.add_argument("--run", required=True)
     questions.add_argument("--answers")
+    questions.add_argument("--interactive", action="store_true")
     audit = commands.add_parser("audit", allow_abbrev=False)
     audit.add_argument("project")
     audit.add_argument("--run", required=True)
@@ -185,10 +186,17 @@ def main(argv):
         if args.command == "status":
             result = load(state_path(project, args.run))
         elif args.command == "questions":
+            import consistency
             import followup
-            run, _ = followup.source(project, args.run)
-            result, _ = followup.questions(run, args.answers)
-            result["status"] = "preview"
+            run, files = followup.source(project, args.run)
+            run["consistency"] = consistency.check(files)
+            if args.interactive:
+                require(args.answers and sys.stdin.isatty(), "--interactive needs --answers and a terminal")
+                result = followup.interview(run, args.answers, sys.stdin)
+                result["status"] = "saved"
+            else:
+                result, _ = followup.questions(run, args.answers)
+                result["status"] = "preview"
         elif args.command == "audit":
             import full_review
             result = full_review.execute(project, args)
