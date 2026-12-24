@@ -188,7 +188,8 @@ def main(argv):
     delivery.add_argument("project")
     delivery.add_argument("--run", required=True)
     delivery.add_argument("--repo", required=True)
-    delivery.add_argument("--stage", choices=["prepare", "implement", "test", "pr"], default="prepare")
+    delivery.add_argument("--stage", choices=["prepare", "backlog", "implement", "test", "pr"], default="prepare")
+    delivery.add_argument("--evidence", type=Path)
     delivery.add_argument("--issue")
     delivery.add_argument("--approve")
     status = commands.add_parser("status", allow_abbrev=False)
@@ -225,6 +226,13 @@ def main(argv):
             result = remediation.inspect(project, args.run)
         elif args.command == "delivery":
             import delivery
+            require(bool(args.evidence) == (args.stage == "backlog"), "backlog requires --evidence=<file>")
+            if args.evidence:
+                import followup
+                require(args.evidence.is_file() and not args.evidence.is_symlink()
+                        and args.evidence.stat().st_size <= 4 * 1024 * 1024, "invalid evidence file")
+                args.evidence = json.loads(args.evidence.read_text(encoding="utf-8"),
+                                           object_pairs_hook=followup.unique_keys)
             result = delivery.execute(project, args)
         elif args.command == "analysis":
             from analysis import run_analysis

@@ -75,7 +75,7 @@ def reviewed(project, key):
 
 def backlog(source):
     # Inputs to export-backlog, never a second tracker or a fabricated Issue manifest.
-    return [dict(phase=name, decision=d["decision"], reason=d["reason"],
+    return [dict(id="decision-" + digest([name, d])[:16], phase=name, decision=d["decision"], reason=d["reason"],
                  report=d["source_file"], evidence=d["evidence"])
             for name, record in source["phases"].items()
             for d in record["handoff"]["decisions"]
@@ -183,8 +183,14 @@ def execute(project, args):
         check_origin(workspace, args.repo)
         receipt = load(safe_path(workspace, "work/orchestration-handoff.json"))
         require(receipt["audit"] == audit and receipt["run"] == args.run and receipt["repo"] == args.repo
+                and receipt["base"] == base and receipt["project"] == str(project)
+                and receipt["workspace"] == str(workspace) and receipt["backlog"] == backlog(source)
                 and receipt["files"] == digest(files) and all(read_text(workspace, p) == body
                 for p, body in files.items() if p != registry_check.REGISTRY), "reviewed handoff changed")
+        if args.stage == "backlog":
+            import delivery_evidence
+            require(not args.issue and not args.approve, "backlog check is read-only")
+            return delivery_evidence.backlog(receipt, args.evidence["manifest"], args.evidence["existing"])
         issue_step(workspace, args, plan, receipt)
     approval = digest(plan)
     if not args.approve:
