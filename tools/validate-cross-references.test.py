@@ -60,6 +60,20 @@ def main():
         check("a self-reference to a numbered heading and a file-qualified reference are clean",
               code == 0 and found == [] and "clean" in p.stdout, p.stderr)
 
+        aliases = project(root, "aliases", {DOC: HEADINGS + (
+            "引用の略記: TP = reports/03_design/transformation-plan.md、ENV = キットの rules/infra/environments.md。\n"
+            "ENV §0。参照は TP §7。\n"
+            "See ENV §1 and §15 here.\n"
+            "~~~text\nFAKE = rules/infra/environments.md\n~~~\n"
+            "FAKE §16, XENV §17, ENV text §18.\n"
+            "LOCAL = configuration\nLOCAL §19.\n"
+            "SELF = reports/03_design/api-design.md\nSELF §21.\n"),
+            "reports/other.md": "ENV §20\n"})
+        code, found, _ = run(aliases)
+        check("only a directly preceding Markdown alias declared outside fences in this file qualifies a section",
+              code == 1 and len(found) == 7 and all(any("§" + str(i) in f for f in found)
+                                                    for i in range(15, 22)), found)
+
         phantom = project(root, "phantom", {DOC: HEADINGS + "See §9 for retries.\n"})
         code, found, _ = run(phantom)
         check("a § to no heading of the file is a phantom reference: exit 1, line named",

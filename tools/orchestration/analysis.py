@@ -181,7 +181,7 @@ def collect(base, paths, phase, language="en", publishing=False):
     return results
 
 
-def generate(workspace, run, name, sources, kit, prior, update, revision=False):
+def generate(workspace, run, name, sources, kit, prior, update, revision=False, validation_inputs=None):
     phase = run["phases"][name]
     with tempfile.TemporaryDirectory(dir=workspace, prefix="nx-analysis-") as tmp:
         folder = Path(tmp)
@@ -200,8 +200,8 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False):
                 (design_review.REVISION if revision else "") +
                 (" Use legacy analysis, minimal depth, no UI or UX phase. Create all listed Markdown "
                  "files relative to project, making directories as needed. " if run["scope"] != "full-design"
-                 else design_outputs.RULES + (design_outputs.API + design_outputs.retry_guidance(
-                     phase.get("history", [])) if name == "design-api" else "") +
+                 else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
+                 design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
@@ -219,7 +219,10 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False):
         stage = Path(tmp).resolve()
         put(stage, {**files, "work/pipeline-progress.json": '{"options":{"eli5":"technical"}}'})
         validate(stage, files)
-        if name == "design-api":
+        if run["scope"] == "full-design":
+            # Cross-report checks need prior outputs, including contracts that cost routing
+            # deliberately omits from this worker's inputs. Keep them on the coordinator.
+            put(stage, validation_inputs or {})
             design_outputs.validate(stage, files)
     return files, data
 
@@ -296,8 +299,10 @@ def execute(path, run, workspace, sources, kits, prior):
             scope = run["inputs"][name]
             upstream = {p: prior[p] for dep in scope["reports"] for p in handoff.paths(run, dep)}
             upstream.update(handoff.views(run, earlier))
+            checked = ({p: prior[p] for dep in earlier for p in handoff.paths(run, dep)}
+                       if run["scope"] == "full-design" else None)
             return generate(workspace, run, name, sources if scope["source"] else {},
-                            kits[name], upstream, update)
+                            kits[name], upstream, update, validation_inputs=checked)
         except (OSError, ValueError, TypeError, KeyError, subprocess.TimeoutExpired) as error:
             state = "failed" if record["worker_status"] in ("failed", "completed") else "unconfirmed"
             message = str(error) if type(error) in (ValueError, TimeoutError, design_outputs.Rejection) else type(error).__name__

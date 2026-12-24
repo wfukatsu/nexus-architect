@@ -38,6 +38,7 @@ API = (
 )
 CONTRACTS = {"rest": "openapi", "asyncapi": "asyncapi", "grpc": "grpc", "graphql": "graphql"}
 FAILED = "API checks failed: "
+REFERENCES = "Cross-reference checks failed: "
 INVALID = "invalid API style decisions"
 STYLE_FIELDS = ("surface_id", "scalardb_backed", *styles.STRING_FIELDS, *styles.STRING_LIST_FIELDS)
 # Validator stderr can contain arbitrary worker-authored identifiers, YAML, or file content.
@@ -46,7 +47,7 @@ LABELS = ("no operationId", "operationId also used", "no security", "no x-author
           "inline request schema", "inline success schema", "no success response", "no error response",
           "no success example", "no error example", "error response is not application/problem+json",
           "is not in problem-types.md", "the registry allows", "unresolved", "cannot read",
-          "[problem-status]", "[problem-slug]", "[op-total]", "[section-ref]")
+          "[problem-status]", "[problem-slug]", "[op-total]", "[phantom-ref]", "[ns-variant]", "[schema-count]")
 
 
 class Rejection(ValueError):
@@ -65,7 +66,11 @@ def retry_guidance(history):
                     "graphql, hybrid, grpc or asyncapi. Set scalardb_backed to the JSON boolean false. "
                     "Use nonempty arrays of nonempty strings for " + ", ".join(styles.STRING_LIST_FIELDS) +
                     ". All remaining required fields must be nonempty strings, even in Japanese. ")
-    checks = [error for error in errors if error.startswith(FAILED)]
+    checks = [error for error in errors if error.startswith(FAILED) or
+              (error.startswith(REFERENCES) and any(tag in error for tag in ("[problem-status]", "[problem-slug]")))]
+    if any(error.startswith(REFERENCES) for error in errors):
+        guidance += (" Recheck each section reference against its numbered heading. Qualify external "
+                     "references with the Markdown filename. Check totals against the supplied contracts. ")
     return guidance + contract_guidance(checks)
 
 
@@ -126,10 +131,12 @@ def render(files, language):
 
 def validate(stage, files):
     """Use trusted validators only on the coordinator's private copy."""
+    checks = [("validate-cross-references.py", REFERENCES)]
     if any(p.startswith(SPECS + "openapi/") for p in files):
-        for tool in ("validate-openapi-contract.py", "validate-cross-references.py"):
-            checked = subprocess.run([sys.executable, str(TOOLS / tool), str(stage)], capture_output=True,
-                                     timeout=60)
-            if checked.returncode:
-                counts = {label: checked.stderr.count(label.encode()) for label in LABELS}
-                raise Rejection(tool, FAILED + tool, {k: v for k, v in counts.items() if v})
+        checks.insert(0, ("validate-openapi-contract.py", FAILED))
+    for tool, prefix in checks:
+        checked = subprocess.run([sys.executable, str(TOOLS / tool), str(stage)], capture_output=True,
+                                 timeout=60)
+        if checked.returncode:
+            counts = {label: checked.stderr.count(label.encode()) for label in LABELS}
+            raise Rejection(tool, prefix + tool, {k: v for k, v in counts.items() if v})
