@@ -302,7 +302,7 @@ class Analysis(unittest.TestCase):
 
     def test_full_audit_excludes_authors_and_reviews_the_patch_again(self):
         source = self.full_source()
-        args = ["--run=" + source["id"], "--reviewers=codex,claude", "--max-revisions=1"]
+        args = ["--run=" + source["id"], "--reviewers=codex,claude,antigravity", "--max-revisions=1"]
         path = source["outputs"]["design-infrastructure"][0]
         self.command(*args, "--reviewers=codex", mode="audit", rc=1)
         preview = self.command(*args, mode="audit")
@@ -326,12 +326,34 @@ class Analysis(unittest.TestCase):
             run = self.command(*args, "--approve=" + preview["approval"], mode="audit")
         self.assertEqual(run["review_status"], "clear")
         self.assertEqual(len(run["reviews"]), 2)
+        self.assertEqual(len(run["reviews"][0]["grouped_findings"][0]["opinions"]), 2)
+        self.assertEqual(run["reviews"][1]["change"]["before_round"], 0)
         self.assertIn("Corrected heading", (Path(run["latest_output"]) / path).read_text(encoding="utf-8"))
         self.assertNotIn("Corrected heading", (Path(source["output"]) / path).read_text(encoding="utf-8"))
         self.assertEqual(dashboard.overview(run)["review_rounds"], 2)
         self.command(*args, "--approve=" + preview["approval"], mode="audit", rc=1)
         blocked = self.command("--run=" + run["id"], "--repo=example/shop", mode="delivery", rc=1)
         self.assertIn("unanswered", blocked["error"])
+
+    def test_disagreement_stops_before_edit_dispatch(self):
+        source = self.full_source()
+        args = ["--run=" + source["id"], "--reviewers=codex,claude,antigravity", "--max-revisions=1"]
+        path = source["outputs"]["design-infrastructure"][0]
+        preview = self.command(*args, mode="audit")
+
+        def reviewer(agent, files, *args, **kwargs):
+            self.assertEqual(set(files), set(preview["assignments"][agent]))
+            findings = []
+            if path in files:
+                findings.append(dict(path=path, severity="minor", evidence="# Test",
+                                     issue="[edit] use " + agent + " heading"))
+            return dict(reviewed=list(files), summary="read", limitations=[], findings=findings)
+
+        with patch("adapters.supervised", reviewer), patch("full_review.propose", return_value={"edits":[]}) as edit:
+            result = self.command(*args, "--approve=" + preview["approval"], mode="audit")
+        self.assertEqual(result["stop_reason"], "human_review")
+        self.assertEqual(dashboard.overview(result)["quality"]["disagreements"], 1)
+        edit.assert_not_called()
 
     def test_new_audit_requires_independent_evidence_to_resolve_a_critical_issue(self):
         from consistency import DATA

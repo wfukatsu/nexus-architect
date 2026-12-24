@@ -67,6 +67,9 @@ class Coverage(unittest.TestCase):
         self.assertEqual(len(result), 1)
         self.assertTrue(result[0]["disagreement"])
         self.assertEqual(len(result[0]["opinions"]), 3)
+        different = review_scope.merge([dict(f, reviewer="codex"),
+                                        dict(f, reviewer="claude", issue="[decision] add receipt")])
+        self.assertTrue(different[0]["disagreement"])
 
 
 class Usage(unittest.TestCase):
