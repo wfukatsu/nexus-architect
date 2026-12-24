@@ -181,6 +181,8 @@ def main(argv):
     compare.add_argument("project")
     compare.add_argument("--run", required=True)
     compare.add_argument("--baseline", required=True)
+    compare.add_argument("--design-only", action="store_true")
+    compare.add_argument("--local-usage", type=Path)
     triage = commands.add_parser("triage", allow_abbrev=False)
     triage.add_argument("project")
     triage.add_argument("--run", required=True)

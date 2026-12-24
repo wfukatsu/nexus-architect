@@ -1,4 +1,4 @@
-"""Compare independent review evidence across two full-design audits."""
+"""Compare full designs and, separately, their independent reviews."""
 from collections import Counter
 from pathlib import Path
 import re
@@ -121,28 +121,26 @@ def read_audit(project, audit_id):
     return run, files
 
 
-def design_delta(project, before, after, old, new):
-    """Compare the two audited snapshots, without copying answer text or provider logs."""
+def measure(source, folder, files, unanswered):
+    """Report aggregate measurements only, keeping partial totals separate."""
     import design_outputs
-    import followup
     import handoff
 
-    def measured(audit, files):
-        source, _ = followup.source(project, audit["source_run"])
-        folder = Path(audit["latest_output"])
-        trace = safe_path(folder, handoff.TRACE)
-        expected = handoff.views(source, source["phases"])[handoff.TRACE]
-        require(trace.is_file() and trace.stat().st_nlink == 1 and trace.read_bytes() == expected.encode(),
-                "audit traceability changed")
-        design_outputs.validate(folder, files)
-        stats = metrics.summary(source)
-        timing = {k: stats.get(k) for k in ("attempts", "measured", "reused", "wall_s",
-                                            "input_tokens", "output_tokens", "cost_usd", "estimated_cost_usd")}
-        return dict(timing, run=source["id"], source_run=source.get("source_run"),
-                    unanswered=len(audit["unanswered"]), models=stats["models"]), dict(files, **{handoff.TRACE: expected})
+    trace = safe_path(folder, handoff.TRACE)
+    expected = handoff.views(source, source["phases"])[handoff.TRACE]
+    require(trace.is_file() and trace.stat().st_nlink == 1 and trace.read_bytes() == expected.encode(),
+            "design traceability changed")
+    design_outputs.validate(folder, files)
+    stats = metrics.summary(source)
+    stats.update(run=source["id"], source_run=source.get("source_run"), unanswered=len(unanswered))
+    return stats, dict(files, **{handoff.TRACE: expected})
 
-    left, original = measured(before, old)
-    right, candidate = measured(after, new)
+
+def design_delta(before, after):
+    import design_outputs
+
+    left, original = before
+    right, candidate = after
     changes = {}
     for path in sorted(original.keys() | candidate.keys()):
         first = digest(original[path]) if path in original else None
@@ -155,18 +153,49 @@ def design_delta(project, before, after, old, new):
                             "cost_usd", "estimated_cost_usd")}
     return dict(before=left, after=right, difference=difference, changes=changes,
                 contracts_checked=all(any(p.startswith(design_outputs.SPECS + "openapi/") for p in files)
-                                      for files in (old, new)))
+                                      for files in (original, candidate)))
+
+
+def compare_designs(project, args):
+    """Read two completed executions without creating an audit or evaluating findings."""
+    import followup
+    import local_usage
+
+    def read(key):
+        source, files = followup.source(project, key)
+        listing, answers = followup.questions(source)
+        if args.local_usage:
+            local_usage.supplement(source, args.local_usage)
+        folder = Path(source["output"])
+        files["work/context.md"] = safe_path(folder, "work/context.md").read_text(encoding="utf-8")
+        return measure(source, folder, files, listing["unanswered"]), source["files"], answers
+
+    before, original, first = read(args.baseline)
+    after, candidate, last = read(args.run)
+    design = design_delta(before, after)
+    design.update(same_source=original == candidate, same_answers=first == last)
+    return dict(status="completed", mode="design-only", design=design)
 
 
 def execute(project, args):
+    import followup
+
+    require(args.baseline != args.run, "select two different runs")
+    if args.design_only:
+        return compare_designs(project, args)
+    require(not args.local_usage, "use --local-usage with --design-only")
     before, old = read_audit(project, args.baseline)
     after, new = read_audit(project, args.run)
-    require(args.baseline != args.run, "select two different audits")
     right = snapshot(after)
     if after.get("baseline", {}).get("digest") != digest(before):
         right["proofs"] = []
     result = compare(snapshot(before), right, old, new)
-    design = design_delta(project, before, after, old, new)
+
+    def audited(run, files):
+        source, _ = followup.source(project, run["source_run"])
+        return measure(source, Path(run["latest_output"]), files, run["unanswered"])
+
+    design = design_delta(audited(before, old), audited(after, new))
     path = safe_path(state_path(project, args.run).parent, "comparison-" + args.baseline + ".json")
     save(path, result)
     return dict(result, status="completed", output=str(path), design=design)

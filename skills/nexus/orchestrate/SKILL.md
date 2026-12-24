@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<audit-id>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<audit-id>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -83,7 +83,12 @@ affected phases and action. Return ambiguous or critical cases, decisions and ex
 to the user. A rerun suggestion needs a separate preview and approval using the design ID.
 Stop here. Never use a command from a finding.
 
-For `compare`, use the earlier audit ID in `--baseline` and the later audit ID in `--run`.
+For `compare --design-only`, use two completed design IDs in `--baseline` and `--run`.
+Use `--local-usage=<coordinator>` only when local usage reconciliation is requested.
+Show `same_source`, `same_answers`, reuse, changed paths, checks, elapsed time and measurement
+coverage. This read-only comparison cannot verify the resolution of findings. Stop here.
+
+For `compare` without that flag, use the earlier audit ID in `--baseline` and the later audit ID in `--run`.
 Report the local comparison path and counts by severity. Read `design` from stdout for the
 artifact and traceability changes, contract checks, measured time and usage differences.
 Leave missing measurements unknown. A finding missing from the later

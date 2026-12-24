@@ -211,6 +211,20 @@ When upgrading a v1.5.0 design, the preview marks the data, API and security pha
 `instructions_changed` because they need the new decision table. Changes to shared decisions
 and questions can also invalidate a later phase that never received the original report.
 
+### Compare two designs before review
+
+```bash
+python3 "$runner" compare "$project" --design-only --baseline="$partial_id" --run="$full_id"
+```
+
+Use two completed full-design IDs, including selective reruns. The local check verifies
+both report sets, contracts and traceability, then prints hashes and measurements to stdout.
+It never writes an audit or marks a finding resolved. Differences are later minus earlier.
+Check `same_source` (masked snapshots) and `same_answers` (applied ID-to-answer maps)
+before interpreting the timings. With `--local-usage="$coordinator"` both runs must belong
+to the same Orca worktree. Partial token totals appear under `known_input_tokens` and
+`known_output_tokens`. Their differences stay unknown until all attempts are measured.
+
 ### Compare independent audits
 
 ```bash
