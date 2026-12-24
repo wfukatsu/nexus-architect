@@ -173,7 +173,7 @@ def execute(project, args):
                 and {p: digest(v) for p, v in snapshot.items()} == source["files"],
                 "commit the reviewed source and keep reports and work out of Git")
         plan.update(backlog=backlog(source),
-                    command="/architect:export-backlog --target=github --repo=" + args.repo)
+                    command="/architect:export-backlog --target=github --dry-run --repo=" + args.repo)
     else:
         require(workspace.is_dir() and workspace.resolve() == workspace
                 and Path(git(workspace, "rev-parse", "--show-toplevel")).resolve() == workspace

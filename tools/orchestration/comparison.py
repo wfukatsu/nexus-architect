@@ -1,11 +1,13 @@
 """Compare independent review evidence across two full-design audits."""
 from collections import Counter
+from pathlib import Path
 import re
 
 from adapters import require
 from inputs import digest, safe_path, MAX_BYTES
 from execution import load, state_path, save
 import review_result
+import metrics
 
 STATUSES = ("resolved", "continuing", "new", "unverified")
 
@@ -119,6 +121,43 @@ def read_audit(project, audit_id):
     return run, files
 
 
+def design_delta(project, before, after, old, new):
+    """Compare the two audited snapshots, without copying answer text or provider logs."""
+    import design_outputs
+    import followup
+    import handoff
+
+    def measured(audit, files):
+        source, _ = followup.source(project, audit["source_run"])
+        folder = Path(audit["latest_output"])
+        trace = safe_path(folder, handoff.TRACE)
+        expected = handoff.views(source, source["phases"])[handoff.TRACE]
+        require(trace.is_file() and trace.stat().st_nlink == 1 and trace.read_bytes() == expected.encode(),
+                "audit traceability changed")
+        design_outputs.validate(folder, files)
+        stats = metrics.summary(source)
+        timing = {k: stats.get(k) for k in ("attempts", "measured", "reused", "wall_s",
+                                            "input_tokens", "output_tokens", "cost_usd", "estimated_cost_usd")}
+        return dict(timing, run=source["id"], source_run=source.get("source_run"),
+                    unanswered=len(audit["unanswered"]), models=stats["models"]), dict(files, **{handoff.TRACE: expected})
+
+    left, original = measured(before, old)
+    right, candidate = measured(after, new)
+    changes = {}
+    for path in sorted(original.keys() | candidate.keys()):
+        first = digest(original[path]) if path in original else None
+        last = digest(candidate[path]) if path in candidate else None
+        status = ("added" if first is None else "removed" if last is None else
+                  "unchanged" if first == last else "changed")
+        changes[path] = dict(status=status, before=first, after=last)
+    difference = {k: right[k] - left[k] if left[k] is not None and right[k] is not None else None
+                  for k in ("attempts", "reused", "wall_s", "input_tokens", "output_tokens",
+                            "cost_usd", "estimated_cost_usd")}
+    return dict(before=left, after=right, difference=difference, changes=changes,
+                contracts_checked=all(any(p.startswith(design_outputs.SPECS + "openapi/") for p in files)
+                                      for files in (old, new)))
+
+
 def execute(project, args):
     before, old = read_audit(project, args.baseline)
     after, new = read_audit(project, args.run)
@@ -127,6 +166,7 @@ def execute(project, args):
     if after.get("baseline", {}).get("digest") != digest(before):
         right["proofs"] = []
     result = compare(snapshot(before), right, old, new)
+    design = design_delta(project, before, after, old, new)
     path = safe_path(state_path(project, args.run).parent, "comparison-" + args.baseline + ".json")
     save(path, result)
-    return dict(result, status="completed", output=str(path))
+    return dict(result, status="completed", output=str(path), design=design)
