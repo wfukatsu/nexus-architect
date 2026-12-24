@@ -349,6 +349,12 @@ Nexus 用の計測記録（各 64 KiB 以下）を照合できます。以下の
 不明な項目は省略してください。会話本文や認証情報を含めないでください。作業場所、実行 ID、
 タスク ID、ディスパッチ ID、時間帯が一致する記録が複数ある場合やモデルが異なる場合は不明のままです。
 
+ローカルの収集ツールで `*.jsonl`（各 64 KiB 以下）を作る場合は、各行に同じ項目を含め、
+`"result"` と同じ階層に `"event":"result"` を付けます。照合対象は最終結果だけです。
+Orca が一部の値を報告済みなら、両方にある値がすべて一致したときだけ欠損を補います。
+計測値が異なる場合は `counter_mismatch` と表示し、元の値を保ちます。トークン数が
+すべて揃っても、提供元が料金を報告していなければ報告額は不明です。
+
 ```json
 {"cwd":"/absolute/coordinator","orca_run":"run_example","task":"task_example","dispatch":"ctx_example",
  "timestamp":"2026-12-24T02:00:00Z","result":{"model":"example","usage":{"input_tokens":120,

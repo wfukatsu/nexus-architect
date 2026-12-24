@@ -418,6 +418,12 @@ the routing fields and counters shown below. Omit unknown fields. Never copy ses
 or credentials. Exactly one record must match the workspace, run, task, dispatch and time
 window. An ambiguous match or model mismatch leaves the measurements unknown.
 
+A local collector can also write `*.jsonl` files of up to 64 KiB. Use the same fields
+on each line and include `"event":"result"` alongside `"result"`. Only final events
+count. If Orca already reported part of the usage, the local record can fill gaps
+only when every shared value agrees. A `counter_mismatch` preserves the original
+measurements. An absent provider charge stays unknown even when token counts are complete.
+
 ```json
 {"cwd":"/absolute/coordinator","orca_run":"run_example","task":"task_example","dispatch":"ctx_example",
  "timestamp":"2026-12-24T02:00:00Z","result":{"model":"example","usage":{"input_tokens":120,

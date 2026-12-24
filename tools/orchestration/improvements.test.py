@@ -151,6 +151,10 @@ class Usage(unittest.TestCase):
             check(dict(event, result=dict(self.envelope, total_cost_usd=0.02)))
             self.assertEqual(task.get("usage_reason"), "counter_mismatch")
             self.assertEqual(task["usage"], {"input_tokens": 30, "cost_usd": 0.01})
+            task["usage"]["model"] = "gemini-test"
+            check(dict(event, result=dict(self.envelope, model="other")))
+            self.assertEqual(task.get("usage_reason"), "model_mismatch")
+            self.assertNotIn("output_tokens", task["usage"])
             check(dict(event, event="step_update"), event)
             self.assertEqual(task["usage"]["output_tokens"], 9)
             self.assertEqual(task["usage"]["cost_usd"], 0.01)

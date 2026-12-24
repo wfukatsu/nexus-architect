@@ -24,6 +24,7 @@ def candidates(agent, cwd, start, end):
         directory = Path(cwd) / "work/orchestration/usage"
         if directory.resolve() == directory:
             yield from directory.glob("*.json")
+            yield from directory.glob("*.jsonl")
     elif agent == "claude":
         home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
         directory = home / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", cwd)
@@ -73,6 +74,28 @@ def claude_totals(messages):
     return result
 
 
+def antigravity_samples(path, attempt, cwd, start, end):
+    """A trusted local collector attaches routing to each final event. Never parse worker text."""
+    if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1 or path.stat().st_size > 65536:
+        return
+    keys = ("task", "dispatch", "orca_run")
+    if not all(isinstance(attempt.get(k), str) and attempt[k] for k in keys):
+        return
+    contents = path.read_text(encoding="utf-8")
+    stream = path.suffix == ".jsonl"
+    for line in contents.splitlines() if stream else [contents]:
+        if not line.strip():
+            continue
+        event = json.loads(line)
+        if (event.get("event", None if stream else "result") != "result" or event.get("cwd") != cwd
+                or any(event.get(k) != attempt[k] for k in keys)
+                or not start <= timestamp(event["timestamp"]) <= end + 30):
+            continue
+        sample = metrics.provider_usage(event.get("result"))
+        if sample.keys() - {"model"}:
+            yield sample
+
+
 def measure(path, agent, attempt, cwd):
     """Match both dispatch identifiers in the initial user message, before any usage."""
     if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1:
@@ -81,14 +104,6 @@ def measure(path, agent, attempt, cwd):
     ids = [attempt[k] for k in ("task", "dispatch")]
     if not all(isinstance(s, str) and s for s in ids):
         return {}
-    if agent == "antigravity":
-        if path.stat().st_size > 65536 or not attempt.get("orca_run"):
-            return {}
-        event = json.loads(path.read_text(encoding="utf-8"))
-        if (event.get("cwd") != cwd or any(event.get(k) != attempt[k] for k in ("task", "dispatch", "orca_run"))
-                or not start <= timestamp(event["timestamp"]) <= end + 30):
-            return {}
-        return metrics.provider_usage(event.get("result"))
     anchored, messages, total = False, {}, {}
     models = set()
     with path.open("rb") as stream:
@@ -147,18 +162,30 @@ def supplement(run, workspace):
         for record in task.get("history", []) + [task]:
             settled = (record.get("status") == "completed" or
                        (record.get("status") == "failed" and record.get("worker_status") == "completed"))
-            if not settled or record.get("reused_from") or set(record.get("usage", {})) - {"model"}:
+            provider = record.get("agent", agent)
+            reported = record.get("usage", {})
+            if not settled or record.get("reused_from"):
+                continue
+            if provider == "antigravity":
+                if reported.get("source") or {"input_tokens", "output_tokens", "model", "cost_usd"} <= reported.keys():
+                    continue
+            elif reported.keys() - {"model"}:
                 continue
             try:
                 start, end = (timestamp(record[k]) for k in ("started_at", "finished_at"))
-                matches = [sample for path in candidates(record.get("agent", agent), cwd, start, end)
-                           if (sample := measure(path, record.get("agent", agent), record, cwd))]
+                paths = candidates(provider, cwd, start, end)
+                if provider == "antigravity":
+                    matches = [s for path in paths for s in antigravity_samples(path, record, cwd, start, end)]
+                else:
+                    matches = [sample for path in paths if (sample := measure(path, provider, record, cwd))]
                 if len(matches) == 1:
-                    model = record.get("usage", {}).get("model")
-                    if model and matches[0].get("model", model) != model:
-                        record["usage_reason"] = "model_mismatch"
+                    sample = matches[0]
+                    conflicts = {k for k in reported.keys() & sample.keys() if reported[k] != sample[k]}
+                    if conflicts:
+                        record["usage_reason"] = "model_mismatch" if "model" in conflicts else "counter_mismatch"
                         continue
-                    record["usage"] = dict(record.get("usage", {}), **matches[0], source="local-session")
+                    if sample.keys() - reported.keys():
+                        record["usage"] = dict(sample, **reported, source="local-session")
                     record.pop("usage_reason", None)
                 else:
                     record["usage_reason"] = "ambiguous" if matches else "no_matching_counters"
