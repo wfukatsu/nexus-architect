@@ -7,7 +7,70 @@ import metrics
 
 
 def publication(plan, evidence, ci=False):
-    return {}
+    """Inspect snapshots only. A successful check never pushes, opens or merges a PR."""
+    repo, head, branch = plan["repo"], plan["head"], plan["branch"]
+    roles = workers(evidence["workers"], plan["issue"], head)
+    review = evidence["review"]
+    require(review["item"] == plan["issue"] and review["commit"] == head and review["verdict"] == "PASS"
+            and review["unresolved_critical"] == 0 and review["blocking"] == []
+            and sorted(review["files"]) == sorted(plan["changes"]), "incomplete or stale code review")
+    remote, prs = evidence["remote_head"], evidence["pulls"]
+    require(remote in (None, head) and isinstance(prs, list) and len(prs) <= 1,
+            "different remote head or ambiguous PR history")
+    base = evidence["base_branch"]
+    require(base and base != branch and re.fullmatch(r"[\w./-]+", base), "invalid target branch")
+    result = dict(status="preview", repo=repo, issue=plan["issue"], number=plan["number"], head=head,
+                  branch=branch, base_branch=base, changes=plan["changes"], gate=plan["gate"], workers=roles)
+    if not prs:
+        require(not ci and not plan.get("pr"), "need a matching PR before checking CI")
+        return dict(result, next="confirm_push" if remote is None else "confirm_pr")
+    pr = prs[0]
+    number = pr["number"]
+    require(remote == head and type(number) is int and number > 0 and pr["state"] == "open"
+            and pr["html_url"] == f"https://github.com/{repo}/pull/{number}"
+            and pr["head"]["sha"] == head and pr["head"]["ref"] == branch and pr["base"]["ref"] == base
+            and pr["head"]["repo"]["full_name"] == pr["base"]["repo"]["full_name"] == repo,
+            "PR does not match repository, branch and tested commit")
+    if plan.get("pr"):
+        require(plan["pr"].get("url") == pr["html_url"], "manifest points at a different PR")
+    result.update(pr=pr["html_url"], next="existing_pr")
+    if ci:
+        checks = jobs_for(repo, head, evidence)
+        passed = all(row["source"] == "local_macos" or
+                     (row["status"] == "completed" and row["conclusion"] == "success") for row in checks)
+        result.update(jobs=checks, status="verified" if passed else "blocked",
+                      next="human_review" if passed else "inspect_jobs")
+    return result
+
+
+def jobs_for(repo, head, evidence):
+    jobs, expected = evidence["jobs"], evidence["expected_jobs"]
+    require(jobs and expected and sorted(j["name"] for j in jobs) == sorted(expected)
+            and len(set(expected)) == len(expected) and len({j["id"] for j in jobs}) == len(jobs),
+            "missing, duplicate or unexpected CI jobs")
+    local = {row["job_id"]: row for row in evidence.get("local", [])}
+    require(len(local) == len(evidence.get("local", [])), "duplicate local evidence")
+    result = []
+    for job in jobs:
+        run, key = job["run_id"], job["id"]
+        url = f"https://github.com/{repo}/actions/runs/{run}"
+        require(type(run) is int and type(key) is int and min(run, key) > 0 and job["head_sha"] == head
+                and job["html_url"] == f"{url}/job/{key}", "CI does not match PR head or repository")
+        row = dict(name=job["name"], url=job["html_url"], run_url=url, source="github",
+                   status=job["status"], conclusion=job["conclusion"])
+        if key in local:
+            proof = local.pop(key)
+            require((job["status"], job["conclusion"]) in (("queued", None), ("completed", "cancelled"))
+                    and any(label.startswith("macos-") for label in job["labels"])
+                    and not job["runner_name"] and job["steps"] == []
+                    and proof["shortage"] == "capacity" and proof["platform"] == "Darwin"
+                    and proof["commit"] == head and type(proof["exit_code"]) is int and proof["exit_code"] == 0
+                    and proof["command"].strip() and re.fullmatch("[0-9a-f]{64}", proof["log_sha256"]),
+                    "invalid local macOS substitution")
+            row.update(source="local_macos", log_sha256=proof["log_sha256"], command_digest=digest(proof["command"]))
+        result.append(row)
+    require(not local, "unmatched local evidence")
+    return result
 
 
 def workers(records, issue, head):

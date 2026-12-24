@@ -8,6 +8,7 @@ import analysis
 import comparison
 import consistency
 import design_outputs
+import delivery_evidence
 from execution import load, save, state_path
 import followup
 import full_review
@@ -146,7 +147,7 @@ def issue_step(workspace, args, plan, receipt):
     else:
         check_gate(workspace)
         impl = items[0].get("impl") or {}
-        require(not items[0].get("pr") and impl.get("status") == "review"
+        require((args.stage != "pr" or not items[0].get("pr")) and impl.get("status") == "review"
                 and plan["head"] != receipt["base"] and not git(workspace, "status", "--porcelain",
                                                                 "--untracked-files=no"),
                 "need a committed implementation in review with no existing PR")
@@ -158,6 +159,8 @@ def issue_step(workspace, args, plan, receipt):
         require(plan["changes"], "empty implementation")
         plan["gate"] = gate(workspace, args.issue, plan["head"])
         plan["command"] = "/architect:review-issue " + args.issue
+        if args.stage in ("publish", "ci"):
+            plan["pr"] = items[0].get("pr")
 
 
 def check_origin(root, repo):
@@ -174,7 +177,7 @@ def execute(project, args):
     require(re.fullmatch(r"[\w.-]+/[\w.-]+", args.repo, re.ASCII)
             and not any(p in (".", "..") for p in args.repo.split("/")), "expected GitHub owner/name")
     check_origin(project, args.repo)
-    if args.stage in ("prepare", "pr"):
+    if args.stage in ("prepare", "pr", "publish", "ci"):
         check_gate(project)
     base = git(project, "rev-parse", "HEAD")
     workspace = project.with_name(project.name + "-delivery-" + args.run[:10])
@@ -204,10 +207,25 @@ def execute(project, args):
                 and receipt["files"] == digest(files) and all(read_text(workspace, p) == body
                 for p, body in files.items() if p != registry_check.REGISTRY), "reviewed handoff changed")
         if args.stage == "backlog":
-            import delivery_evidence
             require(not args.issue and not args.approve, "backlog check is read-only")
             return delivery_evidence.backlog(receipt, args.evidence["manifest"], args.evidence["existing"])
         issue_step(workspace, args, plan, receipt)
+        receipts = safe_path(workspace, "work/delivery/" + args.issue)
+        if args.stage in ("publish", "ci"):
+            require(not args.approve, "publication checks cannot authorize remote writes")
+            for stage in ("implement", "test", "pr"):
+                previous = load(safe_path(receipts, stage + ".json"))
+                require(previous["stage"] == stage and all(previous[k] == plan[k] for k in
+                        ("project", "workspace", "run", "audit", "repo", "base", "issue", "number")),
+                        "different approved delivery target")
+                if stage == "implement":
+                    git(workspace, "merge-base", "--is-ancestor", previous["head"], plan["head"])
+                else:
+                    require(previous["head"] == plan["head"], "delivery stage belongs to an older commit")
+                if stage == "pr":
+                    require(previous["gate"] == plan["gate"] and previous["branch"] == plan["branch"],
+                            "reviewed branch or gate changed")
+            return delivery_evidence.publication(plan, args.evidence, ci=args.stage == "ci")
     approval = digest(plan)
     if not args.approve:
         return dict(plan, status="preview", approval=approval)
@@ -218,5 +236,8 @@ def execute(project, args):
                 "delivery workspace already has reports or work")
         analysis.put(workspace, files)
         save(safe_path(workspace, "work/orchestration-handoff.json"), plan)
+    else:
+        receipts.mkdir(parents=True, exist_ok=True)
+        save(safe_path(receipts, args.stage + ".json"), plan)
     # The skill owns user confirmations, code changes, gate execution and any tracker writes.
     return dict(plan, status="prepared", approval=approval)

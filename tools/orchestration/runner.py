@@ -188,7 +188,8 @@ def main(argv):
     delivery.add_argument("project")
     delivery.add_argument("--run", required=True)
     delivery.add_argument("--repo", required=True)
-    delivery.add_argument("--stage", choices=["prepare", "backlog", "implement", "test", "pr"], default="prepare")
+    delivery.add_argument("--stage", choices=["prepare", "backlog", "implement", "test", "pr", "publish", "ci"],
+                          default="prepare")
     delivery.add_argument("--evidence", type=Path)
     delivery.add_argument("--issue")
     delivery.add_argument("--approve")
@@ -226,7 +227,8 @@ def main(argv):
             result = remediation.inspect(project, args.run)
         elif args.command == "delivery":
             import delivery
-            require(bool(args.evidence) == (args.stage == "backlog"), "backlog requires --evidence=<file>")
+            require(bool(args.evidence) == (args.stage in ("backlog", "publish", "ci")),
+                    "use --evidence=<file> only and always for backlog, publish and ci checks")
             if args.evidence:
                 import followup
                 require(args.evidence.is_file() and not args.evidence.is_symlink()
