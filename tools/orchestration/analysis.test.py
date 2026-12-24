@@ -131,6 +131,12 @@ class Analysis(unittest.TestCase):
         self.assertEqual([g["ids"] for g in groups], [["OQ-001", "OQ-002"], ["OQ-003"]])
         self.assertEqual(handoff.question_key("May we retry? (OQ-004)"), "May we retry?")
         self.assertNotEqual(handoff.question_key("OQ-001"), "")
+        self.assertEqual(handoff.question_key("DM-Q1 注文ごとにどの決済記録を残すか（上流から継続）。"),
+                         handoff.question_key("OQ-008 注文ごとにどの決済記録を残すか。"))
+        self.assertEqual(handoff.question_key("OQ-015 DDD-Q1 注文の整合性は？"), "注文の整合性は？")
+        self.assertEqual(handoff.question_key("API-Q1: Who registers?"), "Who registers?")
+        self.assertEqual(handoff.question_key("DM-Q1"), "DM-Q1")
+        self.assertEqual(handoff.question_key("在庫を確認するか（本番のみ）。"), "在庫を確認するか（本番のみ）。")
         import followup
         run["id"] = "1" * 32
         data = followup.questions(run)[0]["template"]

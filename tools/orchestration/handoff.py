@@ -51,7 +51,10 @@ def question_key(text):
     """Strip only explicit label syntax. An ID alone is never an equivalence claim."""
     original = text.strip()
     text = re.sub(r"^OQ-[\w-]*\d+(?:[（(]unasked[)）]|[\s:：])+[\s:：]*", "", original)
-    text = re.sub(r"\s*[（(]OQ-[\w-]*\d+(?:[・, ]+unasked)?(?:\s*を?継続)?[)）](?=[。?？]?$)",
+    # A phase may retain its own label after the shared OQ number. Match the
+    # literal carry-over annotation only, preserving qualifiers such as （本番のみ）.
+    text = re.sub(r"^[A-Z]{2,8}-Q\d+[\s:：]+", "", text)
+    text = re.sub(r"\s*[（(](?:OQ-[\w-]*\d+(?:[・, ]+unasked)?(?:\s*を?継続)?|上流から継続)[)）](?=[。?？]?$)",
                   "", text)
     return text.strip() or original
 
