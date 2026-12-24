@@ -15,6 +15,9 @@ STYLE = PREFIX + "api-style-decisions"
 RULES = (
     " Use the non-ScalarDB data layer. Produce design documents only. "
     "If an external version, environment or policy cannot be verified offline, record it as unasked. "
+    "When the investigation is supplied, trace every critical issue by ID to a mitigation and a "
+    "verification step in the improvement plan, transformation plan or security design you own. "
+    "Flag any unresolved critical issue explicitly. "
     "Do not invent verification or perform deployment. For infrastructure first read "
     "knowledge/okf-k8s-tf/index.md in the kit and distinguish observed facts from proposals. "
 )

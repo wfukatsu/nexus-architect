@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -52,7 +53,8 @@ class Analysis(unittest.TestCase):
     def command(self, *args, rc=0, mode="analysis"):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            status = runner.main([mode, str(self.project), "--via=orca", *args])
+            via = ["--via=orca"] if mode in ("analysis", "schedule") else []
+            status = runner.main([mode, str(self.project), *via, *args])
         self.assertEqual(status, rc, out.getvalue())
         return json.loads(out.getvalue())
 
@@ -115,6 +117,201 @@ class Analysis(unittest.TestCase):
                                        evidence="invention" if self.bad_evidence else "A test report.")])
         (folder / "handoff.json").write_text(json.dumps(handoff), encoding="utf-8")
         return {"provenance": "worker_report", "outcome": "succeeded"}
+
+    def test_repeated_questions_group_without_guessing_from_a_reference(self):
+        import handoff
+        def q(key, text):
+            return dict(id=key, question=text, owner="team", role="architect",
+                        options="yes / no", impact="decision")
+        run = {"phases": {"a": {"handoff": {"questions": [
+            q("OQ-001", "OQ-001（unasked）取消を記録するか。"),
+            q("OQ-002", "取消を記録するか（OQ-001・unasked を継続）。"),
+            q("OQ-003", "OQ-001 取消を記録しないか。")]}}}}
+        groups = handoff.question_groups(run)
+        self.assertEqual([g["ids"] for g in groups], [["OQ-001", "OQ-002"], ["OQ-003"]])
+        self.assertEqual(handoff.question_key("May we retry? (OQ-004)"), "May we retry?")
+        self.assertNotEqual(handoff.question_key("OQ-001"), "")
+        import followup
+        run["id"] = "1" * 32
+        data = followup.questions(run)[0]["template"]
+        path = self.project / "answers.json"
+        data["answers"]["OQ-002"] = "yes"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        listing, answers = followup.questions(run, path)
+        self.assertEqual(answers, {"OQ-001": "yes", "OQ-002": "yes"})
+        self.assertEqual(listing["unanswered"], ["OQ-003"])
+        run.update(batches=[["a"]], outputs={"a": []}, dependencies={"a": []})
+        run["phases"]["a"]["handoff"]["decisions"] = []
+        store = handoff.views(run, ["a"], answers)["work/context.md"]
+        self.assertIn("OQ-001 = OQ-002", store)
+        self.assertEqual(store.count("| answered | yes |"), 2)
+        self.assertEqual(store.count("| unasked |"), 1)
+        data["answers"]["OQ-001"] = "no"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "conflicting answers"):
+            followup.questions(run, path)
+
+    def full_source(self):
+        args = ["--scope=full-design", "--profile=cost", "--lang=ja"]
+        return self.command(*args, "--approve=" + self.command(*args)["approval"])
+
+    def test_answer_template_binds_run_and_keeps_the_original(self):
+        run = self.full_source()
+        key = "--run=" + run["id"]
+        original = Path(run["output"]) / "work/context.md"
+        before = original.read_bytes()
+        listing = self.command(key, mode="questions")
+        self.assertEqual(len(listing["questions"]), 1)
+        self.assertEqual(len(listing["questions"][0]["occurrences"]), 13)
+        path = self.project / "answers.json"
+        args = [key, "--answers=" + str(path)]
+        template = listing["template"]
+        template["answers"] = {"OQ-001": "Team A | B"}
+        path.write_text(json.dumps(template), encoding="utf-8")
+        result = self.command(*args, mode="questions")
+        self.assertEqual(result["unanswered"], [])
+        self.assertEqual(result["questions"][0]["answer"], "Team A | B")
+        template["answers"]["OQ-002"] = "unknown"
+        path.write_text(json.dumps(template), encoding="utf-8")
+        self.command(*args, mode="questions", rc=1)
+        template.update(answers={}, run="0" * 32)
+        path.write_text(json.dumps(template), encoding="utf-8")
+        self.command(*args, mode="questions", rc=1)
+        self.assertEqual(original.read_bytes(), before)
+
+    def test_full_audit_edits_are_local_and_cannot_supply_a_decision(self):
+        import full_review
+        files = {"a.md": "one quote"}
+        findings = [dict(path="a.md", evidence="quote")]
+        for text in ("OQ-003 accepted", "ok\nnew", "[decision] accepted", " "):
+            with self.assertRaises(ValueError):
+                full_review.safe_edits(files, findings, {"edits": [{"index": 0, "replacement": text}]})
+        self.assertEqual(files["a.md"], "one quote")
+
+    def test_full_audit_excludes_authors_and_reviews_the_patch_again(self):
+        source = self.full_source()
+        args = ["--run=" + source["id"], "--reviewers=codex,claude", "--max-revisions=1"]
+        path = source["outputs"]["design-infrastructure"][0]
+        self.command(*args, "--reviewers=codex", mode="audit", rc=1)
+        preview = self.command(*args, mode="audit")
+        self.assertEqual(preview["unanswered"], ["OQ-001"])
+        for phase, record in source["phases"].items():
+            for rel in record.get("artifacts", source["outputs"][phase]):
+                self.assertNotIn(rel, preview["assignments"].get(record["agent"], []))
+                self.assertTrue(any(rel in files for files in preview["assignments"].values()))
+        def reviewer(agent, files, language, timeout, workspace, run, update, **kwargs):
+            self.assertEqual(set(files), set(preview["assignments"][agent]))
+            findings = []
+            if path in files and "Corrected heading" not in files[path]:
+                findings.append(dict(path=path, severity="minor", evidence="# Test",
+                                     issue="[edit] clarify the heading"))
+            return dict(reviewed=list(files), summary="read", limitations=[], findings=findings)
+        def author(agent, spec, timeout, workspace, run, update):
+            self.assertEqual(agent, "claude")
+            update(worker_status="completed")
+            return {"edits": [{"index": 0, "replacement": "# Corrected heading"}]}
+        with patch("adapters.supervised", reviewer), patch("adapters.dispatch", author):
+            run = self.command(*args, "--approve=" + preview["approval"], mode="audit")
+        self.assertEqual(run["review_status"], "clear")
+        self.assertEqual(len(run["reviews"]), 2)
+        self.assertIn("Corrected heading", (Path(run["latest_output"]) / path).read_text(encoding="utf-8"))
+        self.assertNotIn("Corrected heading", (Path(source["output"]) / path).read_text(encoding="utf-8"))
+        self.assertEqual(dashboard.overview(run)["review_rounds"], 2)
+        self.command(*args, "--approve=" + preview["approval"], mode="audit", rc=1)
+        blocked = self.command("--run=" + run["id"], "--repo=example/shop", mode="delivery", rc=1)
+        self.assertIn("unanswered", blocked["error"])
+
+    def test_delivery_requires_answers_and_a_fresh_review_before_an_isolated_handoff(self):
+        for args in (["-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-qm", "fixture"],
+                     ["remote", "add", "origin", "https://github.com/example/shop.git"]):
+            subprocess.run(["git", *args], cwd=self.project, check=True)
+        source = self.full_source()
+        key = "--run=" + source["id"]
+        template = self.command(key, mode="questions")["template"]
+        template["answers"]["OQ-001"] = "A | approved"
+        path = self.project / "answers.json"
+        path.write_text(json.dumps(template), encoding="utf-8")
+        args = [key, "--answers=" + str(path), "--reviewers=codex,claude"]
+        plan = self.command(*args, mode="audit")
+        def clean(agent, files, *unused, **kwargs):
+            self.assertIn("answered", files["work/context.md"])
+            self.assertNotIn("main.py", files)
+            return dict(reviewed=list(files), summary="verified", limitations=[], findings=[])
+        with patch("adapters.supervised", clean):
+            audit = self.command(*args, "--approve=" + plan["approval"], mode="audit")
+        params = ["--run=" + audit["id"], "--repo=example/shop"]
+        self.command(*params, "--repo=other/project", mode="delivery", rc=1)
+        push_url = ["git", "config", "remote.origin.pushurl"]
+        subprocess.run([*push_url, "git@github.com:other/shop.git"], cwd=self.project, check=True)
+        self.command(*params, mode="delivery", rc=1)
+        subprocess.run(["git", "config", "--unset", push_url[-1]], cwd=self.project, check=True)
+        failure = self.project / "reports/09_verification/quality-gate.json"
+        failure.parent.mkdir(parents=True)
+        failure.write_text(json.dumps({"verdict": "FAIL"}), encoding="utf-8")
+        self.command(*params, mode="delivery", rc=1)
+        failure.unlink()
+        failure.parent.rmdir()
+        failure.parent.parent.rmdir()
+        result = self.command(*params, mode="delivery")
+        target = Path(result["workspace"])
+        self.assertFalse(target.exists())
+        self.assertTrue(result["backlog"])
+        self.assertIn("export-backlog", result["command"])
+        self.command(*params, "--approve=" + plan["approval"], mode="delivery", rc=1)
+        ready = self.command(*params, "--approve=" + result["approval"], mode="delivery")
+        self.assertEqual(ready["status"], "prepared")
+        self.assertFalse((self.project / "reports").exists())
+        self.assertEqual(open_questions.read_store(target)[0][0]["status"], "answered")
+        self.command(*params, "--approve=" + result["approval"], mode="delivery", rc=1)
+        issue = [*params, "--issue=I1.1"]
+        self.command(*issue, "--stage=implement", mode="delivery", rc=1)
+        manifest = target / "reports/backlog/backlog-manifest.json"
+        manifest.parent.mkdir()
+        item = dict(local_id="I1.1", level="issue", remote=dict(iid=10))
+        def tracker():
+            manifest.write_text(json.dumps(dict(platform="github", project="example/shop",
+                                                nodes=[item])), encoding="utf-8")
+        tracker()
+        for stage, name in (("implement", "implement-backlog"), ("test", "verify-implementation")):
+            self.assertIn(name, self.command(*issue, "--stage=" + stage, mode="delivery")["command"])
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        gate = target / "reports/09_verification/quality-gate-I1.1.json"
+        gate.parent.mkdir()
+        # Exercise a real local branch and test. No tracker or PR request leaves this fixture.
+        subprocess.run(["git", "switch", "-qc", "feature/example"], cwd=target, check=True)
+        (target / "change.py").write_text("def reserve(n): return n - 1\n", encoding="utf-8")
+        subprocess.run(["git", "add", "change.py"], cwd=target, check=True)
+        subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.org",
+                        "commit", "-qm", "fixture implementation"], cwd=target, check=True)
+        item["impl"] = {"status": "review", "branch": "feature/example"}
+        tracker()
+        unit = subprocess.run([sys.executable, "-B", "-c", "from change import reserve; assert reserve(1)==0"],
+                              cwd=target, check=True)
+        stages = [dict(stage="unit", status="passed", command="python", exit_code=unit.returncode)]
+        card = dict(item="I1.1", verdict="FAIL", stages=stages)
+        gate.write_text(json.dumps(card), encoding="utf-8")
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        card["verdict"] = "PASS"
+        gate.write_text(json.dumps(card), encoding="utf-8")
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        stages.extend(dict(stage=s, status="skipped", reason="not-applicable")
+                      for s in ("build", "contract", "integration", "sast", "dependency",
+                                "api-security", "conformance"))
+        card["commit"] = source["id"]
+        gate.write_text(json.dumps(card), encoding="utf-8")
+        self.command(*issue, "--stage=pr", mode="delivery", rc=1)
+        card["commit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=target,
+                                                  text=True).strip()
+        gate.write_text(json.dumps(card), encoding="utf-8")
+        pr = self.command(*issue, "--stage=pr", mode="delivery")
+        self.assertIn("review-issue", pr["command"])
+        self.assertNotIn("--yes", pr["command"])
+        approved = self.command(*issue, "--stage=pr", "--approve=" + pr["approval"], mode="delivery")
+        self.assertEqual(approved["command"], "/architect:review-issue I1.1")
+        gate.write_text(json.dumps(dict(card, verdict="FAIL")), encoding="utf-8")
+        self.command(*issue, "--stage=pr", "--approve=" + pr["approval"], mode="delivery", rc=1)
+        (target / "work/context.md").write_text("changed", encoding="utf-8")
+        self.command(*issue, "--stage=implement", mode="delivery", rc=1)
 
     def test_handoff_is_grounded(self):
         self.bad_evidence = True
@@ -191,6 +388,13 @@ class Analysis(unittest.TestCase):
         self.assertEqual(len(plan["routes"]), 13)
         self.assertIn("analyze-data-model", plan["inputs"]["design-data-layer"]["reports"])
         self.assertIn("design-api", plan["inputs"]["design-security"]["reports"])
+        for stage in ("evaluate-mmi", "integrate-evaluations", "design-microservices", "design-security"):
+            self.assertIn("investigate", plan["inputs"][stage]["reports"])
+        for stage in ("design-microservices", "design-security"):
+            self.assertIn("integrate-evaluations", plan["inputs"][stage]["reports"])
+        self.assertIn("design-data-layer", plan["inputs"]["design-security"]["reports"])
+        self.assertIn("design-data-layer", plan["inputs"]["design-infrastructure"]["reports"])
+        self.assertFalse(plan["inputs"]["design-security"]["source"])
         args.append("--approve=" + plan["approval"])
         self.fail_phase = "design-infrastructure"
         run = self.command(*args, rc=1)

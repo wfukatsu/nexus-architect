@@ -110,9 +110,16 @@ def plan_for(project, args):
         # The legacy redesign canvas reuses the domain IDs when map-domains ran.
         deps["redesign"] = list(dict.fromkeys(deps["redesign"] + ["map-domains", "analyze"]))
     if args.scope == "full-design":
+        # Direct inputs also define the cost/speed routes and the trace graph.
+        # Carry the original risk register through planning, even without source.
+        for name in ("evaluate-mmi", "integrate-evaluations", "design-microservices"):
+            deps[name].append("investigate")
+        deps["evaluate-ddd"].append("analyze-data-model")
+        deps["design-microservices"].append("integrate-evaluations")
         deps["design-data-layer"].append("analyze-data-model")
-        deps["design-security"] = ["design-microservices", "design-api"]
-        deps["design-infrastructure"].append("design-security")
+        deps["design-security"] = ["design-microservices", "design-api", "design-data-layer",
+                                   "investigate", "integrate-evaluations"]
+        deps["design-infrastructure"].extend(["design-security", "design-data-layer"])
     groups = batches(names, manifest)
     earlier, inputs = [], {}
     for group in groups:

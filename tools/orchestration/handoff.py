@@ -1,6 +1,7 @@
 """Validated worker handoffs. Only the coordinator assigns IDs and writes shared state."""
 import html
 import json
+import re
 
 from adapters import require
 from execution import load, save, save_text
@@ -46,12 +47,37 @@ def read(folder, reports):
     return data
 
 
+def question_key(text):
+    """Strip only explicit label syntax. An ID alone is never an equivalence claim."""
+    original = text.strip()
+    text = re.sub(r"^OQ-[\w-]*\d+(?:[（(]unasked[)）]|[\s:：])+[\s:：]*", "", original)
+    text = re.sub(r"\s*[（(]OQ-[\w-]*\d+(?:[・, ]+unasked)?(?:\s*を?継続)?[)）](?=[。?？]?$)",
+                  "", text)
+    return text.strip() or original
+
+
+def question_groups(run):
+    groups = {}
+    for name, record in run["phases"].items():
+        for q in record.get("handoff", {}).get("questions", []):
+            key = question_key(q["question"])
+            group = groups.setdefault(key, dict(question=key, ids=[], occurrences=[]))
+            if q["id"] not in group["ids"]:
+                group["ids"].append(q["id"])
+            group["occurrences"].append(dict(q, phase=name))
+    for group in groups.values():
+        group["ids"].sort(key=lambda s: int(s[3:]))
+    return sorted(groups.values(), key=lambda g: (
+        not any(q["impact"].startswith("design-forking:") for q in g["occurrences"]),
+        int(g["ids"][0][3:])))
+
+
 def assign(output, run, name, data):
-    known = {q["question"].strip(): q["id"] for record in run["phases"].values()
-             for q in record.get("handoff", {}).get("questions", [])}
-    index = max((int(k[3:]) for k in known.values()), default=0)
+    groups = question_groups(run)
+    known = {g["question"]: g["ids"][0] for g in groups}
+    index = max((int(k[3:]) for g in groups for k in g["ids"]), default=0)
     for question in data["questions"]:
-        key = question["question"].strip()
+        key = question_key(question["question"])
         if key not in known:
             index += 1
             known[key] = "OQ-%03d" % index
@@ -66,7 +92,7 @@ def paths(run, phase):
     return run["phases"][phase].get("artifacts", run["outputs"][phase])
 
 
-def views(run, phases):
+def views(run, phases, answers=None):
     """Project only selected completed phases. A retried peer must not see its sibling."""
     nodes, questions, decisions = [], {}, []
     ids = {p: "ART-%03d" % i for i, p in enumerate(
@@ -87,8 +113,16 @@ def views(run, phases):
                 nodes.append(dict(id=ids[path], type="report", title=path, skill=name,
                                   source_file=path, upstream=upstream))
     rows = []
+    if answers is not None:
+        linked = [g["ids"] for g in question_groups(run)
+                  if len(g["ids"]) > 1 and set(g["ids"]) <= questions.keys()]
+        if linked:
+            decisions[:0] = ["\n## Linked question IDs\n",
+                             *["- " + ids[0] + " = " + ", ".join(ids[1:]) for ids in linked]]
     for key, q in sorted(questions.items()):
-        cells = [key, q["question"], "unasked", "", q["options"], q["owner"], q["impact"], "", q["role"]]
+        answer = (answers or {}).get(key, "")
+        cells = [key, q["question"], "answered" if answer else "unasked", answer,
+                 q["options"], q["owner"], q["impact"], "", q["role"]]
         rows.append("| " + " | ".join(open_questions.escape_cell(html.escape(v, quote=False))
                                       for v in cells) + " |")
     return {open_questions.STORE: HEADER + "\n".join(rows + decisions) + "\n",

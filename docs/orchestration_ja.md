@@ -102,6 +102,52 @@ API 形式の報告書は JSON から生成し、REST では OpenAPI と相互�
 承認対象には試行上限と代替担当を含めます。対象は失敗が確定した場合と、完了後の成果物検査で不合格になった場合です。
 起動結果や終了が不明なら再試行も再開も止めます。手動で再開すると失敗工程の試行枠を改めて適用します。
 
+## 設計全体のレビューから実装へ引き渡す
+
+新しい `full-design` ではコスト優先でも、調査結果を MMI 評価、統合評価、目標構成設計、セキュリティ設計に渡します。
+目標構成設計とセキュリティ設計には統合改善計画も渡し、セキュリティ設計とインフラ設計にはデータ層設計も渡します。
+重大な指摘に対する対策と検証手順を ID ごとに確認します。実行済みの記録は変わりません。
+
+コーディネーターで、完了した13工程の実行 ID を `design_id` に指定します。最初の2行はローカルで完結します。
+1行目は空の回答用ファイルを作るので初回だけ実行し、`answers` の値だけを編集します。
+
+```bash
+python3 "$runner" questions "$project" --run="$design_id" | jq .template > answers.json
+python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json
+python3 "$runner" audit "$project" --run="$design_id" --answers=answers.json \
+  --reviewers=codex,claude --max-revisions=1
+```
+
+`questions` は設計の分岐に関わる質問を先に表示し、工程ごとの選択肢、担当者、影響を残します。
+明示的な質問 ID の表記を取り除いて文面が一致する場合、元の全 ID に同じ回答を反映します。
+回答は1行で記入します。空欄は未回答です。不明な ID、キーの重複、回答の矛盾、検出した機密情報、
+`run` や `questions_digest` の不一致はエラーになります。回答前のレビューでは `--answers` を省略できます。
+
+監査のプレビューを確認し、同じ引数に `--approve=<digest>` を付けて実行します。各成果物は代替担当も含めて
+実際の作成者を除く1名以上が担当し、全員に質問と判断の記録を渡します。1名につき上限は 1 MiB です。
+ソースは再送しません。修正回数の既定値は0です。1〜3を指定すると、手で編集できる Markdown の一意な1行内の
+引用に限り、`[edit]` の指摘を作成者に戻します。`work/orchestration/<監査ID>/candidates/` の各修正案で
+判断の根拠が残っていることを検査し、再度独立レビューを行います。検査範囲の制約、重大な指摘、必要資料の不足、
+人の判断が必要な事項があれば自動修正は止まります。`completed` でも指摘が残り得ます。
+`review_status`、`stop_reason`、`unanswered` を確認してください。
+
+引き渡しには **監査 ID** を使います。全問回答済みで指摘・制約がなく、レビュー対象が変わっておらず、
+追跡対象のソースが確定し、GitHub の取得先・送信先が指定と一致することが条件です。
+段階ごとにプレビューし、その段階の承認値を付けて再実行します。
+
+```bash
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop
+python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --stage=implement --issue=I1.1
+```
+
+ランナーはローカルで引き渡しを準備します。`prepare` の承認後、隣接する Git worktree にレビュー対象のソースと
+設計書、回答、追跡情報、バックログの材料を配置します。`/nexus:orchestrate delivery` はそこで対応する
+Architect スキルを呼び出します。GitHub への登録前にバックログを確認します。その後はマニフェストにある
+Issue のローカル ID を `implement`、`test`、`pr` に渡します。テスト時に検証した HEAD の完全な値を
+品質ゲートの `commit` に記録します。PR レビューには同じ Issue・コミットに対する8段階の合格記録と
+単体テストの実行証跡が必要です。`prepared` は次のスキルを開始できる状態です。
+Issue 登録、プッシュ、PR 作成にはそれぞれ人の確認が残ります。自動マージは行いません。
+
 ## 回数を限定して定期実行する
 
 ```bash
