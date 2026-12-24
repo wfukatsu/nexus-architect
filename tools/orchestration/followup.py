@@ -66,6 +66,37 @@ def valid_answer(value):
             and not value.endswith("\\") and not security_masking.scan_text(value))
 
 
+def prompt(group, stream):
+    print("\n" + ", ".join(group["ids"]), group["question"], file=sys.stderr)
+    priority = group["priority"]
+    print("Design fork: %s / Critical: %s / Downstream: %s" %
+          (priority["fork"], priority["critical"], ", ".join(priority["downstream"])), file=sys.stderr)
+    for q in group["occurrences"]:
+        print(q["phase"], q["role"], q["owner"], q["impact"], file=sys.stderr)
+    options = choices(group)
+    for number, option in enumerate(options, 1):
+        print("%d. %s" % (number, option), file=sys.stderr)
+    while True:
+        print("番号または自由記述 / number or text (Enter: defer, :quit: save and exit) > ",
+              end="", file=sys.stderr, flush=True)
+        line = stream.readline()
+        if not line or line.strip() == ":quit":
+            return None
+        value = line.rstrip("\r\n")
+        if not value.strip():
+            return ""
+        if value.strip().isdecimal():
+            if len(value.strip()) > 5 or not 1 <= int(value) <= len(options):
+                print("Invalid choice.", file=sys.stderr)
+                continue
+            value = options[int(value) - 1]
+        elif value.startswith(":text "):
+            value = value[6:]
+        if valid_answer(value):
+            return value
+        print("Use one line without secrets.", file=sys.stderr)
+
+
 def interview(run, filename, stream):
     path = Path(filename)
     require(not path.is_symlink(), "unsafe answers file")
@@ -83,37 +114,12 @@ def interview(run, filename, stream):
     for group in listing["questions"]:
         if "answer" in group:
             continue
-        print("\n" + ", ".join(group["ids"]), group["question"], file=sys.stderr)
-        priority = group["priority"]
-        print("Design fork: %s / Critical: %s / Downstream: %s" %
-              (priority["fork"], priority["critical"], ", ".join(priority["downstream"])), file=sys.stderr)
-        for q in group["occurrences"]:
-            print(q["phase"], q["role"], q["owner"], q["impact"], file=sys.stderr)
-        options = choices(group)
-        for number, option in enumerate(options, 1):
-            print("%d. %s" % (number, option), file=sys.stderr)
-        while True:
-            print("番号または自由記述 / number or text (Enter: defer, :quit: save and exit) > ",
-                  end="", file=sys.stderr, flush=True)
-            line = stream.readline()
-            if not line or line.strip() == ":quit":
-                return questions(run, path)[0]
-            value = line.rstrip("\r\n")
-            if not value.strip():
-                break
-            if value.strip().isdecimal():
-                if len(value.strip()) > 5 or not 1 <= int(value) <= len(options):
-                    print("Invalid choice.", file=sys.stderr)
-                    continue
-                value = options[int(value) - 1]
-            elif value.startswith(":text "):
-                value = value[6:]
-            if not valid_answer(value):
-                print("Use one line without secrets.", file=sys.stderr)
-                continue
+        value = prompt(group, stream)
+        if value is None:
+            break
+        if value:
             template["answers"].update(dict.fromkeys(group["ids"], value))
             checkpoint()
-            break
     return questions(run, path)[0]
 
 
