@@ -41,6 +41,7 @@ class Analysis(unittest.TestCase):
         self.upstream = {}
         self.sources = {}
         self.revise = True
+        self.extra_text = {}
         self.barrier = threading.Barrier(2, timeout=10)
         for name, value in (("adapters.preflight", lambda p, agents: self.workspace),
                             ("adapters.new_run", lambda *args: "orca-run"),
@@ -109,6 +110,7 @@ class Analysis(unittest.TestCase):
                 body += "\n| # | type | title | status |\n|---|---|---|---|\n| 1 | `missing` | Missing | 404 |\n"
             if (folder / "work/revision.json").exists() and self.revise:
                 body += "Corrected design.\n"
+            body += self.extra_text.get(rel, "")
             path.write_bytes(b"bad" if phase == self.fail_phase else body.replace("\n", "\r\n").encode())
         handoff = dict(questions=[dict(question="登録 | 取消?", options="A / B", owner="team",
                                        role="architect", impact="analyze")],
@@ -193,6 +195,22 @@ class Analysis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 full_review.safe_edits(files, findings, {"edits": [{"index": 0, "replacement": text}]})
         self.assertEqual(files["a.md"], "one quote")
+
+    def test_critical_design_conflict_blocks_even_a_clean_review(self):
+        import consistency
+        self.extra_text = {consistency.DATA: "| nexus-check | * | users | local | none |",
+                           consistency.SECURITY: "| nexus-check | * | directory | external | none |"}
+        source = self.full_source()
+        args = ["--run=" + source["id"], "--reviewers=codex,claude"]
+        preview = self.command(*args, mode="audit")
+        self.assertEqual(preview["consistency"], source["consistency"])
+        def clean(agent, files, *args, **kwargs):
+            return dict(reviewed=list(files), summary="read", limitations=[], findings=[])
+        with patch("adapters.supervised", clean):
+            audit = self.command(*args, "--approve=" + preview["approval"], mode="audit")
+        self.assertEqual(audit["stop_reason"], "design_conflict")
+        self.assertEqual(audit["review_status"], "findings")
+        self.command("--run=" + audit["id"], "--repo=example/shop", mode="delivery", rc=1)
 
     def test_full_audit_excludes_authors_and_reviews_the_patch_again(self):
         source = self.full_source()

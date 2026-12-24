@@ -6,6 +6,7 @@ import threading
 import time
 
 import adapters
+import consistency
 from adapters import require
 from execution import load, now, save
 from inputs import MAX_BYTES, digest, registry_check, safe_path
@@ -120,6 +121,10 @@ def review(path, run, workspace, files, number, assignments=None):
     limited = any(r.get("result", {}).get("limitations") for r in group["agents"].values())
     group["status"] = ("incomplete" if not complete else "findings" if group["findings"] else
                        "limited" if limited else "clear")
+    if assignments is not None:
+        group["consistency"] = consistency.check(files)
+        if complete and any(i["severity"] == "critical" for i in group["consistency"]):
+            group["status"] = "findings"
     run["review_status"] = group["status"]
     save(path, run)
     return complete
@@ -133,7 +138,9 @@ def cycle(path, run, workspace, prior, revise, assignments=None):
             return False
         group = run["reviews"][number]
         findings = group["findings"]
-        if not findings:
+        if any(i["severity"] == "critical" for i in group.get("consistency", [])):
+            run["stop_reason"] = "design_conflict"
+        elif not findings:
             run["stop_reason"] = group["status"]
         elif not run["max_revisions"]:
             run["stop_reason"] = "review_only"

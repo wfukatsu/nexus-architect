@@ -22,6 +22,7 @@ import metrics
 import profiles
 import design_review
 import design_outputs
+import consistency
 import phase_stamp
 import skill_paths
 
@@ -135,7 +136,8 @@ def plan_for(project, args):
                 outputs=outputs, skills=digest(kits), redactions=masked,
                 files={name: digest(body) for name, body in files.items()})
     if args.scope == "full-design":
-        plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]))
+        plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]),
+                    consistency_spec=digest(consistency.INSTRUCTION))
     if args.retries or args.fallback:
         plan["recovery"] = profiles.recovery(args, routes, reviewers)
     return plan, files, kits
@@ -201,6 +203,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                 (" Use legacy analysis, minimal depth, no UI or UX phase. Create all listed Markdown "
                  "files relative to project, making directories as needed. " if run["scope"] != "full-design"
                  else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
+                 (consistency.INSTRUCTION if name in ("design-data-layer", "design-api", "design-security") else "") +
                  design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
                 + handoff.INSTRUCTION +
@@ -224,6 +227,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
             # deliberately omits from this worker's inputs. Keep them on the coordinator.
             put(stage, validation_inputs or {})
             design_outputs.validate(stage, files)
+            consistency.declarations(files)
     return files, data
 
 
@@ -348,6 +352,8 @@ def execute(path, run, workspace, sources, kits, prior):
     require(not registry_check.problems(str(output), load(output / registry_check.REGISTRY), end=True),
             "inconsistent analysis registry")
     done = all(record["status"] == "completed" for record in run["phases"].values())
+    if done and run["scope"] == "full-design":
+        run["consistency"] = consistency.check(prior)
     if done and run["reviewers"]:
         def revise(files, findings, number):
             return revision(path, run, workspace, kits["redesign"], prior, files, findings, number)

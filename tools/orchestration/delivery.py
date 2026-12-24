@@ -5,6 +5,7 @@ import subprocess
 
 from adapters import require
 import analysis
+import consistency
 import design_outputs
 from execution import load, save, state_path
 import followup
@@ -45,6 +46,8 @@ def reviewed(project, key):
     files = {p: read_text(folder, p) for p in original}
     validate(folder, files)
     design_outputs.validate(folder, files)
+    require(not any(i["severity"] == "critical" for i in consistency.check(files)),
+            "critical cross-report design issue")
     files[full_review.CONTEXT] = read_text(folder, full_review.CONTEXT)
     rows, exists = open_questions.read_store(str(folder))
     ids = {q["id"] for r in source["phases"].values() for q in r["handoff"]["questions"]}

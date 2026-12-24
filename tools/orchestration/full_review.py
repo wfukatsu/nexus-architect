@@ -8,6 +8,7 @@ import time
 import adapters
 from adapters import require
 import analysis
+import consistency
 import design_outputs
 import design_review
 from execution import now, save, state_path
@@ -157,7 +158,7 @@ def execute(project, args):
     require(set(plan) == set(PLAN_FIELDS), "incomplete audit approval fields")
     approval = digest(plan)
     if not args.approve:
-        return dict(plan, status="preview", approval=approval)
+        return dict(plan, status="preview", approval=approval, consistency=consistency.check(files))
     require(args.approve == approval, "audit changed; preview again")
     path = state_path(project, approval[:32])
     require(not path.parent.exists(), "this audit was already started; check its status")
