@@ -16,9 +16,76 @@ from inputs import digest
 DATA = "reports/03_design/data-layer-design.md"
 API = "reports/03_design/api-specifications/operation-contracts.md"
 SECURITY = "reports/08_infrastructure/security-design.md"
+INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
+PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 
 
 class Consistency(unittest.TestCase):
+    def test_public_replay_codes_and_rate_limit_owner(self):
+        docs = dict.fromkeys((DATA, API, SECURITY),
+                             "| nexus-check | * | users | external | principal+operation+key |\n"
+                             "| nexus-policy | replay-mismatch-status | 422 |\n"
+                             "| nexus-policy | replay-inflight-status | 409 |\n")
+        location = "| nexus-policy | rate-limit-location | gateway |\n"
+        docs[SECURITY] += location
+        docs[INFRA] = location
+        self.assertEqual(consistency.check(docs), [])
+        docs[DATA] = docs[DATA].replace("422", "409")
+        docs[API] = docs[API].replace("409", "422")
+        docs[INFRA] = location.replace("gateway", "application")
+        issues = consistency.check(docs)
+        self.assertEqual({i["topic"] for i in issues},
+                         {"replay-mismatch-status", "replay-inflight-status", "rate-limit-location"})
+        self.assertTrue(all(i["kind"] == "conflict" and i["severity"] == "critical" for i in issues))
+        # Agreement on the wrong code still violates the public error contract.
+        for path in (DATA, API, SECURITY):
+            docs[path] = docs[path].replace("422", "409")
+        self.assertEqual(consistency.check(docs)[0]["kind"], "unsafe")
+        self.assertIn("rate-limit-location", consistency.policy_prompt("design-infrastructure"))
+        self.assertNotIn("replay-inflight-status", consistency.policy_prompt("design-infrastructure"))
+
+    def test_budget_is_a_risk_with_an_explicit_measurement_window(self):
+        docs = dict.fromkeys((DATA, API, SECURITY), "| nexus-check | * | users | external | none |")
+        row = "| nexus-policy | availability-budget | {} |"
+        docs[INFRA] = row.format("99.9/30/60")
+        issue, = consistency.check(docs)
+        self.assertEqual((issue["topic"], issue["severity"]), ("availability-budget", "major"))
+        self.assertEqual(issue["budget_minutes"], "43.2")
+        self.assertEqual(issue["locations"][0]["line"], 1)
+        for value in ("99.9/30/43.2", "99.9/31/44", "100/30/0", "none"):
+            docs[INFRA] = row.format(value)
+            self.assertEqual(consistency.check(docs), [])
+        for value in ("99.9/0/60", "101/30/60", "99.9/30/-1", "NaN/30/60", "99.9/30", "99.9/30/1e999"):
+            docs[INFRA] = row.format(value)
+            with self.assertRaises(ValueError):
+                consistency.check(docs)
+        with self.assertRaisesRegex(ValueError, "availability-budget"):
+            consistency.policies({INFRA: "| nexus-policy | rate-limit-location | none |"},
+                                 required_phase="design-infrastructure")
+
+    def test_legacy_diagram_contract_and_monthly_budget_have_line_evidence(self):
+        docs = dict.fromkeys((DATA, API, SECURITY), "| nexus-check | * | users | external | none |\n")
+        docs[DATA] += "同一キーは先行確定後に異内容なら409。待機中の409は期限切れに限定する。"
+        docs[API] += "同一キーの異内容は422とする。データ層案54行の409と相違する。"
+        docs[PROBLEMS] = ("| https://api.example/problems/idempotency-key-in-flight | 処理中 | 409 |\n"
+                          "| https://api.example/problems/idempotency-key-reuse | 内容不一致 | 422 |")
+        docs[SECURITY] += 'Ingress --> RL["PF 流量制限 DB接続前"]\nアプリ内の `PF` フィルタで検証する。'
+        docs[INFRA] = ("| INF-05 | 流量制限は入口で数え、全 replica で1つのカウンターを共有する。 |\n"
+                       "| 目標値 | 月間可用性 99.9%、RTO 60分 |\n月間可用性 99.9% は、30日の月で約43分。")
+        issues = {i["topic"]: i for i in consistency.check(docs)}
+        self.assertEqual(set(issues), {"replay-mismatch-status", "rate-limit-location", "availability-budget"})
+        self.assertTrue(all(i["severity"] == "major" for i in issues.values()))
+        for name, expected in (("rate-limit-location", [(SECURITY, 2), (INFRA, 1)]),
+                               ("replay-mismatch-status", [(DATA, 2), (API, 2)])):
+            locations = issues[name]["locations"]
+            for loc in expected:
+                self.assertIn(loc, [(row["path"], row["line"]) for row in locations])
+        self.assertEqual(issues["availability-budget"]["budget_minutes"], "43.2")
+        docs[DATA] = "同一キーは異内容なら照合不一致。API で 422 に変換する。待機中は409。\n" + docs[DATA].splitlines()[0]
+        docs[SECURITY] = docs[SECURITY].replace("PF 流量制限", "入口で全台共通の流量制限")
+        docs[INFRA] = docs[INFRA].splitlines()[0] + "\n月間可用性 99.9%、RTO 60分"
+        self.assertEqual(consistency.check(docs), [])
+
     def test_interim_admin_policy_blocks_open_and_conflicting_migration(self):
         plan = "reports/03_design/transformation-plan.md"
         docs = dict.fromkeys([DATA, API, SECURITY],

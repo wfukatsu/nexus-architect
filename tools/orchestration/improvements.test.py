@@ -13,11 +13,31 @@ import metrics
 import local_usage
 import adapters
 import dashboard
+import followup
 
 D, A, S = consistency.DOCUMENTS
 
 
 class Routing(unittest.TestCase):
+    def test_question_priority_and_progress_survive_new_review_topics(self):
+        def sample(items, answered):
+            questions = [dict(id="OQ-%03d" % n, question=q, options="yes / no",
+                              impact="design", role="architect", owner="team") for n, q in items]
+            return dict(id="a" * 32, phases={"a": dict(handoff=dict(questions=questions))},
+                        applied_answers=answered,
+                        consistency=[dict(topic=t, severity="critical")
+                                     for t in ("future-key", "rate-limit-location")])
+        previous = [(1, "Stock?"), (2, "入口で流量制限を行うか。")]
+        before = sample(previous, {})
+        self.assertEqual(followup.questions(before)[0]["unanswered"], ["OQ-002", "OQ-001"])
+        current = sample(previous + [(3, "Currency?")], {"OQ-001": "yes"})
+        self.assertEqual(followup.question_progress(before, current),
+                         dict(answered=["OQ-001"], new=["OQ-003"], carried=["OQ-002"],
+                              reopened=[], pending=2, stalled=True))
+        restored = followup.question_progress(current, sample(previous + [(3, "Currency?")], {}))
+        self.assertEqual(restored["reopened"], ["OQ-001"])
+        self.assertFalse(followup.question_progress(before, sample(previous, {"OQ-002": "yes"}))["stalled"])
+
     def setUp(self):
         self.source = dict(phases={n: {"agent": "codex"} for n in ("design-data-layer", "design-security")},
                            outputs={"design-data-layer": [D], "design-security": [S]},

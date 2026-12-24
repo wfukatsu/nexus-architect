@@ -170,6 +170,38 @@ class Analysis(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting answers"):
             followup.questions(run, path)
 
+    def test_referenced_question_keeps_id_across_japanese_punctuation_changes(self):
+        import handoff
+        import followup
+        original = dict(id="OQ-021", question="INV-Q1 各製品版は、公式資料で確認できるか。",
+                        owner="運用", options="対象 / 対象外", role="architect", impact="analysis")
+        run = dict(id="a" * 32, phases={"a": dict(handoff=dict(questions=[original]))},
+                   applied_answers={"OQ-021": "対象"})
+        before = followup.questions(run)[0]["template"]
+        repeated = dict(question="OQ-021 各製品版は公式資料で確認できるか。",
+                        owner="運用", options="対象 / 対象外", role="architect", impact="deploy")
+        carried = [dict(repeated), dict(repeated, question=repeated["question"][:-1] + "（上流から継続、未回答）。")]
+        with patch("handoff.audit_log.append_event") as events:
+            result = handoff.assign(".", run, "b", {"questions": carried})
+        self.assertEqual([q["id"] for q in carried], ["OQ-021", "OQ-021"])
+        events.assert_not_called()
+        self.assertEqual(followup.questions(run)[0]["template"], before)
+        run["phases"]["b"] = dict(handoff=result)
+        listing = followup.questions(run)[0]
+        self.assertEqual(listing["unanswered"], [])
+        self.assertEqual([q["impact"] for q in listing["questions"][0]["occurrences"]],
+                         ["analysis", "deploy", "deploy"])
+        for change in (dict(owner="開発"), dict(role="product"), dict(options="対象 / 未確認"),
+                       dict(question="OQ-022 各製品版は公式資料で確認できるか。"),
+                       dict(question="各製品版は公式資料で確認できるか。"),
+                       dict(question="OQ-021 各製品版は公式資料で確認できるか（本番のみ）。"),
+                       dict(question="OQ-021 各製品版は公式資料で確認できないか。")):
+            with self.subTest(change=change), patch("handoff.audit_log.append_event") as events:
+                item = dict(repeated, **change)
+                handoff.assign(".", run, "c", {"questions": [item]})
+                self.assertEqual(item["id"], "OQ-022")
+                events.assert_called_once()
+
     def full_source(self):
         args = ["--scope=full-design", "--profile=cost", "--lang=ja"]
         return self.command(*args, "--approve=" + self.command(*args)["approval"])
@@ -339,6 +371,32 @@ class Analysis(unittest.TestCase):
         self.assertFalse(any(p["source"] for p in preview["inputs"].values()))
         self.assertIn("interim-admin", consistency.policy_prompt("design-microservices"))
         self.assertNotIn("parallel-replay", consistency.policy_prompt("design-microservices"))
+
+    def test_policy_upgrade_preserves_approved_sources_and_checks_each_author(self):
+        import followup
+        import phase_cache
+        import rerun
+        from inputs import digest
+        source, reports = followup.source(self.project, self.full_source()["id"])
+        plan, _, _ = rerun.verify_plan(self.project, source)
+        self.assertIsInstance(plan["policy_spec"], dict)
+        self.assertEqual(set(plan["policy_spec"]), set(consistency.POLICY_FILES))
+        legacy_spec = digest("earlier policy")
+        legacy = dict(source, policy_spec=legacy_spec, approval=digest(dict(plan, policy_spec=legacy_spec)))
+        for name, record in legacy["phases"].items():
+            record["verification"] = phase_cache.proof(legacy, name)
+        inputs = legacy["phases"]["design-infrastructure"]["verification"]["inputs"]
+        self.assertEqual(inputs["instructions"], digest([legacy[k] for k in
+                         ("guidance", "handoff_spec", "design_spec")]))
+        current, _, _ = rerun.verify_plan(self.project, legacy)
+        preview = rerun.impact(legacy, reports, current, {})
+        self.assertEqual(set(preview["instructions_changed"]), set(consistency.POLICY_FILES))
+        self.assertFalse(any(p["source"] for p in preview["inputs"].values()))
+        with self.assertRaisesRegex(ValueError, "cannot reuse"):
+            rerun.verify_plan(self.project, dict(legacy, policy_spec=digest("changed")))
+        # Changing the prompt for one author shouldn't invalidate earlier stages.
+        updated = dict(plan, policy_spec=dict(plan["policy_spec"], **{"design-infrastructure": digest("new")}))
+        self.assertEqual(rerun.changed_policies(plan, updated), {"design-infrastructure"})
 
     def test_legacy_design_cannot_skip_new_instructions(self):
         import rerun
