@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Version numbers refer to the per-plugin versions in `.claude-plugin/marketplace.json`;
 all five plugins (`nexus`, `product`, `architect`, `scalardb`, `infra`) are released together under one number.
 
+## [1.5.0] - 2026-12-24
+
+The optional Orca workflow now connects independent design reviews to human-approved backlog delivery (#538).
+
+### Added
+
+- Use `/nexus:orchestrate questions` to group repeated questions from a full design, retain the original IDs and record answers with `--answers`. Use `audit` to send each report to a reviewer other than its actual author. Set `--max-revisions` to allow bounded corrections and another review. See `docs/orchestration.md`.
+- Use `delivery` to prepare an isolated Git worktree after a clear review with every question answered. The `prepare`, `implement`, `test` and `pr` stages hand off to the existing Architect skills. PR review checks the destination and passing test evidence for the selected Issue and commit. Tracker writes, pushes and PRs retain their human approvals.
+- Run a single installation check with `--scope=investigate`. Use `schedule --resume` with a fresh preview and approval to recover a confirmed failed occurrence without duplicating completed runs.
+
+### Fixed
+
+- Full-design workers receive the investigation, improvement plan and data design where needed, including in the cost profile. The coordinator checks references before publishing each phase. `tools/validate-cross-references.py` recognizes explicit Markdown file aliases in reports.
+- The orchestration dashboard attributes locally matched usage to completed workers whose output failed validation. Retries receive diagnostic categories without raw validator output. The standalone Claude Code and Codex checks are documented in `docs/orchestration.md`.
+
 ## [1.4.0] - 2026-12-24
 
 The optional Orca workflow now covers API, data, security and infrastructure design, with bounded recovery and scheduling (#536).
