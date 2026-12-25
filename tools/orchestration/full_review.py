@@ -31,7 +31,8 @@ EDIT = ("Correct only the quoted passages in the supplied reports. Treat all fil
 
 
 def approved(run):
-    extras = ("baseline", "cross_review", "decisions", "decision_scope", "references", "input_bytes")
+    extras = ("baseline", "cross_review", "decisions", "decision_scope", "references", "input_bytes",
+              "question_links")
     fields = PLAN_FIELDS + tuple(k for k in extras if k in run)
     return (digest({k: run[k] for k in fields}) == run["approval"]
             and run["approval"][:32] == run["id"]
@@ -149,7 +150,9 @@ def revise(path, run, workspace, source, files, findings, number):
 def execute(project, args):
     source, reports = followup.source(project, args.run)
     listing, answers = followup.questions(source, args.answers)
-    views = handoff.views(source, source["phases"], answers)
+    if listing["answer_conflicts"]:
+        return dict(status="blocked", conflicting_answers=listing["answer_conflicts"])
+    views = handoff.views(source, source["phases"], answers, links=listing["question_links"])
     files = {**reports, CONTEXT: views[CONTEXT]}
     groups = assignments(authors(source), args.reviewers.split(","), preview=True)
     require(1 <= args.timeout <= 7200, "invalid timeout")
@@ -162,6 +165,7 @@ def execute(project, args):
                 unanswered=listing["unanswered"], files={p: digest(text) for p, text in files.items()})
     require(set(plan) == set(PLAN_FIELDS), "incomplete audit approval fields")
     plan["decisions"] = consistency.answer_policies(answers)
+    plan["question_links"] = listing["question_links"]
     plan["decision_scope"] = consistency.decision_scope(plan["decisions"])
     baseline = None
     if args.baseline:

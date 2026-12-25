@@ -237,12 +237,28 @@ class Interview(unittest.TestCase):
         self.assertEqual(link["sources"], ["OQ-056"])
         self.assertEqual(link["phases"], ["a", "b"])
         self.assertEqual(link["owner"], "事業責任者")
+        run.update(batches=[["a"], ["b"]], dependencies={"a": [], "b": []}, outputs={"a": [], "b": []})
+        for record in run["phases"].values():
+            record["handoff"]["decisions"] = []
+        context = handoff.views(run, ["a", "b"], answers, links=[link])["work/context.md"]
+        self.assertIn("OQ-044 answer source: OQ-056", context)
+        self.assertEqual(context.count("| answered |"), 3)
+        self.assertNotIn("OQ-056", handoff.views(run, ["a"], answers, links=[link])["work/context.md"])
         self.assertEqual(listing["template"]["questions_digest"], legacy["questions_digest"])
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), legacy)
         legacy["answers"]["OQ-076"] = "別途作成"
         self.path.write_text(json.dumps(legacy), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "conflicting answers.*OQ-044"):
             followup.questions(run, self.path)
+        # A stored conflict must still let an operator export a clean form.
+        inconsistent = dict(run, applied_answers=legacy["answers"])
+        pending, applied = followup.questions(inconsistent)
+        self.assertEqual(pending["answer_conflicts"], [["OQ-044", "OQ-056", "OQ-076"]])
+        self.assertEqual(pending["unanswered"], ["OQ-044"])
+        self.assertEqual(pending["template"]["answers"], {"OQ-044": ""})
+        self.assertFalse(applied)
+        progress = followup.question_progress(dict(run, applied_answers=answers), inconsistent)
+        self.assertEqual(progress["reopened"], ["OQ-044"])
 
     def test_keep_distinct_entry_point_scope_negation_and_authority(self):
         q = dict(id="OQ-075", question="RD-Q3 販売停止・再開を内部操作にするか。",

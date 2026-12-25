@@ -113,13 +113,25 @@ def reconcile(questions, previous):
         known.setdefault(key, q["question"])
 
 
+def scope(q):
+    """Explicit scope qualifiers affect reuse. Downstream consequences can vary by phase."""
+    return tuple(re.findall(r"(?:^|[\s\[])scope=([^;\]]+)", q["impact"]))
+
+
+def identity(q):
+    return question_key(q["question"]), q["owner"], q["role"], q["options"], scope(q)
+
+
 def assign(output, run, name, data):
     groups = question_groups(run)
     reconcile(data["questions"], (q for g in groups for q in g["occurrences"]))
-    known = {g["question"]: g["ids"][0] for g in groups}
+    known = {}
+    for group in groups:
+        for q in group["occurrences"]:
+            known.setdefault(identity(q), q["id"])
     index = max((int(k[3:]) for g in groups for k in g["ids"]), default=0)
     for question in data["questions"]:
-        key = question_key(question["question"])
+        key = identity(question)
         if key not in known:
             index += 1
             known[key] = "OQ-%03d" % index
@@ -134,7 +146,7 @@ def paths(run, phase):
     return run["phases"][phase].get("artifacts", run["outputs"][phase])
 
 
-def views(run, phases, answers=None, current=None):
+def views(run, phases, answers=None, current=None, links=None):
     """Project only selected completed phases. A retried peer must not see its sibling."""
     nodes, questions, decisions = [], {}, []
     ids = {p: "ART-%03d" % i for i, p in enumerate(
@@ -169,11 +181,28 @@ def views(run, phases, answers=None, current=None):
                 if phase == current or q["id"] in refs:
                     questions.setdefault(q["id"], q)
     if answers is not None:
-        linked = [g["ids"] for g in question_groups(run)
-                  if len(g["ids"]) > 1 and set(g["ids"]) <= questions.keys()]
+        if links is None:
+            links = run.get("impact", {}).get("question_links")
+        if links is None:
+            # Reproduce the exact bytes of unversioned, stored handoffs.
+            groups = question_groups(run)
+        else:
+            import question_links
+            groups = question_links.groups(run)
+            answers = dict(answers)
+            for group in groups:
+                visible = [k for k in group["ids"] if k in questions]
+                values = {answers[k] for k in visible if answers.get(k)}
+                require(len(values) <= 1, "conflicting answers in handoff")
+                if values:
+                    answers.update(dict.fromkeys(visible, next(iter(values))))
+        linked = [g["ids"] for g in groups if len(g["ids"]) > 1 and set(g["ids"]) <= questions.keys()]
         if linked:
             decisions[:0] = ["\n## Linked question IDs\n",
                              *["- " + ids[0] + " = " + ", ".join(ids[1:]) for ids in linked]]
+        for link in links or []:
+            if link["ids"] in linked and link["sources"]:
+                decisions.append(f"- {link['canonical']} answer source: " + ", ".join(link["sources"]))
     for key, q in sorted(questions.items()):
         answer = (answers or {}).get(key, "")
         cells = [key, q["question"], "answered" if answer else "unasked", answer,

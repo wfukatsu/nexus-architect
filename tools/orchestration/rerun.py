@@ -160,9 +160,12 @@ def execute(project, args):
     plan, sources, kits = verify_plan(project, source)
     require(all(safe_path(project, "work/orchestration/" + args.run + "/output/" + p).read_bytes()
                 == body.encode("utf-8") for p, body in reports.items()), "original report bytes changed")
-    _, answers = followup.questions(source, args.answers)
+    listing, answers = followup.questions(source, args.answers)
+    if listing["answer_conflicts"]:
+        return dict(status="blocked", conflicting_answers=listing["answer_conflicts"])
     require(args.answers or args.force, "provide --answers or --force")
     preview = impact(source, reports, plan, answers, args.force)
+    preview["question_links"] = listing["question_links"]
     conflicts = [topic for topic, choices in preview["decisions"].items() if len(choices) > 1]
     if conflicts:
         return dict(preview, status="blocked", conflicting_answers=conflicts)

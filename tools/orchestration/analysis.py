@@ -356,9 +356,9 @@ def execute(path, run, workspace, sources, kits, prior, cache=None):
                             # Preserve the original question IDs even when a worker stops asking.
                             old = record["handoff"]["questions"]
                             handoff.reconcile(data["questions"], old)
-                            keys = {handoff.question_key(q["question"]) for q in old}
+                            keys = {handoff.identity(q) for q in old}
                             data["questions"] = [q for q in data["questions"]
-                                                 if handoff.question_key(q["question"]) not in keys]
+                                                 if handoff.identity(q) not in keys]
                         record["handoff"] = handoff.assign(output, run, name, data)
                         if "applied_answers" in run:
                             data["questions"] = old + data["questions"]

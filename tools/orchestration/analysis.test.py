@@ -457,6 +457,26 @@ class Analysis(unittest.TestCase):
             self.assertEqual(plan["cache"][name]["reason"], "instructions_changed")
             self.assertIn(name, plan["direct"])
 
+    def test_cross_phase_answer_links_reach_rerun_and_audit_previews(self):
+        q = dict(question="API-Q7 Support retries?", options="yes / no",
+                 role="architect", owner="ops", impact="design")
+        self.phase_questions = {"design-api": [q], "design-infrastructure": [
+            dict(q, question="INF-N3 Support retries？")]}
+        source = self.full_source()
+        key = "--run=" + source["id"]
+        form = self.command(key, mode="questions")["template"]
+        self.assertEqual(form["answers"], {"OQ-001": ""})
+        form["answers"] = {"OQ-002": "yes"}
+        path = self.project / "answers.json"
+        path.write_text(json.dumps(form), encoding="utf-8")
+        args = [key, "--answers=" + str(path)]
+        plan = self.command(*args, mode="rerun")
+        self.assertTrue({"design-api", "design-infrastructure"} <= set(plan["direct"]))
+        audit = self.command(*args, "--reviewers=codex,claude", mode="audit")
+        self.assertEqual(audit["question_links"], plan["question_links"])
+        self.assertEqual(audit["question_links"][0]["sources"], ["OQ-002"])
+        self.assertEqual(audit["unanswered"], [])
+
     def test_late_design_answers_invalidate_relevant_plans_without_sharing_retention(self):
         self.extra_text = {
             "reports/02_evaluation/unified-improvement-plan.md": "パスワードの再ハッシュを計画する。",

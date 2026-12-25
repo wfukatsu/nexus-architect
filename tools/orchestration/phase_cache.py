@@ -17,6 +17,10 @@ def fingerprint(run, name):
     ids.update(run.get("impact", {}).get("references", {}).get(name, []))
     instructions = [run[k] for k in ("guidance", "handoff_spec", "design_spec")]
     impact = run.get("impact", {})
+    links = [link for link in impact.get("question_links", [])
+             if len(link["ids"]) > 1 and set(link["ids"]) <= ids]
+    if links:
+        instructions.append(links)
     scoped = consistency.for_phase(impact.get("decisions", {}), name, impact.get("decision_scope"))
     if scoped:
         instructions.append(scoped)
