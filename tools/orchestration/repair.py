@@ -113,6 +113,19 @@ def lineage(candidate, audit):
     return link
 
 
+def evidence(audit, coverage, path, text, owner, groups):
+    """Keep the original proof only while an independent reviewer remains eligible."""
+    # read_audit revalidates every predecessor and recomputes each receipt.
+    receipt = audit.get("repair", {}).get("reuse", {}).get(path)
+    if receipt and receipt["digest"] == digest(text):
+        origin, reviewers = receipt["audit"], receipt["reviewers"]
+    else:
+        origin = audit["id"]
+        agents = audit["reviews"][-1]["agents"]
+        reviewers = [a for a in coverage.get(path, []) if not agents[a]["result"]["limitations"]]
+    return origin, [a for a in reviewers if a in groups and a != owner]
+
+
 def scope(candidate, files, audit, old, requested):
     """Recompute the blast radius after generation. Only clean, unchanged evidence is reusable."""
     link = lineage(candidate, audit)
@@ -129,15 +142,7 @@ def scope(candidate, files, audit, old, requested):
                or set(old) != set(files) or audit["instructions"] != full_review.instructions())
     reuse, recheck = {}, {}
     for p, owner in owners.items():
-        eligible = [a for a in snapshot["coverage"].get(p, []) if a in groups and a != owner
-                    and not audit["reviews"][-1]["agents"][a]["result"]["limitations"]]
-        origin = audit["id"]
-        receipt = audit.get("repair", {}).get("reuse", {}).get(p)
-        # read_audit revalidates every predecessor and recomputes each receipt.
-        # A skipped report keeps its original reviewers, never the last round's agents.
-        if receipt and receipt["digest"] == digest(files[p]):
-            origin = receipt["audit"]
-            eligible = [a for a in receipt["reviewers"] if a in groups and a != owner]
+        origin, eligible = evidence(audit, snapshot["coverage"], p, files[p], owner, groups)
         reason = ("changed" if p in changed else "open_finding" if p in open_paths else
                   "affected_phase" if phases[p] in dirty else "context_changed" if invalid else
                   "missing_evidence" if not eligible else None)

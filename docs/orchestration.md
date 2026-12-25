@@ -403,7 +403,8 @@ Check `repair.recheck`, `repair.reuse` and the reviewers. The original reviewers
 the default. Use `--reviewers=codex,claude` to change them. A path with open findings,
 changed inputs, missing independent coverage or a relevant limitation needs a fresh check.
 Only unchanged, unaffected reports with evidence from an eligible independent reviewer
-can be skipped. Legacy audits without dependency records require a fresh review.
+can be skipped. Each later round validates the earlier chain and retains the ID of
+the original independent audit. Legacy audits without dependency records require a fresh review.
 Reference inputs may still be sent. Partial review cannot authorize delivery.
 Inspect `repair_result` for finding keys, combined design and review time, measured
 attempts and usage coverage. Missing measurements remain unknown. The next round needs
