@@ -593,8 +593,9 @@ class Analysis(unittest.TestCase):
 
     def test_new_audit_requires_independent_evidence_to_resolve_a_critical_issue(self):
         from consistency import DATA
+        limits = []
         def reviewer(agent, files, *args, prior=None, **kwargs):
-            answer = dict(reviewed=list(files), summary="read", limitations=[], findings=[])
+            answer = dict(reviewed=list(files), summary="read", limitations=limits, findings=[])
             if prior is None and DATA in files:
                 answer["findings"] = [dict(path=DATA, severity="critical", evidence="A test report.",
                                            issue="[run] getProfile mapping is missing")]
@@ -614,7 +615,13 @@ class Analysis(unittest.TestCase):
         omitted = audit(source, baseline)
         self.assertEqual(omitted["stop_reason"], "unverified_critical")
         self.extra_text[DATA] = "getProfile uses identity_links.\n"
-        after = audit(self.full_source(), baseline)
+        revised = self.full_source()
+        limits.append(dict(reason="context only", paths=["work/context.md"], keys=[]))
+        partial = audit(revised, baseline, "--timeout=181")
+        self.assertEqual(partial["review_status"], "limited")
+        self.assertEqual(partial["comparison"]["counts"]["critical"]["resolved"], 1)
+        limits.clear()
+        after = audit(revised, baseline)
         self.assertEqual(after["review_status"], "clear")
         params = [baseline, "--run=" + after["id"]]
         result = self.command(*params, mode="compare")

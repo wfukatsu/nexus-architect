@@ -44,13 +44,18 @@ def matches(a, b):
             or normalized(a["evidence"]) == normalized(b["evidence"]))
 
 
-def proof_for(item, after, old, new):
+def proof_for(item, after, old, new, eligible):
     path = item["path"]
-    proofs = [p for p in after.get("proofs", []) if p["key"] == key(item)
-              and p["path"] == path and p["reviewer"] in after["coverage"].get(path, [])
-              and normalized(p["evidence"]) not in normalized(old[path])
-              and new.get(path, "").count(p["evidence"]) == 1]
-    return proofs[0] if proofs else None
+    proofs = [p for p in after.get("proofs", []) if p["path"] == path]
+    for proof in proofs:
+        quote = proof["evidence"]
+        if (proof["key"] == key(item) and proof["reviewer"] in eligible
+                and normalized(quote) not in normalized(old[path])
+                and new.get(path, "").count(quote) == 1
+                and not any(p["key"] != proof["key"] and p["evidence"] == quote for p in proofs)
+                and not any(f["path"] == path and f["evidence"] == quote for f in after["findings"])):
+            return proof
+    return None
 
 
 def compare(before, after, old, new):
@@ -60,11 +65,14 @@ def compare(before, after, old, new):
     items = []
     for a, indexes in zip(left, links):
         row = dict(status="unverified", severity=a["severity"], before=a)
-        if a["path"] in after["coverage"] and len(indexes) == 1 and claims[indexes[0]] == 1:
+        eligible = set(after["coverage"].get(a["path"], [])) - set(after.get("excluded", {}).get(key(a), []))
+        asserted = any(p["key"] == key(a) for p in after.get("proofs", []))
+        if (len(indexes) == 1 and claims[indexes[0]] == 1 and not asserted
+                and right[indexes[0]]["reviewer"] in eligible):
             row.update(status="continuing", after=right[indexes[0]])
         elif indexes:
             row["candidates"] = [right[i] for i in indexes]
-        elif proof := proof_for(a, after, old, new):
+        elif proof := proof_for(a, after, old, new, eligible):
             row.update(status="resolved", proof=proof)
         items.append(row)
     for i, b in enumerate(right):
@@ -78,15 +86,23 @@ def compare(before, after, old, new):
 
 def snapshot(run):
     group = run["reviews"][-1]
-    coverage, proofs = {}, []
+    coverage, proofs, excluded = {}, [], {}
     for agent, record in group["agents"].items():
-        if record["status"] != "completed" or record["result"]["limitations"]:
+        if record["status"] != "completed":
             continue
         answer = record["result"]
+        limits = answer["limitations"]
+        if any(isinstance(limit, str) for limit in limits):
+            continue
+        paths = {p for limit in limits for p in limit["paths"]}
+        for limit in limits:
+            for k in limit["keys"]:
+                excluded.setdefault(k, []).append(agent)
         for path in answer["reviewed"]:
-            coverage.setdefault(path, []).append(agent)
+            if path not in paths:
+                coverage.setdefault(path, []).append(agent)
         proofs.extend(dict(p, reviewer=agent) for p in answer.get("resolutions", []))
-    return dict(id=run["id"], findings=group["findings"], coverage=coverage, proofs=proofs)
+    return dict(id=run["id"], findings=group["findings"], coverage=coverage, proofs=proofs, excluded=excluded)
 
 
 def read_audit(project, audit_id):

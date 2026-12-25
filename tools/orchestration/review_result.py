@@ -17,15 +17,26 @@ def validate(answer, files, prior=None):
             require(isinstance(proof, dict) and set(proof) == {"key", "path", "evidence"}
                     and all(isinstance(s, str) and s.strip() for s in proof.values())
                     and proof["key"] in prior and proof["key"] not in seen
+                    and proof["path"] in files
                     and proof["path"] == prior[proof["key"]]["path"]
                     and files[proof["path"]].count(proof["evidence"]) == 1,
                     "invalid resolution or ambiguous evidence")
             seen.add(proof["key"])
     require(isinstance(answer["summary"], str) and answer["summary"].strip(), "empty review")
-    for name in ("reviewed", "limitations"):
-        require(isinstance(answer[name], list) and all(isinstance(t, str) for t in answer[name]),
-                "invalid " + name)
-    require(set(answer["reviewed"]) == set(files), "incomplete review coverage")
+    reviewed = answer["reviewed"]
+    require(isinstance(reviewed, list) and all(isinstance(t, str) for t in reviewed)
+            and set(reviewed) == set(files), "incomplete review coverage")
+    require(isinstance(answer["limitations"], list), "invalid limitations")
+    for limit in answer["limitations"]:
+        if isinstance(limit, str):
+            continue  # Free text always limits the whole reviewer's assessment.
+        require(prior is not None and isinstance(limit, dict) and set(limit) == {"reason", "paths", "keys"}
+                and isinstance(limit["reason"], str) and limit["reason"].strip(), "invalid limitation")
+        for field, allowed in (("paths", files), ("keys", prior)):
+            require(isinstance(limit[field], list)
+                    and all(isinstance(s, str) and s in allowed for s in limit[field]),
+                    "invalid limitation " + field)
+        require(limit["paths"] or limit["keys"], "empty limitation scope")
     require(isinstance(answer["findings"], list), "invalid findings")
     for finding in answer["findings"]:
         require(isinstance(finding, dict) and set(finding) == {"severity", "path", "evidence", "issue"}
