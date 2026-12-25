@@ -4,6 +4,7 @@ import unittest
 
 import consistency
 import milestones
+import recovery
 
 
 MIGRATION = """| nexus-step | flow | id | event | wave | provides | requires | enables |
@@ -65,6 +66,60 @@ class Milestones(unittest.TestCase):
         issues = consistency.check({consistency.MIGRATION: MIGRATION, milestones.GUIDE: ""})
         self.assertTrue(any(i["kind"] == "missing_flow" for i in issues))
         self.assertIn("nexus-step", consistency.policy_prompt("design-infrastructure"))
+
+
+class Recovery(unittest.TestCase):
+    def setUp(self):
+        self.spec = "reports/03_design/api-specifications/openapi/ec.yaml"
+        self.files = {self.spec: """paths:
+  /members:
+    post: {operationId: registerMember}
+    get: {operationId: listMembers}
+  /orders:
+    post: {operationId: placeOrder}
+""", consistency.API: "| nexus-effect | registerMember | grant |\n| nexus-effect | placeOrder | stock |\n",
+                      milestones.GUIDE: ""}
+        for op, extra in (("registerMember", "grant-failed"), ("placeOrder", "stock-conflict")):
+            for fault in ("concurrent", "before-commit", "after-commit", extra):
+                self.files[consistency.API] += (
+                    f"| nexus-recovery | {op} | {fault} | inspect receipt | reconcile-first | ops | "
+                    "reconcile by key | one recorded result | inject failure | untested | - |\n")
+        for fault in ("schema", "auth", "secrets", "critical-fixes"):
+            self.files[milestones.GUIDE] += (
+                f"| nexus-recovery | rollback | {fault} | new schema | forward-only | SRE | stop writes | "
+                "compatible release | verify old image | untested | - |\n")
+
+    def test_required_failures_and_unverified_execution_are_distinct(self):
+        issues = recovery.check(self.files)
+        self.assertEqual({i["kind"] for i in issues}, {"untested"})
+        self.assertFalse(consistency.blocking(issues))
+        for path in (consistency.API, milestones.GUIDE):
+            for line in self.files[path].splitlines():
+                files = {**self.files, path: self.files[path].replace(line, "")}
+                with self.subTest(line=line):
+                    self.assertTrue(consistency.blocking(recovery.check(files)))
+        self.assertIn("grant-failed", consistency.policy_prompt("design-api"))
+        self.assertIn("critical-fixes", consistency.policy_prompt("design-infrastructure"))
+
+    def test_no_unlisted_openapi_write_or_unowned_recovery(self):
+        self.files[self.spec] += "  /stock:\n    put: {operationId: restock}\n"
+        gap, = [i for i in recovery.check(self.files) if i["kind"] == "missing_effect"]
+        self.assertEqual(gap["operations"], ["restock"])
+        with self.assertRaises(ValueError):
+            recovery.require_plan(self.files, "design-api")
+        self.files[consistency.API] = self.files[consistency.API].replace("| ops |", "| unknown |", 1)
+        self.assertIn("undecided", {i["kind"] for i in recovery.check(self.files)})
+
+    def test_unsubstantiated_results_and_blind_rollback_cannot_clear(self):
+        for old, new in (("untested | -", "passed | -"), ("forward-only", "same-key"),
+                         ("untested | -", "failed | run-002"), ("untested | -", "undecided | -")):
+            with self.subTest(new=new):
+                changed = self.files[milestones.GUIDE].replace(old, new, 1)
+                issues = recovery.check({**self.files, milestones.GUIDE: changed})
+                self.assertTrue(consistency.blocking(issues))
+        self.files[consistency.API] = self.files[consistency.API].replace(
+            "untested | -", "passed | test-run-721", 1)
+        self.assertIn("unverified_result", {i["kind"] for i in recovery.check(self.files)})
 
 
 if __name__ == "__main__":
