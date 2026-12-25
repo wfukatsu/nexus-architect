@@ -186,6 +186,15 @@ def main(argv):
     triage = commands.add_parser("triage", allow_abbrev=False)
     triage.add_argument("project")
     triage.add_argument("--run", required=True)
+    repair = commands.add_parser("repair", allow_abbrev=False)
+    repair.add_argument("project")
+    repair.add_argument("--run", required=True)
+    repair.add_argument("--answers")
+    repair.add_argument("--finding", action="append", default=[])
+    repair.add_argument("--max-rounds", type=int, choices=range(1, 4))
+    repair.add_argument("--candidate")
+    repair.add_argument("--reviewers")
+    repair.add_argument("--approve")
     delivery = commands.add_parser("delivery", allow_abbrev=False)
     delivery.add_argument("project")
     delivery.add_argument("--run", required=True)
@@ -230,6 +239,9 @@ def main(argv):
         elif args.command == "triage":
             import remediation
             result = remediation.inspect(project, args.run)
+        elif args.command == "repair":
+            import repair
+            result = repair.execute(project, args)
         elif args.command == "delivery":
             import delivery
             require(bool(args.evidence) == (args.stage in ("backlog", "publish", "ci")),

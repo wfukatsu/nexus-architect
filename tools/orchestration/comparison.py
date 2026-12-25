@@ -105,7 +105,7 @@ def snapshot(run):
     return dict(id=run["id"], findings=group["findings"], coverage=coverage, proofs=proofs, excluded=excluded)
 
 
-def read_audit(project, audit_id):
+def read_audit(project, audit_id, depth=0):
     """Validate the source, review assignments and exact final snapshot before comparing."""
     import followup
     import full_review
@@ -116,11 +116,10 @@ def read_audit(project, audit_id):
             and run["project"] == str(project) and full_review.approved(run), "invalid audit")
     source, _ = followup.source(project, run["source_run"])
     require(digest(source) == run["source_digest"], "audit source changed")
-    groups = full_review.assignments(full_review.authors(source), run["reviewers"])
+    require(depth <= 3, "invalid repair chain")
     group = run["reviews"][-1]
     folder = safe_path(path.parent, "candidates/%02d" % (len(run["reviews"]) - 1))
-    require(groups == run["assignments"] and set(groups) == set(group["agents"])
-            and str(folder) == run["latest_output"], "audit scope changed")
+    require(str(folder) == run["latest_output"], "audit scope changed")
     files = {}
     for rel in run["files"]:
         file = safe_path(folder, rel)
@@ -128,6 +127,16 @@ def read_audit(project, audit_id):
                 "missing or unsafe audit artifact")
         files[rel] = file.read_bytes().decode("utf-8")
     require(digest(files) == group["input_digest"], "audit artifacts changed")
+    if run.get("repair"):
+        import repair
+        earlier, old = read_audit(project, run["baseline"]["id"], depth + 1)
+        scope, groups = repair.scope(source, files, earlier, old, run["repair"]["requested"])
+        require(scope == run["repair"] and list(groups) == run["reviewers"]
+                and run["version"] == 3 and run["baseline"]["digest"] == digest(earlier),
+                "changed repair scope")
+    else:
+        groups = full_review.assignments(full_review.authors(source), run["reviewers"])
+    require(groups == run["assignments"] and set(groups) == set(group["agents"]), "audit scope changed")
     if run["version"] >= 2:
         require(run["references"] == review_scope.references(source, groups, files)
                 and not review_scope.oversized(files, groups, run), "audit references or budget changed")
@@ -138,6 +147,11 @@ def read_audit(project, audit_id):
                                prior_for(run, agent))
         findings.extend(dict(f, reviewer=agent) for f in record["result"]["findings"])
     require(group["findings"] == findings, "audit findings changed")
+    if run.get("repair"):
+        delta = compare(snapshot(earlier), snapshot(run), old, files)
+        require(run["comparison"] == delta and run["repair_result"] == repair.outcome(
+                scope, delta, earlier["reviews"][-1]["findings"], findings, source.get("metrics", {}),
+                run["metrics"]), "changed repair evidence")
     return run, files
 
 

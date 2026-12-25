@@ -192,6 +192,12 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
     with tempfile.TemporaryDirectory(dir=workspace, prefix="nx-analysis-") as tmp:
         folder = Path(tmp)
         target = folder / "project"
+        guidance = ""
+        notes = run.get("impact", {}).get("repair", {}).get("notes", {}).get(name)
+        if notes:
+            import repair
+            prior = dict(prior, **{"work/repair-findings.json": json.dumps(notes, ensure_ascii=False)})
+            guidance = repair.GUIDANCE
         put(target, {**sources, **prior})
         put(folder / "kit", kit)
         update(input_bytes=sum(len(s.encode("utf-8")) for d in (sources, prior, kit) for s in d.values()))
@@ -211,7 +217,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                  consistency.policy_prompt(name) +
                  design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
-                + handoff.INSTRUCTION +
+                + handoff.INSTRUCTION + guidance +
                 (handoff.REAPPLY if run.get("applied_answers") else "") +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
                 "Write in the requested language. Include YAML title, schema_version: 1, generated_at and "
