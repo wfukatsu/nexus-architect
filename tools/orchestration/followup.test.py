@@ -217,6 +217,65 @@ class Consistency(unittest.TestCase):
 
 
 class Interview(unittest.TestCase):
+    def test_cross_phase_synonyms_retain_ids_answer_source_and_original_digest(self):
+        original = dict(id="OQ-044", question="ANL-Q5 商品登録時に在庫行をどう用意するか。",
+                        options="登録時に在庫ゼロで自動作成 / 管理者の在庫設定操作を別に設ける",
+                        owner="事業責任者", role="architect", impact="analysis")
+        alias = dict(original, id="OQ-056", question="OQ-044 商品の在庫行をいつ作るか。",
+                     options="商品登録時にゼロで作成 / 管理者が別途設定", impact="inventory")
+        later = dict(alias, id="OQ-076", question="OQ-056 OQ-044 商品の在庫行をいつ作るか。")
+        run = dict(id="a" * 32, phases={"a": dict(handoff=dict(questions=[original])),
+                                        "b": dict(handoff=dict(questions=[alias, later]))})
+        legacy = dict(run=run["id"], questions_digest=digest(handoff.question_groups(run)),
+                      answers={"OQ-056": "登録時にゼロで作成"})
+        self.path.write_text(json.dumps(legacy), encoding="utf-8")
+        listing, answers = followup.questions(run, self.path)
+        self.assertEqual(listing["unanswered"], [])
+        self.assertEqual(answers, dict.fromkeys(["OQ-044", "OQ-056", "OQ-076"], "登録時にゼロで作成"))
+        link, = listing["question_links"]
+        self.assertEqual(link["canonical"], "OQ-044")
+        self.assertEqual(link["sources"], ["OQ-056"])
+        self.assertEqual(link["phases"], ["a", "b"])
+        self.assertEqual(link["owner"], "事業責任者")
+        self.assertEqual(listing["template"]["questions_digest"], legacy["questions_digest"])
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), legacy)
+        legacy["answers"]["OQ-076"] = "別途作成"
+        self.path.write_text(json.dumps(legacy), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "conflicting answers.*OQ-044"):
+            followup.questions(run, self.path)
+
+    def test_keep_distinct_entry_point_scope_negation_and_authority(self):
+        q = dict(id="OQ-075", question="RD-Q3 販売停止・再開を内部操作にするか。",
+                 owner="商品部", role="architect", options="はい / いいえ", impact="design")
+        own = dict(q, id="OQ-076", question="API-Q12: 販売停止・再開を内部操作にするか？")
+        rest = [dict(own, id="OQ-%03d" % i, **change) for i, change in enumerate((
+            dict(question="OQ-075 販売停止・再開の内部操作の入口をどの形にするか。"),
+            dict(question="販売停止・再開を内部操作にしないか。"),
+            dict(question="販売停止・再開を内部操作にするか（本番のみ）。"),
+            dict(owner="経理部"), dict(role="product"), dict(options="一部 / 全部"),
+            dict(impact="scope=production only")), 77)]
+        run = dict(id="a" * 32, phases={"a": dict(handoff=dict(questions=[q, own, *rest]))},
+                   applied_answers={"OQ-075": "はい"})
+        listing, answers = followup.questions(run)
+        self.assertEqual(answers, {"OQ-075": "はい", "OQ-076": "はい"})
+        self.assertEqual(set(listing["unanswered"]), {r["id"] for r in rest})
+        entry = next(g for g in listing["questions"] if "OQ-077" in g["ids"])
+        self.assertIn("OQ-075", entry["related"])
+        self.assertNotIn("answer", entry)
+
+    def test_new_duplicate_and_reopened_counts_are_independent(self):
+        q = dict(id="OQ-001", question="API-Q7: Support retries?", owner="ops", role="architect",
+                 options="yes / no", impact="initial")
+        old = dict(phases={"a": dict(handoff=dict(questions=[q]))}, applied_answers={"OQ-001": "yes"})
+        alias = dict(q, id="OQ-002", question="INF-N3 Support retries？")
+        other = dict(q, id="OQ-003", question="Who approves a retry?")
+        new = dict(phases={**old["phases"], "b": dict(handoff=dict(questions=[alias, other]))})
+        progress = followup.question_progress(old, new)
+        self.assertEqual(progress["new"], ["OQ-003"])
+        self.assertEqual(progress["reopened"], ["OQ-001"])
+        self.assertEqual(progress["duplicates"], ["OQ-002"])
+        self.assertEqual(progress["pending"], 2)
+
     def test_carry_annotation_on_new_questions_only(self):
         old = dict(id="OQ-109", question="ANL-Q13 価格と合計金額の通貨と税の扱いをどうするか。",
                    options="税込の円のみ / 税別", owner="事業責任者", role="architect", impact="analysis")
@@ -232,7 +291,7 @@ class Interview(unittest.TestCase):
             result = handoff.assign(".", run, "second", {"questions": carried})
         self.assertEqual(carried[0]["id"], old["id"])
         self.assertTrue(all(q["id"] != old["id"] for q in carried[1:]))
-        self.assertEqual(events.call_count, 3)
+        self.assertEqual(events.call_count, 4)
         self.assertEqual(original["question"], text)
         run["phases"]["second"] = dict(handoff=result)
         self.assertEqual([q["phase"] for q in handoff.question_groups(run)[0]["occurrences"]],

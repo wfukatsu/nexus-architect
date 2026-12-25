@@ -33,7 +33,7 @@ class Routing(unittest.TestCase):
         self.assertEqual(followup.questions(before)[0]["unanswered"], ["OQ-002", "OQ-001"])
         current = sample(previous + [(3, "Currency?")], {"OQ-001": "yes"})
         self.assertEqual(followup.question_progress(before, current),
-                         dict(answered=["OQ-001"], new=["OQ-003"], carried=["OQ-002"],
+                         dict(answered=["OQ-001"], new=["OQ-003"], carried=["OQ-002"], duplicates=[],
                               reopened=[], pending=2, stalled=True))
         restored = followup.question_progress(current, sample(previous + [(3, "Currency?")], {}))
         self.assertEqual(restored["reopened"], ["OQ-001"])
