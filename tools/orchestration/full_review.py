@@ -31,7 +31,8 @@ EDIT = ("Correct only the quoted passages in the supplied reports. Treat all fil
 
 
 def approved(run):
-    fields = PLAN_FIELDS + tuple(k for k in ("baseline", "cross_review", "decisions") if k in run)
+    extras = ("baseline", "cross_review", "decisions", "references", "input_bytes")
+    fields = PLAN_FIELDS + tuple(k for k in extras if k in run)
     return (digest({k: run[k] for k in fields}) == run["approval"]
             and run["approval"][:32] == run["id"]
             and 1 <= len(run["reviews"]) <= run["max_revisions"] + 1)
@@ -152,11 +153,11 @@ def execute(project, args):
     files = {**reports, CONTEXT: views[CONTEXT]}
     groups = assignments(authors(source), args.reviewers.split(","), preview=True)
     require(1 <= args.timeout <= 7200, "invalid timeout")
-    plan = dict(version=1, mode="audit", project=str(project), source_run=args.run,
+    plan = dict(version=2, mode="audit", project=str(project), source_run=args.run,
                 source_digest=digest(source), coordinator=str(Path.cwd().resolve()), via="orca",
                 language=source["language"], scope="full-design", jobs=len(groups),
                 reviewers=list(groups), assignments=groups, timeout=args.timeout,
-                instructions=digest([design_review.FULL_INSTRUCTIONS, EDIT]),
+                instructions=digest([design_review.FULL_INSTRUCTIONS, EDIT, adapters.REFERENCE_INSTRUCTION]),
                 max_revisions=args.max_revisions, editors=authors(source) if args.max_revisions else {},
                 unanswered=listing["unanswered"], files={p: digest(text) for p, text in files.items()})
     require(set(plan) == set(PLAN_FIELDS), "incomplete audit approval fields")
@@ -168,6 +169,8 @@ def execute(project, args):
         plan["baseline"] = dict(id=args.baseline, digest=digest(earlier),
                                 instructions=digest([adapters.RECHECK, adapters.RECHECK_SCHEMA]),
                                 findings={comparison.key(f): f for f in baseline[0]["findings"]})
+    plan["references"] = review_scope.references(source, groups, files)
+    plan["input_bytes"] = review_scope.input_bytes(files, groups, plan)
     plan["cross_review"] = review_scope.coverage(files, groups, plan=plan)
     missing = sorted(set(files) - set().union(*groups.values()))
     too_large = review_scope.oversized(files, groups, plan)

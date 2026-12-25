@@ -543,12 +543,16 @@ class Analysis(unittest.TestCase):
         self.command(*args, "--reviewers=codex", mode="audit", rc=1)
         preview = self.command(*args, mode="audit")
         self.assertEqual(preview["unanswered"], ["OQ-001"])
+        self.assertTrue(any(preview["references"].values()))
+        self.assertTrue(all(size > 0 for size in preview["input_bytes"].values()))
         for phase, record in source["phases"].items():
             for rel in record.get("artifacts", source["outputs"][phase]):
                 self.assertNotIn(rel, preview["assignments"].get(record["agent"], []))
                 self.assertTrue(any(rel in files for files in preview["assignments"].values()))
         def reviewer(agent, files, language, timeout, workspace, run, update, **kwargs):
             self.assertEqual(set(files), set(preview["assignments"][agent]))
+            self.assertEqual(set(kwargs.get("references", {})), set(preview["references"][agent]))
+            self.assertFalse(set(files).intersection(preview["references"][agent]))
             findings = []
             if path in files and "Corrected heading" not in files[path]:
                 findings.append(dict(path=path, severity="minor", evidence="# Test",

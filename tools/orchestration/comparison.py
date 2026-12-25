@@ -109,6 +109,7 @@ def read_audit(project, audit_id):
     """Validate the source, review assignments and exact final snapshot before comparing."""
     import followup
     import full_review
+    import review_scope
     path = state_path(project, audit_id)
     run = load(path)
     require(run["mode"] == "audit" and run["status"] == "completed" and run["id"] == audit_id
@@ -127,6 +128,9 @@ def read_audit(project, audit_id):
                 "missing or unsafe audit artifact")
         files[rel] = file.read_bytes().decode("utf-8")
     require(digest(files) == group["input_digest"], "audit artifacts changed")
+    if run["version"] >= 2:
+        require(run["references"] == review_scope.references(source, groups, files)
+                and not review_scope.oversized(files, groups, run), "audit references or budget changed")
     findings = []
     for agent, record in group["agents"].items():
         require(record["status"] == "completed", "unfinished audit")

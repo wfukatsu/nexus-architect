@@ -107,6 +107,8 @@ def review(path, run, workspace, files, number, assignments=None):
             extra = {}
             if "baseline" in run:
                 extra["prior"] = comparison.prior_for(run, agent)
+            if run.get("references", {}).get(agent):
+                extra["references"] = {p: files[p] for p in run["references"][agent]}
             answer = adapters.supervised(agent, selected, language, run["timeout"], workspace,
                                          run["orca_run"], update, instructions=instructions, **extra)
             validate(answer, selected, extra.get("prior"))

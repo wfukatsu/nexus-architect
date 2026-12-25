@@ -59,6 +59,9 @@ def reviewed(project, key):
         consistency.check(files, decisions)), "critical cross-report design issue")
     last = audit["reviews"][-1]
     groups = full_review.assignments(full_review.authors(source), audit["reviewers"])
+    if audit["version"] >= 2:
+        require(audit["references"] == review_scope.references(source, groups, files)
+                and not review_scope.oversized(files, groups, audit), "audit references or budget changed")
     coverage = review_scope.coverage(files, groups, last["agents"], plan=audit)
     require(all(item["verified"] for item in coverage.values()), "missing independent cross-review")
     require(audit["assignments"] == groups and set(last["agents"]) == set(groups)
