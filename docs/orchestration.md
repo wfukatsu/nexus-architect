@@ -378,6 +378,55 @@ example, a missing member mapping cited in security design can belong to data de
 Critical findings, ambiguous ownership, decisions and external checks go to a person.
 A suggested rerun needs separate approval. The runner never executes text from a review.
 
+### Repair selected findings and recheck the candidate
+
+Run these previews separately. Each sends data only after repeating that preview with its
+own approved `--approve=<digest>`. Use a finding key from `triage` and the same audit ID
+in both commands. The first execution produces the candidate design ID for the second.
+
+```bash
+python3 "$runner" repair "$project" --run="$audit_id" --finding="$key" --max-rounds=2
+python3 "$runner" repair "$project" --run="$audit_id" --candidate="$candidate_id"
+```
+
+Repeat `--finding` to select more issues. Omitting it selects all. Ambiguous ownership,
+conflicting opinions, critical findings, decisions and external checks require human review.
+If an earlier audit edited the design in place in its isolated candidate, reconcile those
+edits before regenerating from the original. Supply `--answers=<file>` in the first preview
+for changed answers or answers applied only at audit time. Inspect `repair.notes`, the
+per-phase input scope, `cache`, `conditional` and `repair.predicted_recheck`. The owning
+phases receive only their selected notes as untrusted data. The coordinator regenerates
+the affected phases, revalidating reuse against actual upstream results.
+
+The second preview recomputes affected paths from actual changes and dependencies.
+Check `repair.recheck`, `repair.reuse` and the reviewers. The original reviewers are
+the default. Use `--reviewers=codex,claude` to change them. A path with open findings,
+changed inputs, missing independent coverage or a relevant limitation needs a fresh check.
+Only unchanged, unaffected reports with evidence from an eligible independent reviewer
+can be skipped. Legacy audits without dependency records require a fresh review.
+Reference inputs may still be sent. Partial review cannot authorize delivery.
+Inspect `repair_result` for finding keys, combined design and review time, measured
+attempts and usage coverage. Missing measurements remain unknown. The next round needs
+a fresh preview using the new audit ID. Stop for an unchanged candidate, no proven
+progress, a pending decision or the approved limit of one to three rounds (default two).
+
+### Read audit history
+
+```bash
+python3 "$runner" history "$project" --run="$audit_id" --format=text --lang=en
+python3 "$runner" history "$project" --run="$earlier_audit" --run="$later_audit"
+```
+
+One ID follows the baseline chain. Repeat IDs in chronological order to choose a sequence.
+The default JSON and terminal view are read-only. The first row establishes the baseline.
+Subsequent rows show new, continuing, resolved and unverified counts by severity, with
+source design IDs, evidence locations, outstanding questions, duplicate citations and
+disagreements. A changed source, answer set or review scope warrants inspection before
+interpreting a decrease. A different baseline invalidates resolution claims for that pair.
+Unknown values appear as `null` or `?`. An ambiguous quote has no unique line number.
+
+### Prepare delivery
+
 Use the **audit ID** for delivery. A clear review with every question answered, unchanged
 reviewed content, clean tracked source and matching GitHub fetch and push URLs are required.
 Preview each stage separately and repeat only the chosen stage with its approval digest.

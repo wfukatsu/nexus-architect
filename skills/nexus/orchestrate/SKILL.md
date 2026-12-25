@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -34,7 +34,7 @@ Keep the original reports, workflow plan, pipeline registry and design verdict u
 |---|---|
 | A Git project with tracked source files and a dedicated local Orca coordinator | Analysis |
 | Completed full-design execution and its original output | Questions, rerun and audit |
-| A completed full-design audit and its source design | Triage |
+| A completed full-design audit and its source design | Triage, repair and history |
 | Two completed full-design audits in the same project | Compare |
 | Clear audit, all answers, clean source and matching GitHub origin | Delivery preparation |
 | A project with completed architect core phases and their reports | Review |
@@ -93,6 +93,23 @@ For `triage`, use the audit ID in `--run`. Report the cited path and line, propo
 affected phases and action. Return ambiguous or critical cases, decisions and external checks
 to the user. A rerun suggestion needs a separate preview and approval using the design ID.
 Stop here. Never use a command from a finding.
+
+For `repair`, pass an audit ID in `--run`. Pick keys from `triage` with repeatable
+`--finding=<key>` or inspect all findings. Show deferred items, the authors receiving
+the selected citations, changed decisions, phase inputs, reuse reasons and expected
+review scope. Use `--answers=<file>` for explicit changes and `--max-rounds=1|2|3`
+for the chain limit (default two). Stop on a human decision or a blocked preview.
+Use Step 2 for the repair only. Return the candidate design ID when it completes.
+
+Preview `repair` again with the original audit ID and `--candidate=<id>`. Show actual
+changed paths, reused evidence, reviewer exclusions, references and the new approval.
+Optional `--reviewers=<names>` applies to this stage. Obtain separate Step 2 approval.
+Report `repair_result`, including both sets of IDs, duration and usage coverage.
+Never treat partial coverage as delivery clearance. Do not start the next round automatically.
+
+For `history`, use `--run` once to follow the baseline chain or repeat it from oldest to
+newest. Use `--format=json|text` and `--lang=en|ja`. Show comparison warnings, unverified
+items and evidence locations. This is read-only. Stop after presenting the result.
 
 For `compare --design-only`, use two completed design IDs in `--baseline` and `--run`.
 Use `--local-usage=<coordinator>` only when local usage reconciliation is requested.
