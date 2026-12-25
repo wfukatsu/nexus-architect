@@ -196,7 +196,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
         notes = run.get("impact", {}).get("repair", {}).get("notes", {}).get(name)
         if notes:
             import repair
-            prior = dict(prior, **{"work/repair-findings.json": json.dumps(notes, ensure_ascii=False)})
+            prior = {**prior, "work/repair-findings.json": json.dumps(notes, ensure_ascii=False)}
             guidance = repair.GUIDANCE
         put(target, {**sources, **prior})
         put(folder / "kit", kit)

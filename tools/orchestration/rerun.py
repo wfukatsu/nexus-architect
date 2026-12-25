@@ -167,13 +167,8 @@ def execute(project, args, repair_plan=None):
     preview = impact(source, reports, plan, answers, args.force)
     preview["question_links"] = listing["question_links"]
     if repair_plan:
-        from inputs import MAX_BYTES
-        import json
-        require(all(len(json.dumps(batch, ensure_ascii=False).encode()) <= MAX_BYTES
-                    for batch in repair_plan["notes"].values()), "repair notes exceed 1 MiB")
-        preview.update(mode="repair", repair=dict(repair_plan, predicted_recheck={
-            n: dict(paths=preview["artifacts"][n], reason=preview["cache"][n]["reason"])
-            for n in preview["order"]}))
+        import repair
+        repair.bind(preview, repair_plan)
     conflicts = [topic for topic, choices in preview["decisions"].items() if len(choices) > 1]
     if conflicts:
         return dict(preview, status="blocked", conflicting_answers=conflicts)

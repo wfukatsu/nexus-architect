@@ -1,13 +1,12 @@
 """Bind an audit finding to a repair and a separate independent review."""
 import html
+import json
 from types import SimpleNamespace
 
 from adapters import require
 import comparison
-import consistency
 import followup
 import full_review
-import handoff
 from inputs import digest, MAX_BYTES
 import open_questions
 import remediation
@@ -56,6 +55,15 @@ def outcome(plan, delta, before, after, design, audit):
                 wall_s=total("wall_s"))
 
 
+def bind(preview, plan):
+    """Bind destinations, reasons and the per-phase input budget before approval."""
+    require(all(len(json.dumps(batch, ensure_ascii=False).encode()) <= MAX_BYTES
+                for batch in plan["notes"].values()), "repair notes exceed 1 MiB")
+    preview.update(mode="repair", repair=dict(plan, predicted_recheck={
+        n: dict(paths=preview["artifacts"][n], reason=preview["cache"][n]["reason"])
+        for n in preview["order"]}))
+
+
 def draft(project, args, audit, old):
     source, reports = followup.source(project, audit["source_run"])
     prior = audit.get("repair", {})
@@ -89,8 +97,7 @@ def draft(project, args, audit, old):
     return rerun.execute(project, request, repair_plan=plan)
 
 
-def scope(candidate, files, audit, old, requested):
-    """Recompute the blast radius after generation. Only clean, unchanged evidence is reusable."""
+def lineage(candidate, audit):
     impact = candidate["impact"]
     link = impact["repair"]
     require(link["audit"] == audit["id"] and link["audit_digest"] == digest(audit)
@@ -99,6 +106,14 @@ def scope(candidate, files, audit, old, requested):
             and candidate["id"] == candidate["rerun_approval"][:32]
             and digest(candidate["applied_answers"]) == impact["answers_digest"],
             "candidate or baseline changed")
+    return link
+
+
+def scope(candidate, files, audit, old, requested):
+    """Recompute the blast radius after generation. Only clean, unchanged evidence is reusable."""
+    import handoff
+    link = lineage(candidate, audit)
+    impact = candidate["impact"]
     owners = full_review.authors(candidate)
     groups = full_review.assignments(owners, requested, preview=True)
     changed = sorted(p for p in set(files) | set(old) if files.get(p) != old.get(p))
