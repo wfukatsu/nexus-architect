@@ -131,13 +131,20 @@ def scope(candidate, files, audit, old, requested):
     for p, owner in owners.items():
         eligible = [a for a in snapshot["coverage"].get(p, []) if a in groups and a != owner
                     and not audit["reviews"][-1]["agents"][a]["result"]["limitations"]]
+        origin = audit["id"]
+        receipt = audit.get("repair", {}).get("reuse", {}).get(p)
+        # read_audit revalidates every predecessor and recomputes each receipt.
+        # A skipped report keeps its original reviewers, never the last round's agents.
+        if receipt and receipt["digest"] == digest(files[p]):
+            origin = receipt["audit"]
+            eligible = [a for a in receipt["reviewers"] if a in groups and a != owner]
         reason = ("changed" if p in changed else "open_finding" if p in open_paths else
                   "affected_phase" if phases[p] in dirty else "context_changed" if invalid else
                   "missing_evidence" if not eligible else None)
         if reason:
             recheck[p] = reason
         else:
-            reuse[p] = dict(audit=audit["id"], digest=digest(files[p]), reviewers=eligible,
+            reuse[p] = dict(audit=origin, digest=digest(files[p]), reviewers=eligible,
                             reason="unchanged_independent_review")
     groups = {a: [p for p in paths if p not in reuse] for a, paths in groups.items()
               if any(p in recheck for p in paths)}
