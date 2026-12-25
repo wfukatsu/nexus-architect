@@ -62,6 +62,17 @@ class Trends(unittest.TestCase):
         self.assertTrue({"source_unknown", "answers_unknown"} <= set(third["warnings"]))
         self.assertIsNone(third["usage_coverage"])
 
+    def test_scoped_exclusions_and_unchanged_source_are_visible_in_text(self):
+        a = record("a", "Old line", [ISSUE])
+        key = comparison.key(ISSUE)
+        b = record("b", "Updated", [], a[0], limits=[dict(keys=[key], paths=[], reason="scope")])
+        report = history.build([a, b])
+        self.assertEqual(report["runs"][1]["change"]["counts"]["major"]["unverified"], 1)
+        text = history.render(report, "ja")
+        self.assertIn("対象外 " + key + " (codex)", text)
+        self.assertIn("監査範囲が変わりました", text)
+        self.assertNotIn("ソースが変わりました", text)
+
 
 if __name__ == "__main__":
     unittest.main()

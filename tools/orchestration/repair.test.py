@@ -4,9 +4,47 @@ import unittest
 
 import repair
 import comparison
+import full_review
+from inputs import digest
 
 
 class Repair(unittest.TestCase):
+    def test_evidence_reuse_excludes_downstream_limits_and_changed_context(self):
+        a, b, c = paths = ["reports/" + name + ".md" for name in "abc"]
+        files = {p: p for p in paths + [full_review.CONTEXT]}
+        record = dict(status="completed", result=dict(reviewed=list(files), limitations=[]))
+        prior = dict(id="baseline", source_run="source", reviews=[dict(findings=[], agents={"codex": record})],
+                     instructions=full_review.instructions(), version=2)
+        def scope(current, reviewer="codex"):
+            impact = dict(direct=["a"], changed=[], answers_digest=digest({}),
+                          repair=dict(audit=prior["id"], audit_digest=digest(prior), round=1,
+                                      max_rounds=2, selected=["issue"]))
+            plan = dict(impact=impact, applied_answers={}, id=digest(impact)[:32],
+                        source_run="source", rerun_approval=digest(impact),
+                        outputs={n: [path] for n, path in zip("abc", paths)},
+                        phases={n: dict(agent="claude") for n in "abc"}, dependencies={"b": ["a"]})
+            return repair.scope(plan, current, prior, files, [reviewer])
+        updated = {**files, a: "changed"}
+        result, groups = scope(updated)
+        self.assertEqual(result["recheck"], {a: "changed", b: "affected_phase"})
+        self.assertEqual(list(result["reuse"]), [c])
+        self.assertNotIn(c, groups["codex"])
+        self.assertFalse(scope(updated, "claude")[1])
+        self.assertFalse(scope({**updated, full_review.CONTEXT: "other"})[0]["reuse"])
+        record["result"]["limitations"] = ["unknown coverage"]
+        self.assertFalse(scope(updated)[0]["reuse"])
+        record["result"]["limitations"] = []
+        prior["version"] = 1
+        self.assertFalse(scope(updated)[0]["reuse"])
+
+    def test_outstanding_decision_stops_even_after_a_proven_resolution(self):
+        original = dict(path="a", severity="minor", issue="bad", evidence="old")
+        after = dict(original, issue="[decision] choose a role")
+        delta = dict(items=[dict(before=original, status="resolved"), dict(after=after, status="new")])
+        plan = dict(round=1, max_rounds=2, selected=[comparison.key(original)])
+        result = repair.outcome(plan, delta, [original], [after], {}, {})
+        self.assertEqual(result["stop_reason"], "human_review")
+
     def test_human_decisions_and_unknown_ids_never_become_worker_instructions(self):
         self.assertTrue(hasattr(repair, "select"))
         f = dict(path="reports/doc.md", evidence="Old text", issue="[decision] change", severity="major")
