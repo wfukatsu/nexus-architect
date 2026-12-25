@@ -31,6 +31,15 @@ class Repair(unittest.TestCase):
         self.assertNotIn(c, groups["codex"])
         self.assertFalse(scope(updated, "claude")[1])
         self.assertFalse(scope({**updated, full_review.CONTEXT: "other"})[0]["reuse"])
+        # The previous partial review accepted an independently checked receipt for c.
+        # Its reviewer saw only a and b on that round. Keep the original provenance.
+        prior.update(id="partial", repair=result, version=3)
+        record["result"]["reviewed"] = [a, b, full_review.CONTEXT]
+        self.assertEqual(scope(updated)[0]["reuse"].get(c), result["reuse"][c])
+        self.assertNotIn(c, scope({**updated, c: "new text"})[0]["reuse"])
+        self.assertNotIn(c, scope(updated, "antigravity")[0]["reuse"])
+        prior.pop("repair")
+        record["result"]["reviewed"] = list(files)
         record["result"]["limitations"] = ["unknown coverage"]
         self.assertFalse(scope(updated)[0]["reuse"])
         record["result"]["limitations"] = []
