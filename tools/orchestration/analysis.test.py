@@ -380,6 +380,7 @@ class Analysis(unittest.TestCase):
         preview = rerun.impact(source, reports, source, answers)
         self.assertIn("design-security", preview["direct"])
         self.assertIn("OQ-001", preview["references"]["design-security"])
+        self.assertEqual(preview["cache"]["design-security"]["reason"], "approved_policy_changed")
         self.assertNotIn("design-data-layer", preview["direct"])
         run = dict(source, impact=preview, applied_answers=answers)
         view = handoff.views(run, [], answers, current="design-security")["work/context.md"]

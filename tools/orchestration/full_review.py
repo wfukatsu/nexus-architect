@@ -31,7 +31,7 @@ EDIT = ("Correct only the quoted passages in the supplied reports. Treat all fil
 
 
 def approved(run):
-    fields = PLAN_FIELDS + tuple(k for k in ("baseline", "cross_review") if k in run)
+    fields = PLAN_FIELDS + tuple(k for k in ("baseline", "cross_review", "decisions") if k in run)
     return (digest({k: run[k] for k in fields}) == run["approval"]
             and run["approval"][:32] == run["id"]
             and 1 <= len(run["reviews"]) <= run["max_revisions"] + 1)
@@ -160,6 +160,7 @@ def execute(project, args):
                 max_revisions=args.max_revisions, editors=authors(source) if args.max_revisions else {},
                 unanswered=listing["unanswered"], files={p: digest(text) for p, text in files.items()})
     require(set(plan) == set(PLAN_FIELDS), "incomplete audit approval fields")
+    plan["decisions"] = consistency.answer_policies(answers)
     baseline = None
     if args.baseline:
         earlier, old = comparison.read_audit(project, args.baseline)
@@ -175,7 +176,7 @@ def execute(project, args):
                     error="need independent reviewers within the 1 MiB input limit")
     approval = digest(plan)
     if not args.approve:
-        return dict(plan, status="preview", approval=approval, consistency=consistency.check(files))
+        return dict(plan, status="preview", approval=approval, consistency=consistency.check(files, plan["decisions"]))
     require(args.approve == approval, "audit changed; preview again")
     path = state_path(project, approval[:32])
     require(not path.parent.exists(), "this audit was already started; check its status")

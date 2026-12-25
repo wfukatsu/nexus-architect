@@ -131,7 +131,7 @@ def review(path, run, workspace, files, number, assignments=None):
         group["grouped_findings"] = review_scope.merge(group["findings"])
         if group["status"] == "clear" and any(not r["verified"] for r in group["cross_review"].values()):
             group["status"] = "limited"
-        group["consistency"] = consistency.check(files)
+        group["consistency"] = consistency.check(files, run.get("decisions"))
         if complete and consistency.blocking(group["consistency"]):
             group["status"] = "findings"
     run["review_status"] = group["status"]

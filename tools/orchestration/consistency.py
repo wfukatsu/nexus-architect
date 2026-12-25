@@ -69,6 +69,60 @@ def budget_risk(value, locations):
     return None
 
 
+def answer_policies(answers):
+    """Bind explicit decisions to their question IDs. Never infer a value from options or defaults."""
+    result = {}
+    for key, answer in sorted(answers.items()):
+        text = answer.strip()
+        match = re.fullmatch(r"nexus-policy\s+([a-z-]+)\s*=\s*([a-z0-9./-]+)", text)
+        if match:
+            topic, value = match.groups()
+            if value == "unknown":
+                continue
+            if topic not in POLICIES or not (value in POLICIES[topic][1] or
+                                             topic == "availability-budget" and valid_budget(value)):
+                raise ValueError("invalid explicit policy for " + key)
+        # Accept the existing EC answer format without treating mentions or alternatives as choices.
+        elif re.fullmatch(r"全レプリカ共通のカウンターで入口にて集計する。"
+                          r"(?:超過時は業務処理前に429と Retry-After を返す。)?", text):
+            topic, value = "rate-limit-location", "gateway"
+        elif re.fullmatch(r"(?:T-\d+ 完了直後から)?管理操作を全員拒否する。"
+                          r"(?:旧管理経路を廃止し、T-\d+ で外部認証と管理者限定の試験が通った後だけ開放する。"
+                          r"(?:未認証は401、認証済みの権限不足は403、非公開対象は404とする。)?)?", text):
+            topic, value = "interim-admin", "deny"
+        else:
+            continue
+        result.setdefault(topic, {}).setdefault(value, []).append(key)
+    return result
+
+
+def for_phase(decisions, name):
+    path = POLICY_FILES.get(name)
+    return {k: v for k, v in decisions.items() if path in POLICIES[k][0]}
+
+
+def answer_issues(files, decisions):
+    """Compare against the approved answer even when every author agrees with each other."""
+    rows = policy_rows(files)
+    for topic, choices in decisions.items():
+        paths = POLICIES[topic][0]
+        locations = [rows[topic].get(p, dict(path=p, line=None, value="unknown")) for p in paths]
+        if topic == "rate-limit-location" and "both" not in choices:
+            # Check the diagram even if both policy tables agree with the answer.
+            locations.extend(loc for name, loc in prose_evidence(files)
+                             if name == topic and loc["value"] not in choices)
+        values = {loc["value"] for loc in locations}
+        if len(choices) != 1:
+            kind = "contradictory_answers"
+        elif values - {"unknown"} - choices.keys():
+            kind = "answer_conflict"
+        elif "unknown" in values:
+            kind = "missing_decision"
+        else:
+            continue
+        yield dict(finding(topic, kind, ["*"], locations, True), answers=choices)
+
+
 def policy_rows(files):
     rows = {name: {} for name in POLICIES}
     for path in POLICY_FILES.values():
@@ -272,10 +326,12 @@ def legacy(files):
     return issues
 
 
-def check(files):
+def check(files, decisions=None):
     rows = declarations(files)
     operations = sorted({op for table in rows.values() for op in table})
-    issues = policies(files)
+    issues = list(answer_issues(files, decisions)) if decisions else []
+    covered = {i["topic"] for i in issues}
+    issues.extend(i for i in policies(files) if i["topic"] not in covered or i["kind"] == "risk")
     if not operations:
         return issues + legacy(files)
     for operation in operations:

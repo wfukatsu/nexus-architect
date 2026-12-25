@@ -47,8 +47,6 @@ def reviewed(project, key):
     files = {p: read_text(folder, p) for p in original}
     validate(folder, files)
     design_outputs.validate(folder, files)
-    require(not consistency.blocking(consistency.check(files)),
-            "critical cross-report design issue")
     files[full_review.CONTEXT] = read_text(folder, full_review.CONTEXT)
     rows, exists = open_questions.read_store(str(folder))
     ids = {q["id"] for r in source["phases"].values() for q in r["handoff"]["questions"]}
@@ -56,6 +54,9 @@ def reviewed(project, key):
             and all(row["status_word"] == "answered" and row["answer"] for row in rows)
             and digest(files[full_review.CONTEXT]) == audit["files"][full_review.CONTEXT],
             "answer store changed or incomplete")
+    decisions = consistency.answer_policies({row["id"]: row["answer"] for row in rows})
+    require(audit.get("decisions", decisions) == decisions and not consistency.blocking(
+        consistency.check(files, decisions)), "critical cross-report design issue")
     last = audit["reviews"][-1]
     groups = full_review.assignments(full_review.authors(source), audit["reviewers"])
     coverage = review_scope.coverage(files, groups, last["agents"], plan=audit)

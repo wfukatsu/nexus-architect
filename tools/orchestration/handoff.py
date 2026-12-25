@@ -7,6 +7,7 @@ from adapters import require
 from execution import load, save, save_text
 from inputs import safe_path, security_masking
 import audit_log
+import consistency
 import open_questions
 
 HEADER = ("## Open Questions\n\n"
@@ -155,6 +156,12 @@ def views(run, phases, answers=None, current=None):
                                   source_file=path, upstream=upstream))
     rows = []
     if current is not None:
+        scoped = consistency.for_phase(run.get("impact", {}).get("decisions", {}), current)
+        if scoped:
+            decisions.append("\n## Approved policies for this phase\n")
+            for topic, choices in scoped.items():
+                for value, ids_for_value in choices.items():
+                    decisions.append(f"- {topic} = {value} ({', '.join(ids_for_value)})")
         refs = run.get("impact", {}).get("references", {}).get(current, [])
         for phase, record in run["phases"].items():
             for q in record.get("handoff", {}).get("questions", []):

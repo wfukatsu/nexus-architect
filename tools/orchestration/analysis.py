@@ -375,7 +375,7 @@ def execute(path, run, workspace, sources, kits, prior, cache=None):
             phase_cache.verify_bytes(run, cache[1], output)
             import followup
             run["question_progress"] = followup.question_progress(cache[0], run)
-        run["consistency"] = consistency.check(prior)
+        run["consistency"] = consistency.check(prior, consistency.answer_policies(run.get("applied_answers", {})))
     if done and run["reviewers"]:
         def revise(files, findings, number):
             return revision(path, run, workspace, kits["redesign"], prior, files, findings, number)

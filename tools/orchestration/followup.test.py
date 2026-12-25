@@ -42,8 +42,11 @@ class Consistency(unittest.TestCase):
         for p in (SECURITY, INFRA):
             docs[p] = docs[p].replace("application", "gateway")
         self.assertFalse(consistency.check(docs, decisions))
+        diagram = docs[SECURITY] + 'アプリ内の `PF`\n  PF["PF 流量制限"]'
+        clash, = consistency.check({**docs, SECURITY: diagram}, decisions)
+        self.assertEqual((clash["kind"], clash["severity"]), ("answer_conflict", "critical"))
         del docs[INFRA]
-        self.assertTrue(consistency.blocking(consistency.check(docs, decisions)))
+        self.assertEqual(consistency.check(docs, decisions)[0]["kind"], "missing_decision")
         choices = consistency.answer_policies({"OQ-001": "nexus-policy interim-admin=allow",
                                                "OQ-002": "nexus-policy interim-admin=deny"})
         self.assertEqual(consistency.check(docs, choices)[0]["kind"], "contradictory_answers")
