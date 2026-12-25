@@ -148,10 +148,38 @@ API 形式の報告書は JSON から生成し、REST では OpenAPI と相互�
 実際の認可と同時実行は実装後に試験します。旧版の記録は維持します。共通の指示ハッシュを使う旧版からの
 初回更新は5工程が対象です。以降は工程ごとに指示の変更を検査します。
 
-引き継ぎ時に元の質問IDが明記され、本文、選択肢、担当者、役割が一致する場合は、助詞「は」の直後の
-読点の有無を同一視します。保存済みの回答は維持します。再実行後の `question_progress` は回答済みへ移った
-質問、新規、継続、再確認が必要な質問を区別します。未回答が減らない場合は `stalled` を表示します。
-再実行の前に対象範囲と担当者を確認してください。回答は自動確定しません。
+### 引き渡し前に工程の順序と復旧手順を確認する
+
+`transformation-plan.md` では移行を `migration`、`deployment-guide.md` では初回構築を `initial`、
+更新を `update` として別々に記載します。各行の先頭に表の識別子を入れます。
+次の例では2工程を並行して開始できます。在庫補充を開放するには両方の試験の合格が必要です。
+
+| nexus-step | flow | id | event | wave | provides | requires | enables |
+|---|---|---|---|---|---|---|---|
+| nexus-step | migration | T-06 | start | 1 | - | - | - |
+| nexus-step | migration | T-08 | start | 1 | - | - | - |
+| nexus-step | migration | T-06 | pass | 2 | admin | - | restock |
+| nexus-step | migration | T-08 | pass | 2 | version | - | restock |
+| nexus-step | migration | restock | open | 3 | - | admin,version | - |
+
+同じ工程IDで着手 `start` と合格 `pass` を記載し、合格時の成果物に名前を付けます。
+開放 `open` の `requires` には、開放条件を示した全工程の成果物を指定します。`wave` は正の整数で、
+依存先を先の段階に置きます。初回構築と更新の双方から `migration/admin` を参照できます。
+未定義の前提、合格条件の欠落、順序の逆転、循環依存を工程IDと記載箇所付きで報告します。
+検査対象は表に宣言した依存関係です。表がない旧設計は引き渡し前に更新が必要です。
+
+`operation-contracts.md` の `nexus-effect | operationId | risks` に副作用のある操作を列挙します。
+OpenAPI の POST、PUT、PATCH、DELETE を自動照合します。内部操作も明記してください。確定後の権限付与は
+`grant`、在庫更新は `stock`、両方なら `grant,stock`、その他は `write`、副作用なしは `none | none` の1行です。
+
+各操作に `nexus-recovery | operationId | failure | durable | retry | owner | action | completion | test | result | evidence`
+の表を用意します。同時再送 `concurrent`、確定直前 `before-commit`、確定後の応答消失 `after-commit` に加え、
+該当時は権限付与失敗 `grant-failed` と在庫競合 `stock-conflict` を記載します。永続化した状態、再試行の可否
+（`no`、`same-key`、`reconcile-first`）、担当、手順、完了条件、試験方法を示します。
+配備手順の `rollback` には `schema`、`auth`、`secrets`、`critical-fixes` の4行が必要です。
+旧版に戻す前に互換性を確認し、非互換時は `forward-only` で前進修正します。
+未実施は `untested`、証跡は `-` とします。証跡付きの `passed` も独立した検証が必要です。
+試験失敗や手順未決 `undecided` は引き渡しを止めます。
 
 ### 質問に回答して影響範囲を確認する
 
@@ -166,7 +194,14 @@ python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
 
 `questions` は設計の分岐に関わる質問を先に表示し、工程ごとの選択肢、担当者、影響を残します。
-明示的な質問 ID の表記を取り除いて文面が一致する場合、元の全 ID に同じ回答を反映します。
+`question_links` には最小番号の正本ID、元の全ID、回答元、工程、担当者、役割、適用範囲を残します。
+適用範囲を限る場合は影響欄に `[scope=production]` のように記します。工程内のID、継続注記、末尾の疑問符を
+除いて照合し、元IDが明記された場合は助詞「は」の直後の読点の有無も同一視します。選択肢、担当者、役割、
+適用範囲が揃う場合だけ回答を共有します。言い換えは確認済みの質問と選択肢の組に限定します。
+内部操作にするかと、その入口をどこに置くかは別の判断です。旧形式の回答ファイルのIDとダイジェストは維持します。
+保存済みの回答間の矛盾は `answer_conflicts` に示し、確認用の回答欄を空にします。
+再実行後の `question_progress` は新規、継続、回答済みへの移行、再確認を区別し、追加の重複を `duplicates` に示します。
+未回答が減らない場合は `stalled` を表示します。再実行前に適用範囲と担当者を確認してください。
 回答は1行で記入します。空欄は未回答です。不明な ID、キーの重複、回答の矛盾、検出した機密情報、
 `run` や `questions_digest` の不一致はエラーになります。端末で `--interactive` を指定すると、
 設計の分岐、重大な指摘への影響、依存工程数の順で優先して1問ずつ提示します。番号または自由記述で

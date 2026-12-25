@@ -191,11 +191,41 @@ diagrams appear as major findings for review. Run authorization and concurrency 
 against the implementation. Older evidence stays readable. The first refresh of a joint
 policy digest covers all five policy authors. Later previews compare each author's digest.
 
-For a question citing its original ID, the coordinator accepts an optional Japanese comma
-after the topic particle when wording, options, owner and role agree. Saved forms keep
-their original IDs. On a completed rerun, `question_progress` lists newly answered, new,
-carried and reopened groups. If outstanding work has not decreased, `stalled` asks the
-operator to check ownership and scope before another run. No answer is inferred.
+### Check ordering and recovery before handoff
+
+In `transformation-plan.md` use `migration` rows. In `deployment-guide.md` describe
+`initial` installation and `update` separately. Start every row with the table tag.
+In this example both tasks can start in parallel. Opening replenishment requires both
+acceptance tests to pass.
+
+| nexus-step | flow | id | event | wave | provides | requires | enables |
+|---|---|---|---|---|---|---|---|
+| nexus-step | migration | T-06 | start | 1 | - | - | - |
+| nexus-step | migration | T-08 | start | 1 | - | - | - |
+| nexus-step | migration | T-06 | pass | 2 | admin | - | restock |
+| nexus-step | migration | T-08 | pass | 2 | version | - | restock |
+| nexus-step | migration | restock | open | 3 | - | admin,version | - |
+
+Give each task a `start` and a later `pass` with the same ID. A `pass` supplies named
+outputs. Each `open` must require an output from every task that enables it. Use a
+positive integer wave and put dependencies in earlier waves. Both deployment flows
+can refer to `migration/admin`. The checker reports missing gates, undefined outputs,
+reversed order and cycles with step IDs and file locations. It checks declared rows.
+An older report without these tables needs an updated plan before handoff.
+
+In `operation-contracts.md` list every side effect under `nexus-effect | operationId | risks`.
+The runner checks OpenAPI POST, PUT, PATCH and DELETE coverage. Include internal operations
+explicitly. Use `grant` for a post-commit role grant, `stock` for inventory changes,
+`grant,stock` for both, `write` for other effects or a single `none | none` for no effects.
+
+Use `nexus-recovery | operationId | failure | durable | retry | owner | action | completion | test | result | evidence`
+for each operation. Cover `concurrent`, `before-commit` and `after-commit`, plus `grant-failed`
+and `stock-conflict` for those risks. State what persists, whether to retry (`no`,
+`same-key` or `reconcile-first`), who acts, how to confirm recovery and how to test it.
+In the deployment guide use `rollback` rows for `schema`, `auth`, `secrets` and `critical-fixes`.
+Require compatibility before reverting. Use `forward-only` for each incompatible case.
+Record pending tests as `untested` with `-` for evidence. A `passed` claim with a citation
+still needs independent verification. A failed test or an `undecided` plan blocks delivery.
 
 ### Collect answers and preview their impact
 
@@ -210,8 +240,19 @@ python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
 
 `questions` shows the choices, owners and impact of each occurrence, with decisions that
-change the design first. Questions with the same wording after removal of explicit ID labels
-share one answer across their original IDs. Enter a single line per answer. Empty values
+change the design first. `question_links` records the lowest original ID, all aliases,
+answer sources, phases, owner, role and explicit scope. Use `[scope=production]` in the
+impact field to distinguish a limited decision. Matching ignores local labels, carry
+notes and terminal question marks. Explicitly referenced Japanese questions also allow
+an optional comma after the topic particle. Reuse requires matching choices, owner, role
+and scope. Known paraphrases must match a reviewed pair of question and option sets.
+Related decisions such as an internal operation and its entry point remain separate.
+Saved forms retain their IDs and digest. Stored disagreements appear in `answer_conflicts`
+with a blank slot for confirmation. `question_progress` counts new, carried, answered and
+reopened groups and lists extra occurrences under `duplicates`. If pending work does
+not decrease, `stalled` asks the operator to check scope and ownership.
+
+Enter a single line per answer. Empty values
 stay unresolved. Unknown IDs, duplicate keys, conflicting answers, detected secrets and
 mismatched `run` or `questions_digest` are rejected. The optional terminal interview orders
 questions by design forks, critical impact and downstream phase count. Enter a choice number

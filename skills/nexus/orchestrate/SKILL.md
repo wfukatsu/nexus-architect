@@ -58,6 +58,9 @@ Use the numbered options or accept free text. Save each explicit answer in the n
 leave deferred entries blank and skip answered entries on resume. In a terminal the runner
 can conduct this interview directly. In chat use the JSON preview and `AskUserQuestion`.
 Report recognized `decisions` with their source IDs and `decision_scope`. Keep free text intact.
+Show `question_links` with the canonical ID, scope and answer sources. Keep related decisions
+separate. Return `answer_conflicts` to the user for confirmation. Report new, duplicate and
+reopened questions separately after a rerun.
 This command never dispatches a worker. Stop after reporting the result.
 
 For `rerun`, pass the completed design ID and `--answers=<file>`, `--force=<phase>` or both.
@@ -78,7 +81,10 @@ per reviewer. Reference-only documents cannot count toward coverage, findings or
 An author cannot review their own artifact. Local edits go to the original author, in
 new candidate directories. Changes that need a decision, external input, a new run or
 resolution of critical findings stop the loop. Report `consistency` separately, including
-missing evidence, operations and source lines. With `--baseline=<audit-id>` show which
+missing evidence, operations and source lines. Check `nexus-step` dependencies for migration,
+initial installation and update. Report `nexus-effect` and `nexus-recovery` gaps per operation.
+Distinguish recovery plans, reported outcomes and independently verified results.
+With `--baseline=<audit-id>` show which
 earlier findings each reviewer will receive. Never infer acceptance from completion.
 Report the eligible reviewers for each `cross_review` scope. Stop on `blocked`. After execution,
 report verified scopes, limitations, disagreements and changes since the previous round.
