@@ -86,12 +86,13 @@ def impact(source, reports, plan, answers, force=()):
     direct, paths, references, new_references = [], {}, {}, {}
     decisions = consistency.answer_policies(answers)
     previous_decisions = source.get("impact", {}).get("decisions", {})
+    previous_targets = source.get("impact", {}).get("decision_scope", {})
     decision_changes = []
     for name in ordered:
         paths[name] = handoff.paths(source, name)
         ids = {q["id"] for q in source["phases"][name]["handoff"]["questions"]}
         scoped = consistency.for_phase(decisions, name)
-        previous_scope = consistency.for_phase(previous_decisions, name)
+        previous_scope = consistency.for_phase(previous_decisions, name, previous_targets)
         for scope in (scoped, previous_scope):
             for choices in scope.values():
                 for keys in choices.values():
@@ -131,6 +132,7 @@ def impact(source, reports, plan, answers, force=()):
                 routes={n: plan["routes"][n] for n in order},
                 inputs={n: plan["inputs"][n] for n in order}, recovery=plan.get("recovery", {}))
     preview["decisions"] = decisions
+    preview["decision_scope"] = consistency.decision_scope(decisions)
     preview["decision_changes"] = decision_changes
     preview["instructions_changed"] = updated
     if new_references:

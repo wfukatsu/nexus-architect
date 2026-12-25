@@ -96,9 +96,15 @@ def answer_policies(answers):
     return result
 
 
-def for_phase(decisions, name):
-    path = POLICY_FILES.get(name)
-    return {k: v for k, v in decisions.items() if path in POLICIES[k][0]}
+def decision_scope(decisions):
+    return {topic: {name: path for name, path in POLICY_FILES.items() if path in POLICIES[topic][0]}
+            for topic in decisions}
+
+
+def for_phase(decisions, name, scope=None):
+    if scope is None:
+        scope = decision_scope(decisions)
+    return {k: v for k, v in decisions.items() if name in scope[k]}
 
 
 def answer_issues(files, decisions):

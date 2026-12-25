@@ -378,6 +378,8 @@ class Analysis(unittest.TestCase):
         source, reports = followup.source(self.project, self.full_source()["id"])
         answers = {"OQ-001": "nexus-policy rate-limit-location=gateway"}
         preview = rerun.impact(source, reports, source, answers)
+        self.assertEqual(preview["decision_scope"]["rate-limit-location"],
+                         {"design-security": consistency.SECURITY, "design-infrastructure": consistency.INFRA})
         self.assertIn("design-security", preview["direct"])
         self.assertIn("OQ-001", preview["references"]["design-security"])
         self.assertEqual(preview["cache"]["design-security"]["reason"], "approved_policy_changed")

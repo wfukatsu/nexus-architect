@@ -156,7 +156,8 @@ def views(run, phases, answers=None, current=None):
                                   source_file=path, upstream=upstream))
     rows = []
     if current is not None:
-        scoped = consistency.for_phase(run.get("impact", {}).get("decisions", {}), current)
+        impact = run.get("impact", {})
+        scoped = consistency.for_phase(impact.get("decisions", {}), current, impact.get("decision_scope"))
         if scoped:
             decisions.append("\n## Approved policies for this phase\n")
             for topic, choices in scoped.items():

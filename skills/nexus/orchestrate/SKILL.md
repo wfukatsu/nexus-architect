@@ -57,6 +57,7 @@ the mapping locally. With `--interactive`, ask one question at a time in the dis
 Use the numbered options or accept free text. Save each explicit answer in the named file,
 leave deferred entries blank and skip answered entries on resume. In a terminal the runner
 can conduct this interview directly. In chat use the JSON preview and `AskUserQuestion`.
+Report recognized `decisions` with their source IDs and `decision_scope`. Keep free text intact.
 This command never dispatches a worker. Stop after reporting the result.
 
 For `rerun`, pass the completed design ID and `--answers=<file>`, `--force=<phase>` or both.
@@ -64,13 +65,16 @@ Repeat `--force` for multiple phases. Use `--force=all` only on explicit request
 Report each phase's `cache` reason, including conditional reuse. Point out shared answers in
 `references` sent to planning, data, API and security authors. Show `new_references` for
 previously answered questions reaching a plan for the first time. Show changed IDs, direct
-and indirect effects, retained paths, the ordered phases, agents and inputs. Stop on
-`unchanged`. Use Step 2 for a changed plan. Preserve the original run. Use the new design
+and indirect effects, retained paths, the ordered phases, agents and inputs. Explain
+`decision_changes`. Stop on `unchanged` or `blocked` and report conflicting answers.
+Use Step 2 for a changed plan. Preserve the original run. Use the new design
 ID for questions and audit. Start a fresh preview from the last completed design on failure.
 
 For `audit`, pass the same full-design ID and optional answers, the explicitly requested
 `--reviewers`, `--timeout` and `--max-revisions` (0–3). Use the local Orca coordinator.
 Show all assigned paths and editors, including the question table received by every reviewer.
+Show `references` separately with each assigned report that needs them and `input_bytes`
+per reviewer. Reference-only documents cannot count toward coverage, findings or resolutions.
 An author cannot review their own artifact. Local edits go to the original author, in
 new candidate directories. Changes that need a decision, external input, a new run or
 resolution of critical findings stop the loop. Report `consistency` separately, including
@@ -93,7 +97,9 @@ For `compare` without that flag, use the earlier audit ID in `--baseline` and th
 Report the local comparison path and counts by severity. Read `design` from stdout for the
 artifact and traceability changes, contract checks, measured time and usage differences.
 Leave missing measurements unknown. A finding missing from the later
-review stays unverified without independent evidence. Stop after reporting the result.
+review stays unverified without independent evidence. State which paths or finding keys a
+limitation affects. Unscoped limitations apply to that reviewer's entire submission.
+Report individual resolutions separately from overall clearance. Stop after reporting the result.
 
 For `delivery`, use the **audit** ID, `--repo=<owner/name>` and `--stage=prepare` (default).
 For a single item add `--issue=<local-id>`. Show the exact destination, draft work, command

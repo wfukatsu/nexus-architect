@@ -213,7 +213,10 @@ def main(argv):
                 result = followup.interview(run, args.answers, sys.stdin)
                 result["status"] = "saved"
             else:
-                result, _ = followup.questions(run, args.answers)
+                result, answers = followup.questions(run, args.answers)
+                result["decisions"] = consistency.answer_policies(answers)
+                result["decision_scope"] = consistency.decision_scope(result["decisions"])
+                result["consistency"] = consistency.check(files, result["decisions"])
                 result["status"] = "preview"
         elif args.command == "rerun":
             import rerun

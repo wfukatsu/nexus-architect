@@ -249,6 +249,15 @@ permissions. Inspect `references` before dispatch. If an earlier run stored an a
 passing it to an affected planner, the next preview shows `new_references` and
 `answer_scope_changed`. Recheck the phase list and obtain a new approval even when `changed` is empty.
 
+An explicit answer such as `nexus-policy rate-limit-location=gateway` binds the choice to
+its question ID. The EC sample's existing Japanese answers for gateway counting and temporary
+administrator denial are also recognized. Other free text stays verbatim for review. The
+coordinator never infers a binding from options or `unknown`. Check `decisions` and
+`decision_scope` for the source IDs and affected reports. A changed binding invalidates
+the consumer's cached inputs (`approved_policy_changed`). Contradictory answers block reruns.
+Audit distinguishes `contradictory_answers`, `answer_conflict` and `missing_decision` even
+when all authors agree. Delivery checks the answer record and policy scope again.
+
 ### Compare two designs before review
 
 The [EC sample decisions](orchestration-ec-answers.ja.json) group the
@@ -289,9 +298,21 @@ unique new quote confirming the fix can resolve an earlier issue. Missing findin
 limited coverage and ambiguous matches stay unverified. Unverified critical findings
 stop a baseline audit from clearing delivery.
 
+During a recheck each limitation can specify a `reason`, affected reviewed `paths` and
+affected baseline `keys`. Both arrays are required and at least one must contain an entry.
+An unrelated finding can still be verified. A plain string, including a legacy limitation,
+covers the reviewer's whole assignment. Conflicting evidence or a quote used for multiple
+findings cannot prove a fix. Any limitation still prevents overall clearance.
+
 Check the audit preview, then repeat with its `--approve=<digest>`. Each artifact goes to at
 least one reviewer other than its actual author, including after fallback. Every reviewer
 gets the question and decision record. The limit is 1 MiB per reviewer. Source stays local.
+Inspect `references` separately from `assignments`. Each reference is an upstream report
+mapped to the assigned reports that depend on it. This may include a reviewer's own work.
+The separate `references.json` supplies context only. It cannot contribute to independent
+coverage, findings or resolution evidence. `input_bytes` includes all review, reference and
+baseline JSON for that reviewer. Missing reports or oversized inputs stop dispatch.
+Changes to this scope require fresh approval.
 The default of zero revisions reports findings only. With a limit of 1–3, only local
 `[edit]` findings on unique single-line passages of editable Markdown can go to the authors.
 Each new candidate under `work/orchestration/<audit-id>/candidates/` must preserve cited
