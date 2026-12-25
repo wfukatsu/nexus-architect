@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import consistency
 import comparison
+import review_result
 import followup
 import handoff
 from inputs import digest
@@ -358,6 +359,41 @@ class Comparison(unittest.TestCase):
         self.new[DATA] = "getProfile: email only OQ-023"
         self.after["proofs"] = [dict(key=comparison.key(self.issue), reviewer="codex", path=DATA,
                                      evidence=self.new[DATA])]
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+
+    def test_recheck_limits_apply_to_the_named_paths_or_keys_only(self):
+        key = comparison.key(self.issue)
+        other = dict(self.issue, issue="missing uniqueness check")
+        prior = {key: self.issue, comparison.key(other): other}
+        files = {**self.new, API: "contract"}
+        proof = dict(key=key, path=DATA, evidence=self.new[DATA])
+        answer = dict(summary="rechecked", reviewed=list(files), findings=[], resolutions=[proof])
+        scope = dict(reason="contract not verified", paths=[API], keys=[comparison.key(other)])
+        record = dict(status="completed", result=answer)
+        run = dict(id="2", reviews=[dict(agents={"codex": record}, findings=[])])
+        for limits, expected in (([scope], "resolved"), ([dict(scope, keys=[key])], "unverified"),
+                                 ([dict(scope, paths=[DATA])], "unverified"),
+                                 (["legacy"], "unverified"), ([scope, "unscoped"], "unverified")):
+            answer["limitations"] = limits
+            review_result.validate(answer, files, prior)
+            self.after = comparison.snapshot(run)
+            self.assertEqual(self.result()["items"][0]["status"], expected)
+        for bad in (dict(scope, paths=[], keys=[]), dict(scope, paths=["main.py"]),
+                    dict(scope, keys=["invalid"]), dict(scope, reason=" "),
+                    dict(scope, paths=[{}]), dict(scope, keys=None)):
+            with self.assertRaises(ValueError):
+                review_result.validate(dict(answer, limitations=[bad]), files, prior)
+
+    def test_conflicting_or_recycled_proof_is_unverified(self):
+        proof = dict(key=comparison.key(self.issue), path=DATA, evidence=self.new[DATA], reviewer="codex")
+        self.after["proofs"] = [proof]
+        self.after["findings"] = [dict(self.issue, reviewer="codex", evidence=self.new[DATA])]
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+        self.after["findings"] = []
+        self.after["proofs"].append(dict(proof, key="another"))
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+        self.after["proofs"] = []
+        self.after["findings"] = [dict(self.issue, reviewer="claude")]
         self.assertEqual(self.result()["items"][0]["status"], "unverified")
 
 
