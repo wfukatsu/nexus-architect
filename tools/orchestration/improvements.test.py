@@ -9,6 +9,7 @@ import tempfile
 import consistency
 import remediation
 import review_scope
+import review_result
 import metrics
 import local_usage
 import adapters
@@ -70,6 +71,46 @@ class Routing(unittest.TestCase):
 
 
 class Coverage(unittest.TestCase):
+    def test_reference_reasons_and_bytes_are_bound_to_declared_report_inputs(self):
+        source = dict(phases={"data": {}, "api": {}, "security": {}},
+                      outputs={"data": [D], "api": [A], "security": [S]},
+                      dependencies={"data": [], "api": ["data"], "security": ["api", "data"]})
+        groups = {"codex": [S, "work/context.md"], "claude": [D, A, "work/context.md"]}
+        files = {D: "データ", A: "契約", S: "controls", "work/context.md": "answers", "main.py": "secret"}
+        refs = review_scope.references(source, groups, files)
+        self.assertEqual(refs, {"codex": {D: [S], A: [S]}, "claude": {}})
+        plan = dict(references=refs, assignments=groups, baseline=dict(findings={}))
+        encoded = sum(len(json.dumps(part, ensure_ascii=False).encode()) for part in (
+            {S: files[S], "work/context.md": "answers"}, {D: files[D], A: files[A]}, {}))
+        self.assertNotIn("codex", review_scope.oversized(files, groups, plan, limit=encoded))
+        self.assertIn("codex", review_scope.oversized(files, groups, plan, limit=encoded-1))
+        self.assertFalse(review_scope.coverage(files, groups, plan=plan)["identity"]["eligible"])
+        with self.assertRaisesRegex(ValueError, "missing"):
+            review_scope.references(source, groups, {p: t for p, t in files.items() if p != A})
+        for path in ("main.py", "reports/../main.py"):
+            source["outputs"]["data"] = [path]
+            with self.assertRaises(ValueError):
+                review_scope.references(source, groups, files)
+
+    def test_references_are_separate_and_cannot_be_claimed_as_reviewed(self):
+        files, refs = {S: "security"}, {D: "data"}
+        answer = dict(summary="read", reviewed=[S], limitations=[], findings=[], resolutions=[])
+        def inspect(agent, spec, timeout, workspace, run, update):
+            folder, = workspace.glob("nx-review-*")
+            self.assertIn("references.json", spec)
+            self.assertEqual(json.loads((folder / "review.json").read_text(encoding="utf-8")), files)
+            self.assertEqual(json.loads((folder / "references.json").read_text(encoding="utf-8")), refs)
+            return answer
+        with tempfile.TemporaryDirectory() as tmp, patch("adapters.dispatch", inspect):
+            result = adapters.supervised("codex", files, "Japanese", 60, Path(tmp), "run", None,
+                                         prior={}, references=refs)
+        review_result.validate(result, files, {})
+        for bad in (dict(reviewed=[S, D]), dict(findings=[dict(
+                path=D, severity="major", issue="incorrect", evidence="data")]),
+                dict(resolutions=[dict(key="prior", path=D, evidence="data")])):
+            with self.assertRaises(ValueError):
+                review_result.validate({**answer, **bad}, files, {"prior": dict(path=D)})
+
     def test_three_authors_and_restricted_input(self):
         files = dict.fromkeys((D, A, S), "text")
         groups = {"claude": [D, A, S], "codex": [S], "antigravity": [D, A]}
