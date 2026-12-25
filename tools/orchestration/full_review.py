@@ -17,6 +17,7 @@ import followup
 import handoff
 from inputs import digest, registry_check, safe_path, security_masking, validate
 import metrics
+import remediation
 import review_scope
 
 CONTEXT = "work/context.md"
@@ -36,7 +37,7 @@ def instructions():
 
 def approved(run):
     extras = ("baseline", "cross_review", "decisions", "decision_scope", "references", "input_bytes",
-              "question_links", "repair")
+              "question_links", "repair", "auto_edit")
     fields = PLAN_FIELDS + tuple(k for k in extras if k in run)
     return (digest({k: run[k] for k in fields}) == run["approval"]
             and run["approval"][:32] == run["id"]
@@ -102,10 +103,12 @@ def safe_edits(files, issues, answer):
         path, quote, text = finding["path"], finding["evidence"], edit["replacement"]
         require(isinstance(text, str) and text.strip() and len(text) <= 1024
                 and text.replace("\u3000", " ").isprintable() and not security_masking.scan_text(text)
-                and not re.search(r"OQ-\d+|\[decision\]|\[external\]", text, re.I),
+                and not re.search(r"OQ-\d+|\[(decision|external|run)\]", text, re.I),
                 "invalid or sensitive replacement")
         require(result[path].count(quote) == 1, "conflicting edits")
         result[path] = result[path].replace(quote, text, 1)
+    require(all(remediation.control_rows(result[p]) == remediation.control_rows(files[p]) for p in files),
+            "edit changes a structured declaration")
     require(not security_masking.scan_text(json.dumps(result, ensure_ascii=False)),
             "edit introduces sensitive content")
     return result
@@ -147,6 +150,9 @@ def revise(path, run, workspace, source, files, findings, number):
             return files
         changed.update(corrected)
     require(not review_scope.oversized(changed, run["assignments"], run), "review exceeds 1 MiB per reviewer")
+    if run.get("auto_edit"):
+        require(not consistency.blocking(consistency.check(changed, run["decisions"])),
+                "edit introduces a design conflict")
     run["latest_output"] = candidate(path, source, changed, number)
     return changed
 
@@ -176,6 +182,9 @@ def execute(project, args, repair_of=None):
                 max_revisions=args.max_revisions, editors=authors(source) if args.max_revisions else {},
                 unanswered=listing["unanswered"], files={p: digest(text) for p, text in files.items()})
     require(set(plan) == set(PLAN_FIELDS), "incomplete audit approval fields")
+    if getattr(args, "auto_edit", False):
+        require(args.max_revisions > 0 and not repair_of, "--auto-edit requires a positive audit revision limit")
+        plan["auto_edit"] = True
     if repair_of:
         plan.update(version=3, repair=scope)
     plan["decisions"] = consistency.answer_policies(answers)

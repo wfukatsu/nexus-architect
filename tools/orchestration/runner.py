@@ -175,6 +175,7 @@ def main(argv):
     audit.add_argument("--baseline")
     audit.add_argument("--reviewers", required=True)
     audit.add_argument("--max-revisions", type=int, choices=range(4), default=0)
+    audit.add_argument("--auto-edit", action="store_true")
     audit.add_argument("--timeout", type=int, default=900)
     audit.add_argument("--approve")
     compare = commands.add_parser("compare", allow_abbrev=False)
@@ -191,6 +192,7 @@ def main(argv):
     triage = commands.add_parser("triage", allow_abbrev=False)
     triage.add_argument("project")
     triage.add_argument("--run", required=True)
+    triage.add_argument("--proposals")
     repair = commands.add_parser("repair", allow_abbrev=False)
     repair.add_argument("project")
     repair.add_argument("--run", required=True)
@@ -249,7 +251,7 @@ def main(argv):
                 return 0
         elif args.command == "triage":
             import remediation
-            result = remediation.inspect(project, args.run)
+            result = remediation.inspect(project, args.run, args.proposals)
         elif args.command == "repair":
             import repair
             result = repair.execute(project, args)

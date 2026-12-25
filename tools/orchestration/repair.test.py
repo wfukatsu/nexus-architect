@@ -9,6 +9,27 @@ from inputs import digest
 
 
 class Repair(unittest.TestCase):
+    def test_artifact_scope_propagates_operations_and_refuses_uncertain_siblings(self):
+        import artifact_impact
+        a, b, c, d = ["reports/" + x + ".md" for x in "abcd"]
+        old = {a: "| nexus-effect | registerMember | grant |", b: "| nexus-effect | restock | stock |",
+               c: "| nexus-effect | registerMember | grant |", d: "no declared operations"}
+        new = {**old, a: old[a].replace("grant", "write")}
+        self.assertEqual(artifact_impact.isolated(new, old, [a], b), True)
+        self.assertFalse(artifact_impact.isolated(new, old, [a], c))
+        self.assertFalse(artifact_impact.isolated(new, old, [a], d))
+        self.assertFalse(artifact_impact.isolated(new, old, [a], b, inputs_unchanged=False))
+        self.assertFalse(artifact_impact.isolated({**new, b: old[b] + "\n| nexus-check | `*` |"},
+                         {**old, b: old[b] + "\n| nexus-check | `*` |"}, [a], b))
+        trace = artifact_impact.trace({**old, a: old[a] + "\n根拠はOQ-015にある"}, ["OQ-015"], None)
+        self.assertEqual(trace[c]["operations"], ["registerMember"])
+        self.assertEqual(trace[b]["operations"], [])
+        self.assertFalse(artifact_impact.isolated({**new, a: new[a] + "\nUnscoped change"}, old, [a], b))
+        del new[a]
+        self.assertFalse(artifact_impact.isolated(new, old, [a], b))
+        new = {**old, a: old[a].replace("registerMember", "closeAccount")}
+        self.assertFalse(artifact_impact.isolated(new, old, [a], c))
+
     def test_evidence_reuse_excludes_downstream_limits_and_changed_context(self):
         a, b, c = paths = ["reports/" + name + ".md" for name in "abc"]
         files = {p: p for p in paths + [full_review.CONTEXT]}

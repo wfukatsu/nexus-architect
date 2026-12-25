@@ -178,6 +178,16 @@ alongside the additional report in each row.
 | `replay-mismatch-status` | `data-layer-design.md` | `422` for the same key with different content |
 | `replay-inflight-status` | `data-layer-design.md` | `409` for a same-key request still in progress, if exposed |
 
+Record four more topics in the operation contracts, security design and infrastructure design.
+Use `source`, `principal` or `both` for `registration-rate-key` and `authenticated-rate-key`.
+Only an explicit exception permits `principal-except-registration` for the latter. Mark registration
+writes with `x-nexus-registration: true` in OpenAPI. The checker also recognizes `registerMember`
+and `registerUser`. If authentication is required, conflicting scopes identify the operation
+and the relevant answer IDs. Resolve those answers before rerunning the design.
+Record `counter-unavailable-status` (`503`, `429` or `allow`) separately from
+`rate-exceeded-status` (`429` or `503`). An approved answer such as
+`nexus-policy counter-unavailable-status=503` applies even when all three reports agree on a different value.
+
 Security and infrastructure authors also declare `rate-limit-location` as `gateway`,
 `application` or `both`. In `infrastructure-architecture.md`, record `availability-budget`
 as availability percent, window in days and recovery target in minutes, separated by slashes.
@@ -212,6 +222,19 @@ positive integer wave and put dependencies in earlier waves. Both deployment flo
 can refer to `migration/admin`. The checker reports missing gates, undefined outputs,
 reversed order and cycles with step IDs and file locations. It checks declared rows.
 An older report without these tables needs an updated plan before handoff.
+
+Independently list what each operation needs in `operation-contracts.md` for migration
+and in `deployment-guide.md` for installation and update. Use the consuming step's ID.
+
+| nexus-need | operationId | flow | step | event | requires |
+|---|---|---|---|---|---|
+| nexus-need | replenishStock | migration | restock | open | admin,version |
+
+For each OpenAPI write requiring `Idempotency-Key`, add a migration `start` row at first use.
+The checker requires `replay-store` even if the row omits it. The task verifying storage and
+replay authorization must provide this output on `pass`. A direct or transitive dependency
+must reach that task. An earlier wave alone is insufficient. Missing mappings, missing
+outputs, late delivery and missing dependencies have separate diagnostics.
 
 In `operation-contracts.md` list every side effect under `nexus-effect | operationId | risks`.
 The runner checks OpenAPI POST, PUT, PATCH and DELETE coverage. Include internal operations
@@ -361,6 +384,14 @@ evidence, pass validation and undergo another independent review. Limitations, c
 findings, missing inputs and decisions stop automatic correction. A completed audit can
 still have findings. Read `review_status`, `stop_reason` and `unanswered`.
 
+To allow edits in other reports when some findings need a decision, include
+`--auto-edit --max-revisions=1` (up to 3) in the audit preview and approve that scope.
+`triage` shows eligible keys and reasons for deferral. A pending question, external check,
+ambiguous citation or rerun freezes the whole affected report. Critical findings, disagreement,
+incomplete coverage, limitations or blocking design conflicts stop all automatic edits.
+Each candidate needs an independent recheck. Deferred findings remain on record and block
+handoff even if the next review omits them.
+
 Check `cross_review` for reviewers who can read the data, API and security documents
 together. The preview lists eligible reviewers. A completed round lists verified reviewers
 only when they reviewed the entire set without limitations. Gaps such as `no_common_reviewer`
@@ -462,6 +493,39 @@ When comparing two audits, save the `compare` command's JSON output for the `des
 It includes changed report and traceability hashes, contract checks, elapsed time and usage.
 Missing measurements stay `null`. Compare the same answers and scope before attributing
 differences to reuse.
+
+## Check decisions and evidence locally
+
+`questions` links equivalent questions by content, owner and scope. The stable reference
+survives line moves. A related question stays separate. A reused ID with a different
+meaning or conflicting answers blocks propagation. Existing runs keep their original ledger.
+
+`triage <project> --run=<audit>` separates reusable approved answers from pending decisions.
+Copy `proposal_template` to a local JSON file. Preserve its binding, references and existing
+questions. For new decisions supply wording, owner and at least two options. Set
+`recommendation` to one option and explain it in `rationale`. Leave undecided rows unchanged.
+Run `triage <project> --run=<audit> --proposals=<file>` to check the draft against the same
+project, audit and answers. It displays evidence and affected phases without dispatch or
+answer changes. Record only explicit decisions through the separate answer workflow.
+
+New designs declare transaction outcomes in the data, API and security reports.
+Use `| nexus-outcome | operationId | case | savepoint | commits | audit | replay |` for
+`success`, `declined` and `unknown` on each write. Use comma-separated durable effects,
+an HTTP code, `reconcile` or `none` for replay, and `undecided` for missing decisions.
+The operation contract also declares `| nexus-field | operationId | side | field | presence | maxItems | reject |`.
+Use `request` or a success code, dot paths with `[]` for array children and `$` for a root
+array, `required`, `optional` or `forbidden`, the array bound and the request rejection code.
+Use `-` in inapplicable cells. Match JSON request properties and request and response
+arrays to OpenAPI. Unknown fields on closed requests default to 400 unless the operation
+declares `x-validation-status`. Conflicts identify the operation and source locations.
+
+`rerun` shows paths and reasons in `artifact_impact`. Authors still execute whole phases.
+`repair` rechecks changed or dependent outputs and requires evidence of isolation before
+reusing a sibling's review. Reviewer exclusions and separate approvals still apply.
+`history` shows the outcome and reason for each proposed resolution. General assumptions
+are separate from blocking limitations. Unscoped legacy limitations still block proof.
+`compare --design-only` compares checks, attempts, measured input bytes, duration and usage
+coverage. Missing measurements stay unknown. This comparison cannot clear a delivery gate.
 
 ## Schedule bounded runs
 

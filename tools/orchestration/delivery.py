@@ -39,6 +39,8 @@ def reviewed(project, key):
             and audit["status"] == "completed" and audit["review_status"] == "clear"
             and audit["stop_reason"] == "clear", "design needs a completed, clear independent review")
     require(not audit["unanswered"], "design has unanswered questions")
+    require(not audit.get("deferred") and not any(g.get("selection", {}).get("deferred")
+            for g in audit["reviews"]), "audit has deferred findings")
     require(full_review.approved(audit), "audit plan or revision count changed")
     source, original = followup.source(project, audit["source_run"])
     require(digest(source) == audit["source_digest"], "analysis changed since review")

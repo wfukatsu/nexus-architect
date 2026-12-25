@@ -3,9 +3,8 @@ import re
 
 from adapters import require
 from milestones import GUIDE, rows
+from operation_contracts import API, SPECS, writes
 
-SPECS = "reports/03_design/api-specifications/"
-API = SPECS + "operation-contracts.md"
 FAULTS = ("concurrent", "before-commit", "after-commit")
 EXTRA = {"grant": "grant-failed", "stock": "stock-conflict"}
 ROLLBACK = ("schema", "auth", "secrets", "critical-fixes")
@@ -39,25 +38,7 @@ def prompt(phase):
                     "an open question. Never claim execution from a plan. ")
 
 
-def writes(files):
-    """Read the validated local OpenAPI documents. Never follow references outside the snapshot."""
-    import yaml
-    for path, text in files.items():
-        if not path.startswith(SPECS + "openapi/") or not path.endswith((".yaml", ".yml")):
-            continue
-        try:
-            doc = yaml.safe_load(text)
-            for route, methods in doc["paths"].items():
-                if str(route).startswith("x-"):
-                    continue
-                for verb, op in methods.items():
-                    if verb in ("post", "put", "patch", "delete"):
-                        yield op["operationId"], dict(path=path, route=route, method=verb)
-        except (AttributeError, TypeError, KeyError, RecursionError, yaml.YAMLError) as error:
-            raise ValueError("cannot inspect OpenAPI writes: " + path) from error
-
-
-def check(files):
+def check(files, operations=None):
     issues = []
 
     def report(kind, op, fault, location):
@@ -83,7 +64,7 @@ def check(files):
                     expected[op] = (*FAULTS, *(EXTRA[risk] for risk in risks if risk in EXTRA))
             if not effects or ("none" in effects and len(effects) > 1):
                 report("invalid_inventory", "*", None, dict(path=path, line=None))
-            for op, loc in writes(files):
+            for op, loc in writes(files) if operations is None else operations:
                 if op not in expected:
                     report("missing_effect", op, None, loc)
 

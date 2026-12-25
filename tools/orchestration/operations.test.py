@@ -27,9 +27,167 @@ DEPLOY = """| nexus-step | initial | D-01 | start | 1 | - | - | - |
 """
 
 
+class Semantics(unittest.TestCase):
+    spec = recovery.SPECS + "openapi/orders.yaml"
+
+    def setUp(self):
+        self.files = dict.fromkeys(consistency.DOCUMENTS,
+            "| nexus-check | * | users | external | principal+operation+key |\n"
+            "| nexus-outcome | placeOrder | success | release | order,stock | outbox | 201 |\n"
+            "| nexus-outcome | placeOrder | declined | rollback | audit,replay | outbox | 422 |\n"
+            "| nexus-outcome | placeOrder | unknown | none | none | reconcile | reconcile |\n")
+        self.files[consistency.API] += (
+            "| nexus-field | placeOrder | request | memberId | forbidden | - | 400 |\n"
+            "| nexus-field | placeOrder | request | items | required | 100 | 400 |\n"
+            "| nexus-field | placeOrder | 201 | items | required | 100 | - |\n")
+        self.files[self.spec] = """paths:
+  /orders:
+    post:
+      operationId: placeOrder
+      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/Purchase'}}}}
+      responses:
+        '201': {content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}
+        '400': {}
+        '403': {}
+        '422': {}
+components:
+  schemas:
+    Purchase:
+      additionalProperties: false
+      required: [items]
+      properties: {items: {type: array, maxItems: 100}}
+    Order:
+      required: [items]
+      properties: {items: {type: array, maxItems: 100}}
+"""
+
+    def test_outcomes_compare_all_three_owners_and_distinguish_absence(self):
+        self.assertFalse(consistency.check(self.files))
+        for before, after in (("rollback", "none"), ("audit,replay", "audit"),
+                              ("outbox", "inline"), ("422", "409")):
+            modified = self.files[consistency.SECURITY].replace(before, after, 1)
+            issue, = consistency.check({**self.files, consistency.SECURITY: modified})
+            self.assertEqual(issue["kind"], "outcome_conflict")
+            self.assertEqual(issue["operations"], ["placeOrder"])
+            self.assertEqual(len(issue["locations"]), 3)
+        self.files[consistency.DATA] = self.files[consistency.DATA].split("| unknown |")[0].rsplit("\n", 1)[0]
+        gap, = consistency.check(self.files)
+        self.assertEqual((gap["kind"], gap["case"]), ("missing_outcome", "unknown"))
+        self.assertTrue(consistency.blocking([gap]))
+
+    def test_missing_replay_response_and_unbounded_arrays_are_not_a_match(self):
+        self.files[self.spec] = self.files[self.spec].replace("        '422': {}", "")
+        gap, = consistency.check(self.files)
+        self.assertEqual((gap["kind"], gap["case"]), ("missing_replay_response", "declined"))
+        self.files[self.spec] = self.files[self.spec].replace(", maxItems: 100", "")
+        self.files[consistency.API] = self.files[consistency.API].replace(" | 100 | ", " | - | ")
+        self.assertEqual([i["kind"] for i in consistency.check(self.files)].count("limit_conflict"), 2)
+
+    def test_rejection_and_request_response_bounds_use_real_openapi_fields(self):
+        api = self.files[consistency.API].replace("forbidden | - | 400", "forbidden | - | 403")
+        changed = self.files[self.spec]
+        self.files[self.spec] = changed.rsplit("maxItems: 100", 1)[0] + "maxItems: 2147483647}}\n"
+        issues = consistency.check({**self.files, consistency.API: api})
+        self.assertEqual({i["kind"] for i in issues}, {"rejection_conflict", "limit_conflict"})
+        self.assertTrue(all(i["locations"][1]["line"] == 4 for i in issues))
+        self.files[consistency.API] = self.files[consistency.API].split("| nexus-field")[0]
+        self.assertEqual([i["kind"] for i in consistency.check(self.files)], ["missing_field"] * 2)
+
+
 class Milestones(unittest.TestCase):
+    def test_operation_needs_are_independent_of_declared_edges(self):
+        # Both tasks pass the original DAG checks, even if the store comes too late.
+        api = ("| nexus-need | registerMember | migration | Register | start | replay-store |\n"
+               "| nexus-need | replenish | migration | Refill | start | replay-store |\n")
+        plan = MIGRATION + (
+            "| nexus-step | migration | Store | start | 1 | - | - | - |\n"
+            "| nexus-step | migration | Store | pass | 5 | replay-store | - | - |\n"
+            "| nexus-step | migration | Register | start | 4 | - | auth | - |\n"
+            "| nexus-step | migration | Register | pass | 6 | member | - | - |\n"
+            "| nexus-step | migration | Refill | start | 7 | - | member | - |\n"
+            "| nexus-step | migration | Refill | pass | 8 | inventory | - | - |\n")
+        files = {milestones.MIGRATION: plan, milestones.GUIDE: DEPLOY, consistency.API: api}
+        issues = milestones.check(files)
+        self.assertEqual([(i["kind"], i["operations"]) for i in issues],
+                         [("late_capability", ["registerMember"]), ("missing_dependency", ["replenish"])])
+        self.assertEqual([loc["line"] for loc in issues[0]["locations"]], [1, 10, 9])
+        self.assertTrue(consistency.blocking(issues))
+        files[milestones.MIGRATION] = plan.replace("pass | 5", "pass | 2").replace(
+            "4 | - | auth |", "4 | - | auth,replay-store |")
+        self.assertFalse(milestones.check(files))  # Refill depends on Store via Register.
+        files[milestones.MIGRATION] = plan.replace("replay-store", "unrelated")
+        self.assertEqual([i["kind"] for i in milestones.check(files)], ["undefined_capability"] * 2)
+
+    def test_required_idempotency_header_needs_a_mapped_start_even_if_omitted(self):
+        spec = """paths:
+  /signup:
+    parameters:
+      - $ref: '#/components/parameters/Replay'
+    post: {operationId: signup}
+    get: {operationId: list}
+  /read:
+    post: {operationId: lookup}
+components:
+  parameters:
+    Replay: {in: header, name: idempotency-key, required: true}
+"""
+        files = {milestones.MIGRATION: MIGRATION, milestones.GUIDE: DEPLOY,
+                 recovery.SPECS + "openapi/shop.yaml": spec, consistency.API: ""}
+        gap, = milestones.check(files)
+        self.assertEqual((gap["kind"], gap["operations"]), ("missing_operation_need", ["signup"]))
+        with self.assertRaisesRegex(ValueError, "signup"):
+            milestones.require_plan(files, "design-api")
+        files[consistency.API] = "| nexus-need | signup | migration | T-08 | start | auth |\n"
+        self.assertIn("replay-store", [i["dependency"] for i in milestones.check(files)])
+        files[consistency.API] = files[consistency.API].replace("auth", "replay-store")
+        files[milestones.MIGRATION] = MIGRATION.replace("2 | auth", "2 | auth,replay-store").replace(
+            "T-08 | start | 1 | - | -", "T-08 | start | 3 | - | replay-store").replace(
+            "T-08 | pass | 3", "T-08 | pass | 4").replace("open | 4", "open | 5")
+        self.assertFalse(milestones.check(files))
+        milestones.require_plan(files, "design-api")
+        self.assertIn("nexus-need", consistency.policy_prompt("design-api"))
+
+    def test_deployment_need_is_scoped_and_validated(self):
+        need = "| nexus-need | deploy | update | traffic | open | state |\n"
+        missing, = self.check(deploy=DEPLOY + need)
+        self.assertEqual(missing["kind"], "undefined_capability")
+        self.assertFalse(self.check(deploy=DEPLOY + need.replace("state", "compatible")))
+        self.assertEqual(self.check(deploy=DEPLOY + need.replace("traffic", "bad"))[0]["kind"],
+                         "undefined_consumer")
+        for invalid in (need + need, need.replace("state", "-"), need.replace("open", "planned")):
+            with self.assertRaises(ValueError):
+                self.check(deploy=DEPLOY + invalid)
+            with self.assertRaises(ValueError):
+                milestones.require_plan({milestones.GUIDE: DEPLOY + invalid}, "design-infrastructure")
+
     def check(self, migration=MIGRATION, deploy=DEPLOY):
         return milestones.check({consistency.MIGRATION: migration, milestones.GUIDE: deploy})
+
+    def test_policy_topics_are_scoped_to_the_output(self):
+        for phase, path in consistency.POLICY_FILES.items():
+            topics = [name for name, (paths, _, _) in consistency.POLICIES.items() if path in paths]
+            self.assertIn("Only these topics are allowed in this table: " + ", ".join(topics) + ".",
+                          consistency.policy_prompt(phase))
+        infra = ("| nexus-policy | rate-limit-location | gateway |\n"
+                 "| nexus-policy | registration-rate-key | source |\n"
+                 "| nexus-policy | authenticated-rate-key | principal-except-registration |\n"
+                 "| nexus-policy | counter-unavailable-status | 503 |\n"
+                 "| nexus-policy | rate-exceeded-status | 429 |\n"
+                 "| nexus-policy | availability-budget | 99.9/30/60 |\n")
+        with self.assertRaisesRegex(ValueError, "invalid or duplicate nexus-policy"):
+            consistency.policies({consistency.INFRA: infra + "| nexus-policy | interim-admin | deny |"})
+        issues = consistency.policies({consistency.INFRA: infra + "Keep privileged operations closed."},
+                                      required_phase="design-infrastructure")
+        self.assertTrue(any(i["topic"] == "availability-budget" and i["kind"] == "risk" for i in issues))
+
+    def test_start_and_pass_must_be_in_distinct_waves(self):
+        for phase in milestones.OWNERS:
+            self.assertIn("start.wave < pass.wave", consistency.policy_prompt(phase))
+        for flow, source in (("migration", MIGRATION), ("initial", DEPLOY), ("update", DEPLOY)):
+            step = "T-06" if flow == "migration" else "D-01"
+            tied = source.replace(f"{flow} | {step} | pass | 2", f"{flow} | {step} | pass | 1")
+            issues = self.check(tied) if flow == "migration" else self.check(deploy=tied)
+            self.assertEqual([(i["kind"], i["operations"]) for i in issues], [("order_reversal", [step])])
 
     def test_parallel_work_requires_both_passes_for_opening(self):
         self.assertEqual(self.check(), [])

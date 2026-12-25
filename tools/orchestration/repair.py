@@ -6,6 +6,8 @@ from types import SimpleNamespace
 
 from adapters import require
 import comparison
+import artifact_impact
+import phase_cache
 import followup
 import full_review
 import handoff
@@ -140,11 +142,25 @@ def scope(candidate, files, audit, old, requested):
     open_paths = {f["path"] for f in snapshot["findings"]}
     invalid = (audit["version"] < 2 or full_review.CONTEXT in changed or impact["changed"]
                or set(old) != set(files) or audit["instructions"] != full_review.instructions())
+    traced = impact.get("artifact_impact")
+    unchanged_inputs = {}
+    if traced:
+        for name, record in candidate["phases"].items():
+            original = impact["cache"][name]["verification"]
+            receipt = record.get("verification")
+            unchanged_inputs[name] = bool(receipt and receipt["inputs"] == original["inputs"]
+                and receipt["checks"] == original["checks"] and receipt["result"] == record["digest"]
+                and receipt["inputs"] == phase_cache.fingerprint(candidate, name))
     reuse, recheck = {}, {}
     for p, owner in owners.items():
         origin, eligible = evidence(audit, snapshot["coverage"], p, files[p], owner, groups)
+        affected = phases[p] in dirty
+        if traced and affected and not any(traced[p][k] for k in ("questions", "findings", "operations")):
+            affected = not artifact_impact.isolated(files, old, changed, p,
+                                                   inputs_unchanged=unchanged_inputs[phases[p]])
         reason = ("changed" if p in changed else "open_finding" if p in open_paths else
-                  "affected_phase" if phases[p] in dirty else "context_changed" if invalid else
+                  "affected_phase" if affected else "context_changed" if invalid else
+                  "validation_changed" if traced and not unchanged_inputs[phases[p]] else
                   "missing_evidence" if not eligible else None)
         if reason:
             recheck[p] = reason

@@ -11,6 +11,7 @@ import consistency
 import comparison
 import review_result
 import followup
+import question_links
 import handoff
 from inputs import digest
 
@@ -22,6 +23,60 @@ PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 
 
 class Consistency(unittest.TestCase):
+    def rate_documents(self, text):
+        base = "| nexus-check | * | users | external | none |\n"
+        return {API: base + text, SECURITY: base + text, DATA: base, INFRA: text}
+
+    def test_rate_limit_conditions_do_not_conflate_a_counter_outage_and_exhaustion(self):
+        decisions = consistency.answer_policies({
+            "OQ-132": "全台共通カウンターが使えない場合は対象要求を業務処理前に503で止め、"
+                      "可用性の停止時間に含める。通常の上限超過は429と Retry-After で返す。",
+            "OQ-133": "失効確認ができない保護操作は503で止める。",
+            "OQ-134": "登録は送信元別毎分5回。未決。", "OQ-135": "登録は送信元別 / 主体別"})
+        self.assertEqual(decisions, {"counter-unavailable-status": {"503": ["OQ-132"]},
+                                     "rate-exceeded-status": {"429": ["OQ-132"]}})
+        good = ("| nexus-policy | rate-exceeded-status | 429 |\n"
+                "| nexus-policy | counter-unavailable-status | 503 |\n")
+        docs = self.rate_documents(good.replace("503", "429"))
+        issue, = consistency.check(docs, decisions)
+        self.assertEqual((issue["topic"], issue["kind"]), ("counter-unavailable-status", "answer_conflict"))
+        self.assertEqual([loc["line"] for loc in issue["locations"]], [3, 3, 2])
+        docs = self.rate_documents(good)
+        self.assertFalse(consistency.check(docs, decisions))
+        docs[SECURITY] = docs[SECURITY].replace("| nexus-policy | counter-unavailable-status | 503 |\n", "")
+        missing, = consistency.check(docs, decisions)
+        self.assertEqual(missing["kind"], "missing_decision")
+        self.assertIn("OQ-132", missing["answers"]["503"])
+        self.assertTrue(consistency.blocking([missing]))
+
+    def test_overlapping_answers_need_actual_authenticated_registration(self):
+        self.assertEqual(consistency.answer_policies({
+            "OQ-001": "登録は送信元別毎分12回。", "OQ-002": "登録は主体別毎分20回。",
+            "OQ-003": "例として登録は送信元別毎分12回。", "OQ-004": "登録は主体別毎分20回。未決。"}),
+            {"registration-rate-key": {"source": ["OQ-001"], "principal": ["OQ-002"]}})
+        answers = {"OQ-066": "公開照会は送信元別毎分60回、保護照会は主体別毎分60回、登録は送信元別毎分5回、"
+                             "その他更新は主体別毎分10回。",
+                   "OQ-093": "nexus-policy registration-rate-key=source",
+                   "OQ-135": "入口で認証後に主体別、匿名時は送信元別に計数する。"}
+        decisions = consistency.answer_policies(answers)
+        self.assertEqual(decisions["registration-rate-key"], {"source": ["OQ-066", "OQ-093"]})
+        text = ("| nexus-policy | registration-rate-key | source |\n"
+                "| nexus-policy | authenticated-rate-key | principal |\n")
+        spec = "reports/03_design/api-specifications/openapi/store.yaml"
+        docs = self.rate_documents(text)
+        docs[spec] = ("security: [{jwt: []}]\npaths:\n  /signup:\n    post:\n"
+                      "      operationId: signup\n      x-nexus-registration: true\n")
+        clash, = consistency.check(docs, decisions)
+        self.assertEqual((clash["kind"], clash["operations"]), ("overlapping_scope", ["signup"]))
+        self.assertEqual(clash["answers"], decisions)
+        self.assertEqual(clash["locations"][0]["line"], 5)
+        self.assertTrue(consistency.blocking([clash]))
+        self.assertFalse(consistency.check({**docs, spec: docs[spec]+"      security: [{}]\n"}, decisions))
+        self.assertFalse(consistency.check({**docs, spec: docs[spec].replace("true", "false")}, decisions))
+        answers["OQ-135"] = "nexus-policy authenticated-rate-key=principal-except-registration"
+        fixed = {path: body.replace("principal |", "principal-except-registration |") for path, body in docs.items()}
+        self.assertFalse(consistency.check(fixed, consistency.answer_policies(answers)))
+
     def test_approved_answers_override_consensus_and_preserve_provenance(self):
         decisions = consistency.answer_policies({
             "OQ-070": "全レプリカ共通のカウンターで入口にて集計する。超過時は業務処理前に429と Retry-After を返す。",
@@ -217,6 +272,44 @@ class Consistency(unittest.TestCase):
 
 
 class Interview(unittest.TestCase):
+    def test_unanswered_paraphrases_keep_stable_references_and_scope(self):
+        a = dict(id="OQ-020", question="ANL-Q2 商品情報（名称・説明・価格）の変更操作を対象に含めるか。",
+                 options="管理者の内部保守操作として含める / 対象外", owner="商品部", role="architect", impact="design")
+        b = dict(a, id="OQ-040", question="OQ-020 商品名・説明・価格の変更を扱うか。",
+                 options="内部保守に含める / 対象外")
+        c = dict(b, id="OQ-041", impact="scope=production")
+        d = dict(b, id="OQ-042", owner="運用部")
+        def source(questions):
+            return dict(id="test", phases={"a": dict(handoff=dict(questions=questions, decisions=[]))},
+                        batches=[["a"]], outputs={"a": []}, dependencies={"a": []})
+        run = source([a, b, c, d])
+        listing, answers = followup.questions(run)
+        self.assertEqual(listing["unanswered"], ["OQ-020", "OQ-041", "OQ-042"])
+        link = listing["question_links"][0]
+        self.assertEqual(link["basis"], "equivalent_wording")
+        self.assertEqual(followup.choices(question_links.groups(run)[0]), ["管理者の内部保守操作として含める", "対象外"])
+        self.assertEqual(link["ids"], ["OQ-020", "OQ-040"])
+        view = handoff.views(run, ["a"], answers, links=listing["question_links"])["work/context.md"]
+        self.assertIn("OQ-020 = OQ-040", view)
+        self.assertIn(link["reference"], view)
+        self.assertEqual(view.count("| unasked |"), 4)
+        moved = source([d, c, b, a])
+        moved["applied_answers"] = {"OQ-040": "対象外"}
+        other, applied = followup.questions(moved)
+        self.assertEqual(other["question_links"][0]["reference"], link["reference"])
+        self.assertEqual(applied, {"OQ-020": "対象外", "OQ-040": "対象外"})
+        with self.assertRaisesRegex(ValueError, "reassigned"):
+            followup.question_progress(run, source([dict(a, question="別の判断"), b, c, d]))
+        ambiguous = source([a, dict(a, owner="運用部")])
+        ambiguous["applied_answers"] = {"OQ-020": "対象外"}
+        with self.assertRaisesRegex(ValueError, "ambiguous question ID"):
+            followup.questions(ambiguous)
+        legacy = source([a, dict(a, options="内部保守 / 対象外")])
+        legacy["applied_answers"] = {"OQ-020": "対象外"}
+        self.assertEqual(followup.questions(legacy)[1], legacy["applied_answers"])
+        with self.assertRaisesRegex(ValueError, "ambiguous question ID"):
+            question_links.check_answers(legacy, {"OQ-020": "内部保守"})
+
     def test_cross_phase_synonyms_retain_ids_answer_source_and_original_digest(self):
         original = dict(id="OQ-044", question="ANL-Q5 商品登録時に在庫行をどう用意するか。",
                         options="登録時に在庫ゼロで自動作成 / 管理者の在庫設定操作を別に設ける",
@@ -453,13 +546,25 @@ class Comparison(unittest.TestCase):
                                      evidence=self.new[DATA])]
         self.assertEqual(self.result()["items"][0]["status"], "unverified")
 
+    def test_initial_assumptions_and_document_limits_are_separate(self):
+        files = {DATA: "data", API: "api"}
+        scope = dict(reason="missing support evidence", paths=[API], keys=[])
+        answer = dict(summary="initial", reviewed=list(files), findings=[],
+                      assumptions=["Design only"], limitations=[scope])
+        review_result.validate(answer, files)
+        with self.assertRaises(ValueError):
+            review_result.validate(dict(answer, limitations=[dict(scope, keys=["no baseline"])]), files)
+        with self.assertRaises(ValueError):
+            review_result.validate(dict(answer, assumptions=[" "]), files)
+
     def test_recheck_limits_apply_to_the_named_paths_or_keys_only(self):
         key = comparison.key(self.issue)
         other = dict(self.issue, issue="missing uniqueness check")
         prior = {key: self.issue, comparison.key(other): other}
         files = {**self.new, API: "contract"}
         proof = dict(key=key, path=DATA, evidence=self.new[DATA])
-        answer = dict(summary="rechecked", reviewed=list(files), findings=[], resolutions=[proof])
+        answer = dict(summary="rechecked", reviewed=list(files), findings=[], resolutions=[proof],
+                      assumptions=["The comparison covers design documents."])
         scope = dict(reason="contract not verified", paths=[API], keys=[comparison.key(other)])
         record = dict(status="completed", result=answer)
         run = dict(id="2", reviews=[dict(agents={"codex": record}, findings=[])])
@@ -469,7 +574,20 @@ class Comparison(unittest.TestCase):
             answer["limitations"] = limits
             review_result.validate(answer, files, prior)
             self.after = comparison.snapshot(run)
-            self.assertEqual(self.result()["items"][0]["status"], expected)
+            row = self.result()["items"][0]
+            self.assertEqual(row["status"], expected)
+            assessment, = row["assessments"]
+            self.assertEqual(assessment["accepted"], expected == "resolved")
+            self.assertEqual(assessment["key"], key)
+            self.assertEqual(assessment["path"], DATA)
+            if expected == "unverified":
+                self.assertTrue(assessment["limitations"])
+        with self.assertRaises(ValueError):
+            review_result.validate(dict(answer, assumptions=[{}]), files, prior)
+        # Legacy records retain their original global limitation even without assumptions.
+        answer.pop("assumptions")
+        review_result.validate(answer, files, prior)
+        self.assertEqual(self.result()["items"][0]["assessments"][0]["reason"], "limited_review")
         for bad in (dict(scope, paths=[], keys=[]), dict(scope, paths=["main.py"]),
                     dict(scope, keys=["invalid"]), dict(scope, reason=" "),
                     dict(scope, paths=[{}]), dict(scope, keys=None)):

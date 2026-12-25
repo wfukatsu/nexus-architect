@@ -44,18 +44,32 @@ def matches(a, b):
             or normalized(a["evidence"]) == normalized(b["evidence"]))
 
 
-def proof_for(item, after, old, new, eligible):
+def assess(item, after, old, new, eligible, matches_current):
     path = item["path"]
     proofs = [p for p in after.get("proofs", []) if p["path"] == path]
-    for proof in proofs:
+    for proof in after.get("submitted", proofs):
+        if proof["key"] != key(item) or proof["path"] != path:
+            continue
         quote = proof["evidence"]
-        if (proof["key"] == key(item) and proof["reviewer"] in eligible
-                and normalized(quote) not in normalized(old[path])
-                and new.get(path, "").count(quote) == 1
-                and not any(p["key"] != proof["key"] and p["evidence"] == quote for p in proofs)
-                and not any(f["path"] == path and f["evidence"] == quote for f in after["findings"])):
-            return proof
-    return None
+        limits = [v for v in after.get("limitations", {}).get(proof["reviewer"], [])
+                  if isinstance(v, str) or path in v["paths"] or proof["key"] in v["keys"]]
+        if limits:
+            reason = "limited_review"
+        elif proof not in proofs:
+            reason = "baseline_mismatch"
+        elif proof["reviewer"] not in eligible:
+            reason = "missing_independent_coverage"
+        elif matches_current or any(f["path"] == path and f["evidence"] == quote for f in after["findings"]):
+            reason = "conflicting_finding"
+        elif normalized(quote) in normalized(old[path]):
+            reason = "unchanged_evidence"
+        elif new.get(path, "").count(quote) != 1:
+            reason = "missing_or_ambiguous_quote"
+        elif any(p["key"] != proof["key"] and p["evidence"] == quote for p in proofs):
+            reason = "recycled_quote"
+        else:
+            reason = "independent_evidence"
+        yield dict(proof, accepted=reason == "independent_evidence", reason=reason, limitations=limits)
 
 
 def compare(before, after, old, new):
@@ -67,13 +81,18 @@ def compare(before, after, old, new):
         row = dict(status="unverified", severity=a["severity"], before=a)
         eligible = set(after["coverage"].get(a["path"], [])) - set(after.get("excluded", {}).get(key(a), []))
         asserted = any(p["key"] == key(a) for p in after.get("proofs", []))
+        row["assessments"] = list(assess(a, after, old, new, eligible, bool(indexes)))
         if (len(indexes) == 1 and claims[indexes[0]] == 1 and not asserted
                 and right[indexes[0]]["reviewer"] in eligible):
             row.update(status="continuing", after=right[indexes[0]])
         elif indexes:
             row["candidates"] = [right[i] for i in indexes]
-        elif proof := proof_for(a, after, old, new, eligible):
-            row.update(status="resolved", proof=proof)
+        elif accepted := next((p for p in row["assessments"] if p["accepted"]), None):
+            row.update(status="resolved", proof={k: accepted[k] for k in ("reviewer", "path", "key", "evidence")})
+        if row["status"] == "unverified":
+            row["reason"] = (row["assessments"][0]["reason"] if row["assessments"] else
+                             "ambiguous_match" if indexes else "missing_proof" if eligible else
+                             "missing_independent_coverage")
         items.append(row)
     for i, b in enumerate(right):
         if not claims[i]:
@@ -87,11 +106,15 @@ def compare(before, after, old, new):
 def snapshot(run):
     group = run["reviews"][-1]
     coverage, proofs, excluded = {}, [], {}
+    assumptions, limitations, submitted = {}, {}, []
     for agent, record in group["agents"].items():
         if record["status"] != "completed":
             continue
         answer = record["result"]
         limits = answer["limitations"]
+        assumptions[agent] = answer.get("assumptions", [])
+        limitations[agent] = limits
+        submitted.extend(dict(p, reviewer=agent) for p in answer.get("resolutions", []))
         if any(isinstance(limit, str) for limit in limits):
             continue
         paths = {p for limit in limits for p in limit["paths"]}
@@ -102,7 +125,8 @@ def snapshot(run):
             if path not in paths:
                 coverage.setdefault(path, []).append(agent)
         proofs.extend(dict(p, reviewer=agent) for p in answer.get("resolutions", []))
-    return dict(id=run["id"], findings=group["findings"], coverage=coverage, proofs=proofs, excluded=excluded)
+    return dict(id=run["id"], findings=group["findings"], coverage=coverage, proofs=proofs, excluded=excluded,
+                assumptions=assumptions, limitations=limitations, submitted=submitted)
 
 
 def read_audit(project, audit_id, depth=0):
@@ -149,6 +173,11 @@ def read_audit(project, audit_id, depth=0):
     require(group["findings"] == findings, "audit findings changed")
     if run.get("repair"):
         delta = compare(snapshot(earlier), snapshot(run), old, files)
+        if not any("assessments" in row for row in run["comparison"]["items"]):
+            # Older receipts predate per-proof explanations. Still verify every original field.
+            for row in delta["items"]:
+                row.pop("assessments", None)
+                row.pop("reason", None)
         require(run["comparison"] == delta and run["repair_result"] == repair.outcome(
                 scope, delta, earlier["reviews"][-1]["findings"], findings, source.get("metrics", {}),
                 run["metrics"]), "changed repair evidence")
@@ -157,6 +186,8 @@ def read_audit(project, audit_id, depth=0):
 
 def measure(source, folder, files, unanswered):
     """Report aggregate measurements only, keeping partial totals separate."""
+    import html
+    import open_questions
     import design_outputs
     import handoff
 
@@ -168,6 +199,18 @@ def measure(source, folder, files, unanswered):
             "design traceability changed")
     design_outputs.validate(folder, files)
     stats = metrics.summary(source)
+    import consistency
+    records = [a for _, a in metrics.attempts((agent, task) for _, agent, task in metrics.tasks(source))]
+    sizes = [a.get("input_bytes") for a in records]
+    stats["input_bytes"] = sum(sizes) if sizes and all(type(s) is int and s >= 0 for s in sizes) else None
+    stats["usage_coverage"] = stats["measured"] / stats["attempts"] if stats["attempts"] else None
+    # An audit can have additional approved answers in its own validated snapshot.
+    rows, exists = open_questions.read_store(folder)
+    answers = ({r["id"]: html.unescape(r["answer"]) for r in rows if r["status_word"] == "answered"}
+               if exists else source.get("applied_answers", {}))
+    issues = consistency.check(files, consistency.answer_policies(answers))
+    stats["checks"] = dict(contracts="passed", trace="passed", blocking=consistency.blocking(issues),
+                           issues=dict(Counter(i["kind"] for i in issues)))
     stats.update(run=source["id"], source_run=source.get("source_run"), unanswered=len(unanswered))
     return stats, dict(files, **{handoff.TRACE: expected})
 
@@ -184,8 +227,8 @@ def design_delta(before, after):
         status = ("added" if first is None else "removed" if last is None else
                   "unchanged" if first == last else "changed")
         changes[path] = dict(status=status, before=first, after=last)
-    difference = {k: right[k] - left[k] if left[k] is not None and right[k] is not None else None
-                  for k in ("attempts", "reused", "wall_s", "input_tokens", "output_tokens",
+    difference = {k: right[k] - left[k] if left.get(k) is not None and right.get(k) is not None else None
+                  for k in ("attempts", "reused", "wall_s", "input_bytes", "usage_coverage", "input_tokens", "output_tokens",
                             "cost_usd", "estimated_cost_usd")}
     return dict(before=left, after=right, difference=difference, changes=changes,
                 contracts_checked=all(any(p.startswith(design_outputs.SPECS + "openapi/") for p in files)

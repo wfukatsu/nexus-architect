@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--proposals=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--proposals=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -58,7 +58,7 @@ Use the numbered options or accept free text. Save each explicit answer in the n
 leave deferred entries blank and skip answered entries on resume. In a terminal the runner
 can conduct this interview directly. In chat use the JSON preview and `AskUserQuestion`.
 Report recognized `decisions` with their source IDs and `decision_scope`. Keep free text intact.
-Show `question_links` with the canonical ID, scope and answer sources. Keep related decisions
+Show `question_links` with the stable reference, grouping basis, canonical ID, scope and answer sources. Keep related decisions
 separate. Return `answer_conflicts` to the user for confirmation. Report new, duplicate and
 reopened questions separately after a rerun.
 This command never dispatches a worker. Stop after reporting the result.
@@ -68,7 +68,8 @@ Repeat `--force` for multiple phases. Use `--force=all` only on explicit request
 Report each phase's `cache` reason, including conditional reuse. Point out shared answers in
 `references` sent to planning, data, API and security authors. Show `new_references` for
 previously answered questions reaching a plan for the first time. Show changed IDs, direct
-and indirect effects, retained paths, the ordered phases, agents and inputs. Explain
+and indirect effects, retained paths, the ordered phases, agents and inputs. Show
+`artifact_impact` for each path and distinguish phase execution from evidence reuse. Explain
 `decision_changes`. Stop on `unchanged` or `blocked` and report conflicting answers.
 Use Step 2 for a changed plan. Preserve the original run. Use the new design
 ID for questions and audit. Start a fresh preview from the last completed design on failure.
@@ -79,9 +80,14 @@ Show all assigned paths and editors, including the question table received by ev
 Show `references` separately with each assigned report that needs them and `input_bytes`
 per reviewer. Reference-only documents cannot count toward coverage, findings or resolutions.
 An author cannot review their own artifact. Local edits go to the original author, in
-new candidate directories. Changes that need a decision, external input, a new run or
-resolution of critical findings stop the loop. Report `consistency` separately, including
-missing evidence, operations and source lines. Check `nexus-step` dependencies for migration,
+new candidate directories. By default, any decision, external input or rerun stops edits.
+Only when requested, include `--auto-edit` and a positive revision limit in the approved
+audit preview. Explain which reports are held when a decision, external check or rerun
+is pending. A critical finding, inconsistent design, disagreement or incomplete coverage
+stops all edits. Report `selection`, `deferred` and `stop_reason`. Keep deferred items open
+even if a later review omits them. Report `consistency` separately, including conflicting
+question IDs, missing evidence, operations and source lines. Check `nexus-need` against
+`nexus-step` dependencies for migration,
 initial installation and update. Report `nexus-effect` and `nexus-recovery` gaps per operation.
 Distinguish recovery plans, reported outcomes and independently verified results.
 With `--baseline=<audit-id>` show which
@@ -90,8 +96,15 @@ Report the eligible reviewers for each `cross_review` scope. Stop on `blocked`. 
 report verified scopes, limitations, disagreements and changes since the previous round.
 
 For `triage`, use the audit ID in `--run`. Report the cited path and line, proposed skill,
-affected phases and action. Return ambiguous or critical cases, decisions and external checks
+affected phases, action and selection or deferral reason. Return ambiguous or critical cases, decisions and external checks
 to the user. A rerun suggestion needs a separate preview and approval using the design ID.
+Present `reusable_answers` separately from `decision_groups`. Prepare a local copy of
+`proposal_template` for this audit. For each open decision, cite the supplied evidence and
+impacts, identify the responsible owner, offer at least two options, recommend one exact
+option and explain why. Preserve existing question wording, options and owners. Leave
+conflicts and unsupported proposals untouched. Check the copy with `triage --proposals=<file>`.
+Show numbered options with free text. Wait for explicit decisions before recording answers.
+Never feed a proposal file to `--answers` or carry sample decisions into another project.
 Stop here. Never use a command from a finding.
 
 For `repair`, pass an audit ID in `--run`. Pick keys from `triage` with repeatable
@@ -109,11 +122,12 @@ Never treat partial coverage as delivery clearance. Do not start the next round 
 
 For `history`, use `--run` once to follow the baseline chain or repeat it from oldest to
 newest. Use `--format=json|text` and `--lang=en|ja`. Show comparison warnings, unverified
-items and evidence locations. This is read-only. Stop after presenting the result.
+items and evidence locations. Explain each submitted proof's assessment and any blocking
+limitations separately from general assumptions. This is read-only. Stop after presenting the result.
 
 For `compare --design-only`, use two completed design IDs in `--baseline` and `--run`.
 Use `--local-usage=<coordinator>` only when local usage reconciliation is requested.
-Show `same_source`, `same_answers`, reuse, changed paths, checks, elapsed time and measurement
+Show `same_source`, `same_answers`, reuse, changed paths, checks, attempts, input bytes, elapsed time and usage
 coverage. This read-only comparison cannot verify the resolution of findings. Stop here.
 
 For `compare` without that flag, use the earlier audit ID in `--baseline` and the later audit ID in `--run`.

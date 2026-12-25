@@ -145,14 +145,25 @@ def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None, 
     files = prior if assignments is not None else {p: prior[p] for p in run["outputs"]["redesign"]}
     run.setdefault("latest_output", run["output"])
     previous = None
+    selected_before = []
     for number in range(run["max_revisions"] + 1):
         if not review(path, run, workspace, files, number, assignments):
             return False
         group = run["reviews"][number]
         findings = group["findings"]
+        edits = findings
         if source:
             import remediation
             group["actions"] = remediation.plan(source, files, findings)
+            edits = [g["opinions"][0] for g in group["grouped_findings"]]
+            if run.get("auto_edit"):
+                deferred = run.setdefault("deferred", [])
+                selection = remediation.selection(group, deferred)
+                group["selection"] = selection
+                known = {d["key"] for d in deferred}
+                deferred.extend(dict(d, round=number) for d in selection["deferred"] if d["key"] not in known)
+                eligible = set(selection["eligible"])
+                edits = [f for f in edits if comparison.key(f) in eligible]
             if previous:
                 group["change"] = comparison.compare(previous[0], comparison.snapshot(run), previous[1], files)
                 group["change"].update(before_round=number - 1, after_round=number)
@@ -164,27 +175,31 @@ def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None, 
         elif baseline and run["comparison"]["counts"]["critical"]["unverified"]:
             group["status"] = run["review_status"] = "limited"
             run["stop_reason"] = "unverified_critical"
+        elif not findings and run.get("deferred"):
+            # Omission on the next pass cannot resolve a deferred human decision.
+            group["status"] = run["review_status"] = "limited"
+            run["stop_reason"] = "human_review"
         elif not findings:
             run["stop_reason"] = group["status"]
         elif not run["max_revisions"]:
             run["stop_reason"] = "review_only"
-        elif source and (any(a["action"] != "edit" for a in group["actions"])
-                         or any(g["disagreement"] for g in group["grouped_findings"])):
+        elif not edits or (source and not run.get("auto_edit") and
+                           (any(a["action"] != "edit" for a in group["actions"])
+                            or any(g["disagreement"] for g in group["grouped_findings"]))):
             run["stop_reason"] = "human_review"
         elif previous and all(any(comparison.matches(old, f) for f in findings)
-                              for old in previous[0]["findings"]):
+                              for old in selected_before):
             run["stop_reason"] = "no_progress"
         elif (assignments is not None and (any(r["result"]["limitations"] for r in group["agents"].values())
               or any(not r["verified"] for r in group["cross_review"].values()))):
             run["stop_reason"] = "human_review"
         elif any(not f["issue"].startswith("[edit] ") or f["severity"] == "critical"
                  or re.search(r"OQ-\d+|\[(decision|external|run)\]", f["issue"] + f["evidence"], re.I)
-                 for f in findings):
+                 for f in edits):
             run["stop_reason"] = "human_review"
         elif number == run["max_revisions"]:
             run["stop_reason"] = "revision_limit"
         else:
-            edits = [g["opinions"][0] for g in group["grouped_findings"]] if source else findings
             revision = revise(files, edits, number + 1)
             if revision is None:
                 run["review_status"] = "incomplete"
@@ -192,6 +207,7 @@ def cycle(path, run, workspace, prior, revise, assignments=None, baseline=None, 
             if revision != files:
                 if source:
                     previous = comparison.snapshot(run), files
+                    selected_before = edits
                 files = revision
                 continue
             run["stop_reason"] = "unchanged"

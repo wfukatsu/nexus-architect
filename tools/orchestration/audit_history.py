@@ -83,6 +83,7 @@ def entry(record):
                 time=run.get("finished_at"), version=run.get("version"), review_status=run.get("review_status"),
                 severity={level: counts[level] for level in LEVELS}, change=None, warnings=warnings,
                 coverage=coverage, cross_review=checks, unverified_paths=missing, exclusions=excluded,
+                assumptions=snap["assumptions"], limitations=snap["limitations"],
                 reused=run.get("repair", {}).get("reuse", {}), conditions=conditions,
                 unanswered=len(run["unanswered"]) if run.get("unanswered") is not None else None,
                 duplicates=len(findings) - len(citations), disagreements=sum(g["disagreement"] for g in citations),
@@ -155,6 +156,10 @@ def evidence(row, ja):
             refs = [ref(item[k]) for k in ("before", "after", "proof") if k in item]
             refs.extend(ref(p) for p in item.get("candidates", []))
             lines.append(f"  {item['status']} {item['severity']}  " + " -> ".join(refs))
+            for proof in item.get("assessments", []):
+                lines.append(f"    {proof['reviewer']} {proof['key']} {proof['path']} {proof['reason']}")
+            if item.get("reason") and not item.get("assessments"):
+                lines.append("    " + item["reason"])
     return lines
 
 

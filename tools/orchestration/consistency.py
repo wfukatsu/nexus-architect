@@ -3,10 +3,12 @@ import re
 from decimal import Decimal
 
 import milestones
+import contract_semantics
+import operation_contracts
 import recovery
 
 DATA = "reports/03_design/data-layer-design.md"
-API = recovery.API
+API = operation_contracts.API
 SECURITY = "reports/08_infrastructure/security-design.md"
 DOCUMENTS = (DATA, API, SECURITY)
 PHASES = ("design-data-layer", "design-api", "design-security")
@@ -17,6 +19,9 @@ PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 POLICY_FILES = dict(zip(("design-microservices", *PHASES), (MIGRATION, *DOCUMENTS)))
 POLICY_FILES["design-infrastructure"] = INFRA
 REPLAY_CODES = {"replay-mismatch-status": "422", "replay-inflight-status": "409"}
+RATE_FILES = (API, SECURITY, INFRA)
+REGISTRATION = "registration-rate-key"
+AUTHENTICATED = "authenticated-rate-key"
 POLICIES = {
     "interim-admin": ((MIGRATION, API, SECURITY), ("deny", "allow"),
                       "access before the new administrator role can be verified"),
@@ -37,6 +42,14 @@ POLICIES = {
                             "production availability percent/window days/RTO minutes as three "
                             "numbers e.g. 99.9/30/60. Use unknown if the window is unspecified. "
                             "Compare recovery time with the allowed downtime for that window"),
+    REGISTRATION: (RATE_FILES, ("source", "principal", "both"),
+                   "count registration by sender, verified subject or both"),
+    AUTHENTICATED: (RATE_FILES, ("source", "principal", "both", "principal-except-registration"),
+                    "count authenticated requests, including registration unless explicitly exempted"),
+    "counter-unavailable-status": (RATE_FILES, ("503", "429", "allow"),
+                                   "response before business processing when the shared counter is unavailable"),
+    "rate-exceeded-status": (RATE_FILES, ("429", "503"),
+                             "response when a working counter reports quota exhaustion"),
 }
 
 
@@ -44,14 +57,20 @@ def policy_prompt(phase):
     path = POLICY_FILES.get(phase)
     if not path:
         return ""
+    topics = {key: (options, meaning) for key, (paths, options, meaning) in POLICIES.items() if path in paths}
     items = [f"{key} ({meaning})" + (": " + " / ".join(options) if options else "")
-             for key, (paths, options, meaning) in POLICIES.items() if path in paths]
+             for key, (options, meaning) in topics.items()]
     return (f" In {path} include a Markdown table with header | nexus-policy | topic | value |. "
-            "Use one row per topic, starting with nexus-policy. Choose one literal token per row. "
+            f"Only these topics are allowed in this table: {', '.join(topics)}. "
+            "Write exactly one nexus-policy row for each listed topic with one literal value. "
+            "Keep any other constraints in the prose, including policies from upstream reports. "
             "Use none only if inapplicable and unknown for an unresolved choice. "
             "Match the prose, test expectations and accepted answers. Until administrator access "
             "is verifiable keep privileged operations closed. Do not assert acceptance of a default. "
-            + ". ".join(items) + ". " + milestones.prompt(phase) + recovery.prompt(phase))
+            + ". ".join(items) + ". "
+            + ("Mark registration writes x-nexus-registration: true in OpenAPI, and specify their security. "
+               if phase == "design-api" else "")
+            + milestones.prompt(phase) + recovery.prompt(phase) + contract_semantics.prompt(phase))
 
 
 def valid_budget(value):
@@ -70,6 +89,28 @@ def budget_risk(value, locations):
         return dict(finding("availability-budget", "risk", ["*"], locations, False),
                     budget_minutes=format(budget.normalize(), "f"), rto_minutes=str(minutes))
     return None
+
+
+def rate_answers(text):
+    """Recognize the approved sample's complete statements, never fragments of alternatives."""
+    suffix = "公開・内部APIとも本文は64 KiBまでをサンプルの検証値とし、超過時は処理前に413で拒否する。"
+    text = text.removesuffix(suffix)
+    if text == ("全台共通カウンターが使えない場合は対象要求を業務処理前に503で止め、"
+                "可用性の停止時間に含める。通常の上限超過は429と Retry-After で返す。"):
+        return {"counter-unavailable-status": "503", "rate-exceeded-status": "429"}
+    quota = r"毎分[1-9][0-9]*回"
+    registration = rf"登録は(送信元別|主体別){quota}"
+    match = re.fullmatch(registration + "。", text) or re.fullmatch(
+        r"(?:OQ-\d+ の保存版を採用する。照会1秒、登録・商品登録・在庫設定2秒、注文5秒、通知0\.5秒。"
+        r"HTTP は再試行可能な場合に限り追加1回、通知は0回。)?"
+        rf"公開照会は送信元別{quota}、保護照会は主体別{quota}、{registration}、その他更新は主体別{quota}。", text)
+    if match:
+        return {REGISTRATION: "source" if match[1] == "送信元別" else "principal"}
+    if re.fullmatch(r"(?:検証用の入口は Gateway API に対応する Envoy Gateway、"
+                    r"全台共通の計数先は隔離した Redis を設計上の候補とする。)?"
+                    r"入口で認証後に主体別、匿名時は送信元別に計数する。(?:実配備と版確定は行わない。)?", text):
+        return {AUTHENTICATED: "principal"}
+    return {}
 
 
 def answer_policies(answers):
@@ -94,6 +135,8 @@ def answer_policies(answers):
                           r"(?:未認証は401、認証済みの権限不足は403、非公開対象は404とする。)?)?", text):
             topic, value = "interim-admin", "deny"
         else:
+            for topic, value in rate_answers(text).items():
+                result.setdefault(topic, {}).setdefault(value, []).append(key)
             continue
         result.setdefault(topic, {}).setdefault(value, []).append(key)
     return result
@@ -110,9 +153,10 @@ def for_phase(decisions, name, scope=None):
     return {k: v for k, v in decisions.items() if name in scope[k]}
 
 
-def answer_issues(files, decisions):
+def answer_issues(files, decisions, rows=None):
     """Compare against the approved answer even when every author agrees with each other."""
-    rows = policy_rows(files)
+    if rows is None:
+        rows = policy_rows(files)
     for topic, choices in decisions.items():
         paths = POLICIES[topic][0]
         locations = [rows[topic].get(p, dict(path=p, line=None, value="unknown")) for p in paths]
@@ -130,6 +174,27 @@ def answer_issues(files, decisions):
         else:
             continue
         yield dict(finding(topic, kind, ["*"], locations, True), answers=choices)
+
+
+def overlapping_limits(decisions, operations, rows=None):
+    """Compare two scopes only where the contract proves that they intersect."""
+    rows = rows or {}
+    locations, values, answers = [], {}, {}
+    for topic in (REGISTRATION, AUTHENTICATED):
+        declarations = list(rows.get(topic, {}).values())
+        locations.extend(declarations)
+        choices = decisions.get(topic)
+        if choices:
+            answers[topic] = choices
+        options = set(choices) if choices else {row["value"] for row in declarations}
+        if len(options) != 1 or options.intersection({"none", "unknown"}):
+            return []
+        values[topic] = options.pop()
+    if values[AUTHENTICATED] in (values[REGISTRATION], "principal-except-registration"):
+        return []
+    return [dict(finding(REGISTRATION, "overlapping_scope", [op], [loc, *locations], True),
+                 answers=answers, scopes=values)
+            for op, loc in operations if loc["registration"] and loc["authenticated"]]
 
 
 def policy_rows(files):
@@ -150,9 +215,10 @@ def policy_rows(files):
     return rows
 
 
-def policies(files, required_phase=None):
+def policies(files, required_phase=None, rows=None):
     """Require new fields at generation. Do not invalidate older files that omit the topic."""
-    rows = policy_rows(files)
+    if rows is None:
+        rows = policy_rows(files)
     issues = []
     for name, rows_by_path in rows.items():
         paths = POLICIES[name][0]
@@ -338,12 +404,17 @@ def legacy(files):
 def check(files, decisions=None):
     rows = declarations(files)
     operations = sorted({op for table in rows.values() for op in table})
-    issues = list(answer_issues(files, decisions)) if decisions else []
+    policy = policy_rows(files)
+    issues = list(answer_issues(files, decisions, policy)) if decisions else []
     covered = {i["topic"] for i in issues}
-    issues.extend(i for i in policies(files) if i["topic"] not in covered or i["kind"] == "risk")
+    issues.extend(i for i in policies(files, rows=policy) if i["topic"] not in covered or i["kind"] == "risk")
+    parsed = list(operation_contracts.operations(files))
+    writes = list(operation_contracts.writes(files, parsed))
+    issues.extend(contract_semantics.check(files, DOCUMENTS, parsed))
+    issues.extend(overlapping_limits(decisions or {}, writes, policy))
     if MIGRATION in files and milestones.GUIDE in files:
-        issues.extend(milestones.check(files))
-        issues.extend(recovery.check(files))
+        issues.extend(milestones.check(files, writes))
+        issues.extend(recovery.check(files, writes))
     if not operations:
         return issues + legacy(files)
     for operation in operations:

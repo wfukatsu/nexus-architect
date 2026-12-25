@@ -138,6 +138,16 @@ API 形式の報告書は JSON から生成し、REST では OpenAPI と相互�
 | `replay-mismatch-status` | `data-layer-design.md` | 同一キーで内容が異なる場合の公開応答 `422` |
 | `replay-inflight-status` | `data-layer-design.md` | 同一キーの処理中に競合を返す場合の公開応答 `409` |
 
+操作契約、セキュリティ設計、インフラ設計には、さらに4項目を記載します。
+登録時の `registration-rate-key` と認証後の `authenticated-rate-key` には、送信元別の `source`、
+主体別の `principal`、両方の `both` を使います。登録を除外する明示的な回答がある場合のみ、
+後者に `principal-except-registration` を使えます。OpenAPI の登録操作には `x-nexus-registration: true` を
+指定します。`registerMember` と `registerUser` も登録操作として認識します。認証必須の登録で計数単位が
+競合すると、操作と回答IDが表示されます。再実行の前に回答を確認してください。
+共通カウンター停止時の `counter-unavailable-status`（`503`、`429`、`allow`）と
+通常の上限超過時の `rate-exceeded-status`（`429`、`503`）は別々に照合します。
+`nexus-policy counter-unavailable-status=503` などの承認回答は、3文書が同じ誤りを含む場合も照合できます。
+
 セキュリティ設計とインフラ設計では、流量制限の実施場所 `rate-limit-location` を `gateway`、
 `application`、`both` から選びます。`infrastructure-architecture.md` の `availability-budget` には
 可用性の百分率、対象日数、復旧目標の分数をスラッシュで区切って記録します。`99.9/30/60` の場合、
@@ -167,6 +177,18 @@ API 形式の報告書は JSON から生成し、REST では OpenAPI と相互�
 依存先を先の段階に置きます。初回構築と更新の双方から `migration/admin` を参照できます。
 未定義の前提、合格条件の欠落、順序の逆転、循環依存を工程IDと記載箇所付きで報告します。
 検査対象は表に宣言した依存関係です。表がない旧設計は引き渡し前に更新が必要です。
+
+操作が必要とする前提も、依存表とは独立に記載します。移行は `operation-contracts.md`、
+初回構築と更新は `deployment-guide.md` に、機能を使用する工程のIDで記載します。
+
+| nexus-need | operationId | flow | step | event | requires |
+|---|---|---|---|---|---|
+| nexus-need | replenishStock | migration | restock | open | admin,version |
+
+OpenAPI で `Idempotency-Key` が必須の更新操作には、初めて使う移行工程の `start` 行も必要です。
+行内に記載がなくても、検査時に `replay-store` を必須とします。再送記録の保存と再送時の認可を検証する
+工程が `pass` でこの機能を提供し、利用側が直接または他工程を経てその合格に依存することを確認します。
+対応表の欠落、提供元の未定義、提供の遅れ、依存関係の欠落は区別して表示します。
 
 `operation-contracts.md` の `nexus-effect | operationId | risks` に副作用のある操作を列挙します。
 OpenAPI の POST、PUT、PATCH、DELETE を自動照合します。内部操作も明記してください。確定後の権限付与は
@@ -297,6 +319,13 @@ python3 "$runner" compare "$project" --baseline="$earlier_audit" --run="$later_a
 人の判断が必要な事項があれば自動修正は止まります。`completed` でも指摘が残り得ます。
 `review_status`、`stop_reason`、`unanswered` を確認してください。
 
+判断待ちの指摘があるときも別の文書の修正を進めるには、監査プレビューに
+`--auto-edit --max-revisions=1`（上限3回）を含め、その範囲を承認します。`triage` で対象と保留理由を
+確認できます。未決の質問、外部確認、一意に特定できない引用、工程の再実行が必要な指摘があれば、
+該当文書全体を保留します。重大指摘、意見の不一致、監査範囲の不足、検査の制約、引き渡しを妨げる
+設計矛盾がある場合は全件の自動修正を止めます。修正案ごとに独立再監査を行い、保留した指摘は
+次の監査で言及されなくても記録に残し、引き渡しを止めます。
+
 `cross_review` でデータ層、API、セキュリティの文書をまとめて読める担当を確認します。プレビューには
 担当候補、実行後には全対象を制約なく確認できた担当が表示されます。共通の担当がいない場合
 （`no_common_reviewer`）や容量超過（`input_limit`）は未確認です。担当を自動で追加することはありません。
@@ -388,6 +417,34 @@ python3 "$runner" delivery "$project" --run="$audit_id" --repo=owner/shop --issu
 監査を比較するときは `compare` の標準出力も保存してください。`design` には成果物と追跡情報の
 ハッシュ差分、契約検査、所要時間と利用量が含まれます。未計測値は `null` です。
 回答や対象範囲が違う場合は、実測差のすべてを再利用の効果とみなさないでください。
+
+## 判断と監査の根拠をローカルで確かめる
+
+`questions` は内容、決定者、適用範囲から同義の質問をまとめ、行が移動しても追跡できる参照を付けます。
+関連するだけの質問は分けます。同じ ID が別の意味に使われた場合や回答が衝突する場合は、回答の引き継ぎを止めます。
+保存済みの実行の台帳は変更しません。
+
+`triage <project> --run=<audit>` は再利用できる承認済み回答と判断待ちの論点を分けます。
+`proposal_template` をローカルの JSON にコピーし、紐付け情報、参照、既存の質問と選択肢、決定者を保持します。
+新しい論点には質問、決定者、選択肢を二つ以上記入し、`recommendation` に選択肢の一つ、`rationale` に理由を記入します。
+提案できない行はそのまま残します。`triage <project> --run=<audit> --proposals=<file>` で
+同一プロジェクトの監査と回答に照らして検査し、根拠と影響先を表示できます。外部送信や回答の変更はありません。
+明示的に承認された内容だけを別途、回答の手順で記録します。
+
+新規のデータ層、API、セキュリティ設計では、各更新操作について `success`、`declined`、`unknown` の
+3 行を `| nexus-outcome | operationId | case | savepoint | commits | audit | replay |` に記載します。
+確定対象はカンマ区切り、再送は HTTP 状態コード、`reconcile` または `none`、未決事項は `undecided` です。
+操作契約の `| nexus-field | operationId | side | field | presence | maxItems | reject |` には
+`request` または成功コード、ドット区切りの項目名（配列の子は `[]`、ルート配列は `$`）、必須・任意・禁止の
+`required`、`optional`、`forbidden`、配列の上限、入力拒否コードを記載し、該当しない欄は `-` とします。
+JSON の入力項目と入出力の配列を OpenAPI と照合します。未知の項目を許さない入力では、操作の
+`x-validation-status` に指定がなければ 400 と照合します。不一致には操作名と根拠箇所が付きます。
+
+`rerun` は `artifact_impact` で成果物ごとの理由を示し、生成は工程単位で行います。`repair` では変更箇所と
+波及先を再検査し、同じ工程でも独立性を証明できる成果物の監査結果だけを再利用します。作者の除外と再承認は維持します。
+`history` は解消候補ごとの採否と理由を示し、一般的な前提と判定を妨げる制約を分けます。
+範囲不明の旧形式の制約がある場合は未確認を維持します。`compare --design-only` は検査結果、試行数、
+計測済みの入力バイト数、時間、利用量の取得率を比較します。欠測値は不明のまま残し、納品可否は判定しません。
 
 ## 回数を限定して定期実行する
 

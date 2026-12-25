@@ -8,8 +8,12 @@ from inputs import security_masking
 
 def validate(answer, files, prior=None):
     schema = adapters.SCHEMA if prior is None else adapters.RECHECK_SCHEMA
-    require(isinstance(answer, dict) and set(answer) == set(schema["required"]),
+    required = set(schema["required"])
+    require(isinstance(answer, dict) and set(answer) in (required, required - {"assumptions"}),
             "invalid review fields")
+    require(isinstance(answer.get("assumptions", []), list)
+            and all(isinstance(s, str) and s.strip() for s in answer.get("assumptions", [])),
+            "invalid review assumptions")
     if prior is not None:
         seen = set()
         require(isinstance(answer["resolutions"], list), "invalid resolution list")
@@ -30,9 +34,9 @@ def validate(answer, files, prior=None):
     for limit in answer["limitations"]:
         if isinstance(limit, str):
             continue  # Free text always limits the whole reviewer's assessment.
-        require(prior is not None and isinstance(limit, dict) and set(limit) == {"reason", "paths", "keys"}
+        require(isinstance(limit, dict) and set(limit) == {"reason", "paths", "keys"}
                 and isinstance(limit["reason"], str) and limit["reason"].strip(), "invalid limitation")
-        for field, allowed in (("paths", files), ("keys", prior)):
+        for field, allowed in (("paths", files), ("keys", prior or {})):
             require(isinstance(limit[field], list)
                     and all(isinstance(s, str) and s in allowed for s in limit[field]),
                     "invalid limitation " + field)
