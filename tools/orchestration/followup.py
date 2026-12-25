@@ -133,10 +133,8 @@ def prompt(group, stream):
 def interview(run, filename, stream):
     path = Path(filename)
     require(not path.is_symlink(), "unsafe answers file")
-    listing, answers = questions(run, path if path.exists() else None)
+    listing, _ = questions(run, path if path.exists() else None, preserve_ids=True)
     template = listing["template"]
-    template["answers"] = {k: answers.get(k, "") for k in template["answers"]}
-    template["answers"].update(answers)
 
     def checkpoint():
         text = json.dumps(template, indent=2, ensure_ascii=False) + "\n"
@@ -152,7 +150,7 @@ def interview(run, filename, stream):
         if value is None:
             break
         if value:
-            template["answers"].update(dict.fromkeys(group["ids"], value))
+            template["answers"][group["ids"][0]] = value
             checkpoint()
     return questions(run, path)[0]
 
@@ -181,13 +179,14 @@ def unique_keys(pairs):
     return result
 
 
-def questions(run, filename=None):
+def questions(run, filename=None, *, preserve_ids=False):
     groups = question_links.groups(run)
     template = dict(run=run["id"], questions_digest=digest(handoff.question_groups(run)),
                     answers={g["ids"][0]: "" for g in groups})
     # Keep v1.5.0 answer digests independent of presentation order and ranking.
     prioritize(run, groups)
-    submitted = run.get("applied_answers", {})
+    applied = run.get("applied_answers", {})
+    submitted = applied
     if filename:
         path = Path(filename)
         require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 65536,
@@ -214,8 +213,11 @@ def questions(run, filename=None):
             sources, values = [], []
         if len(group["ids"]) > 1 or group["related"]:
             saved = previous.get(group["ids"][0])
-            if not filename and saved and saved["sources"] and set(saved["sources"]) <= set(sources):
-                sources = saved["sources"]
+            # Exporting a prefilled canonical slot must not reattribute a prior answer.
+            prior = [k for k in group["ids"] if applied.get(k)]
+            if values and prior and all(applied[k] == values[0] for k in prior):
+                sources = (saved["sources"] if saved and saved["sources"]
+                           and set(saved["sources"]) <= set(prior) else prior)
             links.append(question_links.describe(group, sources))
         if values:
             answers.update(dict.fromkeys(group["ids"], values[0]))
@@ -223,5 +225,9 @@ def questions(run, filename=None):
             group["answer"] = values[0]
         else:
             unanswered.append(group["ids"][0])
+    if filename and preserve_ids:
+        # Checkpoint the original entries. Only a new response fills a canonical slot.
+        template["answers"] = {**dict.fromkeys(template["answers"], ""), **submitted}
+    links.sort(key=lambda link: int(link["canonical"][3:]))
     return dict(run=run["id"], questions=groups, question_links=links, answer_conflicts=conflicts,
                 unanswered=unanswered, template=template), answers

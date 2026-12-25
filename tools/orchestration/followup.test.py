@@ -246,6 +246,14 @@ class Interview(unittest.TestCase):
         self.assertNotIn("OQ-056", handoff.views(run, ["a"], answers, links=[link])["work/context.md"])
         self.assertEqual(listing["template"]["questions_digest"], legacy["questions_digest"])
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), legacy)
+        candidate = dict(run, impact={"question_links": [link]}, applied_answers=answers)
+        exported = followup.questions(candidate)[0]["template"]
+        self.path.write_text(json.dumps(exported), encoding="utf-8")
+        self.assertEqual(followup.questions(candidate, self.path)[0]["question_links"], [link])
+        exported["answers"]["OQ-044"] = "別途作成"
+        self.path.write_text(json.dumps(exported), encoding="utf-8")
+        edited = followup.questions(candidate, self.path)[0]["question_links"][0]
+        self.assertEqual(edited["sources"], ["OQ-044"])
         legacy["answers"]["OQ-076"] = "別途作成"
         self.path.write_text(json.dumps(legacy), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "conflicting answers.*OQ-044"):
@@ -379,6 +387,15 @@ class Interview(unittest.TestCase):
         with self.assertRaises(ValueError):
             followup.interview(dict(self.run_data, id="b" * 32), self.path, io.StringIO(""))
         self.assertEqual(self.path.read_bytes(), before)
+
+    def test_interview_preserves_legacy_answer_source_on_checkpoint(self):
+        template = followup.questions(self.run_data)[0]["template"]
+        template["answers"]["OQ-004"] = "VM"
+        self.path.write_text(json.dumps(template), encoding="utf-8")
+        with patch("sys.stderr", io.StringIO()):
+            result = followup.interview(self.run_data, self.path, io.StringIO("1\n:quit\n"))
+        self.assertEqual(result["question_links"][0]["sources"], ["OQ-004"])
+        self.assertEqual(json.loads(self.path.read_text())["answers"]["OQ-002"], "")
 
     def test_deferred_answer_is_not_reinstated_during_resume(self):
         self.run_data["applied_answers"] = {"OQ-003": "previous"}
