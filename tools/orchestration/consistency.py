@@ -2,13 +2,15 @@
 import re
 from decimal import Decimal
 
+import milestones
+
 DATA = "reports/03_design/data-layer-design.md"
 API = "reports/03_design/api-specifications/operation-contracts.md"
 SECURITY = "reports/08_infrastructure/security-design.md"
 DOCUMENTS = (DATA, API, SECURITY)
 PHASES = ("design-data-layer", "design-api", "design-security")
 TOPICS = ("identity", "credentials", "idempotency")
-MIGRATION = "reports/03_design/transformation-plan.md"
+MIGRATION = milestones.MIGRATION
 INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
 PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 POLICY_FILES = dict(zip(("design-microservices", *PHASES), (MIGRATION, *DOCUMENTS)))
@@ -48,7 +50,7 @@ def policy_prompt(phase):
             "Use none only if inapplicable and unknown for an unresolved choice. "
             "Match the prose, test expectations and accepted answers. Until administrator access "
             "is verifiable keep privileged operations closed. Do not assert acceptance of a default. "
-            + ". ".join(items) + ". ")
+            + ". ".join(items) + ". " + milestones.prompt(phase))
 
 
 def valid_budget(value):
@@ -338,6 +340,8 @@ def check(files, decisions=None):
     issues = list(answer_issues(files, decisions)) if decisions else []
     covered = {i["topic"] for i in issues}
     issues.extend(i for i in policies(files) if i["topic"] not in covered or i["kind"] == "risk")
+    if MIGRATION in files and milestones.GUIDE in files:
+        issues.extend(milestones.check(files))
     if not operations:
         return issues + legacy(files)
     for operation in operations:
