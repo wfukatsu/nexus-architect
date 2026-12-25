@@ -124,6 +124,12 @@ class Analysis(unittest.TestCase):
                 body += (f"| nexus-step | {flow} | A | start | 1 | - | - | - |\n"
                          f"| nexus-step | {flow} | A | pass | 2 | gate | - | traffic |\n"
                          f"| nexus-step | {flow} | traffic | open | 3 | - | gate | - |\n")
+            if path.name == "operation-contracts.md":
+                body += "| nexus-effect | none | none |\n"
+            if path.name == "deployment-guide.md":
+                for fault in ("schema", "auth", "secrets", "critical-fixes"):
+                    body += (f"| nexus-recovery | rollback | {fault} | new DB | forward-only | ops | "
+                             "patch | compatible | run smoke checks | untested | - |\n")
             body += self.extra_text.get(rel, "")
             path.write_bytes(b"bad" if phase == self.fail_phase else body.replace("\n", "\r\n").encode())
         handoff = dict(questions=[dict(question="登録 | 取消?", options="A / B", owner="team",

@@ -24,6 +24,7 @@ import design_review
 import design_outputs
 import consistency
 import milestones
+import recovery
 import phase_stamp
 import phase_cache
 import skill_paths
@@ -235,6 +236,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
             consistency.declarations(files)
             consistency.policies(files, required_phase=name)
             milestones.require_plan(files, name)
+            recovery.require_plan(files, name)
     return files, data
 
 

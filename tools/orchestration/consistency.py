@@ -3,9 +3,10 @@ import re
 from decimal import Decimal
 
 import milestones
+import recovery
 
 DATA = "reports/03_design/data-layer-design.md"
-API = "reports/03_design/api-specifications/operation-contracts.md"
+API = recovery.API
 SECURITY = "reports/08_infrastructure/security-design.md"
 DOCUMENTS = (DATA, API, SECURITY)
 PHASES = ("design-data-layer", "design-api", "design-security")
@@ -50,7 +51,7 @@ def policy_prompt(phase):
             "Use none only if inapplicable and unknown for an unresolved choice. "
             "Match the prose, test expectations and accepted answers. Until administrator access "
             "is verifiable keep privileged operations closed. Do not assert acceptance of a default. "
-            + ". ".join(items) + ". " + milestones.prompt(phase))
+            + ". ".join(items) + ". " + milestones.prompt(phase) + recovery.prompt(phase))
 
 
 def valid_budget(value):
@@ -342,6 +343,7 @@ def check(files, decisions=None):
     issues.extend(i for i in policies(files) if i["topic"] not in covered or i["kind"] == "risk")
     if MIGRATION in files and milestones.GUIDE in files:
         issues.extend(milestones.check(files))
+        issues.extend(recovery.check(files))
     if not operations:
         return issues + legacy(files)
     for operation in operations:
