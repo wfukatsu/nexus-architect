@@ -368,6 +368,26 @@ class Analysis(unittest.TestCase):
         self.assertIn(("evaluate-mmi", "codex"), self.calls)
         self.assertIn("Who owns migration?", self.upstream["evaluate-mmi"])
 
+    def test_late_policy_is_bound_to_earlier_consumers_and_their_cache(self):
+        import followup
+        import rerun
+        import handoff
+        self.phase_questions = {"design-infrastructure": [
+            dict(question="Where to rate limit?", options="gateway / application",
+                 owner="ops", role="architect", impact="ingress")]}
+        source, reports = followup.source(self.project, self.full_source()["id"])
+        answers = {"OQ-001": "nexus-policy rate-limit-location=gateway"}
+        preview = rerun.impact(source, reports, source, answers)
+        self.assertIn("design-security", preview["direct"])
+        self.assertIn("OQ-001", preview["references"]["design-security"])
+        self.assertNotIn("design-data-layer", preview["direct"])
+        run = dict(source, impact=preview, applied_answers=answers)
+        view = handoff.views(run, [], answers, current="design-security")["work/context.md"]
+        self.assertIn("rate-limit-location = gateway", view)
+        self.assertIn("OQ-001", view)
+        self.assertNotIn("rate-limit-location", handoff.views(
+            run, [], answers, current="design-data-layer")["work/context.md"])
+
     def test_policy_refresh_includes_the_migration_author_without_resending_source(self):
         import rerun
         import followup

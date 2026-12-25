@@ -21,6 +21,33 @@ PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 
 
 class Consistency(unittest.TestCase):
+    def test_approved_answers_override_consensus_and_preserve_provenance(self):
+        decisions = consistency.answer_policies({
+            "OQ-070": "全レプリカ共通のカウンターで入口にて集計する。超過時は業務処理前に429と Retry-After を返す。",
+            "OQ-099": "nexus-policy rate-limit-location=gateway",
+            "OQ-054": "T-03 完了直後から管理操作を全員拒否する。旧管理経路を廃止し、T-06 で外部認証と管理者限定の試験が通った後だけ開放する。未認証は401、認証済みの権限不足は403、非公開対象は404とする。",
+            "OQ-199": "gateway or application?", "OQ-200": "nexus-policy parallel-replay=unknown"})
+        self.assertEqual(set(decisions), {"rate-limit-location", "interim-admin"})
+        self.assertEqual(decisions["rate-limit-location"], {"gateway": ["OQ-070", "OQ-099"]})
+        docs = dict.fromkeys((DATA, API, SECURITY),
+                             "| nexus-check | * | users | external | principal+operation+key |\n")
+        for p in (API, SECURITY, consistency.MIGRATION):
+            docs[p] = docs.get(p, "") + "| nexus-policy | interim-admin | deny |\n"
+        for p in (SECURITY, INFRA):
+            docs[p] = docs.get(p, "") + "| nexus-policy | rate-limit-location | application |\n"
+        self.assertFalse(consistency.check(docs))
+        issue, = consistency.check(docs, decisions)
+        self.assertEqual((issue["kind"], issue["severity"]), ("answer_conflict", "critical"))
+        self.assertEqual(issue["answers"], decisions["rate-limit-location"])
+        for p in (SECURITY, INFRA):
+            docs[p] = docs[p].replace("application", "gateway")
+        self.assertFalse(consistency.check(docs, decisions))
+        del docs[INFRA]
+        self.assertTrue(consistency.blocking(consistency.check(docs, decisions)))
+        choices = consistency.answer_policies({"OQ-001": "nexus-policy interim-admin=allow",
+                                               "OQ-002": "nexus-policy interim-admin=deny"})
+        self.assertEqual(consistency.check(docs, choices)[0]["kind"], "contradictory_answers")
+
     def test_public_replay_codes_and_rate_limit_owner(self):
         docs = dict.fromkeys((DATA, API, SECURITY),
                              "| nexus-check | * | users | external | principal+operation+key |\n"
