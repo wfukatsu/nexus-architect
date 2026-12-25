@@ -1,6 +1,7 @@
 """Bind an audit finding to a repair and a separate independent review."""
 import html
 import json
+import re
 from types import SimpleNamespace
 
 from adapters import require
@@ -43,7 +44,9 @@ def outcome(plan, delta, before, after, design, audit):
     selected = set(plan["selected"])
     resolved = [comparison.key(i["before"]) for i in delta["items"] if i["status"] == "resolved"]
     progressed = bool(selected.intersection(resolved))
-    reason = ("no_progress" if not progressed else "reviewed" if not after else
+    pending = any(f["severity"] == "critical" or re.search(r"\[(?:decision|external)\]|OQ-\d+",
+                  f["issue"] + " " + f["evidence"], re.I) for f in after)
+    reason = ("human_review" if pending else "no_progress" if not progressed else "reviewed" if not after else
               "round_limit" if plan["round"] >= plan["max_rounds"] else "preview_next")
     def total(field):
         if all(m.get(field) is not None for m in (design, audit)):
@@ -154,6 +157,7 @@ def execute(project, args):
     require(candidate.get("impact", {}).get("repair", {}).get("audit") == args.run,
             "candidate is not a repair of this audit")
     request = SimpleNamespace(run=args.candidate, answers=None, baseline=args.run, max_revisions=0,
-                              reviewers=args.reviewers or ",".join(audit["reviewers"]),
+                              reviewers=args.reviewers or ",".join(audit.get("repair", {}).get("requested",
+                                                                                              audit["reviewers"])),
                               timeout=audit["timeout"], approve=args.approve)
     return full_review.execute(project, request, repair_of=(audit, old))

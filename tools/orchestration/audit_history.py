@@ -11,6 +11,19 @@ import review_scope
 
 
 LEVELS = ("critical", "major", "minor")
+WARNINGS_JA = {
+    "baseline_mismatch": "直前の監査と比較元が異なり、解消証跡を使えません",
+    "cross_review_unknown": "文書間の照合範囲は不明です",
+    "incomplete_cross_review": "照合できなかった文書の組があります",
+    "limited_coverage": "確認範囲に制約があります",
+    "unanswered_unknown": "未回答数は不明です",
+    "source_unknown": "ソースを比較できません",
+    "answers_unknown": "適用回答を比較できません",
+    "source_changed": "ソースが変わりました",
+    "answers_changed": "適用回答が変わりました",
+    "scope_changed": "監査範囲が変わりました",
+    "duplicates_changed": "重複または見解の相違の件数が変わりました",
+}
 
 
 def pointer(item, files, audit_id):
@@ -138,7 +151,13 @@ def render(report, lang):
                      f"{'見解の相違' if ja else 'disagreements'} {row['disagreements']}")
         lines.append("  ".join(f"{k}={(v or '?')[:12]}" for k, v in row["conditions"].items()))
         if row["warnings"]:
-            lines.append(("比較上の注意  " if ja else "Caution  ") + ", ".join(row["warnings"]))
+            lines.append("比較上の注意  " + "。".join(WARNINGS_JA.get(w, w) for w in row["warnings"])
+                         if ja else "Caution  " + ", ".join(row["warnings"]))
+        for key, agents in row["exclusions"].items():
+            lines.append(("対象外 " if ja else "excluded ") + key + " (" + ", ".join(agents) + ")")
+        for scope, reviewers in (row["cross_review"] or {}).items():
+            if not reviewers:
+                lines.append(("照合未確認 " if ja else "unverified scope ") + scope)
         for path in row["unverified_paths"]:
             lines.append(("再利用 " if ja else "reused ") + path if path in row["reused"] else
                          ("未検証 " if ja else "unverified ") + path)
