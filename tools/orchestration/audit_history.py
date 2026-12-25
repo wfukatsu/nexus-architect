@@ -77,20 +77,23 @@ def entry(record):
                 findings=[dict(pointer(f, files, run["id"]), severity=f["severity"]) for f in findings])
 
 
+def compare_conditions(previous, row):
+    for key, value in row["conditions"].items():
+        old = previous["conditions"][key]
+        if old is None and value is not None:
+            row["warnings"].append(key + "_unknown")
+        elif old is not None and value is not None and old != value:
+            row["warnings"].append(key + "_changed")
+    if (row["duplicates"], row["disagreements"]) != (previous["duplicates"], previous["disagreements"]):
+        row["warnings"].append("duplicates_changed")
+
+
 def build(records):
     runs = []
     for i, record in enumerate(records):
         row = entry(record)
         if runs:
-            previous = runs[-1]
-            for key, value in row["conditions"].items():
-                old = previous["conditions"][key]
-                if old is None and value is not None:
-                    row["warnings"].append(key + "_unknown")
-                elif old is not None and value is not None and old != value:
-                    row["warnings"].append(key + "_changed")
-            if (row["duplicates"], row["disagreements"]) != (previous["duplicates"], previous["disagreements"]):
-                row["warnings"].append("duplicates_changed")
+            compare_conditions(runs[-1], row)
             row["change"] = difference(records[i-1], record, row["warnings"])
         runs.append(row)
     return dict(status="completed", mode="history", runs=runs)
@@ -118,12 +121,14 @@ def execute(project, ids):
     return build(records[::-1])
 
 
+def ref(p):
+    return f"{p['key']} {p['path']}:{p['line'] or '?'} ({p['reviewer']})"
+
+
 def render(report, lang):
     ja = lang == "ja"
     lines = ["監査履歴（重要度順に重大・主要・軽微）" if ja else "Audit history (critical / major / minor)"]
     names = ("解消", "継続", "新規", "未検証") if ja else comparison.STATUSES
-    def ref(p):
-        return f"{p['key']} {p['path']}:{p['line'] or '?'} ({p['reviewer']})"
     for row in report["runs"]:
         nums = "/".join(str(row["severity"][s]) for s in LEVELS)
         pending = row["unanswered"] if row["unanswered"] is not None else "?"
