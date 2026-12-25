@@ -138,6 +138,26 @@ def ref(p):
     return f"{p['key']} {p['path']}:{p['line'] or '?'} ({p['reviewer']})"
 
 
+def evidence(row, ja):
+    lines = [f"\n{row['id']}  {'設計' if ja else 'design'} {row['source_run']}  {row['output']}"]
+    for key, agents in row["exclusions"].items():
+        lines.append(("対象外 " if ja else "excluded ") + key + " (" + ", ".join(agents) + ")")
+    for scope, reviewers in (row["cross_review"] or {}).items():
+        if not reviewers:
+            lines.append(("照合未確認 " if ja else "unverified scope ") + scope)
+    for path in row["unverified_paths"]:
+        lines.append(("再利用 " if ja else "reused ") + path if path in row["reused"] else
+                     ("未検証 " if ja else "unverified ") + path)
+    if not row["change"]:
+        lines.extend("  " + f["severity"] + " " + ref(f) for f in row["findings"])
+    else:
+        for item in row["change"]["items"]:
+            refs = [ref(item[k]) for k in ("before", "after", "proof") if k in item]
+            refs.extend(ref(p) for p in item.get("candidates", []))
+            lines.append(f"  {item['status']} {item['severity']}  " + " -> ".join(refs))
+    return lines
+
+
 def render(report, lang):
     ja = lang == "ja"
     lines = ["監査履歴（重要度順に重大・主要・軽微）" if ja else "Audit history (critical / major / minor)"]
@@ -145,7 +165,7 @@ def render(report, lang):
     for row in report["runs"]:
         nums = "/".join(str(row["severity"][s]) for s in LEVELS)
         pending = row["unanswered"] if row["unanswered"] is not None else "?"
-        lines.append(f"\n{row['id']}  {'設計' if ja else 'design'} {row['source_run']}  {row['output']}")
+        lines.append(f"\n{row['id']}  {'設計' if ja else 'design'} {row['source_run']}")
         lines.append(f"{'指摘' if ja else 'findings'} {nums}  {'未回答' if ja else 'unanswered'} {pending}  "
                      f"{'重複' if ja else 'duplicates'} {row['duplicates']}  "
                      f"{'見解の相違' if ja else 'disagreements'} {row['disagreements']}")
@@ -153,22 +173,12 @@ def render(report, lang):
         if row["warnings"]:
             lines.append("比較上の注意  " + "。".join(WARNINGS_JA.get(w, w) for w in row["warnings"])
                          if ja else "Caution  " + ", ".join(row["warnings"]))
-        for key, agents in row["exclusions"].items():
-            lines.append(("対象外 " if ja else "excluded ") + key + " (" + ", ".join(agents) + ")")
-        for scope, reviewers in (row["cross_review"] or {}).items():
-            if not reviewers:
-                lines.append(("照合未確認 " if ja else "unverified scope ") + scope)
-        for path in row["unverified_paths"]:
-            lines.append(("再利用 " if ja else "reused ") + path if path in row["reused"] else
-                         ("未検証 " if ja else "unverified ") + path)
         if not row["change"]:
-            lines.extend("  " + f["severity"] + " " + ref(f) for f in row["findings"])
             continue
         counts = row["change"]["counts"]
         for label, status in zip(names, comparison.STATUSES):
             lines.append(label + "  " + "/".join(str(counts[s][status]) for s in LEVELS))
-        for item in row["change"]["items"]:
-            refs = [ref(item[k]) for k in ("before", "after", "proof") if k in item]
-            refs.extend(ref(p) for p in item.get("candidates", []))
-            lines.append(f"  {item['status']} {item['severity']}  " + " -> ".join(refs))
+    lines.append("\n根拠と未確認範囲" if ja else "\nEvidence and gaps")
+    for row in report["runs"]:
+        lines.extend(evidence(row, ja))
     return "\n".join(lines)

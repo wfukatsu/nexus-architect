@@ -8,6 +8,7 @@ from adapters import require
 import comparison
 import followup
 import full_review
+import handoff
 from inputs import digest, MAX_BYTES
 import open_questions
 import remediation
@@ -114,7 +115,6 @@ def lineage(candidate, audit):
 
 def scope(candidate, files, audit, old, requested):
     """Recompute the blast radius after generation. Only clean, unchanged evidence is reusable."""
-    import handoff
     link = lineage(candidate, audit)
     impact = candidate["impact"]
     owners = full_review.authors(candidate)
@@ -156,8 +156,8 @@ def execute(project, args):
     candidate, _ = followup.source(project, args.candidate)
     require(candidate.get("impact", {}).get("repair", {}).get("audit") == args.run,
             "candidate is not a repair of this audit")
+    previous = audit.get("repair", {}).get("requested", audit["reviewers"])
     request = SimpleNamespace(run=args.candidate, answers=None, baseline=args.run, max_revisions=0,
-                              reviewers=args.reviewers or ",".join(audit.get("repair", {}).get("requested",
-                                                                                              audit["reviewers"])),
+                              reviewers=args.reviewers or ",".join(previous),
                               timeout=audit["timeout"], approve=args.approve)
     return full_review.execute(project, request, repair_of=(audit, old))
