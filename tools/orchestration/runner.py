@@ -183,6 +183,11 @@ def main(argv):
     compare.add_argument("--baseline", required=True)
     compare.add_argument("--design-only", action="store_true")
     compare.add_argument("--local-usage", type=Path)
+    history = commands.add_parser("history", allow_abbrev=False)
+    history.add_argument("project")
+    history.add_argument("--run", required=True, action="append")
+    history.add_argument("--format", choices=("json", "text"), default="json")
+    history.add_argument("--lang", choices=("en", "ja"), default="en")
     triage = commands.add_parser("triage", allow_abbrev=False)
     triage.add_argument("project")
     triage.add_argument("--run", required=True)
@@ -236,6 +241,12 @@ def main(argv):
         elif args.command == "compare":
             import comparison
             result = comparison.execute(project, args)
+        elif args.command == "history":
+            import audit_history
+            result = audit_history.execute(project, args.run)
+            if args.format == "text":
+                print(audit_history.render(result, args.lang))
+                return 0
         elif args.command == "triage":
             import remediation
             result = remediation.inspect(project, args.run)
