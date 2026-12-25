@@ -39,6 +39,7 @@ class Analysis(unittest.TestCase):
         self.calls = []
         self.dispatches = itertools.count(1)
         self.received = []
+        self.repair_notes = {}
         self.fail_phase = None
         self.bad_evidence = False
         self.upstream = {}
@@ -71,6 +72,9 @@ class Analysis(unittest.TestCase):
         attempt = "%s-%d" % (phase, next(self.dispatches))
         update(task="task-" + attempt, dispatch="ctx-" + attempt, worker_status="completed")
         folder = workspace / request["project"]
+        notes = folder / "work/repair-findings.json"
+        if notes.exists():
+            self.repair_notes[phase] = json.loads(notes.read_text())
         self.sources[phase] = (folder / "main.py").is_file()
         if self.sources[phase]:
             self.received.append((folder / "main.py").read_text(encoding="utf-8"))
@@ -568,6 +572,61 @@ class Analysis(unittest.TestCase):
         self.assertEqual(audit["stop_reason"], "design_conflict")
         self.assertEqual(audit["review_status"], "findings")
         self.command("--run=" + audit["id"], "--repo=example/shop", mode="delivery", rc=1)
+
+    def test_repair_binds_findings_separate_approval_and_rechecks_affected_reports(self):
+        import comparison
+        import repair
+        self.assertTrue(callable(getattr(repair, "execute", None)))
+        source = self.full_source()
+        target = source["outputs"]["design-infrastructure"][0]
+        audit_args = ["--run=" + source["id"], "--reviewers=codex,claude"]
+        audit_plan = self.command(*audit_args, mode="audit")
+        finding = dict(path=target, evidence="# Test", issue="[edit] clarify rollout", severity="major")
+        def reviewer(agent, files, *args, prior=None, **kwargs):
+            answer = dict(summary="read", reviewed=list(files), limitations=[], findings=[])
+            if prior is None and target in files:
+                answer["findings"] = [finding]
+            if prior is not None:
+                self.assertNotIn(source["outputs"]["investigate"][0], files)
+                self.assertNotEqual(agent, source["phases"]["design-infrastructure"]["agent"])
+                answer["resolutions"] = [dict(key=k, path=target, evidence="Verified rollout order.") for k in prior]
+            return answer
+        with patch("adapters.supervised", reviewer):
+            audit = self.command(*audit_args, "--approve=" + audit_plan["approval"], mode="audit")
+        key = comparison.key(audit["reviews"][-1]["findings"][0])
+        args = ["--run=" + audit["id"], "--finding=" + key, "--max-rounds=1"]
+        self.calls.clear()
+        draft = self.command(*args, mode="repair")
+        self.assertEqual(draft["order"], ["design-infrastructure"])
+        self.assertTrue(draft["repair"]["predicted_recheck"])
+        self.command(*args, "--approve=wrong", mode="repair", rc=1)
+        self.command(*args, "--finding=unknown", mode="repair", rc=1)
+        self.assertFalse(self.calls)
+        self.extra_text[target] = "Verified rollout order.\n"
+        approved = "--approve=" + draft["approval"]
+        fixed = self.command(*args, approved, mode="repair")
+        self.assertEqual(self.repair_notes["design-infrastructure"][0]["key"], key)
+        self.assertEqual(len(self.calls), 1)
+        self.command(*args, approved, mode="repair", rc=1)
+        self.assertEqual(len(self.calls), 1)
+        next_args = [args[0], "--candidate=" + fixed["id"]]
+        preview = self.command(*next_args, mode="repair")
+        self.assertIn(target, preview["repair"]["recheck"])
+        self.assertIn(source["outputs"]["investigate"][0], preview["repair"]["reuse"])
+        self.assertNotIn(target, preview["assignments"].get("claude", []))
+        with patch("adapters.supervised", side_effect=AssertionError):
+            self.command(*next_args, approved, mode="repair", rc=1)
+        with patch("adapters.supervised", reviewer):
+            done = self.command(*next_args, "--approve=" + preview["approval"], mode="repair")
+        self.assertEqual(done["repair_result"]["before"], [key])
+        self.assertEqual(done["repair_result"]["after"], [])
+        self.assertIsNotNone(done["repair_result"]["wall_s"])
+        self.assertEqual(done["repair_result"]["usage_coverage"], 0)
+        self.assertEqual(done["comparison"]["counts"]["major"]["resolved"], 1)
+        self.assertNotEqual(done["review_status"], "clear")
+        loaded, _ = comparison.read_audit(self.project, done["id"])
+        self.assertEqual(loaded["id"], done["id"])
+        self.command("--run=" + done["id"], "--repo=example/shop", mode="delivery", rc=1)
 
     def test_full_audit_excludes_authors_and_reviews_the_patch_again(self):
         source = self.full_source()
