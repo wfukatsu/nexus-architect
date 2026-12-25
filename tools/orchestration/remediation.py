@@ -1,9 +1,12 @@
 """Map verified citations to design phases without executing review text."""
 from pathlib import PurePosixPath
+import html
 import re
 
 import comparison
 import consistency
+import decision_briefs
+import open_questions
 import followup
 import handoff
 import review_scope
@@ -90,7 +93,7 @@ def selection(group, prior=()):
     return dict(eligible=eligible, deferred=deferred, blockers=blockers)
 
 
-def inspect(project, audit_id):
+def inspect(project, audit_id, proposals=None):
     audit, files = comparison.read_audit(project, audit_id)
     source, _ = followup.source(project, audit["source_run"])
     group = audit["reviews"][-1]
@@ -99,5 +102,8 @@ def inspect(project, audit_id):
     current = consistency.check(files, audit.get("decisions"))
     coverage = review_scope.coverage(files, audit["assignments"], group["agents"], plan=audit)
     checked = dict(group, actions=actions, cross_review=coverage, consistency=current)
+    rows, exists = open_questions.read_store(audit["latest_output"])
+    answers = {r["id"]: html.unescape(r["answer"]) for r in rows if r["status_word"] == "answered"} if exists else {}
+    agenda = decision_briefs.build(source, audit, group["findings"], answers, proposals)
     return dict(status="preview", audit=audit_id, source_run=source["id"], actions=actions,
-                selection=selection(checked, deferred), deferred=deferred)
+                selection=selection(checked, deferred), deferred=deferred, **agenda)

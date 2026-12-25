@@ -180,16 +180,17 @@ def views(run, phases, answers=None, current=None, links=None):
             for q in record.get("handoff", {}).get("questions", []):
                 if phase == current or q["id"] in refs:
                     questions.setdefault(q["id"], q)
-    if answers is not None:
+    modern = run.get("question_schema") == 2 or any("reference" in entry for entry in (links or []))
+    if answers is not None or modern:
         if links is None:
             links = run.get("impact", {}).get("question_links")
-        if links is None:
+        if links is None and not modern:
             # Reproduce the exact bytes of unversioned, stored handoffs.
             groups = question_groups(run)
         else:
             import question_links
-            groups = question_links.groups(run)
-            answers = dict(answers)
+            groups = question_links.groups(run, legacy=not modern)
+            answers = dict(answers or {})
             for group in groups:
                 visible = [k for k in group["ids"] if k in questions]
                 values = {answers[k] for k in visible if answers.get(k)}
@@ -200,6 +201,16 @@ def views(run, phases, answers=None, current=None, links=None):
         if linked:
             decisions[:0] = ["\n## Linked question IDs\n",
                              *["- " + ids[0] + " = " + ", ".join(ids[1:]) for ids in linked]]
+        if modern:
+            for group in groups:
+                primary = group["ids"][0]
+                if primary not in questions:
+                    continue
+                related = [k for k in group["related"] if k in questions]
+                if group["ids"] in linked:
+                    decisions.append(f"- {primary} ({group['reference']}): {group['basis']}, same owner, role and scope")
+                if related:
+                    decisions.append(f"- {primary} related only: " + ", ".join(related))
         for link in links or []:
             if link["ids"] in linked and link["sources"]:
                 decisions.append(f"- {link['canonical']} answer source: " + ", ".join(link["sources"]))

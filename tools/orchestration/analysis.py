@@ -23,6 +23,7 @@ import profiles
 import design_review
 import design_outputs
 import consistency
+import contract_semantics
 import milestones
 import recovery
 import phase_stamp
@@ -242,6 +243,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
             consistency.declarations(files)
             consistency.policies(files, required_phase=name)
             milestones.require_plan(files, name)
+            contract_semantics.require_plan(files, consistency.DOCUMENTS)
             recovery.require_plan(files, name)
     return files, data
 
@@ -503,6 +505,7 @@ def run_analysis(project, args):
             design_review.check_resume(run, prior)
         else:
             run = dict(plan, id=key, approval=approval, output=str(output), started_at=now(), cache_version=1,
+                       question_schema=2,
                        phases={n: dict(agent=a, status="pending", attempts=0) for n, a in plan["routes"].items()})
             prior = {}
         pending = {name for name, record in run["phases"].items() if record["status"] != "completed"}

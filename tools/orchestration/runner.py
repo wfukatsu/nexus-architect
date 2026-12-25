@@ -192,6 +192,7 @@ def main(argv):
     triage = commands.add_parser("triage", allow_abbrev=False)
     triage.add_argument("project")
     triage.add_argument("--run", required=True)
+    triage.add_argument("--proposals")
     repair = commands.add_parser("repair", allow_abbrev=False)
     repair.add_argument("project")
     repair.add_argument("--run", required=True)
@@ -250,7 +251,7 @@ def main(argv):
                 return 0
         elif args.command == "triage":
             import remediation
-            result = remediation.inspect(project, args.run)
+            result = remediation.inspect(project, args.run, args.proposals)
         elif args.command == "repair":
             import repair
             result = repair.execute(project, args)

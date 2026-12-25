@@ -21,7 +21,7 @@ def parameters(doc, entries):
             yield entry["name"].lower(), entry.get("required") is True
 
 
-def writes(files):
+def operations(files):
     import yaml
     for path, text in files.items():
         if not path.startswith(SPECS + "openapi/") or not path.endswith((".yaml", ".yml")):
@@ -37,16 +37,23 @@ def writes(files):
                 if str(route).startswith("x-"):
                     continue
                 for verb, op in methods.items():
-                    if verb not in ("post", "put", "patch", "delete"):
+                    if verb not in ("get", "head", "options", "trace", "post", "put", "patch", "delete"):
                         continue
                     name = op["operationId"]
                     headers = dict(parameters(doc, methods.get("parameters", [])))
                     headers.update(parameters(doc, op.get("parameters", [])))
                     security = op.get("security", doc.get("security", []))
-                    yield name, dict(path=path, route=route, method=verb, line=lines.get(name),
-                                     replay=headers.get("idempotency-key", False),
-                                     authenticated=bool(security) and all(security),
-                                     registration=op.get("x-nexus-registration") is True
-                                     or name in ("registerMember", "registerUser"))
+                    loc = dict(path=path, route=route, method=verb, line=lines.get(name),
+                               replay=headers.get("idempotency-key", False),
+                               authenticated=bool(security) and all(security),
+                               registration=op.get("x-nexus-registration") is True
+                               or name in ("registerMember", "registerUser"))
+                    yield name, loc, doc, op
         except (AttributeError, TypeError, KeyError, RecursionError, yaml.YAMLError) as error:
-            raise ValueError("cannot inspect OpenAPI writes: " + path) from error
+            raise ValueError("cannot inspect OpenAPI operations: " + path) from error
+
+
+def writes(files, parsed=None):
+    for name, loc, _, _ in operations(files) if parsed is None else parsed:
+        if loc["method"] in ("post", "put", "patch", "delete"):
+            yield name, loc

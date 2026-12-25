@@ -8,6 +8,7 @@ from adapters import require
 import analysis
 import consistency
 import operation_contracts
+import artifact_impact
 from execution import now, save, state_path
 import file_lock
 import followup
@@ -69,10 +70,11 @@ def changed_policies(source, plan):
     return {n for n in set(previous) | set(current) if previous.get(n) != current.get(n)}
 
 
-def impact(source, reports, plan, answers, force=()):
+def impact(source, reports, plan, answers, force=(), repair_plan=None):
     changed = sorted(k for k in set(answers) | set(source.get("applied_answers", {}))
                      if answers.get(k) != source.get("applied_answers", {}).get(k))
     ordered = [name for batch in plan["batches"] for name in batch]
+    trace = artifact_impact.trace(reports, changed, repair_plan)
     forced = set(ordered) if "all" in force else set(force)
     require(set(force) <= set(ordered) | {"all"}, "unknown phase for --force")
     updated = list(consistency.PHASES) if source.get("consistency_spec") != plan.get("consistency_spec") else []
@@ -113,6 +115,7 @@ def impact(source, reports, plan, answers, force=()):
             if missing:
                 new_references[name] = sorted(missing)
         if (ids.intersection(changed) or name in new_references or name in forced
+                or any(trace[p]["operations"] for p in paths[name])
                 or name in updated or name in decision_changes):
             direct.append(name)
         references[name] = sorted(ids.intersection(set(answers) | set(changed)))
@@ -140,6 +143,7 @@ def impact(source, reports, plan, answers, force=()):
         preview["new_references"] = new_references
     preview["conditional"] = indirect if refresh and not changed else []
     preview["cache"] = phase_cache.decisions(source, preview, forced)
+    preview["artifact_impact"] = artifact_impact.explain(preview, trace)
     return preview
 
 
@@ -165,7 +169,7 @@ def execute(project, args, repair_plan=None):
     if listing["answer_conflicts"]:
         return dict(status="blocked", conflicting_answers=listing["answer_conflicts"])
     require(args.answers or args.force, "provide --answers or --force")
-    preview = impact(source, reports, plan, answers, args.force)
+    preview = impact(source, reports, plan, answers, args.force, repair_plan)
     preview["question_links"] = listing["question_links"]
     if repair_plan:
         import repair
@@ -189,6 +193,7 @@ def execute(project, args, repair_plan=None):
         output = safe_path(path.parent, "output")
         phases, prior = candidate_inputs(source, preview, reports)
         run = dict(plan, approval=digest(plan), id=key, started_at=now(), output=str(output), cache_version=1,
+                   question_schema=2,
                    phases=phases, source_run=args.run, impact=preview, applied_answers=answers,
                    rerun_approval=approval, status="running")
         path.parent.mkdir(mode=0o700)

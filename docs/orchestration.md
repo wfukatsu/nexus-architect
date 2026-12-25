@@ -494,6 +494,39 @@ It includes changed report and traceability hashes, contract checks, elapsed tim
 Missing measurements stay `null`. Compare the same answers and scope before attributing
 differences to reuse.
 
+## Check decisions and evidence locally
+
+`questions` links equivalent questions by content, owner and scope. The stable reference
+survives line moves. A related question stays separate. A reused ID with a different
+meaning or conflicting answers blocks propagation. Existing runs keep their original ledger.
+
+`triage <project> --run=<audit>` separates reusable approved answers from pending decisions.
+Copy `proposal_template` to a local JSON file. Preserve its binding, references and existing
+questions. For new decisions supply wording, owner and at least two options. Set
+`recommendation` to one option and explain it in `rationale`. Leave undecided rows unchanged.
+Run `triage <project> --run=<audit> --proposals=<file>` to check the draft against the same
+project, audit and answers. It displays evidence and affected phases without dispatch or
+answer changes. Record only explicit decisions through the separate answer workflow.
+
+New designs declare transaction outcomes in the data, API and security reports.
+Use `| nexus-outcome | operationId | case | savepoint | commits | audit | replay |` for
+`success`, `declined` and `unknown` on each write. Use comma-separated durable effects,
+an HTTP code, `reconcile` or `none` for replay, and `undecided` for missing decisions.
+The operation contract also declares `| nexus-field | operationId | side | field | presence | maxItems | reject |`.
+Use `request` or a success code, dot paths with `[]` for array children and `$` for a root
+array, `required`, `optional` or `forbidden`, the array bound and the request rejection code.
+Use `-` in inapplicable cells. Match JSON request properties and request and response
+arrays to OpenAPI. Unknown fields on closed requests default to 400 unless the operation
+declares `x-validation-status`. Conflicts identify the operation and source locations.
+
+`rerun` shows paths and reasons in `artifact_impact`. Authors still execute whole phases.
+`repair` rechecks changed or dependent outputs and requires evidence of isolation before
+reusing a sibling's review. Reviewer exclusions and separate approvals still apply.
+`history` shows the outcome and reason for each proposed resolution. General assumptions
+are separate from blocking limitations. Unscoped legacy limitations still block proof.
+`compare --design-only` compares checks, attempts, measured input bytes, duration and usage
+coverage. Missing measurements stay unknown. This comparison cannot clear a delivery gate.
+
 ## Schedule bounded runs
 
 ```bash

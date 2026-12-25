@@ -70,6 +70,9 @@ def question_progress(before, after):
     def repeats(groups):
         return Counter(q["id"] for g in groups for q in g["occurrences"][1:])
 
+    previous_ids, next_ids = question_links.identities(before), question_links.identities(after)
+    for key, identity in previous_ids.items():
+        require(key in next_ids and identity == next_ids[key], "lost or reassigned question ID: " + key)
     earlier, later = question_links.groups(before), question_links.groups(after)
     original, current = state(before, earlier), state(after, later)
     duplicates = sorted((repeats(later) - repeats(earlier)).elements())
@@ -84,6 +87,8 @@ def question_progress(before, after):
 def choices(group):
     result = []
     for q in group["occurrences"]:
+        if group.get("basis") == "equivalent_wording" and q["id"] != group["ids"][0]:
+            continue  # The canonical choices already cover the aliases' wording.
         # Only a spaced slash outside parentheses separates alternatives.
         tokens = re.split(r"(\s+/\s+|[（()）])", q["options"])
         option, depth = "", 0
@@ -202,6 +207,7 @@ def questions(run, filename=None, *, preserve_ids=False):
         submitted = data["answers"]
     known = {k for g in groups for k in g["ids"]}
     require(set(submitted) <= known, "unknown question ID")
+    question_links.check_answers(run, submitted)
     answers, unanswered, links, conflicts = {}, [], [], []
     previous = {r["canonical"]: r for r in run.get("impact", {}).get("question_links", [])}
     for group in groups:

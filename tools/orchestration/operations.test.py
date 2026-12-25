@@ -27,6 +27,73 @@ DEPLOY = """| nexus-step | initial | D-01 | start | 1 | - | - | - |
 """
 
 
+class Semantics(unittest.TestCase):
+    spec = recovery.SPECS + "openapi/orders.yaml"
+
+    def setUp(self):
+        self.files = dict.fromkeys(consistency.DOCUMENTS,
+            "| nexus-check | * | users | external | principal+operation+key |\n"
+            "| nexus-outcome | placeOrder | success | release | order,stock | outbox | 201 |\n"
+            "| nexus-outcome | placeOrder | declined | rollback | audit,replay | outbox | 422 |\n"
+            "| nexus-outcome | placeOrder | unknown | none | none | reconcile | reconcile |\n")
+        self.files[consistency.API] += (
+            "| nexus-field | placeOrder | request | memberId | forbidden | - | 400 |\n"
+            "| nexus-field | placeOrder | request | items | required | 100 | 400 |\n"
+            "| nexus-field | placeOrder | 201 | items | required | 100 | - |\n")
+        self.files[self.spec] = """paths:
+  /orders:
+    post:
+      operationId: placeOrder
+      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/Purchase'}}}}
+      responses:
+        '201': {content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}
+        '400': {}
+        '403': {}
+        '422': {}
+components:
+  schemas:
+    Purchase:
+      additionalProperties: false
+      required: [items]
+      properties: {items: {type: array, maxItems: 100}}
+    Order:
+      required: [items]
+      properties: {items: {type: array, maxItems: 100}}
+"""
+
+    def test_outcomes_compare_all_three_owners_and_distinguish_absence(self):
+        self.assertFalse(consistency.check(self.files))
+        for before, after in (("rollback", "none"), ("audit,replay", "audit"),
+                              ("outbox", "inline"), ("422", "409")):
+            modified = self.files[consistency.SECURITY].replace(before, after, 1)
+            issue, = consistency.check({**self.files, consistency.SECURITY: modified})
+            self.assertEqual(issue["kind"], "outcome_conflict")
+            self.assertEqual(issue["operations"], ["placeOrder"])
+            self.assertEqual(len(issue["locations"]), 3)
+        self.files[consistency.DATA] = self.files[consistency.DATA].split("| unknown |")[0].rsplit("\n", 1)[0]
+        gap, = consistency.check(self.files)
+        self.assertEqual((gap["kind"], gap["case"]), ("missing_outcome", "unknown"))
+        self.assertTrue(consistency.blocking([gap]))
+
+    def test_missing_replay_response_and_unbounded_arrays_are_not_a_match(self):
+        self.files[self.spec] = self.files[self.spec].replace("        '422': {}", "")
+        gap, = consistency.check(self.files)
+        self.assertEqual((gap["kind"], gap["case"]), ("missing_replay_response", "declined"))
+        self.files[self.spec] = self.files[self.spec].replace(", maxItems: 100", "")
+        self.files[consistency.API] = self.files[consistency.API].replace(" | 100 | ", " | - | ")
+        self.assertEqual([i["kind"] for i in consistency.check(self.files)].count("limit_conflict"), 2)
+
+    def test_rejection_and_request_response_bounds_use_real_openapi_fields(self):
+        api = self.files[consistency.API].replace("forbidden | - | 400", "forbidden | - | 403")
+        changed = self.files[self.spec]
+        self.files[self.spec] = changed.rsplit("maxItems: 100", 1)[0] + "maxItems: 2147483647}}\n"
+        issues = consistency.check({**self.files, consistency.API: api})
+        self.assertEqual({i["kind"] for i in issues}, {"rejection_conflict", "limit_conflict"})
+        self.assertTrue(all(i["locations"][1]["line"] == 4 for i in issues))
+        self.files[consistency.API] = self.files[consistency.API].split("| nexus-field")[0]
+        self.assertEqual([i["kind"] for i in consistency.check(self.files)], ["missing_field"] * 2)
+
+
 class Milestones(unittest.TestCase):
     def test_operation_needs_are_independent_of_declared_edges(self):
         # Both tasks pass the original DAG checks, even if the store comes too late.

@@ -11,6 +11,7 @@ import consistency
 import comparison
 import review_result
 import followup
+import question_links
 import handoff
 from inputs import digest
 
@@ -271,6 +272,44 @@ class Consistency(unittest.TestCase):
 
 
 class Interview(unittest.TestCase):
+    def test_unanswered_paraphrases_keep_stable_references_and_scope(self):
+        a = dict(id="OQ-020", question="ANL-Q2 商品情報（名称・説明・価格）の変更操作を対象に含めるか。",
+                 options="管理者の内部保守操作として含める / 対象外", owner="商品部", role="architect", impact="design")
+        b = dict(a, id="OQ-040", question="OQ-020 商品名・説明・価格の変更を扱うか。",
+                 options="内部保守に含める / 対象外")
+        c = dict(b, id="OQ-041", impact="scope=production")
+        d = dict(b, id="OQ-042", owner="運用部")
+        def source(questions):
+            return dict(id="test", phases={"a": dict(handoff=dict(questions=questions, decisions=[]))},
+                        batches=[["a"]], outputs={"a": []}, dependencies={"a": []})
+        run = source([a, b, c, d])
+        listing, answers = followup.questions(run)
+        self.assertEqual(listing["unanswered"], ["OQ-020", "OQ-041", "OQ-042"])
+        link = listing["question_links"][0]
+        self.assertEqual(link["basis"], "equivalent_wording")
+        self.assertEqual(followup.choices(question_links.groups(run)[0]), ["管理者の内部保守操作として含める", "対象外"])
+        self.assertEqual(link["ids"], ["OQ-020", "OQ-040"])
+        view = handoff.views(run, ["a"], answers, links=listing["question_links"])["work/context.md"]
+        self.assertIn("OQ-020 = OQ-040", view)
+        self.assertIn(link["reference"], view)
+        self.assertEqual(view.count("| unasked |"), 4)
+        moved = source([d, c, b, a])
+        moved["applied_answers"] = {"OQ-040": "対象外"}
+        other, applied = followup.questions(moved)
+        self.assertEqual(other["question_links"][0]["reference"], link["reference"])
+        self.assertEqual(applied, {"OQ-020": "対象外", "OQ-040": "対象外"})
+        with self.assertRaisesRegex(ValueError, "reassigned"):
+            followup.question_progress(run, source([dict(a, question="別の判断"), b, c, d]))
+        ambiguous = source([a, dict(a, owner="運用部")])
+        ambiguous["applied_answers"] = {"OQ-020": "対象外"}
+        with self.assertRaisesRegex(ValueError, "ambiguous question ID"):
+            followup.questions(ambiguous)
+        legacy = source([a, dict(a, options="内部保守 / 対象外")])
+        legacy["applied_answers"] = {"OQ-020": "対象外"}
+        self.assertEqual(followup.questions(legacy)[1], legacy["applied_answers"])
+        with self.assertRaisesRegex(ValueError, "ambiguous question ID"):
+            question_links.check_answers(legacy, {"OQ-020": "内部保守"})
+
     def test_cross_phase_synonyms_retain_ids_answer_source_and_original_digest(self):
         original = dict(id="OQ-044", question="ANL-Q5 商品登録時に在庫行をどう用意するか。",
                         options="登録時に在庫ゼロで自動作成 / 管理者の在庫設定操作を別に設ける",
@@ -507,13 +546,25 @@ class Comparison(unittest.TestCase):
                                      evidence=self.new[DATA])]
         self.assertEqual(self.result()["items"][0]["status"], "unverified")
 
+    def test_initial_assumptions_and_document_limits_are_separate(self):
+        files = {DATA: "data", API: "api"}
+        scope = dict(reason="missing support evidence", paths=[API], keys=[])
+        answer = dict(summary="initial", reviewed=list(files), findings=[],
+                      assumptions=["Design only"], limitations=[scope])
+        review_result.validate(answer, files)
+        with self.assertRaises(ValueError):
+            review_result.validate(dict(answer, limitations=[dict(scope, keys=["no baseline"])]), files)
+        with self.assertRaises(ValueError):
+            review_result.validate(dict(answer, assumptions=[" "]), files)
+
     def test_recheck_limits_apply_to_the_named_paths_or_keys_only(self):
         key = comparison.key(self.issue)
         other = dict(self.issue, issue="missing uniqueness check")
         prior = {key: self.issue, comparison.key(other): other}
         files = {**self.new, API: "contract"}
         proof = dict(key=key, path=DATA, evidence=self.new[DATA])
-        answer = dict(summary="rechecked", reviewed=list(files), findings=[], resolutions=[proof])
+        answer = dict(summary="rechecked", reviewed=list(files), findings=[], resolutions=[proof],
+                      assumptions=["The comparison covers design documents."])
         scope = dict(reason="contract not verified", paths=[API], keys=[comparison.key(other)])
         record = dict(status="completed", result=answer)
         run = dict(id="2", reviews=[dict(agents={"codex": record}, findings=[])])
@@ -523,7 +574,20 @@ class Comparison(unittest.TestCase):
             answer["limitations"] = limits
             review_result.validate(answer, files, prior)
             self.after = comparison.snapshot(run)
-            self.assertEqual(self.result()["items"][0]["status"], expected)
+            row = self.result()["items"][0]
+            self.assertEqual(row["status"], expected)
+            assessment, = row["assessments"]
+            self.assertEqual(assessment["accepted"], expected == "resolved")
+            self.assertEqual(assessment["key"], key)
+            self.assertEqual(assessment["path"], DATA)
+            if expected == "unverified":
+                self.assertTrue(assessment["limitations"])
+        with self.assertRaises(ValueError):
+            review_result.validate(dict(answer, assumptions=[{}]), files, prior)
+        # Legacy records retain their original global limitation even without assumptions.
+        answer.pop("assumptions")
+        review_result.validate(answer, files, prior)
+        self.assertEqual(self.result()["items"][0]["assessments"][0]["reason"], "limited_review")
         for bad in (dict(scope, paths=[], keys=[]), dict(scope, paths=["main.py"]),
                     dict(scope, keys=["invalid"]), dict(scope, reason=" "),
                     dict(scope, paths=[{}]), dict(scope, keys=None)):

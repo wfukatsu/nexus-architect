@@ -3,6 +3,7 @@ import re
 from decimal import Decimal
 
 import milestones
+import contract_semantics
 import operation_contracts
 import recovery
 
@@ -69,7 +70,7 @@ def policy_prompt(phase):
             + ". ".join(items) + ". "
             + ("Mark registration writes x-nexus-registration: true in OpenAPI, and specify their security. "
                if phase == "design-api" else "")
-            + milestones.prompt(phase) + recovery.prompt(phase))
+            + milestones.prompt(phase) + recovery.prompt(phase) + contract_semantics.prompt(phase))
 
 
 def valid_budget(value):
@@ -407,7 +408,9 @@ def check(files, decisions=None):
     issues = list(answer_issues(files, decisions, policy)) if decisions else []
     covered = {i["topic"] for i in issues}
     issues.extend(i for i in policies(files, rows=policy) if i["topic"] not in covered or i["kind"] == "risk")
-    writes = list(operation_contracts.writes(files))
+    parsed = list(operation_contracts.operations(files))
+    writes = list(operation_contracts.writes(files, parsed))
+    issues.extend(contract_semantics.check(files, DOCUMENTS, parsed))
     issues.extend(overlapping_limits(decisions or {}, writes, policy))
     if MIGRATION in files and milestones.GUIDE in files:
         issues.extend(milestones.check(files, writes))

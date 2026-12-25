@@ -21,6 +21,40 @@ D, A, S = consistency.DOCUMENTS
 
 
 class Routing(unittest.TestCase):
+    def test_decision_briefs_bind_evidence_scope_and_never_answer(self):
+        import decision_briefs
+        source = dict(self.source, id="run", project="shop")
+        q = dict(id="OQ-045", question="Who confirms the member?", options="team / owner",
+                 owner="ops", role="architect", impact="scope=shop")
+        source["phases"]["design-security"]["handoff"] = dict(questions=[q, dict(q, id="OQ-046")])
+        issues = [dict(self.issue, path=p, issue="[decision] OQ-046 Who confirms the member?",
+                       evidence=self.files[p]) for p in (D, S)]
+        audit = dict(id="audit", source_run="run", project="shop")
+        view = decision_briefs.build(source, audit, issues, {})
+        group, = view["decision_groups"]
+        self.assertEqual(len(group["findings"]), 2)
+        self.assertEqual(group["questions"], ["OQ-045", "OQ-046"])
+        draft = view["proposal_template"]
+        item = draft["proposals"][0]
+        item.update(recommendation="owner", rationale="Approval responsibility stays clear.")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "draft.json"
+            path.write_text(json.dumps(draft))
+            row, = decision_briefs.build(source, audit, issues, {}, path)["decision_groups"]
+            self.assertEqual(row["status"], "unasked")
+            self.assertNotIn("applied_answers", source)
+            self.assertEqual(row["recommendation"], "owner")
+            with self.assertRaises(ValueError):
+                decision_briefs.build(source, dict(audit, id="elsewhere"), issues, {}, path)
+            item.update(owner="admin")
+            path.write_text(json.dumps(draft))
+            with self.assertRaises(ValueError):
+                decision_briefs.build(source, audit, issues, {}, path)
+        prior = decision_briefs.build(source, audit, issues, {"OQ-045": "team"})
+        self.assertEqual(prior["decision_groups"][0]["status"], "unasked")
+        self.assertEqual(prior["decision_groups"][0]["answer_evidence"], {"OQ-045": "team"})
+        self.assertEqual(prior["reusable_answers"][0]["ids"], ["OQ-045", "OQ-046"])
+
     def test_auto_edit_stops_on_persistent_issue_or_approved_limit(self):
         original = {D: "---\ntitle: Data\n---\nOld title", S: "Manual approval"}
 
