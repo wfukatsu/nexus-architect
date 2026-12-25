@@ -28,8 +28,99 @@ DEPLOY = """| nexus-step | initial | D-01 | start | 1 | - | - | - |
 
 
 class Milestones(unittest.TestCase):
+    def test_operation_needs_are_independent_of_declared_edges(self):
+        # Both tasks pass the original DAG checks, even if the store comes too late.
+        api = ("| nexus-need | registerMember | migration | Register | start | replay-store |\n"
+               "| nexus-need | replenish | migration | Refill | start | replay-store |\n")
+        plan = MIGRATION + (
+            "| nexus-step | migration | Store | start | 1 | - | - | - |\n"
+            "| nexus-step | migration | Store | pass | 5 | replay-store | - | - |\n"
+            "| nexus-step | migration | Register | start | 4 | - | auth | - |\n"
+            "| nexus-step | migration | Register | pass | 6 | member | - | - |\n"
+            "| nexus-step | migration | Refill | start | 7 | - | member | - |\n"
+            "| nexus-step | migration | Refill | pass | 8 | inventory | - | - |\n")
+        files = {milestones.MIGRATION: plan, milestones.GUIDE: DEPLOY, consistency.API: api}
+        issues = milestones.check(files)
+        self.assertEqual([(i["kind"], i["operations"]) for i in issues],
+                         [("late_capability", ["registerMember"]), ("missing_dependency", ["replenish"])])
+        self.assertEqual([loc["line"] for loc in issues[0]["locations"]], [1, 10, 9])
+        self.assertTrue(consistency.blocking(issues))
+        files[milestones.MIGRATION] = plan.replace("pass | 5", "pass | 2").replace(
+            "4 | - | auth |", "4 | - | auth,replay-store |")
+        self.assertFalse(milestones.check(files))  # Refill depends on Store via Register.
+        files[milestones.MIGRATION] = plan.replace("replay-store", "unrelated")
+        self.assertEqual([i["kind"] for i in milestones.check(files)], ["undefined_capability"] * 2)
+
+    def test_required_idempotency_header_needs_a_mapped_start_even_if_omitted(self):
+        spec = """paths:
+  /signup:
+    parameters:
+      - $ref: '#/components/parameters/Replay'
+    post: {operationId: signup}
+    get: {operationId: list}
+  /read:
+    post: {operationId: lookup}
+components:
+  parameters:
+    Replay: {in: header, name: idempotency-key, required: true}
+"""
+        files = {milestones.MIGRATION: MIGRATION, milestones.GUIDE: DEPLOY,
+                 recovery.SPECS + "openapi/shop.yaml": spec, consistency.API: ""}
+        gap, = milestones.check(files)
+        self.assertEqual((gap["kind"], gap["operations"]), ("missing_operation_need", ["signup"]))
+        with self.assertRaisesRegex(ValueError, "signup"):
+            milestones.require_plan(files, "design-api")
+        files[consistency.API] = "| nexus-need | signup | migration | T-08 | start | auth |\n"
+        self.assertIn("replay-store", [i["dependency"] for i in milestones.check(files)])
+        files[consistency.API] = files[consistency.API].replace("auth", "replay-store")
+        files[milestones.MIGRATION] = MIGRATION.replace("2 | auth", "2 | auth,replay-store").replace(
+            "T-08 | start | 1 | - | -", "T-08 | start | 3 | - | replay-store").replace(
+            "T-08 | pass | 3", "T-08 | pass | 4").replace("open | 4", "open | 5")
+        self.assertFalse(milestones.check(files))
+        milestones.require_plan(files, "design-api")
+        self.assertIn("nexus-need", consistency.policy_prompt("design-api"))
+
+    def test_deployment_need_is_scoped_and_validated(self):
+        need = "| nexus-need | deploy | update | traffic | open | state |\n"
+        missing, = self.check(deploy=DEPLOY + need)
+        self.assertEqual(missing["kind"], "undefined_capability")
+        self.assertFalse(self.check(deploy=DEPLOY + need.replace("state", "compatible")))
+        self.assertEqual(self.check(deploy=DEPLOY + need.replace("traffic", "bad"))[0]["kind"],
+                         "undefined_consumer")
+        for invalid in (need + need, need.replace("state", "-"), need.replace("open", "planned")):
+            with self.assertRaises(ValueError):
+                self.check(deploy=DEPLOY + invalid)
+            with self.assertRaises(ValueError):
+                milestones.require_plan({milestones.GUIDE: DEPLOY + invalid}, "design-infrastructure")
+
     def check(self, migration=MIGRATION, deploy=DEPLOY):
         return milestones.check({consistency.MIGRATION: migration, milestones.GUIDE: deploy})
+
+    def test_policy_topics_are_scoped_to_the_output(self):
+        for phase, path in consistency.POLICY_FILES.items():
+            topics = [name for name, (paths, _, _) in consistency.POLICIES.items() if path in paths]
+            self.assertIn("Only these topics are allowed in this table: " + ", ".join(topics) + ".",
+                          consistency.policy_prompt(phase))
+        infra = ("| nexus-policy | rate-limit-location | gateway |\n"
+                 "| nexus-policy | registration-rate-key | source |\n"
+                 "| nexus-policy | authenticated-rate-key | principal-except-registration |\n"
+                 "| nexus-policy | counter-unavailable-status | 503 |\n"
+                 "| nexus-policy | rate-exceeded-status | 429 |\n"
+                 "| nexus-policy | availability-budget | 99.9/30/60 |\n")
+        with self.assertRaisesRegex(ValueError, "invalid or duplicate nexus-policy"):
+            consistency.policies({consistency.INFRA: infra + "| nexus-policy | interim-admin | deny |"})
+        issues = consistency.policies({consistency.INFRA: infra + "Keep privileged operations closed."},
+                                      required_phase="design-infrastructure")
+        self.assertTrue(any(i["topic"] == "availability-budget" and i["kind"] == "risk" for i in issues))
+
+    def test_start_and_pass_must_be_in_distinct_waves(self):
+        for phase in milestones.OWNERS:
+            self.assertIn("start.wave < pass.wave", consistency.policy_prompt(phase))
+        for flow, source in (("migration", MIGRATION), ("initial", DEPLOY), ("update", DEPLOY)):
+            step = "T-06" if flow == "migration" else "D-01"
+            tied = source.replace(f"{flow} | {step} | pass | 2", f"{flow} | {step} | pass | 1")
+            issues = self.check(tied) if flow == "migration" else self.check(deploy=tied)
+            self.assertEqual([(i["kind"], i["operations"]) for i in issues], [("order_reversal", [step])])
 
     def test_parallel_work_requires_both_passes_for_opening(self):
         self.assertEqual(self.check(), [])

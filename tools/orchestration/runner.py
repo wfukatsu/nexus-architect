@@ -175,6 +175,7 @@ def main(argv):
     audit.add_argument("--baseline")
     audit.add_argument("--reviewers", required=True)
     audit.add_argument("--max-revisions", type=int, choices=range(4), default=0)
+    audit.add_argument("--auto-edit", action="store_true")
     audit.add_argument("--timeout", type=int, default=900)
     audit.add_argument("--approve")
     compare = commands.add_parser("compare", allow_abbrev=False)

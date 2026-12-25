@@ -3,6 +3,7 @@ from collections import defaultdict
 import re
 
 from adapters import require
+import operation_contracts
 
 MIGRATION = "reports/03_design/transformation-plan.md"
 GUIDE = "reports/08_infrastructure/deployment-guide.md"
@@ -10,23 +11,38 @@ FLOWS = {MIGRATION: ("migration",), GUIDE: ("initial", "update")}
 OWNERS = {"design-microservices": MIGRATION, "design-infrastructure": GUIDE}
 HEADER = ("flow", "id", "event", "wave", "provides", "requires", "enables")
 TOKEN = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}"
+NEED = ("operationId", "flow", "step", "event", "requires")
 
 
 def prompt(phase):
+    need = (" Independently list each operation's prerequisites in a table with header "
+            "| nexus-need | operationId | flow | step | event | requires |. Begin each row with "
+            "nexus-need. Use the actual step ID and start or open event, and comma-separated required "
+            "outputs. State what the operation needs even if the dependency table omits it. ")
+    if phase == "design-api":
+        return (need + "In operation-contracts.md use flow migration. For every OpenAPI write requiring "
+                "Idempotency-Key, map its first use to a start event requiring replay-store. "
+                "Use operationId from OpenAPI. Flag any missing prerequisite in the plan. ")
     path = OWNERS.get(phase)
     if not path:
         return ""
     return (f" In {path} include a Markdown dependency table for each flow: "
             + ", ".join(FLOWS[path]) + ". Header | nexus-step | flow | id | event | wave | provides | "
             "requires | enables |. Start each data row with nexus-step. Give every task a start and "
-            "a pass row with the same ID. Pass means its specified acceptance test must succeed. "
-            "Give each feature or traffic cutover its own open row. Positive integer waves may run "
-            "in parallel. Each prerequisite must be in an earlier wave. A pass provides named "
+            "a pass row with the same ID. For every task require start.wave < pass.wave, even "
+            "when requires is empty. Pass means its specified acceptance test must succeed. "
+            "Give each feature or traffic cutover its own open row. Use positive integer waves. "
+            "Independent events may share a wave. Each prerequisite must be in an earlier wave. "
+            "For example, start in wave 1, pass in wave 2 and open in wave 3. A pass provides named "
             "artifacts or gates, and enables lists the openings it guards. Each opening must require "
             "the gates of all its guards, even if their work can start independently. Use ASCII IDs "
             "with letters, digits, dot, underscore or hyphen. Use comma lists or - for empty lists. "
             "Keep initial and update independent. Refer to earlier migration outputs as migration/ID. "
-            "Include setup prerequisites, schema checks and rollback readiness when applicable. ")
+            "Include setup prerequisites, schema checks and rollback readiness when applicable. "
+            + ("Provide replay-store on the pass that verifies replay storage and replay authorization. "
+               "Every task using idempotent writes must depend on it before starting. "
+               if phase == "design-microservices" else
+               need + "Use initial and update rows in deployment-guide.md. "))
 
 
 def rows(files, path, tag, header):
@@ -67,6 +83,12 @@ def parse(files):
 
 
 def require_plan(files, phase):
+    if phase in ("design-api", "design-infrastructure"):
+        # Reject malformed declarations while the producing phase can still retry.
+        starts = {op for op, (_, _, event), _, _ in needs(files) if event == "start"}
+        if phase == "design-api":
+            for op, loc in operation_contracts.writes(files):
+                require(not loc["replay"] or op in starts, "missing nexus-need start for " + op)
     if phase in OWNERS:
         nodes, _ = parse(files)
         for flow in FLOWS[OWNERS[phase]]:
@@ -96,7 +118,63 @@ def cycles(edges):
                 stack.append((child, iter(edges[child])))
 
 
-def check(files):
+def needs(files):
+    """Read independent requirements, not the plan's own dependency edges."""
+    seen = set()
+    for path, flows in ((operation_contracts.API, ("migration",)), (GUIDE, FLOWS[GUIDE])):
+        for line, fields in rows(files, path, "nexus-need", NEED):
+            op, flow, step, event, tokens = fields
+            deps = names(tokens, flow != "migration")
+            key = op, flow, step, event
+            require(flow in flows and event in ("start", "open") and deps and key not in seen
+                    and re.fullmatch(TOKEN, op) and re.fullmatch(TOKEN, step),
+                    f"invalid or duplicate nexus-need in {path}:{line}")
+            seen.add(key)
+            yield op, (flow, step, event), deps, dict(path=path, line=line, flow=flow, step=step, event=event)
+
+
+def prerequisites(files, nodes, providers, edges, operations):
+    replay = {op: loc for op, loc in operations if loc["replay"]}
+    mapped = set()
+
+    def gap(kind, op, locations, dependency):
+        return dict(topic="milestones", kind=kind, severity="critical",
+                    operations=[op], locations=locations, dependency=dependency)
+
+    for op, consumer, deps, loc in needs(files):
+        flow, _, event = consumer
+        if flow == "migration" and event == "start" and op in replay:
+            mapped.add(op)
+            if "replay-store" not in deps:
+                deps.append("replay-store")
+        if consumer not in nodes:
+            yield gap("undefined_consumer", op, [loc], consumer[1])
+            continue
+        # Follow pass → start and explicit prerequisites. A lower wave by itself
+        # does not guarantee that the capability was actually checked.
+        pending, ancestors = list(edges[consumer]), set()
+        while pending:
+            dep = pending.pop()
+            if dep not in ancestors:
+                ancestors.add(dep)
+                pending.extend(edges[dep])
+        for token in deps:
+            origin, _, artifact = token.rpartition("/")
+            provider = providers.get((origin or flow, artifact))
+            locations = [loc, nodes[consumer]]
+            if not provider:
+                yield gap("undefined_capability", op, locations, token)
+            elif provider[0] == flow and nodes[provider]["wave"] >= nodes[consumer]["wave"]:
+                yield gap("late_capability", op, locations + [nodes[provider]], token)
+            elif provider not in ancestors:
+                yield gap("missing_dependency", op, locations + [nodes[provider]], token)
+    for op, loc in replay.items():
+        if op not in mapped:
+            yield gap("missing_operation_need", op, [loc, dict(path=operation_contracts.API, line=None)],
+                      "replay-store")
+
+
+def check(files, operations=None):
     nodes, providers = parse(files)
     issues = []
     edges = {key: [] for key in nodes}
@@ -145,4 +223,6 @@ def check(files):
                     report("missing_gate", [key, guard])
     for chain in cycles(edges):
         report("cycle", chain)
+    issues.extend(prerequisites(files, nodes, providers, edges,
+                                operation_contracts.writes(files) if operations is None else operations))
     return issues

@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -79,9 +79,14 @@ Show all assigned paths and editors, including the question table received by ev
 Show `references` separately with each assigned report that needs them and `input_bytes`
 per reviewer. Reference-only documents cannot count toward coverage, findings or resolutions.
 An author cannot review their own artifact. Local edits go to the original author, in
-new candidate directories. Changes that need a decision, external input, a new run or
-resolution of critical findings stop the loop. Report `consistency` separately, including
-missing evidence, operations and source lines. Check `nexus-step` dependencies for migration,
+new candidate directories. By default, any decision, external input or rerun stops edits.
+Only when requested, include `--auto-edit` and a positive revision limit in the approved
+audit preview. Explain which reports are held when a decision, external check or rerun
+is pending. A critical finding, inconsistent design, disagreement or incomplete coverage
+stops all edits. Report `selection`, `deferred` and `stop_reason`. Keep deferred items open
+even if a later review omits them. Report `consistency` separately, including conflicting
+question IDs, missing evidence, operations and source lines. Check `nexus-need` against
+`nexus-step` dependencies for migration,
 initial installation and update. Report `nexus-effect` and `nexus-recovery` gaps per operation.
 Distinguish recovery plans, reported outcomes and independently verified results.
 With `--baseline=<audit-id>` show which
@@ -90,7 +95,7 @@ Report the eligible reviewers for each `cross_review` scope. Stop on `blocked`. 
 report verified scopes, limitations, disagreements and changes since the previous round.
 
 For `triage`, use the audit ID in `--run`. Report the cited path and line, proposed skill,
-affected phases and action. Return ambiguous or critical cases, decisions and external checks
+affected phases, action and selection or deferral reason. Return ambiguous or critical cases, decisions and external checks
 to the user. A rerun suggestion needs a separate preview and approval using the design ID.
 Stop here. Never use a command from a finding.
 

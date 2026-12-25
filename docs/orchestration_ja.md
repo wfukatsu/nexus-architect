@@ -138,6 +138,16 @@ API 形式の報告書は JSON から生成し、REST では OpenAPI と相互�
 | `replay-mismatch-status` | `data-layer-design.md` | 同一キーで内容が異なる場合の公開応答 `422` |
 | `replay-inflight-status` | `data-layer-design.md` | 同一キーの処理中に競合を返す場合の公開応答 `409` |
 
+操作契約、セキュリティ設計、インフラ設計には、さらに4項目を記載します。
+登録時の `registration-rate-key` と認証後の `authenticated-rate-key` には、送信元別の `source`、
+主体別の `principal`、両方の `both` を使います。登録を除外する明示的な回答がある場合のみ、
+後者に `principal-except-registration` を使えます。OpenAPI の登録操作には `x-nexus-registration: true` を
+指定します。`registerMember` と `registerUser` も登録操作として認識します。認証必須の登録で計数単位が
+競合すると、操作と回答IDが表示されます。再実行の前に回答を確認してください。
+共通カウンター停止時の `counter-unavailable-status`（`503`、`429`、`allow`）と
+通常の上限超過時の `rate-exceeded-status`（`429`、`503`）は別々に照合します。
+`nexus-policy counter-unavailable-status=503` などの承認回答は、3文書が同じ誤りを含む場合も照合できます。
+
 セキュリティ設計とインフラ設計では、流量制限の実施場所 `rate-limit-location` を `gateway`、
 `application`、`both` から選びます。`infrastructure-architecture.md` の `availability-budget` には
 可用性の百分率、対象日数、復旧目標の分数をスラッシュで区切って記録します。`99.9/30/60` の場合、
@@ -167,6 +177,18 @@ API 形式の報告書は JSON から生成し、REST では OpenAPI と相互�
 依存先を先の段階に置きます。初回構築と更新の双方から `migration/admin` を参照できます。
 未定義の前提、合格条件の欠落、順序の逆転、循環依存を工程IDと記載箇所付きで報告します。
 検査対象は表に宣言した依存関係です。表がない旧設計は引き渡し前に更新が必要です。
+
+操作が必要とする前提も、依存表とは独立に記載します。移行は `operation-contracts.md`、
+初回構築と更新は `deployment-guide.md` に、機能を使用する工程のIDで記載します。
+
+| nexus-need | operationId | flow | step | event | requires |
+|---|---|---|---|---|---|
+| nexus-need | replenishStock | migration | restock | open | admin,version |
+
+OpenAPI で `Idempotency-Key` が必須の更新操作には、初めて使う移行工程の `start` 行も必要です。
+行内に記載がなくても、検査時に `replay-store` を必須とします。再送記録の保存と再送時の認可を検証する
+工程が `pass` でこの機能を提供し、利用側が直接または他工程を経てその合格に依存することを確認します。
+対応表の欠落、提供元の未定義、提供の遅れ、依存関係の欠落は区別して表示します。
 
 `operation-contracts.md` の `nexus-effect | operationId | risks` に副作用のある操作を列挙します。
 OpenAPI の POST、PUT、PATCH、DELETE を自動照合します。内部操作も明記してください。確定後の権限付与は
@@ -296,6 +318,13 @@ python3 "$runner" compare "$project" --baseline="$earlier_audit" --run="$later_a
 判断の根拠が残っていることを検査し、再度独立レビューを行います。検査範囲の制約、重大な指摘、必要資料の不足、
 人の判断が必要な事項があれば自動修正は止まります。`completed` でも指摘が残り得ます。
 `review_status`、`stop_reason`、`unanswered` を確認してください。
+
+判断待ちの指摘があるときも別の文書の修正を進めるには、監査プレビューに
+`--auto-edit --max-revisions=1`（上限3回）を含め、その範囲を承認します。`triage` で対象と保留理由を
+確認できます。未決の質問、外部確認、一意に特定できない引用、工程の再実行が必要な指摘があれば、
+該当文書全体を保留します。重大指摘、意見の不一致、監査範囲の不足、検査の制約、引き渡しを妨げる
+設計矛盾がある場合は全件の自動修正を止めます。修正案ごとに独立再監査を行い、保留した指摘は
+次の監査で言及されなくても記録に残し、引き渡しを止めます。
 
 `cross_review` でデータ層、API、セキュリティの文書をまとめて読める担当を確認します。プレビューには
 担当候補、実行後には全対象を制約なく確認できた担当が表示されます。共通の担当がいない場合

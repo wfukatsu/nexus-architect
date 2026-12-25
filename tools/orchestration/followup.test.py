@@ -22,6 +22,60 @@ PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 
 
 class Consistency(unittest.TestCase):
+    def rate_documents(self, text):
+        base = "| nexus-check | * | users | external | none |\n"
+        return {API: base + text, SECURITY: base + text, DATA: base, INFRA: text}
+
+    def test_rate_limit_conditions_do_not_conflate_a_counter_outage_and_exhaustion(self):
+        decisions = consistency.answer_policies({
+            "OQ-132": "全台共通カウンターが使えない場合は対象要求を業務処理前に503で止め、"
+                      "可用性の停止時間に含める。通常の上限超過は429と Retry-After で返す。",
+            "OQ-133": "失効確認ができない保護操作は503で止める。",
+            "OQ-134": "登録は送信元別毎分5回。未決。", "OQ-135": "登録は送信元別 / 主体別"})
+        self.assertEqual(decisions, {"counter-unavailable-status": {"503": ["OQ-132"]},
+                                     "rate-exceeded-status": {"429": ["OQ-132"]}})
+        good = ("| nexus-policy | rate-exceeded-status | 429 |\n"
+                "| nexus-policy | counter-unavailable-status | 503 |\n")
+        docs = self.rate_documents(good.replace("503", "429"))
+        issue, = consistency.check(docs, decisions)
+        self.assertEqual((issue["topic"], issue["kind"]), ("counter-unavailable-status", "answer_conflict"))
+        self.assertEqual([loc["line"] for loc in issue["locations"]], [3, 3, 2])
+        docs = self.rate_documents(good)
+        self.assertFalse(consistency.check(docs, decisions))
+        docs[SECURITY] = docs[SECURITY].replace("| nexus-policy | counter-unavailable-status | 503 |\n", "")
+        missing, = consistency.check(docs, decisions)
+        self.assertEqual(missing["kind"], "missing_decision")
+        self.assertIn("OQ-132", missing["answers"]["503"])
+        self.assertTrue(consistency.blocking([missing]))
+
+    def test_overlapping_answers_need_actual_authenticated_registration(self):
+        self.assertEqual(consistency.answer_policies({
+            "OQ-001": "登録は送信元別毎分12回。", "OQ-002": "登録は主体別毎分20回。",
+            "OQ-003": "例として登録は送信元別毎分12回。", "OQ-004": "登録は主体別毎分20回。未決。"}),
+            {"registration-rate-key": {"source": ["OQ-001"], "principal": ["OQ-002"]}})
+        answers = {"OQ-066": "公開照会は送信元別毎分60回、保護照会は主体別毎分60回、登録は送信元別毎分5回、"
+                             "その他更新は主体別毎分10回。",
+                   "OQ-093": "nexus-policy registration-rate-key=source",
+                   "OQ-135": "入口で認証後に主体別、匿名時は送信元別に計数する。"}
+        decisions = consistency.answer_policies(answers)
+        self.assertEqual(decisions["registration-rate-key"], {"source": ["OQ-066", "OQ-093"]})
+        text = ("| nexus-policy | registration-rate-key | source |\n"
+                "| nexus-policy | authenticated-rate-key | principal |\n")
+        spec = "reports/03_design/api-specifications/openapi/store.yaml"
+        docs = self.rate_documents(text)
+        docs[spec] = ("security: [{jwt: []}]\npaths:\n  /signup:\n    post:\n"
+                      "      operationId: signup\n      x-nexus-registration: true\n")
+        clash, = consistency.check(docs, decisions)
+        self.assertEqual((clash["kind"], clash["operations"]), ("overlapping_scope", ["signup"]))
+        self.assertEqual(clash["answers"], decisions)
+        self.assertEqual(clash["locations"][0]["line"], 5)
+        self.assertTrue(consistency.blocking([clash]))
+        self.assertFalse(consistency.check({**docs, spec: docs[spec]+"      security: [{}]\n"}, decisions))
+        self.assertFalse(consistency.check({**docs, spec: docs[spec].replace("true", "false")}, decisions))
+        answers["OQ-135"] = "nexus-policy authenticated-rate-key=principal-except-registration"
+        fixed = {path: body.replace("principal |", "principal-except-registration |") for path, body in docs.items()}
+        self.assertFalse(consistency.check(fixed, consistency.answer_policies(answers)))
+
     def test_approved_answers_override_consensus_and_preserve_provenance(self):
         decisions = consistency.answer_policies({
             "OQ-070": "全レプリカ共通のカウンターで入口にて集計する。超過時は業務処理前に429と Retry-After を返す。",

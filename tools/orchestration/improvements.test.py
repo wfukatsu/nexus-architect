@@ -7,6 +7,7 @@ import json
 import tempfile
 
 import consistency
+import design_review
 import remediation
 import review_scope
 import review_result
@@ -20,6 +21,55 @@ D, A, S = consistency.DOCUMENTS
 
 
 class Routing(unittest.TestCase):
+    def test_auto_edit_stops_on_persistent_issue_or_approved_limit(self):
+        original = {D: "---\ntitle: Data\n---\nOld title", S: "Manual approval"}
+
+        def revise(files, edits, number):
+            self.assertEqual((number, [e["path"] for e in edits]), (1, [D]))
+            return {**files, D: files[D].replace("Old title", "New title")}
+
+        for reason, limit in (("no_progress", 3), ("revision_limit", 1)):
+            run = dict(id="review", output="original", auto_edit=True, max_revisions=limit, reviews=[])
+
+            def review(path, run, workspace, files, number, assignments):
+                issue = "improve title" if not number or reason == "no_progress" else "add subtitle"
+                findings = [dict(path=D, reviewer="claude", evidence=files[D].splitlines()[-1],
+                                 severity="minor", issue="[edit] " + issue)]
+                if not number:
+                    findings.append(dict(path=S, reviewer="claude", evidence=files[S],
+                                         severity="major", issue="[decision] confirm deadline"))
+                record = dict(status="completed", result=dict(limitations=[], reviewed=[D, S]))
+                run["reviews"].append(dict(findings=findings, agents={"claude": record},
+                                           grouped_findings=review_scope.merge(findings),
+                                           cross_review={"identity": {"verified": ["claude"]}}))
+                return True
+
+            with patch("design_review.review", review):
+                self.assertTrue(design_review.cycle(None, run, None, original, revise,
+                                                    assignments={"claude": [D, S]}, source=self.source))
+            self.assertEqual((run["stop_reason"], len(run["reviews"])), (reason, 2))
+            self.assertEqual([d["path"] for d in run["deferred"]], [S])
+
+    def test_scoped_edit_never_selects_critical_disputed_or_incomplete_reviews(self):
+        issue = dict(self.issue, path=D, evidence=self.files[D], issue="[edit] improve heading")
+        self.files[D] = "---\ntitle: Data\n---\n" + self.files[D]
+
+        def select(items, limits=None, verified=True):
+            group = dict(findings=items, actions=remediation.plan(self.source, self.files, items),
+                         agents={"claude": {"result": {"limitations": limits or []}}},
+                         cross_review={"identity": {"verified": ["claude"]}} if verified else {})
+            return remediation.selection(group)
+        self.assertEqual(len(select([issue])["eligible"]), 1)
+        self.assertFalse(select([issue], verified=False)["eligible"])
+        for items, limits in (([issue, dict(self.issue, severity="critical")], []),
+                              ([issue, dict(issue, issue="[edit] another heading")], []),
+                              ([issue], ["partial inspection"])):
+            self.assertFalse(select(items, limits)["eligible"])
+        for marker in ("[decision]", "[run]", "OQ-087", "[external]"):
+            self.assertFalse(select([dict(issue, issue="[edit] also " + marker)])["eligible"])
+        self.files[D] += "\n| nexus-check | * | users | external | none |"
+        self.assertFalse(select([dict(issue, evidence="external")])["eligible"])
+
     def test_question_priority_and_progress_survive_new_review_topics(self):
         def sample(items, answered):
             questions = [dict(id="OQ-%03d" % n, question=q, options="yes / no",

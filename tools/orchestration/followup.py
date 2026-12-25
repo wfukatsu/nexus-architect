@@ -35,6 +35,10 @@ PRIORITY_TOPICS = dict(TOPICS, **{
     "replay-mismatch-status": TOPICS["idempotency"] + r"|同一キー|key reuse",
     "replay-inflight-status": TOPICS["idempotency"] + r"|キー待機|in[- ]flight",
     "rate-limit-location": r"流量制限|レート制限|rate[- ]limit",
+    "registration-rate-key": r"登録|registration",
+    "authenticated-rate-key": r"認証後|authenticated",
+    "counter-unavailable-status": r"カウンター|counter",
+    "rate-exceeded-status": r"上限超過|quota|rate[- ]limit",
     "availability-budget": r"可用性|停止予算|復旧|availability|\brto\b"})
 
 

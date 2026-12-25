@@ -249,9 +249,12 @@ class Analysis(unittest.TestCase):
         import full_review
         files = {"a.md": "one quote"}
         findings = [dict(path="a.md", evidence="quote")]
-        for text in ("OQ-003 accepted", "ok\nnew", "[decision] accepted", " "):
+        for text in ("OQ-003 accepted", "ok\nnew", "[decision] accepted", "[run] build", " "):
             with self.assertRaises(ValueError):
                 full_review.safe_edits(files, findings, {"edits": [{"index": 0, "replacement": text}]})
+        with self.assertRaises(ValueError):
+            full_review.safe_edits({"a.md": "quote"}, findings, {"edits": [
+                {"index": 0, "replacement": "| nexus-policy | interim-admin | allow |"}]})
         self.assertEqual(files["a.md"], "one quote")
 
     def test_rerun_order_inventory_answer_isolated_and_verified(self):
@@ -666,6 +669,56 @@ class Analysis(unittest.TestCase):
         self.command(*args, "--approve=" + preview["approval"], mode="audit", rc=1)
         blocked = self.command("--run=" + run["id"], "--repo=example/shop", mode="delivery", rc=1)
         self.assertIn("unanswered", blocked["error"])
+
+    def test_auto_edit_excludes_deferred_reports_and_never_loses_the_human_gate(self):
+        source = self.full_source()
+        args = ["--run=" + source["id"], "--reviewers=codex,claude,antigravity"]
+        self.command(*args, "--auto-edit", mode="audit", rc=1)
+        args.append("--max-revisions=1")
+        standard = self.command(*args, mode="audit")
+        preview = self.command(*args, "--auto-edit", mode="audit")
+        self.assertNotEqual(preview["approval"], standard["approval"])
+        self.assertTrue(preview["auto_edit"])
+        self.command(*args, "--auto-edit", "--approve="+standard["approval"], mode="audit", rc=1)
+        path = source["outputs"]["design-infrastructure"][0]
+        deferred = consistency.DATA
+        dispatch = []
+
+        def reviewer(agent, files, *args, **kwargs):
+            self.assertEqual(set(files), set(preview["assignments"][agent]))
+            findings = []
+            if not dispatch:
+                if path in files:
+                    findings.append(dict(path=path, severity="minor", evidence="# Test",
+                                         issue="[edit] clarify heading"))
+                if deferred in files:
+                    findings.extend([dict(path=deferred, severity="major", evidence="## ELI5",
+                                          issue="[decision] confirm scope"),
+                                     dict(path=deferred, severity="minor", evidence="# Test",
+                                          issue="[edit] change another heading")])
+            return dict(reviewed=list(files), summary="checked", limitations=[], findings=findings)
+
+        def propose(workspace, run, agent, files, issues, update):
+            self.assertEqual(agent, preview["editors"][path])
+            self.assertEqual(list(files), [path])
+            self.assertEqual(len(issues), 1)
+            dispatch.append(agent)
+            return {"edits": [{"index": 0, "replacement": "# Corrected heading"}]}
+
+        with patch("adapters.supervised", reviewer), patch("full_review.propose", propose):
+            done = self.command(*args, "--auto-edit", "--approve="+preview["approval"], mode="audit")
+        self.assertEqual(len(dispatch), 1)
+        self.assertEqual(len(done["reviews"]), 2)
+        self.assertEqual(done["stop_reason"], "human_review")
+        self.assertEqual(done["review_status"], "limited")
+        self.assertTrue(done["deferred"])
+        selection = done["reviews"][0]["selection"]
+        self.assertEqual({d["reason"] for d in selection["deferred"]}, {"decision", "shared_report"})
+        self.assertEqual((Path(done["latest_output"])/deferred).read_bytes(),
+                         (Path(source["output"])/deferred).read_bytes())
+        self.assertIn("Corrected heading", (Path(done["latest_output"])/path).read_text(encoding="utf-8"))
+        triage = self.command("--run="+done["id"], mode="triage")
+        self.assertEqual(triage["deferred"], done["deferred"])
 
     def test_disagreement_stops_before_edit_dispatch(self):
         source = self.full_source()

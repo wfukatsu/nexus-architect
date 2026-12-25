@@ -6,6 +6,12 @@ import comparison
 import consistency
 import followup
 import handoff
+import review_scope
+
+
+def control_rows(text):
+    """Only the owning phase can change machine-readable declarations."""
+    return [line for line in text.splitlines() if re.match(r"^\s*\|?\s*`?nexus-[a-z-]+`?\s*\|", line)]
 
 
 def plan(source, files, findings):
@@ -35,7 +41,8 @@ def plan(source, files, findings):
         action = "human"
         if (certain and finding["severity"] != "critical"
                 and not re.search(r"OQ-\d+|\[(decision|external)\]", issue + quote, re.I)):
-            if issue.startswith("[run] ") or (upstream and issue.startswith("[edit] ")):
+            if issue.startswith("[run] ") or (issue.startswith("[edit] ") and
+                    (upstream or any(quote in row for row in control_rows(text)))):
                 action = "rerun"
             elif (issue.startswith("[edit] ") and path.endswith(".md") and "\n" not in quote
                   and not path.endswith("/api-style-decisions.md") and quote not in text.split("\n---", 1)[0]):
@@ -47,8 +54,50 @@ def plan(source, files, findings):
     return actions
 
 
+def selection(group, prior=()):
+    """Select verified local edits without changing files with pending decisions."""
+    findings = group["findings"]
+    blockers = []
+    if any(f["severity"] == "critical" for f in findings):
+        blockers.append("critical")
+    if any(g["disagreement"] for g in review_scope.merge(findings)):
+        blockers.append("disagreement")
+    if any(a["result"]["limitations"] for a in group["agents"].values()):
+        blockers.append("limitations")
+    if not group.get("cross_review") or any(not check["verified"] for check in group["cross_review"].values()):
+        blockers.append("incomplete_cross_review")
+    if consistency.blocking(group.get("consistency", [])):
+        blockers.append("design_conflict")
+
+    reasons = {}
+    frozen = {p for item in prior for p in (item["path"], item.get("target")) if p}
+    for f, action in zip(findings, group["actions"]):
+        marker = re.search(r"\[(decision|external|run)\]|OQ-\d+", f["issue"] + " " + f["evidence"], re.I)
+        if marker or action["action"] != "edit":
+            reason = (marker.group(1) or "question").lower() if marker else action["action"]
+            reasons[action["key"]] = reason
+            frozen.add(f["path"])
+            if action["target"]:
+                frozen.add(action["target"])
+    eligible, deferred = [], []
+    for action in group["actions"]:
+        key, path = action["key"], action["path"]
+        if blockers or path in frozen:
+            reason = reasons.get(key, "blocked_round" if blockers else "shared_report")
+            deferred.append(dict(key=key, path=path, target=action["target"], reason=reason))
+        else:
+            eligible.append(key)
+    return dict(eligible=eligible, deferred=deferred, blockers=blockers)
+
+
 def inspect(project, audit_id):
     audit, files = comparison.read_audit(project, audit_id)
     source, _ = followup.source(project, audit["source_run"])
-    return dict(status="preview", audit=audit_id, source_run=source["id"],
-                actions=plan(source, files, audit["reviews"][-1]["findings"]))
+    group = audit["reviews"][-1]
+    actions = plan(source, files, group["findings"])
+    deferred = audit.get("deferred", [])
+    current = consistency.check(files, audit.get("decisions"))
+    coverage = review_scope.coverage(files, audit["assignments"], group["agents"], plan=audit)
+    checked = dict(group, actions=actions, cross_review=coverage, consistency=current)
+    return dict(status="preview", audit=audit_id, source_run=source["id"], actions=actions,
+                selection=selection(checked, deferred), deferred=deferred)

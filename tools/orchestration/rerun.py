@@ -7,6 +7,7 @@ import adapters
 from adapters import require
 import analysis
 import consistency
+import operation_contracts
 from execution import now, save, state_path
 import file_lock
 import followup
@@ -170,8 +171,9 @@ def execute(project, args, repair_plan=None):
         import repair
         repair.bind(preview, repair_plan)
     conflicts = [topic for topic, choices in preview["decisions"].items() if len(choices) > 1]
-    if conflicts:
-        return dict(preview, status="blocked", conflicting_answers=conflicts)
+    overlap = consistency.overlapping_limits(preview["decisions"], operation_contracts.writes(reports))
+    if conflicts or overlap:
+        return dict(preview, status="blocked", conflicting_answers=conflicts, overlapping_scopes=overlap)
     approval = digest(preview)
     if not args.approve:
         return dict(preview, status="preview" if preview["order"] else "unchanged", approval=approval)
