@@ -1,7 +1,7 @@
 ---
 description: |
   Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
+argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|compare|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -34,7 +34,7 @@ Keep the original reports, workflow plan, pipeline registry and design verdict u
 |---|---|
 | A Git project with tracked source files and a dedicated local Orca coordinator | Analysis |
 | Completed full-design execution and its original output | Questions, rerun and audit |
-| A completed full-design audit and its source design | Triage |
+| A completed full-design audit and its source design | Triage, repair and history |
 | Two completed full-design audits in the same project | Compare |
 | Clear audit, all answers, clean source and matching GitHub origin | Delivery preparation |
 | A project with completed architect core phases and their reports | Review |
@@ -57,6 +57,10 @@ the mapping locally. With `--interactive`, ask one question at a time in the dis
 Use the numbered options or accept free text. Save each explicit answer in the named file,
 leave deferred entries blank and skip answered entries on resume. In a terminal the runner
 can conduct this interview directly. In chat use the JSON preview and `AskUserQuestion`.
+Report recognized `decisions` with their source IDs and `decision_scope`. Keep free text intact.
+Show `question_links` with the canonical ID, scope and answer sources. Keep related decisions
+separate. Return `answer_conflicts` to the user for confirmation. Report new, duplicate and
+reopened questions separately after a rerun.
 This command never dispatches a worker. Stop after reporting the result.
 
 For `rerun`, pass the completed design ID and `--answers=<file>`, `--force=<phase>` or both.
@@ -64,17 +68,23 @@ Repeat `--force` for multiple phases. Use `--force=all` only on explicit request
 Report each phase's `cache` reason, including conditional reuse. Point out shared answers in
 `references` sent to planning, data, API and security authors. Show `new_references` for
 previously answered questions reaching a plan for the first time. Show changed IDs, direct
-and indirect effects, retained paths, the ordered phases, agents and inputs. Stop on
-`unchanged`. Use Step 2 for a changed plan. Preserve the original run. Use the new design
+and indirect effects, retained paths, the ordered phases, agents and inputs. Explain
+`decision_changes`. Stop on `unchanged` or `blocked` and report conflicting answers.
+Use Step 2 for a changed plan. Preserve the original run. Use the new design
 ID for questions and audit. Start a fresh preview from the last completed design on failure.
 
 For `audit`, pass the same full-design ID and optional answers, the explicitly requested
 `--reviewers`, `--timeout` and `--max-revisions` (0–3). Use the local Orca coordinator.
 Show all assigned paths and editors, including the question table received by every reviewer.
+Show `references` separately with each assigned report that needs them and `input_bytes`
+per reviewer. Reference-only documents cannot count toward coverage, findings or resolutions.
 An author cannot review their own artifact. Local edits go to the original author, in
 new candidate directories. Changes that need a decision, external input, a new run or
 resolution of critical findings stop the loop. Report `consistency` separately, including
-missing evidence, operations and source lines. With `--baseline=<audit-id>` show which
+missing evidence, operations and source lines. Check `nexus-step` dependencies for migration,
+initial installation and update. Report `nexus-effect` and `nexus-recovery` gaps per operation.
+Distinguish recovery plans, reported outcomes and independently verified results.
+With `--baseline=<audit-id>` show which
 earlier findings each reviewer will receive. Never infer acceptance from completion.
 Report the eligible reviewers for each `cross_review` scope. Stop on `blocked`. After execution,
 report verified scopes, limitations, disagreements and changes since the previous round.
@@ -83,6 +93,23 @@ For `triage`, use the audit ID in `--run`. Report the cited path and line, propo
 affected phases and action. Return ambiguous or critical cases, decisions and external checks
 to the user. A rerun suggestion needs a separate preview and approval using the design ID.
 Stop here. Never use a command from a finding.
+
+For `repair`, pass an audit ID in `--run`. Pick keys from `triage` with repeatable
+`--finding=<key>` or inspect all findings. Show deferred items, the authors receiving
+the selected citations, changed decisions, phase inputs, reuse reasons and expected
+review scope. Use `--answers=<file>` for explicit changes and `--max-rounds=1|2|3`
+for the chain limit (default two). Stop on a human decision or a blocked preview.
+Use Step 2 for the repair only. Return the candidate design ID when it completes.
+
+Preview `repair` again with the original audit ID and `--candidate=<id>`. Show actual
+changed paths, reused evidence, reviewer exclusions, references and the new approval.
+Optional `--reviewers=<names>` applies to this stage. Obtain separate Step 2 approval.
+Report `repair_result`, including both sets of IDs, duration and usage coverage.
+Never treat partial coverage as delivery clearance. Do not start the next round automatically.
+
+For `history`, use `--run` once to follow the baseline chain or repeat it from oldest to
+newest. Use `--format=json|text` and `--lang=en|ja`. Show comparison warnings, unverified
+items and evidence locations. This is read-only. Stop after presenting the result.
 
 For `compare --design-only`, use two completed design IDs in `--baseline` and `--run`.
 Use `--local-usage=<coordinator>` only when local usage reconciliation is requested.
@@ -93,7 +120,9 @@ For `compare` without that flag, use the earlier audit ID in `--baseline` and th
 Report the local comparison path and counts by severity. Read `design` from stdout for the
 artifact and traceability changes, contract checks, measured time and usage differences.
 Leave missing measurements unknown. A finding missing from the later
-review stays unverified without independent evidence. Stop after reporting the result.
+review stays unverified without independent evidence. State which paths or finding keys a
+limitation affects. Unscoped limitations apply to that reviewer's entire submission.
+Report individual resolutions separately from overall clearance. Stop after reporting the result.
 
 For `delivery`, use the **audit** ID, `--repo=<owner/name>` and `--stage=prepare` (default).
 For a single item add `--issue=<local-id>`. Show the exact destination, draft work, command

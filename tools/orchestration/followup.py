@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import sys
+from collections import Counter
 
 import adapters
 from adapters import require
@@ -11,6 +12,7 @@ from execution import load, save_text, state_path
 import handoff
 from inputs import digest, safe_path, security_masking
 import profiles
+import question_links
 
 
 def downstream(run, direct):
@@ -57,15 +59,20 @@ def prioritize(run, groups):
 
 def question_progress(before, after):
     """Compare stable question groups. A worker cannot resolve a question by omitting it."""
-    def state(run):
+    def state(run, groups):
         answers = run.get("applied_answers", {})
-        return {g["ids"][0]: any(answers.get(k) for k in g["ids"]) for g in handoff.question_groups(run)}
+        return {g["ids"][0]: question_links.answered(g, answers) for g in groups}
 
-    original, current = state(before), state(after)
+    def repeats(groups):
+        return Counter(q["id"] for g in groups for q in g["occurrences"][1:])
+
+    earlier, later = question_links.groups(before), question_links.groups(after)
+    original, current = state(before, earlier), state(after, later)
+    duplicates = sorted((repeats(later) - repeats(earlier)).elements())
     require(original.keys() <= current.keys(), "lost a prior question on rerun")
     pending = {k for k, answered in current.items() if not answered}
     previous = {k for k, answered in original.items() if not answered}
-    return dict(answered=sorted(previous - pending), new=sorted(pending - original.keys()),
+    return dict(answered=sorted(previous - pending), new=sorted(pending - original.keys()), duplicates=duplicates,
                 carried=sorted(previous & pending), reopened=sorted((pending & original.keys()) - previous),
                 pending=len(pending), stalled=bool(pending) and len(pending) >= len(previous))
 
@@ -126,10 +133,8 @@ def prompt(group, stream):
 def interview(run, filename, stream):
     path = Path(filename)
     require(not path.is_symlink(), "unsafe answers file")
-    listing, answers = questions(run, path if path.exists() else None)
+    listing, _ = questions(run, path if path.exists() else None, preserve_ids=True)
     template = listing["template"]
-    template["answers"] = {k: answers.get(k, "") for k in template["answers"]}
-    template["answers"].update(answers)
 
     def checkpoint():
         text = json.dumps(template, indent=2, ensure_ascii=False) + "\n"
@@ -145,7 +150,7 @@ def interview(run, filename, stream):
         if value is None:
             break
         if value:
-            template["answers"].update(dict.fromkeys(group["ids"], value))
+            template["answers"][group["ids"][0]] = value
             checkpoint()
     return questions(run, path)[0]
 
@@ -174,15 +179,14 @@ def unique_keys(pairs):
     return result
 
 
-def questions(run, filename=None):
-    groups = handoff.question_groups(run)
-    template = dict(run=run["id"], questions_digest=digest(groups),
+def questions(run, filename=None, *, preserve_ids=False):
+    groups = question_links.groups(run)
+    template = dict(run=run["id"], questions_digest=digest(handoff.question_groups(run)),
                     answers={g["ids"][0]: "" for g in groups})
     # Keep v1.5.0 answer digests independent of presentation order and ranking.
     prioritize(run, groups)
-    submitted = run.get("applied_answers", {})
-    for group in groups:
-        template["answers"][group["ids"][0]] = submitted.get(group["ids"][0], "")
+    applied = run.get("applied_answers", {})
+    submitted = applied
     if filename:
         path = Path(filename)
         require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 65536,
@@ -194,15 +198,36 @@ def questions(run, filename=None):
         submitted = data["answers"]
     known = {k for g in groups for k in g["ids"]}
     require(set(submitted) <= known, "unknown question ID")
-    answers, unanswered = {}, []
+    answers, unanswered, links, conflicts = {}, [], [], []
+    previous = {r["canonical"]: r for r in run.get("impact", {}).get("question_links", [])}
     for group in groups:
-        values = [submitted[k] for k in group["ids"] if k in submitted and submitted[k] != ""]
+        sources = [k for k in group["ids"] if k in submitted and submitted[k] != ""]
+        values = [submitted[k] for k in sources]
         require(all(valid_answer(v) for v in values),
                 "use single-line, non-sensitive answers")
-        require(len(set(values)) <= 1, "conflicting answers for repeated question IDs")
+        if len(set(values)) > 1:
+            require(not filename, "conflicting answers for repeated question IDs: "
+                    + ", ".join(group["ids"]) + ". Confirm the decision before proceeding.")
+            conflicts.append(group["ids"])
+            group["conflicting_sources"] = sources
+            sources, values = [], []
+        if len(group["ids"]) > 1 or group["related"]:
+            saved = previous.get(group["ids"][0])
+            # Exporting a prefilled canonical slot must not reattribute a prior answer.
+            prior = [k for k in group["ids"] if applied.get(k)]
+            if values and prior and all(applied[k] == values[0] for k in prior):
+                sources = (saved["sources"] if saved and saved["sources"]
+                           and set(saved["sources"]) <= set(prior) else prior)
+            links.append(question_links.describe(group, sources))
         if values:
             answers.update(dict.fromkeys(group["ids"], values[0]))
+            template["answers"][group["ids"][0]] = values[0]
             group["answer"] = values[0]
         else:
             unanswered.append(group["ids"][0])
-    return dict(run=run["id"], questions=groups, unanswered=unanswered, template=template), answers
+    if filename and preserve_ids:
+        # Checkpoint the original entries. Only a new response fills a canonical slot.
+        template["answers"] = {**dict.fromkeys(template["answers"], ""), **submitted}
+    links.sort(key=lambda link: int(link["canonical"][3:]))
+    return dict(run=run["id"], questions=groups, question_links=links, answer_conflicts=conflicts,
+                unanswered=unanswered, template=template), answers

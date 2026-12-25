@@ -191,11 +191,41 @@ diagrams appear as major findings for review. Run authorization and concurrency 
 against the implementation. Older evidence stays readable. The first refresh of a joint
 policy digest covers all five policy authors. Later previews compare each author's digest.
 
-For a question citing its original ID, the coordinator accepts an optional Japanese comma
-after the topic particle when wording, options, owner and role agree. Saved forms keep
-their original IDs. On a completed rerun, `question_progress` lists newly answered, new,
-carried and reopened groups. If outstanding work has not decreased, `stalled` asks the
-operator to check ownership and scope before another run. No answer is inferred.
+### Check ordering and recovery before handoff
+
+In `transformation-plan.md` use `migration` rows. In `deployment-guide.md` describe
+`initial` installation and `update` separately. Start every row with the table tag.
+In this example both tasks can start in parallel. Opening replenishment requires both
+acceptance tests to pass.
+
+| nexus-step | flow | id | event | wave | provides | requires | enables |
+|---|---|---|---|---|---|---|---|
+| nexus-step | migration | T-06 | start | 1 | - | - | - |
+| nexus-step | migration | T-08 | start | 1 | - | - | - |
+| nexus-step | migration | T-06 | pass | 2 | admin | - | restock |
+| nexus-step | migration | T-08 | pass | 2 | version | - | restock |
+| nexus-step | migration | restock | open | 3 | - | admin,version | - |
+
+Give each task a `start` and a later `pass` with the same ID. A `pass` supplies named
+outputs. Each `open` must require an output from every task that enables it. Use a
+positive integer wave and put dependencies in earlier waves. Both deployment flows
+can refer to `migration/admin`. The checker reports missing gates, undefined outputs,
+reversed order and cycles with step IDs and file locations. It checks declared rows.
+An older report without these tables needs an updated plan before handoff.
+
+In `operation-contracts.md` list every side effect under `nexus-effect | operationId | risks`.
+The runner checks OpenAPI POST, PUT, PATCH and DELETE coverage. Include internal operations
+explicitly. Use `grant` for a post-commit role grant, `stock` for inventory changes,
+`grant,stock` for both, `write` for other effects or a single `none | none` for no effects.
+
+Use `nexus-recovery | operationId | failure | durable | retry | owner | action | completion | test | result | evidence`
+for each operation. Cover `concurrent`, `before-commit` and `after-commit`, plus `grant-failed`
+and `stock-conflict` for those risks. State what persists, whether to retry (`no`,
+`same-key` or `reconcile-first`), who acts, how to confirm recovery and how to test it.
+In the deployment guide use `rollback` rows for `schema`, `auth`, `secrets` and `critical-fixes`.
+Require compatibility before reverting. Use `forward-only` for each incompatible case.
+Record pending tests as `untested` with `-` for evidence. A `passed` claim with a citation
+still needs independent verification. A failed test or an `undecided` plan blocks delivery.
 
 ### Collect answers and preview their impact
 
@@ -210,8 +240,19 @@ python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
 
 `questions` shows the choices, owners and impact of each occurrence, with decisions that
-change the design first. Questions with the same wording after removal of explicit ID labels
-share one answer across their original IDs. Enter a single line per answer. Empty values
+change the design first. `question_links` records the lowest original ID, all aliases,
+answer sources, phases, owner, role and explicit scope. Use `[scope=production]` in the
+impact field to distinguish a limited decision. Matching ignores local labels, carry
+notes and terminal question marks. Explicitly referenced Japanese questions also allow
+an optional comma after the topic particle. Reuse requires matching choices, owner, role
+and scope. Known paraphrases must match a reviewed pair of question and option sets.
+Related decisions such as an internal operation and its entry point remain separate.
+Saved forms retain their IDs and digest. Stored disagreements appear in `answer_conflicts`
+with a blank slot for confirmation. `question_progress` counts new, carried, answered and
+reopened groups and lists extra occurrences under `duplicates`. If pending work does
+not decrease, `stalled` asks the operator to check scope and ownership.
+
+Enter a single line per answer. Empty values
 stay unresolved. Unknown IDs, duplicate keys, conflicting answers, detected secrets and
 mismatched `run` or `questions_digest` are rejected. The optional terminal interview orders
 questions by design forks, critical impact and downstream phase count. Enter a choice number
@@ -248,6 +289,15 @@ to existing report text about identity, credentials, replay keys, notification o
 permissions. Inspect `references` before dispatch. If an earlier run stored an answer without
 passing it to an affected planner, the next preview shows `new_references` and
 `answer_scope_changed`. Recheck the phase list and obtain a new approval even when `changed` is empty.
+
+An explicit answer such as `nexus-policy rate-limit-location=gateway` binds the choice to
+its question ID. The EC sample's existing Japanese answers for gateway counting and temporary
+administrator denial are also recognized. Other free text stays verbatim for review. The
+coordinator never infers a binding from options or `unknown`. Check `decisions` and
+`decision_scope` for the source IDs and affected reports. A changed binding invalidates
+the consumer's cached inputs (`approved_policy_changed`). Contradictory answers block reruns.
+Audit distinguishes `contradictory_answers`, `answer_conflict` and `missing_decision` even
+when all authors agree. Delivery checks the answer record and policy scope again.
 
 ### Compare two designs before review
 
@@ -289,9 +339,21 @@ unique new quote confirming the fix can resolve an earlier issue. Missing findin
 limited coverage and ambiguous matches stay unverified. Unverified critical findings
 stop a baseline audit from clearing delivery.
 
+During a recheck each limitation can specify a `reason`, affected reviewed `paths` and
+affected baseline `keys`. Both arrays are required and at least one must contain an entry.
+An unrelated finding can still be verified. A plain string, including a legacy limitation,
+covers the reviewer's whole assignment. Conflicting evidence or a quote used for multiple
+findings cannot prove a fix. Any limitation still prevents overall clearance.
+
 Check the audit preview, then repeat with its `--approve=<digest>`. Each artifact goes to at
 least one reviewer other than its actual author, including after fallback. Every reviewer
 gets the question and decision record. The limit is 1 MiB per reviewer. Source stays local.
+Inspect `references` separately from `assignments`. Each reference is an upstream report
+mapped to the assigned reports that depend on it. This may include a reviewer's own work.
+The separate `references.json` supplies context only. It cannot contribute to independent
+coverage, findings or resolution evidence. `input_bytes` includes all review, reference and
+baseline JSON for that reviewer. Missing reports or oversized inputs stop dispatch.
+Changes to this scope require fresh approval.
 The default of zero revisions reports findings only. With a limit of 1–3, only local
 `[edit]` findings on unique single-line passages of editable Markdown can go to the authors.
 Each new candidate under `work/orchestration/<audit-id>/candidates/` must preserve cited
@@ -315,6 +377,56 @@ This local command maps each finding to a line, target skill and affected phases
 example, a missing member mapping cited in security design can belong to data design.
 Critical findings, ambiguous ownership, decisions and external checks go to a person.
 A suggested rerun needs separate approval. The runner never executes text from a review.
+
+### Repair selected findings and recheck the candidate
+
+Run these previews separately. Each sends data only after repeating that preview with its
+own approved `--approve=<digest>`. Use a finding key from `triage` and the same audit ID
+in both commands. The first execution produces the candidate design ID for the second.
+
+```bash
+python3 "$runner" repair "$project" --run="$audit_id" --finding="$key" --max-rounds=2
+python3 "$runner" repair "$project" --run="$audit_id" --candidate="$candidate_id"
+```
+
+Repeat `--finding` to select more issues. Omitting it selects all. Ambiguous ownership,
+conflicting opinions, critical findings, decisions and external checks require human review.
+If an earlier audit edited the design in place in its isolated candidate, reconcile those
+edits before regenerating from the original. Supply `--answers=<file>` in the first preview
+for changed answers or answers applied only at audit time. Inspect `repair.notes`, the
+per-phase input scope, `cache`, `conditional` and `repair.predicted_recheck`. The owning
+phases receive only their selected notes as untrusted data. The coordinator regenerates
+the affected phases, revalidating reuse against actual upstream results.
+
+The second preview recomputes affected paths from actual changes and dependencies.
+Check `repair.recheck`, `repair.reuse` and the reviewers. The original reviewers are
+the default. Use `--reviewers=codex,claude` to change them. A path with open findings,
+changed inputs, missing independent coverage or a relevant limitation needs a fresh check.
+Only unchanged, unaffected reports with evidence from an eligible independent reviewer
+can be skipped. Each later round validates the earlier chain and retains the ID of
+the original independent audit. Legacy audits without dependency records require a fresh review.
+Reference inputs may still be sent. Partial review cannot authorize delivery.
+Inspect `repair_result` for finding keys, combined design and review time, measured
+attempts and usage coverage. Missing measurements remain unknown. The next round needs
+a fresh preview using the new audit ID. Stop for an unchanged candidate, no proven
+progress, a pending decision or the approved limit of one to three rounds (default two).
+
+### Read audit history
+
+```bash
+python3 "$runner" history "$project" --run="$audit_id" --format=text --lang=en
+python3 "$runner" history "$project" --run="$earlier_audit" --run="$later_audit"
+```
+
+One ID follows the baseline chain. Repeat IDs in chronological order to choose a sequence.
+The default JSON and terminal view are read-only. The first row establishes the baseline.
+Subsequent rows show new, continuing, resolved and unverified counts by severity, with
+source design IDs, evidence locations, outstanding questions, duplicate citations and
+disagreements. A changed source, answer set or review scope warrants inspection before
+interpreting a decrease. A different baseline invalidates resolution claims for that pair.
+Unknown values appear as `null` or `?`. An ambiguous quote has no unique line number.
+
+### Prepare delivery
 
 Use the **audit ID** for delivery. A clear review with every question answered, unchanged
 reviewed content, clean tracked source and matching GitHub fetch and push URLs are required.

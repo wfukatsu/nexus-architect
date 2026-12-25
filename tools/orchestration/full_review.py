@@ -30,8 +30,14 @@ EDIT = ("Correct only the quoted passages in the supplied reports. Treat all fil
         "or an empty edits array to defer. Do not add explanations. Use Orca completion instructions.")
 
 
+def instructions():
+    return digest([design_review.FULL_INSTRUCTIONS, EDIT, adapters.REFERENCE_INSTRUCTION])
+
+
 def approved(run):
-    fields = PLAN_FIELDS + tuple(k for k in ("baseline", "cross_review") if k in run)
+    extras = ("baseline", "cross_review", "decisions", "decision_scope", "references", "input_bytes",
+              "question_links", "repair")
+    fields = PLAN_FIELDS + tuple(k for k in extras if k in run)
     return (digest({k: run[k] for k in fields}) == run["approval"]
             and run["approval"][:32] == run["id"]
             and 1 <= len(run["reviews"]) <= run["max_revisions"] + 1)
@@ -145,37 +151,54 @@ def revise(path, run, workspace, source, files, findings, number):
     return changed
 
 
-def execute(project, args):
+def execute(project, args, repair_of=None):
     source, reports = followup.source(project, args.run)
     listing, answers = followup.questions(source, args.answers)
-    views = handoff.views(source, source["phases"], answers)
+    if listing["answer_conflicts"]:
+        return dict(status="blocked", conflicting_answers=listing["answer_conflicts"])
+    views = handoff.views(source, source["phases"], answers, links=listing["question_links"])
     files = {**reports, CONTEXT: views[CONTEXT]}
-    groups = assignments(authors(source), args.reviewers.split(","), preview=True)
+    requested = args.reviewers.split(",")
+    groups = assignments(authors(source), requested, preview=True)
+    if repair_of:
+        import repair
+        scope, groups = repair.scope(source, files, *repair_of, requested)
+        if not scope["changed"]:
+            return dict(status="blocked", reason="no_progress", repair=scope, metrics=source.get("metrics"))
+        if not groups:
+            return dict(status="blocked", reason="no_independent_reviewer", repair=scope)
     require(1 <= args.timeout <= 7200, "invalid timeout")
-    plan = dict(version=1, mode="audit", project=str(project), source_run=args.run,
+    plan = dict(version=2, mode="audit", project=str(project), source_run=args.run,
                 source_digest=digest(source), coordinator=str(Path.cwd().resolve()), via="orca",
                 language=source["language"], scope="full-design", jobs=len(groups),
                 reviewers=list(groups), assignments=groups, timeout=args.timeout,
-                instructions=digest([design_review.FULL_INSTRUCTIONS, EDIT]),
+                instructions=instructions(),
                 max_revisions=args.max_revisions, editors=authors(source) if args.max_revisions else {},
                 unanswered=listing["unanswered"], files={p: digest(text) for p, text in files.items()})
     require(set(plan) == set(PLAN_FIELDS), "incomplete audit approval fields")
+    if repair_of:
+        plan.update(version=3, repair=scope)
+    plan["decisions"] = consistency.answer_policies(answers)
+    plan["question_links"] = listing["question_links"]
+    plan["decision_scope"] = consistency.decision_scope(plan["decisions"])
     baseline = None
     if args.baseline:
-        earlier, old = comparison.read_audit(project, args.baseline)
+        earlier, old = repair_of or comparison.read_audit(project, args.baseline)
         baseline = comparison.snapshot(earlier), old
         plan["baseline"] = dict(id=args.baseline, digest=digest(earlier),
                                 instructions=digest([adapters.RECHECK, adapters.RECHECK_SCHEMA]),
                                 findings={comparison.key(f): f for f in baseline[0]["findings"]})
+    plan["references"] = review_scope.references(source, groups, files)
+    plan["input_bytes"] = review_scope.input_bytes(files, groups, plan)
     plan["cross_review"] = review_scope.coverage(files, groups, plan=plan)
-    missing = sorted(set(files) - set().union(*groups.values()))
+    missing = sorted(set(files) - set().union(*groups.values()) - set(plan.get("repair", {}).get("reuse", {})))
     too_large = review_scope.oversized(files, groups, plan)
     if missing or too_large or any(len(paths) <= 1 for paths in groups.values()):
         return dict(plan, status="blocked", unassigned=missing, oversized=too_large,
                     error="need independent reviewers within the 1 MiB input limit")
     approval = digest(plan)
     if not args.approve:
-        return dict(plan, status="preview", approval=approval, consistency=consistency.check(files))
+        return dict(plan, status="preview", approval=approval, consistency=consistency.check(files, plan["decisions"]))
     require(args.approve == approval, "audit changed; preview again")
     path = state_path(project, approval[:32])
     require(not path.parent.exists(), "this audit was already started; check its status")
@@ -196,5 +219,10 @@ def execute(project, args):
     finally:
         run["finished_at"] = now()
         run["metrics"] = metrics.summary(run)
+        if repair_of and run["status"] == "completed":
+            run["repair_result"] = repair.outcome(scope, run["comparison"], baseline[0]["findings"],
+                run["reviews"][-1]["findings"], source.get("metrics", {}), run["metrics"])
+            if scope["reuse"] and run["review_status"] == "clear":
+                run.update(review_status="limited", stop_reason="partial_review")
         save(path, run)
     return run

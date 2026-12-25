@@ -2,13 +2,16 @@
 import re
 from decimal import Decimal
 
+import milestones
+import recovery
+
 DATA = "reports/03_design/data-layer-design.md"
-API = "reports/03_design/api-specifications/operation-contracts.md"
+API = recovery.API
 SECURITY = "reports/08_infrastructure/security-design.md"
 DOCUMENTS = (DATA, API, SECURITY)
 PHASES = ("design-data-layer", "design-api", "design-security")
 TOPICS = ("identity", "credentials", "idempotency")
-MIGRATION = "reports/03_design/transformation-plan.md"
+MIGRATION = milestones.MIGRATION
 INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
 PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 POLICY_FILES = dict(zip(("design-microservices", *PHASES), (MIGRATION, *DOCUMENTS)))
@@ -48,7 +51,7 @@ def policy_prompt(phase):
             "Use none only if inapplicable and unknown for an unresolved choice. "
             "Match the prose, test expectations and accepted answers. Until administrator access "
             "is verifiable keep privileged operations closed. Do not assert acceptance of a default. "
-            + ". ".join(items) + ". ")
+            + ". ".join(items) + ". " + milestones.prompt(phase) + recovery.prompt(phase))
 
 
 def valid_budget(value):
@@ -67,6 +70,66 @@ def budget_risk(value, locations):
         return dict(finding("availability-budget", "risk", ["*"], locations, False),
                     budget_minutes=format(budget.normalize(), "f"), rto_minutes=str(minutes))
     return None
+
+
+def answer_policies(answers):
+    """Bind explicit decisions to their question IDs. Never infer a value from options or defaults."""
+    result = {}
+    for key, answer in sorted(answers.items()):
+        text = answer.strip()
+        match = re.fullmatch(r"nexus-policy\s+([a-z-]+)\s*=\s*([a-z0-9./-]+)", text)
+        if match:
+            topic, value = match.groups()
+            if value == "unknown":
+                continue
+            if topic not in POLICIES or not (value in POLICIES[topic][1] or
+                                             topic == "availability-budget" and valid_budget(value)):
+                raise ValueError("invalid explicit policy for " + key)
+        # Accept the existing EC answer format without treating mentions or alternatives as choices.
+        elif re.fullmatch(r"全レプリカ共通のカウンターで入口にて集計する。"
+                          r"(?:超過時は業務処理前に429と Retry-After を返す。)?", text):
+            topic, value = "rate-limit-location", "gateway"
+        elif re.fullmatch(r"(?:T-\d+ 完了直後から)?管理操作を全員拒否する。"
+                          r"(?:旧管理経路を廃止し、T-\d+ で外部認証と管理者限定の試験が通った後だけ開放する。"
+                          r"(?:未認証は401、認証済みの権限不足は403、非公開対象は404とする。)?)?", text):
+            topic, value = "interim-admin", "deny"
+        else:
+            continue
+        result.setdefault(topic, {}).setdefault(value, []).append(key)
+    return result
+
+
+def decision_scope(decisions):
+    return {topic: {name: path for name, path in POLICY_FILES.items() if path in POLICIES[topic][0]}
+            for topic in decisions}
+
+
+def for_phase(decisions, name, scope=None):
+    if scope is None:
+        scope = decision_scope(decisions)
+    return {k: v for k, v in decisions.items() if name in scope[k]}
+
+
+def answer_issues(files, decisions):
+    """Compare against the approved answer even when every author agrees with each other."""
+    rows = policy_rows(files)
+    for topic, choices in decisions.items():
+        paths = POLICIES[topic][0]
+        locations = [rows[topic].get(p, dict(path=p, line=None, value="unknown")) for p in paths]
+        if topic == "rate-limit-location" and "both" not in choices:
+            # Check the diagram even if both policy tables agree with the answer.
+            locations.extend(loc for name, loc in prose_evidence(files)
+                             if name == topic and loc["value"] not in choices)
+        values = {loc["value"] for loc in locations}
+        if len(choices) != 1:
+            kind = "contradictory_answers"
+        elif values - {"unknown"} - choices.keys():
+            kind = "answer_conflict"
+        elif "unknown" in values:
+            kind = "missing_decision"
+        else:
+            continue
+        yield dict(finding(topic, kind, ["*"], locations, True), answers=choices)
 
 
 def policy_rows(files):
@@ -272,10 +335,15 @@ def legacy(files):
     return issues
 
 
-def check(files):
+def check(files, decisions=None):
     rows = declarations(files)
     operations = sorted({op for table in rows.values() for op in table})
-    issues = policies(files)
+    issues = list(answer_issues(files, decisions)) if decisions else []
+    covered = {i["topic"] for i in issues}
+    issues.extend(i for i in policies(files) if i["topic"] not in covered or i["kind"] == "risk")
+    if MIGRATION in files and milestones.GUIDE in files:
+        issues.extend(milestones.check(files))
+        issues.extend(recovery.check(files))
     if not operations:
         return issues + legacy(files)
     for operation in operations:

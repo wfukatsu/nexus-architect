@@ -39,6 +39,7 @@ class Analysis(unittest.TestCase):
         self.calls = []
         self.dispatches = itertools.count(1)
         self.received = []
+        self.repair_notes = {}
         self.fail_phase = None
         self.bad_evidence = False
         self.upstream = {}
@@ -71,6 +72,9 @@ class Analysis(unittest.TestCase):
         attempt = "%s-%d" % (phase, next(self.dispatches))
         update(task="task-" + attempt, dispatch="ctx-" + attempt, worker_status="completed")
         folder = workspace / request["project"]
+        notes = folder / "work/repair-findings.json"
+        if notes.exists():
+            self.repair_notes[phase] = json.loads(notes.read_text())
         self.sources[phase] = (folder / "main.py").is_file()
         if self.sources[phase]:
             self.received.append((folder / "main.py").read_text(encoding="utf-8"))
@@ -119,6 +123,17 @@ class Analysis(unittest.TestCase):
             for topic, (paths, _, _) in consistency.POLICIES.items():
                 if rel in paths:
                     body += f"| nexus-policy | {topic} | none |\n"
+            flows = {"transformation-plan.md": ("migration",), "deployment-guide.md": ("initial", "update")}
+            for flow in flows.get(path.name, ()):
+                body += (f"| nexus-step | {flow} | A | start | 1 | - | - | - |\n"
+                         f"| nexus-step | {flow} | A | pass | 2 | gate | - | traffic |\n"
+                         f"| nexus-step | {flow} | traffic | open | 3 | - | gate | - |\n")
+            if path.name == "operation-contracts.md":
+                body += "| nexus-effect | none | none |\n"
+            if path.name == "deployment-guide.md":
+                for fault in ("schema", "auth", "secrets", "critical-fixes"):
+                    body += (f"| nexus-recovery | rollback | {fault} | new DB | forward-only | ops | "
+                             "patch | compatible | run smoke checks | untested | - |\n")
             body += self.extra_text.get(rel, "")
             path.write_bytes(b"bad" if phase == self.fail_phase else body.replace("\n", "\r\n").encode())
         handoff = dict(questions=[dict(question="登録 | 取消?", options="A / B", owner="team",
@@ -368,6 +383,29 @@ class Analysis(unittest.TestCase):
         self.assertIn(("evaluate-mmi", "codex"), self.calls)
         self.assertIn("Who owns migration?", self.upstream["evaluate-mmi"])
 
+    def test_late_policy_is_bound_to_earlier_consumers_and_their_cache(self):
+        import followup
+        import rerun
+        import handoff
+        self.phase_questions = {"design-infrastructure": [
+            dict(question="Where to rate limit?", options="gateway / application",
+                 owner="ops", role="architect", impact="ingress")]}
+        source, reports = followup.source(self.project, self.full_source()["id"])
+        answers = {"OQ-001": "nexus-policy rate-limit-location=gateway"}
+        preview = rerun.impact(source, reports, source, answers)
+        self.assertEqual(preview["decision_scope"]["rate-limit-location"],
+                         {"design-security": consistency.SECURITY, "design-infrastructure": consistency.INFRA})
+        self.assertIn("design-security", preview["direct"])
+        self.assertIn("OQ-001", preview["references"]["design-security"])
+        self.assertEqual(preview["cache"]["design-security"]["reason"], "approved_policy_changed")
+        self.assertNotIn("design-data-layer", preview["direct"])
+        run = dict(source, impact=preview, applied_answers=answers)
+        view = handoff.views(run, [], answers, current="design-security")["work/context.md"]
+        self.assertIn("rate-limit-location = gateway", view)
+        self.assertIn("OQ-001", view)
+        self.assertNotIn("rate-limit-location", handoff.views(
+            run, [], answers, current="design-data-layer")["work/context.md"])
+
     def test_policy_refresh_includes_the_migration_author_without_resending_source(self):
         import rerun
         import followup
@@ -422,6 +460,26 @@ class Analysis(unittest.TestCase):
         for name in ("design-data-layer", "design-api", "design-security"):
             self.assertEqual(plan["cache"][name]["reason"], "instructions_changed")
             self.assertIn(name, plan["direct"])
+
+    def test_cross_phase_answer_links_reach_rerun_and_audit_previews(self):
+        q = dict(question="API-Q7 Support retries?", options="yes / no",
+                 role="architect", owner="ops", impact="design")
+        self.phase_questions = {"design-api": [q], "design-infrastructure": [
+            dict(q, question="INF-N3 Support retries？")]}
+        source = self.full_source()
+        key = "--run=" + source["id"]
+        form = self.command(key, mode="questions")["template"]
+        self.assertEqual(form["answers"], {"OQ-001": ""})
+        form["answers"] = {"OQ-002": "yes"}
+        path = self.project / "answers.json"
+        path.write_text(json.dumps(form), encoding="utf-8")
+        args = [key, "--answers=" + str(path)]
+        plan = self.command(*args, mode="rerun")
+        self.assertTrue({"design-api", "design-infrastructure"} <= set(plan["direct"]))
+        audit = self.command(*args, "--reviewers=codex,claude", mode="audit")
+        self.assertEqual(audit["question_links"], plan["question_links"])
+        self.assertEqual(audit["question_links"][0]["sources"], ["OQ-002"])
+        self.assertEqual(audit["unanswered"], [])
 
     def test_late_design_answers_invalidate_relevant_plans_without_sharing_retention(self):
         self.extra_text = {
@@ -515,6 +573,61 @@ class Analysis(unittest.TestCase):
         self.assertEqual(audit["review_status"], "findings")
         self.command("--run=" + audit["id"], "--repo=example/shop", mode="delivery", rc=1)
 
+    def test_repair_binds_findings_separate_approval_and_rechecks_affected_reports(self):
+        import comparison
+        import repair
+        self.assertTrue(callable(getattr(repair, "execute", None)))
+        source = self.full_source()
+        target = source["outputs"]["design-infrastructure"][0]
+        audit_args = ["--run=" + source["id"], "--reviewers=codex,claude"]
+        audit_plan = self.command(*audit_args, mode="audit")
+        finding = dict(path=target, evidence="# Test", issue="[edit] clarify rollout", severity="major")
+        def reviewer(agent, files, *args, prior=None, **kwargs):
+            answer = dict(summary="read", reviewed=list(files), limitations=[], findings=[])
+            if prior is None and target in files:
+                answer["findings"] = [finding]
+            if prior is not None:
+                self.assertNotIn(source["outputs"]["investigate"][0], files)
+                self.assertNotEqual(agent, source["phases"]["design-infrastructure"]["agent"])
+                answer["resolutions"] = [dict(key=k, path=target, evidence="Verified rollout order.") for k in prior]
+            return answer
+        with patch("adapters.supervised", reviewer):
+            audit = self.command(*audit_args, "--approve=" + audit_plan["approval"], mode="audit")
+        key = comparison.key(audit["reviews"][-1]["findings"][0])
+        args = ["--run=" + audit["id"], "--finding=" + key, "--max-rounds=1"]
+        self.calls.clear()
+        draft = self.command(*args, mode="repair")
+        self.assertEqual(draft["order"], ["design-infrastructure"])
+        self.assertTrue(draft["repair"]["predicted_recheck"])
+        self.command(*args, "--approve=wrong", mode="repair", rc=1)
+        self.command(*args, "--finding=unknown", mode="repair", rc=1)
+        self.assertFalse(self.calls)
+        self.extra_text[target] = "Verified rollout order.\n"
+        approved = "--approve=" + draft["approval"]
+        fixed = self.command(*args, approved, mode="repair")
+        self.assertEqual(self.repair_notes["design-infrastructure"][0]["key"], key)
+        self.assertEqual(len(self.calls), 1)
+        self.command(*args, approved, mode="repair", rc=1)
+        self.assertEqual(len(self.calls), 1)
+        next_args = [args[0], "--candidate=" + fixed["id"]]
+        preview = self.command(*next_args, mode="repair")
+        self.assertIn(target, preview["repair"]["recheck"])
+        self.assertIn(source["outputs"]["investigate"][0], preview["repair"]["reuse"])
+        self.assertNotIn(target, preview["assignments"].get("claude", []))
+        with patch("adapters.supervised", side_effect=AssertionError):
+            self.command(*next_args, approved, mode="repair", rc=1)
+        with patch("adapters.supervised", reviewer):
+            done = self.command(*next_args, "--approve=" + preview["approval"], mode="repair")
+        self.assertEqual(done["repair_result"]["before"], [key])
+        self.assertEqual(done["repair_result"]["after"], [])
+        self.assertIsNotNone(done["repair_result"]["wall_s"])
+        self.assertEqual(done["repair_result"]["usage_coverage"], 0)
+        self.assertEqual(done["comparison"]["counts"]["major"]["resolved"], 1)
+        self.assertNotEqual(done["review_status"], "clear")
+        loaded, _ = comparison.read_audit(self.project, done["id"])
+        self.assertEqual(loaded["id"], done["id"])
+        self.command("--run=" + done["id"], "--repo=example/shop", mode="delivery", rc=1)
+
     def test_full_audit_excludes_authors_and_reviews_the_patch_again(self):
         source = self.full_source()
         args = ["--run=" + source["id"], "--reviewers=codex,claude,antigravity", "--max-revisions=1"]
@@ -522,12 +635,16 @@ class Analysis(unittest.TestCase):
         self.command(*args, "--reviewers=codex", mode="audit", rc=1)
         preview = self.command(*args, mode="audit")
         self.assertEqual(preview["unanswered"], ["OQ-001"])
+        self.assertTrue(any(preview["references"].values()))
+        self.assertTrue(all(size > 0 for size in preview["input_bytes"].values()))
         for phase, record in source["phases"].items():
             for rel in record.get("artifacts", source["outputs"][phase]):
                 self.assertNotIn(rel, preview["assignments"].get(record["agent"], []))
                 self.assertTrue(any(rel in files for files in preview["assignments"].values()))
         def reviewer(agent, files, language, timeout, workspace, run, update, **kwargs):
             self.assertEqual(set(files), set(preview["assignments"][agent]))
+            self.assertEqual(set(kwargs.get("references", {})), set(preview["references"][agent]))
+            self.assertFalse(set(files).intersection(preview["references"][agent]))
             findings = []
             if path in files and "Corrected heading" not in files[path]:
                 findings.append(dict(path=path, severity="minor", evidence="# Test",
@@ -572,8 +689,9 @@ class Analysis(unittest.TestCase):
 
     def test_new_audit_requires_independent_evidence_to_resolve_a_critical_issue(self):
         from consistency import DATA
+        limits = []
         def reviewer(agent, files, *args, prior=None, **kwargs):
-            answer = dict(reviewed=list(files), summary="read", limitations=[], findings=[])
+            answer = dict(reviewed=list(files), summary="read", limitations=limits, findings=[])
             if prior is None and DATA in files:
                 answer["findings"] = [dict(path=DATA, severity="critical", evidence="A test report.",
                                            issue="[run] getProfile mapping is missing")]
@@ -593,7 +711,13 @@ class Analysis(unittest.TestCase):
         omitted = audit(source, baseline)
         self.assertEqual(omitted["stop_reason"], "unverified_critical")
         self.extra_text[DATA] = "getProfile uses identity_links.\n"
-        after = audit(self.full_source(), baseline)
+        revised = self.full_source()
+        limits.append(dict(reason="context only", paths=["work/context.md"], keys=[]))
+        partial = audit(revised, baseline, "--timeout=181")
+        self.assertEqual(partial["review_status"], "limited")
+        self.assertEqual(partial["comparison"]["counts"]["critical"]["resolved"], 1)
+        limits.clear()
+        after = audit(revised, baseline)
         self.assertEqual(after["review_status"], "clear")
         params = [baseline, "--run=" + after["id"]]
         result = self.command(*params, mode="compare")

@@ -1,19 +1,55 @@
-"""Measure joint, independently reviewed scopes without forwarding extra files."""
+"""Plan dependency context separately from independent review coverage."""
 import json
+from pathlib import PurePosixPath
 
 import comparison
+from adapters import require
 from consistency import DATA, API, SECURITY
 from inputs import MAX_BYTES
+import handoff
+
+
+def references(source, groups, files):
+    """Map each extra upstream report to its assigned consumers. Never follow links in prose."""
+    outputs = {name: handoff.paths(source, name) for name in source["phases"]}
+    for name, paths in outputs.items():
+        require(paths and name in source["dependencies"], "missing audit dependency information: " + name)
+        for path in paths:
+            require(path.startswith("reports/") and ".." not in PurePosixPath(path).parts
+                    and "\\" not in path and path in files, "missing or unsafe dependency report: " + path)
+    result = {}
+    for agent, assigned in groups.items():
+        refs = {}
+        for name, targets in outputs.items():
+            consumers = set(targets).intersection(assigned)
+            if not consumers:
+                continue
+            for dep in source["dependencies"][name]:
+                require(dep in outputs, "missing dependency phase: " + dep)
+                for path in outputs[dep]:
+                    if path not in assigned:
+                        refs.setdefault(path, set()).update(consumers)
+        result[agent] = {p: sorted(targets) for p, targets in sorted(refs.items())}
+    return result
+
+
+def input_bytes(files, groups, plan):
+    """Count the UTF-8 JSON documents written by supervised(), including escaping and keys."""
+    sizes = {}
+    for agent, paths in groups.items():
+        parts = [{p: files[p] for p in paths}]
+        prior = comparison.prior_for(plan, agent)
+        if prior is not None:
+            parts.append(prior)
+        refs = plan.get("references", {}).get(agent, {})
+        if refs:
+            parts.append({p: files[p] for p in refs})
+        sizes[agent] = sum(len(json.dumps(part, ensure_ascii=False).encode()) for part in parts)
+    return sizes
 
 
 def oversized(files, groups, plan=None, limit=MAX_BYTES):
-    over = []
-    for agent, paths in groups.items():
-        prior = comparison.prior_for(plan or {}, agent)
-        extra = len(json.dumps(prior, ensure_ascii=False).encode()) if prior is not None else 0
-        if extra + sum(len(files[p].encode()) for p in paths) > limit:
-            over.append(agent)
-    return over
+    return [a for a, size in input_bytes(files, groups, plan or {}).items() if size > limit]
 
 
 def coverage(files, groups, records=None, limit=MAX_BYTES, plan=None):

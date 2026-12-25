@@ -23,6 +23,8 @@ import profiles
 import design_review
 import design_outputs
 import consistency
+import milestones
+import recovery
 import phase_stamp
 import phase_cache
 import skill_paths
@@ -190,6 +192,12 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
     with tempfile.TemporaryDirectory(dir=workspace, prefix="nx-analysis-") as tmp:
         folder = Path(tmp)
         target = folder / "project"
+        guidance = ""
+        notes = run.get("impact", {}).get("repair", {}).get("notes", {}).get(name)
+        if notes:
+            import repair
+            prior = {**prior, "work/repair-findings.json": json.dumps(notes, ensure_ascii=False)}
+            guidance = repair.GUIDANCE
         put(target, {**sources, **prior})
         put(folder / "kit", kit)
         update(input_bytes=sum(len(s.encode("utf-8")) for d in (sources, prior, kit) for s in d.values()))
@@ -209,7 +217,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                  consistency.policy_prompt(name) +
                  design_outputs.retry_guidance(phase.get("history", [])) +
                  "Create the listed outputs relative to project. Apply the Markdown rules only to .md files. ")
-                + handoff.INSTRUCTION +
+                + handoff.INSTRUCTION + guidance +
                 (handoff.REAPPLY if run.get("applied_answers") else "") +
                 "Write only the reports and handoff.json. The coordinator handles validation and audit. "
                 "Write in the requested language. Include YAML title, schema_version: 1, generated_at and "
@@ -233,6 +241,8 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
             design_outputs.validate(stage, files)
             consistency.declarations(files)
             consistency.policies(files, required_phase=name)
+            milestones.require_plan(files, name)
+            recovery.require_plan(files, name)
     return files, data
 
 
@@ -352,9 +362,9 @@ def execute(path, run, workspace, sources, kits, prior, cache=None):
                             # Preserve the original question IDs even when a worker stops asking.
                             old = record["handoff"]["questions"]
                             handoff.reconcile(data["questions"], old)
-                            keys = {handoff.question_key(q["question"]) for q in old}
+                            keys = {handoff.identity(q) for q in old}
                             data["questions"] = [q for q in data["questions"]
-                                                 if handoff.question_key(q["question"]) not in keys]
+                                                 if handoff.identity(q) not in keys]
                         record["handoff"] = handoff.assign(output, run, name, data)
                         if "applied_answers" in run:
                             data["questions"] = old + data["questions"]
@@ -375,7 +385,7 @@ def execute(path, run, workspace, sources, kits, prior, cache=None):
             phase_cache.verify_bytes(run, cache[1], output)
             import followup
             run["question_progress"] = followup.question_progress(cache[0], run)
-        run["consistency"] = consistency.check(prior)
+        run["consistency"] = consistency.check(prior, consistency.answer_policies(run.get("applied_answers", {})))
     if done and run["reviewers"]:
         def revise(files, findings, number):
             return revision(path, run, workspace, kits["redesign"], prior, files, findings, number)

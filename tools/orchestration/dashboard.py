@@ -43,9 +43,9 @@ def quality(run, latest, findings):
     full = run.get("scope") == "full-design"
     if (full and run.get("mode") == "analysis" and run.get("phases")
             and all(p.get("handoff") and p["status"] == "completed" for p in run["phases"].values())):
-        from handoff import question_groups
+        import question_links
         answers = run.get("applied_answers", {})
-        unanswered = sum(not any(answers.get(i) for i in group["ids"]) for group in question_groups(run))
+        unanswered = sum(not question_links.answered(g, answers) for g in question_links.groups(run))
     severity = {s: sum(f.get("severity") == s for f in findings) for s in ("critical", "major", "minor")}
     conflicts = sum(i["severity"] == "critical" for i in latest.get("consistency", run.get("consistency", [])))
     groups = latest.get("grouped_findings", [])
@@ -67,7 +67,7 @@ def quality(run, latest, findings):
     else:
         action = "inspect_results"
     questions = run.get("question_progress", {})
-    delta = ({key: len(questions[key]) for key in ("new", "carried", "answered", "reopened")}
+    delta = ({key: len(questions.get(key, [])) for key in ("new", "carried", "answered", "reopened", "duplicates")}
              if questions else {})
     return dict(unanswered=unanswered, severity=severity, design_conflicts=conflicts,
                 question_counts=delta, stalled=bool(questions.get("stalled")),
@@ -206,7 +206,8 @@ def render(data, lang):
                  + "  ".join(f"{s} {n}" for s, n in q["severity"].items()))
     if q["question_counts"]:
         counts = q["question_counts"]
-        labels = ("新規", "継続", "回答済みへ移行", "再確認") if ja else ("new", "carried", "answered", "reopened")
+        labels = (("新規", "継続", "回答済みへ移行", "再確認", "重複") if ja else
+                  ("new", "carried", "answered", "reopened", "duplicates"))
         lines.append("  ".join(f"{label} {n}" for label, n in zip(labels, counts.values())))
         if q["stalled"]:
             lines.append("未回答が減っていません。再実行前に質問と担当を確認してください。" if ja else

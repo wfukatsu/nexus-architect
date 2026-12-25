@@ -183,9 +183,23 @@ def main(argv):
     compare.add_argument("--baseline", required=True)
     compare.add_argument("--design-only", action="store_true")
     compare.add_argument("--local-usage", type=Path)
+    history = commands.add_parser("history", allow_abbrev=False)
+    history.add_argument("project")
+    history.add_argument("--run", required=True, action="append")
+    history.add_argument("--format", choices=("json", "text"), default="json")
+    history.add_argument("--lang", choices=("en", "ja"), default="en")
     triage = commands.add_parser("triage", allow_abbrev=False)
     triage.add_argument("project")
     triage.add_argument("--run", required=True)
+    repair = commands.add_parser("repair", allow_abbrev=False)
+    repair.add_argument("project")
+    repair.add_argument("--run", required=True)
+    repair.add_argument("--answers")
+    repair.add_argument("--finding", action="append", default=[])
+    repair.add_argument("--max-rounds", type=int, choices=range(1, 4))
+    repair.add_argument("--candidate")
+    repair.add_argument("--reviewers")
+    repair.add_argument("--approve")
     delivery = commands.add_parser("delivery", allow_abbrev=False)
     delivery.add_argument("project")
     delivery.add_argument("--run", required=True)
@@ -207,13 +221,16 @@ def main(argv):
             import consistency
             import followup
             run, files = followup.source(project, args.run)
-            run["consistency"] = consistency.check(files)
+            run["consistency"] = consistency.check(files, consistency.answer_policies(run.get("applied_answers", {})))
             if args.interactive:
                 require(args.answers and sys.stdin.isatty(), "--interactive needs --answers and a terminal")
                 result = followup.interview(run, args.answers, sys.stdin)
                 result["status"] = "saved"
             else:
-                result, _ = followup.questions(run, args.answers)
+                result, answers = followup.questions(run, args.answers)
+                result["decisions"] = consistency.answer_policies(answers)
+                result["decision_scope"] = consistency.decision_scope(result["decisions"])
+                result["consistency"] = consistency.check(files, result["decisions"])
                 result["status"] = "preview"
         elif args.command == "rerun":
             import rerun
@@ -224,9 +241,18 @@ def main(argv):
         elif args.command == "compare":
             import comparison
             result = comparison.execute(project, args)
+        elif args.command == "history":
+            import audit_history
+            result = audit_history.execute(project, args.run)
+            if args.format == "text":
+                print(audit_history.render(result, args.lang))
+                return 0
         elif args.command == "triage":
             import remediation
             result = remediation.inspect(project, args.run)
+        elif args.command == "repair":
+            import repair
+            result = repair.execute(project, args)
         elif args.command == "delivery":
             import delivery
             require(bool(args.evidence) == (args.stage in ("backlog", "publish", "ci")),

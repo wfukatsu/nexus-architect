@@ -84,9 +84,21 @@ def impact(source, reports, plan, answers, force=()):
               if any(re.search(pattern, q["question"] + " " + q["impact"], re.I)
                      for pattern in followup.TOPICS.values())}
     direct, paths, references, new_references = [], {}, {}, {}
+    decisions = consistency.answer_policies(answers)
+    previous_decisions = source.get("impact", {}).get("decisions", {})
+    previous_targets = source.get("impact", {}).get("decision_scope", {})
+    decision_changes = []
     for name in ordered:
         paths[name] = handoff.paths(source, name)
         ids = {q["id"] for q in source["phases"][name]["handoff"]["questions"]}
+        scoped = consistency.for_phase(decisions, name)
+        previous_scope = consistency.for_phase(previous_decisions, name, previous_targets)
+        for scope in (scoped, previous_scope):
+            for choices in scope.values():
+                for keys in choices.values():
+                    ids.update(keys)
+        if scoped != previous_scope:
+            decision_changes.append(name)
         if name in consistency.PHASES:
             ids.update(shared)
         for path in paths[name]:
@@ -99,13 +111,15 @@ def impact(source, reports, plan, answers, force=()):
             missing = linked.intersection(answers).difference(previous, changed)
             if missing:
                 new_references[name] = sorted(missing)
-        if ids.intersection(changed) or name in new_references or name in forced or name in updated:
+        if (ids.intersection(changed) or name in new_references or name in forced
+                or name in updated or name in decision_changes):
             direct.append(name)
         references[name] = sorted(ids.intersection(set(answers) | set(changed)))
     indirect = followup.downstream(source, direct)
-    if forced or updated:
+    refresh = forced | set(updated) | set(decision_changes)
+    if refresh:
         # Include every possible consumer in the approved plan before the worker can change a handoff.
-        first = next(i for i, batch in enumerate(plan["batches"]) if (forced | set(updated)).intersection(batch))
+        first = next(i for i, batch in enumerate(plan["batches"]) if refresh.intersection(batch))
         later = {n for batch in plan["batches"][first + 1:] for n in batch}
         indirect = [n for n in ordered if n not in direct and (n in indirect or n in later)]
     order = [n for n in ordered if n in direct or n in indirect]
@@ -117,10 +131,13 @@ def impact(source, reports, plan, answers, force=()):
                 reuse=[n for n in ordered if n not in order],
                 routes={n: plan["routes"][n] for n in order},
                 inputs={n: plan["inputs"][n] for n in order}, recovery=plan.get("recovery", {}))
+    preview["decisions"] = decisions
+    preview["decision_scope"] = consistency.decision_scope(decisions)
+    preview["decision_changes"] = decision_changes
     preview["instructions_changed"] = updated
     if new_references:
         preview["new_references"] = new_references
-    preview["conditional"] = indirect if (forced or updated) and not changed else []
+    preview["conditional"] = indirect if refresh and not changed else []
     preview["cache"] = phase_cache.decisions(source, preview, forced)
     return preview
 
@@ -138,14 +155,23 @@ def candidate_inputs(source, preview, reports):
     return phases, prior
 
 
-def execute(project, args):
+def execute(project, args, repair_plan=None):
     source, reports = followup.source(project, args.run)
     plan, sources, kits = verify_plan(project, source)
     require(all(safe_path(project, "work/orchestration/" + args.run + "/output/" + p).read_bytes()
                 == body.encode("utf-8") for p, body in reports.items()), "original report bytes changed")
-    _, answers = followup.questions(source, args.answers)
+    listing, answers = followup.questions(source, args.answers)
+    if listing["answer_conflicts"]:
+        return dict(status="blocked", conflicting_answers=listing["answer_conflicts"])
     require(args.answers or args.force, "provide --answers or --force")
     preview = impact(source, reports, plan, answers, args.force)
+    preview["question_links"] = listing["question_links"]
+    if repair_plan:
+        import repair
+        repair.bind(preview, repair_plan)
+    conflicts = [topic for topic, choices in preview["decisions"].items() if len(choices) > 1]
+    if conflicts:
+        return dict(preview, status="blocked", conflicting_answers=conflicts)
     approval = digest(preview)
     if not args.approve:
         return dict(preview, status="preview" if preview["order"] else "unchanged", approval=approval)
@@ -155,8 +181,9 @@ def execute(project, args):
     workspace = adapters.preflight(project, agents)
     require(str(workspace) == plan["coordinator"], "start at the dedicated coordinator root")
     with file_lock.locked(str(safe_path(project, "work/orchestration/analysis.lock")), timeout=0):
-        key = uuid.uuid4().hex
+        key = approval[:32] if repair_plan else uuid.uuid4().hex
         path = state_path(project, key)
+        require(not path.parent.exists(), "repair already started; inspect its status")
         output = safe_path(path.parent, "output")
         phases, prior = candidate_inputs(source, preview, reports)
         run = dict(plan, approval=digest(plan), id=key, started_at=now(), output=str(output), cache_version=1,

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import consistency
 import comparison
+import review_result
 import followup
 import handoff
 from inputs import digest
@@ -21,6 +22,36 @@ PROBLEMS = "reports/03_design/api-specifications/problem-types.md"
 
 
 class Consistency(unittest.TestCase):
+    def test_approved_answers_override_consensus_and_preserve_provenance(self):
+        decisions = consistency.answer_policies({
+            "OQ-070": "全レプリカ共通のカウンターで入口にて集計する。超過時は業務処理前に429と Retry-After を返す。",
+            "OQ-099": "nexus-policy rate-limit-location=gateway",
+            "OQ-054": "T-03 完了直後から管理操作を全員拒否する。旧管理経路を廃止し、T-06 で外部認証と管理者限定の試験が通った後だけ開放する。未認証は401、認証済みの権限不足は403、非公開対象は404とする。",
+            "OQ-199": "gateway or application?", "OQ-200": "nexus-policy parallel-replay=unknown"})
+        self.assertEqual(set(decisions), {"rate-limit-location", "interim-admin"})
+        self.assertEqual(decisions["rate-limit-location"], {"gateway": ["OQ-070", "OQ-099"]})
+        docs = dict.fromkeys((DATA, API, SECURITY),
+                             "| nexus-check | * | users | external | principal+operation+key |\n")
+        for p in (API, SECURITY, consistency.MIGRATION):
+            docs[p] = docs.get(p, "") + "| nexus-policy | interim-admin | deny |\n"
+        for p in (SECURITY, INFRA):
+            docs[p] = docs.get(p, "") + "| nexus-policy | rate-limit-location | application |\n"
+        self.assertFalse(consistency.check(docs))
+        issue, = consistency.check(docs, decisions)
+        self.assertEqual((issue["kind"], issue["severity"]), ("answer_conflict", "critical"))
+        self.assertEqual(issue["answers"], decisions["rate-limit-location"])
+        for p in (SECURITY, INFRA):
+            docs[p] = docs[p].replace("application", "gateway")
+        self.assertFalse(consistency.check(docs, decisions))
+        diagram = docs[SECURITY] + 'アプリ内の `PF`\n  PF["PF 流量制限"]'
+        clash, = consistency.check({**docs, SECURITY: diagram}, decisions)
+        self.assertEqual((clash["kind"], clash["severity"]), ("answer_conflict", "critical"))
+        del docs[INFRA]
+        self.assertEqual(consistency.check(docs, decisions)[0]["kind"], "missing_decision")
+        choices = consistency.answer_policies({"OQ-001": "nexus-policy interim-admin=allow",
+                                               "OQ-002": "nexus-policy interim-admin=deny"})
+        self.assertEqual(consistency.check(docs, choices)[0]["kind"], "contradictory_answers")
+
     def test_public_replay_codes_and_rate_limit_owner(self):
         docs = dict.fromkeys((DATA, API, SECURITY),
                              "| nexus-check | * | users | external | principal+operation+key |\n"
@@ -186,6 +217,89 @@ class Consistency(unittest.TestCase):
 
 
 class Interview(unittest.TestCase):
+    def test_cross_phase_synonyms_retain_ids_answer_source_and_original_digest(self):
+        original = dict(id="OQ-044", question="ANL-Q5 商品登録時に在庫行をどう用意するか。",
+                        options="登録時に在庫ゼロで自動作成 / 管理者の在庫設定操作を別に設ける",
+                        owner="事業責任者", role="architect", impact="analysis")
+        alias = dict(original, id="OQ-056", question="OQ-044 商品の在庫行をいつ作るか。",
+                     options="商品登録時にゼロで作成 / 管理者が別途設定", impact="inventory")
+        later = dict(alias, id="OQ-076", question="OQ-056 OQ-044 商品の在庫行をいつ作るか。")
+        run = dict(id="a" * 32, phases={"a": dict(handoff=dict(questions=[original])),
+                                        "b": dict(handoff=dict(questions=[alias, later]))})
+        legacy = dict(run=run["id"], questions_digest=digest(handoff.question_groups(run)),
+                      answers={"OQ-056": "登録時にゼロで作成"})
+        self.path.write_text(json.dumps(legacy), encoding="utf-8")
+        listing, answers = followup.questions(run, self.path)
+        self.assertEqual(listing["unanswered"], [])
+        self.assertEqual(answers, dict.fromkeys(["OQ-044", "OQ-056", "OQ-076"], "登録時にゼロで作成"))
+        link, = listing["question_links"]
+        self.assertEqual(link["canonical"], "OQ-044")
+        self.assertEqual(link["sources"], ["OQ-056"])
+        self.assertEqual(link["phases"], ["a", "b"])
+        self.assertEqual(link["owner"], "事業責任者")
+        run.update(batches=[["a"], ["b"]], dependencies={"a": [], "b": []}, outputs={"a": [], "b": []})
+        for record in run["phases"].values():
+            record["handoff"]["decisions"] = []
+        context = handoff.views(run, ["a", "b"], answers, links=[link])["work/context.md"]
+        self.assertIn("OQ-044 answer source: OQ-056", context)
+        self.assertEqual(context.count("| answered |"), 3)
+        self.assertNotIn("OQ-056", handoff.views(run, ["a"], answers, links=[link])["work/context.md"])
+        self.assertEqual(listing["template"]["questions_digest"], legacy["questions_digest"])
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), legacy)
+        candidate = dict(run, impact={"question_links": [link]}, applied_answers=answers)
+        exported = followup.questions(candidate)[0]["template"]
+        self.path.write_text(json.dumps(exported), encoding="utf-8")
+        self.assertEqual(followup.questions(candidate, self.path)[0]["question_links"], [link])
+        exported["answers"]["OQ-044"] = "別途作成"
+        self.path.write_text(json.dumps(exported), encoding="utf-8")
+        edited = followup.questions(candidate, self.path)[0]["question_links"][0]
+        self.assertEqual(edited["sources"], ["OQ-044"])
+        legacy["answers"]["OQ-076"] = "別途作成"
+        self.path.write_text(json.dumps(legacy), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "conflicting answers.*OQ-044"):
+            followup.questions(run, self.path)
+        # A stored conflict must still let an operator export a clean form.
+        inconsistent = dict(run, applied_answers=legacy["answers"])
+        pending, applied = followup.questions(inconsistent)
+        self.assertEqual(pending["answer_conflicts"], [["OQ-044", "OQ-056", "OQ-076"]])
+        self.assertEqual(pending["unanswered"], ["OQ-044"])
+        self.assertEqual(pending["template"]["answers"], {"OQ-044": ""})
+        self.assertFalse(applied)
+        progress = followup.question_progress(dict(run, applied_answers=answers), inconsistent)
+        self.assertEqual(progress["reopened"], ["OQ-044"])
+
+    def test_keep_distinct_entry_point_scope_negation_and_authority(self):
+        q = dict(id="OQ-075", question="RD-Q3 販売停止・再開を内部操作にするか。",
+                 owner="商品部", role="architect", options="はい / いいえ", impact="design")
+        own = dict(q, id="OQ-076", question="API-Q12: 販売停止・再開を内部操作にするか？")
+        rest = [dict(own, id="OQ-%03d" % i, **change) for i, change in enumerate((
+            dict(question="OQ-075 販売停止・再開の内部操作の入口をどの形にするか。"),
+            dict(question="販売停止・再開を内部操作にしないか。"),
+            dict(question="販売停止・再開を内部操作にするか（本番のみ）。"),
+            dict(owner="経理部"), dict(role="product"), dict(options="一部 / 全部"),
+            dict(impact="scope=production only")), 77)]
+        run = dict(id="a" * 32, phases={"a": dict(handoff=dict(questions=[q, own, *rest]))},
+                   applied_answers={"OQ-075": "はい"})
+        listing, answers = followup.questions(run)
+        self.assertEqual(answers, {"OQ-075": "はい", "OQ-076": "はい"})
+        self.assertEqual(set(listing["unanswered"]), {r["id"] for r in rest})
+        entry = next(g for g in listing["questions"] if "OQ-077" in g["ids"])
+        self.assertIn("OQ-075", entry["related"])
+        self.assertNotIn("answer", entry)
+
+    def test_new_duplicate_and_reopened_counts_are_independent(self):
+        q = dict(id="OQ-001", question="API-Q7: Support retries?", owner="ops", role="architect",
+                 options="yes / no", impact="initial")
+        old = dict(phases={"a": dict(handoff=dict(questions=[q]))}, applied_answers={"OQ-001": "yes"})
+        alias = dict(q, id="OQ-002", question="INF-N3 Support retries？")
+        other = dict(q, id="OQ-003", question="Who approves a retry?")
+        new = dict(phases={**old["phases"], "b": dict(handoff=dict(questions=[alias, other]))})
+        progress = followup.question_progress(old, new)
+        self.assertEqual(progress["new"], ["OQ-003"])
+        self.assertEqual(progress["reopened"], ["OQ-001"])
+        self.assertEqual(progress["duplicates"], ["OQ-002"])
+        self.assertEqual(progress["pending"], 2)
+
     def test_carry_annotation_on_new_questions_only(self):
         old = dict(id="OQ-109", question="ANL-Q13 価格と合計金額の通貨と税の扱いをどうするか。",
                    options="税込の円のみ / 税別", owner="事業責任者", role="architect", impact="analysis")
@@ -201,7 +315,7 @@ class Interview(unittest.TestCase):
             result = handoff.assign(".", run, "second", {"questions": carried})
         self.assertEqual(carried[0]["id"], old["id"])
         self.assertTrue(all(q["id"] != old["id"] for q in carried[1:]))
-        self.assertEqual(events.call_count, 3)
+        self.assertEqual(events.call_count, 4)
         self.assertEqual(original["question"], text)
         run["phases"]["second"] = dict(handoff=result)
         self.assertEqual([q["phase"] for q in handoff.question_groups(run)[0]["occurrences"]],
@@ -274,6 +388,15 @@ class Interview(unittest.TestCase):
             followup.interview(dict(self.run_data, id="b" * 32), self.path, io.StringIO(""))
         self.assertEqual(self.path.read_bytes(), before)
 
+    def test_interview_preserves_legacy_answer_source_on_checkpoint(self):
+        template = followup.questions(self.run_data)[0]["template"]
+        template["answers"]["OQ-004"] = "VM"
+        self.path.write_text(json.dumps(template), encoding="utf-8")
+        with patch("sys.stderr", io.StringIO()):
+            result = followup.interview(self.run_data, self.path, io.StringIO("1\n:quit\n"))
+        self.assertEqual(result["question_links"][0]["sources"], ["OQ-004"])
+        self.assertEqual(json.loads(self.path.read_text())["answers"]["OQ-002"], "")
+
     def test_deferred_answer_is_not_reinstated_during_resume(self):
         self.run_data["applied_answers"] = {"OQ-003": "previous"}
         template = followup.questions(self.run_data)[0]["template"]
@@ -328,6 +451,41 @@ class Comparison(unittest.TestCase):
         self.new[DATA] = "getProfile: email only OQ-023"
         self.after["proofs"] = [dict(key=comparison.key(self.issue), reviewer="codex", path=DATA,
                                      evidence=self.new[DATA])]
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+
+    def test_recheck_limits_apply_to_the_named_paths_or_keys_only(self):
+        key = comparison.key(self.issue)
+        other = dict(self.issue, issue="missing uniqueness check")
+        prior = {key: self.issue, comparison.key(other): other}
+        files = {**self.new, API: "contract"}
+        proof = dict(key=key, path=DATA, evidence=self.new[DATA])
+        answer = dict(summary="rechecked", reviewed=list(files), findings=[], resolutions=[proof])
+        scope = dict(reason="contract not verified", paths=[API], keys=[comparison.key(other)])
+        record = dict(status="completed", result=answer)
+        run = dict(id="2", reviews=[dict(agents={"codex": record}, findings=[])])
+        for limits, expected in (([scope], "resolved"), ([dict(scope, keys=[key])], "unverified"),
+                                 ([dict(scope, paths=[DATA])], "unverified"),
+                                 (["legacy"], "unverified"), ([scope, "unscoped"], "unverified")):
+            answer["limitations"] = limits
+            review_result.validate(answer, files, prior)
+            self.after = comparison.snapshot(run)
+            self.assertEqual(self.result()["items"][0]["status"], expected)
+        for bad in (dict(scope, paths=[], keys=[]), dict(scope, paths=["main.py"]),
+                    dict(scope, keys=["invalid"]), dict(scope, reason=" "),
+                    dict(scope, paths=[{}]), dict(scope, keys=None)):
+            with self.assertRaises(ValueError):
+                review_result.validate(dict(answer, limitations=[bad]), files, prior)
+
+    def test_conflicting_or_recycled_proof_is_unverified(self):
+        proof = dict(key=comparison.key(self.issue), path=DATA, evidence=self.new[DATA], reviewer="codex")
+        self.after["proofs"] = [proof]
+        self.after["findings"] = [dict(self.issue, reviewer="codex", evidence=self.new[DATA])]
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+        self.after["findings"] = []
+        self.after["proofs"].append(dict(proof, key="another"))
+        self.assertEqual(self.result()["items"][0]["status"], "unverified")
+        self.after["proofs"] = []
+        self.after["findings"] = [dict(self.issue, reviewer="claude")]
         self.assertEqual(self.result()["items"][0]["status"], "unverified")
 
 

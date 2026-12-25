@@ -107,6 +107,8 @@ def review(path, run, workspace, files, number, assignments=None):
             extra = {}
             if "baseline" in run:
                 extra["prior"] = comparison.prior_for(run, agent)
+            if run.get("references", {}).get(agent):
+                extra["references"] = {p: files[p] for p in run["references"][agent]}
             answer = adapters.supervised(agent, selected, language, run["timeout"], workspace,
                                          run["orca_run"], update, instructions=instructions, **extra)
             validate(answer, selected, extra.get("prior"))
@@ -131,7 +133,7 @@ def review(path, run, workspace, files, number, assignments=None):
         group["grouped_findings"] = review_scope.merge(group["findings"])
         if group["status"] == "clear" and any(not r["verified"] for r in group["cross_review"].values()):
             group["status"] = "limited"
-        group["consistency"] = consistency.check(files)
+        group["consistency"] = consistency.check(files, run.get("decisions"))
         if complete and consistency.blocking(group["consistency"]):
             group["status"] = "findings"
     run["review_status"] = group["status"]

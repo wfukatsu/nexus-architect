@@ -16,6 +16,14 @@ def fingerprint(run, name):
     ids = {q["id"] for n in [name, *earlier] for q in run["phases"][n]["handoff"]["questions"]}
     ids.update(run.get("impact", {}).get("references", {}).get(name, []))
     instructions = [run[k] for k in ("guidance", "handoff_spec", "design_spec")]
+    impact = run.get("impact", {})
+    links = [link for link in impact.get("question_links", [])
+             if len(link["ids"]) > 1 and set(link["ids"]) <= ids]
+    if links:
+        instructions.append(links)
+    scoped = consistency.for_phase(impact.get("decisions", {}), name, impact.get("decision_scope"))
+    if scoped:
+        instructions.append(scoped)
     if name in consistency.PHASES:
         instructions.append(run.get("consistency_spec"))
     policy = run.get("policy_spec")
@@ -55,6 +63,7 @@ def decisions(source, preview, forced):
         require(previous["result"] == record["digest"], "changed cached artifact")
         reason = ("forced" if name in forced else
                   "instructions_changed" if name in preview["instructions_changed"] else
+                  "approved_policy_changed" if name in preview.get("decision_changes", []) else
                   "answer_scope_changed" if name in preview.get("new_references", {}) else
                   "answer_changed" if name in preview["direct"] else
                   "upstream_pending" if name in preview["indirect"] else "verified_inputs")

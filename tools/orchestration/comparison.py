@@ -44,13 +44,18 @@ def matches(a, b):
             or normalized(a["evidence"]) == normalized(b["evidence"]))
 
 
-def proof_for(item, after, old, new):
+def proof_for(item, after, old, new, eligible):
     path = item["path"]
-    proofs = [p for p in after.get("proofs", []) if p["key"] == key(item)
-              and p["path"] == path and p["reviewer"] in after["coverage"].get(path, [])
-              and normalized(p["evidence"]) not in normalized(old[path])
-              and new.get(path, "").count(p["evidence"]) == 1]
-    return proofs[0] if proofs else None
+    proofs = [p for p in after.get("proofs", []) if p["path"] == path]
+    for proof in proofs:
+        quote = proof["evidence"]
+        if (proof["key"] == key(item) and proof["reviewer"] in eligible
+                and normalized(quote) not in normalized(old[path])
+                and new.get(path, "").count(quote) == 1
+                and not any(p["key"] != proof["key"] and p["evidence"] == quote for p in proofs)
+                and not any(f["path"] == path and f["evidence"] == quote for f in after["findings"])):
+            return proof
+    return None
 
 
 def compare(before, after, old, new):
@@ -60,11 +65,14 @@ def compare(before, after, old, new):
     items = []
     for a, indexes in zip(left, links):
         row = dict(status="unverified", severity=a["severity"], before=a)
-        if a["path"] in after["coverage"] and len(indexes) == 1 and claims[indexes[0]] == 1:
+        eligible = set(after["coverage"].get(a["path"], [])) - set(after.get("excluded", {}).get(key(a), []))
+        asserted = any(p["key"] == key(a) for p in after.get("proofs", []))
+        if (len(indexes) == 1 and claims[indexes[0]] == 1 and not asserted
+                and right[indexes[0]]["reviewer"] in eligible):
             row.update(status="continuing", after=right[indexes[0]])
         elif indexes:
             row["candidates"] = [right[i] for i in indexes]
-        elif proof := proof_for(a, after, old, new):
+        elif proof := proof_for(a, after, old, new, eligible):
             row.update(status="resolved", proof=proof)
         items.append(row)
     for i, b in enumerate(right):
@@ -78,32 +86,40 @@ def compare(before, after, old, new):
 
 def snapshot(run):
     group = run["reviews"][-1]
-    coverage, proofs = {}, []
+    coverage, proofs, excluded = {}, [], {}
     for agent, record in group["agents"].items():
-        if record["status"] != "completed" or record["result"]["limitations"]:
+        if record["status"] != "completed":
             continue
         answer = record["result"]
+        limits = answer["limitations"]
+        if any(isinstance(limit, str) for limit in limits):
+            continue
+        paths = {p for limit in limits for p in limit["paths"]}
+        for limit in limits:
+            for k in limit["keys"]:
+                excluded.setdefault(k, []).append(agent)
         for path in answer["reviewed"]:
-            coverage.setdefault(path, []).append(agent)
+            if path not in paths:
+                coverage.setdefault(path, []).append(agent)
         proofs.extend(dict(p, reviewer=agent) for p in answer.get("resolutions", []))
-    return dict(id=run["id"], findings=group["findings"], coverage=coverage, proofs=proofs)
+    return dict(id=run["id"], findings=group["findings"], coverage=coverage, proofs=proofs, excluded=excluded)
 
 
-def read_audit(project, audit_id):
+def read_audit(project, audit_id, depth=0):
     """Validate the source, review assignments and exact final snapshot before comparing."""
     import followup
     import full_review
+    import review_scope
     path = state_path(project, audit_id)
     run = load(path)
     require(run["mode"] == "audit" and run["status"] == "completed" and run["id"] == audit_id
             and run["project"] == str(project) and full_review.approved(run), "invalid audit")
     source, _ = followup.source(project, run["source_run"])
     require(digest(source) == run["source_digest"], "audit source changed")
-    groups = full_review.assignments(full_review.authors(source), run["reviewers"])
+    require(depth <= 3, "invalid repair chain")
     group = run["reviews"][-1]
     folder = safe_path(path.parent, "candidates/%02d" % (len(run["reviews"]) - 1))
-    require(groups == run["assignments"] and set(groups) == set(group["agents"])
-            and str(folder) == run["latest_output"], "audit scope changed")
+    require(str(folder) == run["latest_output"], "audit scope changed")
     files = {}
     for rel in run["files"]:
         file = safe_path(folder, rel)
@@ -111,6 +127,19 @@ def read_audit(project, audit_id):
                 "missing or unsafe audit artifact")
         files[rel] = file.read_bytes().decode("utf-8")
     require(digest(files) == group["input_digest"], "audit artifacts changed")
+    if run.get("repair"):
+        import repair
+        earlier, old = read_audit(project, run["baseline"]["id"], depth + 1)
+        scope, groups = repair.scope(source, files, earlier, old, run["repair"]["requested"])
+        require(scope == run["repair"] and list(groups) == run["reviewers"]
+                and run["version"] == 3 and run["baseline"]["digest"] == digest(earlier),
+                "changed repair scope")
+    else:
+        groups = full_review.assignments(full_review.authors(source), run["reviewers"])
+    require(groups == run["assignments"] and set(groups) == set(group["agents"]), "audit scope changed")
+    if run["version"] >= 2:
+        require(run["references"] == review_scope.references(source, groups, files)
+                and not review_scope.oversized(files, groups, run), "audit references or budget changed")
     findings = []
     for agent, record in group["agents"].items():
         require(record["status"] == "completed", "unfinished audit")
@@ -118,6 +147,11 @@ def read_audit(project, audit_id):
                                prior_for(run, agent))
         findings.extend(dict(f, reviewer=agent) for f in record["result"]["findings"])
     require(group["findings"] == findings, "audit findings changed")
+    if run.get("repair"):
+        delta = compare(snapshot(earlier), snapshot(run), old, files)
+        require(run["comparison"] == delta and run["repair_result"] == repair.outcome(
+                scope, delta, earlier["reviews"][-1]["findings"], findings, source.get("metrics", {}),
+                run["metrics"]), "changed repair evidence")
     return run, files
 
 
