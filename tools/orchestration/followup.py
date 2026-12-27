@@ -100,7 +100,11 @@ def choices(group):
                 option += token
                 depth += int(token in ("(", "（")) - int(token in (")", "）"))
         result.append(option.strip())
-    return list(dict.fromkeys(v for v in result if v))
+    options = {}
+    for value in result:
+        if value:
+            options.setdefault(question_links.option_key(value), value)
+    return list(options.values())
 
 
 def valid_answer(value):
@@ -115,6 +119,10 @@ def prompt(group, stream):
           (priority["fork"], priority["critical"], ", ".join(priority["downstream"])), file=sys.stderr)
     for q in group["occurrences"]:
         print(q["phase"], q["role"], q["owner"], q["impact"], file=sys.stderr)
+    if "conflicting_answers" in group:
+        print("Prior answers disagree. Confirm a common answer or defer.", file=sys.stderr)
+        for key, answer in group["conflicting_answers"].items():
+            print(key, answer, file=sys.stderr)
     options = choices(group)
     for number, option in enumerate(options, 1):
         print("%d. %s" % (number, option), file=sys.stderr)
@@ -188,6 +196,37 @@ def unique_keys(pairs):
     return result
 
 
+def group_answer(ids, applied, submitted, saved, *, from_file):
+    """Return one confirmed value, its sources and any unresolved historical disagreement."""
+    prior = {k: applied[k] for k in ids if applied.get(k)}
+    sources = [k for k in ids if k in submitted and submitted[k] != ""]
+    values = [submitted[k] for k in sources]
+    require(all(valid_answer(v) for v in values) and all(valid_answer(v) for v in prior.values()),
+            "use single-line, non-sensitive answers")
+    # A blank exported form still needs confirmation. A legacy alias in
+    # that form cannot silently settle a disagreement between prior answers.
+    disputed = len(set(prior.values())) > 1
+    if from_file and values:
+        require(len(set(values)) == 1 and (not disputed or ids[0] in sources),
+                "conflicting answers for repeated question IDs: " + ", ".join(ids)
+                + ". Confirm the decision under " + ids[0] + " before proceeding.")
+    if disputed and (not from_file or not values):
+        return "", [], prior
+    if not values:
+        return "", [], {}
+    # Preserve each contributing group's original sources when two old groups
+    # acquire one canonical ID. A propagated copy is not a new answer.
+    if prior and all(v == values[0] for v in prior.values()):
+        origins = set(prior)
+        for key in ids:
+            link = saved.get(key)
+            if link and link["sources"] and set(link["sources"]) <= prior.keys():
+                origins.difference_update(link["ids"])
+                origins.update(link["sources"])
+        sources = [k for k in ids if k in origins]
+    return values[0], sources, {}
+
+
 def questions(run, filename=None, *, preserve_ids=False):
     groups = question_links.groups(run)
     template = dict(run=run["id"], questions_digest=digest(handoff.question_groups(run)),
@@ -211,30 +250,21 @@ def questions(run, filename=None, *, preserve_ids=False):
     answers, unanswered, links, conflicts = {}, [], [], []
     previous = {r["canonical"]: r for r in run.get("impact", {}).get("question_links", [])}
     for group in groups:
-        sources = [k for k in group["ids"] if k in submitted and submitted[k] != ""]
-        values = [submitted[k] for k in sources]
-        require(all(valid_answer(v) for v in values),
-                "use single-line, non-sensitive answers")
-        if len(set(values)) > 1:
-            require(not filename, "conflicting answers for repeated question IDs: "
-                    + ", ".join(group["ids"]) + ". Confirm the decision before proceeding.")
-            conflicts.append(group["ids"])
-            group["conflicting_sources"] = sources
-            sources, values = [], []
-        if len(group["ids"]) > 1 or group["related"]:
-            saved = previous.get(group["ids"][0])
-            # Exporting a prefilled canonical slot must not reattribute a prior answer.
-            prior = [k for k in group["ids"] if applied.get(k)]
-            if values and prior and all(applied[k] == values[0] for k in prior):
-                sources = (saved["sources"] if saved and saved["sources"]
-                           and set(saved["sources"]) <= set(prior) else prior)
+        ids = group["ids"]
+        value, sources, disputed = group_answer(ids, applied, submitted, previous,
+                                                from_file=bool(filename))
+        if disputed:
+            conflicts.append(ids)
+            group["conflicting_sources"] = list(disputed)
+            group["conflicting_answers"] = disputed
+        if len(ids) > 1 or group["related"]:
             links.append(question_links.describe(group, sources))
-        if values:
-            answers.update(dict.fromkeys(group["ids"], values[0]))
-            template["answers"][group["ids"][0]] = values[0]
-            group["answer"] = values[0]
+        if value:
+            answers.update(dict.fromkeys(ids, value))
+            template["answers"][ids[0]] = value
+            group["answer"] = value
         else:
-            unanswered.append(group["ids"][0])
+            unanswered.append(ids[0])
     if filename and preserve_ids:
         # Checkpoint the original entries. Only a new response fills a canonical slot.
         template["answers"] = {**dict.fromkeys(template["answers"], ""), **submitted}

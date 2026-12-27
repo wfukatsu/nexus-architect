@@ -10,6 +10,7 @@ import audit_log
 import consistency
 import open_questions
 
+QUESTION_SCHEMA = 3
 HEADER = ("## Open Questions\n\n"
           "| ID | Question | Status | Answer | Options offered | Owner | Impact | Asked at | Role |\n"
           "|----|----------|--------|--------|-----------------|-------|--------|----------|------|\n")
@@ -88,10 +89,15 @@ def carry_key(question):
     return (question_key(CARRY_NOTE.sub("", text)), question["options"], question["owner"], question["role"])
 
 
+def referenced_text(text):
+    """Allow narrow punctuation variants only with an explicit, matching source ID."""
+    text = re.sub(r"(?<=は)、(?=[ぁ-んァ-ヶ一-龯])", "", text)
+    return re.sub(r"(?<=か)。$", "", text)
+
+
 def referenced_key(ref, key):
-    """Allow the optional Japanese topic pause only for an explicit, matching source ID."""
     text, options, owner, role = key
-    return ref, re.sub(r"(?<=は)、(?=[ぁ-んァ-ヶ一-龯])", "", text), options, owner, role
+    return ref, referenced_text(text), options, owner, role
 
 
 def reconcile(questions, previous):
@@ -180,7 +186,11 @@ def views(run, phases, answers=None, current=None, links=None):
             for q in record.get("handoff", {}).get("questions", []):
                 if phase == current or q["id"] in refs:
                     questions.setdefault(q["id"], q)
-    modern = run.get("question_schema") == 2 or any("reference" in entry for entry in (links or []))
+    # A new, explicitly linked projection may use a historical source run.
+    # Stored handoffs must still replay the exact grouping rules they were written with.
+    current_links = run.get("question_schema") == QUESTION_SCHEMA or any(
+        "reference" in entry for entry in (links or []))
+    modern = run.get("question_schema") == 2 or current_links
     if answers is not None or modern:
         if links is None:
             links = run.get("impact", {}).get("question_links")
@@ -189,7 +199,7 @@ def views(run, phases, answers=None, current=None, links=None):
             groups = question_groups(run)
         else:
             import question_links
-            groups = question_links.groups(run, legacy=not modern)
+            groups = question_links.groups(run, legacy=not modern, historical=not current_links)
             answers = dict(answers or {})
             for group in groups:
                 visible = [k for k in group["ids"] if k in questions]

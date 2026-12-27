@@ -509,7 +509,7 @@ def run_analysis(project, args):
             design_review.check_resume(run, prior)
         else:
             run = dict(plan, id=key, approval=approval, output=str(output), started_at=now(), cache_version=1,
-                       question_schema=2,
+                       question_schema=handoff.QUESTION_SCHEMA,
                        phases={n: dict(agent=a, status="pending", attempts=0) for n, a in plan["routes"].items()})
             prior = {}
         pending = {name for name, record in run["phases"].items() if record["status"] != "completed"}

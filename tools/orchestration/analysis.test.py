@@ -100,6 +100,7 @@ class Analysis(unittest.TestCase):
             response = {"schema": {"$ref": "#/components/schemas/Item"}, "example": {"id": 1}}
             problem = {"example": {"type": "https://example.org/problems/missing", "status": 404}}
             operation = {"operationId": "read", "x-authorization": {"role": "customer"},
+                         "x-nexus-requirements": ["read"],
                          "responses": {"200": {"content": {"application/json": response}},
                                        "404": {"content": {"application/problem+json": problem}}}}
             (spec / "openapi/items.yaml").write_text(json.dumps(
@@ -132,6 +133,10 @@ class Analysis(unittest.TestCase):
                 body += "| nexus-legacy | none |\n"
             if path.name in ("operation-contracts.md", "security-design.md"):
                 body += "| nexus-access | read | authenticated | public | none | - |\n"
+            if path.name == "data-layer-design.md":
+                body += "| nexus-reads | 1 | - | - | - | read | - |\n"
+            if rel in consistency.DOCUMENTS:
+                body += "| nexus-check | read | none | external | none |\n"
             if path.name == "unified-improvement-plan.md":
                 body += "| nexus-roadmap | none | none | none |\n"
             if path.name == "bounded-contexts-redesign.md":
@@ -144,9 +149,12 @@ class Analysis(unittest.TestCase):
                          f"| nexus-step | {flow} | A | pass | 2 | gate | - | traffic |\n"
                          f"| nexus-step | {flow} | traffic | open | 3 | - | gate | - |\n")
             if path.name == "transformation-plan.md":
+                for metric in ("MMI", "DDD"):
+                    body += f"| nexus-rescore | {metric} | A | self | original | reviewer | passed | proof-{metric} |\n"
                 body += "| nexus-cutover | none | none | none | none | none | none |\n"
                 body += "| nexus-access-test | none | none |\n"
             if path.name == "operation-contracts.md":
+                body += "| operationId | requirement_ids |\n|---|---|\n| read | read |\n\n"
                 body += "| nexus-effect | none | none |\n"
             if path.name == "deployment-guide.md":
                 for flow in ("initial", "update"):
@@ -240,6 +248,32 @@ class Analysis(unittest.TestCase):
                 item = dict(repeated, **change)
                 handoff.assign(".", run, "c", {"questions": [item]})
                 self.assertEqual(item["id"], "OQ-022")
+                events.assert_called_once()
+
+    def test_referenced_question_allows_a_final_japanese_period_without_changing_history(self):
+        import handoff
+        original = dict(id="OQ-175", question="RDS-Q5 監査記録を転送するか", owner="運用",
+                        options="転送 / 保持", role="architect", impact="audit")
+        for suffix, incoming in [("", "。"), ("。", "")]:
+            source = dict(original, question=original["question"] + suffix)
+            run = {"phases": {"a": {"handoff": {"questions": [source]}}}}
+            repeated = dict(original, question="OQ-175 監査記録を転送するか" + incoming)
+            del repeated["id"]
+            with patch("handoff.audit_log.append_event") as events:
+                handoff.assign(".", run, "b", {"questions": [repeated]})
+                self.assertEqual(repeated, source)
+                self.assertEqual(source["question"], original["question"] + suffix)
+                events.assert_not_called()
+        run = {"phases": {"a": {"handoff": {"questions": [original]}}}}
+        for change in (dict(question="監査記録を転送するか。"), dict(question="OQ-176 監査記録を転送するか。"),
+                       dict(question="OQ-175 監査記録を転送するか。。"), dict(owner="開発"),
+                       dict(options="転送 / 保留"), dict(impact="audit [scope=production]")):
+            with self.subTest(change=change), patch("handoff.audit_log.append_event") as events:
+                item = dict(original, question="OQ-175 監査記録を転送するか。")
+                item.update(change)
+                del item["id"]
+                handoff.assign(".", run, "b", {"questions": [item]})
+                self.assertEqual(item["id"], "OQ-176")
                 events.assert_called_once()
 
     def full_source(self):
@@ -465,8 +499,9 @@ class Analysis(unittest.TestCase):
         source, reports = followup.source(self.project, self.full_source()["id"])
         plan, _, _ = rerun.verify_plan(self.project, source)
         self.assertIsInstance(plan["policy_spec"], dict)
-        self.assertEqual(set(plan["policy_spec"]), set(consistency.POLICY_FILES) |
-                         {"investigate", "analyze", "integrate-evaluations", "map-domains", "redesign"})
+        self.assertEqual(set(plan["policy_spec"]), set(plan["routes"]))
+        for name in plan["routes"]:
+            self.assertIn("stable ID", consistency.policy_prompt(name))
         legacy_spec = digest("earlier policy")
         legacy = dict(copy.deepcopy(source), policy_spec=legacy_spec, approval=digest(dict(plan, policy_spec=legacy_spec)))
         for name, record in legacy["phases"].items():
