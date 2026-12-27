@@ -233,6 +233,30 @@ API の結果別の表で、確定する効果に `audit_outbox` が含まれる
 未実施は `untested`、証跡は `-` とします。証跡付きの `passed` も独立した検証が必要です。
 試験失敗や手順未決 `undecided` は引き渡しを止めます。
 
+### 移行時の試験と根拠を文書間で照合する
+
+新規設計では各担当への指示に次の表や拡張項目の列名が入ります。旧版の保存資料も読み込めます。
+再実行時は送信前にプレビューを確認してください。費用優先・速度優先の場合も、旧経路の一覧を含む
+分析資料が API 設計担当に渡ります。
+
+| 確認すること | 照合方法 |
+|---|---|
+| 切替後の権限 | `nexus-legacy` のメソッドとパスを `nexus-retire` の移行先または廃止記録と照合します。利用者の切替と旧経路停止には別々の根拠が必要です。契約・移行・セキュリティの `nexus-access`、`nexus-access-test`、`nexus-grant` を照合し、管理操作を公開側に残す例外には回答済みの質問 ID を求めます。 |
+| 書込み失敗後に残る記録 | 該当する OpenAPI 操作に `x-nexus-transaction` で `payment` または `stock` を指定します。データ層・契約・セキュリティの `nexus-failure` を操作と理由で突き合わせ、`nexus-payment` と `nexus-stock` を比較します。待機期限と競合の例は `nexus-wait`、`nexus-race` に記録し、未承認の値は `undecided` にします。 |
+| 既存データの読取り | 履歴照会に `x-nexus-history` を設定し、既存の文字数、本人限定のカーソルと終端・不正位置、例外データ、新規入力の制約を示します。新規の状態と旧履歴専用の状態を分けます。審査資料に集約・状態機械・イベント台帳がなければ検証は未完了です。 |
+| 復旧の再現性 | `nexus-drill` に確定直前・直後の中断、決済先との照合、通信の隔離を初回・更新別に記録します。両方で同じ記録と接続先を検査します。想定外の書込みは隔離環境で再現し、本体 DB では読取専用で差分を調べ、不一致なら受付停止を維持します。 |
+| 実行と承認の証拠 | `nexus-support` には宣言と解決版を分け、配布元、公開元の保守資料、契約、確認日、期限、運用確認を記録します。`nexus-remedy` では重大問題ごとに対策、試験、結果、証拠、承認を追跡します。検査中に記載先の URL へ接続することはありません。 |
+| 計画と図の一致 | `nexus-roadmap` に直接依存する全項目を書き、Mermaid 内で `Provider --> Consumer` を1行ずつ描きます。`nexus-transfer` を監査送信待ちの作成操作と図の関係 ID・送信先で照合します。`nexus-notification` には設定・役割・手順の参照 ID だけを書き、実際の宛先や秘密値は含めません。 |
+
+次の2行は試験計画の抜粋です。計画段階とローカルでの模擬試験は、結果と証跡の列で区別します。
+
+| nexus-drill | flow | fault | scope | action | verify | onFailure | owner | result | evidence |
+|---|---|---|---|---|---|---|---|---|---|
+| nexus-drill | initial | before-commit | isolated | same-key | order,stock,payment | hold | ops | planned | - |
+| nexus-drill | update | before-commit | isolated | same-key | order,stock,payment | hold | ops | simulated | local-run-7 |
+
+合格と記録された場合も証跡を別途検証します。表の記載だけで配備や受付再開を承認することはありません。
+
 ### 質問に回答して影響範囲を確認する
 
 完了した13工程の実行 ID を `design_id` に指定します。1行目は初回だけ実行し、`answers` の値だけを

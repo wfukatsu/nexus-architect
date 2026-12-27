@@ -6,6 +6,11 @@ import milestones
 import contract_semantics
 import operation_contracts
 import recovery
+import access_rules
+import history_contracts
+import release_evidence
+import roadmap
+import transaction_rules
 
 DATA = "reports/03_design/data-layer-design.md"
 API = operation_contracts.API
@@ -54,9 +59,11 @@ POLICIES = {
 
 
 def policy_prompt(phase):
+    guidance = "".join(module.prompt(phase) for module in
+                       (access_rules, history_contracts, transaction_rules, release_evidence, roadmap))
     path = POLICY_FILES.get(phase)
     if not path:
-        return ""
+        return guidance
     topics = {key: (options, meaning) for key, (paths, options, meaning) in POLICIES.items() if path in paths}
     items = [f"{key} ({meaning})" + (": " + " / ".join(options) if options else "")
              for key, (options, meaning) in topics.items()]
@@ -72,7 +79,14 @@ def policy_prompt(phase):
             + ". ".join(items) + ". "
             + ("Mark registration writes x-nexus-registration: true in OpenAPI, and specify their security. "
                if phase == "design-api" else "")
-            + milestones.prompt(phase) + recovery.prompt(phase) + contract_semantics.prompt(phase))
+            + milestones.prompt(phase) + recovery.prompt(phase) + contract_semantics.prompt(phase) + guidance)
+
+
+def require_plan(files, phase):
+    """Require current declarations when producing new reports, not while reading old snapshots."""
+    access_rules.require_plan(files, phase)
+    release_evidence.require_plan(files, phase)
+    roadmap.require_plan(files, phase)
 
 
 def valid_budget(value):
@@ -473,6 +487,11 @@ def check(files, decisions=None):
     parsed = list(operation_contracts.operations(files))
     writes = list(operation_contracts.writes(files, parsed))
     issues.extend(contract_semantics.check(files, DOCUMENTS, parsed))
+    issues.extend(access_rules.check(files, parsed))
+    issues.extend(history_contracts.check(files, parsed))
+    issues.extend(transaction_rules.check(files, parsed))
+    issues.extend(release_evidence.check(files, writes=writes))
+    issues.extend(roadmap.check(files))
     issues.extend(overlapping_limits(decisions or {}, writes, policy))
     if MIGRATION in files and milestones.GUIDE in files:
         issues.extend(milestones.check(files, writes))

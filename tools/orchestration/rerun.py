@@ -44,6 +44,16 @@ def verify_plan(project, source):
                            jobs=source["jobs"], lang=source["language"], max_revisions=0, reviewers=None)
     plan, sources, kits = analysis.plan_for(project, args)
     original = dict(plan, coordinator=source["coordinator"])
+    # Verify the exact earlier layout without extending the scope of its approval.
+    # The new API input and the changed authors are visible in the next rerun preview.
+    api = "design-api"
+    if "analyze" not in source["dependencies"][api] and "analyze" not in source.get("policy_spec", {}):
+        deps = plan["dependencies"][api]
+        require(deps[-1] == "analyze", "unexpected legacy route dependency")
+        original["dependencies"] = {**plan["dependencies"], api: deps[:-1]}
+        if plan["profile"] in ("cost", "speed"):
+            item = dict(plan["inputs"][api], reports=deps[:-1])
+            original["inputs"] = {**plan["inputs"], api: item}
     if "consistency_spec" not in source:  # v1.5.0, before the decision table was requested.
         original.pop("consistency_spec")
     if "policy_spec" not in source:

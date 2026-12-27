@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""History compatibility is checked independently from the rules for new writes."""
+import json
+import unittest
+
+import history_contracts as history
+import operation_contracts as contracts
+
+
+def content(fields):
+    schema = dict(type="object", properties=fields, required=list(fields))
+    return {"content": {"application/json": {"schema": schema}}}
+
+
+def manifest_files():
+    aggregate = dict(id="AGG-001", name="Invoice", bounded_context="Billing", root="Invoice",
+                     document="invoice.md", state_machine="STM-001",
+                     members=[dict(name="Invoice", kind="root")], events=[dict(name="Issued")],
+                     commands=[dict(name="issue", actor="issuer", consistency="local",
+                                    emits="Issued", preserves=["positive"])],
+                     repository=dict(root="Invoice", loads_whole_aggregate=True, lookups=["byId"]),
+                     invariants=[dict(id="positive", statement="positive total", violated_by=["issue"],
+                                      examples=[dict(kind=k, given="draft", when="issue", then=v)
+                                                for k, v in (("positive", "ok"), ("negative", "refuse"))])])
+    machine = dict(id="STM-001", aggregate="Invoice", bounded_context="Billing", initial_state="draft",
+                   states=[dict(name="draft"), dict(name="issued")], terminal_states=["issued"],
+                   events=[dict(name="issue", source="command")],
+                   transitions=[{"from": "draft", "to": "issued", "actor": "issuer", "event": "issue",
+                                 "consistency": "local", "idempotency": "ignore"}],
+                   matrix=[dict(state="draft", event="issue", verdict="allow"),
+                           dict(state="issued", event="issue", verdict="reject")])
+    event = dict(name="Issued", scope="internal", payload=["invoiceId"], consumers=[],
+                 publisher=dict(aggregate="Invoice", bounded_context="Billing"))
+    return {"reports/03_design/" + path: json.dumps({"schema_version": 1, key: [item]})
+            for path, key, item in (("aggregates/aggregate-manifest.json", "aggregates", aggregate),
+                                    ("state-machines/state-machine-manifest.json", "machines", machine),
+                                    ("domain-event-catalog.json", "events", event))}
+
+
+class Compatibility(unittest.TestCase):
+    def setUp(self):
+        self.files = manifest_files()
+        self.request = dict(description=dict(type="string", maxLength=1000),
+                            lines=dict(type="array", minItems=1, maxItems=100,
+                                       items=dict(type="integer", minimum=1, maximum=999)))
+        self.output = dict(description=dict(type="string", maxLength=2000),
+                           lines=dict(type="array", minItems=0, maxItems=100, items=dict(type="integer")),
+                           status=dict(type="string", enum=["issued", "cancelled"]))
+        self.write_state = dict(type="string", enum=["issued"])
+        self.write = dict(operationId="issue", requestBody=content(self.request),
+                          responses={"201": content({"status": self.write_state})})
+        self.read = dict(operationId="invoice", parameters=[{"in": "query", "name": "afterLine"}],
+                         security=[{"bearer": []}], responses={"200": content(self.output), "400": {}, "404": {}})
+        self.page = dict(field="lines", cursor="afterLine", scope="owner-record", limit=100, terminal="empty",
+                         invalid="400", foreign="404", empty="allow")
+        self.meta = self.read["x-nexus-history"] = dict(
+            response="200", textLimits={"description": 2000},
+            strictInputs={"issue": {"description": {"maxLength": 1000},
+                                    "lines": {"minItems": 1, "maxItems": 100}}},
+            states=dict(field="status", current=["issued"], legacy=["cancelled"], aggregate="Invoice", write="issue"),
+            page=self.page, irregular="quarantine")
+
+    def gaps(self):
+        doc = {"paths": {"/invoices/{id}": {"get": self.read}, "/invoices": {"post": self.write}}}
+        self.files[contracts.SPECS + "openapi/invoice.yaml"] = json.dumps(doc)
+        return [r["kind"] for r in history.check(self.files, list(contracts.operations(self.files)))]
+
+    def test_legacy_snapshot_is_readable_and_valid_evidence_matches(self):
+        self.assertEqual([], self.gaps())
+        del self.read["x-nexus-history"]
+        self.files.clear()
+        self.assertEqual([], self.gaps())
+        self.assertIn("x-nexus-history", history.prompt("design-api"))
+
+    def test_zero_one_full_page_and_overflow(self):
+        for count in [0, 1, 100, 101]:
+            self.output["lines"]["maxItems"] = count
+            with self.subTest(count=count):
+                self.assertEqual(count != 100, "history_page_conflict" in self.gaps())
+        self.output["lines"].update(minItems=1, maxItems=100)
+        self.assertIn("history_page_conflict", self.gaps())
+        self.page.update(empty="quarantine", terminal="400")
+        self.assertEqual([], self.gaps())
+        self.request["lines"]["minItems"] = 0
+        self.assertIn("history_input_conflict", self.gaps())
+
+    def test_terminal_invalid_foreign_and_missing_owner(self):
+        for key, value in (("terminal", "unknown"), ("invalid", "200"), ("foreign", "200"),
+                           ("cursor", "afterOther"), ("scope", "record"), ("empty", "unknown")):
+            with self.subTest(key=key):
+                self.meta["page"] = dict(self.page, **{key: value})
+                self.assertIn("history_page_conflict", self.gaps())
+        self.meta["page"] = self.page
+        self.read["security"] = []
+        self.assertIn("history_page_conflict", self.gaps())
+        self.read["security"] = [{"bearer": []}]
+        del self.read["responses"]["404"]
+        self.assertIn("history_page_conflict", self.gaps())
+
+    def test_preserved_text_does_not_widen_writes(self):
+        for length in [1000, 1001, 2000]:
+            self.output["description"]["maxLength"] = length
+            self.assertEqual(length < 2000, "history_text_truncated" in self.gaps())
+        self.request["description"]["maxLength"] = 2000
+        self.assertIn("history_input_conflict", self.gaps())
+
+    def test_irregular_values_need_quarantine_or_separate_read_constraints(self):
+        self.meta["irregular"] = "unknown"
+        self.assertIn("history_exception_unverified", self.gaps())
+        self.meta["irregular"] = {"total": {"type": "number", "minimum": -50}}
+        self.assertIn("history_exception_unverified", self.gaps())
+        self.output["total"] = {"type": "number", "minimum": -50}
+        self.assertEqual([], self.gaps())
+
+    def test_missing_or_wrong_handoff_never_proves_current_states(self):
+        for path in list(manifest_files()):
+            with self.subTest(path=path):
+                self.files = manifest_files()
+                del self.files[path]
+                self.assertIn("history_handoff_missing", self.gaps())
+        self.files = manifest_files()
+        path = "reports/03_design/domain-event-catalog.json"
+        self.files[path] = self.files[path].replace("Issued", "Refunded")
+        self.assertIn("history_handoff_invalid", self.gaps())
+        self.files = manifest_files()
+        self.meta["states"]["current"] = ["obsolete"]
+        self.assertIn("history_state_conflict", self.gaps())
+
+    def test_legacy_states_only_on_reads(self):
+        del self.output["status"]["enum"]
+        self.assertIn("history_state_conflict", self.gaps())
+        self.output["status"]["enum"] = ["issued", "cancelled"]
+        self.write_state["enum"].append("cancelled")
+        self.assertIn("history_state_conflict", self.gaps())
+
+
+if __name__ == "__main__":
+    unittest.main()
