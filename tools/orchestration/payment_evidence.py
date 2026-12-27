@@ -51,20 +51,23 @@ def history_errors(entries):
     locations = [entries.get(p, dict(path=p, line=None)) for p in HISTORY_PATHS]
     if len(entries) < len(HISTORY_PATHS):
         yield "missing_payment_history", locations
-    if len({tuple(e["value"]) for e in entries.values()}) > 1:
-        yield "payment_history_conflict", locations
+    conflicts = len({tuple(e["value"]) for e in entries.values()}) > 1
+    unsafe = pending = False
     for entry in entries.values():
         identity, legacy, duplicates, scope, recharge = entry["value"]
         if (legacy not in ("read-only", "unknown") or duplicates not in ("checked", "unknown")
                 or recharge not in ("no", "unknown")):
-            yield "unsafe_payment_history", locations
-            return
-        if "unknown" in entry["value"]:
-            yield "payment_history_unverified", locations
-            return
-        if (identity, scope) not in (("separate", "new-only"), ("assign", "all")):
-            yield "payment_history_conflict", locations
-            return
+            unsafe = True
+        pending |= "unknown" in entry["value"]
+        if not any(identity in (choice, "unknown") and scope in (limit, "unknown")
+                   for choice, limit in (("separate", "new-only"), ("assign", "all"))):
+            conflicts = True
+    if conflicts:
+        yield "payment_history_conflict", locations
+    if unsafe:
+        yield "unsafe_payment_history", locations
+    if pending:
+        yield "payment_history_unverified", locations
 
 
 def route_errors(files, entries):
@@ -76,7 +79,7 @@ def route_errors(files, entries):
     links = [(n, line) for n, line in enumerate(files[TARGET].splitlines(), 1)
              if line.lstrip().startswith("|") and line.strip().split("|")[1].strip(" `") == relation]
     if (policy != ["503", "attempt-id", "primary+provider", "hold"] or len(links) != 1
-            or not re.search(r"\b503\s+outcome-unknown\b", links[0][1])):
+            or not re.search(r"(?<!\d)503\s+outcome-unknown(?![a-z0-9-])", links[0][1])):
         yield "payment_route_conflict", [route] + [dict(path=TARGET, line=n) for n, _ in links]
 
 
@@ -90,10 +93,10 @@ def replay_errors(text, op):
         yield "missing_replay_branch", [dict(path=SECURITY, line=None)]
         return
     body, line = branches[0]
-    parts = re.split(r"(?m)^[ \t]*(?:alt|else|end)\b", body)
-    expected = (("outcome-unknown", "503 outcome-unknown"),
-                ("mismatch (including in-flight)", "422 idempotency-key-reuse"),
-                ("still running at deadline", "409 idempotency-key-in-flight"))
+    parts = re.split(r"(?m)(?=^(?:alt|else|end)\b)", "\n".join(s.strip() for s in body.splitlines()))
+    expected = (("alt outcome-unknown", "503 outcome-unknown"),
+                ("else mismatch (including in-flight)", "422 idempotency-key-reuse"),
+                ("else still running at deadline", "409 idempotency-key-in-flight"))
     if (len(branches) != 1 or len(parts) < 5 or
             any(not part.strip().startswith(condition) or
                 not re.search(r"(?m)^[ \t]*[\w.-]+-+>>?[^:\n]+:\s*" + re.escape(reply) + r"\b", part)
@@ -103,7 +106,9 @@ def replay_errors(text, op):
 
 def retry_delay_ms(doc, spec):
     """A 409 for another reason does not set the in-flight retry example."""
-    resolve = lambda value: contract_semantics.local(doc, value)
+    def resolve(value):
+        return contract_semantics.local(doc, value)
+
     responses = spec.get("responses", {})
     conflict = resolve(responses.get("409", responses.get(409, {})))
     delays = [0]
@@ -113,8 +118,9 @@ def retry_delay_ms(doc, spec):
             require(type(floor) in (int, float) and floor >= 0, "invalid Retry-After minimum")
             delays.append(floor * 1000)
     media = conflict.get("content", {}).get("application/problem+json", {})
-    for name, example in media.get("examples", {}).items():
-        value = resolve(example).get("value", {})
+    examples = [(key, resolve(item).get("value")) for key, item in media.get("examples", {}).items()]
+    examples.append(("", media.get("example")))
+    for name, value in examples:
         if not isinstance(value, dict):
             continue
         if (name == "idempotency-key-in-flight" or
@@ -147,7 +153,7 @@ def check(files, parsed, rows, gap):
             if deadline == "original" and reserve != "undecided" and retry_delay_ms(doc, spec) > int(reserve):
                 yield gap("retry_after_exceeds_deadline", op, [loc, row], "idempotency-key-in-flight")
                 break
-        if TARGET in files:
+        if TARGET in files or spec.get("x-nexus-transaction") == "payment":
             for kind, locations in route_errors(files, routes.get(op)):
                 yield gap(kind, op, [loc, *locations], "outcome-unknown")
         if spec.get("x-nexus-transaction") == "payment" or op in routes:
