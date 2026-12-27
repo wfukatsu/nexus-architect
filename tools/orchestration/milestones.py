@@ -192,8 +192,8 @@ def cutovers(files):
     return plans
 
 
-def release_needs(files, providers):
-    """Translate declared roles into edges to check, independently of the plan's own edges."""
+def readiness_needs(files, providers):
+    """Resolve the release capabilities separately for initial provisioning and updates."""
     obligations = []
     issues = []
     seen = set()
@@ -215,6 +215,12 @@ def release_needs(files, providers):
             issues.append(dict(topic="milestones", kind="wrong_load_provider", severity="critical",
                                operations=[load], locations=[dict(path=GUIDE, line=line)]))
     require(not seen or seen == set(FLOWS[GUIDE]), "incomplete nexus-readiness flows")
+    return obligations, issues, seen
+
+
+def release_needs(files, providers):
+    """Translate declared roles into edges to check, independently of the plan's own edges."""
+    obligations, issues, seen = readiness_needs(files, providers)
     for flow, (line, steps) in rollouts(files).items():
         if seen and (steps[-1] == "none" or providers.get((flow, "budget-clearance")) != (flow, steps[-1], "pass")):
             issues.append(dict(topic="milestones", kind="missing_rehearsal_budget", severity="critical",

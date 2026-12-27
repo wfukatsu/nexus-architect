@@ -118,11 +118,7 @@ def budget_risk(value, locations):
     return None
 
 
-def cutover_limits(files, policy):
-    """Compare an approved interruption bound separately from incident recovery time."""
-    location = policy["availability-budget"].get(INFRA)
-    value = location["value"] if location else "unknown"
-    plans = milestones.cutovers(files)
+def rehearsed_limits(files, plans, value):
     rehearsals = access_rules.table(files, MIGRATION, "nexus-outage", milestones.OUTAGE)
     answers = access_rules.answered_questions(files)
     for op, record in rehearsals.items():
@@ -139,6 +135,14 @@ def cutover_limits(files, policy):
         elif (Decimal(used) + Decimal(limit) > downtime_budget(value)[0]
               or Decimal(stop) + Decimal(recovery_time) > Decimal(limit)):
             yield finding("cutover-downtime", "outage_exceeds_budget", [op], [loc], True)
+
+
+def cutover_limits(files, policy):
+    """Compare an approved interruption bound separately from incident recovery time."""
+    location = policy["availability-budget"].get(INFRA)
+    value = location["value"] if location else "unknown"
+    plans = milestones.cutovers(files)
+    yield from rehearsed_limits(files, plans, value)
     if valid_budget(value) and milestones.GUIDE in files and not milestones.rollouts(files):
         yield finding("milestones", "unverified_rollout", ["initial", "update"],
                       [dict(path=milestones.GUIDE, line=None), location], True)
