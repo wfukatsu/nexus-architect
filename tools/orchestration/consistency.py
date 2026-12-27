@@ -11,6 +11,9 @@ import history_contracts
 import release_evidence
 import roadmap
 import transaction_rules
+import api_requirements
+import evaluation_rules
+import question_evidence
 
 DATA = "reports/03_design/data-layer-design.md"
 API = operation_contracts.API
@@ -60,7 +63,8 @@ POLICIES = {
 
 def policy_prompt(phase):
     guidance = "".join(module.prompt(phase) for module in
-                       (access_rules, history_contracts, transaction_rules, release_evidence, roadmap))
+                       (access_rules, history_contracts, transaction_rules, release_evidence, roadmap,
+                        api_requirements, evaluation_rules, question_evidence))
     path = POLICY_FILES.get(phase)
     if not path:
         return guidance
@@ -87,6 +91,9 @@ def require_plan(files, phase):
     access_rules.require_plan(files, phase)
     release_evidence.require_plan(files, phase)
     roadmap.require_plan(files, phase)
+    api_requirements.require_plan(files, phase)
+    evaluation_rules.require_plan(files, phase)
+    question_evidence.require_plan(files, phase)
 
 
 def valid_budget(value):
@@ -143,6 +150,13 @@ def rate_answers(text):
     """Recognize the approved sample's complete statements, never fragments of alternatives."""
     suffix = "公開・内部APIとも本文は64 KiBまでをサンプルの検証値とし、超過時は処理前に413で拒否する。"
     text = text.removesuffix(suffix)
+    if re.fullmatch(
+            r"流量制限と確認済み仮主体・主体別の冪等キーを採用する。入口で認証後に主体別、匿名時は送信元別に計数する。"
+            r"登録を主体別ルールの例外と定め、全台合計で送信元別に毎分5回とする。"
+            r"OQ-\d+・\d+の登録専用条件を維持し、OQ-\d+の範囲を他の保護操作に絞る。"
+            r"通常超過は429、計数不能は処理前に503として停止時間に含める。", text):
+        return {REGISTRATION: "source", AUTHENTICATED: "principal-except-registration",
+                "counter-unavailable-status": "503", "rate-exceeded-status": "429"}
     if text == ("全台共通カウンターが使えない場合は対象要求を業務処理前に503で止め、"
                 "可用性の停止時間に含める。通常の上限超過は429と Retry-After で返す。"):
         return {"counter-unavailable-status": "503", "rate-exceeded-status": "429"}
@@ -492,6 +506,9 @@ def check(files, decisions=None):
     issues.extend(transaction_rules.check(files, parsed))
     issues.extend(release_evidence.check(files, writes=writes))
     issues.extend(roadmap.check(files))
+    issues.extend(api_requirements.check(files, parsed))
+    issues.extend(evaluation_rules.check(files, parsed))
+    issues.extend(question_evidence.check(files))
     issues.extend(overlapping_limits(decisions or {}, writes, policy))
     if MIGRATION in files and milestones.GUIDE in files:
         issues.extend(milestones.check(files, writes))

@@ -14,6 +14,7 @@ import file_lock
 import followup
 import handoff
 import phase_cache
+import question_evidence
 from inputs import digest, safe_path
 
 
@@ -178,6 +179,8 @@ def execute(project, args, repair_plan=None):
     listing, answers = followup.questions(source, args.answers)
     if listing["answer_conflicts"]:
         return dict(status="blocked", conflicting_answers=listing["answer_conflicts"])
+    if mismatches := question_evidence.mismatches(listing["questions"], answers):
+        return dict(status="blocked", mismatched_answers=mismatches)
     require(args.answers or args.force, "provide --answers or --force")
     preview = impact(source, reports, plan, answers, args.force, repair_plan)
     preview["question_links"] = listing["question_links"]
@@ -203,7 +206,7 @@ def execute(project, args, repair_plan=None):
         output = safe_path(path.parent, "output")
         phases, prior = candidate_inputs(source, preview, reports)
         run = dict(plan, approval=digest(plan), id=key, started_at=now(), output=str(output), cache_version=1,
-                   question_schema=2,
+                   question_schema=handoff.QUESTION_SCHEMA,
                    phases=phases, source_run=args.run, impact=preview, applied_answers=answers,
                    rerun_approval=approval, status="running")
         path.parent.mkdir(mode=0o700)

@@ -50,9 +50,13 @@ def read_store(project_dir):
     if not os.path.isfile(path):
         return [], False
     with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines()
+        return [row for _, row in store_rows(fh.read())], True
+
+
+def store_rows(text):
+    """Parse the latest rows and their diagnostic line numbers from a frozen snapshot."""
     header, latest = None, {}
-    for line in lines:
+    for number, line in enumerate(text.splitlines(), 1):
         if not line.lstrip().startswith("|"):
             continue
         cells = split_cells(line)
@@ -64,8 +68,8 @@ def read_store(project_dir):
         row = dict(zip(header, cells))
         row["id"] = cells[0]
         row["status_word"] = status_word(row.get("status", ""))
-        latest[cells[0]] = row
-    return list(latest.values()), True
+        latest[cells[0]] = (number, row)
+    return list(latest.values())
 
 
 def select(rows, status=OPEN):

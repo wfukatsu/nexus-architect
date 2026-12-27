@@ -312,6 +312,29 @@ For example, a planned test and a local simulation use different evidence fields
 These are two rows from a larger test plan. A reported pass still needs independent
 verification. No report row grants permission to deploy or reopen traffic.
 
+### Trace answers and final assessments
+
+Cite a decision as `work/context.md OQ-021`. Use the question ID even when reports
+cite source code by line. The checker follows the latest row after insertions or
+reordering. Keep superseded notes under `## Decision history` and quote earlier
+rows as blockquotes. Current impact IDs are checked against the supplied risk
+register. A few explicit statements about credential rotation, passwords, admin
+access and CSRF are also checked for a unique matching issue. A rate key in a
+gateway product selection field blocks a rerun with `mismatched_answers`.
+
+Aliases share a canonical ID only within matching scopes. A reference to another
+question can establish a reviewed wording variant. Equal answers alone cannot.
+When saved answers differ, compare their conditions before supplying the canonical
+answer. Leaving that slot blank keeps the discrepancy visible. Historical handoffs
+retain their original projections.
+
+| Evidence | What to check |
+|---|---|
+| API requirements | Give each REST operation an `x-nexus-requirements` array and match it to the contract's `operationId` and `requirement_ids` columns. Each REST surface lists the union of its operations' IDs. Regenerate the Markdown view from the style JSON. |
+| Reads | In the data design, put the GET and HEAD count, the public, owner, admin and authenticated lists and the internal subset in one `nexus-reads` row. Use `-` for an empty list. Compare each read with its own `nexus-check` and the API's `nexus-access`. |
+| Decisions | Cite answered IDs under **Adopted conditions** and outstanding IDs under **Open questions** in the operation and problem reports. |
+| Final assessment | Tie both `nexus-rescore` rows to the final migration check. Record the metric, step, original assessment type, original scorer, independent reviewer, result and evidence ID. Use `pending` and `-` for missing results and IDs. Self-assessment cannot complete this check. A reported pass still needs independent verification. |
+
 ### Collect answers and preview their impact
 
 Use the completed 13-phase ID as `design_id`. Save the form once and edit only `answers`.
@@ -329,7 +352,8 @@ change the design first. `question_links` records the lowest original ID, all al
 answer sources, phases, owner, role and explicit scope. Use `[scope=production]` in the
 impact field to distinguish a limited decision. Matching ignores local labels, carry
 notes and terminal question marks. Explicitly referenced Japanese questions also allow
-an optional comma after the topic particle. Reuse requires matching choices, owner, role
+an optional comma after the topic particle and an optional final `。` after `か`.
+Reuse requires matching choices, owner, role
 and scope. Known paraphrases must match a reviewed pair of question and option sets.
 Related decisions such as an internal operation and its entry point remain separate.
 Saved forms retain their IDs and digest. Stored disagreements appear in `answer_conflicts`
