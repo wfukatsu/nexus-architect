@@ -226,6 +226,23 @@ class Transactions(unittest.TestCase):
         self.modify("maximum: 100", "maximum: 101", "stock_balance_conflict", [SPEC])
         self.modify("stock-overflow", "unrelated", "missing_stock_overflow_problem", [SPEC])
 
+    def test_sale_rejections_are_separate_from_replenishment(self):
+        self.files[SPEC] += """  /pause:
+    patch:
+      operationId: pause
+      x-nexus-transaction: sale
+      responses: {'200': {}, '409': {}}
+"""
+        for path in rules.DOCUMENTS:
+            self.files[path] += (
+                "| nexus-failure | pause | ledger-missing | 409 | none | none | no |\n"
+                "| nexus-failure | pause | precondition-failed | 409 | none | none | no |\n"
+                "| nexus-outcome | pause | declined | none | none | none | none |\n")
+        self.assertEqual([], self.errors())
+        self.modify("pause | declined | none | none", "pause | declined | none | product_audit",
+                    "stock_outcome_conflict")
+        self.modify("pause | ledger-missing", "pause | different", "missing_reason")
+
 
 if __name__ == "__main__":
     unittest.main()
