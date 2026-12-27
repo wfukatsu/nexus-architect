@@ -259,5 +259,52 @@ class Transactions(unittest.TestCase):
         self.modify("pause | ledger-missing", "pause | different", "missing_reason")
 
 
+    def test_includes_wait_call_and_reserve_and_measures_real_success_fraction(self):
+        row = "| nexus-load | buy | isolated | same-item | 3800 | 100 | 1000 | 2 | 99 | 100 | OQ-031 |\n"
+        self.files[API] += row
+        self.files["work/context.md"] = "| OQ-031 | Goal? | answered | Set |\n"
+        self.assertEqual([], self.errors())
+        for old, new, kind in (("3800", "3801", "load_budget_exceeded"),
+                               ("1000", "1001", "load_budget_exceeded"),
+                               ("| 2 |", "| 1 |", "load_target_missed"),
+                               ("99 | 100", "98 | 99", "load_target_missed"),
+                               ("99 | 100", "99 | 0", "invalid_load_sample"),
+                               ("99 | 100", "99 | unknown", "load_unmeasured"),
+                               ("isolated", "live", "invalid_load_sample"),
+                               ("same-item", "mixed", "invalid_load_sample"),
+                               ("OQ-031", "OQ-032", "unverified_load_basis")):
+            with self.subTest(new=new):
+                self.modify(row, row.replace(old, new), kind, [API])
+
+    def test_pre_payment_header_is_reason_scoped_and_requires_a_decision(self):
+        self.files["work/context.md"] = "| OQ-031 | replay? | answered | rules |\n"
+        parsed = list(operation_contracts.operations(self.files))
+        buy = parsed[0][3]
+        decisions = buy["x-nexus-rejections"] = {}
+        for reason, code, replay in (("not-found", "404", "no"), ("state-conflict", "409", "yes"),
+                                     ("amount-overflow", "422", "no"), ("payment-declined", "422", "yes")):
+            decisions[reason] = dict(basis="OQ-031", rollback=True, replay=replay,
+                                     audit="outbox" if reason == "payment-declined" else "none")
+            response = buy["responses"][code]
+            if replay == "yes":
+                response["headers"] = {"Idempotency-Replayed": {"required": False}}
+        def kinds():
+            return {i["kind"] for i in rules.check(self.files, parsed)}
+        self.assertEqual(set(), kinds())
+        buy["responses"]["422"]["headers"]["Idempotency-Replayed"]["required"] = True
+        self.assertIn("replay_header_conflict", kinds())
+        del buy["responses"]["409"]["headers"]
+        self.assertIn("replay_header_conflict", kinds())
+        for key, value in (("rollback", False), ("audit", "outbox"), ("replay", "yes")):
+            original = decisions["amount-overflow"][key]
+            decisions["amount-overflow"][key] = value
+            self.assertIn("rejection_conflict", kinds())
+            decisions["amount-overflow"][key] = original
+        decisions["amount-overflow"]["basis"] = "OQ-032"
+        self.assertIn("unverified_rejection_basis", kinds())
+        del decisions["not-found"]
+        self.assertIn("missing_rejection", kinds())
+
+
 if __name__ == "__main__":
     unittest.main()

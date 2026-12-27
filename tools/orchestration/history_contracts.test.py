@@ -172,5 +172,37 @@ class Compatibility(unittest.TestCase):
         self.assertIn("missing_write_command", self.gaps())
 
 
+    def test_machine_unit_and_integration_are_distinct_and_sync_result_is_internal(self):
+        migration = "reports/03_design/transformation-plan.md"
+        self.files[migration] = """| nexus-transition | issue | STM-001 | issue | unit | integration | ignore | replay | reject | reconcile |
+| nexus-step | migration | unit | pass | 2 | order-aggregate-gate | - | - |
+| nexus-step | migration | integration | start | 3 | - | order-aggregate-gate,replay-store,payment-gate,inventory-gate | - |
+| nexus-step | migration | integration | pass | 4 | order-v2-gate | - | - |
+"""
+        self.assertFalse(self.gaps())
+        original = self.files[migration]
+        for old, new in (("unit | integration", "unit | unit"), ("replay | reject", "ignore | ignore"),
+                         ("STM-001", "STM-409"), ("payment-gate,", ""), ("reconcile", "retry")):
+            with self.subTest(new=new):
+                self.files[migration] = original.replace(old, new)
+                self.assertIn("transition_conflict", self.gaps())
+        self.files[migration] = original
+        path = history.MODELS[1]
+        self.files[path] = self.files[path].replace('"source": "command"', '"source": "event"')
+        self.assertIn("transition_conflict", self.gaps())
+
+    def test_batch_preserves_parents_and_one_extra_row_per_parent(self):
+        line = "| nexus-batch | invoice | lines | next | parent-first | owner-record | 100 | 101 | 0,100,101 | 0,100,100 | no,no,yes |\n"
+        path = "reports/03_design/data-layer-design.md"
+        self.output["next"] = dict(type="integer")
+        self.files[path] = line
+        self.assertFalse(self.gaps())
+        for old, new in (("owner-record", "global"), ("parent-first", "joined"), ("| 101 |", "| 100 |"),
+                         ("0,100,100", "100,100"), ("no,no,yes", "no,yes,yes"), ("| next |", "| gone |")):
+            with self.subTest(new=new):
+                self.files[path] = line.replace(old, new)
+                self.assertIn("history_batch_conflict", self.gaps())
+
+
 if __name__ == "__main__":
     unittest.main()
