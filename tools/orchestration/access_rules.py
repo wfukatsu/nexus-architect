@@ -12,6 +12,8 @@ GRANT = ("operationId", "control", "policy", "basis")
 RETIRE = ("route", "operationId", "target", "response", "users", "shutdown")
 RETIRE_POLICY = ("route", "response", "basis")
 FLOW = ("operationId", "new", "pending", "lookup", "receipt", "conflict", "retry")
+SAFE_FLOW = ["stop-new", "continue", "linked-only", "private", "generic", "grant-only"]
+NO_PROOF = {"untested", "-", "unknown"}
 FLOW_TESTS = {"continue-pending", "expire", "reject", "reapply", "deliver", "notify"}
 ROUTE = r"(?:GET|HEAD|OPTIONS|TRACE|POST|PUT|PATCH|DELETE) /[^\s?#]*"
 POLICIES = {
@@ -162,7 +164,7 @@ def retirements(files, operations):
             if (not policy or policy["fields"][0] != response or
                     (response != "unknown" and policy["fields"][1] not in answers)):
                 yield gap("retirement_policy_conflict", op, row, policy)
-        if users == shutdown and users not in ("untested", "-", "unknown"):
+        if users == shutdown and users not in NO_PROOF:
             yield gap("reused_retirement_evidence", op, row)
         replacement = operations.get(op)
         if (op == "retired" and target != "-") or (
@@ -174,7 +176,7 @@ def retirements(files, operations):
             yield gap("unsafe_retirement", op, row)
         for name, proof in (("users", users), ("shutdown", shutdown)):
             # A document author's reference cannot prove a running environment changed.
-            prefix = "unconfirmed_" if proof in ("untested", "-", "unknown") else "unverified_"
+            prefix = "unconfirmed_" if proof in NO_PROOF else "unverified_"
             yield gap(prefix + name, op, row)
 
 
@@ -216,8 +218,7 @@ def access_checks(files, operations, access, grants, answers, roles, listeners):
     flows = [table(files, path, "nexus-grant-flow", FLOW) for path in (API, SECURITY)]
     for op in sorted(set().union(*flows)):
         pair = [flow.get(op) for flow in flows]
-        expected = ["stop-new", "continue", "linked-only", "private", "generic", "grant-only"]
-        if op not in registrations or any(not row or row["fields"] != expected for row in pair):
+        if op not in registrations or any(not row or row["fields"] != SAFE_FLOW for row in pair):
             yield gap("grant_flow_conflict", op, *pair)
     openings = {}
     for op, (_, _, event), deps, loc in milestones.needs(files):
