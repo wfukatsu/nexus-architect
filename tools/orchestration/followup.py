@@ -123,6 +123,13 @@ def prompt(group, stream):
         print("Prior answers disagree. Confirm a common answer or defer.", file=sys.stderr)
         for key, answer in group["conflicting_answers"].items():
             print(key, answer, file=sys.stderr)
+        comparison = group["answer_comparison"]
+        print("Answer sources:", ", ".join(comparison["sources"]), file=sys.stderr)
+        for text in comparison["common"]:
+            print("Shared wording:", text, file=sys.stderr)
+        for item in comparison["specific"]:
+            print("Only in", ", ".join(item["ids"]), "(source:", ", ".join(item["sources"]) + ")",
+                  item["text"], file=sys.stderr)
     options = choices(group)
     for number, option in enumerate(options, 1):
         print("%d. %s" % (number, option), file=sys.stderr)
@@ -257,6 +264,7 @@ def questions(run, filename=None, *, preserve_ids=False):
             conflicts.append(ids)
             group["conflicting_sources"] = list(disputed)
             group["conflicting_answers"] = disputed
+            group["answer_comparison"] = question_links.compare_answers(disputed, previous)
         if len(ids) > 1 or group["related"]:
             links.append(question_links.describe(group, sources))
         if value:
