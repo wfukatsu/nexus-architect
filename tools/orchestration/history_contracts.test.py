@@ -37,6 +37,47 @@ def manifest_files():
                                     ("domain-event-catalog.json", "events", event))}
 
 
+class ModelReferences(unittest.TestCase):
+    def setUp(self):
+        self.models = {p: json.dumps(dict(json.loads(v), generated_at="2026-02-02T16:00:00Z"))
+                       for p, v in manifest_files().items()}
+        self.report = ("---\noriginal_generated_at: '2026-02-02T10:30:00Z'\n"
+                       "generated_at: '2026-02-03T01:00:00+09:00'\ninput_files: "
+                       + json.dumps(list(self.models)) + "\n---\n"
+                       "| nexus-model | AGG-001 | STM-001 | Issued | structure |\n")
+
+    def gaps(self, report, models=None, path=history.DATA):
+        files = {**(self.models if models is None else models), path: report}
+        return [r["kind"] for r in history.check(files, [])]
+
+    def test_amendment_must_follow_creation_and_its_actual_inputs(self):
+        self.assertFalse(self.gaps(self.report))
+        for old, new in [("01:00:00", "00:59:59"), ("10:30:00", "16:01:00"),
+                         ("+09:00", ""), ("2026-02-03", "invalid")]:
+            with self.subTest(old=old):
+                self.assertIn("model_chronology", self.gaps(self.report.replace(old, new)))
+        for path in self.models:
+            with self.subTest(path=path):
+                self.assertIn("model_input_gap", self.gaps(self.report.replace(path, "wrong.json")))
+                self.assertIn("model_input_gap", self.gaps(self.report, {k:v for k,v in self.models.items() if k != path}))
+
+    def test_structural_scope_needs_matching_machine_aggregate_and_event(self):
+        for old, new in [("AGG-001", "AGG-900"), ("STM-001", "STM-999"),
+                         ("Issued", "Shipped"), ("structure", "verified")]:
+            with self.subTest(old=old):
+                self.assertIn("model_reference_conflict", self.gaps(self.report.replace(old, new)))
+        self.assertIn("missing_model_scope", self.gaps(self.report.split("|")[0] + "AGG-001 と STM-001"))
+        self.assertFalse(self.gaps("Historical report", {}))
+
+    def test_stale_absence_cannot_override_present_models(self):
+        for path in (history.DATA, contracts.API, "reports/03_design/target-architecture.md"):
+            for claim in ("状態機械の定義（state-machine-manifest.json）は存在せず、照合していない。",
+                          "reports/03_design/domain-event-catalog.json は存在しない。"):
+                with self.subTest(path=path, claim=claim):
+                    self.assertIn("stale_model_absence", self.gaps(self.report + claim, path=path))
+        self.assertFalse(self.gaps(self.report + "当初は未作成。現在は構造のみ照合。実機試験は未実施。"))
+
+
 class Compatibility(unittest.TestCase):
     def setUp(self):
         self.files = manifest_files()
