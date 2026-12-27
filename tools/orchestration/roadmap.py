@@ -118,6 +118,20 @@ def dependencies(files):
             yield issue("roadmap_conflict", consumer, loc)
 
 
+def success_transfer(files, transfer, test):
+    op, sink, relation, *_ = transfer
+    for path in (TARGET, CONTEXT):
+        if path in files and not any((rel, dest) == (relation, sink)
+                                     for _, rel, dest in edges(files[path], operation=op)):
+            yield issue("audit_operation_edge", op, dict(path=path, line=None))
+    if BOUNDS in files and not any(
+            re.match(r"^\s*\|\s*(?:送信|Outbound)\s*\|", line, re.I)
+            and {relation, op, sink} <= set(re.findall(TOKEN, line)) for line in files[BOUNDS].splitlines()):
+        yield issue("audit_outbound", op, dict(path=BOUNDS, line=None))
+    if MIGRATION in files and (not test or test["fields"] != [*transfer[1:], "1"]):
+        yield issue("audit_test_conflict", op, dict(path=MIGRATION, line=test and test["line"]))
+
+
 def check(files):
     issues = list(dependencies(files))
     checks = table(files, MIGRATION, "nexus-notification-test", NOTICES)
@@ -146,22 +160,13 @@ def check(files):
         return issues  # Historical designs did not declare this table.
     obligations = audit_obligations(files)
     relations = {(rel, dest) for _, rel, dest in edges(text)}
-    for (op, sink, relation, unit, dedup, days), loc in declarations(files, "design-microservices"):
+    for transfer, loc in declarations(files, "design-microservices"):
+        op, sink, relation, unit, dedup, days = transfer
         obligations.pop(op, None)
         if unit != "transaction" or dedup != "attempt-id" or not re.fullmatch(r"[1-9][0-9]{0,8}", days):
             issues.append(issue("audit_acceptance", op, loc))
         if op in successes:
-            for path in (TARGET, CONTEXT):
-                if path in files and not any((rel, dest) == (relation, sink)
-                                             for _, rel, dest in edges(files[path], operation=op)):
-                    issues.append(issue("audit_operation_edge", op, dict(path=path, line=None)))
-            if BOUNDS in files and not any(
-                    re.match(r"^\s*\|\s*(?:送信|Outbound)\s*\|", line, re.I)
-                    and {relation, op, sink} <= set(re.findall(TOKEN, line)) for line in files[BOUNDS].splitlines()):
-                issues.append(issue("audit_outbound", op, dict(path=BOUNDS, line=None)))
-            test = tests.pop(op, None)
-            if MIGRATION in files and (not test or test["fields"] != [sink, relation, unit, dedup, days, "1"]):
-                issues.append(issue("audit_test_conflict", op, dict(path=MIGRATION, line=test and test["line"])))
+            issues.extend(success_transfer(files, transfer, tests.pop(op, None)))
         if (relation, sink) not in relations or re.search(
                 rf"(?<![\w-]){re.escape(relation)}\s*(?:は描いていない|is not (?:shown|drawn))", text, re.I):
             issues.append(issue("audit_diagram", op, loc))
