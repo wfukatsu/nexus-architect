@@ -108,5 +108,17 @@ class Readiness(unittest.TestCase):
         self.assertIn("invalid_drill", issues)
 
 
+    def test_plan_echoes_the_dated_resolution_and_keeps_candidates_separate(self):
+        plan = "reports/02_evaluation/unified-improvement-plan.md"
+        line = "| nexus-support-link | candidate-web | 1.2.3 | 2026-02-02 | candidate | hold |\n"
+        files = {STACK: SUPPORT.replace(" web ", " candidate-web "), plan: line}
+        self.assertEqual(self.kinds(files), ["support_unverified"])
+        for old, new in (("1.2.3", "1.2.4"), ("2026-02-02", "2026-02-03"), ("candidate |", "adopted |"),
+                         ("hold", "release"), ("candidate-web", "absent")):
+            with self.subTest(new=new):
+                self.assertIn("support_plan_conflict", self.kinds({**files, plan: line.replace(old, new)}))
+        self.assertIn("missing_support_link", self.kinds({**files, plan: "old plan"}))
+
+
 if __name__ == "__main__":
     unittest.main()

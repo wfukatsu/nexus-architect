@@ -355,6 +355,45 @@ class ReleasePrerequisites(unittest.TestCase):
                 consistency.check({milestones.MIGRATION: self.cutover.replace("43.2", value)})
 
 
+    def test_outage_counts_used_minutes_and_complete_recovery_not_emergency_action(self):
+        row = "| nexus-outage | submit | ingress-only | 3.2 | 20 | 20 | OQ-045 |\n"
+        files = {consistency.INFRA: "| nexus-policy | availability-budget | 99.9/30/60 |",
+                 consistency.MIGRATION: self.cutover.replace("43.2", "40") + row,
+                 "work/context.md": "| OQ-045 | Limit? | answered | 40 |\n"}
+        def issues(items):
+            return {i["kind"] for i in consistency.check(items) if i["topic"] == "cutover-downtime"}
+        self.assertFalse(issues(files))
+        for old, new, gap in [("3.2", "3.21", "outage_exceeds_budget"),
+                              ("20 | 20", "20 | 20.1", "outage_exceeds_budget"),
+                              ("20 | 20", "20 | unknown", "outage_unmeasured"),
+                              ("ingress-only", "install", "unsafe_early_closure"),
+                              ("OQ-045", "OQ-099", "unapproved_limit")]:
+            with self.subTest(new=new):
+                self.assertIn(gap, issues({**files, consistency.MIGRATION: files[consistency.MIGRATION].replace(old, new)}))
+        files["work/context.md"] = "| OQ-045 | Limit? | deferred | |\n"
+        self.assertIn("unapproved_limit", issues(files))
+
+    def test_split_load_readiness_and_indirect_dependencies(self):
+        ready = """| nexus-readiness | initial | Build | Writes | Live | Manage |
+| nexus-readiness | update | Build | Writes | Live | Manage |
+"""
+        files = {milestones.GUIDE: ready}
+        obligations, _ = milestones.release_needs(files, {})
+        lookup = {key: set(deps) for _, key, deps, _ in obligations}
+        for flow in ("initial", "update"):
+            self.assertTrue({"migration/application-hardened", "migration/schema-baseline"} <=
+                            lookup.get((flow, "Build", "start"), set()))
+            self.assertTrue({"order-verified", "admin-verified", "ext-endpoints", "authn-verified"} <=
+                            lookup.get((flow, "Writes", "start"), set()))
+            self.assertTrue({"write-load", "migration/authn-adapter", "migration/member-link-gate",
+                             "db-pool-budget", "promotion-approval", "budget-clearance"} <=
+                            lookup.get((flow, "Live", "open"), set()))
+            self.assertIn("write-load", lookup.get((flow, "Manage", "open"), set()))
+        # The approved capabilities can arrive through an earlier stage, never just a lower wave.
+        issues = milestones.check({milestones.MIGRATION: MIGRATION, milestones.GUIDE: DEPLOY + ready})
+        self.assertIn("undefined_consumer", {i["kind"] for i in issues})
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         self.spec = "reports/03_design/api-specifications/openapi/ec.yaml"
