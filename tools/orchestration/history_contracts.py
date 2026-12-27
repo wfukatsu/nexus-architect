@@ -314,6 +314,20 @@ def instant(value):
     return stamp
 
 
+def model_links(models):
+    aggregates, machines, catalog = models
+    owners = {m["id"]: (m["aggregate"], m.get("bounded_context")) for m in machines["machines"]}
+    publishers = {e["name"]: (e["publisher"]["aggregate"], e["publisher"]["bounded_context"])
+                  for e in catalog["events"]}
+    for aggregate in aggregates["aggregates"]:
+        machine = aggregate.get("state_machine")
+        owner = aggregate["name"], aggregate.get("bounded_context")
+        if machine and owners.get(machine) == owner:
+            for event, publisher in publishers.items():
+                if publisher == owner:
+                    yield (aggregate["id"], machine, event, "structure")
+
+
 def model_references(files):
     """Validate only the cited model relationship in the supplied snapshot."""
     import yaml
@@ -355,15 +369,9 @@ def model_references(files):
                 yield gap("model_chronology")
         except (ValueError, OverflowError):
             yield gap("model_chronology")
-        aggregates, machines, catalog = models
-        by_id = {a["id"]: a for a in aggregates["aggregates"]}
-        for line, (aid, mid, event, scope) in claims:
-            agg = by_id.get(aid, {})
-            if (scope != "structure" or agg.get("state_machine") != mid
-                    or not any(m["id"] == mid and m["aggregate"] == agg["name"] and
-                               m["bounded_context"] == agg["bounded_context"] for m in machines["machines"])
-                    or not any(e["name"] == event and e["publisher"]["aggregate"] == agg["name"] and
-                               e["publisher"]["bounded_context"] == agg["bounded_context"] for e in catalog["events"])):
+        links = set(model_links(models))
+        for line, claim in claims:
+            if tuple(claim) not in links:
                 yield gap("model_reference_conflict", line)
 
 
