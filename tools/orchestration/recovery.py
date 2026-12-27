@@ -2,6 +2,7 @@
 import re
 
 from adapters import require
+import contract_semantics
 from milestones import GUIDE, rows
 from operation_contracts import API, SPECS, writes
 
@@ -22,7 +23,11 @@ def prompt(phase):
                  "none | none row only when there are no effects. For each operation plan recovery "
                  "for concurrent same-key requests (concurrent), failure immediately before commit "
                  "(before-commit) and loss of response after commit (after-commit). Add grant-failed "
-                 "for grant, stock-conflict for stock. Cover additional failure points explicitly. "
+                 "for grant, stock-conflict for stock. For each operation that commits audit_outbox "
+                 "or declares audit outbox on any outcome, add one audit-offline row. Simulate both "
+                 "an unavailable sink and a lost acknowledgement after receipt. Retry delivery by "
+                 "attempt ID, verify a single receipt and reconcile business state and any ledger "
+                 "including reactivation. Cover additional failure points explicitly. "
                  "Retry tokens: no, same-key or reconcile-first. ")
     elif phase == "design-infrastructure":
         intro = (" In deployment-guide.md use operationId rollback and one recovery row for each "
@@ -38,6 +43,18 @@ def prompt(phase):
                     "an open question. Never claim execution from a plan. ")
 
 
+def audit_obligations(files):
+    """Take the first qualifying outcome as evidence for each producer, regardless of case."""
+    outcomes, _ = contract_semantics.declarations(files, (API,))
+    sources = {}
+    for (op, _case), entries in outcomes.items():
+        source = entries[API]
+        _, commits, audit, _ = source["value"]
+        if "audit_outbox" in commits or audit == "outbox":
+            sources.setdefault(op, source)
+    return sources
+
+
 def check(files, operations=None):
     issues = []
 
@@ -49,7 +66,7 @@ def check(files, operations=None):
     for path in (API, GUIDE):
         if path not in files:
             continue
-        expected, effects, seen = {}, {}, set()
+        expected, effects, seen, audit_sources = {}, {}, set(), {}
         if path == GUIDE:
             expected["rollback"] = ROLLBACK
         else:
@@ -67,6 +84,12 @@ def check(files, operations=None):
             for op, loc in writes(files) if operations is None else operations:
                 if op not in expected:
                     report("missing_effect", op, None, loc)
+            audit_sources = audit_obligations(files)
+            for op, source in audit_sources.items():
+                if op in expected:
+                    expected[op] += ("audit-offline",)
+                else:
+                    report("missing_effect", op, None, source)
 
         for line, fields in rows(files, path, "nexus-recovery", HEADER):
             op, fault, durable, retry, owner, action, completion, test, result, evidence = fields
@@ -90,7 +113,8 @@ def check(files, operations=None):
         for op, failures in expected.items():
             for fault in failures:
                 if (op, fault) not in seen:
-                    report("missing_recovery", op, fault, effects.get(op, dict(path=path, line=None)))
+                    sources = audit_sources if fault == "audit-offline" else effects
+                    report("missing_recovery", op, fault, sources.get(op, dict(path=path, line=None)))
     return issues
 
 

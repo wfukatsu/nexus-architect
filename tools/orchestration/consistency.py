@@ -67,6 +67,8 @@ def policy_prompt(phase):
             "Use none only if inapplicable and unknown for an unresolved choice. "
             "Match the prose, test expectations and accepted answers. Until administrator access "
             "is verifiable keep privileged operations closed. Do not assert acceptance of a default. "
+            "Describe approved answers within their scope. They do not confer design approval, "
+            "deployment approval or permission to reopen traffic. Label the design as a proposal. "
             + ". ".join(items) + ". "
             + ("Mark registration writes x-nexus-registration: true in OpenAPI, and specify their security. "
                if phase == "design-api" else "")
@@ -80,15 +82,47 @@ def valid_budget(value):
     return 0 < percent <= 100 and days > 0
 
 
+def downtime_budget(value):
+    percent, days, minutes = map(Decimal, value.split("/"))
+    return days * 1440 * (100 - percent) / 100, minutes
+
+
 def budget_risk(value, locations):
     # A single recovery at its upper bound could consume the whole budget.
     # This does not establish that an outage occurred or the SLO was breached.
-    percent, days, minutes = map(Decimal, value.split("/"))
-    budget = days * 1440 * (100 - percent) / 100
+    budget, minutes = downtime_budget(value)
     if minutes > budget:
         return dict(finding("availability-budget", "risk", ["*"], locations, False),
                     budget_minutes=format(budget.normalize(), "f"), rto_minutes=str(minutes))
     return None
+
+
+def cutover_limits(files, policy):
+    """Compare an approved interruption bound separately from incident recovery time."""
+    location = policy["availability-budget"].get(INFRA)
+    value = location["value"] if location else "unknown"
+    plans = milestones.cutovers(files)
+    if valid_budget(value) and milestones.GUIDE in files and not milestones.rollouts(files):
+        yield finding("milestones", "unverified_rollout", ["initial", "update"],
+                      [dict(path=milestones.GUIDE, line=None), location], True)
+    if not plans:
+        # Historical plans may expose a closure without a bound. Do not assume zero downtime.
+        for line, fields in milestones.rows(files, MIGRATION, "nexus-step", milestones.HEADER):
+            if fields[2] == "pass" and "legacy-closed" in milestones.names(fields[4]):
+                yield finding("cutover-downtime", "unverified_limit", [fields[1]],
+                              [dict(path=MIGRATION, line=line)], True)
+        return
+    for op, row in plans.items():
+        if op == "none":
+            continue
+        locations = [row, location or dict(path=INFRA, line=None)]
+        if row["limit"] == "unknown" or not valid_budget(value):
+            yield finding("cutover-downtime", "unverified_limit", [op], locations, True)
+            continue
+        budget, _ = downtime_budget(value)
+        if Decimal(row["limit"]) > budget:
+            yield dict(finding("cutover-downtime", "risk", [op], locations, False),
+                       budget_minutes=format(budget.normalize(), "f"), max_minutes=row["limit"])
 
 
 def rate_answers(text):
@@ -286,6 +320,32 @@ def blocking(issues):
     return any(i["severity"] == "critical" for i in issues)
 
 
+def approval_claims(files):
+    """Only flag direct assertions. A report cannot attest its own approval."""
+    claim = re.compile(
+        r"(?:^|[。！？]|[.!?]\s)\s*(?:(?:この|本)?設計(?:書|案|全体)?は\s*承認済み(?:です|だ|である)?"
+        r"|(?:this|the) design (?:is|has been) approved)\s*(?:[。.]|$)", re.I)
+    for path in sorted(files):
+        if not path.startswith(("reports/03_design/", "reports/08_infrastructure/")) or not path.endswith(".md"):
+            continue
+        fence = None
+        for line, raw in enumerate(files[path].splitlines(), 1):
+            text = raw.strip()
+            if fence:
+                if text.startswith(fence) and not text.strip(fence[0]):
+                    fence = None
+                continue
+            marker = re.match(r"(\x60{3,}|~{3,})", text)
+            if marker:
+                fence = marker[1]
+                continue
+            if text.startswith(">"):
+                continue
+            text = re.sub(r"^(?:[-+*]|\d+[.)]|#{1,6})\s+", "", text)
+            if claim.search(text.replace("**", "").replace("__", "")):
+                yield finding("design-approval", "unverified_claim", ["*"], [dict(path=path, line=line)], True)
+
+
 def registered_codes(text):
     for number, line in enumerate(text.splitlines(), 1):
         cells = [s.strip(" \t`") for s in line.strip().strip("|").split("|")]
@@ -406,6 +466,8 @@ def check(files, decisions=None):
     operations = sorted({op for table in rows.values() for op in table})
     policy = policy_rows(files)
     issues = list(answer_issues(files, decisions, policy)) if decisions else []
+    issues.extend(approval_claims(files))
+    issues.extend(cutover_limits(files, policy))
     covered = {i["topic"] for i in issues}
     issues.extend(i for i in policies(files, rows=policy) if i["topic"] not in covered or i["kind"] == "risk")
     parsed = list(operation_contracts.operations(files))

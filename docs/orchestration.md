@@ -236,6 +236,38 @@ replay authorization must provide this output on `pass`. A direct or transitive 
 must reach that task. An earlier wave alone is insufficient. Missing mappings, missing
 outputs, late delivery and missing dependencies have separate diagnostics.
 
+For new deployment guides, map the first consuming **step ID** for each prerequisite.
+Provide both rows even when the same design applies to both flows.
+
+| nexus-rollout | flow | promotion | pool | load | budget |
+|---|---|---|---|---|---|
+| nexus-rollout | initial | Install | Install | LoadTest | none |
+| nexus-rollout | update | Hold | Replace | none | Assess |
+
+Before the corresponding step starts, require a pass for `promotion-approval` (production
+sync authorization tied to the change and window), `db-pool-budget` (measured before app
+startup, including draining processes), `authn-verified` (before isolated load testing) or
+`recovery-duration` (before calculating downtime), respectively. Use `none` for an
+inapplicable check and explain why. Use `unknown` for an unresolved mapping. An update
+cannot supply initial approval. Approval to open an admin route is a separate decision.
+
+In the migration plan, list each interrupted operation. The first three output names must
+come from distinct pass events. Use the opening's step ID and the agreed outage bound in
+minutes. Use `unknown` for a pending bound or a single row of six `none` values when no
+operation is interrupted.
+
+| nexus-cutover | operationId | closed | deployed | verified | opening | maxMinutes |
+|---|---|---|---|---|---|---|
+| nexus-cutover | submit | ingress-closed | installed | accepted | OpenNew | unknown |
+
+Deployment requires `deploy-clearance` before it starts. Test the deployed change before
+opening. The opening depends on both closure and acceptance. The checker compares the
+bound to the full availability window independently of RTO. A risk is a forecast. Before
+execution, also check remaining budget and actual authorization. A legacy closure marked
+`legacy-closed` without a bound, or a deployment guide with a numeric availability budget
+and no rollout mapping, needs review. Explicit blanket claims such as “This design is
+approved.” require human verification. Accepted answers only settle their stated scope.
+
 In `operation-contracts.md` list every side effect under `nexus-effect | operationId | risks`.
 The runner checks OpenAPI POST, PUT, PATCH and DELETE coverage. Include internal operations
 explicitly. Use `grant` for a post-commit role grant, `stock` for inventory changes,
@@ -245,6 +277,10 @@ Use `nexus-recovery | operationId | failure | durable | retry | owner | action |
 for each operation. Cover `concurrent`, `before-commit` and `after-commit`, plus `grant-failed`
 and `stock-conflict` for those risks. State what persists, whether to retry (`no`,
 `same-key` or `reconcile-first`), who acts, how to confirm recovery and how to test it.
+For every operation with `audit_outbox` in committed effects or `outbox` in the audit
+column of any API outcome, include an `audit-offline` recovery row. Test an unavailable
+destination and a lost acknowledgement separately. Reconcile the business change and
+ledger, then check for one receipt per attempt ID after redelivery.
 In the deployment guide use `rollback` rows for `schema`, `auth`, `secrets` and `critical-fixes`.
 Require compatibility before reverting. Use `forward-only` for each incompatible case.
 Record pending tests as `untested` with `-` for evidence. A `passed` claim with a citation
