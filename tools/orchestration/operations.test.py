@@ -27,6 +27,38 @@ DEPLOY = """| nexus-step | initial | D-01 | start | 1 | - | - | - |
 """
 
 
+class ApprovalClaims(unittest.TestCase):
+    def claims(self, files):
+        return [i for i in consistency.check(files) if i["topic"] == "design-approval"]
+
+    def test_unverified_blanket_approval_is_not_a_design_decision(self):
+        for path, sentence in (
+            (consistency.SECURITY, "- この設計は承認済みです。実施前に確認する。"),
+            (consistency.MIGRATION, "本設計は**承認済み**です。"),
+            (milestones.GUIDE, "The design has been approved. Verify the target."),
+            (consistency.DATA, "* **This design is approved.**"),
+        ):
+            with self.subTest(sentence=sentence):
+                issues = self.claims({path: "# Example\n\n" + sentence})
+                self.assertTrue(consistency.blocking(issues))
+                self.assertEqual([(i["topic"], i["kind"], i["locations"]) for i in issues],
+                                 [("design-approval", "unverified_claim", [dict(path=path, line=3)])])
+        self.assertIn("design approval", consistency.policy_prompt("design-security"))
+
+    def test_conditions_quotes_and_scoped_approvals_are_not_blanket_approval(self):
+        text = """承認済みの回答だけを使う。この設計は承認済みではありません。
+設計は承認済みの条件を反映する。操作ごとに承認済みの権限を検査する。
+If the design is approved, test it. The design is not approved.
+This design is approved only for local tests.
+> This design is approved.
+~~~text
+This design is approved.
+~~~
+"""
+        self.assertFalse(self.claims({consistency.SECURITY: text,
+                                      "work/context.md": "The design is approved."}))
+
+
 class Semantics(unittest.TestCase):
     spec = recovery.SPECS + "openapi/orders.yaml"
 
@@ -226,6 +258,103 @@ components:
         self.assertIn("nexus-step", consistency.policy_prompt("design-infrastructure"))
 
 
+class ReleasePrerequisites(unittest.TestCase):
+    rollout = ("| nexus-rollout | initial | Ship | Ship | Load | none |\n"
+               "| nexus-rollout | update | New | none | none | Decide |\n")
+    initial = """| nexus-step | initial | Consent | start | 1 | - | - | - |
+| nexus-step | initial | Consent | pass | 2 | promotion-approval | - | - |
+| nexus-step | initial | Measure | start | 1 | - | - | - |
+| nexus-step | initial | Measure | pass | 2 | db-pool-budget | - | - |
+| nexus-step | initial | Preflight | start | 3 | - | promotion-approval,db-pool-budget | - |
+| nexus-step | initial | Preflight | pass | 4 | ready | - | - |
+| nexus-step | initial | Ship | start | 5 | - | ready | - |
+| nexus-step | initial | Ship | pass | 6 | authn-verified | - | - |
+| nexus-step | initial | Load | start | 7 | - | authn-verified | - |
+| nexus-step | initial | Load | pass | 8 | proven | - | live |
+| nexus-step | initial | live | open | 9 | - | proven | - |
+"""
+    update = """| nexus-step | update | Drill | start | 1 | - | - | - |
+| nexus-step | update | Drill | pass | 2 | recovery-duration | - | - |
+| nexus-step | update | Decide | start | 3 | - | recovery-duration | - |
+| nexus-step | update | Decide | pass | 4 | promotion-approval | - | - |
+| nexus-step | update | New | start | 5 | - | promotion-approval | - |
+| nexus-step | update | New | pass | 6 | proven | - | live |
+| nexus-step | update | live | open | 7 | - | proven | - |
+"""
+
+    def test_rollout_requirements_are_scoped_to_consumer_start_and_flow(self):
+        plan = self.initial + self.update + self.rollout
+        def check(text):
+            return milestones.check({milestones.MIGRATION: MIGRATION, milestones.GUIDE: text})
+        self.assertFalse(check(plan))
+        for before, after, dependency, kind in (
+            ("2 | promotion-approval |", "2 | admin-approval |", "promotion-approval", "undefined_capability"),
+            ("Ship | start | 5 | - | ready", "Ship | start | 5 | - | promotion-approval",
+             "db-pool-budget", "missing_dependency"),
+            ("Load | start | 7 | - | authn-verified", "Load | start | 7 | - | ready",
+             "authn-verified", "missing_dependency"),
+            ("Decide | start | 3 | - | recovery-duration", "Decide | start | 3 | - | -",
+             "recovery-duration", "missing_dependency"),
+            ("Drill | pass | 2", "Drill | pass | 3", "recovery-duration", "late_capability"),
+        ):
+            with self.subTest(dependency=dependency, kind=kind):
+                issues = check(plan.replace(before, after))
+                self.assertTrue(any(i["kind"] == kind and i["dependency"] == dependency
+                                    and i["locations"][0]["path"] == milestones.GUIDE for i in issues))
+        self.assertIn("nexus-rollout", consistency.policy_prompt("design-infrastructure"))
+
+    def test_generation_requires_complete_rollout_mapping(self):
+        for extra in ("", self.rollout.splitlines()[0], self.rollout * 2,
+                      self.rollout.replace("initial", "migration")):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "nexus-rollout"):
+                milestones.require_plan({milestones.GUIDE: self.initial + self.update + extra},
+                                        "design-infrastructure")
+        files = {milestones.MIGRATION: MIGRATION, milestones.GUIDE: self.initial + self.update +
+                 self.rollout.replace("Ship | Ship", "unknown | Ship")}
+        self.assertTrue(consistency.blocking(milestones.check(files)))
+
+    cutover = """| nexus-step | migration | Stop | start | 1 | - | - | - |
+| nexus-step | migration | Stop | pass | 2 | closed | - | enable |
+| nexus-step | migration | Support | start | 1 | - | - | - |
+| nexus-step | migration | Support | pass | 2 | deploy-clearance | - | - |
+| nexus-step | migration | Install | start | 3 | - | deploy-clearance | - |
+| nexus-step | migration | Install | pass | 4 | deployed | - | - |
+| nexus-step | migration | Test | start | 5 | - | deployed | - |
+| nexus-step | migration | Test | pass | 6 | accepted | - | enable |
+| nexus-step | migration | enable | open | 7 | - | closed,accepted | - |
+| nexus-cutover | submit | closed | deployed | accepted | enable | 43.2 |
+"""
+
+    def test_cutover_requires_distinct_close_deploy_and_verified_open(self):
+        def check(plan):
+            return milestones.check({milestones.MIGRATION: plan, milestones.GUIDE: DEPLOY.replace("migration/auth", "state")})
+        self.assertFalse(check(self.cutover))
+        for before, after, kind in (
+            ("submit | closed | deployed", "submit | closed | closed", "mixed_cutover"),
+            ("start | 3 | - | deploy-clearance", "start | 3 | - | -", "missing_dependency"),
+            ("start | 5 | - | deployed", "start | 5 | - | -", "missing_dependency"),
+            ("closed,accepted", "closed", "missing_dependency"),
+            ("submit | closed", "submit | absent", "undefined_capability"),
+        ):
+            with self.subTest(kind=kind, before=before):
+                self.assertIn(kind, {i["kind"] for i in check(self.cutover.replace(before, after))})
+        self.assertIn("nexus-cutover", consistency.policy_prompt("design-microservices"))
+
+    def test_cutover_upper_bound_is_independent_of_rto(self):
+        files = {consistency.INFRA: "| nexus-policy | availability-budget | 99.9/30/20 |"}
+        for value, expected in (("43.2", []), ("43.21", ["risk"]), ("unknown", ["unverified_limit"])):
+            with self.subTest(limit=value):
+                files[consistency.MIGRATION] = self.cutover.replace("43.2", value)
+                results = [i for i in consistency.check(files) if i["topic"] == "cutover-downtime"]
+                self.assertEqual([i["kind"] for i in results], expected)
+                if results:
+                    self.assertEqual(results[0]["operations"], ["submit"])
+                    self.assertEqual(results[0]["locations"][0]["line"], 10)
+        for value in ("-1", "NaN", "1e3", "none"):
+            with self.subTest(limit=value), self.assertRaisesRegex(ValueError, "nexus-cutover"):
+                consistency.check({milestones.MIGRATION: self.cutover.replace("43.2", value)})
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         self.spec = "reports/03_design/api-specifications/openapi/ec.yaml"
@@ -246,6 +375,34 @@ class Recovery(unittest.TestCase):
             self.files[milestones.GUIDE] += (
                 f"| nexus-recovery | rollback | {fault} | new schema | forward-only | SRE | stop writes | "
                 "compatible release | verify old image | untested | - |\n")
+
+    def test_outbox_recovery_is_required_per_operation_even_without_a_risk_label(self):
+        api = consistency.API
+        self.files[api] += (
+            "| nexus-outcome | registerMember | success | none | users,audit_outbox | ledger | 201 |\n"
+            "| nexus-outcome | registerMember | declined | none | audit_outbox | ledger | 409 |\n"
+            "| nexus-outcome | placeOrder | declined | rollback | replay | outbox | 422 |\n")
+        missing = [i for i in recovery.check(self.files) if i["kind"] == "missing_recovery"]
+        self.assertEqual([(i["operations"], i["failure"], i["locations"][0]["line"]) for i in missing],
+                         [(["registerMember"], "audit-offline", 11), (["placeOrder"], "audit-offline", 13)])
+        template = ("| nexus-recovery | {} | audit-offline | queued | reconcile-first | ops | "
+                    "retry by attempt ID | one receipt | lose acknowledgement | untested | - |\n")
+        self.files[api] += template.format("placeOrder")
+        with self.assertRaisesRegex(ValueError, "missing_recovery"):
+            recovery.require_plan(self.files, "design-api")
+        self.files[api] += template.format("registerMember")
+        recovery.require_plan(self.files, "design-api")
+        self.assertEqual({i["kind"] for i in recovery.check(self.files)}, {"untested"})
+        self.assertIn("audit-offline", consistency.policy_prompt("design-api"))
+
+    def test_outbox_detection_uses_exact_effects_and_includes_internal_operations(self):
+        self.files[consistency.API] += (
+            "| nexus-outcome | placeOrder | declined | rollback | audit_outbox_archive | inline | 422 |\n"
+            "| nexus-outcome | placeOrder | unknown | none | none | reconciliation-log | reconcile |\n"
+            "| nexus-effect | adjust | write |\n"
+            "| nexus-outcome | adjust | success | none | audit_outbox,replay | ledger | 200 |\n")
+        self.assertEqual([i["operations"] for i in recovery.check(self.files)
+                          if i["failure"] == "audit-offline"], [["adjust"]])
 
     def test_required_failures_and_unverified_execution_are_distinct(self):
         issues = recovery.check(self.files)

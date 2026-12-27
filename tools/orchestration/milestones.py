@@ -12,6 +12,9 @@ OWNERS = {"design-microservices": MIGRATION, "design-infrastructure": GUIDE}
 HEADER = ("flow", "id", "event", "wave", "provides", "requires", "enables")
 TOKEN = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}"
 NEED = ("operationId", "flow", "step", "event", "requires")
+ROLLOUT = ("flow", "promotion", "pool", "load", "budget")
+PREREQUISITES = ("promotion-approval", "db-pool-budget", "authn-verified", "recovery-duration")
+CUTOVER = ("operationId", "closed", "deployed", "verified", "opening", "maxMinutes")
 
 
 def prompt(phase):
@@ -41,8 +44,24 @@ def prompt(phase):
             "Include setup prerequisites, schema checks and rollback readiness when applicable. "
             + ("Provide replay-store on the pass that verifies replay storage and replay authorization. "
                "Every task using idempotent writes must depend on it before starting. "
+               "List interrupted operations in | nexus-cutover | operationId | closed | deployed | "
+               "verified | opening | maxMinutes |. Use separate pass output names for ingress-only "
+               "closure, deployment and acceptance, then the open step ID and the approved maximum "
+               "outage in minutes (unknown if undecided). Use one all-none row if inapplicable. "
+               "Require deploy-clearance (support verified) before deployment, deployment before "
+               "acceptance and both closure and acceptance before opening. Separate any permitted "
+               "early closure from application changes. Respect any prohibition on restarting legacy "
+               "traffic. Cross-check this sequence against the improvement plan. "
                if phase == "design-microservices" else
-               need + "Use initial and update rows in deployment-guide.md. "))
+               need + "Use initial and update rows in deployment-guide.md. In a separate table "
+               "| nexus-rollout | flow | promotion | pool | load | budget | give one row per flow. "
+               "Map each column to the first consuming step ID, none if inapplicable (explain why), "
+               "unknown if undecided. Before starting production sync require promotion-approval "
+               "(approvers, environment, digest, window, expiry and downtime budget). Before starting "
+               "the app require db-pool-budget measured separately with quota, reserves and all "
+               "simultaneous pools including terminating replicas. Before isolated authenticated "
+               "load testing require authn-verified. Before evaluating the outage budget require "
+               "recovery-duration from a rehearsal of this change. Use these exact pass outputs. "))
 
 
 def rows(files, path, tag, header):
@@ -94,6 +113,10 @@ def require_plan(files, phase):
         for flow in FLOWS[OWNERS[phase]]:
             require({e for f, _, e in nodes if f == flow} == {"start", "pass", "open"},
                     "missing nexus-step start, pass or open for " + flow)
+        if phase == "design-infrastructure":
+            require(rollouts(files), "missing nexus-rollout rows")
+        else:
+            require(cutovers(files), "missing nexus-cutover rows")
 
 
 def cycles(edges):
@@ -133,6 +156,57 @@ def needs(files):
             yield op, (flow, step, event), deps, dict(path=path, line=line, flow=flow, step=step, event=event)
 
 
+def rollouts(files):
+    plans = {}
+    for line, (flow, *steps) in rows(files, GUIDE, "nexus-rollout", ROLLOUT):
+        require(flow in FLOWS[GUIDE] and flow not in plans and all(re.fullmatch(TOKEN, s) for s in steps),
+                f"invalid or duplicate nexus-rollout in {GUIDE}:{line}")
+        plans[flow] = (line, steps)
+    require(not plans or set(plans) == set(FLOWS[GUIDE]), "incomplete nexus-rollout flows")
+    return plans
+
+
+def cutovers(files):
+    plans = {}
+    for line, (op, closed, deployed, verified, opening, limit) in rows(files, MIGRATION, "nexus-cutover", CUTOVER):
+        tokens = (op, closed, deployed, verified, opening)
+        empty = set(tokens) == {"none"} and limit == "none"
+        valid = all(re.fullmatch(TOKEN, s) and s != "none" for s in tokens)
+        minutes = limit == "unknown" or re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,9})?", limit)
+        require(op not in plans and (empty or (valid and minutes)),
+            f"invalid or duplicate nexus-cutover in {MIGRATION}:{line}")
+        plans[op] = dict(path=MIGRATION, line=line, closed=closed, deployed=deployed,
+                         verified=verified, opening=opening, limit=limit)
+    require("none" not in plans or len(plans) == 1, "contradictory nexus-cutover rows")
+    return plans
+
+
+def release_needs(files, providers):
+    """Translate declared roles into edges to check, independently of the plan's own edges."""
+    obligations = []
+    issues = []
+    for flow, (line, steps) in rollouts(files).items():
+        for role, step, token in zip(ROLLOUT[1:], steps, PREREQUISITES):
+            if step != "none":
+                loc = dict(path=GUIDE, line=line, flow=flow, step=step)
+                obligations.append((role, (flow, step, "start"), [token], loc))
+    for op, loc in cutovers(files).items():
+        if op == "none":
+            continue
+        closed, deployed, verified = (loc[k] for k in ("closed", "deployed", "verified"))
+        closure, install, test = (providers.get(("migration", name)) for name in (closed, deployed, verified))
+        known = [key for key in (closure, install, test) if key]
+        if len(set(known)) != len(known):
+            issues.append(dict(topic="milestones", kind="mixed_cutover", severity="critical",
+                               operations=[op], locations=[loc]))
+        if install:
+            obligations.append((op, ("migration", install[1], "start"), ["deploy-clearance"], loc))
+        if test:
+            obligations.append((op, ("migration", test[1], "start"), [deployed], loc))
+        obligations.append((op, ("migration", loc["opening"], "open"), [closed, verified], loc))
+    return obligations, issues
+
+
 def prerequisites(files, nodes, providers, edges, operations):
     replay = {op: loc for op, loc in operations if loc["replay"]}
     mapped = set()
@@ -141,9 +215,11 @@ def prerequisites(files, nodes, providers, edges, operations):
         return dict(topic="milestones", kind=kind, severity="critical",
                     operations=[op], locations=locations, dependency=dependency)
 
-    for op, consumer, deps, loc in needs(files):
+    obligations, conflicts = release_needs(files, providers)
+    yield from conflicts
+    for op, consumer, deps, loc in [*needs(files), *obligations]:
         flow, _, event = consumer
-        if flow == "migration" and event == "start" and op in replay:
+        if loc["path"] == operation_contracts.API and event == "start" and op in replay:
             mapped.add(op)
             if "replay-store" not in deps:
                 deps.append("replay-store")
@@ -223,6 +299,6 @@ def check(files, operations=None):
                     report("missing_gate", [key, guard])
     for chain in cycles(edges):
         report("cycle", chain)
-    issues.extend(prerequisites(files, nodes, providers, edges,
-                                operation_contracts.writes(files) if operations is None else operations))
+    writes = operation_contracts.writes(files) if operations is None else operations
+    issues.extend(prerequisites(files, nodes, providers, edges, writes))
     return issues

@@ -128,9 +128,13 @@ class Analysis(unittest.TestCase):
                 body += (f"| nexus-step | {flow} | A | start | 1 | - | - | - |\n"
                          f"| nexus-step | {flow} | A | pass | 2 | gate | - | traffic |\n"
                          f"| nexus-step | {flow} | traffic | open | 3 | - | gate | - |\n")
+            if path.name == "transformation-plan.md":
+                body += "| nexus-cutover | none | none | none | none | none | none |\n"
             if path.name == "operation-contracts.md":
                 body += "| nexus-effect | none | none |\n"
             if path.name == "deployment-guide.md":
+                for flow in ("initial", "update"):
+                    body += f"| nexus-rollout | {flow} | none | none | none | none |\n"
                 for fault in ("schema", "auth", "secrets", "critical-fixes"):
                     body += (f"| nexus-recovery | rollback | {fault} | new DB | forward-only | ops | "
                              "patch | compatible | run smoke checks | untested | - |\n")

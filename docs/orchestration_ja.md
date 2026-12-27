@@ -190,6 +190,33 @@ OpenAPI で `Idempotency-Key` が必須の更新操作には、初めて使う�
 工程が `pass` でこの機能を提供し、利用側が直接または他工程を経てその合格に依存することを確認します。
 対応表の欠落、提供元の未定義、提供の遅れ、依存関係の欠落は区別して表示します。
 
+新しい配備手順では、各前提を最初に使う工程のIDを次の表に記載します。初回と更新を分けてください。
+
+| nexus-rollout | flow | promotion | pool | load | budget |
+|---|---|---|---|---|---|
+| nexus-rollout | initial | Install | Install | LoadTest | none |
+| nexus-rollout | update | Hold | Replace | none | Assess |
+
+左から順に、本番同期前の変更内容・実行枠に対する昇格承認 `promotion-approval`、
+アプリ起動前の終了中プロセスを含む接続枠の実測 `db-pool-budget`、隔離負荷試験前の認証確認
+`authn-verified`、停止予算判定前の復旧時間の実測 `recovery-duration` を要求します。
+該当しない列は `none` とし理由を説明します。未決は `unknown` とします。
+更新の承認や管理操作の開放承認を初回の昇格承認に流用できません。
+
+移行計画には、受付を止める操作ごとに、閉鎖・配備・受入試験の異なる合格結果の名前と
+開放工程のID、停止上限の分数を記載します。上限が未決なら `unknown`、停止対象がなければ
+識別子に続く6列を `none` とした1行を使います。
+
+| nexus-cutover | operationId | closed | deployed | verified | opening | maxMinutes |
+|---|---|---|---|---|---|---|
+| nexus-cutover | submit | ingress-closed | installed | accepted | OpenNew | unknown |
+
+配備着手には `deploy-clearance`、受入試験には配備、開放には閉鎖と受入試験の合格が必要です。
+停止上限と復旧目標は別々に期間全体の停止予算と比較します。超過リスクは予測です。実施前に残予算と
+承認記録を照合してください。旧資料で `legacy-closed` に対応する停止上限がない場合や、
+可用性予算の数値があるのに配備の前提表がない場合は確認が必要です。
+「この設計は承認済みです」のような断定も人の確認に残します。個別回答の採用はその回答の範囲に限ります。
+
 `operation-contracts.md` の `nexus-effect | operationId | risks` に副作用のある操作を列挙します。
 OpenAPI の POST、PUT、PATCH、DELETE を自動照合します。内部操作も明記してください。確定後の権限付与は
 `grant`、在庫更新は `stock`、両方なら `grant,stock`、その他は `write`、副作用なしは `none | none` の1行です。
@@ -198,6 +225,9 @@ OpenAPI の POST、PUT、PATCH、DELETE を自動照合します。内部操作�
 の表を用意します。同時再送 `concurrent`、確定直前 `before-commit`、確定後の応答消失 `after-commit` に加え、
 該当時は権限付与失敗 `grant-failed` と在庫競合 `stock-conflict` を記載します。永続化した状態、再試行の可否
 （`no`、`same-key`、`reconcile-first`）、担当、手順、完了条件、試験方法を示します。
+API の結果別の表で、確定する効果に `audit_outbox` が含まれるか監査列が `outbox` なら、
+操作ごとに `audit-offline` の復旧行を設けます。転送先の停止と受領直後の応答断を別々に試し、
+業務結果・台帳を照合し、再転送後も試行IDごとに受領が1件となることを確認します。
 配備手順の `rollback` には `schema`、`auth`、`secrets`、`critical-fixes` の4行が必要です。
 旧版に戻す前に互換性を確認し、非互換時は `forward-only` で前進修正します。
 未実施は `untested`、証跡は `-` とします。証跡付きの `passed` も独立した検証が必要です。
