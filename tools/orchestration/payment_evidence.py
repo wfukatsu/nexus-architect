@@ -131,15 +131,18 @@ def retry_delay_ms(doc, spec):
     return max(delays)
 
 
-def check(files, parsed, rows, gap):
-    routes = declarations(files, (TARGET,), "nexus-charge", ROUTE)
-    histories = declarations(files, HISTORY_PATHS, "nexus-payment-history", HISTORY)
-    legacy = set()
+def historical_writes(parsed):
     for _, _, _, spec in parsed:
         meta = spec.get("x-nexus-history")
         states = meta.get("states") if isinstance(meta, dict) else None
         if isinstance(states, dict) and states.get("legacy") and isinstance(states.get("write"), str):
-            legacy.add(states["write"])
+            yield states["write"]
+
+
+def check(files, parsed, rows, gap):
+    routes = declarations(files, (TARGET,), "nexus-charge", ROUTE)
+    histories = declarations(files, HISTORY_PATHS, "nexus-payment-history", HISTORY)
+    legacy = set(historical_writes(parsed))
     payments = {op for op, tag, _ in rows if tag == "payment"}
     for op in sorted((routes.keys() | histories.keys()) - payments):
         yield gap("unknown_transaction", op, list(routes.get(op, {}).values()) +
@@ -147,10 +150,10 @@ def check(files, parsed, rows, gap):
     for op, loc, doc, spec in parsed:
         if op not in payments:
             continue
-        budget = rows[op, "payment", ""]
-        for row in budget.values():
+        delay = retry_delay_ms(doc, spec)
+        for row in rows[op, "payment", ""].values():
             _, reserve, _, deadline, *_ = row["value"]
-            if deadline == "original" and reserve != "undecided" and retry_delay_ms(doc, spec) > int(reserve):
+            if deadline == "original" and reserve != "undecided" and delay > int(reserve):
                 yield gap("retry_after_exceeds_deadline", op, [loc, row], "idempotency-key-in-flight")
                 break
         if TARGET in files or spec.get("x-nexus-transaction") == "payment":

@@ -43,8 +43,8 @@ def prompt(phase):
             " Keep undecided for any missing business decision including numeric limits. Use integer units. "
             "Payment: retryDeadline original includes all waits and retries, reserve time for the response, "
             "reconcile primary+provider by attempt ID before retry, lockUntil commit. Specify same-item load "
-            "and replenishment acceptance %. Explain priority: uncertain outcome blocks charging, completed "
-            "or in-flight changed content is 422, replay identical results, 409 only if still running at wait "
+            "and replenishment acceptance %. Give uncertain outcomes priority and block charging. Return 422 "
+            "for changed content even in flight, replay identical results, 409 only if still running at wait "
             "expiry. Compare Retry-After and retry_after_ms with the time left after waiting. Do not reset "
             "the original deadline or infer permission to start a new request. "
             "Give one nexus-failure per reason: " + ", ".join(PAYMENT) +
@@ -172,7 +172,7 @@ def stock_conflicts(files, op, entries, decline):
         _, effects, owner, saved = row["value"]
         modes = {audit}
         if audit == "local":
-            modes.update(s[:-6] for s in effects if s.endswith("_audit"))
+            modes.update(s.removesuffix("_audit") for s in effects if s.endswith("_audit"))
         expected = {"yes": status, "no": "none"}.get(replay, "undecided")
         if effects != commits.split(",") or saved != expected or owner not in modes:
             yield gap("stock_outcome_conflict", op, [entries[path], row], "precondition-failed")
