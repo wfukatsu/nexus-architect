@@ -162,6 +162,9 @@ class Transactions(unittest.TestCase):
         self.modify("including in-flight", "completed only", "replay_branch_conflict", [consistency.SECURITY])
         self.modify("503 outcome-unknown", "409", "replay_branch_conflict", [consistency.SECURITY])
         self.modify("409 idempotency-key-in-flight", "422", "replay_branch_conflict", [consistency.SECURITY])
+        self.modify("alt outcome-unknown", "else outcome-unknown", "replay_branch_conflict", [consistency.SECURITY])
+        self.assertEqual([], self.errors(**{target: self.files[target].replace(
+            "| 503 outcome-unknown |", "| 結果不明は503 outcome-unknown。 |")}))
         self.assertIn("nexus-charge", rules.prompt("design-microservices"))
         self.assertIn("nexus-replay", rules.prompt("design-security"))
 
@@ -197,6 +200,18 @@ class Transactions(unittest.TestCase):
             self.files[path] = self.files[path].replace(row, row.replace("separate", "assign").replace("new-only", "all"))
         self.assertEqual([], self.errors())
         self.assertIn("nexus-payment-history", rules.prompt("design-data-layer"))
+
+    def test_incomplete_history_does_not_mask_a_known_unsafe_decision(self):
+        row = "| nexus-payment-history | buy | separate | read-only | unknown | all | no |\n"
+        self.files[consistency.DATA] += row
+        self.files[consistency.MIGRATION] = row
+        self.assertIn("payment_history_conflict", [g["kind"] for g in self.errors()])
+
+    def test_deadline_check_reads_the_inflight_example_even_when_renamed(self):
+        example = ("'409':\n          content:\n            application/problem+json:\n"
+                   "              example: {type: 'https://example.org/idempotency-key-in-flight', "
+                   "retry_after_ms: 1000}")
+        self.modify("'409': {}", example, "retry_after_exceeds_deadline", [SPEC])
 
     def test_recovery_and_outcome_cannot_preempt_a_pending_stock_decision(self):
         declined = "| nexus-outcome | increase | declined | none | inventory_audit,replay | inventory | 412 |\n"
