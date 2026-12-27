@@ -42,15 +42,19 @@ def prompt(phase):
                     "an open question. Never claim execution from a plan. ")
 
 
-def audit_obligations(files):
+def audit_obligations(files, *, success_only=False):
     """Take the first qualifying outcome as evidence for each producer, regardless of case."""
     outcomes, _ = contract_semantics.declarations(files, (API,))
     sources = {}
-    for (op, _case), entries in outcomes.items():
+    for (op, case), entries in outcomes.items():
+        if success_only and case != "success":
+            continue
         source = entries[API]
         _, commits, audit, _ = source["value"]
         if "audit_outbox" in commits or audit == "outbox":
             sources.setdefault(op, source)
+    if success_only:
+        return sources
     for (op, tag, _), entries in transaction_rules.declarations({API: files.get(API, "")}).items():
         if tag == "failure":
             source = entries[API]

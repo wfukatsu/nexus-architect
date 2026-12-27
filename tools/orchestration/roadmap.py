@@ -9,6 +9,7 @@ from recovery import audit_obligations
 PLAN = "reports/02_evaluation/unified-improvement-plan.md"
 TARGET = "reports/03_design/target-architecture.md"
 BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
+CONTEXT = "reports/03_design/context-map.md"
 NOTICES = ("channel", "basis", "changeRef", "checks")
 NOTICE_TESTS = {"commit-only", "no-replay", "no-decline", "keep-order"}
 TABLES = {
@@ -25,14 +26,20 @@ GUIDANCE = {
         "edges with bare node IDs, one per line. Distinguish a single transaction from a single table. "
         "Include audit delivery, attempt-ID deduplication and approved retention in acceptance tests."),
     "design-microservices": (
-        "List each operation that commits an audit outbox, including declines, replenishment and sales "
+        "List each operation that commits an audit outbox, including declines, product creation, replenishment and sales "
         "changes. Match API operation IDs. Use transaction, attempt-id and approved retention in days "
         "or unknown. In Mermaid draw Source -.->|\"relation label\"| Sink with the same sink ID and "
-        "relation ID. Keep the context map and differences section consistent. For each declared notification "
+        "relation ID. For success outboxes list each operation ID after the relation ID in the Mermaid label. "
+        "In transformation-plan.md repeat each success transfer in | nexus-transfer-test | operationId | "
+        "sink | relation | atomicity | deduplicate | retentionDays | deliveries | with exactly 1 delivery "
+        "per attempt even after a lost acknowledgement. For each declared notification "
         "channel include | nexus-notification-test | channel | basis | changeRef | checks | in the migration "
         "plan. Use an answered OQ ID, a non-secret change record ID or unknown, and tests "
         "commit-only,no-replay,no-decline,keep-order. Do not include real addresses."),
     "redesign": (
+        "For each operation with audit transfer on success, name its operation ID, relation ID and sink node "
+        "ID in its Outbound or 送信 table row. In the context map list the operation IDs after the relation "
+        "ID on the same Mermaid edge to the sink. Include product creation as well as changes. "
         "For each notification destination give non-sensitive control references only. Never output "
         "destinations or secret values. Use unknown and record a question for missing decisions."),
 }
@@ -67,7 +74,7 @@ def require_plan(files, phase):
         list(declarations(files, phase))
 
 
-def edges(text):
+def edges(text, *, operation=None):
     """Accept only the documented Mermaid subset. Prose and comments cannot supply an edge."""
     fence = None
     for line in text.splitlines():
@@ -81,7 +88,7 @@ def edges(text):
             fence = None
             continue
         edge = re.fullmatch(rf'({TOKEN})\s*(?:-->|-\.->)\s*(?:\|"?({TOKEN})(?:\s+[^|]*)?"?\|\s*)?({TOKEN});?', raw)
-        if edge:
+        if edge and (operation is None or operation in re.findall(TOKEN, raw.partition("|")[2].partition("|")[0])):
             yield edge.groups()
 
 
@@ -132,7 +139,10 @@ def check(files):
     for channel, test in checks.items():
         issues.append(issue("missing_notification_controls", channel, test))
     text = files.get(TARGET, "")
-    if not any(rows(files, TARGET, "nexus-transfer", TABLES["design-microservices"][2])):
+    header = TABLES["design-microservices"][2]
+    tests = table(files, MIGRATION, "nexus-transfer-test", (*header, "deliveries"))
+    successes = audit_obligations(files, success_only=True)
+    if not tests and not (successes and TARGET in files) and not any(rows(files, TARGET, "nexus-transfer", header)):
         return issues  # Historical designs did not declare this table.
     obligations = audit_obligations(files)
     relations = {(rel, dest) for _, rel, dest in edges(text)}
@@ -140,9 +150,23 @@ def check(files):
         obligations.pop(op, None)
         if unit != "transaction" or dedup != "attempt-id" or not re.fullmatch(r"[1-9][0-9]{0,8}", days):
             issues.append(issue("audit_acceptance", op, loc))
+        if op in successes:
+            for path in (TARGET, CONTEXT):
+                if path in files and not any((rel, dest) == (relation, sink)
+                                             for _, rel, dest in edges(files[path], operation=op)):
+                    issues.append(issue("audit_operation_edge", op, dict(path=path, line=None)))
+            if BOUNDS in files and not any(
+                    re.match(r"^\s*\|\s*(?:送信|Outbound)\s*\|", line, re.I)
+                    and {relation, op, sink} <= set(re.findall(TOKEN, line)) for line in files[BOUNDS].splitlines()):
+                issues.append(issue("audit_outbound", op, dict(path=BOUNDS, line=None)))
+            test = tests.pop(op, None)
+            if MIGRATION in files and (not test or test["fields"] != [sink, relation, unit, dedup, days, "1"]):
+                issues.append(issue("audit_test_conflict", op, dict(path=MIGRATION, line=test and test["line"])))
         if (relation, sink) not in relations or re.search(
                 rf"(?<![\w-]){re.escape(relation)}\s*(?:は描いていない|is not (?:shown|drawn))", text, re.I):
             issues.append(issue("audit_diagram", op, loc))
     for op, loc in obligations.items():
         issues.append(issue("missing_transfer", op, loc))
+    for op, test in tests.items():
+        issues.append(issue("unexpected_transfer_test", op, dict(path=MIGRATION, line=test["line"])))
     return issues
