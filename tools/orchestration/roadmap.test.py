@@ -23,6 +23,33 @@ OP = "| nexus-outcome | issue | declined | rollback | audit_outbox,replay | outb
 
 
 class Roadmap(unittest.TestCase):
+    def test_successful_outbox_writes_need_individual_edges_and_delivery_checks(self):
+        context = "reports/03_design/context-map.md"
+        ops = ["create", "refill", "stop", "resume"]
+        diagram = '~~~mermaid\nflowchart LR\n  Catalog -.->|"R-09 create stop resume"| Audit\n' \
+                  '  Stock -.->|"R-09 refill"| Audit\n~~~\n'
+        files = {API: "", roadmap.TARGET: diagram, context: diagram, roadmap.MIGRATION: "",
+                 roadmap.BOUNDS: "| Outbound | R-09 create stop resume → Audit |\n| 送信 | R-09 refill → Audit |\n"}
+        for op in ops:
+            files[API] += f"| nexus-outcome | {op} | success | none | audit_outbox,replay | ledger | 200 |\n"
+            transfer = f"{op} | Audit | R-09 | transaction | attempt-id | 90"
+            files[roadmap.TARGET] += f"| nexus-transfer | {transfer} |\n"
+            files[roadmap.MIGRATION] += f"| nexus-transfer-test | {transfer} | 1 |\n"
+        self.assertEqual([], roadmap.check(files))
+        for path in (context, roadmap.TARGET, roadmap.BOUNDS, roadmap.MIGRATION):
+            for op in ops:
+                with self.subTest(path=path, op=op):
+                    altered = files[path].replace(op, op + "Other", 1)
+                    gaps = roadmap.check({**files, path: altered})
+                    self.assertTrue(any(g["operations"] == [op] and g["locations"][0]["path"] == path
+                                        for g in gaps), gaps)
+        for old, new in [("Audit", "Missing"), ("90", "89"), ("attempt-id", "user-id"),
+                         ("| 1 |", "| 0 |"), ("| 1 |", "| 2 |"), ("transaction", "table"), ("R-09", "R-08")]:
+            with self.subTest(old=old):
+                test = files[roadmap.MIGRATION].replace(old, new, 1)
+                self.assertIn("audit_test_conflict", [g["kind"] for g in roadmap.check({**files, roadmap.MIGRATION: test})])
+        self.assertIn("nexus-transfer-test", roadmap.prompt("design-microservices"))
+
     def test_reverse_dependency_and_stray_prose_do_not_substitute_for_edges(self):
         self.assertEqual(roadmap.check({roadmap.PLAN: PLAN}), [])
         for text in [PLAN.replace(" Store --> Charge", " Charge --> Store") + "Store --> Charge\n",

@@ -1,10 +1,12 @@
 """Cross-check preserved records against the read and write contracts."""
+from datetime import datetime
 import json
 import re
 
 from adapters import require
 import contract_semantics
 import milestones
+from operation_contracts import API
 from access_rules import table
 import inputs  # noqa: F401 — load tools/lib on the standalone CLI
 import aggregate_manifest
@@ -17,11 +19,25 @@ MODELS = (aggregate_manifest.MANIFEST_PATH, state_machine_manifest.MANIFEST_PATH
 KEYWORDS = {"type", "maximum", "minimum", "minLength", "maxLength", "minItems", "maxItems", "pattern"}
 SECTIONS = {"textLimits", "page", "states", "irregular"}
 DATA = "reports/03_design/data-layer-design.md"
+TARGET = "reports/03_design/target-architecture.md"
+MODEL = ("aggregate", "machine", "event", "scope")
 BATCH = ("operationId", "field", "next", "page", "scope", "limit", "fetch", "counts", "returned", "more")
 TRANSITION = ("operationId", "machine", "trigger", "unit", "integration", "same", "api", "different", "unknown")
 
 
 def prompt(phase):
+    detail = phase_prompt(phase)
+    if phase in ("design-microservices", "design-data-layer", "design-api"):
+        detail += (" In the target architecture, data design or operation contracts, when citing a supplied "
+                   "aggregate with a state machine and event, list all three JSON paths in input_files. "
+                   "Keep original_generated_at on amendments and use generated_at for this revision, with "
+                   "time zones. Record | nexus-model | aggregate | machine | event | scope | using the "
+                   "aggregate ID, machine ID, event name and literal structure. State the limits of this "
+                   "static comparison. Never infer runtime verification or independent rescoring. ")
+    return detail
+
+
+def phase_prompt(phase):
     if phase == "design-microservices":
         return (" For synchronous payment state machines include | nexus-transition | " +
                 " | ".join(TRANSITION) + " | in the migration plan. Use a local command for the success "
@@ -291,8 +307,77 @@ def transition_checks(files, writes, reads):
                        operations=[op], locations=[dict(path=row["path"], line=row["line"])])
 
 
+def instant(value):
+    stamp = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise ValueError("timestamp needs an offset")
+    return stamp
+
+
+def model_links(models):
+    aggregates, machines, catalog = models
+    owners = {m["id"]: (m["aggregate"], m.get("bounded_context")) for m in machines["machines"]}
+    publishers = {e["name"]: (e["publisher"]["aggregate"], e["publisher"]["bounded_context"])
+                  for e in catalog["events"]}
+    for aggregate in aggregates["aggregates"]:
+        machine = aggregate.get("state_machine")
+        owner = aggregate["name"], aggregate.get("bounded_context")
+        if machine and owners.get(machine) == owner:
+            for event, publisher in publishers.items():
+                if publisher == owner:
+                    yield (aggregate["id"], machine, event, "structure")
+
+
+def model_references(files):
+    """Validate only the cited model relationship in the supplied snapshot."""
+    import yaml
+    for path in (DATA, API, TARGET):
+        text = files.get(path, "")
+        claims = list(milestones.rows(files, path, "nexus-model", MODEL))
+        if not claims and not (any(p in files for p in MODELS) and
+                               re.search(r"(?:AGG|STM)-\d+|(?:manifest|domain-event-catalog)\.json", text)):
+            continue
+
+        def gap(kind, line=None):
+            return dict(topic="model-reference", kind=kind, severity="critical",
+                        operations=["*"], locations=[dict(path=path, line=line)])
+
+        for line, raw in enumerate(text.splitlines(), 1):
+            if any(p in files and re.search(re.escape(p.split("/")[-1]) +
+                   r"[）)\x60 ]*(?:は存在しない|は存在せず|は未作成|does not exist|is missing)", raw, re.I)
+                   for p in MODELS):
+                yield gap("stale_model_absence", line)
+        if not claims:
+            yield gap("missing_model_scope")
+        front = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", text, re.S)
+        try:
+            meta = yaml.safe_load(front[1]) if front else {}
+        except (yaml.YAMLError, ValueError, RecursionError):
+            meta = {}
+        inputs = meta.get("input_files") if isinstance(meta, dict) else None
+        if not isinstance(inputs, list) or any(p not in inputs or p not in files for p in MODELS):
+            yield gap("model_input_gap")
+            continue
+        if model_states(files)[1]:
+            yield gap("model_reference_conflict")
+            continue
+        models = [json.loads(files[p]) for p in MODELS]
+        try:
+            revision = instant(meta.get("generated_at"))
+            original = instant(meta.get("original_generated_at", revision))
+            if original > revision or any(instant(doc.get("generated_at")) > revision for doc in models):
+                yield gap("model_chronology")
+        except (ValueError, OverflowError):
+            yield gap("model_chronology")
+        links = set(model_links(models))
+        for line, claim in claims:
+            if tuple(claim) not in links:
+                yield gap("model_reference_conflict", line)
+
+
 def check(files, parsed):
     results = list(write_coverage(files, parsed))
+    results.extend(model_references(files))
     machines = None
     batches = table(files, DATA, "nexus-batch", BATCH)
     reads = {}

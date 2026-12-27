@@ -324,6 +324,10 @@ CSRF に関する明示的な記述では、対応する課題を一意に特定
 | API要件 | REST操作ごとに OpenAPI の `x-nexus-requirements` と操作契約の `operationId`、`requirement_ids` を照合します。RESTの各提供面に属する操作の要件IDをまとめ、方式選定JSONからMarkdownを再生成します。 |
 | 照会 | データ層の `nexus-reads` に GET と HEAD の総数、公開・本人・管理者・認証済みの各一覧、内部照会の一覧を1行で記します。空欄は `-` とし、各照会の `nexus-check` とAPIの `nexus-access` を照合します。 |
 | 判断 | 操作契約と問題台帳で、回答済みのIDは「採用した条件」、未回答のIDは「判断が必要な点」に記します。 |
+| 承認 | 見出しも「採用した条件」とします。回答を採用しても設計や配備の承認は別途必要です。承認を断定する表現と、未承認・承認待ち・引用例を区別して検査します。 |
+| モデルの参照 | 集約・状態機械・イベントを照合したときは、目標アーキテクチャ、データ層設計、操作契約の `input_files` に3件のJSONを列挙します。追補時は初版日時を `original_generated_at` に保存し、改訂日時を `generated_at` に記します。日時には時差を含めます。`nexus-model \| AGG-001 \| STM-001 \| OrderConfirmed \| structure` のように集約、状態機械、イベントの発行元を照合します。実動試験と再採点には別の証拠が必要です。 |
+| 成功時の監査転送 | 関係図と構成図の矢印には関係IDに続けて操作IDを、境界設計の送信行には関係ID・操作ID・宛先IDを記します。移行計画の `nexus-transfer-test` には `nexus-transfer` と同じ項目に `deliveries` を追加し、再送後も試行ごとに1件とします。 |
+| 最後の在庫 | MMI総評、移行計画、操作契約の `nexus-race` で操作IDを揃えます。残り1点に対して決済可能な2注文が競合した場合、確定はちょうど1件、残数と予約数はともに0とします。 |
 | 最終判定 | 移行計画の最終検査に MMI と DDD の `nexus-rescore` を結び、指標・工程・元の採点方式・採点者・独立評価者・結果・証跡IDを記します。未実施は `pending`、未確認のIDは `-` とします。自己採点では合格にできず、合格の記載があっても第三者が証跡を確認する必要があります。 |
 
 ### 質問に回答して影響範囲を確認する
@@ -337,6 +341,10 @@ python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json
 python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json --interactive
 python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
+
+保存済みの回答に差がある場合、`questions` の該当グループにローカル比較用の `answer_comparison` が付きます。
+一致した文と個別の文を、記載された質問ID・元の回答元とともに `conflicting_answers` の原文で確認します。
+共通部分だけを自動採用することはありません。明示的に解決するまで標準監査と再実行は停止します。
 
 `questions` は設計の分岐に関わる質問を先に表示し、工程ごとの選択肢、担当者、影響を残します。
 `question_links` には最小番号の正本ID、元の全ID、回答元、工程、担当者、役割、適用範囲を残します。

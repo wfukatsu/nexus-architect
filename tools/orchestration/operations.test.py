@@ -31,6 +31,32 @@ class ApprovalClaims(unittest.TestCase):
     def claims(self, files):
         return [i for i in consistency.check(files) if i["topic"] == "design-approval"]
 
+    def test_headings_distinguish_adoption_from_authorization(self):
+        for title in ("## EC サンプルで承認された条件と残る検証", "### **承認済みの設計**",
+                      "## 設計全体の承認済み", "## 配備承認済み", "## Approved conditions",
+                      "### Design approved ###", "## Deployment approved"):
+            with self.subTest(title=title):
+                report = "設計全体の承認記録はありません。\n" + title + "\n実環境での試験は未実施。"
+                self.assertEqual([2], [i["locations"][0]["line"]
+                                       for i in self.claims({consistency.SECURITY: report})])
+        safe = """## EC サンプルで採用した条件と残る検証
+## 設計全体は未承認
+## 配備には承認が必要
+## 承認済みの回答と未承認の設計
+## 設計は承認済みではありません
+## 承認済みの設計ではない
+## Deployment approval required
+## Design not approved
+## Approved answers
+## Approved design for local testing only
+> ## Design approved
+~~~md
+## Deployment approved
+~~~
+"""
+        self.assertFalse(self.claims({consistency.SECURITY: safe}))
+        self.assertIn("Adopted conditions", consistency.policy_prompt("design-security"))
+
     def test_unverified_blanket_approval_is_not_a_design_decision(self):
         for path, sentence in (
             (consistency.SECURITY, "- この設計は承認済みです。実施前に確認する。"),

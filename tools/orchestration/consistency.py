@@ -84,6 +84,7 @@ def policy_prompt(phase):
             "is verifiable keep privileged operations closed. Do not assert acceptance of a default. "
             "Describe approved answers within their scope. They do not confer design approval, "
             "deployment approval or permission to reopen traffic. Label the design as a proposal. "
+            "Use 'Adopted conditions' or 採用した条件 in headings too, separate from outstanding checks. "
             + ". ".join(items) + ". "
             + ("Mark registration writes x-nexus-registration: true in OpenAPI, and specify their security. "
                if phase == "design-api" else "")
@@ -372,6 +373,16 @@ def blocking(issues):
     return any(i["severity"] == "critical" for i in issues)
 
 
+def approval_heading(line):
+    """Match whole Markdown headings so scoped permissions and negations stay distinct."""
+    title = re.match(r"^#{1,6}\s+(.+)", line)
+    return title and re.fullmatch(
+        r"(?:(?:.+で)?(?:承認された|承認済みの)(?:条件|設計(?:案|書|全体)?|配備)(?:と残る検証)?"
+        r"|(?:設計(?:案|書|全体)?|配備)(?:は|の)?\s*承認済み"
+        r"|approved (?:conditions|design|deployment)|(?:design|deployment) approved)",
+        title[1].rstrip(" #。."), re.I)
+
+
 def approval_claims(files):
     """Only flag direct assertions. A report cannot attest its own approval."""
     claim = re.compile(
@@ -393,8 +404,8 @@ def approval_claims(files):
                 continue
             if text.startswith(">"):
                 continue
-            text = re.sub(r"^(?:[-+*]|\d+[.)]|#{1,6})\s+", "", text)
-            if claim.search(text.replace("**", "").replace("__", "")):
+            plain = text.replace("**", "").replace("__", "")
+            if approval_heading(plain) or claim.search(re.sub(r"^(?:[-+*]|\d+[.)]|#{1,6})\s+", "", plain)):
                 yield finding("design-approval", "unverified_claim", ["*"], [dict(path=path, line=line)], True)
 
 

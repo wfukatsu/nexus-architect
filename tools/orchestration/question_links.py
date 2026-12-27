@@ -159,6 +159,35 @@ def answered(group, answers):
     return len({answers[k] for k in group["ids"] if answers.get(k)}) == 1
 
 
+def answer_origins(prior, saved):
+    """Discount propagated copies only when every recorded value still agrees."""
+    origins = set(prior)
+    for link in saved.values():
+        ids = set(link["ids"])
+        sources = set(link["sources"])
+        if (sources and sources <= ids <= prior.keys()
+                and len({prior[k] for k in ids}) == 1):
+            origins.difference_update(ids - sources)
+    return [key for key in prior if key in origins]
+
+
+def compare_answers(prior, saved):
+    """Describe literal overlap for the local interview. Never derive an answer from it."""
+    origins = answer_origins(prior, saved)
+    clauses = {}
+    for key, value in prior.items():
+        for text in dict.fromkeys(re.split(r"(?<=[。！？])\s*|(?<=[.!?])\s+", value)):
+            if text:
+                clauses.setdefault(text, []).append(key)
+    common, specific = [], []
+    for text, ids in clauses.items():
+        if len(ids) == len(prior):
+            common.append(text)
+        else:
+            specific.append(dict(text=text, ids=ids, sources=[k for k in ids if k in origins]))
+    return dict(common=common, specific=specific, sources=origins)
+
+
 def describe(group, sources):
     first = group["occurrences"][0]
     return dict(canonical=group["ids"][0], ids=group["ids"], sources=sources,

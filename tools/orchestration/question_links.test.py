@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import followup
+import full_review
 import handoff
 import question_links
 from inputs import digest
@@ -34,6 +35,38 @@ DB_OPTIONS = "割当記録で実値を確認 / 未確認のため負荷試験を
 
 
 class Links(unittest.TestCase):
+    def test_shared_sentences_keep_origins_and_do_not_resolve_a_dispute(self):
+        run = fixture(question(1, AUDIT, SINK_OPTIONS), question(2, "OQ-001 " + AUDIT, SINK_OPTIONS),
+                      question(3, "OQ-001 " + SINK, SINK_OPTIONS))
+        prior = {"OQ-001": "追記専用。再送は元の注文。", "OQ-002": "追記専用。再送は元の注文。",
+                 "OQ-003": "追記専用。"}
+        run["applied_answers"] = prior.copy()
+        run["impact"] = {"question_links": [
+            dict(canonical="OQ-001", ids=["OQ-001", "OQ-002"], sources=["OQ-002"])]}
+        listing, expanded = followup.questions(run)
+        self.assertEqual(expanded, {})
+        self.assertEqual(listing["template"]["answers"], {"OQ-001": ""})
+        self.assertEqual(listing["questions"][0]["conflicting_answers"], prior)
+        with patch.object(followup, "source", return_value=(run, {})):
+            self.assertEqual(full_review.execute(None, unittest.mock.Mock(answers=None)),
+                             dict(status="blocked", conflicting_answers=[list(prior)]))
+        comparison = listing["questions"][0].get("answer_comparison", {})
+        self.assertEqual(comparison.get("common"), ["追記専用。"])
+        self.assertEqual(comparison["specific"], [
+            dict(text="再送は元の注文。", ids=["OQ-001", "OQ-002"], sources=["OQ-002"])])
+        self.assertEqual(comparison["sources"], ["OQ-002", "OQ-003"])
+        self.assertEqual(run["applied_answers"], prior)
+
+    def test_comparison_never_treats_a_shared_substring_as_a_condition(self):
+        run = fixture(question(1, "Policy?"), question(2, "Policy?"))
+        run["applied_answers"] = {"OQ-001": "Retain 1.5 days. Retry.", "OQ-002": "Retain 1.5 days. Do not retry."}
+        listing, _ = followup.questions(run)
+        comparison = listing["questions"][0].get("answer_comparison", {})
+        self.assertEqual(comparison.get("common"), ["Retain 1.5 days."])
+        self.assertEqual([c["text"] for c in comparison["specific"]], ["Retry.", "Do not retry."])
+        run["applied_answers"]["OQ-002"] = run["applied_answers"]["OQ-001"]
+        self.assertNotIn("answer_comparison", followup.questions(run)[0]["questions"][0])
+
     def test_merged_groups_keep_both_original_sources_without_promoting_copies(self):
         run = fixture(question(1, CAPACITY, DB_OPTIONS), question(2, "OQ-001 " + CAPACITY, DB_OPTIONS),
                       question(3, "OQ-001 " + DB, DB_OPTIONS), question(4, "OQ-003 " + DB, DB_OPTIONS))
