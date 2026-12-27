@@ -133,6 +133,44 @@ class Compatibility(unittest.TestCase):
         self.write_state["enum"].append("cancelled")
         self.assertIn("history_state_conflict", self.gaps())
 
+    def test_write_coverage_is_per_operation_and_can_name_an_alias(self):
+        self.assertEqual([], self.gaps())
+        path = contracts.SPECS + "openapi/other.yaml"
+        self.files[path] = """paths:
+  /copy:
+    get: {operationId: readCopy}
+    delete: {operationId: cancel}
+    put: {operationId: amend}
+    patch: {operationId: revise}
+"""
+        gaps = history.check(self.files, list(contracts.operations(self.files)))
+        self.assertEqual({"cancel", "amend", "revise"},
+                         {g["operations"][0] for g in gaps if g["kind"] == "missing_write_command"})
+        self.files[path] = """paths:
+  /copy:
+    post:
+      operationId: reissue
+      x-nexus-commands:
+        - {aggregate: AGG-001, command: issue, invariants: [positive]}
+"""
+        self.assertEqual([], self.gaps())
+        for old, new in [("positive", "absent"), ("AGG-001", "AGG-009"), ("command: issue", "command: absent")]:
+            saved = self.files[path]
+            self.files[path] = saved.replace(old, new)
+            self.assertIn("write_command_conflict", self.gaps())
+            self.files[path] = saved
+        self.assertIn("x-nexus-commands", history.prompt("design-api"))
+
+    def test_internal_command_cannot_cover_a_different_write_or_an_unchecked_invariant(self):
+        path = history.MODELS[0]
+        model = json.loads(self.files[path])
+        model["aggregates"][0]["commands"][0]["preserves"] = []
+        self.files[path] = json.dumps(model)
+        self.assertIn("write_command_conflict", self.gaps())
+        del self.files[path]
+        self.write["x-nexus-commands"] = [dict(aggregate="AGG-001", command="issue", invariants=["positive"])]
+        self.assertIn("missing_write_command", self.gaps())
+
 
 if __name__ == "__main__":
     unittest.main()
