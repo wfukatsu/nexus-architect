@@ -123,6 +123,22 @@ def cutover_limits(files, policy):
     location = policy["availability-budget"].get(INFRA)
     value = location["value"] if location else "unknown"
     plans = milestones.cutovers(files)
+    rehearsals = access_rules.table(files, MIGRATION, "nexus-outage", milestones.OUTAGE)
+    answers = access_rules.answered_questions(files)
+    for op, record in rehearsals.items():
+        scope, used, stop, recovery_time, basis = record["fields"]
+        loc = dict(path=MIGRATION, line=record["line"])
+        if scope not in ("ingress-only", "none"):
+            yield finding("cutover-downtime", "unsafe_early_closure", [op], [loc], True)
+        limit = plans.get(op, {}).get("limit", "unknown")
+        if basis not in answers and limit != "unknown":
+            yield finding("cutover-downtime", "unapproved_limit", [op], [loc], True)
+        if not valid_budget(value) or not all(re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,9})?", v)
+                                              for v in (used, stop, recovery_time, limit)):
+            yield finding("cutover-downtime", "outage_unmeasured", [op], [loc], True)
+        elif (Decimal(used) + Decimal(limit) > downtime_budget(value)[0]
+              or Decimal(stop) + Decimal(recovery_time) > Decimal(limit)):
+            yield finding("cutover-downtime", "outage_exceeds_budget", [op], [loc], True)
     if valid_budget(value) and milestones.GUIDE in files and not milestones.rollouts(files):
         yield finding("milestones", "unverified_rollout", ["initial", "update"],
                       [dict(path=milestones.GUIDE, line=None), location], True)
