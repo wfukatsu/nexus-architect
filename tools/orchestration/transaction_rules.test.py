@@ -145,6 +145,119 @@ class Transactions(unittest.TestCase):
             with self.subTest(extra=extra), self.assertRaises(ValueError):
                 self.errors(**{API: self.files[API] + extra})
 
+    def test_unknown_before_mismatch_and_no_charge_until_reconciled(self):
+        target = "reports/03_design/target-architecture.md"
+        self.files[target] = (
+            "| nexus-charge | buy | R-17 | 503 | attempt-id | primary+provider | hold |\n"
+            "| R-17 | payment | 503 outcome-unknown |\n")
+        self.files[consistency.SECURITY] += (
+            "\n```mermaid\nsequenceDiagram\n%% nexus-replay buy\n"
+            "alt outcome-unknown\nA-->>B: 503 outcome-unknown\n"
+            "else mismatch (including in-flight)\nA-->>B: 422 idempotency-key-reuse\n"
+            "else still running at deadline\nA-->>B: 409 idempotency-key-in-flight\nend\n```\n")
+        self.assertEqual([], self.errors())
+        self.modify("primary+provider", "provider", "payment_route_conflict", [target])
+        self.modify("503 outcome-unknown", "422 declined", "payment_route_conflict", [target])
+        self.modify("hold |", "retry |", "payment_route_conflict", [target])
+        self.modify("including in-flight", "completed only", "replay_branch_conflict", [consistency.SECURITY])
+        self.modify("503 outcome-unknown", "409", "replay_branch_conflict", [consistency.SECURITY])
+        self.modify("409 idempotency-key-in-flight", "422", "replay_branch_conflict", [consistency.SECURITY])
+        self.modify("alt outcome-unknown", "else outcome-unknown", "replay_branch_conflict", [consistency.SECURITY])
+        self.assertEqual([], self.errors(**{target: self.files[target].replace(
+            "| 503 outcome-unknown |", "| 結果不明は503 outcome-unknown。 |")}))
+        self.assertIn("nexus-charge", rules.prompt("design-microservices"))
+        self.assertIn("nexus-replay", rules.prompt("design-security"))
+
+    def test_retry_after_for_inflight_must_fit_remaining_budget(self):
+        def kinds(ms, seconds, reason="idempotency-key-in-flight"):
+            detail = ("'409':\n          headers:\n            retry-after: {schema: {minimum: %s}}\n"
+                      "          content:\n            application/problem+json:\n"
+                      "              examples:\n                %s: {value: {retry_after_ms: %s}}"
+                      % (seconds, reason, ms))
+            return [r["kind"] for r in self.errors(**{SPEC: SPEC_TEXT.replace("'409': {}", detail, 1)})]
+        self.assertIn("retry_after_exceeds_deadline", kinds(0, 1))
+        self.assertIn("retry_after_exceeds_deadline", kinds(1000, 0))
+        self.assertNotIn("retry_after_exceeds_deadline", kinds(1000, 0, "state-conflict"))
+        self.assertEqual([], kinds(0, 0))
+
+    def test_legacy_payment_identity_and_duplicate_gate(self):
+        migration = consistency.MIGRATION
+        row = "| nexus-payment-history | buy | separate | read-only | checked | new-only | no |\n"
+        self.files[migration] = row
+        self.files[consistency.DATA] += row
+        self.assertEqual([], self.errors())
+        paths = [migration, consistency.DATA]
+        self.modify("separate |", "assign |", "payment_history_conflict", paths)
+        self.modify("checked |", "unknown |", "payment_history_unverified", paths)
+        self.modify("checked |", "duplicates |", "unsafe_payment_history", paths)
+        self.modify("new-only | no", "new-only | yes", "unsafe_payment_history", paths)
+        self.modify("read-only |", "active |", "unsafe_payment_history", paths)
+        self.modify(row, "", "missing_payment_history", [migration])
+        self.modify("separate |", "assign |", "payment_history_conflict", [migration])
+        self.modify("separate | read-only | checked | new-only", "assign | read-only | checked | all",
+                    "payment_history_conflict", [migration])
+        for path in paths:
+            self.files[path] = self.files[path].replace(row, row.replace("separate", "assign").replace("new-only", "all"))
+        self.assertEqual([], self.errors())
+        self.assertIn("nexus-payment-history", rules.prompt("design-data-layer"))
+
+    def test_incomplete_history_does_not_mask_a_known_unsafe_decision(self):
+        row = "| nexus-payment-history | buy | separate | read-only | unknown | all | no |\n"
+        self.files[consistency.DATA] += row
+        self.files[consistency.MIGRATION] = row
+        self.assertIn("payment_history_conflict", [g["kind"] for g in self.errors()])
+
+    def test_deadline_check_reads_the_inflight_example_even_when_renamed(self):
+        example = ("'409':\n          content:\n            application/problem+json:\n"
+                   "              example: {type: 'https://example.org/idempotency-key-in-flight', "
+                   "retry_after_ms: 1000}")
+        self.modify("'409': {}", example, "retry_after_exceeds_deadline", [SPEC])
+
+    def test_recovery_and_outcome_cannot_preempt_a_pending_stock_decision(self):
+        declined = "| nexus-outcome | increase | declined | none | inventory_audit,replay | inventory | 412 |\n"
+        for path in rules.DOCUMENTS:
+            self.files[path] += declined
+        self.files[API] += ("| nexus-recovery | increase | stock-conflict | prior | no | inventory | "
+                            "412を保存し版・残数再取得 | 旧版差分ゼロ、監査あり | conflict | untested | - |\n")
+        self.assertEqual([], self.errors())
+        self.modify("412 | inventory_audit,replay | local | yes", "412 | undecided | undecided | undecided",
+                    "stock_outcome_conflict")
+        self.modify("412 | inventory_audit,replay | local | yes", "412 | undecided | undecided | undecided",
+                    "stock_recovery_conflict")
+        self.modify("412 | inventory_audit,replay | local | yes", "412 | none | none | no",
+                    "stock_outcome_conflict")
+        self.modify("412 | inventory_audit,replay | local | yes", "412 | none | none | no",
+                    "stock_recovery_conflict")
+        self.modify("inventory | 412 |", "inventory | 409 |", "stock_outcome_conflict")
+
+    def test_stock_capacity_and_overflow_response(self):
+        body = ("'200':\n          content:\n            application/json:\n"
+                "              schema:\n                properties:\n"
+                "                  available: {type: integer, minimum: 0, maximum: 100}")
+        failure = ("'422':\n          content:\n            application/problem+json:\n"
+                   "              examples: {stock-overflow: {value: {type: 'urn:problem:stock-overflow'}}}")
+        self.files[SPEC] = SPEC_TEXT.replace("'200': {}", body).replace("'422': {}", failure)
+        self.assertEqual([], self.errors())
+        self.modify("maximum: 100", "maximum: 101", "stock_balance_conflict", [SPEC])
+        self.modify("stock-overflow", "unrelated", "missing_stock_overflow_problem", [SPEC])
+
+    def test_sale_rejections_are_separate_from_replenishment(self):
+        self.files[SPEC] += """  /pause:
+    patch:
+      operationId: pause
+      x-nexus-transaction: sale
+      responses: {'200': {}, '409': {}}
+"""
+        for path in rules.DOCUMENTS:
+            self.files[path] += (
+                "| nexus-failure | pause | ledger-missing | 409 | none | none | no |\n"
+                "| nexus-failure | pause | precondition-failed | 409 | none | none | no |\n"
+                "| nexus-outcome | pause | declined | none | none | none | none |\n")
+        self.assertEqual([], self.errors())
+        self.modify("pause | declined | none | none", "pause | declined | none | product_audit",
+                    "stock_outcome_conflict")
+        self.modify("pause | ledger-missing", "pause | different", "missing_reason")
+
 
 if __name__ == "__main__":
     unittest.main()

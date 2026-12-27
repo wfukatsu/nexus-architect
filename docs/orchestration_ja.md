@@ -242,11 +242,42 @@ API の結果別の表で、確定する効果に `audit_outbox` が含まれる
 | 確認すること | 照合方法 |
 |---|---|
 | 切替後の権限 | `nexus-legacy` のメソッドとパスを `nexus-retire` の移行先または廃止記録と照合します。利用者の切替と旧経路停止には別々の根拠が必要です。契約・移行・セキュリティの `nexus-access`、`nexus-access-test`、`nexus-grant` を照合し、管理操作を公開側に残す例外には回答済みの質問 ID を求めます。 |
-| 書込み失敗後に残る記録 | 該当する OpenAPI 操作に `x-nexus-transaction` で `payment` または `stock` を指定します。データ層・契約・セキュリティの `nexus-failure` を操作と理由で突き合わせ、`nexus-payment` と `nexus-stock` を比較します。待機期限と競合の例は `nexus-wait`、`nexus-race` に記録し、未承認の値は `undecided` にします。 |
+| 書込み失敗後に残る記録 | 該当する OpenAPI 操作に `x-nexus-transaction` で `payment`、`stock`、`sale` のいずれかを指定します。データ層・契約・セキュリティの `nexus-failure` を操作と理由で突き合わせ、`nexus-payment` と `nexus-stock` を比較します。待機期限と競合の例は `nexus-wait`、`nexus-race` に記録し、未承認の値は `undecided` にします。 |
 | 既存データの読取り | 履歴照会に `x-nexus-history` を設定し、既存の文字数、本人限定のカーソルと終端・不正位置、例外データ、新規入力の制約を示します。新規の状態と旧履歴専用の状態を分けます。審査資料に集約・状態機械・イベント台帳がなければ検証は未完了です。 |
 | 復旧の再現性 | `nexus-drill` に確定直前・直後の中断、決済先との照合、通信の隔離を初回・更新別に記録します。両方で同じ記録と接続先を検査します。想定外の書込みは隔離環境で再現し、本体 DB では読取専用で差分を調べ、不一致なら受付停止を維持します。 |
 | 実行と承認の証拠 | `nexus-support` には宣言と解決版を分け、配布元、公開元の保守資料、契約、確認日、期限、運用確認を記録します。`nexus-remedy` では重大問題ごとに対策、試験、結果、証拠、承認を追跡します。検査中に記載先の URL へ接続することはありません。 |
 | 計画と図の一致 | `nexus-roadmap` に直接依存する全項目を書き、Mermaid 内で `Provider --> Consumer` を1行ずつ描きます。`nexus-transfer` を監査送信待ちの作成操作と図の関係 ID・送信先で照合します。`nexus-notification` には設定・役割・手順の参照 ID だけを書き、実際の宛先や秘密値は含めません。 |
+
+集約の定義がある場合、書込み操作ごとにコマンドと、そのコマンドが守る不変条件を照合します。
+単独のコマンドで名前が一意なら操作IDをそのまま使えます。別名や複数のコマンドには、
+OpenAPIの操作に `x-nexus-commands` を置き、`{aggregate: AGG-001, command: issue, invariants: [INV-1]}`
+のような要素を配列で指定します。`also_writes` に挙げた他の集約のコマンドも含めます。
+
+同期決済では、通信方式表の該当する関係IDの行に `503 outcome-unknown` と書き、目標構成に次の表を置きます。
+
+| nexus-charge | operationId | relation | status | lookup | reconcile | charge |
+|---|---|---|---|---|---|---|
+| nexus-charge | buy | R-10 | 503 | attempt-id | primary+provider | hold |
+
+セキュリティ設計の順序図では、再送分岐の直前に `%% nexus-replay buy` と書きます。
+`buy` は実際の操作IDに置き換え、分岐名と応答は生成指示に従います。成否不明を最優先で保留し、
+異内容は処理中でも422、同内容で待機期限に処理継続を確認した場合だけ409とします。
+Retry-After の最小値と処理中の応答例の待ち時間を、応答用に残る時間と比較します。
+収まらないときは別要求の扱いを判断する必要があります。
+
+旧履歴の状態が決済を伴う書込みを参照する場合、データ層設計と移行計画に同じ表を置きます。
+旧行を別形式で保全し新規だけに一意制約を設ける場合は `separate` と `new-only`、
+移行用IDを付けて全行に適用する場合は `assign` と `all` を選びます。未決は `unknown`、
+重複が残る場合は `duplicates`、実際に照合を完了した場合だけ `checked` と記載します。
+
+| nexus-payment-history | operationId | identity | legacy | duplicates | uniqueScope | recharge |
+|---|---|---|---|---|---|---|
+| nexus-payment-history | buy | unknown | read-only | unknown | unknown | no |
+
+補充と販売変更は、拒否の結果を版不一致の `precondition-failed` と照合し、台帳欠落の
+`ledger-missing` を分けて記録します。保存範囲が未決なら補充競合の復旧行は durable を
+`unknown`、result を `undecided` とし、決定後は失敗表と同じ保存項目を記入します。
+補充量と残数はそれぞれの上限で検査し、超過時の応答に `stock-overflow` の例を示します。
 
 次の2行は試験計画の抜粋です。計画段階とローカルでの模擬試験は、結果と証跡の列で区別します。
 

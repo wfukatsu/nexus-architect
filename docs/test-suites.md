@@ -28,8 +28,8 @@ commit. `tools/docs_consistency.test.py` fails a suite this table does not name.
 | `tools/orchestration/question_evidence.test.py` | Moved ledger rows, product and rate answers, risk register renumbering, historical decisions and safe diagnostics. |
 | `tools/orchestration/api_requirements.test.py` | REST requirement IDs across OpenAPI operations, contract tables, style surfaces, rendered Markdown and supplied issue and question inventories. |
 | `tools/orchestration/evaluation_rules.test.py` | Read counts, internal access and roles, decision headings, final verification and independent MMI and DDD rescoring claims. |
-| `tools/orchestration/transaction_rules.test.py` | Reason-specific replay and audit effects, payment reconciliation, retry deadlines, stock limits and competing allocations. |
-| `tools/orchestration/history_contracts.test.py` | Historical response bounds, pagination, strict writes, and aggregate, state machine and domain event agreement. |
+| `tools/orchestration/transaction_rules.test.py` | Reason-specific replay and audit effects, payment routing, replay branch order, legacy payment identity and uniqueness, retry deadlines and response delays, stock and sale rejections, recovery, stock limits and competing allocations. |
+| `tools/orchestration/history_contracts.test.py` | Historical response bounds, pagination, strict writes, per-write aggregate command and invariant coverage, and aggregate, state machine and domain event agreement. |
 | `tools/orchestration/release_evidence.test.py` | Independent initial and update drills, service isolation, write drift, publisher support and critical issue evidence. |
 | `tools/orchestration/roadmap.test.py` | Replay prerequisites, Mermaid edges, audit transfer acceptance and unresolved notification controls. |
 | `tools/orchestration/repair.test.py` | Per-artifact impact and isolated evidence reuse, finding selection, human decisions, attempt limits, progress and usage coverage in a repair round. |
