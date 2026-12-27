@@ -251,6 +251,20 @@ def valid_batch(row, output, loc):
             and counts == f"0,{size},{size + 1}" and returned == f"0,{size},{size}" and more == "no,no,yes")
 
 
+def local_success(machine, event, published, rules):
+    targets = set(machine.get("terminal_states", []))
+    triggers = [e for e in machine.get("events", []) if e.get("name") == event]
+    transitions = [t for t in machine.get("transitions", []) if t.get("event") == event]
+    rejects = {cell.get("state") for cell in machine.get("matrix", [])
+               if cell.get("event") == event and cell.get("verdict") == "reject"}
+    return (targets and rules and targets <= rejects and event not in published
+            and len(triggers) == 1 and triggers[0].get("source") == "command"
+            and transitions and all(t.get("idempotency") == "ignore" and t.get("to") in targets
+                                    and t.get("consistency") == "local" for t in transitions)
+            and all(r.get("aggregate") == machine.get("aggregate") and labels(r.get("current")) == targets
+                    and labels(r.get("legacy")) == labels(rules[0].get("legacy")) for r in rules))
+
+
 def transition_checks(files, writes, reads):
     traces = table(files, milestones.MIGRATION, "nexus-transition", TRANSITION)
     if not traces:
@@ -268,22 +282,11 @@ def transition_checks(files, writes, reads):
         done = nodes.get(("migration", unit, "pass"), {})
         gate = providers.get(("migration", "order-aggregate-gate"))
         needed = {"order-aggregate-gate", "inventory-gate", "payment-gate", "replay-store"}
-        targets = {s for s in machine.get("terminal_states", []) if isinstance(s, str)}
-        triggers = [e for e in machine.get("events", []) if e.get("name") == event]
-        transitions = [t for t in machine.get("transitions", []) if t.get("event") == event]
-        rejects = {cell.get("state") for cell in machine.get("matrix", [])
-                   if cell.get("event") == event and cell.get("verdict") == "reject"}
-        rules = reads.get(op, [])
-        if (op not in writes or not rules or not targets or unit == integration
-                or any(r.get("aggregate") != machine.get("aggregate") or labels(r.get("current")) != targets
-                       or labels(r.get("legacy")) != labels(rules[0].get("legacy")) for r in rules)
+        if (op not in writes or unit == integration
                 or gate != ("migration", unit, "pass") or done.get("wave", 0) >= start.get("wave", 0)
                 or not needed <= set(start.get("requires", [])) or ("migration", integration, "pass") not in nodes
-                or handling != ["ignore", "replay", "reject", "reconcile"] or event in published
-                or len(triggers) != 1 or triggers[0].get("source") != "command"
-                or not transitions or not targets <= rejects
-                or any(t.get("idempotency") != "ignore" or t.get("to") not in targets
-                       or t.get("consistency") != "local" for t in transitions)):
+                or handling != ["ignore", "replay", "reject", "reconcile"]
+                or not local_success(machine, event, published, reads.get(op))):
             yield dict(topic="history", kind="transition_conflict", severity="critical",
                        operations=[op], locations=[dict(path=row["path"], line=row["line"])])
 
