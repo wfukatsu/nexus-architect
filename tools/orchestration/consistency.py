@@ -373,12 +373,18 @@ def blocking(issues):
     return any(i["severity"] == "critical" for i in issues)
 
 
-def approval_claims(files):
-    """Only flag direct assertions. A report cannot attest its own approval."""
-    heading = re.compile(
+def approval_heading(line):
+    """Match whole Markdown headings so scoped permissions and negations stay distinct."""
+    title = re.match(r"^#{1,6}\s+(.+)", line)
+    return title and re.fullmatch(
         r"(?:(?:.+で)?(?:承認された|承認済みの)(?:条件|設計(?:案|書|全体)?|配備)(?:と残る検証)?"
         r"|(?:設計(?:案|書|全体)?|配備)(?:は|の)?\s*承認済み"
-        r"|approved (?:conditions|design|deployment)|(?:design|deployment) approved)", re.I)
+        r"|approved (?:conditions|design|deployment)|(?:design|deployment) approved)",
+        title[1].rstrip(" #。."), re.I)
+
+
+def approval_claims(files):
+    """Only flag direct assertions. A report cannot attest its own approval."""
     claim = re.compile(
         r"(?:^|[。！？]|[.!?]\s)\s*(?:(?:この|本)?設計(?:書|案|全体)?は\s*承認済み(?:です|だ|である)?"
         r"|(?:this|the) design (?:is|has been) approved)\s*(?:[。.]|$)", re.I)
@@ -398,9 +404,8 @@ def approval_claims(files):
                 continue
             if text.startswith(">"):
                 continue
-            title = re.match(r"^#{1,6}\s+", text)
-            text = re.sub(r"^(?:[-+*]|\d+[.)]|#{1,6})\s+", "", text).replace("**", "").replace("__", "")
-            if claim.search(text) or (title and heading.fullmatch(text.rstrip(" #。."))):
+            plain = text.replace("**", "").replace("__", "")
+            if approval_heading(plain) or claim.search(re.sub(r"^(?:[-+*]|\d+[.)]|#{1,6})\s+", "", plain)):
                 yield finding("design-approval", "unverified_claim", ["*"], [dict(path=path, line=line)], True)
 
 
