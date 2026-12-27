@@ -513,21 +513,16 @@ def legacy(files):
     return issues
 
 
-def coverage(files, parsed):
-    """Require companion evidence only for the matching operation and supplied report scope."""
-    payments = {op for op, _, _, spec in parsed if spec.get("x-nexus-transaction") == "payment"}
-    stocking = any(spec.get("x-nexus-transaction") == "stock" for _, _, _, spec in parsed)
-    required = {
-        "load": (API, transaction_rules.LOAD),
-        "batch": (DATA, history_contracts.BATCH),
-        "transition": (MIGRATION, history_contracts.TRANSITION),
-        "outage": (MIGRATION, milestones.OUTAGE),
-        "readiness": (milestones.GUIDE, milestones.READINESS),
-    }
-    declared = {tag: {row[0] for _, row in milestones.rows(files, path, "nexus-" + tag, header)}
-                for tag, (path, header) in required.items()}
-    interrupted = milestones.cutovers(files)
-    traces = set()
+COMPANIONS = {
+    "load": (API, transaction_rules.LOAD),
+    "batch": (DATA, history_contracts.BATCH),
+    "transition": (MIGRATION, history_contracts.TRANSITION),
+    "outage": (MIGRATION, milestones.OUTAGE),
+    "readiness": (milestones.GUIDE, milestones.READINESS),
+}
+
+
+def listener_diagrams(files, parsed):
     for op, loc, _, spec in parsed:
         if "x-nexus-listener" in spec:
             for path in (SECURITY, INFRA):
@@ -536,6 +531,18 @@ def coverage(files, parsed):
                                       or targets != [spec["x-nexus-listener"].capitalize()]):
                     yield finding("access", "listener_diagram_conflict", [op],
                                   [loc, dict(path=path, line=None)], True)
+
+
+def coverage(files, parsed):
+    """Require companion evidence only for the matching operation and supplied report scope."""
+    yield from listener_diagrams(files, parsed)
+    payments = {op for op, _, _, spec in parsed if spec.get("x-nexus-transaction") == "payment"}
+    stocking = any(spec.get("x-nexus-transaction") == "stock" for _, _, _, spec in parsed)
+    declared = {tag: {row[0] for _, row in milestones.rows(files, path, "nexus-" + tag, header)}
+                for tag, (path, header) in COMPANIONS.items()}
+    interrupted = milestones.cutovers(files)
+    traces = set()
+    for op, loc, _, spec in parsed:
         meta = spec.get("x-nexus-history")
         states = meta.get("states") if isinstance(meta, dict) else None
         if isinstance(states, dict) and isinstance(states.get("write"), str) and states["write"] in payments:
@@ -549,7 +556,7 @@ def coverage(files, parsed):
             yield finding("transaction_rules", "missing_rejection", [op], [loc], True)
         for tag, applies in (("load", True), ("transition", op in traces), ("outage", op in interrupted),
                              ("readiness", stocking)):
-            path = required[tag][0]
+            path = COMPANIONS[tag][0]
             expected = {"initial", "update"} if tag == "readiness" else {op}
             if applies and path in files and not expected <= declared[tag]:
                 yield finding("milestones", "missing_" + tag, [op], [loc, dict(path=path, line=None)], True)
