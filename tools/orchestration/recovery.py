@@ -3,6 +3,7 @@ import re
 
 from adapters import require
 import contract_semantics
+import transaction_rules
 from milestones import GUIDE, rows
 from operation_contracts import API, SPECS, writes
 
@@ -52,6 +53,12 @@ def audit_obligations(files):
         _, commits, audit, _ = source["value"]
         if "audit_outbox" in commits or audit == "outbox":
             sources.setdefault(op, source)
+    for (op, tag, _), entries in transaction_rules.declarations({API: files.get(API, "")}).items():
+        if tag == "failure":
+            source = entries[API]
+            _, commits, audit, _ = source["value"]
+            if "audit_outbox" in commits.split(",") or audit == "outbox":
+                sources.setdefault(op, source)
     return sources
 
 

@@ -1,0 +1,272 @@
+"""Cross-check post-commit grants, access tests and legacy route retirement."""
+import re
+
+from adapters import require
+import milestones
+from operation_contracts import API, operations as openapi_operations
+
+OVERVIEW = "reports/01_analysis/system-overview.md"
+SECURITY = "reports/08_infrastructure/security-design.md"
+ACCESS = ("operationId", "role", "listener", "approval", "basis")
+GRANT = ("operationId", "control", "policy", "basis")
+RETIRE = ("route", "operationId", "target", "response", "users", "shutdown")
+ROUTE = r"(?:GET|HEAD|OPTIONS|TRACE|POST|PUT|PATCH|DELETE) /[^\s?#]*"
+POLICIES = {
+    "identity": "verified-subject", "separation": "separate", "sequence": "link-then-grant",
+    "retry": "grant-only", "clash": "generic-manual", "email": "verified-normalized",
+    "reject": "release", "expire": "release",
+}
+CHOICES = ("reapply", "receipt", "notify")
+TESTS = {
+    "registration": {"full", "alert", "release", "retry-grant", "duplicate", "unverified-email", "email-clash"},
+    "owner": {"foreign-denied", "stub-denied", "idp-admin-denied"},
+    "admin": {"stub-denied", "idp-admin-only", "approval-denied"},
+}
+
+
+def prompt(phase):
+    if phase == "analyze":
+        return (" In system-overview.md inventory each legacy HTTP operation as | nexus-legacy | route | "
+                "(route = METHOD /path with placeholders, one none row when there are no old routes). "
+                "Distinguish application link commit from subsequent "
+                "operator IdP grant and token reissue. Carry confirmed role separation into the actor matrix. ")
+    if phase in ("map-domains", "redesign"):
+        return (" Respect confirmed operator/member separation. Include privileged reads of inactive resources "
+                "in internal interfaces. Distinguish pending choices from approved answers. ")
+    if phase == "design-microservices":
+        return (" In transformation-plan.md give | nexus-access-test | operationId | checks | with comma lists "
+                + "; ".join(f"{role}: {','.join(sorted(tests))}" for role, tests in TESTS.items()) +
+                ". Use one none | none row when no checks apply. Registration checks concern manual grants. "
+                "For admin add public-denied on internal routes "
+                "or public-approved on public routes. Test isolated pre-cutover stubs separately from real IdP "
+                "administrator calls on all owner-only operations. Test duplicate creation has one initial "
+                "dependent row. Before deleting legacy credentials cite backup retention and give "
+                "| nexus-auth-cleanup | opening | step | with the authentication opening ID and cleanup ID. "
+                "Cleanup starts later and explicitly requires all opening prerequisites. ")
+    if phase not in ("design-api", "design-security"):
+        return ""
+    text = (" In " + ("operation-contracts.md" if phase == "design-api" else "security-design.md") +
+            " give | nexus-access | operationId | role | listener | approval | basis | per HTTP operation. "
+            "Use public/registration/owner/admin/authenticated, public/internal, operation for admin else none. "
+            "Use one all-none row if there are no HTTP operations. For public admin cite the decision and "
+            "justify the exception. Require admin-approval in each administrator's migration open nexus-need. "
+            "For post-commit membership grants "
+            "give | nexus-grant | operationId | control | policy | basis | per control. Safe profile: "
+            + ", ".join(k + "=" + v for k, v in POLICIES.items()) +
+            ". Add reapply, receipt and notify with approved procedure IDs. Basis is an answered OQ-ID "
+            "for each grant policy and public admin exception, else - where inapplicable. Use unknown and "
+            "a pending question for undecided values. Never infer approval. Explain when to reject/expire "
+            "tickets and release capacity, opaque receipt delivery to dedicated staff, verified email claims "
+            "and normalization, non-identifying duplicate review without email-only linking, separate "
+            "principals, grant-only retries after checking the committed link, and token reissue notice. ")
+    if phase == "design-api":
+        text += (" Map every nexus-legacy route with | nexus-retire | route | operationId | target | response | "
+                 "users | shutdown | using exact METHOD /path on both sides or retired and - for removal, "
+                 "404/410 or unknown after retirement, separate consumer switch and stopped-route evidence IDs or untested. "
+                 "Do not infer either from the static mapping. ")
+    return text
+
+
+def table(files, path, tag, header, keys=1):
+    records = {}
+    for line, cells in milestones.rows(files, path, tag, header):
+        key = cells[0] if keys == 1 else tuple(cells[:keys])
+        require(key not in records, f"duplicate {tag} in {path}:{line}")
+        records[key] = dict(path=path, line=line, fields=cells[keys:])
+    return records
+
+
+def inventory(files, path, tag, header, *, required=False):
+    records = table(files, path, tag, header)
+    require(not required or records, f"missing {tag}")
+    if "none" in records:
+        require(len(records) == 1 and all(x == "none" for x in records["none"]["fields"]),
+                f"invalid none declaration for {tag}")
+        return {}
+    return records
+
+
+def grant_operations(files):
+    effects = table(files, API, "nexus-effect", ("operationId", "risks"))
+    return {op for op, row in effects.items() if "grant" in milestones.names(row["fields"][0])}
+
+
+def require_plan(files, phase):
+    """Enforce presence at generation time without invalidating old report snapshots."""
+    if phase == "analyze":
+        for route_name in inventory(files, OVERVIEW, "nexus-legacy", ("route",), required=True):
+            require(re.fullmatch(ROUTE, route_name), "invalid legacy HTTP route")
+    elif phase == "design-microservices":
+        inventory(files, milestones.MIGRATION, "nexus-access-test", ("operationId", "checks"), required=True)
+    elif phase in ("design-api", "design-security"):
+        path = API if phase == "design-api" else SECURITY
+        access = inventory(files, path, "nexus-access", ACCESS, required=True)
+        specs = {op for op, *_ in openapi_operations(files)}
+        if specs or phase == "design-api":
+            require(set(access) == specs, "nexus-access must cover all OpenAPI operations")
+        grants = table(files, path, "nexus-grant", GRANT, 2)
+        for op in sorted(grant_operations(files)):
+            require(all((op, control) in grants for control in (*POLICIES, *CHOICES)),
+                    "incomplete nexus-grant for " + op)
+        if phase == "design-api" and OVERVIEW in files:
+            legacy = inventory(files, OVERVIEW, "nexus-legacy", ("route",))
+            require(legacy.keys() == table(files, API, "nexus-retire", RETIRE).keys(),
+                    "nexus-retire must cover all legacy operations")
+
+
+def gap(kind, op, *records, **extra):
+    # Never expose free-form evidence, mailbox destinations or grant procedure contents.
+    level = "major" if kind.startswith(("unconfirmed_", "unverified_users", "unverified_shutdown")) else "critical"
+    return dict(topic="access", kind=kind, severity=level, operations=[op],
+                locations=[dict(path=r["path"], line=r["line"]) for r in records if r], **extra)
+
+
+def route(loc):
+    return loc["method"].upper() + " " + loc["route"]
+
+
+def shape(value):
+    return re.sub(r"\{[^/{}]+\}", "{}", value)
+
+
+def retirements(files, operations):
+    legacy = inventory(files, OVERVIEW, "nexus-legacy", ("route",))
+    retired = table(files, API, "nexus-retire", RETIRE)
+    live = {shape(route(loc)) for loc in operations.values()}
+    for old in sorted(legacy.keys() | retired.keys()):
+        require(re.fullmatch(ROUTE, old), "invalid legacy HTTP route")
+        original, row = legacy.get(old), retired.get(old)
+        if shape(old) in live:
+            yield gap("legacy_still_live", "*", original, row)
+        if not original:
+            yield gap("unknown_legacy", "*", row)
+        if not row:
+            yield gap("missing_retirement", "*", original)
+            continue
+        op, target, response, users, shutdown = row["fields"]
+        replacement = operations.get(op)
+        if (op == "retired" and target != "-") or (
+                op != "retired" and (not replacement or target != route(replacement))):
+            yield gap("replacement_conflict", op, row, replacement)
+        if response == "unknown":
+            yield gap("undecided_retirement", op, row)
+        elif response not in ("404", "410"):
+            yield gap("unsafe_retirement", op, row)
+        for name, proof in (("users", users), ("shutdown", shutdown)):
+            # A document author's reference cannot prove a running environment changed.
+            prefix = "unconfirmed_" if proof in ("untested", "-", "unknown") else "unverified_"
+            yield gap(prefix + name, op, row)
+
+
+def grant_rules(files, grants, operations, answers):
+    controls = set(POLICIES) | set(CHOICES)
+    required = grant_operations(files)
+    for op, control in sorted(set().union(*grants)):
+        if op not in required or control not in controls:
+            yield gap("unexpected_grant", op, *(g.get((op, control)) for g in grants))
+    for op in sorted(required):
+        loc = operations.get(op)
+        if not loc or not loc["registration"]:
+            yield gap("missing_registration", op, loc or dict(path=API, line=None))
+        for control in sorted(controls):
+            pair = [g.get((op, control)) for g in grants]
+            if not all(pair):
+                yield gap("missing_grant", op, *pair, loc, control=control)
+                continue
+            if pair[0]["fields"] != pair[1]["fields"]:
+                yield gap("grant_conflict", op, *pair, control=control)
+            for row in pair:
+                value, basis = row["fields"]
+                if value in ("unknown", "undecided", "-"):
+                    kind = "undecided_grant"
+                elif (value != POLICIES.get(control, value) or not re.fullmatch(milestones.TOKEN, value)
+                      or value == "none"):
+                    kind = "unsafe_grant"
+                elif basis not in answers:
+                    kind = "unverified_grant_basis"
+                else:
+                    continue
+                yield gap(kind, op, *pair, control=control)
+                break
+
+
+def access_checks(files, operations, access, grants, answers, roles):
+    tests = inventory(files, milestones.MIGRATION, "nexus-access-test", ("operationId", "checks"))
+    registrations = {op for op, _ in grants[0]}
+    openings = {}
+    for op, (_, _, event), deps, loc in milestones.needs(files):
+        if event == "open" and loc["path"] == API:
+            openings.setdefault(op, []).append((deps, loc))
+    for op in sorted(set(operations).union(*access, tests)):
+        loc = operations.get(op)
+        pair = [d.get(op) for d in access]
+        if not loc or not all(pair):
+            yield gap("missing_access", op, loc, *pair, tests.get(op))
+            continue
+        if pair[0]["fields"] != pair[1]["fields"]:
+            yield gap("access_conflict", op, *pair)
+        role, listener, approval, basis = pair[0]["fields"]
+        require(role in (*TESTS, "public", "authenticated", "unknown") and
+                listener in ("public", "internal", "unknown"), "invalid nexus-access scope")
+        if role == "unknown" or listener == "unknown":
+            yield gap("undecided_access", op, *pair)
+        if (loc["authenticated"] != (role != "public") or
+                loc["registration"] != (role == "registration")):
+            yield gap("authentication_conflict", op, loc, *pair)
+        if roles.get(op) in ("admin", "owner", "public", "registration") and roles[op] != role:
+            yield gap("role_conflict", op, loc, *pair)
+        required = set(TESTS.get(role, ()))
+        if role == "admin":
+            required.add("public-denied" if listener == "internal" else "public-approved")
+            if approval != "operation":
+                yield gap("missing_operation_approval", op, *pair)
+            if listener == "public" and basis not in answers:
+                yield gap("unverified_access_basis", op, *pair)
+            for deps, opening in openings.get(op, []):
+                if "admin-approval" not in deps:
+                    yield gap("missing_admin_gate", op, opening)
+            if openings and op not in openings:
+                yield gap("missing_admin_gate", op, *pair)
+        if role == "registration" and op not in registrations:
+            required.clear()
+        planned = milestones.names(tests[op]["fields"][0]) if op in tests else []
+        missing = sorted(required.difference(planned))
+        if missing:
+            yield gap("missing_access_tests", op, pair[0], tests.get(op), missing=missing)
+
+
+def answered_questions(files):
+    """Only a nonempty answer in the latest row can support a policy reference."""
+    answers = set()
+    for line in files.get("work/context.md", "").splitlines():
+        cells = [s.strip() for s in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        if len(cells) >= 4 and re.fullmatch(r"OQ-\d+", cells[0]):
+            answers.discard(cells[0])
+            if cells[2] == "answered" and cells[3]:
+                answers.add(cells[0])
+    return answers
+
+
+def check(files, parsed):
+    paths = (API, SECURITY)
+    access = [inventory(files, p, "nexus-access", ACCESS) for p in paths]
+    grants = [table(files, p, "nexus-grant", GRANT, 2) for p in paths]
+    answers = answered_questions(files)
+    operations = {op: loc for op, loc, _, _ in parsed}
+    roles = {op: str(spec["x-authorization"].get("role", "")).lower()
+             for op, _, _, spec in parsed if isinstance(spec.get("x-authorization"), dict)}
+    issues = list(retirements(files, operations))
+    # Historical reports have no role, grant, or cutover declarations.
+    if any(access) or any(grants) or "nexus-access-test" in files.get(milestones.MIGRATION, ""):
+        issues.extend(grant_rules(files, grants, operations, answers))
+        issues.extend(access_checks(files, operations, access, grants, answers, roles))
+    cleanups = table(files, milestones.MIGRATION, "nexus-auth-cleanup", ("opening", "step"))
+    if cleanups:
+        nodes, _ = milestones.parse(files)
+        for opening, row in cleanups.items():
+            gate = nodes.get(("migration", opening, "open"))
+            start = nodes.get(("migration", row["fields"][0], "start"))
+            if (not gate or not start or gate["wave"] >= start["wave"] or
+                    not set(gate["requires"]).issubset(start["requires"])):
+                issues.append(gap("unsafe_auth_cleanup", opening, row, gate, start))
+    return issues

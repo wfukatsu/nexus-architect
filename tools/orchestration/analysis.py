@@ -122,6 +122,8 @@ def plan_for(project, args):
         deps["evaluate-ddd"].append("analyze-data-model")
         deps["design-microservices"].append("integrate-evaluations")
         deps["design-data-layer"].append("analyze-data-model")
+        # Legacy route mapping must be possible even when workers do not receive source.
+        deps["design-api"].append("analyze")
         deps["design-security"] = ["design-microservices", "design-api", "design-data-layer",
                                    "investigate", "integrate-evaluations"]
         deps["design-infrastructure"].extend(["design-security", "design-data-layer"])
@@ -142,7 +144,7 @@ def plan_for(project, args):
     if args.scope == "full-design":
         plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]),
                     consistency_spec=digest(consistency.INSTRUCTION),
-                    policy_spec={n: digest(consistency.policy_prompt(n)) for n in consistency.POLICY_FILES})
+                    policy_spec={n: digest(text) for n in names if (text := consistency.policy_prompt(n))})
     if args.retries or args.fallback:
         plan["recovery"] = profiles.recovery(args, routes, reviewers)
     return plan, files, kits
@@ -245,6 +247,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
             milestones.require_plan(files, name)
             contract_semantics.require_plan(files, consistency.DOCUMENTS)
             recovery.require_plan(files, name)
+            consistency.require_plan({**(validation_inputs or {}), **files}, name)
     return files, data
 
 
@@ -387,7 +390,8 @@ def execute(path, run, workspace, sources, kits, prior, cache=None):
             phase_cache.verify_bytes(run, cache[1], output)
             import followup
             run["question_progress"] = followup.question_progress(cache[0], run)
-        run["consistency"] = consistency.check(prior, consistency.answer_policies(run.get("applied_answers", {})))
+        checked = {**prior, **handoff.views(run, list(run["phases"]), run.get("applied_answers"))}
+        run["consistency"] = consistency.check(checked, consistency.answer_policies(run.get("applied_answers", {})))
     if done and run["reviewers"]:
         def revise(files, findings, number):
             return revision(path, run, workspace, kits["redesign"], prior, files, findings, number)

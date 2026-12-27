@@ -286,6 +286,32 @@ Require compatibility before reverting. Use `forward-only` for each incompatible
 Record pending tests as `untested` with `-` for evidence. A `passed` claim with a citation
 still needs independent verification. A failed test or an `undecided` plan blocks delivery.
 
+### Check migration evidence across reports
+
+New designs use the following declarations. The runner includes the column names in
+each author's instructions. Older snapshots remain readable. Preview a rerun before
+sending any input. The API author now receives the analysis reports with the old
+route inventory, including on the cost and speed profiles.
+
+| Question | What the checker compares |
+|---|---|
+| Who can switch routes? | Match each `nexus-legacy` method and path to a `nexus-retire` row and an exact OpenAPI target or removal. Cite user migration and route shutdown separately. Match `nexus-access`, `nexus-access-test` and `nexus-grant` across the contract, migration and security reports. A public administrator exception needs an answered question. |
+| What survives a failed write? | Mark applicable OpenAPI writes with `x-nexus-transaction` set to `payment` or `stock`. Join `nexus-failure` by operation and reason. Compare `nexus-payment` and `nexus-stock` across the data, contract and security reports. Use `nexus-wait` and `nexus-race` for deadline and concurrency examples. Keep unapproved values `undecided`. |
+| Can existing records be read? | Define `x-nexus-history` on historical reads. Describe original text limits, owner-scoped cursors, terminal and invalid positions, irregular records and strict write constraints. Separate writable states from legacy labels. Supply the aggregate, state machine and event catalog with the reviewed snapshot. Missing models leave the check open. |
+| Can recovery be repeated? | In `nexus-drill`, cover interrupted commits, lost responses, provider reconciliation and network isolation for both initial deployment and updates. Keep the same records and network targets in both flows. Test unexpected writes in isolation. Reconcile the target database read-only and keep traffic closed on differences. |
+| What evidence remains? | In `nexus-support`, distinguish a declaration from the resolved version, distributor, publisher policy, support agreement, dates and operations review. In `nexus-remedy`, link each critical investigation ID to a mitigation, test, result, evidence and separate approval. The runner never follows supplied URLs. |
+| Does the diagram match the plan? | Give every direct dependent in `nexus-roadmap` and draw a separate `Provider --> Consumer` line inside Mermaid. Match `nexus-transfer` to audit outbox producers and the labeled relation to the sink. In `nexus-notification` use only configuration, role and procedure IDs. Omit addresses and secrets. |
+
+For example, a planned test and a local simulation use different evidence fields.
+
+| nexus-drill | flow | fault | scope | action | verify | onFailure | owner | result | evidence |
+|---|---|---|---|---|---|---|---|---|---|
+| nexus-drill | initial | before-commit | isolated | same-key | order,stock,payment | hold | ops | planned | - |
+| nexus-drill | update | before-commit | isolated | same-key | order,stock,payment | hold | ops | simulated | local-run-7 |
+
+These are two rows from a larger test plan. A reported pass still needs independent
+verification. No report row grants permission to deploy or reopen traffic.
+
 ### Collect answers and preview their impact
 
 Use the completed 13-phase ID as `design_id`. Save the form once and edit only `answers`.

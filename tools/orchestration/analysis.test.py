@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise Orca workflows with local workers and real report checks."""
 import contextlib
+import copy
 import io
 import itertools
 import json
@@ -123,6 +124,20 @@ class Analysis(unittest.TestCase):
             for topic, (paths, _, _) in consistency.POLICIES.items():
                 if rel in paths:
                     body += f"| nexus-policy | {topic} | none |\n"
+            if path.name in ("technology-stack.md", "infrastructure-architecture.md"):
+                body += "| nexus-support |" + " none |" * 10 + "\n"
+            if path.name == "security-design.md":
+                body += "| nexus-remedy |" + " none |" * 6 + "\n"
+            if path.name == "system-overview.md":
+                body += "| nexus-legacy | none |\n"
+            if path.name in ("operation-contracts.md", "security-design.md"):
+                body += "| nexus-access | read | authenticated | public | none | - |\n"
+            if path.name == "unified-improvement-plan.md":
+                body += "| nexus-roadmap | none | none | none |\n"
+            if path.name == "bounded-contexts-redesign.md":
+                body += "| nexus-notification | none | none | none | none |\n"
+            if path.name == "target-architecture.md":
+                body += "| nexus-transfer |" + " none |" * 6 + "\n"
             flows = {"transformation-plan.md": ("migration",), "deployment-guide.md": ("initial", "update")}
             for flow in flows.get(path.name, ()):
                 body += (f"| nexus-step | {flow} | A | start | 1 | - | - | - |\n"
@@ -130,11 +145,17 @@ class Analysis(unittest.TestCase):
                          f"| nexus-step | {flow} | traffic | open | 3 | - | gate | - |\n")
             if path.name == "transformation-plan.md":
                 body += "| nexus-cutover | none | none | none | none | none | none |\n"
+                body += "| nexus-access-test | none | none |\n"
             if path.name == "operation-contracts.md":
                 body += "| nexus-effect | none | none |\n"
             if path.name == "deployment-guide.md":
                 for flow in ("initial", "update"):
                     body += f"| nexus-rollout | {flow} | none | none | none | none |\n"
+                    body += f"| nexus-drill | {flow} | none | isolated | none | - | hold | ops | planned | - |\n"
+                    body += (f"| nexus-drill | {flow} | network | isolated | probe | "
+                             "ingress,cross-env-denied | hold | ops | planned | - |\n")
+                body += ("| nexus-drill | update | write-drift | read-only | reconcile-first | "
+                         "diff,no-loss | hold | ops | planned | - |\n")
                 for fault in ("schema", "auth", "secrets", "critical-fixes"):
                     body += (f"| nexus-recovery | rollback | {fault} | new DB | forward-only | ops | "
                              "patch | compatible | run smoke checks | untested | - |\n")
@@ -418,7 +439,7 @@ class Analysis(unittest.TestCase):
         self.assertNotIn("rate-limit-location", handoff.views(
             run, [], answers, current="design-data-layer")["work/context.md"])
 
-    def test_policy_refresh_includes_the_migration_author_without_resending_source(self):
+    def test_legacy_guidance_refresh_previews_every_affected_source_recipient(self):
         import rerun
         import followup
         source, reports = followup.source(self.project, self.full_source()["id"])
@@ -428,8 +449,11 @@ class Analysis(unittest.TestCase):
         legacy["phases"] = {n: {k: v for k, v in record.items() if k != "verification"}
                             for n, record in source["phases"].items()}
         preview = rerun.impact(legacy, reports, source, {})
-        self.assertEqual(set(preview["direct"]), set(consistency.POLICY_FILES))
-        self.assertFalse(any(p["source"] for p in preview["inputs"].values()))
+        self.assertEqual(set(preview["direct"]), set(source["policy_spec"]))
+        self.assertEqual({n for n, p in preview["inputs"].items() if p["source"]},
+                         {n for n, p in source["inputs"].items() if p["source"]})
+        self.assertIn("nexus-support", consistency.policy_prompt("investigate"))
+        self.assertIn("nexus-roadmap", consistency.policy_prompt("integrate-evaluations"))
         self.assertIn("interim-admin", consistency.policy_prompt("design-microservices"))
         self.assertNotIn("parallel-replay", consistency.policy_prompt("design-microservices"))
 
@@ -441,9 +465,10 @@ class Analysis(unittest.TestCase):
         source, reports = followup.source(self.project, self.full_source()["id"])
         plan, _, _ = rerun.verify_plan(self.project, source)
         self.assertIsInstance(plan["policy_spec"], dict)
-        self.assertEqual(set(plan["policy_spec"]), set(consistency.POLICY_FILES))
+        self.assertEqual(set(plan["policy_spec"]), set(consistency.POLICY_FILES) |
+                         {"investigate", "analyze", "integrate-evaluations", "map-domains", "redesign"})
         legacy_spec = digest("earlier policy")
-        legacy = dict(source, policy_spec=legacy_spec, approval=digest(dict(plan, policy_spec=legacy_spec)))
+        legacy = dict(copy.deepcopy(source), policy_spec=legacy_spec, approval=digest(dict(plan, policy_spec=legacy_spec)))
         for name, record in legacy["phases"].items():
             record["verification"] = phase_cache.proof(legacy, name)
         inputs = legacy["phases"]["design-infrastructure"]["verification"]["inputs"]
@@ -451,13 +476,27 @@ class Analysis(unittest.TestCase):
                          ("guidance", "handoff_spec", "design_spec")]))
         current, _, _ = rerun.verify_plan(self.project, legacy)
         preview = rerun.impact(legacy, reports, current, {})
-        self.assertEqual(set(preview["instructions_changed"]), set(consistency.POLICY_FILES))
-        self.assertFalse(any(p["source"] for p in preview["inputs"].values()))
+        self.assertEqual(set(preview["instructions_changed"]), set(plan["policy_spec"]))
+        self.assertEqual(preview["inputs"], plan["inputs"])
         with self.assertRaisesRegex(ValueError, "cannot reuse"):
             rerun.verify_plan(self.project, dict(legacy, policy_spec=digest("changed")))
         # Changing the prompt for one author shouldn't invalidate earlier stages.
         updated = dict(plan, policy_spec=dict(plan["policy_spec"], **{"design-infrastructure": digest("new")}))
         self.assertEqual(rerun.changed_policies(plan, updated), {"design-infrastructure"})
+        preview = rerun.impact(source, reports, updated, {})
+        self.assertFalse(any(p["source"] for p in preview["inputs"].values()))
+        before = copy.deepcopy(plan)
+        before["policy_spec"] = {k: before["policy_spec"][k] for k in consistency.POLICY_FILES}
+        before["inputs"]["design-api"]["reports"] = [
+            p for p in before["inputs"]["design-api"]["reports"] if p != "analyze"]
+        before["dependencies"]["design-api"] = before["inputs"]["design-api"]["reports"][:]
+        previous = dict(source, **before, approval=digest(before))
+        refreshed, _, _ = rerun.verify_plan(self.project, previous)
+        self.assertIn("analyze", refreshed["inputs"]["design-api"]["reports"])
+        self.assertNotEqual(digest(refreshed), previous["approval"])
+        previous["dependencies"]["design-api"].remove("design-data-layer")
+        with self.assertRaisesRegex(ValueError, "cannot reuse"):
+            rerun.verify_plan(self.project, previous)
 
     def test_legacy_design_cannot_skip_new_instructions(self):
         import rerun
@@ -972,6 +1011,7 @@ class Analysis(unittest.TestCase):
         plan = self.command(*args)
         self.assertEqual(len(plan["routes"]), 13)
         self.assertIn("analyze-data-model", plan["inputs"]["design-data-layer"]["reports"])
+        self.assertIn("analyze", plan["inputs"]["design-api"]["reports"])
         self.assertIn("design-api", plan["inputs"]["design-security"]["reports"])
         for stage in ("evaluate-mmi", "integrate-evaluations", "design-microservices", "design-security"):
             self.assertIn("investigate", plan["inputs"][stage]["reports"])

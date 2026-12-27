@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""An offline report can plan a drill or cite evidence, never sign off its own release."""
+import unittest
+from datetime import date
+
+import release_evidence as evidence
+from milestones import GUIDE
+from operation_contracts import API
+
+STACK = "reports/before/example/technology-stack.md"
+DEBT = "reports/before/example/issues-and-debt.md"
+SUPPORT = ("| nexus-support | web | 1.2.3 | Vendor | https://example.org/policy | 2026-02-02 | "
+           "community | 2026-03-01 | lock:10 | - | review:10 |\n")
+SEC = "| nexus-remedy | APP-07 | revoke | refusal-test | passed | run:7 | signoff:2 |\n"
+TODAY = date(2026, 2, 28)
+
+
+def drills():
+    lines = []
+    for flow in ("initial", "update"):
+        lines.append(f"| nexus-drill | {flow} | network | isolated | probe | "
+                     "ingress,identity,payment,audit,notification,cross-env-denied | hold | ops | planned | - |\n")
+        for fault, action in (("before-commit", "same-key"), ("after-commit", "same-key"),
+                              ("provider-loss", "reconcile-first")):
+            lines.append(f"| nexus-drill | {flow} | {fault} | isolated | {action} | "
+                         "order,allocation,payment | hold | ops | planned | - |\n")
+    return "".join(lines) + (
+        "| nexus-drill | update | write-drift | read-only | reconcile-first | "
+        "diff,no-loss | hold | ops | planned | - |\n")
+
+
+class Readiness(unittest.TestCase):
+    def kinds(self, files):
+        return [i["kind"] for i in evidence.check(files, as_of=TODAY)]
+
+    def test_expiry_unknown_vendor_and_unsupported_series(self):
+        self.assertEqual(self.kinds({STACK: SUPPORT}), ["support_unverified"])
+        for before, after in [("2026-03-01", "2026-02-27"), ("2026-02-02", "2026-03-02"),
+                              ("2026-02-02", "2026-02-30"), ("1.2.3", "latest"),
+                              ("Vendor", "unknown"), ("community", "-"), ("lock:10", "unknown"),
+                              ("review:10", "pending"), ("https://example.org/policy", "file:///x"),
+                              ("https://example.org/policy", "https://user:pass@example.org")]:
+            with self.subTest(before=before, after=after):
+                issues = evidence.check({STACK: SUPPORT.replace(before, after)}, as_of=TODAY)
+                self.assertTrue(any(i["severity"] == "critical" for i in issues))
+                self.assertNotIn("pass@", str(issues))
+        expired = SUPPORT.replace("2026-03-01", "2026-02-27")
+        self.assertIn("missing_upgrade", self.kinds({STACK: expired}))
+        self.assertEqual(self.kinds({STACK: expired.replace("| - |", "| next-line |")}), ["expired_support"])
+
+    def test_critical_inventory_join_and_self_attestation(self):
+        files = {DEBT: "| **APP-07** | CRITICAL | issue |\n| APP-08 | High | x |\n",
+                 evidence.SECURITY: SEC}
+        self.assertEqual(self.kinds(files), ["remedy_unverified"])
+        files[evidence.SECURITY] = SEC.replace("APP-07", "APP-08")
+        self.assertIn("missing_remedy", self.kinds(files))
+        for value in ("revoke", "refusal-test", "run:7", "signoff:2"):
+            files[evidence.SECURITY] = SEC.replace(value, "-")
+            self.assertIn("incomplete_remedy", self.kinds(files))
+        files[evidence.SECURITY] = SEC.replace("passed", "failed")
+        self.assertIn("failed_remedy", self.kinds(files))
+
+    def test_drill_actions_and_results_are_independent_by_flow(self):
+        plan = drills()
+        self.assertEqual(self.kinds({GUIDE: plan}), ["drill_planned"] * 9)
+        for before, after in [("update", "initial"), ("isolated", "production"),
+                              ("reconcile-first", "same-key"), ("read-only", "isolated"),
+                              ("hold", "resume"), ("diff,no-loss", "restore"), ("cross-env-denied", "allow"),
+                              ("order,allocation,payment", "order,payment"), ("ops", "-"),
+                              ("planned | -", "passed | -")]:
+            with self.subTest(before=before):
+                damaged = plan.replace(before, after, 1)
+                if before == "update":
+                    with self.assertRaises(ValueError):
+                        self.kinds({GUIDE: damaged})
+                else:
+                    self.assertIn("invalid_drill", self.kinds({GUIDE: damaged}))
+        self.assertIn("missing_drill", self.kinds({GUIDE: plan.split("\n", 1)[1]}))
+        for result, expected in [("simulated", "drill_simulated"), ("passed", "drill_unverified"),
+                                 ("failed", "drill_failed")]:
+            report = plan.replace("planned | -", result + " | log:2", 1)
+            self.assertIn(expected, self.kinds({GUIDE: report}))
+
+    def test_new_plans_must_address_readiness_and_isolation(self):
+        for phase, path in [("investigate", STACK), ("design-security", evidence.SECURITY),
+                            ("design-infrastructure", GUIDE)]:
+            with self.assertRaises(ValueError):
+                evidence.require_plan({path: "No record"}, phase)
+        self.assertEqual(evidence.check({GUIDE: "legacy report"}), [])
+        self.assertIn("cross-environment", evidence.prompt("design-infrastructure"))
+
+    def test_update_cannot_omit_effects_or_isolation_targets_checked_at_install(self):
+        for old, new in [("order,allocation,payment", "order,payment"),
+                         ("identity,payment,audit", "identity,audit")]:
+            with self.subTest(old=old):
+                plan = "".join(line.replace(old, new) if "| update |" in line else line
+                               for line in drills().splitlines(keepends=True))
+                self.assertIn("invalid_drill", self.kinds({GUIDE: plan}))
+
+    def test_write_inventory_excludes_a_read_only_drill_exemption(self):
+        plan = "".join(line for line in drills().splitlines(keepends=True)
+                       if "| network |" in line or "| write-drift |" in line)
+        for flow in ("initial", "update"):
+            plan += f"| nexus-drill | {flow} | none | isolated | none | - | hold | ops | planned | - |\n"
+        self.assertNotIn("invalid_drill", self.kinds({GUIDE: plan}))
+        issues = self.kinds({GUIDE: plan, API: "| nexus-effect | submit | write |\n"})
+        self.assertIn("missing_drill", issues)
+        self.assertIn("invalid_drill", issues)
+
+
+if __name__ == "__main__":
+    unittest.main()

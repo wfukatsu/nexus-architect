@@ -222,8 +222,13 @@ def main(argv):
         elif args.command == "questions":
             import consistency
             import followup
+            import handoff
             run, files = followup.source(project, args.run)
-            run["consistency"] = consistency.check(files, consistency.answer_policies(run.get("applied_answers", {})))
+            def checks(answers):
+                snapshot = {**files, **handoff.views(run, list(run["phases"]), answers)}
+                return consistency.check(snapshot, consistency.answer_policies(answers))
+
+            run["consistency"] = checks(run.get("applied_answers", {}))
             if args.interactive:
                 require(args.answers and sys.stdin.isatty(), "--interactive needs --answers and a terminal")
                 result = followup.interview(run, args.answers, sys.stdin)
@@ -232,7 +237,7 @@ def main(argv):
                 result, answers = followup.questions(run, args.answers)
                 result["decisions"] = consistency.answer_policies(answers)
                 result["decision_scope"] = consistency.decision_scope(result["decisions"])
-                result["consistency"] = consistency.check(files, result["decisions"])
+                result["consistency"] = checks(answers)
                 result["status"] = "preview"
         elif args.command == "rerun":
             import rerun
