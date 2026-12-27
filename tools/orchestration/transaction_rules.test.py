@@ -118,6 +118,20 @@ class Transactions(unittest.TestCase):
         for answer in ("0 | 1 | 0", "2 | 0 | 0", "1 | 0 | 1"):
             self.modify("1 | 2 | 1 | 0 | 0", "1 | 2 | " + answer, "invalid_stock_race", [API])
 
+    def test_maturity_and_rollout_must_require_one_success_and_zero_balances(self):
+        for path in ("reports/02_evaluation/mmi-overview.md", consistency.MIGRATION):
+            self.assertEqual([], self.errors(**{path: RACE}))
+            for altered in ("", RACE.replace("buy", "other"), RACE.replace("2 | 1", "2 | 0"),
+                            RACE.replace("0 | 0", "1 | 0"), RACE.replace("0 | 0", "0 | 1"),
+                            RACE + "残り1点への同時注文で成功は最大1件。",
+                            RACE + "With one unit remaining, at most one purchase succeeds."):
+                with self.subTest(path=path, altered=altered):
+                    gaps = [e for e in self.errors(**{path: altered}) if e["kind"] == "upstream_stock_race"]
+                    self.assertEqual([["buy"]], [e["operations"] for e in gaps])
+                    self.assertIn(path, [loc["path"] for loc in gaps[0]["locations"]])
+            self.assertFalse(self.errors(**{path: RACE + "残り1点への同時注文で成功は最大1件では不十分。"}))
+        self.assertIn("nexus-race", rules.prompt("evaluate-mmi"))
+
     def test_elapsed_wait_retry_and_response_share_one_deadline(self):
         def probes(elapsed, wait, retry):
             line = f"| nexus-wait | buy | {elapsed} | {wait} | {retry} |\n"
