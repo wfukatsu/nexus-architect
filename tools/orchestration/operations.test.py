@@ -476,5 +476,42 @@ class Recovery(unittest.TestCase):
         self.assertIn("unverified_result", {i["kind"] for i in recovery.check(self.files)})
 
 
+class CrossReportCoverage(unittest.TestCase):
+    def test_declared_payment_profile_cannot_silently_drop_evidence(self):
+        spec = """paths:
+  /invoices:
+    post: {operationId: buy, x-nexus-transaction: payment}
+    get:
+      operationId: invoices
+      x-nexus-history: {states: {field: 'list[].state', write: buy}}
+  /items:
+    post: {operationId: addStock, x-nexus-transaction: stock}
+"""
+        files = {consistency.operation_contracts.SPECS + "openapi/a.yaml": spec,
+                 consistency.MIGRATION: ReleasePrerequisites.cutover.replace("submit", "buy"),
+                 milestones.GUIDE: DEPLOY, consistency.API: "", consistency.DATA: ""}
+        kinds = {i["kind"] for i in consistency.check(files)}
+        self.assertTrue({"missing_rejection", "missing_load", "missing_transition", "missing_batch",
+                         "missing_outage", "missing_readiness"} <= kinds, kinds)
+
+    def test_closed_listener_must_not_route_to_a_live_gateway(self):
+        spec = """paths:
+  /items:
+    post: {operationId: create, x-nexus-listener: closed}
+"""
+        schema = consistency.operation_contracts.SPECS + "openapi/a.yaml"
+        edge = "\x60\x60\x60mermaid\nflowchart LR\n  Operator -->|create| Closed\n\x60\x60\x60\n"
+        files = {schema: spec, consistency.SECURITY: edge, consistency.INFRA: edge}
+        def conflicts():
+            return [i for i in consistency.check(files) if i["kind"] == "listener_diagram_conflict"]
+        self.assertFalse(conflicts())
+        files[consistency.INFRA] = edge.replace("Closed", "Public")
+        self.assertTrue(conflicts())
+        files[consistency.INFRA] += edge
+        self.assertTrue(conflicts())
+        files[consistency.INFRA] = edge.replace("Operator -->", "%% Operator -->")
+        self.assertTrue(conflicts())
+
+
 if __name__ == "__main__":
     unittest.main()
