@@ -197,7 +197,7 @@ class Transactions(unittest.TestCase):
     def test_legacy_payment_identity_and_duplicate_gate(self):
         migration = consistency.MIGRATION
         row = "| nexus-payment-history | buy | separate | read-only | checked | new-only | no |\n"
-        self.files[migration] = row
+        self.files[migration] = row + RACE
         self.files[consistency.DATA] += row
         self.assertEqual([], self.errors())
         paths = [migration, consistency.DATA]

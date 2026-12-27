@@ -5,7 +5,7 @@ from adapters import require
 import contract_semantics
 import milestones
 import payment_evidence
-from access_rules import answered_questions
+from access_rules import answered_questions, table
 from operation_contracts import API, RECOVERY_HEADER
 
 DOCUMENTS = ("reports/03_design/data-layer-design.md", API, "reports/08_infrastructure/security-design.md")
@@ -30,8 +30,13 @@ REJECTIONS = ("not-found", "state-conflict", "amount-overflow", "payment-decline
 
 def prompt(phase):
     evidence = payment_evidence.prompt(phase)
+    race = (" For each inventory purchase, include | nexus-race | " + " | ".join(HEADERS["race"]) +
+            " |. Use the same operation ID throughout. Two independent eligible orders for the last unit "
+            "must yield exactly one success and zero remaining and reserved units. ")
+    if phase == "evaluate-mmi":
+        return " In mmi-overview.md:" + race
     if phase == "design-microservices":
-        return evidence + (" Show transaction ordering and evidence in diagrams and acceptance tests. Revalidate identity "
+        return evidence + race + (" Show transaction ordering and evidence in diagrams and acceptance tests. Revalidate identity "
                 "links and sale state under shared locks through commit. Break out the payment timeout within "
                 "the original request deadline including wait and retry. Reconcile unknown payment by attempt "
                 "ID at both primary DB and provider before further action. Test the approved price precision, "
@@ -358,5 +363,14 @@ def check(files, parsed):
             errors = stock_errors(values, doc, spec)
         else:
             errors = [] if values == ["1", "2", "1", "0", "0"] else ["invalid_stock_race"]
+            for path in ("reports/02_evaluation/mmi-overview.md", milestones.MIGRATION):
+                if path not in files:
+                    continue
+                row = table(files, path, "nexus-race", HEADERS["race"]).get(op)
+                weak = re.search(r"残(?:り|数)\s*1\s*(?:点|件)?[^。\n]*?(?:成功|確定)は最大\s*1\s*件(?=[。|]|$)"
+                                 r"|one unit remaining, at most one (?:purchase|order) succeeds[.]", files[path], re.I)
+                if not row or row["fields"] != ["1", "2", "1", "0", "0"] or weak:
+                    line = files[path].count("\n", 0, weak.start()) + 1 if weak else row and row["line"]
+                    issues.append(gap("upstream_stock_race", op, [*locations, dict(path=path, line=line)], field))
         issues.extend(gap(kind, op, locations, field) for kind in errors)
     return issues
