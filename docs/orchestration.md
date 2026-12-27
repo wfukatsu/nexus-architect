@@ -390,6 +390,10 @@ retain their original projections.
 | API requirements | Give each REST operation an `x-nexus-requirements` array and match it to the contract's `operationId` and `requirement_ids` columns. Each REST surface lists the union of its operations' IDs. Regenerate the Markdown view from the style JSON. |
 | Reads | In the data design, put the GET and HEAD count, the public, owner, admin and authenticated lists and the internal subset in one `nexus-reads` row. Use `-` for an empty list. Compare each read with its own `nexus-check` and the API's `nexus-access`. |
 | Decisions | Cite answered IDs under **Adopted conditions** and outstanding IDs under **Open questions** in the operation and problem reports. |
+| Approval | Use **Adopted conditions** in headings. Adopting an answer grants no design or deployment approval. The checker distinguishes direct approval claims from pending approvals and quoted examples. |
+| Model references | When comparing a stateful aggregate with its event, list the three JSON inputs in `input_files` in the target architecture, data design and operation contracts. Keep `original_generated_at` on amendments and date the revision with `generated_at`. Use time zones. A row such as `nexus-model \| AGG-001 \| STM-001 \| OrderConfirmed \| structure` checks the aggregate, machine and publisher at that revision. Execution and rescoring require separate evidence. |
+| Successful audit transfers | Include each operation ID after the relation in both Mermaid edge labels and alongside the sink ID and relation in the outbound row of the bounded context. In the migration plan repeat the `nexus-transfer` fields under `nexus-transfer-test` and append `deliveries`. Require one record per attempt after retry. |
+| Last unit | In the MMI overview, migration plan and operation contract use the same `nexus-race` operation ID. For one unit and two eligible orders require exactly one success, zero remaining and zero reserved. |
 | Final assessment | Tie both `nexus-rescore` rows to the final migration check. Record the metric, step, original assessment type, original scorer, independent reviewer, result and evidence ID. Use `pending` and `-` for missing results and IDs. Self-assessment cannot complete this check. A reported pass still needs independent verification. |
 
 ### Collect answers and preview their impact
@@ -403,6 +407,11 @@ python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json
 python3 "$runner" questions "$project" --run="$design_id" --answers=answers.json --interactive
 python3 "$runner" rerun "$project" --run="$design_id" --answers=answers.json
 ```
+
+For conflicting saved answers, `questions` adds a local `answer_comparison` to the group.
+It lists identical sentences, other sentences with their IDs, and original sources.
+Read them alongside the unmodified `conflicting_answers`. Matching text cannot resolve
+the disagreement. The standard review and rerun stay blocked until explicit resolution.
 
 `questions` shows the choices, owners and impact of each occurrence, with decisions that
 change the design first. `question_links` records the lowest original ID, all aliases,
