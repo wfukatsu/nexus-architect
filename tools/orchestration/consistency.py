@@ -66,6 +66,10 @@ def policy_prompt(phase):
                        (access_rules, history_contracts, transaction_rules, release_evidence, roadmap,
                         api_requirements, evaluation_rules, question_evidence))
     path = POLICY_FILES.get(phase)
+    if phase in ("design-security", "design-infrastructure"):
+        guidance += (" For each x-nexus-listener declaration draw one simple Mermaid edge "
+                     "Operator -->|operationId| Closed (substitute actual operation ID and Closed, Public or "
+                     "Internal matching the approved listener). An unapproved route must stay Closed. ")
     if not path:
         return guidance
     topics = {key: (options, meaning) for key, (paths, options, meaning) in POLICIES.items() if path in paths}
@@ -509,6 +513,48 @@ def legacy(files):
     return issues
 
 
+def coverage(files, parsed):
+    """Require companion evidence only for the matching operation and supplied report scope."""
+    payments = {op for op, _, _, spec in parsed if spec.get("x-nexus-transaction") == "payment"}
+    stocking = any(spec.get("x-nexus-transaction") == "stock" for _, _, _, spec in parsed)
+    required = {
+        "load": (API, transaction_rules.LOAD),
+        "batch": (DATA, history_contracts.BATCH),
+        "transition": (MIGRATION, history_contracts.TRANSITION),
+        "outage": (MIGRATION, milestones.OUTAGE),
+        "readiness": (milestones.GUIDE, milestones.READINESS),
+    }
+    declared = {tag: {row[0] for _, row in milestones.rows(files, path, "nexus-" + tag, header)}
+                for tag, (path, header) in required.items()}
+    interrupted = milestones.cutovers(files)
+    traces = set()
+    for op, loc, _, spec in parsed:
+        if "x-nexus-listener" in spec:
+            for path in (SECURITY, INFRA):
+                targets = [dest for _, label, dest in roadmap.edges(files.get(path, "")) if label == op]
+                if path in files and (spec["x-nexus-listener"] not in ("closed", "public", "internal")
+                                      or targets != [spec["x-nexus-listener"].capitalize()]):
+                    yield finding("access", "listener_diagram_conflict", [op],
+                                  [loc, dict(path=path, line=None)], True)
+        meta = spec.get("x-nexus-history")
+        states = meta.get("states") if isinstance(meta, dict) else None
+        if isinstance(states, dict) and isinstance(states.get("write"), str) and states["write"] in payments:
+            traces.add(states["write"])
+            if "[]" in str(states.get("field")) and DATA in files and op not in declared["batch"]:
+                yield finding("history", "missing_batch", [op], [loc, dict(path=DATA, line=None)], True)
+    for op, loc, _, spec in parsed:
+        if op not in payments:
+            continue
+        if "x-nexus-rejections" not in spec:
+            yield finding("transaction_rules", "missing_rejection", [op], [loc], True)
+        for tag, applies in (("load", True), ("transition", op in traces), ("outage", op in interrupted),
+                             ("readiness", stocking)):
+            path = required[tag][0]
+            expected = {"initial", "update"} if tag == "readiness" else {op}
+            if applies and path in files and not expected <= declared[tag]:
+                yield finding("milestones", "missing_" + tag, [op], [loc, dict(path=path, line=None)], True)
+
+
 def check(files, decisions=None):
     rows = declarations(files)
     operations = sorted({op for table in rows.values() for op in table})
@@ -520,6 +566,7 @@ def check(files, decisions=None):
     issues.extend(i for i in policies(files, rows=policy) if i["topic"] not in covered or i["kind"] == "risk")
     parsed = list(operation_contracts.operations(files))
     writes = list(operation_contracts.writes(files, parsed))
+    issues.extend(coverage(files, parsed))
     issues.extend(contract_semantics.check(files, DOCUMENTS, parsed))
     issues.extend(access_rules.check(files, parsed))
     issues.extend(history_contracts.check(files, parsed))
