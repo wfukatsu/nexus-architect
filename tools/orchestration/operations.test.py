@@ -355,6 +355,45 @@ class ReleasePrerequisites(unittest.TestCase):
                 consistency.check({milestones.MIGRATION: self.cutover.replace("43.2", value)})
 
 
+    def test_outage_counts_used_minutes_and_complete_recovery_not_emergency_action(self):
+        row = "| nexus-outage | submit | ingress-only | 3.2 | 20 | 20 | OQ-045 |\n"
+        files = {consistency.INFRA: "| nexus-policy | availability-budget | 99.9/30/60 |",
+                 consistency.MIGRATION: self.cutover.replace("43.2", "40") + row,
+                 "work/context.md": "| OQ-045 | Limit? | answered | 40 |\n"}
+        def issues(items):
+            return {i["kind"] for i in consistency.check(items) if i["topic"] == "cutover-downtime"}
+        self.assertFalse(issues(files))
+        for old, new, gap in [("3.2", "3.21", "outage_exceeds_budget"),
+                              ("20 | 20", "20 | 20.1", "outage_exceeds_budget"),
+                              ("20 | 20", "20 | unknown", "outage_unmeasured"),
+                              ("ingress-only", "install", "unsafe_early_closure"),
+                              ("OQ-045", "OQ-099", "unapproved_limit")]:
+            with self.subTest(new=new):
+                self.assertIn(gap, issues({**files, consistency.MIGRATION: files[consistency.MIGRATION].replace(old, new)}))
+        files["work/context.md"] = "| OQ-045 | Limit? | deferred | |\n"
+        self.assertIn("unapproved_limit", issues(files))
+
+    def test_split_load_readiness_and_indirect_dependencies(self):
+        ready = """| nexus-readiness | initial | Build | Writes | Live | Manage |
+| nexus-readiness | update | Build | Writes | Live | Manage |
+"""
+        files = {milestones.GUIDE: ready}
+        obligations, _ = milestones.release_needs(files, {})
+        lookup = {key: set(deps) for _, key, deps, _ in obligations}
+        for flow in ("initial", "update"):
+            self.assertTrue({"migration/application-hardened", "migration/schema-baseline"} <=
+                            lookup.get((flow, "Build", "start"), set()))
+            self.assertTrue({"order-verified", "admin-verified", "ext-endpoints", "authn-verified"} <=
+                            lookup.get((flow, "Writes", "start"), set()))
+            self.assertTrue({"write-load", "migration/authn-adapter", "migration/member-link-gate",
+                             "db-pool-budget", "promotion-approval", "budget-clearance"} <=
+                            lookup.get((flow, "Live", "open"), set()))
+            self.assertIn("write-load", lookup.get((flow, "Manage", "open"), set()))
+        # The approved capabilities can arrive through an earlier stage, never just a lower wave.
+        issues = milestones.check({milestones.MIGRATION: MIGRATION, milestones.GUIDE: DEPLOY + ready})
+        self.assertIn("undefined_consumer", {i["kind"] for i in issues})
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         self.spec = "reports/03_design/api-specifications/openapi/ec.yaml"
@@ -435,6 +474,43 @@ class Recovery(unittest.TestCase):
         self.files[consistency.API] = self.files[consistency.API].replace(
             "untested | -", "passed | test-run-721", 1)
         self.assertIn("unverified_result", {i["kind"] for i in recovery.check(self.files)})
+
+
+class CrossReportCoverage(unittest.TestCase):
+    def test_declared_payment_profile_cannot_silently_drop_evidence(self):
+        spec = """paths:
+  /invoices:
+    post: {operationId: buy, x-nexus-transaction: payment}
+    get:
+      operationId: invoices
+      x-nexus-history: {states: {field: 'list[].state', write: buy}}
+  /items:
+    post: {operationId: addStock, x-nexus-transaction: stock}
+"""
+        files = {consistency.operation_contracts.SPECS + "openapi/a.yaml": spec,
+                 consistency.MIGRATION: ReleasePrerequisites.cutover.replace("submit", "buy"),
+                 milestones.GUIDE: DEPLOY, consistency.API: "", consistency.DATA: ""}
+        kinds = {i["kind"] for i in consistency.check(files)}
+        self.assertTrue({"missing_rejection", "missing_load", "missing_transition", "missing_batch",
+                         "missing_outage", "missing_readiness"} <= kinds, kinds)
+
+    def test_closed_listener_must_not_route_to_a_live_gateway(self):
+        spec = """paths:
+  /items:
+    post: {operationId: create, x-nexus-listener: closed}
+"""
+        schema = consistency.operation_contracts.SPECS + "openapi/a.yaml"
+        edge = "\x60\x60\x60mermaid\nflowchart LR\n  Operator -->|create| Closed\n\x60\x60\x60\n"
+        files = {schema: spec, consistency.SECURITY: edge, consistency.INFRA: edge}
+        def conflicts():
+            return [i for i in consistency.check(files) if i["kind"] == "listener_diagram_conflict"]
+        self.assertFalse(conflicts())
+        files[consistency.INFRA] = edge.replace("Closed", "Public")
+        self.assertTrue(conflicts())
+        files[consistency.INFRA] += edge
+        self.assertTrue(conflicts())
+        files[consistency.INFRA] = edge.replace("Operator -->", "%% Operator -->")
+        self.assertTrue(conflicts())
 
 
 if __name__ == "__main__":

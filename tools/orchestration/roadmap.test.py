@@ -60,5 +60,19 @@ class Roadmap(unittest.TestCase):
                 self.assertIn("roadmap_conflict", [i["kind"] for i in roadmap.check({roadmap.PLAN: text})])
 
 
+    def test_notification_requires_decision_and_post_commit_acceptance(self):
+        from milestones import MIGRATION
+        files = {roadmap.BOUNDS: "| nexus-notification | ops | store | role | procedure |\n",
+                 MIGRATION: "| nexus-notification-test | ops | OQ-044 | change-1 | commit-only,no-replay,no-decline,keep-order |\n",
+                 "work/context.md": "| OQ-044 | How? | deferred | |\n"}
+        self.assertIn("notification_basis", [i["kind"] for i in roadmap.check(files)])
+        files["work/context.md"] = "| OQ-044 | How? | answered | Use approved procedure |\n"
+        self.assertFalse(roadmap.check(files))
+        for key in ("commit-only", "no-replay", "no-decline", "keep-order", "change-1"):
+            alt = files[MIGRATION].replace(key, "unknown")
+            self.assertIn("notification_test_gap", [i["kind"] for i in roadmap.check({**files, MIGRATION: alt})])
+        self.assertFalse(any("change-1" in str(i) for i in roadmap.check(files)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -15,6 +15,8 @@ NEED = ("operationId", "flow", "step", "event", "requires")
 ROLLOUT = ("flow", "promotion", "pool", "load", "budget")
 PREREQUISITES = ("promotion-approval", "db-pool-budget", "authn-verified", "recovery-duration")
 CUTOVER = ("operationId", "closed", "deployed", "verified", "opening", "maxMinutes")
+OUTAGE = ("operationId", "earlyClosure", "usedMinutes", "stopMinutes", "recoveryMinutes", "basis")
+READINESS = ("flow", "build", "writeLoad", "orderOpen", "adminOpen")
 
 
 def prompt(phase):
@@ -51,7 +53,10 @@ def prompt(phase):
                "Require deploy-clearance (support verified) before deployment, deployment before "
                "acceptance and both closure and acceptance before opening. Separate any permitted "
                "early closure from application changes. Respect any prohibition on restarting legacy "
-               "traffic. Cross-check this sequence against the improvement plan. "
+               "traffic. Cross-check this sequence against the improvement plan. For each interrupted "
+               "operation add | nexus-outage | " + " | ".join(OUTAGE) + " | with ingress-only or none, "
+               "measured minutes already used, planned stop and full forward recovery drill, and the limit "
+               "decision ID. Use unknown until measured. Do not infer an approved limit from the SLO. "
                if phase == "design-microservices" else
                need + "Use initial and update rows in deployment-guide.md. In a separate table "
                "| nexus-rollout | flow | promotion | pool | load | budget | give one row per flow. "
@@ -61,7 +66,13 @@ def prompt(phase):
                "the app require db-pool-budget measured separately with quota, reserves and all "
                "simultaneous pools including terminating replicas. Before isolated authenticated "
                "load testing require authn-verified. Before evaluating the outage budget require "
-               "recovery-duration from a rehearsal of this change. Use these exact pass outputs. "))
+               "recovery-duration from a rehearsal of this change. Use these exact pass outputs. "
+               "For payment and replenishment include | nexus-readiness | " + " | ".join(READINESS) +
+               " | in both flows. Build after migration/application-hardened and migration/schema-baseline. "
+               "Separate read load from isolated write load after authn-verified, ext-endpoints, order-verified, "
+               "admin-verified and db-pool-budget. Provide write-load before order and admin openings. "
+               "Both need promotion-approval and budget-clearance after recovery-duration, and ordering "
+               "also needs migration/authn-adapter and migration/member-link-gate. "))
 
 
 def rows(files, path, tag, header):
@@ -181,11 +192,39 @@ def cutovers(files):
     return plans
 
 
-def release_needs(files, providers):
-    """Translate declared roles into edges to check, independently of the plan's own edges."""
+def readiness_needs(files, providers):
+    """Resolve the release capabilities separately for initial provisioning and updates."""
     obligations = []
     issues = []
+    seen = set()
+    for line, (flow, build, load, order, admin) in rows(files, GUIDE, "nexus-readiness", READINESS):
+        require(flow in FLOWS[GUIDE] and flow not in seen and
+                all(re.fullmatch(TOKEN, step) for step in (build, load, order, admin)),
+                f"invalid or duplicate nexus-readiness in {GUIDE}:{line}")
+        seen.add(flow)
+        common = ["db-pool-budget", "promotion-approval", "budget-clearance", "write-load"]
+        for step, event, deps in (
+            (build, "start", ["migration/application-hardened", "migration/schema-baseline"]),
+            (load, "start", ["order-verified", "admin-verified", "ext-endpoints", "authn-verified", "db-pool-budget"]),
+            (order, "open", common + ["migration/authn-adapter", "migration/member-link-gate"]),
+            (admin, "open", common),
+        ):
+            obligations.append(("readiness", (flow, step, event), deps,
+                                dict(path=GUIDE, line=line, flow=flow, step=step)))
+        if providers.get((flow, "write-load")) != (flow, load, "pass"):
+            issues.append(dict(topic="milestones", kind="wrong_load_provider", severity="critical",
+                               operations=[load], locations=[dict(path=GUIDE, line=line)]))
+    require(not seen or seen == set(FLOWS[GUIDE]), "incomplete nexus-readiness flows")
+    return obligations, issues, seen
+
+
+def release_needs(files, providers):
+    """Translate declared roles into edges to check, independently of the plan's own edges."""
+    obligations, issues, seen = readiness_needs(files, providers)
     for flow, (line, steps) in rollouts(files).items():
+        if seen and (steps[-1] == "none" or providers.get((flow, "budget-clearance")) != (flow, steps[-1], "pass")):
+            issues.append(dict(topic="milestones", kind="missing_rehearsal_budget", severity="critical",
+                               operations=[flow], locations=[dict(path=GUIDE, line=line)]))
         for role, step, token in zip(ROLLOUT[1:], steps, PREREQUISITES):
             if step != "none":
                 loc = dict(path=GUIDE, line=line, flow=flow, step=step)

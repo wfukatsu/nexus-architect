@@ -1,8 +1,11 @@
 """Cross-check preserved records against the read and write contracts."""
 import json
+import re
 
 from adapters import require
 import contract_semantics
+import milestones
+from access_rules import table
 import inputs  # noqa: F401 — load tools/lib on the standalone CLI
 import aggregate_manifest
 import domain_event_catalog
@@ -13,15 +16,26 @@ MODELS = (aggregate_manifest.MANIFEST_PATH, state_machine_manifest.MANIFEST_PATH
           domain_event_catalog.CATALOG_PATH)
 KEYWORDS = {"type", "maximum", "minimum", "minLength", "maxLength", "minItems", "maxItems", "pattern"}
 SECTIONS = {"textLimits", "page", "states", "irregular"}
+DATA = "reports/03_design/data-layer-design.md"
+BATCH = ("operationId", "field", "next", "page", "scope", "limit", "fetch", "counts", "returned", "more")
+TRANSITION = ("operationId", "machine", "trigger", "unit", "integration", "same", "api", "different", "unknown")
 
 
 def prompt(phase):
+    if phase == "design-microservices":
+        return (" For synchronous payment state machines include | nexus-transition | " +
+                " | ".join(TRANSITION) + " | in the migration plan. Use a local command for the success "
+                "response, separate aggregate and integrated checks, ignore/replay/reject/reconcile. "
+                "Integration requires order-aggregate-gate, replay-store, payment-gate and inventory-gate. ")
     if phase == "integrate-evaluations":
         return (" Page the parent IDs first, then batch-fetch their children. Test that many children "
                 "do not reduce the number of parents in a history page. ")
     if phase == "design-data-layer":
         return (" Keep irregular historical values and empty records intact pending a decision on "
-                "quarantine or a distinct read schema. Recheck ownership on every page. ")
+                "quarantine or a distinct read schema. Recheck ownership on every page. For nested history "
+                "give | nexus-batch | " + " | ".join(BATCH) + " | for the list operation using response field "
+                "paths, parent-first, owner-record, limit, limit+1 per parent and three comma lists for "
+                "counts 0/limit/limit+1, returned lengths and continuation flags no,no,yes. ")
     if phase == "design-api":
         return (" When an aggregate manifest is supplied, trace every write to a command and its preserved "
                 "invariants. For aliases or multiple commands add x-nexus-commands, an array of "
@@ -224,9 +238,64 @@ def write_coverage(files, parsed):
                        locations=[loc, dict(path=manifest, line=None)])
 
 
+def valid_batch(row, output, loc):
+    field, cursor, page, scope, limit, fetch, counts, returned, more = row["fields"]
+    if (not loc["authenticated"] or page != "parent-first" or scope != "owner-record"
+            or not re.fullmatch("[1-9][0-9]{0,8}", limit)):
+        return False
+    size = int(limit)
+    node = output.get(field, {})
+    return (node.get("type") == "array" and node.get("maxItems") == size and fetch == str(size + 1)
+            and cursor in output and field.rpartition(".")[0] == cursor.rpartition(".")[0]
+            and output[cursor].get("type") in ("integer", "string") and cursor != field
+            and counts == f"0,{size},{size + 1}" and returned == f"0,{size},{size}" and more == "no,no,yes")
+
+
+def local_success(machine, event, published, rules):
+    targets = set(machine.get("terminal_states", []))
+    triggers = [e for e in machine.get("events", []) if e.get("name") == event]
+    transitions = [t for t in machine.get("transitions", []) if t.get("event") == event]
+    rejects = {cell.get("state") for cell in machine.get("matrix", [])
+               if cell.get("event") == event and cell.get("verdict") == "reject"}
+    return (targets and rules and targets <= rejects and event not in published
+            and len(triggers) == 1 and triggers[0].get("source") == "command"
+            and transitions and all(t.get("idempotency") == "ignore" and t.get("to") in targets
+                                    and t.get("consistency") == "local" for t in transitions)
+            and all(r.get("aggregate") == machine.get("aggregate") and labels(r.get("current")) == targets
+                    and labels(r.get("legacy")) == labels(rules[0].get("legacy")) for r in rules))
+
+
+def transition_checks(files, writes, reads):
+    traces = table(files, milestones.MIGRATION, "nexus-transition", TRANSITION)
+    if not traces:
+        return
+    nodes, providers = milestones.parse(files)
+    try:
+        machines = {m["id"]: m for m in json.loads(files[MODELS[1]])["machines"]}
+        published = {e["name"] for e in json.loads(files[MODELS[2]])["events"] if e.get("scope") == "published"}
+    except (KeyError, TypeError, ValueError, AttributeError):
+        machines, published = {}, set()
+    for op, row in traces.items():
+        model, event, unit, integration, *handling = row["fields"]
+        machine = machines.get(model, {})
+        start = nodes.get(("migration", integration, "start"), {})
+        done = nodes.get(("migration", unit, "pass"), {})
+        gate = providers.get(("migration", "order-aggregate-gate"))
+        needed = {"order-aggregate-gate", "inventory-gate", "payment-gate", "replay-store"}
+        if (op not in writes or unit == integration
+                or gate != ("migration", unit, "pass") or done.get("wave", 0) >= start.get("wave", 0)
+                or not needed <= set(start.get("requires", [])) or ("migration", integration, "pass") not in nodes
+                or handling != ["ignore", "replay", "reject", "reconcile"]
+                or not local_success(machine, event, published, reads.get(op))):
+            yield dict(topic="history", kind="transition_conflict", severity="critical",
+                       operations=[op], locations=[dict(path=row["path"], line=row["line"])])
+
+
 def check(files, parsed):
     results = list(write_coverage(files, parsed))
     machines = None
+    batches = table(files, DATA, "nexus-batch", BATCH)
+    reads = {}
     writes = {op: (doc, spec) for op, loc, doc, spec in parsed if loc["method"] in ("post", "put", "patch")}
     for op, loc, doc, spec in parsed:
         if "x-nexus-history" not in spec:
@@ -246,6 +315,10 @@ def check(files, parsed):
             gap("history_response_missing")
             continue
         output = fields(doc, responses[side])
+        if op in batches:
+            batch = batches.pop(op)
+            if not valid_batch(batch, output, loc):
+                gap("history_batch_conflict", dict(path=DATA, line=batch["line"]))
         if "textLimits" in meta and not preserves_text(output, meta["textLimits"]):
             gap("history_text_truncated")
         if not strict_inputs(writes, meta.get("strictInputs")):
@@ -255,10 +328,16 @@ def check(files, parsed):
         if "irregular" in meta and meta["irregular"] != "quarantine" and not matches(output, meta["irregular"]):
             gap("history_exception_unverified")
         if "states" in meta:
+            if isinstance(meta["states"], dict) and isinstance(meta["states"].get("write"), str):
+                reads.setdefault(meta["states"]["write"], []).append(meta["states"])
             if machines is None:
                 machines, error = model_states(files)
             if error:
                 gap(error, *(dict(path=p, line=None) for p in MODELS if error.endswith("invalid") or p not in files))
             if not states_match(meta["states"], output, writes, None if error else machines):
                 gap("history_state_conflict")
+    for op, batch in batches.items():
+        results.append(dict(topic="history", kind="history_batch_conflict", severity="critical",
+                            operations=[op], locations=[dict(path=DATA, line=batch["line"])]))
+    results.extend(transition_checks(files, writes, reads))
     return results

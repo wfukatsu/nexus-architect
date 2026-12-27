@@ -184,5 +184,45 @@ class AccessRules(unittest.TestCase):
         self.assertIn("unverified_grant_basis", self.kinds())
 
 
+    def test_full_queue_does_not_block_grant_only_or_trigger_new_registration(self):
+        plan = "| nexus-grant-flow | enroll | stop-new | continue | linked-only | private | generic | grant-only |\n"
+        for path in (SECURITY, API):
+            self.files[path] += plan
+        self.files[MIGRATION] = self.files[MIGRATION].replace("full,", "full,continue-pending,expire,reject,reapply,deliver,notify,")
+        self.assertNotIn("grant_flow_conflict", self.kinds())
+        for value in ("continue", "linked-only", "private", "generic", "grant-only"):
+            with self.subTest(value=value):
+                old = self.files[API]
+                self.files[API] = old.replace(plan, plan.replace(value, "bypass"))
+                self.assertIn("grant_flow_conflict", self.kinds())
+                self.files[API] = old
+        self.change(MIGRATION, "continue-pending,", "")
+        self.assertIn("missing_access_tests", self.kinds())
+
+    def test_pending_listener_requires_two_denials_and_no_public_approval(self):
+        for path in (SECURITY, API):
+            self.change(path, "admin | internal | operation | OQ-011", "admin | unknown | operation | OQ-012")
+        self.change(MIGRATION, "public-denied", "public-denied,internal-denied")
+        self.change(SPEC, "operationId: inspect", "operationId: inspect, x-nexus-listener: closed")
+        self.assertIn("undecided_access", self.kinds())
+        self.assertNotIn("missing_access_tests", self.kinds())
+        self.change(MIGRATION, "internal-denied", "public-approved")
+        self.assertIn("unsafe_listener_tests", self.kinds())
+        self.change(SPEC, "x-nexus-listener: closed", "x-nexus-listener: public")
+        self.assertIn("listener_conflict", self.kinds())
+
+    def test_retirement_pin_and_separate_evidence(self):
+        self.files[OVERVIEW] += "| nexus-retirement-policy | POST /legacy | 404 | OQ-011 |\n"
+        self.files[OVERVIEW] += "| nexus-retirement-policy | GET /legacy/{id} | unknown | OQ-012 |\n"
+        self.assertIn("retirement_policy_conflict", self.kinds())
+        self.change(API, "410 |", "unknown |")
+        self.assertNotIn("retirement_policy_conflict", self.kinds())
+        self.change(API, "404 | untested | untested", "410 | proof-1 | proof-1")
+        self.assertTrue({"retirement_policy_conflict", "reused_retirement_evidence"} <= self.kinds())
+        self.change(API, "410 | proof-1 | proof-1", "404 | proof-1 | proof-2")
+        self.assertNotIn("reused_retirement_evidence", self.kinds())
+        self.assertTrue({"unverified_users", "unverified_shutdown"} <= self.kinds())
+
+
 if __name__ == "__main__":
     unittest.main()

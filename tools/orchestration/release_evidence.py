@@ -15,6 +15,8 @@ REMEDY = ("issue", "mitigation", "acceptance", "result", "evidence", "approval")
 DRILL = ("flow", "fault", "scope", "action", "verify", "onFailure", "owner", "result", "evidence")
 EMPTY = {"", "-", "unknown", "none", "unasked", "undecided", "unverified", "pending", "tbd", "未定", "未確認", "未決"}
 FAILURES = ("before-commit", "after-commit", "provider-loss")
+PLAN = "reports/02_evaluation/unified-improvement-plan.md"
+LINK = ("product", "resolved", "checked", "stage", "deployment")
 
 
 def instruction(tag, fields):
@@ -22,6 +24,11 @@ def instruction(tag, fields):
 
 
 def prompt(phase):
+    if phase == "integrate-evaluations":
+        return (" In the improvement plan trace each supplied application nexus-support row." +
+                instruction("support-link", LINK) + "Copy the product ID, resolved version and checked date "
+                "without guessing. Mark stage legacy, candidate or current. Use hold until independently "
+                "verified including distributor, coverage, expiry, operator review and critical remediation. ")
     if phase in ("investigate", "design-infrastructure"):
         path = "technology-stack.md" if phase == "investigate" else INFRA
         text = (f" In {path}, inventory runtime, dependencies, database, platform, distribution, signing "
@@ -186,9 +193,30 @@ def drills(files, writes):
             yield gap(kind, flow, loc, kind in ("invalid_drill", "drill_failed"), failure=fault)
 
 
+def support_links(files):
+    if PLAN not in files:
+        return
+    links = {data[0]: (data[1:], loc) for data, loc in records(files, PLAN, "support-link", LINK)}
+    for path in stacks(files):
+        for data, loc in records(files, path, "support", SUPPORT):
+            product, resolved, _, _, checked, *_ = data
+            if product not in links:
+                yield gap("missing_support_link", product, loc)
+                continue
+            (version, recorded, stage, decision), where = links.pop(product)
+            prefix = product.partition("-")[0]
+            if ((version, recorded) != (resolved, checked) or decision != "hold"
+                    or stage not in ("legacy", "candidate", "current")
+                    or (prefix in ("legacy", "candidate") and stage != prefix)):
+                yield gap("support_plan_conflict", product, where)
+    if stacks(files):
+        for product, (_, loc) in links.items():
+            yield gap("support_plan_conflict", product, loc)
+
+
 def check(files, as_of=None, *, writes=()):
     """Replay uses recorded dates. An explicit as_of date also tests expiry at a later review."""
-    issues = []
+    issues = list(support_links(files))
     for path in [*stacks(files), INFRA]:
         issues.extend(support(files, path, as_of))
     if any(rows(files, SECURITY, "nexus-remedy", REMEDY)):

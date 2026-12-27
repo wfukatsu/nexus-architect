@@ -2,12 +2,15 @@
 import re
 
 from adapters import require
-from milestones import TOKEN, rows
+from milestones import MIGRATION, TOKEN, rows
+from access_rules import answered_questions, table
 from recovery import audit_obligations
 
 PLAN = "reports/02_evaluation/unified-improvement-plan.md"
 TARGET = "reports/03_design/target-architecture.md"
 BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
+NOTICES = ("channel", "basis", "changeRef", "checks")
+NOTICE_TESTS = {"commit-only", "no-replay", "no-decline", "keep-order"}
 TABLES = {
     "integrate-evaluations": (PLAN, "roadmap", ("capability", "provider", "consumer")),
     "design-microservices": (TARGET, "transfer", ("operationId", "sink", "relation", "atomicity",
@@ -25,7 +28,10 @@ GUIDANCE = {
         "List each operation that commits an audit outbox, including declines, replenishment and sales "
         "changes. Match API operation IDs. Use transaction, attempt-id and approved retention in days "
         "or unknown. In Mermaid draw Source -.->|\"relation label\"| Sink with the same sink ID and "
-        "relation ID. Keep the context map and differences section consistent."),
+        "relation ID. Keep the context map and differences section consistent. For each declared notification "
+        "channel include | nexus-notification-test | channel | basis | changeRef | checks | in the migration "
+        "plan. Use an answered OQ ID, a non-secret change record ID or unknown, and tests "
+        "commit-only,no-replay,no-decline,keep-order. Do not include real addresses."),
     "redesign": (
         "For each notification destination give non-sensitive control references only. Never output "
         "destinations or secret values. Use unknown and record a question for missing decisions."),
@@ -107,9 +113,24 @@ def dependencies(files):
 
 def check(files):
     issues = list(dependencies(files))
+    checks = table(files, MIGRATION, "nexus-notification-test", NOTICES)
+    answers = answered_questions(files)
     for (channel, *controls), loc in declarations(files, "redesign"):
         if {"unknown", "none", "undecided"} & set(controls):
             issues.append(issue("undecided_notification", channel, loc))
+        test = checks.pop(channel, None)
+        if not test:
+            if MIGRATION in files:
+                issues.append(issue("missing_notification_test", channel, loc))
+            continue
+        basis, change, cases = test["fields"]
+        if basis not in answers:
+            issues.append(issue("notification_basis", channel, test))
+        if (not re.fullmatch(TOKEN, change) or change in ("unknown", "none", "undecided")
+                or not NOTICE_TESTS <= set(cases.split(","))):
+            issues.append(issue("notification_test_gap", channel, test))
+    for channel, test in checks.items():
+        issues.append(issue("missing_notification_controls", channel, test))
     text = files.get(TARGET, "")
     if not any(rows(files, TARGET, "nexus-transfer", TABLES["design-microservices"][2])):
         return issues  # Historical designs did not declare this table.

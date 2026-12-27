@@ -66,6 +66,10 @@ def policy_prompt(phase):
                        (access_rules, history_contracts, transaction_rules, release_evidence, roadmap,
                         api_requirements, evaluation_rules, question_evidence))
     path = POLICY_FILES.get(phase)
+    if phase in ("design-security", "design-infrastructure"):
+        guidance += (" For each x-nexus-listener declaration draw one simple Mermaid edge "
+                     "Operator -->|operationId| Closed (substitute actual operation ID and Closed, Public or "
+                     "Internal matching the approved listener). An unapproved route must stay Closed. ")
     if not path:
         return guidance
     topics = {key: (options, meaning) for key, (paths, options, meaning) in POLICIES.items() if path in paths}
@@ -118,11 +122,31 @@ def budget_risk(value, locations):
     return None
 
 
+def rehearsed_limits(files, plans, value):
+    rehearsals = access_rules.table(files, MIGRATION, "nexus-outage", milestones.OUTAGE)
+    answers = access_rules.answered_questions(files)
+    for op, record in rehearsals.items():
+        scope, used, stop, recovery_time, basis = record["fields"]
+        loc = dict(path=MIGRATION, line=record["line"])
+        if scope not in ("ingress-only", "none"):
+            yield finding("cutover-downtime", "unsafe_early_closure", [op], [loc], True)
+        limit = plans.get(op, {}).get("limit", "unknown")
+        if basis not in answers and limit != "unknown":
+            yield finding("cutover-downtime", "unapproved_limit", [op], [loc], True)
+        if not valid_budget(value) or not all(re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,9})?", v)
+                                              for v in (used, stop, recovery_time, limit)):
+            yield finding("cutover-downtime", "outage_unmeasured", [op], [loc], True)
+        elif (Decimal(used) + Decimal(limit) > downtime_budget(value)[0]
+              or Decimal(stop) + Decimal(recovery_time) > Decimal(limit)):
+            yield finding("cutover-downtime", "outage_exceeds_budget", [op], [loc], True)
+
+
 def cutover_limits(files, policy):
     """Compare an approved interruption bound separately from incident recovery time."""
     location = policy["availability-budget"].get(INFRA)
     value = location["value"] if location else "unknown"
     plans = milestones.cutovers(files)
+    yield from rehearsed_limits(files, plans, value)
     if valid_budget(value) and milestones.GUIDE in files and not milestones.rollouts(files):
         yield finding("milestones", "unverified_rollout", ["initial", "update"],
                       [dict(path=milestones.GUIDE, line=None), location], True)
@@ -489,6 +513,55 @@ def legacy(files):
     return issues
 
 
+COMPANIONS = {
+    "load": (API, transaction_rules.LOAD),
+    "batch": (DATA, history_contracts.BATCH),
+    "transition": (MIGRATION, history_contracts.TRANSITION),
+    "outage": (MIGRATION, milestones.OUTAGE),
+    "readiness": (milestones.GUIDE, milestones.READINESS),
+}
+
+
+def listener_diagrams(files, parsed):
+    for op, loc, _, spec in parsed:
+        if "x-nexus-listener" in spec:
+            for path in (SECURITY, INFRA):
+                targets = [dest for _, label, dest in roadmap.edges(files.get(path, "")) if label == op]
+                if path in files and (spec["x-nexus-listener"] not in ("closed", "public", "internal")
+                                      or targets != [spec["x-nexus-listener"].capitalize()]):
+                    yield finding("access", "listener_diagram_conflict", [op],
+                                  [loc, dict(path=path, line=None)], True)
+
+
+def coverage(files, parsed):
+    """Require companion evidence only for the matching operation and supplied report scope."""
+    yield from listener_diagrams(files, parsed)
+    payments = {op for op, _, _, spec in parsed if spec.get("x-nexus-transaction") == "payment"}
+    stocking = any(spec.get("x-nexus-transaction") == "stock" for _, _, _, spec in parsed)
+    declared = {tag: {row[0] for _, row in milestones.rows(files, path, "nexus-" + tag, header)}
+                for tag, (path, header) in COMPANIONS.items()}
+    interrupted = milestones.cutovers(files)
+    traces = set()
+    for op, loc, _, spec in parsed:
+        meta = spec.get("x-nexus-history")
+        states = meta.get("states") if isinstance(meta, dict) else None
+        if isinstance(states, dict) and isinstance(states.get("write"), str) and states["write"] in payments:
+            traces.add(states["write"])
+            if "[]" in str(states.get("field")) and DATA in files and op not in declared["batch"]:
+                yield finding("history", "missing_batch", [op], [loc, dict(path=DATA, line=None)], True)
+    for op, loc, _, spec in parsed:
+        if op not in payments:
+            continue
+        if "x-nexus-rejections" not in spec:
+            yield finding("transaction_rules", "missing_rejection", [op], [loc], True)
+        for tag, applies in (("load", True), ("transition", op in traces), ("outage", op in interrupted),
+                             ("readiness", stocking)):
+            path = COMPANIONS[tag][0]
+            expected = {"initial", "update"} if tag == "readiness" else {op}
+            if applies and path in files and not expected <= declared[tag]:
+                yield finding("milestones", "missing_" + tag, [op], [loc, dict(path=path, line=None)], True)
+
+
 def check(files, decisions=None):
     rows = declarations(files)
     operations = sorted({op for table in rows.values() for op in table})
@@ -500,6 +573,7 @@ def check(files, decisions=None):
     issues.extend(i for i in policies(files, rows=policy) if i["topic"] not in covered or i["kind"] == "risk")
     parsed = list(operation_contracts.operations(files))
     writes = list(operation_contracts.writes(files, parsed))
+    issues.extend(coverage(files, parsed))
     issues.extend(contract_semantics.check(files, DOCUMENTS, parsed))
     issues.extend(access_rules.check(files, parsed))
     issues.extend(history_contracts.check(files, parsed))

@@ -5,6 +5,7 @@ from adapters import require
 import contract_semantics
 import milestones
 import payment_evidence
+from access_rules import answered_questions
 from operation_contracts import API, RECOVERY_HEADER
 
 DOCUMENTS = ("reports/03_design/data-layer-design.md", API, "reports/08_infrastructure/security-design.md")
@@ -22,6 +23,9 @@ STOCK = {"precondition-failed": "412", "stock-overflow": None, "ledger-missing":
 SALE = {"precondition-failed": None, "ledger-missing": None}
 NUMERIC = {"payment": (0, 1, 2, 6, 7), "stock": (0, 1), "race": range(5)}
 WAIT = ("operationId", "elapsedMs", "waitMs", "retryMs")
+LOAD = ("operationId", "scope", "workload", "elapsedMs", "waitMs", "callMs", "concurrency",
+        "refilled", "attempted", "basis")
+REJECTIONS = ("not-found", "state-conflict", "amount-overflow", "payment-declined")
 
 
 def prompt(phase):
@@ -57,6 +61,11 @@ def prompt(phase):
             "undecided there and in recovery. Distinguish physical outbox from logical audit labels. " +
             ("Mark these OpenAPI writes x-nexus-transaction: payment, stock or sale. On stock-conflict "
              "recovery use the same durable tokens as the failure row, or unknown with result undecided. "
+             "For each payment add OpenAPI x-nexus-rejections keyed by not-found, state-conflict, "
+             "amount-overflow and payment-declined. Include basis (OQ ID), rollback: true, replay "
+             "(quoted yes/no or undecided), audit as in nexus-failure. Idempotency-Replayed is optional "
+             "and scoped by reason. In the contract include | nexus-load | " + " | ".join(LOAD) +
+             " | with isolated, same-item, observed integer values or unknown and the threshold OQ ID. "
              "Use stock-overflow in the problem example. Name the success balance with x-nexus-balance-field "
              "if not available. For stock name the increment "
              "property with x-nexus-increment-field if not quantity. Include a nexus-race row per purchase for "
@@ -223,11 +232,69 @@ def wait_errors(files, rows):
                 yield gap("deadline_exceeded", op, [loc, budget], "wait")
 
 
+def load_checks(files, rows, answers):
+    for line, (op, scope, workload, *sample, basis) in milestones.rows(files, API, "nexus-load", LOAD):
+        loc = dict(path=API, line=line)
+        plan = rows.get((op, "payment", ""), {}).get(API)
+        if not plan:
+            yield gap("missing_transaction", op, [loc], "payment")
+            continue
+        if basis not in answers:
+            yield gap("unverified_load_basis", op, [loc], "payment")
+        total, reserve, call, _, _, _, parallel, pct = plan["value"]
+        if (scope != "isolated" or workload != "same-item" or
+                any(not re.fullmatch(r"[0-9]{1,19}|unknown", s) for s in sample)):
+            kind = "invalid_load_sample"
+        elif "unknown" in sample or "undecided" in (total, reserve, call, parallel, pct):
+            kind = "load_unmeasured"
+        else:
+            elapsed, wait, duration, concurrency, successes, attempts = map(int, sample)
+            if not attempts or successes > attempts or not concurrency:
+                kind = "invalid_load_sample"
+            elif duration > int(call) or elapsed + wait + int(call) + int(reserve) > int(total):
+                kind = "load_budget_exceeded"
+            elif concurrency < int(parallel) or successes * 100 < attempts * int(pct):
+                kind = "load_target_missed"
+            else:
+                continue
+        yield gap(kind, op, [loc, plan], "payment")
+
+
+def rejection_checks(op, loc, doc, spec, rows, answers):
+    policies = spec.get("x-nexus-rejections")
+    if policies is None:
+        return
+    require(isinstance(policies, dict) and policies.keys() <= set(REJECTIONS), "invalid x-nexus-rejections")
+    responses = {str(k): v for k, v in spec.get("responses", {}).items()}
+    for reason in REJECTIONS:
+        row = rows.get((op, "failure", reason), {}).get(API)
+        policy = policies.get(reason)
+        if not row or not isinstance(policy, dict):
+            yield gap("missing_rejection", op, [loc], reason)
+            continue
+        status, _, audit, replay = row["value"]
+        if (policy.get("rollback") is not True or policy.get("replay") != replay
+                or policy.get("audit") != audit):
+            yield gap("rejection_conflict", op, [loc, row], reason)
+        basis = policy.get("basis")
+        if not isinstance(basis, str) or basis not in answers:
+            yield gap("unverified_rejection_basis", op, [loc, row], reason)
+        response = contract_semantics.local(doc, responses.get(status, {}))
+        header = next((contract_semantics.local(doc, value) for name, value in response.get("headers", {}).items()
+                       if name.lower() == "idempotency-replayed"), None)
+        if (replay == "yes" and header is None) or (replay != "yes" and header and header.get("required")):
+            yield gap("replay_header_conflict", op, [loc, row], reason)
+
+
 def check(files, parsed):
     """Historical reports with neither declarations nor marked operations remain readable."""
     rows = declarations(files)
     issues = list(wait_errors(files, rows))
+    answers = answered_questions(files)
+    issues.extend(load_checks(files, rows, answers))
     issues.extend(payment_evidence.check(files, parsed, rows, gap))
+    for op, loc, doc, spec in parsed:
+        issues.extend(rejection_checks(op, loc, doc, spec, rows, answers))
     operations = {op: (loc, doc, spec) for op, loc, doc, spec in parsed}
     for op, (loc, _, spec) in operations.items():
         role = spec.get("x-nexus-transaction")

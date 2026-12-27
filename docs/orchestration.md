@@ -349,6 +349,26 @@ For example, a planned test and a local simulation use different evidence fields
 These are two rows from a larger test plan. A reported pass still needs independent
 verification. No report row grants permission to deploy or reopen traffic.
 
+### Check the conditions for reopening an operation
+
+The following records connect the migration plan to a specific contract. Keep the operation ID stable.
+Use `unknown` for missing measurements and `undecided` for unresolved failure effects. A declared
+test or a record ID still requires independent verification.
+
+| Evidence | How to read it |
+|---|---|
+| `nexus-grant-flow` | Stop new registrations at capacity. Keep existing tickets available for private, link-specific checks. Retry only the grant. Exercise rejection, expiry, reapplication, receipt delivery and notification separately. |
+| `x-nexus-listener` | Use `closed` while an administrator route is undecided. Test denial at both listeners. Draw one labelled edge such as `Operator -->\|createProduct\| Closed` in both security and infrastructure diagrams. Later use `Internal` or `Public` with the corresponding decision and operation-specific approval tests. |
+| `nexus-retirement-policy` | Match each legacy method and path to the decision, the planned response and two distinct references for consumer migration and shutdown testing. |
+| `nexus-notification-test` | Link the control references to an answered question and a change record. Exercise a single post-commit notification, replay and decline suppression, and preservation of the committed order on failure. Keep destinations private. |
+| `nexus-transition` | Identify the local success command and separate aggregate and integration steps. Suppress the same transition twice, replay the authorized API response, reject another charge and reconcile unknown outcomes. |
+| `nexus-batch` | Page parents first. Fetch one extra row per parent under the owner constraint. Check zero, exactly the limit and one over, preserving parent count and returning a continuation only for the last case. |
+| `x-nexus-rejections` | Record rollback, replay, audit and the decision ID per failure reason. Multiple reasons may share one HTTP status. An optional replay header applies only to stored results. |
+| `nexus-load` | Add elapsed time, wait, the maximum payment duration and the response reserve. Compare actual same-item concurrency and successful refills divided by attempts with approved thresholds. Missing samples cannot establish success. |
+| `nexus-outage` | Compare measured stop plus full recovery time with the approved maximum and compare that maximum with the remaining budget. Keep emergency ingress closure distinct from the planned cutover. |
+| `nexus-readiness` | Check image prerequisites and separate read load from isolated write load in both flows. The write test depends on authentication, external test endpoints, order verification, administrator authorization and the pool budget. Check direct and transitive dependencies. |
+| `nexus-support-link` | Carry the product ID, resolved version, check date and stage into the improvement plan. Keep candidates separate from installed versions and retain the hold while evidence is outstanding. |
+
 ### Trace answers and final assessments
 
 Cite a decision as `work/context.md OQ-021`. Use the question ID even when reports
