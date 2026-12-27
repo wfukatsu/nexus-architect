@@ -296,11 +296,48 @@ route inventory, including on the cost and speed profiles.
 | Question | What the checker compares |
 |---|---|
 | Who can switch routes? | Match each `nexus-legacy` method and path to a `nexus-retire` row and an exact OpenAPI target or removal. Cite user migration and route shutdown separately. Match `nexus-access`, `nexus-access-test` and `nexus-grant` across the contract, migration and security reports. A public administrator exception needs an answered question. |
-| What survives a failed write? | Mark applicable OpenAPI writes with `x-nexus-transaction` set to `payment` or `stock`. Join `nexus-failure` by operation and reason. Compare `nexus-payment` and `nexus-stock` across the data, contract and security reports. Use `nexus-wait` and `nexus-race` for deadline and concurrency examples. Keep unapproved values `undecided`. |
+| What survives a failed write? | Mark applicable OpenAPI writes with `x-nexus-transaction` set to `payment`, `stock` or `sale`. Join `nexus-failure` by operation and reason. Compare `nexus-payment` and `nexus-stock` across the data, contract and security reports. Use `nexus-wait` and `nexus-race` for deadline and concurrency examples. Keep unapproved values `undecided`. |
 | Can existing records be read? | Define `x-nexus-history` on historical reads. Describe original text limits, owner-scoped cursors, terminal and invalid positions, irregular records and strict write constraints. Separate writable states from legacy labels. Supply the aggregate, state machine and event catalog with the reviewed snapshot. Missing models leave the check open. |
 | Can recovery be repeated? | In `nexus-drill`, cover interrupted commits, lost responses, provider reconciliation and network isolation for both initial deployment and updates. Keep the same records and network targets in both flows. Test unexpected writes in isolation. Reconcile the target database read-only and keep traffic closed on differences. |
 | What evidence remains? | In `nexus-support`, distinguish a declaration from the resolved version, distributor, publisher policy, support agreement, dates and operations review. In `nexus-remedy`, link each critical investigation ID to a mitigation, test, result, evidence and separate approval. The runner never follows supplied URLs. |
 | Does the diagram match the plan? | Give every direct dependent in `nexus-roadmap` and draw a separate `Provider --> Consumer` line inside Mermaid. Match `nexus-transfer` to audit outbox producers and the labeled relation to the sink. In `nexus-notification` use only configuration, role and procedure IDs. Omit addresses and secrets. |
+
+When the aggregate manifest is present, every write needs a unique command and its
+preserved invariants. A single command can use the operation ID directly. For an alias
+or multiple commands, set `x-nexus-commands` on the operation to a list of entries like
+`{aggregate: AGG-001, command: issue, invariants: [INV-1]}`. Include commands for
+every aggregate in `also_writes`. An internal command alone cannot establish coverage of
+an unrelated operation.
+
+For a synchronous charge, include `503 outcome-unknown` in the communication table on
+the row for the relation ID. Put the following evidence in the target architecture.
+
+| nexus-charge | operationId | relation | status | lookup | reconcile | charge |
+|---|---|---|---|---|---|---|
+| nexus-charge | buy | R-10 | 503 | attempt-id | primary+provider | hold |
+
+In the security sequence diagram, place `%% nexus-replay buy` before the replay branches.
+Replace `buy` with the actual operation ID. Use the branch labels and replies in the
+generation instructions. Hold unknown results first, reject changed content even in
+flight, and return 409 only for identical content still running at the wait deadline.
+The checker compares the minimum Retry-After and in-flight example delay with the
+remaining response reserve. A longer wait requires a decision about the next request.
+
+When historical states refer to a payment write, include matching rows in the data
+design and the migration plan. Choose `separate` with `new-only` for read-only legacy
+records outside the new uniqueness constraint, or `assign` with `all` for mapped IDs.
+Retain `unknown` until decided. Replace the duplicate check with `checked` only after
+verification. Record unresolved collisions as `duplicates`.
+
+| nexus-payment-history | operationId | identity | legacy | duplicates | uniqueScope | recharge |
+|---|---|---|---|---|---|---|
+| nexus-payment-history | buy | unknown | read-only | unknown | unknown | no |
+
+For stock and sale changes, compare the declined outcome with `precondition-failed`
+and state the separate effects of `ledger-missing`. For stock conflicts, keep the
+recovery row's durable field `unknown` and result `undecided` until effects are known.
+Then use the same durable tokens as the failure row. Compare the increment and balance
+fields with their own limits and show a `stock-overflow` problem on the selected status.
 
 For example, a planned test and a local simulation use different evidence fields.
 
