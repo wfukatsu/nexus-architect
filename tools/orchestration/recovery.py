@@ -5,13 +5,11 @@ from adapters import require
 import contract_semantics
 import transaction_rules
 from milestones import GUIDE, rows
-from operation_contracts import API, SPECS, writes
+from operation_contracts import API, RECOVERY_HEADER as HEADER, SPECS, writes
 
 FAULTS = ("concurrent", "before-commit", "after-commit")
 EXTRA = {"grant": "grant-failed", "stock": "stock-conflict"}
 ROLLBACK = ("schema", "auth", "secrets", "critical-fixes")
-HEADER = ("operationId", "failure", "durable", "retry", "owner", "action", "completion",
-          "test", "result", "evidence")
 OPEN = {"", "-", "unknown", "tbd", "undecided", "未定", "未決", "未確認"}
 
 

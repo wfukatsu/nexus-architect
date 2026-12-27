@@ -23,7 +23,11 @@ def prompt(phase):
         return (" Keep irregular historical values and empty records intact pending a decision on "
                 "quarantine or a distinct read schema. Recheck ownership on every page. ")
     if phase == "design-api":
-        return (" On each historical GET add an x-nexus-history object with response (2xx string) and "
+        return (" When an aggregate manifest is supplied, trace every write to a command and its preserved "
+                "invariants. For aliases or multiple commands add x-nexus-commands, an array of "
+                "{aggregate: aggregate ID, command: command name, invariants: [IDs]}. Include collaborating "
+                "aggregates declared by also_writes. Do not infer coverage from a read or a partial model. "
+                "On each historical GET add an x-nexus-history object with response (2xx string) and "
                 "applicable sections using nexus-field paths. Always give strictInputs mapping write operationIds "
                 "to fields to exact JSON Schema constraints. textLimits maps fields to original maximum lengths. "
                 "For irregular legacy amounts and quantities set irregular to quarantine or a map of read "
@@ -156,8 +160,72 @@ def states_match(rule, output, writes, machines):
                                   for s in statuses)
 
 
+def command_index(text):
+    manifest = json.loads(text)
+    require(not aggregate_manifest.validate_aggregate_manifest(manifest), "invalid aggregate manifest")
+    return {(a["id"], command["name"]): (a, command)
+            for a in manifest["aggregates"] for command in a["commands"]}
+
+
+def command_error(op, spec, commands):
+    if "x-nexus-commands" not in spec:
+        matches = [key for key in commands if key[1] == op]
+        if not matches:
+            return "missing_write_command"
+        if len(matches) != 1:
+            return "write_command_conflict"
+        key = matches[0]
+        links = [dict(aggregate=key[0], command=op, invariants=commands[key][1]["preserves"])]
+    else:
+        links = spec["x-nexus-commands"]
+    if not isinstance(links, list) or not links:
+        return "write_command_conflict"
+    seen, touched, required = set(), set(), set()
+    for link in links:
+        if not isinstance(link, dict) or not all(isinstance(link.get(k), str) for k in ("aggregate", "command")):
+            return "write_command_conflict"
+        key = link["aggregate"], link["command"]
+        if key in seen or key not in commands:
+            return "write_command_conflict"
+        seen.add(key)
+        aggregate, command = commands[key]
+        rules = labels(link.get("invariants"))
+        relevant = {rule["id"] for rule in aggregate["invariants"] if key[1] in rule["violated_by"]}
+        if not rules or rules != labels(command["preserves"]) or not relevant <= rules:
+            return "write_command_conflict"
+        touched.add(aggregate["name"])
+        required.update(command.get("also_writes") or [])
+    if not required <= touched:
+        return "missing_collaborating_command"
+    return None
+
+
+def write_coverage(files, parsed):
+    manifest = MODELS[0]
+    if manifest not in files and not any("x-nexus-commands" in spec for _, _, _, spec in parsed):
+        return
+    try:
+        commands = command_index(files[manifest]) if manifest in files else {}
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        commands = None
+    for op, loc, _, spec in parsed:
+        if loc["method"] not in ("post", "put", "patch", "delete"):
+            continue
+        if commands is None:
+            error = "history_handoff_invalid"
+        elif manifest not in files:
+            if "x-nexus-commands" not in spec:
+                continue
+            error = "missing_write_command"
+        else:
+            error = command_error(op, spec, commands)
+        if error:
+            yield dict(topic="history_contracts", kind=error, severity="critical", operations=[op],
+                       locations=[loc, dict(path=manifest, line=None)])
+
+
 def check(files, parsed):
-    results = []
+    results = list(write_coverage(files, parsed))
     machines = None
     writes = {op: (doc, spec) for op, loc, doc, spec in parsed if loc["method"] in ("post", "put", "patch")}
     for op, loc, doc, spec in parsed:

@@ -5,6 +5,8 @@ from adapters import require
 
 SPECS = "reports/03_design/api-specifications/"
 API = SPECS + "operation-contracts.md"
+RECOVERY_HEADER = ("operationId", "failure", "durable", "retry", "owner", "action", "completion",
+                   "test", "result", "evidence")
 
 
 def parameters(doc, entries):
