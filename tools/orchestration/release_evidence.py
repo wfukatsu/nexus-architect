@@ -221,12 +221,10 @@ def approval_scopes(files):
         text = files[path]
         match = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", text)
         summary = match.group() if match else ""
-        blanket = re.search(r"(?:このサンプルの方針|この設計全体)は承認済み|"
-                            r"\b(?:all policies|the entire design) (?:are|is) approved\b", summary, re.I)
         for basis in sorted(held):
-            if blanket or not re.search(rf"(?<![A-Za-z0-9_-]){basis}(?![A-Za-z0-9_-])[^。\n.]*"
-                                        r"(?:未決|未測定|未承認|保留|実測待ち|\bpending\b|\bon hold\b|\bdeferred\b)",
-                                        summary, re.I):
+            if not re.search(rf"(?<![A-Za-z0-9_-]){basis}(?![A-Za-z0-9_-])[^。\n.]*"
+                             r"(?:未決|未測定|未承認|保留|実測待ち|\bpending\b|\bon hold\b|\bdeferred\b)",
+                             summary, re.I):
                 line = text.count("\n", 0, match.start()) + 1 if match else None
                 yield gap("approval_scope_conflict", basis, dict(path=path, line=line))
 

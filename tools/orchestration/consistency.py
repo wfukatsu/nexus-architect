@@ -386,8 +386,8 @@ def approval_heading(line):
 def approval_claims(files):
     """Only flag direct assertions. A report cannot attest its own approval."""
     claim = re.compile(
-        r"(?:^|[。！？]|[.!?]\s)\s*(?:(?:この|本)?設計(?:書|案|全体)?は\s*承認済み(?:です|だ|である)?"
-        r"|(?:this|the) design (?:is|has been) approved)\s*(?:[。.]|$)", re.I)
+        r"(?:^|[。！？]|[.!?]\s)\s*(?:(?:(?:この|本)?設計(?:書|案|全体)?|このサンプルの方針)は\s*承認済み(?:です|だ|である)?"
+        r"|(?:this|the) (?:entire )?design (?:is|has been) approved|all policies are approved)\s*(?:[。.]|$)", re.I)
     for path in sorted(files):
         if not path.startswith(("reports/03_design/", "reports/08_infrastructure/")) or not path.endswith(".md"):
             continue
