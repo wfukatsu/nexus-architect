@@ -274,12 +274,22 @@ Retry-After の最小値と処理中の応答例の待ち時間を、応答用�
 |---|---|---|---|---|---|---|---|---|
 | nexus-settlement | buy | 4300 | 100 | hold | rollback-retain | reject | undecided | undecided |
 
-決済前の中止は `payment-not-started`（503、業務変更・応答保存なし）とし、
-`nexus-outcome` にも同じケースを `rollback | none | none | none` で追加します。全引当を戻し、
-二重処理を防ぐ識別情報を残します。成否不明は照合まで保留し、応答削除後の識別情報の保持時間を定めます。
-別の手動照合が承認済みなら `x-nexus-lookup-only` に条件を記載します。
-照合用フラグとは別に `Idempotency-Intent`（submit または lookup）を必須にし、不一致と欠落を拒否します。
-元の期限を越えた待機は再認可される読取専用の照合に限ります。409の待機指定を照合条件にそろえ、自動再送は0回とします。
+同じ3資料に承認済みの上限を別表で記載します。開始期限を早める場合は別の根拠が必要です。
+決済成功と主DBの不一致の終結条件、中止後の再発注、識別情報の破棄後の重複防止が未決なら開放を保留します。
+
+| nexus-payment-resolution | operationId | latestAllowedMs | limitBasis | unmatchedSuccess | afterAbort | afterPurge | basis |
+|---|---|---|---|---|---|---|---|
+| nexus-payment-resolution | buy | 4400 | OQ-191 | undecided | undecided | undecided | undecided |
+
+決済前の中止を確認したら全引当を戻します。`payment-not-started` の `nexus-failure` は
+`503 | abort_marker | none | no`、`nexus-outcome` は `rollback | abort_marker | none | none` とし、
+再試行を指示しません。中止記録の確定を確認できなければ処理を保留し、主DBと決済先を照合します。
+
+`x-nexus-lookup-only` では手動照合の根拠 `basis` と、期限・流量枠・意図の検査の根拠 `controlsBasis` を
+分けます。後者が未決なら `undecided` とし、`Idempotency-Intent` をパラメーターに含めず開放を保留します。
+採用後は submit で照合フラグなし、または lookup で `Idempotency-Lookup-Only: true` の組だけ許可します。
+元の期限を越えた待機は再認可した読取専用の照合に限ります。409の待機指定を照合条件にそろえ、
+自動再送は0回、中止済みの照合は404（`aborted: 404`）とします。
 
 販売状態の変更は同じ3資料の `nexus-sale-version` に操作ID、認証付きGETの操作ID、版の項目名、
 `match`、`increment` を記載します。読取、変更要求、成功応答の版は同じ範囲の非負整数で必須とします。
@@ -288,6 +298,10 @@ Retry-After の最小値と処理中の応答例の待ち時間を、応答用�
 付与待ちの上限を設ける場合は3資料の `nexus-grant-queue` で、上限、警告と失効の分数、作業票・受付番号の扱い、
 処理中の保護、枠の一度だけの解放、本人再確認、満枠対策、回答済みの根拠IDを照合します。
 再発行時には旧番号の照合手段を残し、同じ行を再利用する方式では履歴を別に保存します。
+状態機械の `creation` は `initial` を `registerMember`、`reissue` を `reissueGrant`、
+`to` を `PENDING`、`capacity` を `acquire-once` とします。明確な付与拒否は `confirmAbsent` で
+`IN_PROGRESS` から枠を保持して `PENDING` に戻し、結果不明のときだけ `UNKNOWN` へ進めます。
+`duplicate_attempt` は `{"same":"replay","different":"reject"}` とします。
 満枠、同時再申請、旧番号の再送、付与結果不明を試験します。
 
 旧履歴の状態が決済を伴う書込みを参照する場合、データ層設計と移行計画に同じ表を置きます。
@@ -332,7 +346,7 @@ Retry-After の最小値と処理中の応答例の待ち時間を、応答用�
 | `x-nexus-write-window` | 決済を伴わない更新は待機、応答の余裕、再試行までの遅延と実行時間を元の期限に収めます。処理中の409で打ち切る場合は再試行時間を0にし、再試行を指示しません。登録拒否は理由ごとに保存範囲と再送ヘッダーを照合します。 |
 | `nexus-context`、`nexus-lifecycle` | 集約ID、領域名、主キーをモデルに照合し、在庫の数量と版、決済試行、販売状態の往復、付与票の終端、旧注文の読取専用状態を確認します。再発行は別票とし、同じイベントで枠を二度解放しません。 |
 | `nexus-legacy-check` | 旧単価異常と状態の欠落・未分類を別々に記録し、切替前の検査を移行計画とデータ層で照合します。一覧の `firstPage` と詳細の上限をそろえ、他人の注文は404、明細カーソルの不正は400に分けます。 |
-| `nexus-closure`、`nexus-pause` | 上限や実測値が欠けていれば計画停止を保留します。緊急閉鎖は案件ごとの承認を得て既存の入口だけで実施します。一時停止中の503、廃止後の応答、停止試験の証拠を区別します。 |
+| `nexus-closure`、`nexus-pause` | 上限や実測値が欠けていれば計画停止を保留します。緊急閉鎖の権限と既存入口で扱える範囲は別に記録します。代替経路なしで恒久廃止が決まった操作は一時停止中も承認済みの404または410と根拠IDを維持し、実際の停止は別途確認します。 |
 | `nexus-opening` | 各開放の直接の前提と同一フロー内の合格段を工程表・操作表で照合します。別の段を経て満たす前提の記載漏れと、依存をたどっても到達できない前提を分けます。 |
 | `nexus-upgrade` | アプリと基盤の保守台帳を改善計画に結び、保守確認、系列更新、認証・SQL・既存動作の回帰試験、再採点、配備の順を依存図で確認します。記録された結果の裏付けは別途確認します。 |
 | `x-nexus-rejections` | 同じHTTP状態でも拒否理由ごとに巻戻し、再送、監査と回答を区別します。再生を示すヘッダーは保存した結果を返す場合だけに付けます。 |

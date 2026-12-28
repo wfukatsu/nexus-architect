@@ -70,7 +70,8 @@ def prompt(phase):
             ". Stock: stopped allow/reject, check before-add, ledger all. Give separate failures for "
             "precondition-failed, stock-overflow, ledger-missing and stopped if rejected. Verify matching "
             "versions succeed and stale versions leave quantities unchanged. On rejection include only "
-            "durable records (comma-separated replay, audit_outbox, *_audit or none), audit none/local/outbox, "
+            "durable records (comma-separated replay, audit_outbox, *_audit or none, and abort_marker only "
+            "for payment-not-started), audit none/local/outbox, "
             "replay yes/no/reconcile. For sale changes list state-conflict (409) and ledger-missing. "
             "Use precondition-failed (412) only for stock. For each sale write include "
             "| nexus-sale-version | operationId | reader | field | compare | advance | "
@@ -130,6 +131,10 @@ def failure_errors(reason, row, expected, responses, decline):
     if status != "undecided" and status not in responses:
         yield "missing_failure_response"
     if "undecided" in row:
+        return
+    if reason == contract_semantics.PRECHARGE:
+        if (commits, audit, replay) != ("abort_marker", "none", "no"):
+            yield "invalid_failure_effects"
         return
     effects = set(commits.split(","))
     local = any(s.endswith("_audit") for s in effects)

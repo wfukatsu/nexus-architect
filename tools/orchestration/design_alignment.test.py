@@ -97,17 +97,31 @@ class Alignment(unittest.TestCase):
     def test_grant_reissue_does_not_reopen_a_terminal_ticket(self):
         edges = [("PENDING", "IN_PROGRESS"), ("IN_PROGRESS", "UNKNOWN"), ("IN_PROGRESS", "COMPLETED"),
                  ("UNKNOWN", "COMPLETED"), ("UNKNOWN", "PENDING"), ("PENDING", "REJECTED"),
-                 ("PENDING", "EXPIRED")]
+                 ("PENDING", "EXPIRED"), ("IN_PROGRESS", "PENDING")]
         terminal = ["COMPLETED", "REJECTED", "EXPIRED"]
-        transitions = [{"from": a, "to": b, "event": "act", "release": "once" if b in terminal else "hold"}
-                       for a, b in edges]
+        events = ["startGrant", "markUnknown", "completeGrant", "confirmGrant", "confirmAbsent",
+                  "rejectGrant", "expireGrant", "confirmAbsent"]
+        transitions = [{"from": a, "to": b, "event": event, "release": "once" if b in terminal else "hold"}
+                       for (a, b), event in zip(edges, events)]
+        creation = dict(initial="registerMember", reissue="reissueGrant", to="PENDING", capacity="acquire-once")
         machine = dict(initial_state="PENDING", terminal_states=terminal, transitions=transitions,
-                       reissue="new-linked", reissue_from=["REJECTED", "EXPIRED"])
-        commands = {"act", "reissueGrant"}
+                       reissue="new-linked", reissue_from=["REJECTED", "EXPIRED"], creation=creation,
+                       duplicate_attempt={"same": "replay", "different": "reject"})
+        commands = set(events) | {"registerMember", "reissueGrant"}
         self.assertTrue(history.grant_lifecycle(machine, commands))
-        self.assertFalse(history.grant_lifecycle(machine, {"act"}))
+        for name in ("registerMember", "reissueGrant", "confirmAbsent"):
+            self.assertFalse(history.grant_lifecycle(machine, commands - {name}))
+        self.assertFalse(history.grant_lifecycle(dict(machine, transitions=transitions[:-1]), commands))
+        for change in (dict(event="markUnknown"), dict(release="once")):
+            altered = transitions[:-1] + [dict(transitions[-1], **change)]
+            self.assertFalse(history.grant_lifecycle(dict(machine, transitions=altered), commands))
+        for value in (None, dict(creation, capacity="skip"), dict(creation, reissue="startGrant"),
+                      dict(creation, initial=[])):
+            self.assertFalse(history.grant_lifecycle(dict(machine, creation=value), commands))
+        for value in (None, {"same": "ignore", "different": "replay"}):
+            self.assertFalse(history.grant_lifecycle(dict(machine, duplicate_attempt=value), commands))
         for source in ("IN_PROGRESS", "UNKNOWN", "COMPLETED"):
-            extra = dict(transitions[-1], **{"from": source})
+            extra = dict(transitions[-2], **{"from": source})
             self.assertFalse(history.grant_lifecycle(dict(machine, transitions=transitions + [extra]), commands))
         transitions[1]["release"] = "once"
         self.assertFalse(history.grant_lifecycle(machine, commands))
@@ -165,6 +179,18 @@ class Alignment(unittest.TestCase):
         self.assertNotIn("pause_conflict", check(pause))
         self.assertIn("pause_conflict", check(pause.replace("503", "404")))
         self.assertIn("pause_pending", check(pause.replace("OQ-011", "undecided")))
+
+    def test_permanently_retired_route_keeps_the_pinned_response(self):
+        policy = "| nexus-retirement-policy | GET /old | 410 | OQ-011 |\n"
+        retired = "| nexus-retire | GET /old | retired | - | 410 | untested | untested |\n"
+        pause = "| nexus-pause | GET /old | 410 | no-auto-retry | OQ-011 |\n"
+        def check(value):
+            files = {API: retired + value, access_rules.OVERVIEW: policy, STORE: CTX}
+            return kinds(access_rules.check(files, []))
+        self.assertFalse({"pause_conflict", "pause_pending"} & check(pause))
+        for old, new in (("410", "503"), ("410", "404"), ("no-auto-retry", "retry"),
+                         ("OQ-011", "undecided")):
+            self.assertIn("pause_conflict", check(pause.replace(old, new)))
 
     def test_direct_difference_vs_missing_transitive_dependency(self):
         text = """| nexus-step | migration | build | start | 1 | - | - | - |

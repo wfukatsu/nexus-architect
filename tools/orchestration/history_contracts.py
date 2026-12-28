@@ -45,7 +45,11 @@ def prompt(phase):
                    "aggregate | context | role | primary | with aggregate ID, context name, inventory/product/"
                    "payment/member/order and root key. Separate quantity, reserved and version, payment primary "
                    "key and attemptId, rejection and reconciliation. Link product and grant transitions, "
-                   "terminal release once and new linked reissue. Separate transient states from legacy_read_only. ")
+                   "terminal release once and new linked reissue. Record grant creation with initial registerMember, "
+                   "reissue reissueGrant, to PENDING and capacity acquire-once. Use confirmAbsent to return a "
+                   "confirmed refusal from IN_PROGRESS to PENDING without releasing the slot. Mark unknown "
+                   "only on uncertainty. For duplicate_attempt use same replay and different reject so "
+                   "a duplicate never changes capacity. Separate transient states from legacy_read_only. ")
     if phase in ("design-microservices", "design-data-layer", "design-api"):
         detail += (" In the target architecture, data design or operation contracts, when citing a supplied "
                    "aggregate with a state machine and event, list all three JSON paths in input_files. "
@@ -450,13 +454,23 @@ def legacy_checks(files):
 
 def grant_lifecycle(machine, commands):
     terminal = {"COMPLETED", "REJECTED", "EXPIRED"}
-    required = {("PENDING", "IN_PROGRESS"), ("IN_PROGRESS", "UNKNOWN"),
-                ("IN_PROGRESS", "COMPLETED"), ("UNKNOWN", "COMPLETED"),
-                ("UNKNOWN", "PENDING"), ("PENDING", "REJECTED"), ("PENDING", "EXPIRED")}
+    required = {("PENDING", "startGrant", "IN_PROGRESS"),
+                ("IN_PROGRESS", "markUnknown", "UNKNOWN"),
+                ("IN_PROGRESS", "completeGrant", "COMPLETED"),
+                ("IN_PROGRESS", "confirmAbsent", "PENDING"),
+                ("UNKNOWN", "confirmGrant", "COMPLETED"),
+                ("UNKNOWN", "confirmAbsent", "PENDING"),
+                ("PENDING", "rejectGrant", "REJECTED"), ("PENDING", "expireGrant", "EXPIRED")}
+    creation = machine.get("creation")
     return (machine.get("initial_state") == "PENDING" and set(machine["terminal_states"]) == terminal
+            and isinstance(creation, dict) and "registerMember" in commands
+            and creation.get("initial") == "registerMember" and creation.get("reissue") == "reissueGrant"
+            and creation.get("to") == "PENDING" and creation.get("capacity") == "acquire-once"
+            and machine.get("duplicate_attempt") == {"same": "replay", "different": "reject"}
             and machine.get("reissue") == "new-linked" and "reissueGrant" in commands
             and machine.get("reissue_from") == ["REJECTED", "EXPIRED"]
-            and {(t["from"], t["to"]) for t in machine["transitions"]} == required
+            and len(machine["transitions"]) == len(required)
+            and {(t["from"], t["event"], t["to"]) for t in machine["transitions"]} == required
             and all(t["event"] in commands and t.get("release") == ("once" if t["to"] in terminal else "hold")
                     for t in machine["transitions"]))
 
