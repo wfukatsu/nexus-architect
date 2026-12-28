@@ -181,6 +181,15 @@ class PrivateRoutes(unittest.TestCase):
         self.assertIn("admin_route_conflict", self.issues({ROLES: ""}))
         self.assertIn("nexus-admin-route", consistency.policy_prompt("analyze"))
 
+    def test_internal_https_count_in_the_boundary_diagram(self):
+        label = '~~~mermaid\nflowchart TD\nA -->|"内部 HTTPS（商品登録・照会の1操作）"| B\n~~~\n'
+        def problems(text):
+            return self.issues({access.SECURITY: self.files[access.SECURITY] + text})
+        self.assertEqual(set(), problems(label))
+        self.assertIn("admin_diagram_count_conflict", problems(label.replace("1操作", "2操作")))
+        self.assertIn("admin_diagram_count_conflict", problems(label.replace("内部 HTTPS（商品登録・照会の1操作）", "2 internal operations")))
+        self.assertEqual(set(), problems("内部 HTTPS（例示の5操作）\n"))
+
     def test_forbidden_public_alias_and_stale_api5_count(self):
         path = contracts.SPECS + "openapi/s.yaml"
         self.assertIn("admin_route_conflict", self.issues({path: self.spec + "    post: {operationId: publicAdd}\n"}))

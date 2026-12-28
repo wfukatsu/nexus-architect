@@ -56,6 +56,140 @@ def kinds(issues):
 
 
 class Alignment(unittest.TestCase):
+    def test_read_window_respects_backoff_and_the_original_deadline(self):
+        read = """paths:
+  /objects:
+    get:
+      operationId: browse
+      x-timeout-ms: 1000
+      x-max-retries: 1
+      x-nexus-read-window: {elapsedMs: 100, retryMs: 200, basis: OQ-011}
+      responses:
+        '200': {}
+        '429':
+          headers: {Retry-After: {schema: {minimum: 0}}}
+          content:
+            application/problem+json:
+              example: {retry_after_ms: 700}
+"""
+        self.assertEqual(set(), self.write(read, ""))
+        for old, new in (("700", "701"), ("minimum: 0", "minimum: 1"), ("retryMs: 200", "retryMs: 0"),
+                         ("x-max-retries: 1", "x-max-retries: true"), ("elapsedMs: 100", "elapsedMs: 101")):
+            self.assertIn("invalid_read_window", self.write(read.replace(old, new), ""))
+        stopped = read.replace("retries: 1", "retries: 0").replace("retryMs: 200", "retryMs: 0")
+        self.assertEqual(set(), self.write(stopped.replace("700", "1000"), ""))
+        self.assertIn("unverified_read_window", self.write(stopped.replace("OQ-011", "undecided"), ""))
+        self.assertIn("invalid_read_window", self.write(read.replace("x-nexus-read-window", "other"), ""))
+
+    def test_stopped_writes_explain_confirmation_separately_from_general_retries(self):
+        spec = WRITE.replace("after409: stop", "after409: stop, inFlightRetries: 0, confirmation: same-key-replay")
+        spec = spec.replace("x-timeout-ms", "x-max-retries: 1\n      x-timeout-ms")
+        self.assertEqual(set(), self.write(spec))
+        for old, new in (("same-key-replay", "new-key"), ("inFlightRetries: 0", "inFlightRetries: 1"),
+                         ("confirmation: same-key-replay,", "")):
+            self.assertIn("invalid_write_window", self.write(spec.replace(old, new)))
+
+    def test_reason_scoped_nonpayment_outcomes_and_evidence(self):
+        common = """| nexus-failure | enroll | idempotency-key-in-flight | 409 | none | none | no |
+| nexus-failure | enroll | idempotency-key-reuse | 422 | none | none | no |
+| nexus-failure | enroll | outcome-unknown | 503 | none | none | reconcile |
+"""
+        spec = WRITE.replace("x-timeout-ms", "x-max-retries: 1\n      x-timeout-ms").replace(
+            "after409: stop", "after409: stop, inFlightRetries: 0, confirmation: same-key-replay")
+        spec = spec.replace("      responses:", """      x-nexus-failure-basis: {state-conflict: OQ-011, forbidden: OQ-011, service-unavailable: OQ-011}
+      responses:
+        '422':
+          content:
+            application/problem+json:
+              example: {type: 'urn:problem:idempotency-key-reuse', status: 422}""")
+        spec = spec.replace("example: {type: 'urn:problem:service-unavailable', status: 503}", """examples:
+                unavail: {value: {type: 'urn:problem:service-unavailable', status: 503}}
+                uncertain: {value: {type: 'urn:problem:outcome-unknown', status: 503}}""")
+        self.assertEqual(set(), self.write(spec, FAILURES + common))
+        self.assertIn("unverified_failure_policy", self.write(spec.replace("state-conflict: OQ-011",
+                      "state-conflict: undecided"), FAILURES + common))
+        for line in common.splitlines():
+            self.assertIn("missing_reason", self.write(spec, FAILURES + common.replace(line, "")))
+        self.assertIn("common_failure_conflict", self.write(spec.replace("urn:problem:outcome-unknown",
+                      "urn:problem:unavailable"), FAILURES + common))
+        self.assertIn("common_failure_conflict", self.write(spec, FAILURES + common.replace(
+                      "422 | none | none | no", "422 | replay | none | yes")))
+
+    def test_management_missing_resource_needs_its_own_effects(self):
+        spec = WRITE.replace("x-nexus-registration: true", "x-nexus-transaction: stock").replace(
+            "      responses:", """      x-nexus-failure-basis: {not-found: OQ-011}
+      responses:
+        '404':
+          content:
+            application/problem+json:
+              example: {type: 'urn:problem:not-found', status: 404}""")
+        row = "| nexus-failure | enroll | not-found | 404 | none | none | no |\n"
+        self.assertIn("missing_reason", self.write(spec, ""))
+        self.assertNotIn("missing_reason", self.write(spec, row))
+        self.assertIn("replay_header_conflict", self.write(spec, row.replace("none | none | no", "replay | none | yes")))
+        self.assertIn("unverified_failure_policy", self.write(spec.replace("OQ-011", "undecided"), row))
+
+    def test_legacy_state_matrix_has_no_live_transitions(self):
+        rules = {"buy": [dict(aggregate="Purchase", legacy=["PENDING", "VOID"])]}
+        model = dict(name="Purchase", bounded_context="Cart", commands=[], members=[])
+        record = dict(aggregate="Purchase", bounded_context="Cart", transitions=[], events=[dict(name="paid")],
+                      initial_state="DRAFT", transient=["DRAFT"], terminal_states=["PAID"],
+                      states=[dict(name="DRAFT"), dict(name="PAID")], legacy_read_only=["PENDING", "VOID"],
+                      duplicate_attempt={"same": "replay", "different": "reject"},
+                      legacy_matrix=[dict(state=s, event="paid", verdict="reject") for s in ("PENDING", "VOID")])
+        def valid(**change):
+            return history.role_matches("order", model, {**record, **change}, rules)
+        self.assertTrue(valid())
+        self.assertFalse(valid(origin="legacy-read-only"))
+        self.assertFalse(valid(initial_state="PENDING", transient=["PENDING"]))
+        self.assertFalse(valid(duplicate_attempt={"same": "ignore", "different": "ignore"}))
+        self.assertFalse(valid(legacy_matrix=record["legacy_matrix"][:1]))
+        self.assertFalse(valid(legacy_matrix=[dict(c, verdict="allow") for c in record["legacy_matrix"]]))
+
+    def test_update_requires_member_cutover_even_when_all_update_tables_omit_it(self):
+        api = ("| nexus-access | profile | owner | public | none | OQ-011 |\n"
+               "| nexus-need | profile | migration | Auth | open | auth-cutover-gate |\n")
+        guide = ("| nexus-step | update | Reopen | open | 4 | - | ready | - |\n"
+                 "| nexus-opening | update | Reopen | ready | Prepare | pending-tests |\n"
+                 "| nexus-need | profile | update | Reopen | open | ready |\n")
+        def problems(text):
+            return [e for e in milestones.check({API: api, GUIDE: text}, []) if e["kind"] == "member_reopen_conflict"]
+        required = ["authn-verified", "migration/authn-adapter", "migration/member-link-gate", "migration/auth-cutover-gate"]
+        self.assertEqual(set(required), {e["dependency"] for e in problems(guide)})
+        complete = guide.replace("ready", ",".join(["ready", *required]))
+        self.assertFalse(problems(complete))
+        self.assertTrue(problems(complete.replace(",migration/member-link-gate", "", 1)))
+        self.assertTrue(problems(complete.split("| nexus-need")[0]))
+
+    def test_auth_order_and_handoff_are_separate_from_upgrade_regression(self):
+        s = """| nexus-upgrade | Check | Upgrade | Test | Sql | Behavior | Score | Deploy | planned | - |
+| nexus-auth-sequence | Upgrade | Migrate | Test | before | OQ-011 |
+| nexus-handoff | Upgrade | included |
+| nexus-handoff | Replay | included |
+| nexus-roadmap | replay-store | Replay | Migrate |
+~~~mermaid
+graph TD
+Check --> Upgrade
+Migrate --> Upgrade
+Migrate --> Test
+Upgrade --> Test
+Upgrade --> Sql
+Upgrade --> Behavior
+Test --> Score
+Sql --> Score
+Behavior --> Score
+Score --> Deploy
+~~~
+"""
+        def errors(text):
+            return kinds(release.check({PLAN: text, STORE: CTX}))
+        self.assertEqual({"upgrade_pending"}, errors(s))
+        self.assertIn("auth_sequence_conflict", errors(s.replace("before", "after")))
+        self.assertIn("auth_sequence_pending", errors(s.replace("OQ-011", "undecided")))
+        self.assertIn("auth_sequence_conflict", errors(s.replace("Migrate --> Test", "")))
+        for stage in ("Replay", "Upgrade"):
+            self.assertIn("handoff_incomplete", errors(s.replace(f"| nexus-handoff | {stage} | included |", "")))
+
     def write(self, spec=WRITE, rows=FAILURES):
         files = {**dict.fromkeys(consistency.DOCUMENTS, rows), SPEC: spec, STORE: CTX}
         return kinds(transactions.check(files, list(contracts.operations(files))))
