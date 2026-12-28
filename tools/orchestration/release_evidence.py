@@ -209,6 +209,13 @@ def drills(files, writes):
             yield gap(kind, flow, loc, kind in ("invalid_drill", "drill_failed"), failure=fault)
 
 
+def pending_in_summary(summary, basis):
+    # Tie the status to the question in one sentence, even without spaces around the ID.
+    return re.search(rf"(?<![A-Za-z0-9_-]){basis}(?![A-Za-z0-9_-])[^。\n.]*"
+                     r"(?:未決|未測定|未承認|保留|実測待ち|\bpending\b|\bon hold\b|\bdeferred\b)",
+                     summary, re.I)
+
+
 def approval_scopes(files):
     """Only the summary itself can disclose a held closure to its audience."""
     held = {basis for _, (_, _, planned, _, _, basis) in rows(files, GUIDE, "nexus-closure", CLOSURE)
@@ -222,9 +229,7 @@ def approval_scopes(files):
         match = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", text)
         summary = match.group() if match else ""
         for basis in sorted(held):
-            if not re.search(rf"(?<![A-Za-z0-9_-]){basis}(?![A-Za-z0-9_-])[^。\n.]*"
-                             r"(?:未決|未測定|未承認|保留|実測待ち|\bpending\b|\bon hold\b|\bdeferred\b)",
-                             summary, re.I):
+            if not pending_in_summary(summary, basis):
                 line = text.count("\n", 0, match.start()) + 1 if match else None
                 yield gap("approval_scope_conflict", basis, dict(path=path, line=line))
 

@@ -322,8 +322,8 @@ Retry-After の最小値と処理中の応答例の待ち時間を、応答用�
 
 | nexus-drill | flow | fault | scope | action | verify | onFailure | owner | result | evidence |
 |---|---|---|---|---|---|---|---|---|---|
-| nexus-drill | initial | before-commit | isolated | same-key | order,stock,payment | hold | ops | planned | - |
-| nexus-drill | update | before-commit | isolated | same-key | order,stock,payment | hold | ops | simulated | local-run-7 |
+| nexus-drill | initial | before-commit | isolated | reconcile-first | order,stock,payment | hold | ops | planned | - |
+| nexus-drill | update | before-commit | isolated | reconcile-first | order,stock,payment | hold | ops | simulated | local-run-7 |
 
 合格と記録された場合も証跡を別途検証します。表の記載だけで配備や受付再開を承認することはありません。
 
@@ -347,6 +347,8 @@ Retry-After の最小値と処理中の応答例の待ち時間を、応答用�
 | `x-nexus-read-window` | 照会の総期限には、経過時間 elapsedMs と、429・503 の最大待機時間と retryMs を足して x-max-retries 倍した時間を含めます。Retry-After は秒、retry_after_ms はミリ秒です。追加試行なしなら retryMs は 0 とし、根拠に回答 ID または undecided を記録します。 |
 | `x-nexus-failure-basis` | 会員・商品登録の拒否と管理操作の対象なしに、理由ごとに回答 ID または undecided を付けます。両登録には処理中 409、キー再利用 422、成否不明 503 の保存範囲も記載します。after409 が stop の場合は inFlightRetries を 0、confirmation を same-key-replay とし、保存結果を返す前に再認可します。 |
 | `nexus-context`、`nexus-lifecycle` | 集約ID、領域名、主キーをモデルに照合し、在庫の数量と版、決済試行、販売状態の往復、付与票の終端、旧注文の読取専用状態を確認します。再発行は別票とし、同じイベントで枠を二度解放しません。 |
+| `nexus-repository`、`nexus-invariant`、`nexus-command` | 集約ごとに本文と JSON の取得キー、不変条件、成立・拒否例、実行者、適用条件を照合します。取得キーは repository.lookups に統一し、主キーと決済の試行 ID を区別します。各操作には guard と同じ predicate を持ち、used_by でその操作を指す仕様を対応させます。 |
+| 確定前の中断と承認範囲 | 全更新操作の復旧表と初回・更新の演習表で、確定直前の中断には `reconcile-first` を指定します。主 DB の確定状況が不明な間は再実行を止めます。確定後の応答喪失では同じキーで保存応答を再生します。基盤設計・配備手順の両方の要約に、保留した閉鎖の質問 ID と未決の状態を同じ文で明記します。採用済みの個別条件、未承認案、配備・再開の承認を区別します。 |
 | `nexus-legacy-check` | 旧単価異常と状態の欠落・未分類を別々に記録し、切替前の検査を移行計画とデータ層で照合します。一覧の `firstPage` と詳細の上限をそろえ、他人の注文は404、明細カーソルの不正は400に分けます。 |
 | `legacy_matrix` | 新規の仮状態を旧履歴と分け、旧状態ごとに全イベントの拒否を明記します。切替前検査表を操作契約・データ層・移行計画で照合し、未決の行は hold にします。 |
 | `nexus-closure`、`nexus-pause` | 上限や実測値が欠けていれば計画停止を保留します。緊急閉鎖の権限と既存入口で扱える範囲は別に記録します。代替経路なしで恒久廃止が決まった操作は一時停止中も承認済みの404または410と根拠IDを維持し、実際の停止は別途確認します。 |
