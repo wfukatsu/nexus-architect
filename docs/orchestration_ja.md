@@ -265,6 +265,31 @@ OpenAPIの操作に `x-nexus-commands` を置き、`{aggregate: AGG-001, command
 Retry-After の最小値と処理中の応答例の待ち時間を、応答用に残る時間と比較します。
 収まらないときは別要求の扱いを判断する必要があります。
 
+決済対象の操作にはデータ層、API、セキュリティの3資料に同じ表を置きます。
+決済開始の最終時刻には、それまでの処理と待機を含めます。そこに決済の上限、正の確定時間、
+応答用の時間を足して元の期限内に収めます。実測で決済が速くても上限で計算します。
+未承認の欄は `undecided` とします。
+
+| nexus-settlement | operationId | lastStartMs | commitMs | uncertain | beforeCall | expiredKey | identityHours | basis |
+|---|---|---|---|---|---|---|---|---|
+| nexus-settlement | buy | 4300 | 100 | hold | rollback-retain | reject | undecided | undecided |
+
+決済前の中止は `payment-not-started`（503、業務変更・応答保存なし）とし、
+`nexus-outcome` にも同じケースを `rollback | none | none | none` で追加します。全引当を戻し、
+二重処理を防ぐ識別情報を残します。成否不明は照合まで保留し、応答削除後の識別情報の保持時間を定めます。
+別の手動照合が承認済みなら `x-nexus-lookup-only` に条件を記載します。
+照合用フラグとは別に `Idempotency-Intent`（submit または lookup）を必須にし、不一致と欠落を拒否します。
+元の期限を越えた待機は再認可される読取専用の照合に限ります。409の待機指定を照合条件にそろえ、自動再送は0回とします。
+
+販売状態の変更は同じ3資料の `nexus-sale-version` に操作ID、認証付きGETの操作ID、版の項目名、
+`match`、`increment` を記載します。読取、変更要求、成功応答の版は同じ範囲の非負整数で必須とします。
+旧版による販売変更は409 `state-conflict`、補充は412 `precondition-failed` とします。
+
+付与待ちの上限を設ける場合は3資料の `nexus-grant-queue` で、上限、警告と失効の分数、作業票・受付番号の扱い、
+処理中の保護、枠の一度だけの解放、本人再確認、満枠対策、回答済みの根拠IDを照合します。
+再発行時には旧番号の照合手段を残し、同じ行を再利用する方式では履歴を別に保存します。
+満枠、同時再申請、旧番号の再送、付与結果不明を試験します。
+
 旧履歴の状態が決済を伴う書込みを参照する場合、データ層設計と移行計画に同じ表を置きます。
 旧行を別形式で保全し新規だけに一意制約を設ける場合は `separate` と `new-only`、
 移行用IDを付けて全行に適用する場合は `assign` と `all` を選びます。未決は `unknown`、

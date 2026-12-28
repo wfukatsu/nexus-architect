@@ -7,6 +7,7 @@ from operation_contracts import API, operations as openapi_operations
 
 OVERVIEW = "reports/01_analysis/system-overview.md"
 SECURITY = "reports/08_infrastructure/security-design.md"
+DATA = "reports/03_design/data-layer-design.md"
 ACCESS = ("operationId", "role", "listener", "approval", "basis")
 GRANT = ("operationId", "control", "policy", "basis")
 RETIRE = ("route", "operationId", "target", "response", "users", "shutdown")
@@ -15,6 +16,9 @@ FLOW = ("operationId", "new", "pending", "lookup", "receipt", "conflict", "retry
 SAFE_FLOW = ["stop-new", "continue", "linked-only", "private", "generic", "grant-only"]
 NO_PROOF = {"untested", "-", "unknown"}
 FLOW_TESTS = {"continue-pending", "expire", "reject", "reapply", "deliver", "notify"}
+QUEUE = ("operationId", "capacity", "alertMinutes", "expiryMinutes", "uniqueness", "receipt",
+         "inFlight", "release", "reapply", "saturation", "basis")
+QUEUE_TESTS = {"saturation", "release-once", "hold-unknown", "receipt-replay", "concurrent-reapply"}
 ROUTE = r"(?:GET|HEAD|OPTIONS|TRACE|POST|PUT|PATCH|DELETE) /[^\s?#]*"
 POLICIES = {
     "identity": "verified-subject", "separation": "separate", "sequence": "link-then-grant",
@@ -29,7 +33,19 @@ TESTS = {
 }
 
 
+def queue_prompt():
+    return (" For each capped grant queue include matching | nexus-grant-queue | " + " | ".join(QUEUE) +
+            " |. Use positive limits with alert before expiry, pending-only/new-linked or reuse/history "
+            "for uniqueness/receipt (preserve the original receipt on replay), hold, once, reverify-dual, "
+            "admission/isolation/accepted-stop and an answered question ID covering the policy. Use undecided "
+            "for missing decisions. Describe the actual admission control or isolation and recovery while full. "
+            "Never expire or release an in-flight or uncertain grant. Serialize reapplication with terminal "
+            "transitions and capacity release. Recheck identity on expiry and use dual review after rejection. ")
+
+
 def prompt(phase):
+    if phase == "design-data-layer":
+        return queue_prompt()
     if phase == "analyze":
         return (" In system-overview.md inventory each legacy HTTP operation as | nexus-legacy | route | "
                 "(route = METHOD /path with placeholders, one none row when there are no old routes). "
@@ -44,7 +60,7 @@ def prompt(phase):
         return (" In transformation-plan.md give | nexus-access-test | operationId | checks | with comma lists "
                 + "; ".join(f"{role}: {','.join(sorted(tests))}" for role, tests in TESTS.items()) +
                 ". Use one none | none row when no checks apply. For manual grants also test "
-                + ",".join(sorted(FLOW_TESTS)) + ". "
+                + ",".join(sorted(FLOW_TESTS | QUEUE_TESTS)) + ". "
                 "For undecided admin listeners test public-denied and internal-denied, no public-approved. "
                 "For admin add public-denied on internal routes "
                 "or public-approved on public routes. Test isolated pre-cutover stubs separately from real IdP "
@@ -77,7 +93,7 @@ def prompt(phase):
                  "users | shutdown | using exact METHOD /path on both sides or retired and - for removal, "
                  "404/410 or unknown after retirement, separate consumer switch and stopped-route evidence IDs or untested. "
                  "Do not infer either from the static mapping. ")
-    return text
+    return text + queue_prompt()
 
 
 def table(files, path, tag, header, keys=1):
@@ -212,10 +228,41 @@ def grant_rules(files, grants, operations, answers):
                 break
 
 
+def queue_checks(files, flows, answers):
+    queues = [table(files, path, "nexus-grant-queue", QUEUE) for path in (API, SECURITY, DATA)]
+    for op in sorted(set().union(*flows, *queues)):
+        records = [q.get(op) for q in queues]
+        if not all(records):
+            yield gap("missing_grant_queue", op, *records, *(f.get(op) for f in flows))
+        if not all(op in f for f in flows) or len({tuple(r["fields"]) for r in records if r}) > 1:
+            yield gap("grant_queue_conflict", op, *records)
+        errors = set()
+        for row in records:
+            if not row:
+                continue
+            capacity, alert, expiry, unique, receipt, hold, release, reapply, admission, basis = row["fields"]
+            if "undecided" in row["fields"]:
+                errors.add("undecided_grant_queue")
+            if basis != "undecided" and basis not in answers:
+                errors.add("unverified_grant_queue_basis")
+            if (any(v != "undecided" and not re.fullmatch(r"[1-9][0-9]{0,18}", v)
+                    for v in (capacity, alert, expiry))
+                    or ("undecided" not in (alert, expiry) and int(alert) >= int(expiry))
+                    or not any(unique in (u, "undecided") and receipt in (r, "undecided")
+                               for u, r in (("pending-only", "new-linked"), ("reuse", "history")))
+                    or hold not in ("hold", "undecided") or release not in ("once", "undecided")
+                    or reapply not in ("reverify-dual", "undecided")
+                    or admission not in ("isolation", "admission", "accepted-stop", "undecided")):
+                errors.add("unsafe_grant_queue")
+        for kind in sorted(errors):
+            yield gap(kind, op, *records)
+
+
 def access_checks(files, operations, access, grants, answers, roles, listeners):
     tests = inventory(files, milestones.MIGRATION, "nexus-access-test", ("operationId", "checks"))
     registrations = {op for op, _ in grants[0]}
     flows = [table(files, path, "nexus-grant-flow", FLOW) for path in (API, SECURITY)]
+    yield from queue_checks(files, flows, answers)
     for op in sorted(set().union(*flows)):
         pair = [flow.get(op) for flow in flows]
         if op not in registrations or any(not row or row["fields"] != SAFE_FLOW for row in pair):
@@ -266,7 +313,7 @@ def access_checks(files, operations, access, grants, answers, roles, listeners):
         if role == "registration" and op not in registrations:
             required.clear()
         if any(op in flow for flow in flows):
-            required.update(FLOW_TESTS)
+            required.update(FLOW_TESTS | QUEUE_TESTS)
         missing = sorted(required.difference(planned))
         if missing:
             yield gap("missing_access_tests", op, pair[0], tests.get(op), missing=missing)
@@ -294,7 +341,8 @@ def check(files, parsed):
              for op, _, _, spec in parsed if isinstance(spec.get("x-authorization"), dict)}
     issues = list(retirements(files, operations))
     # Historical reports have no role, grant, or cutover declarations.
-    if any(access) or any(grants) or "nexus-access-test" in files.get(milestones.MIGRATION, ""):
+    if (any(access) or any(grants) or "nexus-access-test" in files.get(milestones.MIGRATION, "")
+            or any("nexus-grant-queue" in files.get(path, "") for path in (*paths, DATA))):
         issues.extend(grant_rules(files, grants, operations, answers))
         listeners = {op: spec["x-nexus-listener"] for op, _, _, spec in parsed if "x-nexus-listener" in spec}
         issues.extend(access_checks(files, operations, access, grants, answers, roles, listeners))

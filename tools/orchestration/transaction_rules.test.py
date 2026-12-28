@@ -267,11 +267,140 @@ class Transactions(unittest.TestCase):
                 "| nexus-failure | pause | ledger-missing | 409 | none | none | no |\n"
                 "| nexus-failure | pause | precondition-failed | 409 | none | none | no |\n"
                 "| nexus-outcome | pause | declined | none | none | none | none |\n")
-        self.assertEqual([], self.errors())
+        self.assertIn("missing_sale_version", {e["kind"] for e in self.errors()})
+        self.assertIn("sale_reason_conflict", {e["kind"] for e in self.errors()})
         self.modify("pause | declined | none | none", "pause | declined | none | product_audit",
                     "stock_outcome_conflict")
         self.modify("pause | ledger-missing", "pause | different", "missing_reason")
 
+    def test_sale_version_must_round_trip_through_the_named_reader_and_write(self):
+        self.files[SPEC] += """  /detail:
+    get:
+      operationId: detail
+      security: [{bearer: []}]
+      responses:
+        '200': &ok
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Versioned'}
+  /pause:
+    patch:
+      operationId: pause
+      x-nexus-transaction: sale
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Versioned'}
+      responses:
+        '200': *ok
+        '409':
+          content:
+            application/problem+json:
+              example: {type: 'urn:problem:state-conflict', status: 409}
+components:
+  schemas:
+    Versioned:
+      type: object
+      required: [revision]
+      properties:
+        revision: {type: integer, minimum: 0, maximum: 100}
+"""
+        for path in rules.DOCUMENTS:
+            self.files[path] += (
+                "| nexus-sale-version | pause | detail | revision | match | increment |\n"
+                "| nexus-failure | pause | ledger-missing | 409 | audit_outbox,replay | outbox | yes |\n"
+                "| nexus-failure | pause | state-conflict | 409 | audit_outbox,replay | outbox | yes |\n"
+                "| nexus-outcome | pause | declined | none | audit_outbox,replay | outbox | 409 |\n")
+        self.assertEqual([], self.errors())
+        for a, b in (("required: [revision]", "required: []"), ("type: integer, minimum: 0", "type: string"),
+                     ("required: true", "required: false"), ("operationId: detail", "operationId: notDetail"),
+                     ("security: [{bearer: []}]", "security: []"),
+                     ("'200': *ok", "'200': {}")):
+            self.modify(a, b, "sale_version_conflict", [SPEC])
+        self.modify("match | increment", "match | unchanged", "sale_version_conflict", [API])
+        self.modify("urn:problem:state-conflict", "urn:problem:precondition-failed",
+                    "sale_reason_conflict", [SPEC])
+        self.modify("pause | declined | none | audit_outbox,replay", "pause | declined | none | replay",
+                    "stock_outcome_conflict")
+        self.modify("| nexus-outcome | pause | declined | none | audit_outbox,replay | outbox | 409 |",
+                    "", "stock_outcome_conflict", [consistency.DATA])
+
+    def test_commit_and_cutoff_are_part_of_the_original_deadline(self):
+        plan = "| nexus-settlement | buy | 3800 | 100 | hold | rollback-retain | reject | 72 | OQ-031 |\n"
+        outcome = "| nexus-outcome | buy | payment-not-started | rollback | none | none | none |\n"
+        for path in rules.DOCUMENTS:
+            self.files[path] += plan + outcome + "| nexus-failure | buy | payment-not-started | 503 | none | none | no |\n"
+        self.files["work/context.md"] = "| OQ-031 | Limits? | answered | Agreed |\n"
+        self.files[SPEC] = SPEC_TEXT.replace("'503': {}", """'503':
+          content:
+            application/problem+json:
+              example: {type: 'urn:problem:payment-not-started', status: 503}""")
+        self.assertEqual([], self.errors())
+        for old, new, expected in (("3800", "3801", "settlement_budget_exceeded"),
+                                   ("3800 | 100", "3900 | 0", "settlement_budget_exceeded"),
+                                   ("hold", "charge", "unsafe_settlement"),
+                                   ("rollback-retain", "repeat", "unsafe_settlement"),
+                                   ("reject", "create", "unsafe_settlement"),
+                                   ("72", "undecided", "undecided_settlement"),
+                                   ("OQ-031", "OQ-032", "unverified_settlement_basis")):
+            self.modify(plan, plan.replace(old, new), expected)
+        self.modify(plan, "", "missing_settlement", [API])
+        self.modify("payment-not-started | 503", "payment-not-started | 409", "precharge_conflict")
+        self.modify("urn:problem:payment-not-started", "urn:problem:other", "precharge_conflict", [SPEC])
+        self.modify("payment-not-started | 503 | none", "payment-not-started | 503 | replay", "precharge_conflict")
+        self.modify(outcome, "", "precharge_conflict", [API])
+        self.modify(outcome, outcome.replace("rollback", "release"), "precharge_conflict")
+        self.files[API] += "| nexus-load | buy | isolated | same-item | 3701 | 100 | 900 | 2 | 99 | 100 | OQ-031 |\n"
+        self.assertIn("load_budget_exceeded", {e["kind"] for e in self.errors()})
+
+    def test_only_proven_read_only_lookup_can_use_a_separate_deadline(self):
+        self.files["work/context.md"] = "| OQ-031 | Lookup? | answered | Agreed |\n"
+        self.files[SPEC] = SPEC_TEXT.replace("operationId: buy", """operationId: buy
+      security: [{bearer: []}]
+      parameters:
+      - {name: Idempotency-Key, in: header, required: true, schema: {type: string}}
+      - {name: Idempotency-Intent, in: header, required: true, schema: {type: string, enum: [submit, lookup]}}
+      - {name: Idempotency-Lookup-Only, in: header, required: false, schema: {type: string, enum: ['true']}}
+      x-nexus-lookup-only:
+        basis: OQ-031
+        header: Idempotency-Lookup-Only
+        value: 'true'
+        automaticRetriesAfter409: 0
+        minDelaySeconds: 1
+        reauthorize: true
+        createIfAbsent: false
+        sideEffects: []
+        absent: 404
+        expired: 404
+        uncertain: 503
+        running: 409
+        mismatch: 422
+        timeoutMs: 1000
+        waitMs: 0
+        rateClass: read
+        missingHeader: reject-lookup
+        replayHeader: stored-only""").replace("'409': {}", """'400': {}
+        '409':
+          headers:
+            Retry-After: {schema: {type: integer, minimum: 1}}
+          content:
+            application/problem+json:
+              examples:
+                idempotency-key-in-flight: {value: {retry_after_ms: 1000}}""", 1)
+        self.assertEqual([], self.errors())
+        for old, new in (("OQ-031", "OQ-032"), ("createIfAbsent: false", "createIfAbsent: true"),
+                         ("automaticRetriesAfter409: 0", "automaticRetriesAfter409: 1"),
+                         ("enum: ['true']", "enum: ['true', 'false']"), ("expired: 404", "expired: 201"),
+                         ("sideEffects: []", "sideEffects: [charge]"), ("waitMs: 0", "waitMs: 1000"),
+                         ("reauthorize: true", "reauthorize: false"), ("minDelaySeconds: 1", "minDelaySeconds: 2"),
+                         ("Idempotency-Key,", "Other,"), ("Idempotency-Intent,", "Other,"),
+                         ("reject-lookup", "allow"), ("'400': {}", "'410': {}"),
+                         ("Retry-After:", "Other:"), ("retry_after_ms: 1000", "retry_after_ms: 500")):
+            self.modify(old, new, "unsafe_payment_lookup", [SPEC])
+            self.modify(old, new, "retry_after_exceeds_deadline", [SPEC])
+        self.files[API] += "| nexus-wait | buy | 4800 | 50 | 50 |\n"
+        self.assertIn("automatic_payment_retry", {e["kind"] for e in self.errors()})
 
     def test_includes_wait_call_and_reserve_and_measures_real_success_fraction(self):
         row = "| nexus-load | buy | isolated | same-item | 3800 | 100 | 1000 | 2 | 99 | 100 | OQ-031 |\n"
