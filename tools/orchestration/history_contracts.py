@@ -20,6 +20,11 @@ KEYWORDS = {"type", "maximum", "minimum", "minLength", "maxLength", "minItems", 
 SECTIONS = {"textLimits", "page", "firstPage", "states", "irregular"}
 LEGACY = ("field", "reason", "action", "stage", "basis", "result", "evidence")
 LIFECYCLE = ("aggregate", "context", "role", "primary")
+AGGREGATE_TABLES = {
+    "nexus-repository": ("root", "lookups"),
+    "nexus-invariant": ("id", "statement", "commands", "positive", "negative"),
+    "nexus-command": ("name", "actor", "guard", "preserves", "specification"),
+}
 BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
 DATA = "reports/03_design/data-layer-design.md"
 TARGET = "reports/03_design/target-architecture.md"
@@ -30,6 +35,15 @@ TRANSITION = ("operationId", "machine", "trigger", "unit", "integration", "same"
 
 def prompt(phase):
     detail = phase_prompt(phase)
+    if phase == "design-aggregate":
+        detail += (" In each lifecycle aggregate document include " +
+                   " ".join("| " + tag + " | " + " | ".join(header) + " |"
+                            for tag, header in AGGREGATE_TABLES.items()) +
+                   " Repeat the tags on data rows. Match manifest text, lists as comma-separated IDs, "
+                   "examples as given → then. Use repository.lookups only, including primary identity "
+                   "and payment attemptId. Give each command a named specification with predicate equal "
+                   "to its guard and used_by naming that command. Distinguish operator tasks from public "
+                   "operations and proposed timing or reissue rules from answered decisions. ")
     if phase == "redesign":
         detail += (" In the bounded context redesign give | nexus-context | aggregate | context | "
                    "using each supplied aggregate ID and its canonical context name. ")
@@ -529,6 +543,54 @@ def role_matches(role, model, machine, reads):
     return False
 
 
+def aggregate_evidence(files, model, role, primary, row):
+    """Match lifecycle evidence to the named document, never a similar table on another aggregate."""
+    key, path = model["id"], model["document"]
+    loc = dict(path=path, line=None)
+    repo = model["repository"]
+    lookups = labels(repo.get("lookups"))
+    if ("lookup_keys" in repo or not lookups or primary not in lookups
+            or (role == "payment" and "attemptId" not in lookups)):
+        yield model_gap("aggregate_lookup_conflict", key, row, loc)
+        return
+    commands = {c["name"]: c for c in model["commands"]}
+    specs = model.get("specifications") or []
+    predicates = {}
+    for spec in specs:
+        users = labels(spec.get("used_by"))
+        if (not users or not users <= commands.keys() or not spec.get("predicate")
+                or any(commands[n].get("guard") != spec["predicate"] or n in predicates for n in users)):
+            yield model_gap("aggregate_predicate_conflict", key, row, loc)
+            return
+        predicates.update(dict.fromkeys(users, spec["name"]))
+    if predicates.keys() != commands.keys() or labels([s["name"] for s in specs]) is None:
+        yield model_gap("aggregate_predicate_conflict", key, row, loc)
+        return
+    expected = {
+        "nexus-repository": {model["root"]: [repo["lookups"]]},
+        "nexus-command": {name: [c["actor"], c["guard"], c["preserves"], predicates[name]]
+                          for name, c in commands.items()},
+        "nexus-invariant": {},
+    }
+    for inv in model["invariants"]:
+        examples = [next(f"{e['given']} → {e['then']}" for e in inv["examples"] if e["kind"] == kind)
+                    for kind in ("positive", "negative")]
+        expected["nexus-invariant"][inv["id"]] = [inv["statement"], inv["violated_by"], *examples]
+    for tag, fields in AGGREGATE_TABLES.items():
+        try:
+            actual = table(files, path, tag, fields)
+        except ValueError:
+            yield model_gap("aggregate_document_conflict", key, row, loc)
+            continue
+        for item in sorted(expected[tag].keys() | actual.keys()):
+            found = actual.get(item)
+            if (not found or item not in expected[tag] or any(
+                    (labels([v.strip() for v in cell.split(",")]) != labels(value)
+                     if isinstance(value, list) else cell != value)
+                    for cell, value in zip(found["fields"], expected[tag][item]))):
+                yield model_gap("aggregate_document_conflict", key, row, found or loc)
+
+
 def lifecycle_checks(files, reads):
     rows = table(files, DATA, "nexus-lifecycle", LIFECYCLE)
     if not rows:
@@ -554,7 +616,9 @@ def lifecycle_checks(files, reads):
                     or (BOUNDS in files and (not context or context["fields"] != [name]))
                     or not role_matches(role, model, machines.get(model.get("state_machine")), reads)):
                 yield model_gap("lifecycle_conflict", key, row, context)
-    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            else:
+                yield from aggregate_evidence(files, model, role, primary, row)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError, StopIteration):
         yield model_gap("lifecycle_conflict", "*", *rows.values())
 
 
