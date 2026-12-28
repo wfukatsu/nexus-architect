@@ -37,6 +37,67 @@ def manifest_files():
                                     ("domain-event-catalog.json", "events", event))}
 
 
+class AggregateEvidence(unittest.TestCase):
+    """The lifecycle table opts a model into checking the document as well as the JSON."""
+    def setUp(self):
+        self.report = """| nexus-repository | Payment | id, attemptId |
+| nexus-invariant | INV-1 | one success | recordSuccess | valid → saved | duplicate → rejected |
+| nexus-invariant | INV-2 | no second charge | recordDecline,reconcile | decline → saved | mismatch → hold |
+| nexus-command | recordSuccess | Order | success confirmed | INV-1 | CanSave |
+| nexus-command | recordDecline | Order | decline confirmed | INV-2 | CanDecline |
+| nexus-command | reconcile | Payment | status unknown | INV-2 | CanReconcile |
+"""
+        cmds = [("recordSuccess", "Order", "success confirmed", "INV-1", "CanSave"),
+                ("recordDecline", "Order", "decline confirmed", "INV-2", "CanDecline"),
+                ("reconcile", "Payment", "status unknown", "INV-2", "CanReconcile")]
+        self.model = dict(id="AGG-003", name="Payment", root="Payment", bounded_context="Payment",
+                          document="payment.md", members=[dict(name="Payment", kind="root", identity="id"),
+                                                          dict(name="attemptId", kind="value")],
+                          repository=dict(root="Payment", lookups=["id", "attemptId"]),
+                          commands=[dict(name=n, actor=a, guard=g, preserves=[i]) for n, a, g, i, _ in cmds],
+                          specifications=[dict(name=s, predicate=g, used_by=[n]) for n, _, g, _, s in cmds],
+                          invariants=[])
+        for key, rule, good, bad in [("INV-1", "one success", "valid", "duplicate"),
+                                     ("INV-2", "no second charge", "decline", "mismatch")]:
+            self.model["invariants"].append(dict(id=key, statement=rule,
+                violated_by=[n for n, _, _, i, _ in cmds if i == key],
+                examples=[dict(kind="positive", given=good, then="saved"),
+                          dict(kind="negative", given=bad, then="rejected" if key == "INV-1" else "hold")]))
+
+    def issues(self, report=None, **changes):
+        files = {history.DATA: "| nexus-lifecycle | AGG-003 | Payment | payment | id |\n",
+                 history.MODELS[0]: json.dumps(dict(aggregates=[{**self.model, **changes}])),
+                 "payment.md": self.report if report is None else report}
+        return {e["kind"] for e in history.lifecycle_checks(files, {})}
+
+    def test_primary_and_attempt_lookup_have_one_definition(self):
+        self.assertEqual(set(), self.issues())
+        repo = self.model["repository"]
+        for change in (dict(lookup_keys=["id"]), dict(lookups=["attemptId"]), dict(lookups=["id"]),
+                       dict(lookups=["id", "attemptId", "id"]), dict(lookups="id,attemptId")):
+            with self.subTest(change=change):
+                self.assertIn("aggregate_lookup_conflict", self.issues(repository={**repo, **change}))
+        self.assertIn("aggregate_document_conflict", self.issues(self.report.replace("id, attemptId", "id")))
+
+    def test_each_guard_has_a_matching_named_predicate(self):
+        specs = self.model["specifications"]
+        for invalid in ([], specs[:-1], specs + [specs[0]], [*specs[:-1], dict(specs[-1], used_by=["lost"])],
+                        [*specs[:-1], dict(specs[-1], predicate="always")]):
+            with self.subTest(specifications=invalid):
+                self.assertIn("aggregate_predicate_conflict", self.issues(specifications=invalid))
+
+    def test_document_covers_guards_actors_invariants_and_examples(self):
+        self.assertIn("aggregate_document_conflict", self.issues(""))
+        for old in ("INV-2 | no second charge", "decline → saved", "mismatch → hold",
+                    "reconcile | Payment", "status unknown", "CanReconcile", "recordDecline,reconcile"):
+            with self.subTest(old=old):
+                self.assertIn("aggregate_document_conflict", self.issues(self.report.replace(old, "missing")))
+        for i in range(len(self.report.splitlines())):
+            rows = self.report.splitlines()
+            del rows[i]
+            self.assertIn("aggregate_document_conflict", self.issues("\n".join(rows)))
+
+
 class ModelReferences(unittest.TestCase):
     def setUp(self):
         self.models = {p: json.dumps(dict(json.loads(v), generated_at="2026-02-02T16:00:00Z"))
