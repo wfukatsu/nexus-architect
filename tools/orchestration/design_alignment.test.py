@@ -324,6 +324,45 @@ Score --> Deploy
             self.assertIn("closure_conflict", kinds(access_rules.check(bad, [])))
         self.assertIn("closure_conflict", kinds(access_rules.check({**files, GUIDE: ""}, [])))
 
+    def test_planned_limit_cannot_approve_emergency_authority(self):
+        row = "| nexus-closure | buy | gate | hold | ingress-only | per-incident | OQ-185 |\n"
+        emergency = "| nexus-emergency | buy | OQ-177 | incident | duty-lead | separate | deny-first | OQ-200 |\n"
+        base = {MIGRATION: "| nexus-cutover | buy | closed | deployed | tested | open | unknown |\n"
+                 "| nexus-outage | buy | ingress-only | unknown | unknown | unknown | OQ-185 |\n",
+                STORE: "| OQ-177 | Entry | answered | Existing |\n| OQ-185 | Limit | deferred | |\n"
+                       "| OQ-200 | Emergency | answered | Yes |\n"}
+
+        def check(authority, plan=row):
+            files = {**base, **{p: base.get(p, "") + plan + authority for p in (MIGRATION, GUIDE, access_rules.SECURITY)}}
+            return kinds(access_rules.check(files, []))
+
+        self.assertIn("missing_emergency_policy", check(""))
+        self.assertEqual(set(), check(emergency))
+        for ref in ("OQ-177", "OQ-185", "OQ-999"):
+            self.assertIn("unverified_emergency_policy", check(emergency.replace("OQ-200", ref)))
+        pending = emergency.replace("OQ-200", "undecided")
+        self.assertIn("unverified_emergency_policy", check(pending))
+        self.assertEqual({"undecided_emergency_policy"}, check(pending, row.replace("per-incident", "undecided")))
+        self.assertIn("unsafe_emergency_policy", check(emergency.replace("deny-first", "bypass")))
+
+    def test_order_prose_cannot_use_legacy_state_as_live_initial_state(self):
+        doc = "reports/03_design/state-machines/state-machine-order.md"
+        machine = dict(id="STM-005", document=doc, initial_state="DRAFT", transient=["DRAFT"],
+                       legacy_read_only=["PENDING"], terminal_states=["CONFIRMED"])
+        files = {MIGRATION: "| nexus-transition | buy | STM-005 | ok | A | B | ignore | replay | reject | reconcile |\n",
+                 history.MODELS[1]: json.dumps(dict(machines=[machine])),
+                 history.MODELS[2]: '{"events":[]}',
+                 API: "STM-005 は ok で PENDING から CONFIRMED に移る。",
+                 doc: "旧PENDINGは読取専用。\n新規のPENDINGは取引内だけの仮状態である。"}
+        def conflicts():
+            return [i["locations"][0] for i in history.transition_checks(files, {}, {})
+                    if i["kind"] == "legacy_state_in_live_transition"]
+
+        self.assertCountEqual([dict(path=API, line=1), dict(path=doc, line=2)], conflicts())
+        files[API] = "STM-005 は DRAFT から CONFIRMED に移る。付与票の PENDING は未処理。"
+        files[doc] = "旧PENDINGは読取専用。新規のDRAFTは取引内だけの仮状態である。"
+        self.assertEqual([], conflicts())
+
     def test_pause_and_retirement_must_be_distinct(self):
         route = "| nexus-retire | POST /old | retired | - | 404 | untested | untested |\n"
         pause = "| nexus-pause | POST /old | 503 | no-auto-retry | OQ-011 |\n"

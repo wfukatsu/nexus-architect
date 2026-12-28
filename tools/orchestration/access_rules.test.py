@@ -218,12 +218,27 @@ class AccessRules(unittest.TestCase):
         for path in (API, SECURITY):
             self.files[path] += flow
         self.assertIn("missing_grant_queue", self.kinds())
+        refusal = "| nexus-grant-refusal | enroll | 3 | operator | hold | once | review | count | OQ-011 |\n"
         for path in (API, SECURITY, access_rules.DATA):
-            self.files[path] = self.files.get(path, "") + row
+            self.files[path] = self.files.get(path, "") + row + refusal
         self.files[MIGRATION] = self.files[MIGRATION].replace(
             "full,", "full,continue-pending,expire,reject,reapply,deliver,notify,saturation,"
                      "release-once,hold-unknown,receipt-replay,concurrent-reapply,")
         self.assertEqual({"unconfirmed_users", "unconfirmed_shutdown"}, self.kinds())
+        for old, new, error in (("3", "0", "unsafe_grant_refusal"),
+                                ("hold", "release", "unsafe_grant_refusal"),
+                                ("operator", "automatic", "unsafe_grant_refusal"),
+                                ("review", "unconditional", "unsafe_grant_refusal"),
+                                ("count", "undecided", "undecided_grant_refusal"),
+                                ("OQ-011", "OQ-999", "unverified_grant_refusal")):
+            changed = refusal.replace(old, new)
+            self.change(API, refusal, changed)
+            self.assertIn(error, self.kinds())
+            self.assertIn("grant_refusal_conflict", self.kinds())
+            self.change(API, changed, refusal)
+        self.change(SECURITY, refusal, "")
+        self.assertIn("missing_grant_refusal", self.kinds())
+        self.files[SECURITY] += refusal
         for old, new in (("5 | 15", "0 | 15"), ("1440", "15"), ("pending-only", "all"),
                          ("new-linked", "reuse"), ("hold", "expire"), ("once", "twice"),
                          ("reverify-dual", "auto"), ("admission", "none")):
