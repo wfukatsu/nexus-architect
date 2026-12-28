@@ -388,8 +388,8 @@ For example, a planned test and a local simulation use different evidence fields
 
 | nexus-drill | flow | fault | scope | action | verify | onFailure | owner | result | evidence |
 |---|---|---|---|---|---|---|---|---|---|
-| nexus-drill | initial | before-commit | isolated | same-key | order,stock,payment | hold | ops | planned | - |
-| nexus-drill | update | before-commit | isolated | same-key | order,stock,payment | hold | ops | simulated | local-run-7 |
+| nexus-drill | initial | before-commit | isolated | reconcile-first | order,stock,payment | hold | ops | planned | - |
+| nexus-drill | update | before-commit | isolated | reconcile-first | order,stock,payment | hold | ops | simulated | local-run-7 |
 
 These are two rows from a larger test plan. A reported pass still needs independent
 verification. No report row grants permission to deploy or reopen traffic.
@@ -415,6 +415,8 @@ test or a record ID still requires independent verification.
 | `x-nexus-read-window` | For a timed GET, budget elapsedMs plus x-max-retries times the sum of the longest 429/503 delay and retryMs. Count Retry-After in seconds and retry_after_ms in milliseconds. Zero retries require zero retryMs. Record an answered basis or undecided. |
 | `x-nexus-failure-basis` | Give each registration, creation and management not-found rejection its own decision ID or undecided. Include 409 in-flight, 422 key reuse and 503 unknown effects for both creation operations. When after409 is stop, set inFlightRetries to zero and confirmation to same-key-replay. Reauthorize before returning a stored result. |
 | `nexus-context`, `nexus-lifecycle` | Join aggregate ID, context and primary key to the model. Check stock fields, payment attempts, reversible sale changes, grant terminal states and legacy read-only orders. Reissue creates a linked ticket. A duplicate event cannot release a second slot. |
+| `nexus-repository`, `nexus-invariant`, `nexus-command` | Compare each aggregate's lookup keys, invariants, positive and negative examples, actors and guards with the manifest. Keep keys in repository.lookups alone, including primary and payment attempt IDs. Each command needs a named specification with a matching predicate and used_by reference. |
+| Commit interruption and approval scope | Use `reconcile-first` before commit in every write recovery row and both drill flows. Check the primary DB first and hold if uncertain. After a known commit, replay the saved result with the same key. In both infrastructure summaries put each held closure question ID and its pending status in one sentence. Distinguish adopted conditions, proposals and authorization to deploy or reopen. |
 | `nexus-legacy-check` | Match pre-cutover exceptions in the migration plan and data design. Record missing or unknown states and invalid prices separately. Match list `firstPage` to the detail limit. Distinguish foreign owner (404) from invalid item cursor (400). |
 | `legacy_matrix` | Separate the live draft from historical states and reject every event on each historical state. Match the pre-cutover table in the operation contract, data design and migration plan. Keep unresolved rows on hold. |
 | `nexus-closure`, `nexus-pause` | Hold the planned stop while the limit or measurements are missing. Record emergency authority and existing ingress controls separately. For routes permanently retired without replacement, preserve the approved 404 or 410 and its decision ID during a pause. Verify actual shutdown separately. |

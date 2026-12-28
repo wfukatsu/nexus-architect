@@ -22,7 +22,9 @@ def prompt(phase):
                  "inventory changes (comma-separated if both), or write for other effects. Use one "
                  "none | none row only when there are no effects. For each operation plan recovery "
                  "for concurrent same-key requests (concurrent), failure immediately before commit "
-                 "(before-commit) and loss of response after commit (after-commit). Add grant-failed "
+                 "(before-commit) and loss of response after commit (after-commit). Use reconcile-first "
+                 "for before-commit. Establish the transaction outcome on the primary DB before any retry. "
+                 "If it is unknown, hold the request. Add grant-failed "
                  "for grant, stock-conflict for stock. For each operation that commits audit_outbox "
                  "or declares audit outbox on any outcome, add one audit-offline row. Simulate both "
                  "an unavailable sink and a lost acknowledgement after receipt. Retry delivery by "
@@ -136,7 +138,7 @@ def check(files, operations=None):
             elif result == "undecided" or any(v.casefold() in OPEN or re.match(r"TBD\b", v, re.I)
                                              for v in (durable, retry, owner, action, completion, test)):
                 report("undecided", op, fault, loc)
-            elif ((fault == "audit-offline" and retry != "reconcile-first")
+            elif ((fault in ("before-commit", "audit-offline") and retry != "reconcile-first")
                   or retry not in (("forward-only",) if path == GUIDE else ("no", "same-key", "reconcile-first"))):
                 report("unsafe_retry", op, fault, loc)
             elif result == "untested" and evidence == "-":

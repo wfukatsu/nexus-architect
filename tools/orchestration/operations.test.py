@@ -62,6 +62,8 @@ class ApprovalClaims(unittest.TestCase):
             (consistency.SECURITY, "- この設計は承認済みです。実施前に確認する。"),
             (consistency.MIGRATION, "本設計は**承認済み**です。"),
             (milestones.GUIDE, "The design has been approved. Verify the target."),
+            (milestones.GUIDE, "このサンプルの方針は承認済みです。本番の確認は後で行います。"),
+            (milestones.GUIDE, "All policies are approved."),
             (consistency.DATA, "* **This design is approved.**"),
         ):
             with self.subTest(sentence=sentence):
@@ -73,6 +75,8 @@ class ApprovalClaims(unittest.TestCase):
 
     def test_conditions_quotes_and_scoped_approvals_are_not_blanket_approval(self):
         text = """承認済みの回答だけを使う。この設計は承認済みではありません。
+このサンプルの方針は承認済みではありません。
+All policies are approved only for local simulations.
 設計は承認済みの条件を反映する。操作ごとに承認済みの権限を検査する。
 If the design is approved, test it. The design is not approved.
 This design is approved only for local tests.
@@ -440,6 +444,16 @@ class Recovery(unittest.TestCase):
             self.files[milestones.GUIDE] += (
                 f"| nexus-recovery | rollback | {fault} | new schema | forward-only | SRE | stop writes | "
                 "compatible release | verify old image | untested | - |\n")
+
+    def test_precommit_loss_requires_reconciliation_for_every_write(self):
+        api = consistency.API
+        for op in ("registerMember", "placeOrder"):
+            source = f"{op} | before-commit | inspect receipt | "
+            for unsafe in ("same-key", "no"):
+                changed = self.files[api].replace(source + "reconcile-first", source + unsafe)
+                faults = [r["operations"][0] for r in recovery.check({**self.files, api: changed})
+                          if r["kind"] == "unsafe_retry"]
+                self.assertEqual([op], faults)
 
     def test_outbox_recovery_is_required_per_operation_even_without_a_risk_label(self):
         api = consistency.API

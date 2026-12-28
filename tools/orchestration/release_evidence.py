@@ -7,7 +7,7 @@ from adapters import require
 from milestones import GUIDE, TOKEN, rows, cycles
 from operation_contracts import API
 import roadmap
-from access_rules import answered_questions
+from access_rules import CLOSURE, answered_questions
 
 SECURITY = "reports/08_infrastructure/security-design.md"
 INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
@@ -54,9 +54,12 @@ def prompt(phase):
         if phase == "investigate":
             return text + "List critical findings in issues-and-debt.md with ID and CRITICAL in adjacent cells. "
         return text + (" In deployment-guide.md" + instruction("drill", DRILL) +
-            "For both initial and update list isolated before-commit and after-commit using same-key "
-            "(same principal, operation and payload); also provider-loss using reconcile-first "
-            "(primary DB and provider attempt ID before retry, no duplicate settlement). Verify all "
+            "In both ELI5 summaries name each held closure question ID and its pending status together. "
+            "Separate adopted decisions, proposals, measurements and deployment or reopening approval. "
+            "For initial and update use isolated before-commit with reconcile-first for every write, "
+            "checking the primary DB before retry. Hold if uncertain. For after-commit use same-key "
+            "to replay a known result for the same principal, operation and payload. For provider-loss "
+            "use reconcile-first with primary DB and provider attempt ID. Verify all "
             "affected records exactly once or fully absent; use comma-separated record IDs consistent "
             "across faults and both flows. Use fault none and verify - only for a read-only system. "
             "Keep synthetic tests isolated. In both flows cover the same network targets with "
@@ -187,7 +190,7 @@ def drills(files, writes):
                 continue
             _, _, scope, action, keys, failure, owner, result, proof = data
             drift = fault == "write-drift"
-            expected = "reconcile-first" if drift or fault == "provider-loss" else "same-key"
+            expected = "same-key" if fault == "after-commit" else "reconcile-first"
             effects = {k.strip() for k in keys.split(",")}
             if fault == "none":
                 valid = (scope, action, keys) == ("isolated", "none", "-")
@@ -204,6 +207,31 @@ def drills(files, writes):
                     or (proof != "-" if result == "planned" else missing(proof))):
                 kind = "invalid_drill"
             yield gap(kind, flow, loc, kind in ("invalid_drill", "drill_failed"), failure=fault)
+
+
+def pending_in_summary(summary, basis):
+    # Tie the status to the question in one sentence, even without spaces around the ID.
+    return re.search(rf"(?<![A-Za-z0-9_-]){basis}(?![A-Za-z0-9_-])[^。\n.]*"
+                     r"(?:未決|未測定|未承認|保留|実測待ち|\bpending\b|\bon hold\b|\bdeferred\b)",
+                     summary, re.I)
+
+
+def approval_scopes(files):
+    """Only the summary itself can disclose a held closure to its audience."""
+    held = {basis for _, (_, _, planned, _, _, basis) in rows(files, GUIDE, "nexus-closure", CLOSURE)
+            if planned == "hold" and re.fullmatch(r"OQ-\d+", basis)}
+    if not held:
+        return
+    for path in (INFRA, GUIDE):
+        if path not in files:
+            continue
+        text = files[path]
+        match = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", text)
+        summary = match.group() if match else ""
+        for basis in sorted(held):
+            if not pending_in_summary(summary, basis):
+                line = text.count("\n", 0, match.start()) + 1 if match else None
+                yield gap("approval_scope_conflict", basis, dict(path=path, line=line))
 
 
 def support_links(files):
@@ -293,4 +321,5 @@ def check(files, as_of=None, *, writes=()):
     if any(rows(files, SECURITY, "nexus-remedy", REMEDY)):
         issues.extend(remedies(files))
     issues.extend(drills(files, writes))
+    issues.extend(approval_scopes(files))
     return issues
