@@ -20,7 +20,7 @@ def drills():
     for flow in ("initial", "update"):
         lines.append(f"| nexus-drill | {flow} | network | isolated | probe | "
                      "ingress,identity,payment,audit,notification,cross-env-denied | hold | ops | planned | - |\n")
-        for fault, action in (("before-commit", "same-key"), ("after-commit", "same-key"),
+        for fault, action in (("before-commit", "reconcile-first"), ("after-commit", "same-key"),
                               ("provider-loss", "reconcile-first")):
             lines.append(f"| nexus-drill | {flow} | {fault} | isolated | {action} | "
                          "order,allocation,payment | hold | ops | planned | - |\n")
@@ -59,6 +59,32 @@ class Readiness(unittest.TestCase):
             self.assertIn("incomplete_remedy", self.kinds(files))
         files[evidence.SECURITY] = SEC.replace("passed", "failed")
         self.assertIn("failed_remedy", self.kinds(files))
+
+    def test_reconcile_before_commit_and_only_replay_a_known_commit(self):
+        for flow in ("initial", "update"):
+            for fault, correct, wrong in [("before-commit", "reconcile-first", "same-key"),
+                                          ("after-commit", "same-key", "reconcile-first")]:
+                marker = f"{flow} | {fault} | isolated | "
+                broken = drills().replace(marker + correct, marker + wrong)
+                bad = [(r["operations"][0], r["failure"]) for r in evidence.check({GUIDE: broken})
+                       if r["kind"] == "invalid_drill"]
+                self.assertEqual([(flow, fault)], bad)
+        self.assertIn("before-commit", evidence.prompt("design-infrastructure"))
+
+    def test_held_closure_is_visible_in_both_summaries(self):
+        hold = "| nexus-closure | buy | wait | hold | ingress-only | per-incident | OQ-042 |\n"
+        summary = "## ELI5 — summary\nOQ-042 is pending measurement. Deployment and reopening remain on hold.\n## Plan\n"
+        ja = "## ELI5 — 要約\nOQ-042 は実測待ち。追加案と配備・開放は未承認です。\n## 本文\n"
+        for path in (GUIDE, evidence.INFRA):
+            files = {GUIDE: summary + hold, evidence.INFRA: ja}
+            self.assertNotIn("approval_scope_conflict", self.kinds(files))
+            for bad in (summary.replace("042", "0420"), ja.replace("実測待ち", "決定済み").replace("未承認", "承認済み"),
+                        ja.replace("## 本文", "このサンプルの方針は承認済みです。\n## 本文"),
+                        summary.replace("pending measurement", "approved") + "OQ-042 is pending\n"):
+                with self.subTest(path=path, bad=bad):
+                    self.assertIn("approval_scope_conflict", self.kinds({
+                        **files, path: bad + (hold if path == GUIDE else "")}))
+        self.assertEqual([], self.kinds({GUIDE: summary.replace("042", "043")}))
 
     def test_drill_actions_and_results_are_independent_by_flow(self):
         plan = drills()

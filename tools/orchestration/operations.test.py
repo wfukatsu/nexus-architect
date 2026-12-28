@@ -441,6 +441,16 @@ class Recovery(unittest.TestCase):
                 f"| nexus-recovery | rollback | {fault} | new schema | forward-only | SRE | stop writes | "
                 "compatible release | verify old image | untested | - |\n")
 
+    def test_precommit_loss_requires_reconciliation_for_every_write(self):
+        api = consistency.API
+        for op in ("registerMember", "placeOrder"):
+            source = f"{op} | before-commit | inspect receipt | "
+            for unsafe in ("same-key", "no"):
+                changed = self.files[api].replace(source + "reconcile-first", source + unsafe)
+                faults = [r["operations"][0] for r in recovery.check({**self.files, api: changed})
+                          if r["kind"] == "unsafe_retry"]
+                self.assertEqual([op], faults)
+
     def test_outbox_recovery_is_required_per_operation_even_without_a_risk_label(self):
         api = consistency.API
         self.files[api] += (
