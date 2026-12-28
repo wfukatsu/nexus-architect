@@ -62,6 +62,8 @@ class ApprovalClaims(unittest.TestCase):
             (consistency.SECURITY, "- この設計は承認済みです。実施前に確認する。"),
             (consistency.MIGRATION, "本設計は**承認済み**です。"),
             (milestones.GUIDE, "The design has been approved. Verify the target."),
+            (milestones.GUIDE, "このサンプルの方針は承認済みです。本番の確認は後で行います。"),
+            (milestones.GUIDE, "All policies are approved."),
             (consistency.DATA, "* **This design is approved.**"),
         ):
             with self.subTest(sentence=sentence):
@@ -73,6 +75,8 @@ class ApprovalClaims(unittest.TestCase):
 
     def test_conditions_quotes_and_scoped_approvals_are_not_blanket_approval(self):
         text = """承認済みの回答だけを使う。この設計は承認済みではありません。
+このサンプルの方針は承認済みではありません。
+All policies are approved only for local simulations.
 設計は承認済みの条件を反映する。操作ごとに承認済みの権限を検査する。
 If the design is approved, test it. The design is not approved.
 This design is approved only for local tests.

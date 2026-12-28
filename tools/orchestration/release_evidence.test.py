@@ -79,12 +79,14 @@ class Readiness(unittest.TestCase):
             files = {GUIDE: summary + hold, evidence.INFRA: ja}
             self.assertNotIn("approval_scope_conflict", self.kinds(files))
             for bad in (summary.replace("042", "0420"), ja.replace("実測待ち", "決定済み").replace("未承認", "承認済み"),
-                        ja.replace("## 本文", "このサンプルの方針は承認済みです。\n## 本文"),
+                        ja.replace("OQ-042 は実測待ち。", "OQ-042 は決定済み。"),
                         summary.replace("pending measurement", "approved") + "OQ-042 is pending\n"):
                 with self.subTest(path=path, bad=bad):
                     self.assertIn("approval_scope_conflict", self.kinds({
                         **files, path: bad + (hold if path == GUIDE else "")}))
         self.assertEqual([], self.kinds({GUIDE: summary.replace("042", "043")}))
+        scoped = ja.replace("## 本文", "このサンプルの方針は承認済みではありません。\n## 本文")
+        self.assertNotIn("approval_scope_conflict", self.kinds({GUIDE: scoped + hold}))
 
     def test_drill_actions_and_results_are_independent_by_flow(self):
         plan = drills()
