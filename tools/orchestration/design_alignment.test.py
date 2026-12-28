@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Offline checks for agreement of API, domain, cutover and release evidence."""
+import json
+import unittest
+
+import access_rules
+import consistency
+import history_contracts as history
+import milestones
+import operation_contracts as contracts
+import release_evidence as release
+import transaction_rules as transactions
+
+API = contracts.API
+SPEC = contracts.SPECS + "openapi/shop.yaml"
+GUIDE, MIGRATION = milestones.GUIDE, milestones.MIGRATION
+PLAN = release.PLAN
+STORE = "work/context.md"
+CTX = "| OQ-011 | Policy | answered | Agreed |\n"
+WRITE = """paths:
+  /join:
+    post:
+      operationId: enroll
+      x-nexus-registration: true
+      x-timeout-ms: 2000
+      x-nexus-write-window: {reserveMs: 100, waitUntilMs: 1900, retryMs: 0, after409: stop, basis: OQ-011}
+      parameters: [{in: header, name: Idempotency-Key, required: true}]
+      responses:
+        '201': {}
+        '403':
+          content:
+            application/problem+json:
+              example: {type: 'urn:problem:forbidden', status: 403}
+        '409':
+          headers:
+            Idempotency-Replayed: {schema: {type: boolean}}
+          content:
+            application/problem+json:
+              examples:
+                conflict: {value: {type: 'urn:problem:state-conflict', status: 409}}
+                waiting: {value: {type: 'urn:problem:idempotency-key-in-flight', status: 409}}
+        '503':
+          content:
+            application/problem+json:
+              example: {type: 'urn:problem:service-unavailable', status: 503}
+"""
+FAILURES = """| nexus-failure | enroll | forbidden | 403 | none | none | no |
+| nexus-failure | enroll | state-conflict | 409 | replay | none | yes |
+| nexus-failure | enroll | service-unavailable | 503 | none | none | no |
+| nexus-outcome | enroll | declined | none | replay | none | 409 |
+"""
+
+
+def kinds(issues):
+    return {i["kind"] for i in issues}
+
+
+class Alignment(unittest.TestCase):
+    def write(self, spec=WRITE, rows=FAILURES):
+        files = {**dict.fromkeys(consistency.DOCUMENTS, rows), SPEC: spec, STORE: CTX}
+        return kinds(transactions.check(files, list(contracts.operations(files))))
+
+    def test_write_window_is_not_an_order_lookup(self):
+        self.assertEqual(set(), self.write())
+        for old, new in (("1900", "1901"), ("retryMs: 0", "retryMs: 1"), ("stop", "lookup"),
+                         ("reserveMs: 100", "reserveMs: 0"), ("x-nexus-write-window", "x-old")):
+            self.assertIn("invalid_write_window", self.write(WRITE.replace(old, new)))
+        late = WRITE.replace("headers:", "headers:\n            Retry-After: {schema: {minimum: 1}}")
+        self.assertIn("invalid_write_window", self.write(late))
+        self.assertIn("unverified_write_window", self.write(WRITE.replace("OQ-011", "undecided")))
+        self.assertIn("invalid_write_window", self.write(WRITE.replace("status: 409}}",
+                      "status: 409, retry_after_ms: 1000}}")))
+        self.assertIn("x-nexus-write-window", transactions.prompt("design-api"))
+
+    def test_creation_failure_and_replay_header_are_reason_scoped(self):
+        self.assertIn("missing_reason", self.write(rows=FAILURES.split("\n", 1)[1]))
+        self.assertIn("creation_failure_conflict", self.write(rows=FAILURES.replace("403 | none | none | no",
+                                                                                   "403 | replay | none | yes")))
+        self.assertIn("creation_failure_conflict", self.write(rows=FAILURES.replace("declined | none | replay",
+                                                                                   "declined | none | none")))
+        self.assertIn("replay_header_conflict", self.write(WRITE.replace("Idempotency-Replayed", "Other")))
+        no_cache = FAILURES.replace("replay | none | yes", "none | none | no").replace(
+            "none | replay | none | 409", "none | none | none | none")
+        self.assertIn("replay_header_conflict", self.write(rows=no_cache))
+        item = WRITE.replace("x-nexus-registration: true", "x-nexus-transaction: creation")
+        self.assertEqual(set(), self.write(item, FAILURES.splitlines()[1] + "\n" + FAILURES.splitlines()[3] + "\n"))
+        self.assertIn("missing_reason", self.write(item, ""))
+
+    def test_lifecycle_links_and_unreleased_slots(self):
+        self.assertIn("nexus-lifecycle", history.prompt("design-data-layer"))
+        files = {history.DATA: "| nexus-lifecycle | AGG-002 | Warehouse | inventory | sku |\n",
+                 history.MODELS[0]: json.dumps({"aggregates": [
+                     dict(id="AGG-002", name="Stock", bounded_context="Wrong", members=[])]})}
+        self.assertIn("lifecycle_conflict", kinds(history.check(files, [])))
+        self.assertIn("lifecycle_missing", kinds(history.check({history.DATA: files[history.DATA]}, [])))
+
+    def test_grant_reissue_does_not_reopen_a_terminal_ticket(self):
+        edges = [("PENDING", "IN_PROGRESS"), ("IN_PROGRESS", "UNKNOWN"), ("IN_PROGRESS", "COMPLETED"),
+                 ("UNKNOWN", "COMPLETED"), ("UNKNOWN", "PENDING"), ("PENDING", "REJECTED"),
+                 ("PENDING", "EXPIRED")]
+        terminal = ["COMPLETED", "REJECTED", "EXPIRED"]
+        transitions = [{"from": a, "to": b, "event": "act", "release": "once" if b in terminal else "hold"}
+                       for a, b in edges]
+        machine = dict(initial_state="PENDING", terminal_states=terminal, transitions=transitions,
+                       reissue="new-linked", reissue_from=["REJECTED", "EXPIRED"])
+        commands = {"act", "reissueGrant"}
+        self.assertTrue(history.grant_lifecycle(machine, commands))
+        self.assertFalse(history.grant_lifecycle(machine, {"act"}))
+        for source in ("IN_PROGRESS", "UNKNOWN", "COMPLETED"):
+            extra = dict(transitions[-1], **{"from": source})
+            self.assertFalse(history.grant_lifecycle(dict(machine, transitions=transitions + [extra]), commands))
+        transitions[1]["release"] = "once"
+        self.assertFalse(history.grant_lifecycle(machine, commands))
+
+    def test_list_and_detail_share_the_per_parent_limit(self):
+        batch = {"fields": ["orders[].lines", "orders[].next", "parent-first", "owner-record", "20"]}
+        first = dict(detail="get", field="orders[].lines", next="orders[].next", limit=20, terminal="omit")
+        page = dict(field="lines", limit=20, terminal="empty", foreignOwner="404", foreignItem="400")
+        output = {"orders[].lines": {"minItems": 0}}
+        self.assertTrue(history.valid_first_page(first, batch, output, {"get": page}))
+        for change in [dict(limit=21), dict(field="other"), dict(foreignItem="404"), dict(terminal="404")]:
+            self.assertFalse(history.valid_first_page(first, batch, output, {"get": {**page, **change}}))
+        self.assertFalse(history.valid_first_page(first, batch, output, {}))
+
+    def test_history_page_separates_owner_and_foreign_item(self):
+        page = dict(scope="owner-record", field="items", cursor="after", limit=100, empty="allow",
+                    terminal="empty", invalid="400", foreignOwner="404", foreignItem="400")
+        doc = {"paths": {"/x": {}}}
+        loc = dict(authenticated=True, route="/x")
+        spec = {"parameters": [{"in": "query", "name": "after"}]}
+        def valid(**change):
+            return history.valid_page({**page, **change}, {"items": dict(type="array", maxItems=100)},
+                                      {"400", "404"}, loc, doc, spec)
+        self.assertTrue(valid())
+        self.assertFalse(valid(foreignItem="404"))
+        self.assertFalse(valid(foreignOwner="400"))
+        self.assertFalse(valid(foreign="404"))
+        self.assertFalse(valid(invalid="404"))
+
+    def test_migration_exceptions_do_not_certify_checks(self):
+        row = "| nexus-legacy-check | price | invalid-price | quarantine | pre-cutover | OQ-011 | untested | - |\n"
+        files = {history.DATA: row, MIGRATION: row, STORE: CTX}
+        self.assertIn("legacy_check_pending", kinds(history.check(files, [])))
+        files[MIGRATION] = row.replace("quarantine", "round")
+        self.assertIn("legacy_check_conflict", kinds(history.check(files, [])))
+        files[MIGRATION] = files[history.DATA] = row.replace("untested | -", "passed | test-1")
+        self.assertIn("legacy_check_unverified", kinds(history.check(files, [])))
+
+    def test_deferred_stop_and_emergency_are_independent(self):
+        row = "| nexus-closure | buy | gate | hold | ingress-only | per-incident | OQ-185 |\n"
+        files = {MIGRATION: row + "| nexus-cutover | buy | closed | deployed | tested | open | unknown |\n"
+                 "| nexus-outage | buy | ingress-only | unknown | unknown | unknown | OQ-185 |\n",
+                 access_rules.SECURITY: row, GUIDE: row, STORE: "| OQ-185 | Limit | deferred | |\n"}
+        self.assertNotIn("closure_conflict", kinds(access_rules.check(files, [])))
+        for old, new in (("hold", "proceed"), ("ingress-only", "deploy"), ("per-incident", "automatic")):
+            bad = {p: s.replace(old, new) for p, s in files.items()}
+            self.assertIn("closure_conflict", kinds(access_rules.check(bad, [])))
+        self.assertIn("closure_conflict", kinds(access_rules.check({**files, GUIDE: ""}, [])))
+
+    def test_pause_and_retirement_must_be_distinct(self):
+        route = "| nexus-retire | POST /old | retired | - | 404 | untested | untested |\n"
+        pause = "| nexus-pause | POST /old | 503 | no-auto-retry | OQ-011 |\n"
+        def check(value):
+            return kinds(access_rules.check({API: route + value, STORE: CTX}, []))
+        self.assertNotIn("pause_conflict", check(pause))
+        self.assertIn("pause_conflict", check(pause.replace("503", "404")))
+        self.assertIn("pause_pending", check(pause.replace("OQ-011", "undecided")))
+
+    def test_direct_difference_vs_missing_transitive_dependency(self):
+        text = """| nexus-step | migration | build | start | 1 | - | - | - |
+| nexus-step | migration | build | pass | 2 | compiled | - | - |
+| nexus-step | migration | test | start | 3 | - | compiled | - |
+| nexus-step | migration | test | pass | 4 | checked | - | live |
+| nexus-step | migration | live | open | 5 | - | checked | - |
+| nexus-opening | migration | live | compiled,checked | build,test | pending-tests |
+"""
+        needs = "| nexus-need | read | migration | live | open | compiled,checked |\n"
+        def issues(s, rows=needs):
+            return milestones.check({MIGRATION: s, API: rows}, [])
+        missing = issues(text)
+        self.assertIn("indirect_prerequisite", kinds(missing))
+        self.assertNotIn("missing_dependency", kinds(missing))
+        self.assertIn("missing_dependency", kinds(issues(text.replace("3 | - | compiled", "3 | - | -"))))
+        fixed = text.replace("compiled | - | -", "compiled | - | live").replace("5 | - | checked", "5 | - | compiled,checked")
+        self.assertEqual({"missing_flow"}, kinds(issues(fixed)))
+        self.assertIn("opening_summary_conflict", kinds(issues(fixed.replace("build,test", "test"))))
+        self.assertIn("operation_prerequisite_drift", kinds(issues(fixed, needs.replace("compiled,", ""))))
+        self.assertIn("opening_guard_drift", kinds(issues(fixed.replace("compiled | - | live", "compiled | - | -"))))
+        more = needs + "| nexus-need | startTest | migration | test | start | compiled |\n"
+        self.assertNotIn("operation_prerequisite_drift", kinds(issues(fixed, more)))
+        self.assertIn("operation_prerequisite_drift", kinds(issues(fixed, more.replace("start | compiled", "start | checked"))))
+
+    def test_platform_and_series_upgrade_have_separate_evidence(self):
+        row = "| nexus-support | node | unknown | unknown | unknown | 2026-01-01 | unknown | unknown | unknown | unknown | unknown |\n"
+        link = "| nexus-support-link | node | unknown | 2026-01-01 | platform | hold |\n"
+        files = {release.INFRA: row, PLAN: ""}
+        self.assertIn("missing_support_link", kinds(release.check(files)))
+        files[PLAN] = link
+        self.assertEqual({"incomplete_support"}, kinds(release.check(files)))
+        files[PLAN] = link.replace("hold", "approved")
+        self.assertIn("support_plan_conflict", kinds(release.check(files)))
+
+    def test_upgrade_requires_regression_and_rescore_in_order(self):
+        links = "".join(f"| nexus-support-link | {stage}-tool | 1.0 | 2026-01-01 | {stage} | hold |\n"
+                        for stage in ("legacy", "candidate"))
+        self.assertIn("missing_upgrade_plan", kinds(release.check({PLAN: links})))
+        row = "| nexus-upgrade | Check | Upgrade | Auth | Sql | Behavior | Score | Deploy | planned | - |\n"
+        graph = "```mermaid\ngraph TD\nCheck --> Upgrade\nUpgrade --> Auth\nUpgrade --> Sql\nUpgrade --> Behavior\nAuth --> Score\nSql --> Score\nBehavior --> Score\nScore --> Deploy\n```\n"
+        self.assertEqual({"upgrade_pending"}, kinds(release.check({PLAN: row + graph})))
+        for old in ("Upgrade --> Sql", "Behavior --> Score", "Score --> Deploy"):
+            self.assertIn("upgrade_dependency_conflict", kinds(release.check({PLAN: row + graph.replace(old, "")})))
+        self.assertIn("upgrade_dependency_conflict", kinds(release.check({PLAN: row + graph.replace(
+            "graph TD", "graph TD\nDeploy --> Check")})))
+        self.assertIn("upgrade_unverified", kinds(release.check({PLAN: row.replace("planned | -", "passed | run-1") + graph})))
+
+
+if __name__ == "__main__":
+    unittest.main()

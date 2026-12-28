@@ -4,8 +4,9 @@ import re
 from urllib.parse import urlsplit
 
 from adapters import require
-from milestones import GUIDE, TOKEN, rows
+from milestones import GUIDE, TOKEN, rows, cycles
 from operation_contracts import API
+import roadmap
 
 SECURITY = "reports/08_infrastructure/security-design.md"
 INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
@@ -17,6 +18,7 @@ EMPTY = {"", "-", "unknown", "none", "unasked", "undecided", "unverified", "pend
 FAILURES = ("before-commit", "after-commit", "provider-loss")
 PLAN = "reports/02_evaluation/unified-improvement-plan.md"
 LINK = ("product", "resolved", "checked", "stage", "deployment")
+UPGRADE = ("check", "upgrade", "auth", "sql", "behavior", "score", "deploy", "result", "evidence")
 
 
 def instruction(tag, fields):
@@ -25,9 +27,12 @@ def instruction(tag, fields):
 
 def prompt(phase):
     if phase == "integrate-evaluations":
-        return (" In the improvement plan trace each supplied application nexus-support row." +
+        return (" In the improvement plan trace each supplied application and platform nexus-support row." +
                 instruction("support-link", LINK) + "Copy the product ID, resolved version and checked date "
-                "without guessing. Mark stage legacy, candidate or current. Use hold until independently "
+                "without guessing. Mark stage legacy, candidate, current or platform. For a series upgrade "
+                + instruction("upgrade", UPGRADE) + "Use distinct Mermaid IDs. Draw check to upgrade, "
+                "upgrade to each regression test, all tests to rescore, and rescore to deployment, one "
+                "plain --> edge per line. Use planned and - until tested. Use hold until independently "
                 "verified including distributor, coverage, expiry, operator review and critical remediation. ")
     if phase in ("investigate", "design-infrastructure"):
         path = "technology-stack.md" if phase == "investigate" else INFRA
@@ -197,7 +202,7 @@ def support_links(files):
     if PLAN not in files:
         return
     links = {data[0]: (data[1:], loc) for data, loc in records(files, PLAN, "support-link", LINK)}
-    for path in stacks(files):
+    for path in [*stacks(files), INFRA]:
         for data, loc in records(files, path, "support", SUPPORT):
             product, resolved, _, _, checked, *_ = data
             if product not in links:
@@ -206,17 +211,46 @@ def support_links(files):
             (version, recorded, stage, decision), where = links.pop(product)
             prefix = product.partition("-")[0]
             if ((version, recorded) != (resolved, checked) or decision != "hold"
-                    or stage not in ("legacy", "candidate", "current")
-                    or (prefix in ("legacy", "candidate") and stage != prefix)):
+                    or stage not in (("platform",) if path == INFRA else ("legacy", "candidate", "current"))
+                    or (path != INFRA and prefix in ("legacy", "candidate") and stage != prefix)):
                 yield gap("support_plan_conflict", product, where)
-    if stacks(files):
-        for product, (_, loc) in links.items():
+    for product, ((_, _, stage, _), loc) in links.items():
+        if (INFRA in files if stage == "platform" else stacks(files)):
             yield gap("support_plan_conflict", product, loc)
+
+
+def upgrades(files):
+    declared = list(records(files, PLAN, "upgrade", UPGRADE))
+    stages = {r[3] for r, _ in records(files, PLAN, "support-link", LINK)}
+    if not declared:
+        if {"legacy", "candidate"} <= stages:
+            yield gap("missing_upgrade_plan", "*", dict(path=PLAN, line=None))
+        return
+    graph = {}
+    for src, _, target in roadmap.edges(files.get(PLAN, "")):
+        graph.setdefault(src, set()).add(target)
+        graph.setdefault(target, set())
+    for data, loc in declared:
+        check, change, auth, sql, behavior, score, deploy, result, proof = data
+        tests = (auth, sql, behavior)
+        required = [(check, change), (score, deploy)]
+        required.extend((change, test) for test in tests)
+        required.extend((test, score) for test in tests)
+        if (len(set(data[:7])) != 7 or any(b not in graph.get(a, ()) for a, b in required)
+                or any(cycles(graph))):
+            yield gap("upgrade_dependency_conflict", check, loc)
+        if result == "planned" and proof == "-":
+            yield gap("upgrade_pending", check, loc)
+        elif result == "passed" and not missing(proof):
+            yield gap("upgrade_unverified", check, loc)
+        else:
+            yield gap("upgrade_evidence_conflict", check, loc)
 
 
 def check(files, as_of=None, *, writes=()):
     """Replay uses recorded dates. An explicit as_of date also tests expiry at a later review."""
     issues = list(support_links(files))
+    issues.extend(upgrades(files))
     for path in [*stacks(files), INFRA]:
         issues.extend(support(files, path, as_of))
     if any(rows(files, SECURITY, "nexus-remedy", REMEDY)):

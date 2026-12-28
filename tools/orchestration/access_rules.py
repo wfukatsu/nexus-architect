@@ -11,6 +11,8 @@ DATA = "reports/03_design/data-layer-design.md"
 ACCESS = ("operationId", "role", "listener", "approval", "basis")
 GRANT = ("operationId", "control", "policy", "basis")
 RETIRE = ("route", "operationId", "target", "response", "users", "shutdown")
+PAUSE = ("route", "response", "retry", "basis")
+CLOSURE = ("operationId", "step", "planned", "emergency", "approval", "basis")
 RETIRE_POLICY = ("route", "response", "basis")
 FLOW = ("operationId", "new", "pending", "lookup", "receipt", "conflict", "retry")
 SAFE_FLOW = ["stop-new", "continue", "linked-only", "private", "generic", "grant-only"]
@@ -44,6 +46,21 @@ def queue_prompt():
 
 
 def prompt(phase):
+    detail = phase_prompt(phase)
+    if phase in ("design-microservices", "design-security", "design-infrastructure"):
+        detail += (" In the transformation plan, security design and deployment guide repeat "
+                   "| nexus-closure | operationId | step | planned | emergency | approval | basis | "
+                   "for each interrupted cutover. Use the closing step ID, hold while measurements or an "
+                   "answer are pending, ingress-only for emergency closure, per-incident approval, and "
+                   "the outage limit question ID. No deployment or reopening under emergency authority. ")
+    if phase == "design-api":
+        detail += (" For each retired route record | nexus-pause | route | response | retry | basis | "
+                   "with temporary 503, no-auto-retry, and the answered question ID or undecided. "
+                   "Separate this from permanent retirement and from evidence of actual shutdown. ")
+    return detail
+
+
+def phase_prompt(phase):
     if phase == "design-data-layer":
         return queue_prompt()
     if phase == "analyze":
@@ -161,10 +178,12 @@ def shape(value):
 def retirements(files, operations):
     legacy = inventory(files, OVERVIEW, "nexus-legacy", ("route",))
     retired = table(files, API, "nexus-retire", RETIRE)
+    pauses = table(files, API, "nexus-pause", PAUSE)
     policies = table(files, OVERVIEW, "nexus-retirement-policy", RETIRE_POLICY)
+    check_pauses = bool(pauses or (policies and milestones.cutovers(files).keys() - {"none"}))
     answers = answered_questions(files)
     live = {shape(route(loc)) for loc in operations.values()}
-    for old in sorted(legacy.keys() | retired.keys() | policies.keys()):
+    for old in sorted(legacy.keys() | retired.keys() | policies.keys() | pauses.keys()):
         require(re.fullmatch(ROUTE, old), "invalid legacy HTTP route")
         original, row = legacy.get(old), retired.get(old)
         if shape(old) in live:
@@ -175,6 +194,12 @@ def retirements(files, operations):
             yield gap("missing_retirement", "*", original)
             continue
         op, target, response, users, shutdown = row["fields"]
+        if check_pauses:
+            pause = pauses.get(old)
+            if not pause or pause["fields"][:2] != ["503", "no-auto-retry"] or response == "503":
+                yield gap("pause_conflict", op, row, pause)
+            elif pause["fields"][2] not in answers:
+                yield gap("pause_pending", op, pause)
         if policies:
             policy = policies.get(old)
             if (not policy or policy["fields"][0] != response or
@@ -331,6 +356,29 @@ def answered_questions(files):
     return answers
 
 
+def closures(files, answers):
+    paths = (milestones.MIGRATION, SECURITY, milestones.GUIDE)
+    plans = [table(files, p, "nexus-closure", CLOSURE) for p in paths]
+    cuts = milestones.cutovers(files)
+    outages = table(files, milestones.MIGRATION, "nexus-outage", milestones.OUTAGE)
+    if not any(plans) and not (outages and all(p in files for p in paths)):
+        return
+    nodes, providers = milestones.parse(files)
+    for op in sorted(set(cuts).union(*plans) - {"none"}):
+        rows = [p.get(op) for p in plans]
+        cut, outage = cuts.get(op), outages.get(op)
+        if not cut or not outage or not all(rows) or any(r["fields"] != rows[0]["fields"] for r in rows):
+            yield gap("closure_conflict", op, *rows, cut, outage)
+            continue
+        step, planned, emergency, approval, basis = rows[0]["fields"]
+        pending = cut["limit"] == "unknown" or "unknown" in outage["fields"] or basis not in answers
+        if (outage["fields"][0] != emergency or outage["fields"][-1] != basis
+                or (emergency, approval) != ("ingress-only", "per-incident")
+                or planned not in ("hold", "pending-tests") or (pending and planned != "hold")
+                or (nodes and providers.get(("migration", cut["closed"])) != ("migration", step, "pass"))):
+            yield gap("closure_conflict", op, *rows, cut, outage)
+
+
 def check(files, parsed):
     paths = (API, SECURITY)
     access = [inventory(files, p, "nexus-access", ACCESS) for p in paths]
@@ -340,6 +388,7 @@ def check(files, parsed):
     roles = {op: str(spec["x-authorization"].get("role", "")).lower()
              for op, _, _, spec in parsed if isinstance(spec.get("x-authorization"), dict)}
     issues = list(retirements(files, operations))
+    issues.extend(closures(files, answers))
     # Historical reports have no role, grant, or cutover declarations.
     if (any(access) or any(grants) or "nexus-access-test" in files.get(milestones.MIGRATION, "")
             or any("nexus-grant-queue" in files.get(path, "") for path in (*paths, DATA))):

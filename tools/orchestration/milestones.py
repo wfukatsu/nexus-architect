@@ -12,6 +12,7 @@ OWNERS = {"design-microservices": MIGRATION, "design-infrastructure": GUIDE}
 HEADER = ("flow", "id", "event", "wave", "provides", "requires", "enables")
 TOKEN = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}"
 NEED = ("operationId", "flow", "step", "event", "requires")
+OPENING = ("flow", "step", "requires", "guards", "status")
 ROLLOUT = ("flow", "promotion", "pool", "load", "budget")
 PREREQUISITES = ("promotion-approval", "db-pool-budget", "authn-verified", "recovery-duration")
 CUTOVER = ("operationId", "closed", "deployed", "verified", "opening", "maxMinutes")
@@ -23,7 +24,8 @@ def prompt(phase):
     need = (" Independently list each operation's prerequisites in a table with header "
             "| nexus-need | operationId | flow | step | event | requires |. Begin each row with "
             "nexus-need. Use the actual step ID and start or open event, and comma-separated required "
-            "outputs. State what the operation needs even if the dependency table omits it. ")
+            "outputs. Include all common and operation-specific prerequisites of the shared start or opening "
+            "even if the dependency table omits them. ")
     if phase == "design-api":
         return (need + "In operation-contracts.md use flow migration. For every OpenAPI write requiring "
                 "Idempotency-Key, map its first use to a start event requiring replay-store. "
@@ -31,7 +33,10 @@ def prompt(phase):
     path = OWNERS.get(phase)
     if not path:
         return ""
-    return (f" In {path} include a Markdown dependency table for each flow: "
+    return (" For each open event also give | nexus-opening | flow | step | requires | guards | status | "
+            "with the full direct requirements, same-flow guarding step IDs and hold or pending-tests. "
+            "Separate accepted decisions from passing tests. "
+            f" In {path} include a Markdown dependency table for each flow: "
             + ", ".join(FLOWS[path]) + ". Header | nexus-step | flow | id | event | wave | provides | "
             "requires | enables |. Start each data row with nexus-step. Give every task a start and "
             "a pass row with the same ID. For every task require start.wave < pass.wave, even "
@@ -246,7 +251,19 @@ def release_needs(files, providers):
     return obligations, issues
 
 
-def prerequisites(files, nodes, providers, edges, operations):
+def opening_summaries(files):
+    result = {}
+    for path, flows in FLOWS.items():
+        for line, (flow, step, deps, guards, status) in rows(files, path, "nexus-opening", OPENING):
+            key = flow, step, "open"
+            require(flow in flows and re.fullmatch(TOKEN, step) and key not in result,
+                    f"invalid or duplicate nexus-opening in {path}:{line}")
+            result[key] = dict(path=path, line=line, requires=names(deps, flow != "migration"),
+                               guards=names(guards), status=status)
+    return result
+
+
+def prerequisites(files, nodes, providers, edges, operations, summaries):
     replay = {op: loc for op, loc in operations if loc["replay"]}
     mapped = set()
 
@@ -256,6 +273,11 @@ def prerequisites(files, nodes, providers, edges, operations):
 
     obligations, conflicts = release_needs(files, providers)
     yield from conflicts
+    for key, summary in summaries.items():
+        if key not in nodes:
+            yield gap("opening_summary_conflict", key[1], [summary], key[1])
+        else:
+            obligations.append((key[1], key, summary["requires"], summary))
     for op, consumer, deps, loc in [*needs(files), *obligations]:
         flow, _, event = consumer
         if loc["path"] == operation_contracts.API and event == "start" and op in replay:
@@ -265,6 +287,10 @@ def prerequisites(files, nodes, providers, edges, operations):
         if consumer not in nodes:
             yield gap("undefined_consumer", op, [loc], consumer[1])
             continue
+        if summaries and "event" in loc:
+            reference = summaries.get(consumer, nodes[consumer])
+            if set(deps) != set(reference["requires"]):
+                yield gap("operation_prerequisite_drift", op, [loc, reference], consumer[1])
         # Follow pass → start and explicit prerequisites. A lower wave by itself
         # does not guarantee that the capability was actually checked.
         pending, ancestors = list(edges[consumer]), set()
@@ -283,6 +309,8 @@ def prerequisites(files, nodes, providers, edges, operations):
                 yield gap("late_capability", op, locations + [nodes[provider]], token)
             elif provider not in ancestors:
                 yield gap("missing_dependency", op, locations + [nodes[provider]], token)
+            elif summaries and token not in nodes[consumer]["requires"]:
+                yield gap("indirect_prerequisite", op, locations + [nodes[provider]], token)
     for op, loc in replay.items():
         if op not in mapped:
             yield gap("missing_operation_need", op, [loc, dict(path=operation_contracts.API, line=None)],
@@ -291,6 +319,9 @@ def prerequisites(files, nodes, providers, edges, operations):
 
 def check(files, operations=None):
     nodes, providers = parse(files)
+    summaries = opening_summaries(files)
+    compare_openings = bool(summaries or (any(rows(files, GUIDE, "nexus-readiness", READINESS))
+                                          and any(rows(files, MIGRATION, "nexus-outage", OUTAGE))))
     issues = []
     edges = {key: [] for key in nodes}
     guards = defaultdict(list)
@@ -331,6 +362,14 @@ def check(files, operations=None):
             if key[0] == dep[0] and nodes[key]["wave"] <= nodes[dep]["wave"]:
                 report("order_reversal", [key, dep])
         if key[2] == "open":
+            if compare_openings:
+                summary = summaries.get(key)
+                direct = {k[1] for k in deps if k[0] == key[0]}
+                if (not summary or set(summary["requires"]) != set(nodes[key]["requires"])
+                        or set(summary["guards"]) != direct or summary["status"] not in ("hold", "pending-tests")):
+                    report("opening_summary_conflict", [key])
+                if direct != {k[1] for k in guards[key]}:
+                    report("opening_guard_drift", [key, *guards[key]])
             if not guards[key]:
                 report("unguarded_open", [key])
             for guard in guards[key]:
@@ -339,5 +378,5 @@ def check(files, operations=None):
     for chain in cycles(edges):
         report("cycle", chain)
     writes = operation_contracts.writes(files) if operations is None else operations
-    issues.extend(prerequisites(files, nodes, providers, edges, writes))
+    issues.extend(prerequisites(files, nodes, providers, edges, writes, summaries))
     return issues
