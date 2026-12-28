@@ -56,7 +56,15 @@ def prompt(phase):
             "responses. For each nonpayment idempotent write with an in-flight 409 give x-timeout-ms and "
             "x-nexus-write-window with waitUntilMs, reserveMs, retryMs, after409 (stop or bounded), basis "
             "(answered question ID or undecided). Stop means no retry hint and retryMs zero. For bounded retry "
-            "include the delay and retry inside the original deadline. Never borrow payment lookup rules. "
+            "include the delay and retry inside the original deadline. For stop, separate inFlightRetries 0 "
+            "and confirmation same-key-replay from the general retry limit. Reauthorize before replay and "
+            "never execute a missing or expired result as a new request. Never borrow payment lookup rules. "
+            "On timed GETs record x-max-retries and x-nexus-read-window with elapsedMs, retryMs and basis. "
+            "Include every 429/503 delay and the retry budget inside the original timeout. "
+            "For registration and creation include idempotency-key-in-flight 409, idempotency-key-reuse 422, "
+            "and outcome-unknown 503 (reconcile). Include not-found 404 for stock and sale actions. "
+            "Map each registration and creation rejection and each stock or sale not-found to its own "
+            "answered ID or undecided in x-nexus-failure-basis. Mark pending effects as proposals in all reports. "
             "For inventory purchases using synchronous payment and versioned replenishment, add matching "
             "rows beside nexus-outcome using the appropriate table tags. " + headers +
             " Keep undecided for any missing business decision including numeric limits. Use integer units. "
@@ -375,6 +383,44 @@ def upstream_races(files, op, locations):
             yield gap("upstream_stock_race", op, [*locations, dict(path=path, line=line)], "race")
 
 
+def read_delays(doc, spec):
+    """Include both HTTP seconds and problem example milliseconds in the same budget."""
+    for code, body in spec.get("responses", {}).items():
+        if str(code) not in ("429", "503"):
+            continue
+        response = contract_semantics.local(doc, body)
+        for name, item in response.get("headers", {}).items():
+            if name.lower() == "retry-after":
+                header = contract_semantics.local(doc, item)
+                seconds = contract_semantics.local(doc, header.get("schema", {})).get("minimum", 0)
+                require(type(seconds) is int and seconds >= 0, "invalid Retry-After minimum")
+                yield 1000 * seconds
+        media = response.get("content", {}).get("application/problem+json", {})
+        examples = [media.get("example")] + [contract_semantics.local(doc, e).get("value")
+                                            for e in media.get("examples", {}).values()]
+        for value in examples:
+            if isinstance(value, dict) and "retry_after_ms" in value:
+                delay = value["retry_after_ms"]
+                require(type(delay) is int and delay >= 0, "invalid read retry_after_ms")
+                yield delay
+
+
+def read_window(op, loc, doc, spec, answers):
+    rule = spec.get("x-nexus-read-window")
+    if rule is None and not {"x-timeout-ms", "x-max-retries"} <= spec.keys():
+        return
+    rule = rule if isinstance(rule, dict) else {}
+    total, count = spec.get("x-timeout-ms"), spec.get("x-max-retries")
+    elapsed, retry = rule.get("elapsedMs"), rule.get("retryMs")
+    delay = max(read_delays(doc, spec), default=0)
+    if (not all(type(n) is int and n >= 0 for n in (total, count, elapsed, retry))
+            or total <= 0 or (count == 0) != (retry == 0)
+            or elapsed + count * (delay + retry) > total):
+        yield gap("invalid_read_window", op, [loc], "retry")
+    elif not isinstance(rule.get("basis"), str) or rule["basis"] not in answers:
+        yield gap("unverified_read_window", op, [loc], "retry")
+
+
 def write_window(op, loc, doc, spec, answers):
     rule = spec.get("x-nexus-write-window")
     in_flight = payment_evidence.problem_example(doc, spec, "409", "idempotency-key-in-flight")
@@ -393,10 +439,50 @@ def write_window(op, loc, doc, spec, answers):
              and ((rule.get("after409") == "stop" and retry == 0 and not header and not any(delays))
                   or (rule.get("after409") == "bounded" and retry > 0 and header
                       and len(set(delays)) == 1 and delays[0] > 0)))
+    if rule.get("after409") == "stop" and "x-max-retries" in spec:
+        valid = (valid and type(rule.get("inFlightRetries")) is int and rule["inFlightRetries"] == 0
+                 and rule.get("confirmation") == "same-key-replay")
     if not valid:
         yield gap("invalid_write_window", op, [loc], "idempotency-key-in-flight")
     elif not isinstance(rule.get("basis"), str) or rule["basis"] not in answers:
         yield gap("unverified_write_window", op, [loc], "idempotency-key-in-flight")
+
+
+def failure_policies(op, loc, doc, spec, rows, answers):
+    role = spec.get("x-nexus-transaction")
+    creation = role == "creation" or loc["registration"]
+    responses = {str(k): contract_semantics.local(doc, v) for k, v in spec.get("responses", {}).items()}
+    if creation and ("x-max-retries" in spec or "422" in responses):
+        reasons = REGISTRATION if loc["registration"] else CREATION
+        for reason in ("idempotency-key-in-flight", "idempotency-key-reuse", "outcome-unknown"):
+            entries = rows.get((op, "failure", reason))
+            code = PAYMENT[reason]
+            expected = [code, "none", "none", "reconcile" if reason == "outcome-unknown" else "no"]
+            if not entries:
+                yield gap("missing_reason", op, [loc], reason)
+            elif (any(e["value"] != expected for e in entries.values())
+                  or not payment_evidence.problem_example(doc, spec, code, reason)):
+                yield gap("common_failure_conflict", op, [loc, *entries.values()], reason)
+    elif role in ("stock", "sale") and ("404" in responses or "x-max-retries" in spec):
+        reasons = {"not-found": "404"}
+        entries = rows.get((op, "failure", "not-found"))
+        if not entries:
+            yield gap("missing_reason", op, [loc], "not-found")
+        else:
+            if (any(e["value"][0] != "404" for e in entries.values())
+                    or not payment_evidence.problem_example(doc, spec, "404", "not-found")):
+                yield gap("not_found_conflict", op, [loc, *entries.values()], "not-found")
+            headers = responses.get("404", {}).get("headers", {})
+            cached = any(h.lower() == "idempotency-replayed" for h in headers)
+            if any((e["value"][3] == "yes") != cached for e in entries.values()):
+                yield gap("replay_header_conflict", op, [loc, *entries.values()], "not-found")
+    else:
+        return
+    evidence = spec.get("x-nexus-failure-basis")
+    for reason in reasons:
+        basis = evidence.get(reason) if isinstance(evidence, dict) else None
+        if not isinstance(basis, str) or basis not in answers:
+            yield gap("unverified_failure_policy", op, [loc], reason)
 
 
 def creation_checks(op, loc, doc, spec, rows, declined, reasons):
@@ -439,6 +525,10 @@ def check(files, parsed):
                 dict(path=p, line=r["line"]) for p, r in versions[op].items()], "sale"))
     for op, (loc, doc, spec) in operations.items():
         role = spec.get("x-nexus-transaction")
+        if loc["method"] == "get":
+            issues.extend(read_window(op, loc, doc, spec, answers))
+        else:
+            issues.extend(failure_policies(op, loc, doc, spec, rows, answers))
         if role != "payment" and (op, "payment", "") not in rows:
             issues.extend(write_window(op, loc, doc, spec, answers))
         timed = "x-nexus-write-window" in spec or (loc["replay"] and "x-timeout-ms" in spec)

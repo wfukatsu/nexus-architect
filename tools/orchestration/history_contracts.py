@@ -36,10 +36,12 @@ def prompt(phase):
     if phase == "design-api":
         detail += (" For nested history give firstPage in x-nexus-history with field, next, limit, detail "
                    "(operation ID), terminal omit. Use string status codes. ")
-    if phase in ("design-microservices", "design-data-layer"):
-        detail += (" In the migration and data plans repeat | nexus-legacy-check | " + " | ".join(LEGACY)
+    if phase in ("design-microservices", "design-data-layer", "design-api"):
+        detail += (" In the migration, data and operation contracts repeat | nexus-legacy-check | " + " | ".join(LEGACY)
                    + " | for invalid-price, missing-status and unknown-status where applicable. Use hold or "
-                   "quarantine, pre-cutover, answered question ID or undecided, untested and - until verified. ")
+                   "quarantine, pre-cutover, answered question ID or undecided, untested and - until verified. "
+                   "Hold migration pending a decision. Separate these exceptions from approved owner-visible "
+                   "historical amounts with review reasons. Do not infer approval for quarantine or data loss. ")
     if phase == "design-data-layer":
         detail += (" For inventory, product, payment, member grants and order history give | nexus-lifecycle | "
                    "aggregate | context | role | primary | with aggregate ID, context name, inventory/product/"
@@ -49,7 +51,9 @@ def prompt(phase):
                    "reissue reissueGrant, to PENDING and capacity acquire-once. Use confirmAbsent to return a "
                    "confirmed refusal from IN_PROGRESS to PENDING without releasing the slot. Mark unknown "
                    "only on uncertainty. For duplicate_attempt use same replay and different reject so "
-                   "a duplicate never changes capacity. Separate transient states from legacy_read_only. ")
+                   "a duplicate never changes capacity. Give each machine a duplicate_attempt policy. "
+                   "Keep legacy_read_only disjoint from active states and reject every event on every legacy "
+                   "state in legacy_matrix. Scope read-only origin to those states, not the machine. ")
     if phase in ("design-microservices", "design-data-layer", "design-api"):
         detail += (" In the target architecture, data design or operation contracts, when citing a supplied "
                    "aggregate with a state machine and event, list all three JSON paths in input_files. "
@@ -438,11 +442,15 @@ def legacy_checks(files):
         required.update(("missing-status", "unknown-status"))
     for missing in sorted(required - {reason for _, reason in data.keys() | migration.keys()}):
         yield model_gap("legacy_check_missing", missing, dict(path=DATA, line=None))
-    for key in sorted(data.keys() | migration.keys()):
-        rows = data.get(key), migration.get(key)
-        action, stage, basis, result, proof = (rows[0] or rows[1])["fields"]
-        if (not all(rows) or rows[0]["fields"] != rows[1]["fields"] or stage != "pre-cutover"
+    api = table(files, API, "nexus-legacy-check", LEGACY, 2)
+    sources = (data, migration, api) if api or (required and API in files) else (data, migration)
+    for key in sorted(set().union(*sources)):
+        rows = [source.get(key) for source in sources]
+        values = next(r["fields"] for r in rows if r)
+        action, stage, basis, result, proof = values
+        if (any(not row or row["fields"] != values for row in rows) or stage != "pre-cutover"
                 or action not in ("hold", "quarantine") or result not in ("untested", "passed")
+                or (action == "quarantine" and basis not in answers)
                 or (result == "untested") != (proof == "-")):
             kind = "legacy_check_conflict"
         elif result == "untested" or basis not in answers:
@@ -475,6 +483,23 @@ def grant_lifecycle(machine, commands):
                     for t in machine["transitions"]))
 
 
+def historical_order(machine, rules):
+    """Legacy records have a separate, exhaustive deny matrix, never an entry to the live workflow."""
+    legacy = labels(machine.get("legacy_read_only"))
+    current = {s["name"] for s in machine["states"]}
+    events = {e["name"] for e in machine["events"]}
+    matrix = machine.get("legacy_matrix", [])
+    if (not rules or not legacy or not events or not isinstance(matrix, list)
+            or machine.get("origin") == "legacy-read-only" or legacy & current
+            or machine["initial_state"] not in current or machine.get("transient") != [machine["initial_state"]]
+            or any(t["from"] in legacy or t["to"] in legacy for t in machine["transitions"])):
+        return False
+    return (all(labels(r.get("legacy")) == legacy for r in rules)
+            and len(matrix) == len(legacy) * len(events)
+            and {(c["state"], c["event"], c["verdict"]) for c in matrix}
+            == {(s, e, "reject") for s in legacy for e in events})
+
+
 def role_matches(role, model, machine, reads):
     fields = {m["name"] for m in model["members"] if m["kind"] == "value"}
     commands = {c["name"] for c in model["commands"]}
@@ -487,6 +512,7 @@ def role_matches(role, model, machine, reads):
                 and {"recordSuccess", "recordDecline", "reconcile"} <= commands)
     if (not machine or machine["aggregate"] != model["name"]
             or machine["bounded_context"] != model["bounded_context"]
+            or machine.get("duplicate_attempt") != {"same": "replay", "different": "reject"}
             or any(t["idempotency"] != "ignore" or t["consistency"] != "local" for t in machine["transitions"])):
         return False
     if role == "product":
@@ -499,11 +525,7 @@ def role_matches(role, model, machine, reads):
                 and grant_lifecycle(machine, commands))
     if role == "order":
         rules = [r for group in reads.values() for r in group if r.get("aggregate") == model["name"]]
-        legacy = labels(machine.get("legacy_read_only"))
-        return (rules and legacy and all(labels(r.get("legacy")) == legacy for r in rules)
-                and machine.get("transient") == [machine["initial_state"]]
-                and machine.get("origin") == "legacy-read-only"
-                and not (legacy & set(machine["terminal_states"])))
+        return historical_order(machine, rules)
     return False
 
 

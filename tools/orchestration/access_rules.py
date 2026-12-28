@@ -10,7 +10,7 @@ ACTORS = "reports/01_analysis/actors-roles-permissions.md"
 ADMIN_ROUTE = ("operationId", "route", "role", "listener", "approval", "denied", "response", "publicRead", "basis")
 SECURITY = "reports/08_infrastructure/security-design.md"
 DATA = "reports/03_design/data-layer-design.md"
-ACCESS = ("operationId", "role", "listener", "approval", "basis")
+ACCESS = milestones.ACCESS
 GRANT = ("operationId", "control", "policy", "basis")
 RETIRE = ("route", "operationId", "target", "response", "users", "shutdown")
 PAUSE = ("route", "response", "retry", "basis")
@@ -71,6 +71,9 @@ def prompt(phase):
                    "with temporary 503, no-auto-retry, and the answered question ID or undecided. "
                    "For retired operations without a replacement that have a pinned retirement policy, "
                    "keep its 404/410 and basis even during the pause. Do not infer actual shutdown. ")
+    if phase == "design-security":
+        detail += (" Match the count in every internal management diagram and API5 row to the "
+                   "internal administrator operations, including creation and reads. ")
     return detail
 
 
@@ -406,7 +409,21 @@ def admin_routes(files, parsed, access, answers):
                      and response == "404" and shape(denied) not in live)
         if not valid:
             yield gap("admin_route_conflict", op, loc, *pair)
+    fence = None
     for n, line in enumerate(files.get(SECURITY, "").splitlines(), 1):
+        if fence:
+            if re.fullmatch(r"\s*" + re.escape(fence) + r"\s*", line):
+                fence = None
+                continue
+            counts = re.findall(r"内部(?:管理)?\s*(?:HTTPS\s*[（(][^）)]*?)?([0-9]+)\s*操作"
+                                r"|\b([0-9]+)\s+internal (?:admin )?operations?\b", line, re.I)
+            if any(int(ja or en) != len(internal) for ja, en in counts):
+                yield gap("admin_diagram_count_conflict", "*", dict(path=SECURITY, line=n))
+            continue
+        start = re.fullmatch(r"\s*(\x60{3,}|~{3,})\s*mermaid\s*", line)
+        if start:
+            fence = start[1]
+            continue
         if not re.match(r"^\s*\|\s*[*`]*API5\b", line, re.I):
             continue
         totals = re.findall(r"全\s*([0-9]+)\s*操作|\b([0-9]+)\s+operations?\b", line, re.I)

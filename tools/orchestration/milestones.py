@@ -12,6 +12,9 @@ OWNERS = {"design-microservices": MIGRATION, "design-infrastructure": GUIDE}
 HEADER = ("flow", "id", "event", "wave", "provides", "requires", "enables")
 TOKEN = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}"
 NEED = ("operationId", "flow", "step", "event", "requires")
+ACCESS = ("operationId", "role", "listener", "approval", "basis")
+MEMBER_REOPEN = ("authn-verified", "migration/authn-adapter", "migration/member-link-gate",
+                 "migration/auth-cutover-gate")
 OPENING = ("flow", "step", "requires", "guards", "status")
 ROLLOUT = ("flow", "promotion", "pool", "load", "budget")
 PREREQUISITES = ("promotion-approval", "db-pool-budget", "authn-verified", "recovery-duration")
@@ -35,7 +38,9 @@ def prompt(phase):
         return ""
     return (" For each open event also give | nexus-opening | flow | step | requires | guards | status | "
             "with the full direct requirements, same-flow guarding step IDs and hold or pending-tests. "
-            "Separate accepted decisions from passing tests. "
+            "Separate accepted decisions from passing tests. For each owner and registration operation "
+            "requiring authentication cutover, list " + ", ".join(MEMBER_REOPEN) +
+            " directly in the update opening, its summary and every operation need. "
             f" In {path} include a Markdown dependency table for each flow: "
             + ", ".join(FLOWS[path]) + ". Header | nexus-step | flow | id | event | wave | provides | "
             "requires | enables |. Start each data row with nexus-step. Give every task a start and "
@@ -278,7 +283,25 @@ def prerequisites(files, nodes, providers, edges, operations, summaries):
             yield gap("opening_summary_conflict", key[1], [summary], key[1])
         else:
             obligations.append((key[1], key, summary["requires"], summary))
-    for op, consumer, deps, loc in [*needs(files), *obligations]:
+    declared = list(needs(files))
+    if GUIDE in files:
+        members = {op for _, (op, role, *_) in rows(files, operation_contracts.API, "nexus-access", ACCESS)
+                   if role in ("owner", "registration")}
+        for op, (flow, _, event), deps, loc in declared:
+            if (op not in members or (flow, event) != ("migration", "open")
+                    or "auth-cutover-gate" not in deps):
+                continue
+            updates = [(k, d, r) for name, k, d, r in declared
+                       if name == op and k[0] == "update" and k[2] == "open"]
+            if not updates:
+                yield gap("member_reopen_conflict", op, [loc], "update")
+            for opening, required, row in updates:
+                node, summary = nodes.get(opening, {}), summaries.get(opening, {})
+                direct = set(required).intersection(node.get("requires", []), summary.get("requires", []))
+                for missing in MEMBER_REOPEN:
+                    if missing not in direct:
+                        yield gap("member_reopen_conflict", op, [loc, row], missing)
+    for op, consumer, deps, loc in [*declared, *obligations]:
         flow, _, event = consumer
         if loc["path"] == operation_contracts.API and event == "start" and op in replay:
             mapped.add(op)

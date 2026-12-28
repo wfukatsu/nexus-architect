@@ -7,6 +7,7 @@ from adapters import require
 from milestones import GUIDE, TOKEN, rows, cycles
 from operation_contracts import API
 import roadmap
+from access_rules import answered_questions
 
 SECURITY = "reports/08_infrastructure/security-design.md"
 INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
@@ -19,6 +20,8 @@ FAILURES = ("before-commit", "after-commit", "provider-loss")
 PLAN = "reports/02_evaluation/unified-improvement-plan.md"
 LINK = ("product", "resolved", "checked", "stage", "deployment")
 UPGRADE = ("check", "upgrade", "auth", "sql", "behavior", "score", "deploy", "result", "evidence")
+SEQUENCE = ("upgrade", "migration", "regression", "order", "basis")
+HANDOFF = ("item", "status")
 
 
 def instruction(tag, fields):
@@ -32,7 +35,12 @@ def prompt(phase):
                 "without guessing. Mark stage legacy, candidate, current or platform. For a series upgrade "
                 + instruction("upgrade", UPGRADE) + "Use distinct Mermaid IDs. Draw check to upgrade, "
                 "upgrade to each regression test, all tests to rescore, and rescore to deployment, one "
-                "plain --> edge per line. Use planned and - until tested. Use hold until independently "
+                "plain --> edge per line. Use planned and - until tested. "
+                + instruction("auth-sequence", SEQUENCE) + "Mark authentication migration before or after "
+                "the upgrade only with an answered ID. If undecided, draw neither ordering edge. Both "
+                "must lead to the authentication regression. "
+                + instruction("handoff", HANDOFF) + "Mark each upgrade and replay-store provider included. "
+                "Use hold until independently "
                 "verified including distributor, coverage, expiry, operator review and critical remediation. ")
     if phase in ("investigate", "design-infrastructure"):
         path = "technology-stack.md" if phase == "investigate" else INFRA
@@ -219,6 +227,34 @@ def support_links(files):
             yield gap("support_plan_conflict", product, loc)
 
 
+def auth_sequence(files, declared, graph):
+    policies = {data[0]: (data, loc) for data, loc in records(files, PLAN, "auth-sequence", SEQUENCE)}
+    handoff = {item: status for (item, status), _ in records(files, PLAN, "handoff", HANDOFF)}
+    stores = {provider for (cap, provider, _), _ in roadmap.declarations(files, "integrate-evaluations")
+              if cap == "replay-store"}
+    if not policies and not handoff and not stores:
+        return
+    answers = answered_questions(files)
+    stages = {row[1]: row[2] for row, _ in declared}
+    for item in sorted(stores | stages.keys()):
+        if handoff.get(item) != "included":
+            yield gap("handoff_incomplete", item, dict(path=PLAN, line=None))
+    for change in sorted(stages.keys() | policies.keys()):
+        if change not in policies or change not in stages:
+            yield gap("auth_sequence_conflict", change, dict(path=PLAN, line=None))
+            continue
+        (_, migration, regression, order, basis), loc = policies[change]
+        relation = (change in roadmap.reachable(graph, migration),
+                    migration in roadmap.reachable(graph, change))
+        if (regression != stages[change] or regression not in graph.get(migration, ())
+                or len({change, migration, regression}) != 3
+                or relation != {"before": (True, False), "after": (False, True),
+                                "undecided": (False, False)}.get(order)):
+            yield gap("auth_sequence_conflict", change, loc)
+        if order == "undecided" or basis not in answers:
+            yield gap("auth_sequence_pending", change, loc)
+
+
 def upgrades(files):
     declared = list(records(files, PLAN, "upgrade", UPGRADE))
     stages = {r[3] for r, _ in records(files, PLAN, "support-link", LINK)}
@@ -230,6 +266,7 @@ def upgrades(files):
     for src, _, target in roadmap.edges(files.get(PLAN, "")):
         graph.setdefault(src, set()).add(target)
         graph.setdefault(target, set())
+    yield from auth_sequence(files, declared, graph)
     for data, loc in declared:
         check, change, auth, sql, behavior, score, deploy, result, proof = data
         tests = (auth, sql, behavior)
