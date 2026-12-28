@@ -44,7 +44,9 @@ def queue_prompt():
             "admission/isolation/accepted-stop and an answered question ID covering the policy. Use undecided "
             "for missing decisions. Describe the actual admission control or isolation and recovery while full. "
             "Never expire or release an in-flight or uncertain grant. Serialize reapplication with terminal "
-            "transitions and capacity release. Recheck identity on expiry and use dual review after rejection. ")
+            "transitions and capacity release. Recheck identity on expiry and use dual review after rejection. "
+            "Distinguish confirmed grant refusal from an unknown result. Specify receipt delivery, expiry "
+            "origin, per-source occupancy and downtime accounting. Keep unresolved choices on hold. ")
 
 
 def prompt(phase):
@@ -61,11 +63,14 @@ def prompt(phase):
                    "| nexus-closure | operationId | step | planned | emergency | approval | basis | "
                    "for each interrupted cutover. Use the closing step ID, hold while measurements or an "
                    "answer are pending, ingress-only for emergency closure, per-incident approval, and "
-                   "the outage limit question ID. No deployment or reopening under emergency authority. ")
+                   "the outage limit question ID. Identify affected routes, authorization owner, trigger and "
+                   "scope of existing-ingress closures separately from the measured migration window. "
+                   "No deployment or reopening under emergency authority. ")
     if phase == "design-api":
         detail += (" For each retired route record | nexus-pause | route | response | retry | basis | "
                    "with temporary 503, no-auto-retry, and the answered question ID or undecided. "
-                   "Separate this from permanent retirement and from evidence of actual shutdown. ")
+                   "For retired operations without a replacement that have a pinned retirement policy, "
+                   "keep its 404/410 and basis even during the pause. Do not infer actual shutdown. ")
     return detail
 
 
@@ -203,14 +208,18 @@ def retirements(files, operations):
             yield gap("missing_retirement", "*", original)
             continue
         op, target, response, users, shutdown = row["fields"]
+        policy = policies.get(old)
         if check_pauses:
             pause = pauses.get(old)
-            if not pause or pause["fields"][:2] != ["503", "no-auto-retry"] or response == "503":
-                yield gap("pause_conflict", op, row, pause)
+            pinned = (op == "retired" and target == "-" and policy
+                      and policy["fields"][0] in ("404", "410"))
+            expected = policy["fields"][0] if pinned else "503"
+            if (not pause or pause["fields"][:2] != [expected, "no-auto-retry"] or response == "503"
+                    or (pinned and pause["fields"][2] != policy["fields"][1])):
+                yield gap("pause_conflict", op, row, pause, policy)
             elif pause["fields"][2] not in answers:
                 yield gap("pause_pending", op, pause)
         if policies:
-            policy = policies.get(old)
             if (not policy or policy["fields"][0] != response or
                     (response != "unknown" and policy["fields"][1] not in answers)):
                 yield gap("retirement_policy_conflict", op, row, policy)

@@ -350,6 +350,9 @@ components:
         self.modify(plan, "", "missing_settlement", [API])
         self.modify("payment-not-started | 503", "payment-not-started | 409", "precharge_conflict")
         self.modify("urn:problem:payment-not-started", "urn:problem:other", "precharge_conflict", [SPEC])
+        self.modify("status: 503}", "status: 503, retry_after_ms: 1000}", "precharge_conflict", [SPEC])
+        self.modify("'503':\n          content:", "'503':\n          headers: {Retry-After: {required: true}}\n          content:",
+                    "precharge_conflict", [SPEC])
         self.modify("payment-not-started | 503 | abort_marker", "payment-not-started | 503 | replay", "precharge_conflict")
         self.modify("abort_marker", "none", "precharge_conflict")
         self.modify("payment-not-started | rollback | abort_marker", "payment-not-started | rollback | none", "precharge_conflict")
@@ -360,10 +363,18 @@ components:
         self.modify(resolution, resolution.replace("3900", "3800"), "payment_resolution_conflict", [API])
         self.modify(resolution, resolution.replace("OQ-030", "OQ-032"), "unverified_payment_resolution")
         self.modify(resolution, resolution.replace("OQ-031", "undecided"), "undecided_payment_resolution")
+        self.modify(plan, plan.replace("OQ-031", "OQ-030"), "unverified_settlement_basis")
         for unsafe in ("reconcile-only", "new-key-after-confirmation", "reject"):
             self.modify(resolution, resolution.replace(unsafe, "retry"), "unsafe_payment_resolution")
         self.modify(outcome, "", "precharge_conflict", [API])
         self.modify(outcome, outcome.replace("rollback", "release"), "precharge_conflict")
+        for start in (4300, 4301, 4400, 4401):
+            changed = {p: self.files[p].replace("1000 | original", "500 | original")
+                       .replace(resolution, resolution.replace("3900", "4400"))
+                       .replace(plan, plan.replace("3800", str(start))) for p in rules.DOCUMENTS}
+            kinds = {e["kind"] for e in self.errors(**changed)}
+            self.assertEqual(start > 4300, "settlement_budget_exceeded" in kinds, start)
+            self.assertEqual(start > 4400, "payment_ceiling_conflict" in kinds, start)
         self.files[API] += "| nexus-load | buy | isolated | same-item | 3701 | 100 | 900 | 2 | 99 | 100 | OQ-031 |\n"
         self.assertIn("load_budget_exceeded", {e["kind"] for e in self.errors()})
 
@@ -418,6 +429,7 @@ components:
             self.modify(old, new, "unsafe_payment_lookup", [SPEC])
             self.modify(old, new, "retry_after_exceeds_deadline", [SPEC])
         self.modify("controlsBasis: OQ-032", "controlsBasis: undecided", "unapproved_lookup_header", [SPEC])
+        self.modify("x-nexus-lookup-only:", "x-unrelated:", "unapproved_lookup_header", [SPEC])
         candidate = self.files[SPEC].replace("controlsBasis: OQ-032", "controlsBasis: undecided").replace(
             "      - {name: Idempotency-Intent, in: header, required: true, schema: {type: string, enum: [submit, lookup]}}\n", "")
         self.assertEqual({"undecided_lookup_controls"}, {x["kind"] for x in self.errors(**{SPEC: candidate})})

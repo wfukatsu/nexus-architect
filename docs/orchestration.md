@@ -332,14 +332,26 @@ shorter payment cannot substitute for the cap. Keep unapproved fields `undecided
 |---|---|---|---|---|---|---|---|---|
 | nexus-settlement | buy | 4300 | 100 | hold | rollback-retain | reject | undecided | undecided |
 
-Document a pre-call abort as `payment-not-started` (503, no committed business effects,
-no cached response). Give the same case in `nexus-outcome` with `rollback | none | none | none`.
-Roll back reservations and keep a marker to prevent duplicate execution.
-Reconcile uncertain outcomes. Define how long the identifier remains after the response expires.
-Use `x-nexus-lookup-only` only for approved, separately authorized manual checks. Require
-`Idempotency-Intent` (submit or lookup) independently of the optional lookup-only flag.
-Reject inconsistent or missing signals. A proven read-only lookup may wait beyond the
-original deadline. Its delay must agree with the 409 response and automatic retries must be zero.
+Record the approved ceiling separately in all three reports. A tighter cutoff needs its own
+decision. Keep rollout on hold while the final disposition of unmatched payments, a new
+order after an abort or duplicate prevention after purging identifiers remains undecided.
+
+| nexus-payment-resolution | operationId | latestAllowedMs | limitBasis | unmatchedSuccess | afterAbort | afterPurge | basis |
+|---|---|---|---|---|---|---|---|
+| nexus-payment-resolution | buy | 4400 | OQ-191 | undecided | undecided | undecided | undecided |
+
+On a confirmed pre-call abort, roll back reservations. Record `payment-not-started` in
+`nexus-failure` with `503 | abort_marker | none | no` and in `nexus-outcome` with
+`rollback | abort_marker | none | none`. Omit retry hints. If the marker cannot be confirmed,
+hold the attempt and reconcile the primary and provider records before any further action.
+
+For `x-nexus-lookup-only`, separate the approval for manual lookup (`basis`) from the
+approval for timing, rate class and intent validation (`controlsBasis`). Until the latter
+is answered, use `undecided`, omit `Idempotency-Intent` from parameters and hold rollout.
+Once approved, require submit without the flag or lookup with `Idempotency-Lookup-Only: true`.
+Reject inconsistent or missing signals. A separately authorized read-only lookup may wait
+beyond the original deadline. Match its delay to the 409 response, disable automatic retries
+and return 404 for an aborted attempt (`aborted: 404`).
 
 For each sale transition declare `nexus-sale-version` with the operation ID, authenticated
 GET operation ID, field name, `match` and `increment` in the same three reports. Require
@@ -350,6 +362,10 @@ For capped membership grants, join `nexus-grant-queue` across the same reports. 
 capacity, alert and expiry minutes, the ticket and receipt policy, in-flight hold,
 single slot release, identity review, saturation control and an answered decision ID.
 Retain old receipts when issuing a new ticket or keep a separate history when reusing a row.
+Record grant creation in `creation` with `initial` set to `registerMember`, `reissue` to
+`reissueGrant`, `to` to `PENDING` and `capacity` to `acquire-once`. A confirmed refusal uses
+`confirmAbsent` to return from `IN_PROGRESS` to `PENDING` while retaining the slot. An uncertain
+result enters `UNKNOWN`. Set `duplicate_attempt` to `{"same":"replay","different":"reject"}`.
 Test saturation, concurrent reapplication, replay of old receipts and uncertain grants.
 
 When historical states refer to a payment write, include matching rows in the data
@@ -398,7 +414,7 @@ test or a record ID still requires independent verification.
 | `x-nexus-write-window` | Nonpayment writes budget the wait, response reserve, delay and retry against the original deadline. A stop after an in-flight 409 has zero retry time and no retry hint. Match creation and registration failures to the stored outcome and replay header. |
 | `nexus-context`, `nexus-lifecycle` | Join aggregate ID, context and primary key to the model. Check stock fields, payment attempts, reversible sale changes, grant terminal states and legacy read-only orders. Reissue creates a linked ticket. A duplicate event cannot release a second slot. |
 | `nexus-legacy-check` | Match pre-cutover exceptions in the migration plan and data design. Record missing or unknown states and invalid prices separately. Match list `firstPage` to the detail limit. Distinguish foreign owner (404) from invalid item cursor (400). |
-| `nexus-closure`, `nexus-pause` | Hold the planned stop while the limit or measurements are missing. Emergency closure requires incident approval and existing ingress controls. Keep temporary 503 responses separate from retirement and shutdown evidence. |
+| `nexus-closure`, `nexus-pause` | Hold the planned stop while the limit or measurements are missing. Record emergency authority and existing ingress controls separately. For routes permanently retired without replacement, preserve the approved 404 or 410 and its decision ID during a pause. Verify actual shutdown separately. |
 | `nexus-opening` | Compare each opening's direct requirements and local guards with the step table and operation requirements. A transitive dependency with a missing direct reference differs from an unreachable prerequisite. |
 | `nexus-upgrade` | Link both application and platform inventory to the plan. Draw support check, series upgrade, authentication, SQL and behavior regressions, rescoring and deployment in dependency order. A recorded result still needs independent verification. |
 | `x-nexus-rejections` | Record rollback, replay, audit and the decision ID per failure reason. Multiple reasons may share one HTTP status. An optional replay header applies only to stored results. |

@@ -105,7 +105,8 @@ class Alignment(unittest.TestCase):
                        for (a, b), event in zip(edges, events)]
         creation = dict(initial="registerMember", reissue="reissueGrant", to="PENDING", capacity="acquire-once")
         machine = dict(initial_state="PENDING", terminal_states=terminal, transitions=transitions,
-                       reissue="new-linked", reissue_from=["REJECTED", "EXPIRED"], creation=creation)
+                       reissue="new-linked", reissue_from=["REJECTED", "EXPIRED"], creation=creation,
+                       duplicate_attempt={"same": "replay", "different": "reject"})
         commands = set(events) | {"registerMember", "reissueGrant"}
         self.assertTrue(history.grant_lifecycle(machine, commands))
         for name in ("registerMember", "reissueGrant", "confirmAbsent"):
@@ -114,8 +115,11 @@ class Alignment(unittest.TestCase):
         for change in (dict(event="markUnknown"), dict(release="once")):
             altered = transitions[:-1] + [dict(transitions[-1], **change)]
             self.assertFalse(history.grant_lifecycle(dict(machine, transitions=altered), commands))
-        for value in (None, dict(creation, capacity="skip"), dict(creation, reissue="startGrant")):
+        for value in (None, dict(creation, capacity="skip"), dict(creation, reissue="startGrant"),
+                      dict(creation, initial=[])):
             self.assertFalse(history.grant_lifecycle(dict(machine, creation=value), commands))
+        for value in (None, {"same": "ignore", "different": "replay"}):
+            self.assertFalse(history.grant_lifecycle(dict(machine, duplicate_attempt=value), commands))
         for source in ("IN_PROGRESS", "UNKNOWN", "COMPLETED"):
             extra = dict(transitions[-2], **{"from": source})
             self.assertFalse(history.grant_lifecycle(dict(machine, transitions=transitions + [extra]), commands))
