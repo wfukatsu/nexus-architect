@@ -543,6 +543,26 @@ def role_matches(role, model, machine, reads):
     return False
 
 
+def predicate_names(commands, specs):
+    """Index each guard by command, rejecting ambiguous and incomplete bindings."""
+    if labels([s["name"] for s in specs]) is None:
+        return None
+    predicates = {}
+    for spec in specs:
+        users = labels(spec.get("used_by"))
+        if (not users or not users <= commands.keys() or not spec.get("predicate")
+                or any(commands[n].get("guard") != spec["predicate"] or n in predicates for n in users)):
+            return None
+        predicates.update(dict.fromkeys(users, spec["name"]))
+    return predicates if predicates.keys() == commands.keys() else None
+
+
+def cell_matches(cell, expected):
+    if isinstance(expected, list):
+        return labels([v.strip() for v in cell.split(",")]) == labels(expected)
+    return cell == expected
+
+
 def aggregate_evidence(files, model, role, primary, row):
     """Match lifecycle evidence to the named document, never a similar table on another aggregate."""
     key, path = model["id"], model["document"]
@@ -554,16 +574,8 @@ def aggregate_evidence(files, model, role, primary, row):
         yield model_gap("aggregate_lookup_conflict", key, row, loc)
         return
     commands = {c["name"]: c for c in model["commands"]}
-    specs = model.get("specifications") or []
-    predicates = {}
-    for spec in specs:
-        users = labels(spec.get("used_by"))
-        if (not users or not users <= commands.keys() or not spec.get("predicate")
-                or any(commands[n].get("guard") != spec["predicate"] or n in predicates for n in users)):
-            yield model_gap("aggregate_predicate_conflict", key, row, loc)
-            return
-        predicates.update(dict.fromkeys(users, spec["name"]))
-    if predicates.keys() != commands.keys() or labels([s["name"] for s in specs]) is None:
+    predicates = predicate_names(commands, model.get("specifications") or [])
+    if predicates is None:
         yield model_gap("aggregate_predicate_conflict", key, row, loc)
         return
     expected = {
@@ -584,10 +596,8 @@ def aggregate_evidence(files, model, role, primary, row):
             continue
         for item in sorted(expected[tag].keys() | actual.keys()):
             found = actual.get(item)
-            if (not found or item not in expected[tag] or any(
-                    (labels([v.strip() for v in cell.split(",")]) != labels(value)
-                     if isinstance(value, list) else cell != value)
-                    for cell, value in zip(found["fields"], expected[tag][item]))):
+            if (not found or item not in expected[tag] or not all(
+                    cell_matches(cell, value) for cell, value in zip(found["fields"], expected[tag][item]))):
                 yield model_gap("aggregate_document_conflict", key, row, found or loc)
 
 
