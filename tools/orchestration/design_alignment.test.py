@@ -56,6 +56,20 @@ def kinds(issues):
 
 
 class Alignment(unittest.TestCase):
+    def test_payment_links_cover_decline_and_reconciliation_on_the_same_aggregate(self):
+        commands = {}
+        links = []
+        for command, rule in (("recordSuccess", "INV-1"), ("recordDecline", "INV-2"), ("reconcile", "INV-2")):
+            commands["AGG-042", command] = (dict(name="Payment", invariants=[]), dict(preserves=[rule]))
+            links.append(dict(aggregate="AGG-042", command=command, invariants=[rule]))
+        spec = {"x-nexus-transaction": "payment", "x-nexus-commands": links}
+        self.assertIsNone(history.command_error("buy", spec, commands))
+        for index in range(3):
+            truncated = dict(spec, **{"x-nexus-commands": links[:index] + links[index+1:]})
+            self.assertEqual("missing_payment_command", history.command_error("buy", truncated, commands))
+        links[-1]["invariants"] = ["INV-1"]
+        self.assertEqual("write_command_conflict", history.command_error("buy", spec, commands))
+
     def test_read_window_respects_backoff_and_the_original_deadline(self):
         read = """paths:
   /objects:
