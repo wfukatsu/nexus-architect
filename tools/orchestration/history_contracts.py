@@ -7,7 +7,7 @@ from adapters import require
 import contract_semantics
 import milestones
 from operation_contracts import API
-from access_rules import table
+from access_rules import table, answered_questions
 import inputs  # noqa: F401 — load tools/lib on the standalone CLI
 import aggregate_manifest
 import domain_event_catalog
@@ -17,7 +17,10 @@ import state_machine_manifest
 MODELS = (aggregate_manifest.MANIFEST_PATH, state_machine_manifest.MANIFEST_PATH,
           domain_event_catalog.CATALOG_PATH)
 KEYWORDS = {"type", "maximum", "minimum", "minLength", "maxLength", "minItems", "maxItems", "pattern"}
-SECTIONS = {"textLimits", "page", "states", "irregular"}
+SECTIONS = {"textLimits", "page", "firstPage", "states", "irregular"}
+LEGACY = ("field", "reason", "action", "stage", "basis", "result", "evidence")
+LIFECYCLE = ("aggregate", "context", "role", "primary")
+BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
 DATA = "reports/03_design/data-layer-design.md"
 TARGET = "reports/03_design/target-architecture.md"
 MODEL = ("aggregate", "machine", "event", "scope")
@@ -27,6 +30,22 @@ TRANSITION = ("operationId", "machine", "trigger", "unit", "integration", "same"
 
 def prompt(phase):
     detail = phase_prompt(phase)
+    if phase == "redesign":
+        detail += (" In the bounded context redesign give | nexus-context | aggregate | context | "
+                   "using each supplied aggregate ID and its canonical context name. ")
+    if phase == "design-api":
+        detail += (" For nested history give firstPage in x-nexus-history with field, next, limit, detail "
+                   "(operation ID), terminal omit. Use string status codes. ")
+    if phase in ("design-microservices", "design-data-layer"):
+        detail += (" In the migration and data plans repeat | nexus-legacy-check | " + " | ".join(LEGACY)
+                   + " | for invalid-price, missing-status and unknown-status where applicable. Use hold or "
+                   "quarantine, pre-cutover, answered question ID or undecided, untested and - until verified. ")
+    if phase == "design-data-layer":
+        detail += (" For inventory, product, payment, member grants and order history give | nexus-lifecycle | "
+                   "aggregate | context | role | primary | with aggregate ID, context name, inventory/product/"
+                   "payment/member/order and root key. Separate quantity, reserved and version, payment primary "
+                   "key and attemptId, rejection and reconciliation. Link product and grant transitions, "
+                   "terminal release once and new linked reissue. Separate transient states from legacy_read_only. ")
     if phase in ("design-microservices", "design-data-layer", "design-api"):
         detail += (" In the target architecture, data design or operation contracts, when citing a supplied "
                    "aggregate with a state machine and event, list all three JSON paths in input_files. "
@@ -62,7 +81,7 @@ def phase_prompt(phase):
                 "to fields to exact JSON Schema constraints. textLimits maps fields to original maximum lengths. "
                 "For irregular legacy amounts and quantities set irregular to quarantine or a map of read "
                 "fields to constraints. For detail pages specify page {field, limit, cursor, scope: owner-record, "
-                "terminal: empty or 4xx string, invalid: 4xx string, foreign: '404', empty: allow or quarantine}. "
+                "terminal: empty, invalid: '400', foreignOwner: '404', foreignItem: '400', empty: allow or quarantine}. "
                 "For lifecycle data give states {field, aggregate, current, legacy, write} with disjoint arrays "
                 "of current and read-only labels and the creating operationId. Check the aggregate, state machine "
                 "and event catalog. Use unknown for unresolved choices. Never relax input rules for old data. ")
@@ -146,10 +165,18 @@ def valid_page(page, output, responses, loc, doc, spec):
     if not any(p.get("in") == "query" and p.get("name") == page.get("cursor")
                and not p.get("required") for p in params):
         return False
-    failures = [page.get("invalid"), page.get("foreign")]
+    if "foreignOwner" in page or "foreignItem" in page:
+        if ("foreign" in page or page.get("invalid") != "400" or page.get("foreignItem") != "400"
+                or page.get("foreignOwner") != "404"):
+            return False
+        failures = ["400", "404"]
+    else:
+        if page.get("foreign") != "404":
+            return False
+        failures = [page.get("invalid"), page.get("foreign")]
     if page.get("terminal") != "empty":
         failures.append(page.get("terminal"))
-    if page.get("foreign") != "404" or not all(
+    if not all(
             isinstance(code, str) and len(code) == 3 and code.isdigit()
             and code.startswith("4") and code in responses for code in failures):
         return False
@@ -375,11 +402,134 @@ def model_references(files):
                 yield gap("model_reference_conflict", line)
 
 
+def valid_first_page(first, batch, output, details):
+    if not isinstance(first, dict) or not isinstance(first.get("detail"), str):
+        return False
+    page = details.get(first["detail"])
+    if not isinstance(page, dict):
+        return False
+    field, cursor, _, _, size = batch["fields"][:5]
+    return (first.get("field") == field and first.get("next") == cursor
+            and first.get("terminal") == "omit" and page.get("terminal") == "empty"
+            and page.get("foreignOwner") == "404" and page.get("foreignItem") == "400"
+            and field.split(".")[-1] == page.get("field") and output.get(field, {}).get("minItems", 0) == 0
+            and type(first.get("limit")) is int and str(first["limit"]) == size
+            and first["limit"] == page.get("limit"))
+
+
+def model_gap(kind, subject, *rows):
+    return dict(topic="history", kind=kind, severity="critical", operations=[subject],
+                locations=[dict(path=r["path"], line=r["line"]) for r in rows if r])
+
+
+def legacy_checks(files):
+    answers = answered_questions(files)
+    data, migration = (table(files, path, "nexus-legacy-check", LEGACY, 2)
+                       for path in (DATA, milestones.MIGRATION))
+    roles = {r["fields"][1] for r in table(files, DATA, "nexus-lifecycle", LIFECYCLE).values()}
+    required = set()
+    if "product" in roles:
+        required.add("invalid-price")
+    if "order" in roles:
+        required.update(("missing-status", "unknown-status"))
+    for missing in sorted(required - {reason for _, reason in data.keys() | migration.keys()}):
+        yield model_gap("legacy_check_missing", missing, dict(path=DATA, line=None))
+    for key in sorted(data.keys() | migration.keys()):
+        rows = data.get(key), migration.get(key)
+        action, stage, basis, result, proof = (rows[0] or rows[1])["fields"]
+        if (not all(rows) or rows[0]["fields"] != rows[1]["fields"] or stage != "pre-cutover"
+                or action not in ("hold", "quarantine") or result not in ("untested", "passed")
+                or (result == "untested") != (proof == "-")):
+            kind = "legacy_check_conflict"
+        elif result == "untested" or basis not in answers:
+            kind = "legacy_check_pending"
+        else:
+            kind = "legacy_check_unverified"
+        yield model_gap(kind, key[1], *rows)
+
+
+def grant_lifecycle(machine, commands):
+    terminal = {"COMPLETED", "REJECTED", "EXPIRED"}
+    required = {("PENDING", "IN_PROGRESS"), ("IN_PROGRESS", "UNKNOWN"),
+                ("IN_PROGRESS", "COMPLETED"), ("UNKNOWN", "COMPLETED"),
+                ("UNKNOWN", "PENDING"), ("PENDING", "REJECTED"), ("PENDING", "EXPIRED")}
+    return (machine.get("initial_state") == "PENDING" and set(machine["terminal_states"]) == terminal
+            and machine.get("reissue") == "new-linked" and "reissueGrant" in commands
+            and machine.get("reissue_from") == ["REJECTED", "EXPIRED"]
+            and {(t["from"], t["to"]) for t in machine["transitions"]} == required
+            and all(t["event"] in commands and t.get("release") == ("once" if t["to"] in terminal else "hold")
+                    for t in machine["transitions"]))
+
+
+def role_matches(role, model, machine, reads):
+    fields = {m["name"] for m in model["members"] if m["kind"] == "value"}
+    commands = {c["name"] for c in model["commands"]}
+    if role == "inventory":
+        covered = {c for rule in model.get("specifications", []) for c in rule["used_by"]}
+        return ({"quantity", "reserved", "version"} <= fields
+                and {"reserveAndConfirm", "initializeStock", "restockInventory"} <= covered & commands)
+    if role == "payment":
+        return ("attemptId" in fields and all(m.get("identity") != "attemptId" for m in model["members"])
+                and {"recordSuccess", "recordDecline", "reconcile"} <= commands)
+    if (not machine or machine["aggregate"] != model["name"]
+            or machine["bounded_context"] != model["bounded_context"]
+            or any(t["idempotency"] != "ignore" or t["consistency"] != "local" for t in machine["transitions"])):
+        return False
+    if role == "product":
+        return (bool({"version", "ProductVersion"} & fields)
+                and {"suspendProduct", "resumeProduct"} <= commands
+                and {(t["from"], t["to"], t["event"], t.get("conflict")) for t in machine["transitions"]}
+                == {("ACTIVE", "SUSPENDED", "suspendProduct", 409), ("SUSPENDED", "ACTIVE", "resumeProduct", 409)})
+    if role == "member":
+        return (any(m.get("identity") == "receiptId" and m["kind"] == "entity" for m in model["members"])
+                and grant_lifecycle(machine, commands))
+    if role == "order":
+        rules = [r for group in reads.values() for r in group if r.get("aggregate") == model["name"]]
+        legacy = labels(machine.get("legacy_read_only"))
+        return (rules and legacy and all(labels(r.get("legacy")) == legacy for r in rules)
+                and machine.get("transient") == [machine["initial_state"]]
+                and machine.get("origin") == "legacy-read-only"
+                and not (legacy & set(machine["terminal_states"])))
+    return False
+
+
+def lifecycle_checks(files, reads):
+    rows = table(files, DATA, "nexus-lifecycle", LIFECYCLE)
+    if not rows:
+        if DATA in files and (table(files, BOUNDS, "nexus-context", ("aggregate", "context"))
+                              or (reads and MODELS[0] in files and "nexus-grant-queue" in files[DATA])):
+            yield model_gap("lifecycle_missing", "*", dict(path=DATA, line=None))
+        return
+    if MODELS[0] not in files:
+        yield model_gap("lifecycle_missing", "*", *rows.values())
+        return
+    try:
+        models = {a["id"]: a for a in json.loads(files[MODELS[0]])["aggregates"]}
+        machines = {m["id"]: m for m in json.loads(files.get(MODELS[1], "{}")).get("machines", [])}
+        contexts = table(files, BOUNDS, "nexus-context", ("aggregate", "context"))
+        for key in sorted(rows.keys() | contexts.keys() | models.keys()):
+            row, context, model = rows.get(key), contexts.get(key), models.get(key)
+            if not row or not model:
+                yield model_gap("lifecycle_missing", key, row, context)
+                continue
+            name, role, primary = row["fields"]
+            roots = [m["identity"] for m in model["members"] if m["kind"] == "root"]
+            if (name != model["bounded_context"] or roots != [primary]
+                    or (BOUNDS in files and (not context or context["fields"] != [name]))
+                    or not role_matches(role, model, machines.get(model.get("state_machine")), reads)):
+                yield model_gap("lifecycle_conflict", key, row, context)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        yield model_gap("lifecycle_conflict", "*", *rows.values())
+
+
 def check(files, parsed):
     results = list(write_coverage(files, parsed))
     results.extend(model_references(files))
+    results.extend(legacy_checks(files))
     machines = None
     batches = table(files, DATA, "nexus-batch", BATCH)
+    details = {op: spec["x-nexus-history"].get("page") for op, _, _, spec in parsed
+               if isinstance(spec.get("x-nexus-history"), dict)}
     reads = {}
     writes = {op: (doc, spec) for op, loc, doc, spec in parsed if loc["method"] in ("post", "put", "patch")}
     for op, loc, doc, spec in parsed:
@@ -402,8 +552,12 @@ def check(files, parsed):
         output = fields(doc, responses[side])
         if op in batches:
             batch = batches.pop(op)
-            if not valid_batch(batch, output, loc):
+            if (not valid_batch(batch, output, loc) or
+                    (("firstPage" in meta or "[]." in batch["fields"][0])
+                     and not valid_first_page(meta.get("firstPage"), batch, output, details))):
                 gap("history_batch_conflict", dict(path=DATA, line=batch["line"]))
+        elif "firstPage" in meta:
+            gap("history_batch_conflict")
         if "textLimits" in meta and not preserves_text(output, meta["textLimits"]):
             gap("history_text_truncated")
         if not strict_inputs(writes, meta.get("strictInputs")):
@@ -425,4 +579,5 @@ def check(files, parsed):
         results.append(dict(topic="history", kind="history_batch_conflict", severity="critical",
                             operations=[op], locations=[dict(path=DATA, line=batch["line"])]))
     results.extend(transition_checks(files, writes, reads))
+    results.extend(lifecycle_checks(files, reads))
     return results

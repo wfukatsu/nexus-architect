@@ -143,7 +143,7 @@ def retry_delays_ms(doc, spec):
         if not isinstance(value, dict):
             continue
         if (name == "idempotency-key-in-flight" or
-                str(value.get("type", "")).endswith("/idempotency-key-in-flight")):
+                re.search(r"[:/]idempotency-key-in-flight$", str(value.get("type", "")))):
             delay = value.get("retry_after_ms", 0)
             require(type(delay) is int and delay >= 0, "invalid in-flight retry_after_ms")
             delays.append(delay)

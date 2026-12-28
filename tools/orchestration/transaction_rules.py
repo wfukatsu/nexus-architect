@@ -21,6 +21,8 @@ PAYMENT = {"not-found": "404", "state-conflict": "409", "amount-overflow": "422"
            "idempotency-key-in-flight": "409"}
 STOCK = {"precondition-failed": "412", "stock-overflow": None, "ledger-missing": None}
 SALE = {"state-conflict": "409", "ledger-missing": None}
+CREATION = {"state-conflict": "409"}
+REGISTRATION = {**CREATION, "forbidden": "403", "service-unavailable": "503"}
 SALE_VERSION = ("operationId", "reader", "field", "compare", "advance")
 NUMERIC = {"payment": (0, 1, 2, 6, 7), "stock": (0, 1), "race": range(5)}
 WAIT = ("operationId", "elapsedMs", "waitMs", "retryMs")
@@ -48,7 +50,14 @@ def prompt(phase):
         return ""
     headers = " ".join("| nexus-" + k + " | " + " | ".join(v) + " |"
                        for k, v in HEADERS.items() if k != "race" or phase == "design-api")
-    return evidence + (" For inventory purchases using synchronous payment and versioned replenishment, add matching "
+    return evidence + (" For registration declare forbidden 403, state-conflict 409 and service-unavailable 503 "
+            "nexus-failure rows. For other creations mark x-nexus-transaction: creation and declare state-conflict "
+            "409. Match durable effects to declined outcomes and expose Idempotency-Replayed only on stored "
+            "responses. For each nonpayment idempotent write with an in-flight 409 give x-timeout-ms and "
+            "x-nexus-write-window with waitUntilMs, reserveMs, retryMs, after409 (stop or bounded), basis "
+            "(answered question ID or undecided). Stop means no retry hint and retryMs zero. For bounded retry "
+            "include the delay and retry inside the original deadline. Never borrow payment lookup rules. "
+            "For inventory purchases using synchronous payment and versioned replenishment, add matching "
             "rows beside nexus-outcome using the appropriate table tags. " + headers +
             " Keep undecided for any missing business decision including numeric limits. Use integer units. "
             "Payment: retryDeadline original includes all waits and retries, reserve time for the response, "
@@ -361,6 +370,50 @@ def upstream_races(files, op, locations):
             yield gap("upstream_stock_race", op, [*locations, dict(path=path, line=line)], "race")
 
 
+def write_window(op, loc, doc, spec, answers):
+    rule = spec.get("x-nexus-write-window")
+    in_flight = payment_evidence.problem_example(doc, spec, "409", "idempotency-key-in-flight")
+    if rule is None and not (loc["replay"] and in_flight):
+        return
+    responses = {str(k): v for k, v in spec.get("responses", {}).items()}
+    conflict = contract_semantics.local(doc, responses.get("409", {}))
+    header = any(h.lower() == "retry-after" for h in conflict.get("headers", {}))
+    delays = payment_evidence.retry_delays_ms(doc, spec)
+    rule = rule if isinstance(rule, dict) else {}
+    total = spec.get("x-timeout-ms")
+    wait, reserve, retry = (rule.get(k) for k in ("waitUntilMs", "reserveMs", "retryMs"))
+    valid = (loc["replay"] and in_flight and "x-nexus-lookup-only" not in spec
+             and all(type(x) is int for x in (total, wait, reserve, retry))
+             and wait >= 0 and reserve > 0 and wait + reserve + retry + max(delays, default=0) <= total
+             and ((rule.get("after409") == "stop" and retry == 0 and not header and not any(delays))
+                  or (rule.get("after409") == "bounded" and retry > 0 and header
+                      and len(set(delays)) == 1 and delays[0] > 0)))
+    if not valid:
+        yield gap("invalid_write_window", op, [loc], "idempotency-key-in-flight")
+    elif not isinstance(rule.get("basis"), str) or rule["basis"] not in answers:
+        yield gap("unverified_write_window", op, [loc], "idempotency-key-in-flight")
+
+
+def creation_checks(op, loc, doc, spec, rows, declined, reasons):
+    responses = {str(k): contract_semantics.local(doc, v) for k, v in spec.get("responses", {}).items()}
+    for reason, code in reasons.items():
+        entries = rows.get((op, "failure", reason))
+        if not entries:
+            yield gap("missing_reason", op, [loc], reason)
+            continue
+        locations = [loc, *entries.values()]
+        _, commits, audit, replay = next(iter(entries.values()))["value"]
+        expected = ["none", sorted(commits.split(",")), audit, code if replay == "yes" else "none"]
+        if (not payment_evidence.problem_example(doc, spec, code, reason)
+                or (code != "409" and (commits, audit, replay) != ("none", "none", "no"))
+                or (code == "409" and (len(declined) != len(DOCUMENTS)
+                                       or any(x["value"] != expected for x in declined.values())))):
+            yield gap("creation_failure_conflict", op, locations, reason)
+        headers = responses.get(code, {}).get("headers", {})
+        if any(h.lower() == "idempotency-replayed" for h in headers) != (replay == "yes"):
+            yield gap("replay_header_conflict", op, locations, reason)
+
+
 def check(files, parsed):
     """Historical reports with neither declarations nor marked operations remain readable."""
     rows = declarations(files)
@@ -379,10 +432,18 @@ def check(files, parsed):
         if op not in operations or operations[op][2].get("x-nexus-transaction") != "sale":
             issues.append(gap("unknown_transaction", op, [
                 dict(path=p, line=r["line"]) for p, r in versions[op].items()], "sale"))
-    for op, (loc, _, spec) in operations.items():
+    for op, (loc, doc, spec) in operations.items():
         role = spec.get("x-nexus-transaction")
+        if role != "payment" and (op, "payment", "") not in rows:
+            issues.extend(write_window(op, loc, doc, spec, answers))
+        timed = "x-nexus-write-window" in spec or (loc["replay"] and "x-timeout-ms" in spec)
+        if role == "creation" or (loc["registration"] and timed):
+            issues.extend(creation_checks(op, loc, doc, spec, rows, outcomes.get((op, "declined"), {}),
+                                          REGISTRATION if loc["registration"] else CREATION))
         if role is not None:
-            require(role in ("payment", "stock", "sale"), "invalid x-nexus-transaction")
+            require(role in ("payment", "stock", "sale", "creation"), "invalid x-nexus-transaction")
+            if role == "creation":
+                continue
             if role == "sale":
                 issues.extend(versioned_sale(op, operations, versions.get(op, {}), rows))
                 for reason in SALE:
@@ -408,11 +469,16 @@ def check(files, parsed):
         roles = [r for r in ("payment", "stock") if (op, r, "") in rows]
         if spec.get("x-nexus-transaction") == "sale":
             roles.append("sale")
+        if loc["registration"]:
+            roles.append("registration")
+        elif spec.get("x-nexus-transaction") == "creation":
+            roles.append("creation")
         if len(roles) != 1 or (tag == "race" and "payment" not in roles):
             issues.append(gap("invalid_transaction_role", op, locations, field))
             continue
         primary = roles[0]
-        expected = {"payment": PAYMENT, "stock": STOCK, "sale": SALE}[primary]
+        expected = {"payment": PAYMENT, "stock": STOCK, "sale": SALE,
+                    "registration": REGISTRATION, "creation": CREATION}[primary]
         if tag == primary:
             reasons = list(expected)
             if tag == "stock" and values[2] == "reject":
