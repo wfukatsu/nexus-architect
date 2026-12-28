@@ -211,6 +211,35 @@ class AccessRules(unittest.TestCase):
         self.change(SPEC, "x-nexus-listener: closed", "x-nexus-listener: public")
         self.assertIn("listener_conflict", self.kinds())
 
+    def test_queue_has_bounded_recovery_and_preserves_receipt_history(self):
+        flow = "| nexus-grant-flow | enroll | stop-new | continue | linked-only | private | generic | grant-only |\n"
+        row = ("| nexus-grant-queue | enroll | 5 | 15 | 1440 | pending-only | new-linked | hold | "
+               "once | reverify-dual | admission | OQ-011 |\n")
+        for path in (API, SECURITY):
+            self.files[path] += flow
+        self.assertIn("missing_grant_queue", self.kinds())
+        for path in (API, SECURITY, access_rules.DATA):
+            self.files[path] = self.files.get(path, "") + row
+        self.files[MIGRATION] = self.files[MIGRATION].replace(
+            "full,", "full,continue-pending,expire,reject,reapply,deliver,notify,saturation,"
+                     "release-once,hold-unknown,receipt-replay,concurrent-reapply,")
+        self.assertEqual({"unconfirmed_users", "unconfirmed_shutdown"}, self.kinds())
+        for old, new in (("5 | 15", "0 | 15"), ("1440", "15"), ("pending-only", "all"),
+                         ("new-linked", "reuse"), ("hold", "expire"), ("once", "twice"),
+                         ("reverify-dual", "auto"), ("admission", "none")):
+            with self.subTest(new=new):
+                self.change(access_rules.DATA, row, row.replace(old, new))
+                self.assertIn("grant_queue_conflict", self.kinds())
+                self.assertIn("unsafe_grant_queue", self.kinds())
+                self.change(access_rules.DATA, row.replace(old, new), row)
+        self.change(API, "admission", "undecided")
+        self.assertIn("undecided_grant_queue", self.kinds())
+        self.change(SECURITY, row, row.replace("OQ-011", "OQ-012"))
+        self.assertIn("unverified_grant_queue_basis", self.kinds())
+        self.change(MIGRATION, "release-once,", "")
+        self.assertIn("missing_access_tests", self.kinds())
+        self.assertIn("nexus-grant-queue", access_rules.prompt("design-data-layer"))
+
     def test_retirement_pin_and_separate_evidence(self):
         self.files[OVERVIEW] += "| nexus-retirement-policy | POST /legacy | 404 | OQ-011 |\n"
         self.files[OVERVIEW] += "| nexus-retirement-policy | GET /legacy/{id} | unknown | OQ-012 |\n"

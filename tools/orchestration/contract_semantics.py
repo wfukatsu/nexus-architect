@@ -6,6 +6,7 @@ import milestones
 import operation_contracts as contracts
 
 CASES = ("success", "declined", "unknown")
+PRECHARGE = "payment-not-started"
 OUTCOME = ("operationId", "case", "savepoint", "commits", "audit", "replay")
 FIELD = ("operationId", "side", "field", "presence", "maxItems", "reject")
 
@@ -35,7 +36,7 @@ def declarations(files, documents):
     for path in documents:
         for line, (op, case, save, commits, audit, replay) in milestones.rows(files, path, "nexus-outcome", OUTCOME):
             entries = outcomes.setdefault((op, case), {})
-            require(case in CASES and path not in entries and
+            require(case in (*CASES, PRECHARGE) and path not in entries and
                     all(re.fullmatch(milestones.TOKEN, s) for s in (op, save, audit, replay))
                     and re.fullmatch(r"[2-5]\d\d|none|reconcile|undecided", replay),
                     f"invalid or duplicate nexus-outcome in {path}:{line}")
@@ -146,7 +147,8 @@ def check(files, documents, parsed):
     responses = {op: (loc, {str(k) for k in spec.get("responses", {})}) for op, loc, _, spec in parsed}
     operations = {op for op, _ in outcomes} | {op for op, _ in contracts.writes(files, parsed)}
     for op in sorted(operations):
-        for case in CASES:
+        cases = (*CASES, PRECHARGE) if (op, PRECHARGE) in outcomes else CASES
+        for case in cases:
             entries = outcomes.get((op, case), {})
             locations = [entries.get(p, dict(path=p, line=None)) for p in documents]
             values = [r["value"] for r in entries.values()]

@@ -323,6 +323,35 @@ flight, and return 409 only for identical content still running at the wait dead
 The checker compares the minimum Retry-After and in-flight example delay with the
 remaining response reserve. A longer wait requires a decision about the next request.
 
+For a marked payment, put the same settlement row in the data, API and security reports.
+The latest start includes earlier work and waiting. Add the full payment cap, a positive
+commit budget and the response reserve. The sum must fit the original deadline. A measured
+shorter payment cannot substitute for the cap. Keep unapproved fields `undecided`.
+
+| nexus-settlement | operationId | lastStartMs | commitMs | uncertain | beforeCall | expiredKey | identityHours | basis |
+|---|---|---|---|---|---|---|---|---|
+| nexus-settlement | buy | 4300 | 100 | hold | rollback-retain | reject | undecided | undecided |
+
+Document a pre-call abort as `payment-not-started` (503, no committed business effects,
+no cached response). Give the same case in `nexus-outcome` with `rollback | none | none | none`.
+Roll back reservations and keep a marker to prevent duplicate execution.
+Reconcile uncertain outcomes. Define how long the identifier remains after the response expires.
+Use `x-nexus-lookup-only` only for approved, separately authorized manual checks. Require
+`Idempotency-Intent` (submit or lookup) independently of the optional lookup-only flag.
+Reject inconsistent or missing signals. A proven read-only lookup may wait beyond the
+original deadline. Its delay must agree with the 409 response and automatic retries must be zero.
+
+For each sale transition declare `nexus-sale-version` with the operation ID, authenticated
+GET operation ID, field name, `match` and `increment` in the same three reports. Require
+the same nonnegative integer bounds on the read, write request and success responses.
+Use 409 `state-conflict` for a stale sale version and 412 `precondition-failed` for stale replenishment.
+
+For capped membership grants, join `nexus-grant-queue` across the same reports. Specify
+capacity, alert and expiry minutes, the ticket and receipt policy, in-flight hold,
+single slot release, identity review, saturation control and an answered decision ID.
+Retain old receipts when issuing a new ticket or keep a separate history when reusing a row.
+Test saturation, concurrent reapplication, replay of old receipts and uncertain grants.
+
 When historical states refer to a payment write, include matching rows in the data
 design and the migration plan. Choose `separate` with `new-only` for read-only legacy
 records outside the new uniqueness constraint, or `assign` with `all` for mapped IDs.

@@ -20,7 +20,8 @@ PAYMENT = {"not-found": "404", "state-conflict": "409", "amount-overflow": "422"
            "payment-declined": "422", "outcome-unknown": "503", "idempotency-key-reuse": "422",
            "idempotency-key-in-flight": "409"}
 STOCK = {"precondition-failed": "412", "stock-overflow": None, "ledger-missing": None}
-SALE = {"precondition-failed": None, "ledger-missing": None}
+SALE = {"state-conflict": "409", "ledger-missing": None}
+SALE_VERSION = ("operationId", "reader", "field", "compare", "advance")
 NUMERIC = {"payment": (0, 1, 2, 6, 7), "stock": (0, 1), "race": range(5)}
 WAIT = ("operationId", "elapsedMs", "waitMs", "retryMs")
 LOAD = ("operationId", "scope", "workload", "elapsedMs", "waitMs", "callMs", "concurrency",
@@ -61,8 +62,13 @@ def prompt(phase):
             "precondition-failed, stock-overflow, ledger-missing and stopped if rejected. Verify matching "
             "versions succeed and stale versions leave quantities unchanged. On rejection include only "
             "durable records (comma-separated replay, audit_outbox, *_audit or none), audit none/local/outbox, "
-            "replay yes/no/reconcile. For sale changes list precondition-failed and ledger-missing too. "
-            "For stock and sale use precondition-failed for the declined outcome. Keep undecided effects "
+            "replay yes/no/reconcile. For sale changes list state-conflict (409) and ledger-missing. "
+            "Use precondition-failed (412) only for stock. For each sale write include "
+            "| nexus-sale-version | operationId | reader | field | compare | advance | "
+            "with the managed GET operation ID, version field name, match, increment. Use the same required "
+            "nonnegative integer field and bounds in GET, required JSON request and every success response. "
+            "Record the version in the aggregate and storage. Include a state-conflict Problem example. "
+            "Keep undecided effects "
             "undecided there and in recovery. Distinguish physical outbox from logical audit labels. " +
             ("Mark these OpenAPI writes x-nexus-transaction: payment, stock or sale. On stock-conflict "
              "recovery use the same durable tokens as the failure row, or unknown with result undecided. "
@@ -177,8 +183,11 @@ def stock_errors(values, doc, spec):
         yield "stock_schema_conflict"
 
 
-def stock_conflicts(files, op, entries, decline):
+def stock_conflicts(files, op, entries, decline, reason):
     """Compare the version rejection only, irrespective of other reasons sharing its status."""
+    if reason == "state-conflict" and set(decline) != set(DOCUMENTS):
+        yield gap("stock_outcome_conflict", op, list(entries.values()), reason)
+        return
     for path, row in decline.items():
         if path not in entries:
             continue
@@ -189,7 +198,7 @@ def stock_conflicts(files, op, entries, decline):
             modes.update(s.removesuffix("_audit") for s in effects if s.endswith("_audit"))
         expected = {"yes": status, "no": "none"}.get(replay, "undecided")
         if effects != commits.split(",") or saved != expected or owner not in modes:
-            yield gap("stock_outcome_conflict", op, [entries[path], row], "precondition-failed")
+            yield gap("stock_outcome_conflict", op, [entries[path], row], reason)
             break
     if API not in entries:
         return
@@ -206,7 +215,47 @@ def stock_conflicts(files, op, entries, decline):
                 or (replay != "yes" and re.search(r"412を保存し|save 412\b", claim, re.I))
                 or (audit in ("undecided", "none") and re.search(r"監査あり|audit recorded", claim, re.I))):
             yield gap("stock_recovery_conflict", op, [entries[API], dict(path=API, line=line)],
-                      "precondition-failed")
+                      reason)
+
+
+def version_bounds(doc, body, field):
+    media = contract_semantics.local(doc, body).get("content", {}).get("application/json", {})
+    schema = contract_semantics.local(doc, media.get("schema", {}))
+    if schema.get("type") != "object" or field not in schema.get("required", []):
+        return None
+    node = contract_semantics.local(doc, schema.get("properties", {}).get(field, {}))
+    low, high = node.get("minimum"), node.get("maximum")
+    if (node.get("type") != "integer" or node.get("nullable") or type(low) is not int or low < 0
+            or (high is not None and (type(high) is not int or high <= low))):
+        return None
+    return low, high, node.get("format")
+
+
+def versioned_sale(op, operations, entries, rows):
+    loc, doc, spec = operations[op]
+    locations = [loc] + [dict(path=p, line=r["line"]) for p, r in entries.items()]
+    if ((op, "failure", "precondition-failed") in rows
+            or not payment_evidence.problem_example(doc, spec, "409", "state-conflict")):
+        yield gap("sale_reason_conflict", op, locations, "state-conflict")
+    if len(entries) != len(DOCUMENTS):
+        yield gap("missing_sale_version", op, locations, "sale")
+        return
+    reader, field, compare, advance = entries[API]["value"]
+    source = operations.get(reader)
+    if (len({tuple(r["value"]) for r in entries.values()}) != 1
+            or not re.fullmatch(milestones.TOKEN, field) or (compare, advance) != ("match", "increment")
+            or not source or source[0]["method"] != "get" or not source[0]["authenticated"]):
+        yield gap("sale_version_conflict", op, locations, "sale")
+        return
+    body = contract_semantics.local(doc, spec.get("requestBody", {}))
+    bounds = version_bounds(doc, body, field)
+    invalid = body.get("required") is not True or bounds is None
+    for _, contract, operation in (source, operations[op]):
+        success = [v for k, v in operation.get("responses", {}).items() if re.fullmatch(r"2\d\d", str(k))]
+        if not success or any(version_bounds(contract, obj, field) != bounds for obj in success):
+            invalid = True
+    if invalid:
+        yield gap("sale_version_conflict", op, [*locations, source[0]], "sale")
 
 
 def overflow_problem(doc, spec, status):
@@ -221,7 +270,7 @@ def overflow_problem(doc, spec, status):
                and str(v.get("status", status)) == status for v in examples)
 
 
-def wait_errors(files, rows):
+def wait_errors(files, rows, lookup_ops=()):
     for line, (op, elapsed, wait, retry) in milestones.rows(files, API, "nexus-wait", WAIT):
         loc = dict(path=API, line=line)
         require(all(re.fullmatch(r"[0-9]{1,19}", val) for val in (elapsed, wait, retry)),
@@ -231,13 +280,15 @@ def wait_errors(files, rows):
             yield gap("missing_transaction", op, [loc], "payment")
             continue
         total, reserve = budget["value"][:2]
+        if op in lookup_ops and int(retry):
+            yield gap("automatic_payment_retry", op, [loc, budget], "wait")
         if "undecided" not in (total, reserve):
             available = max(0, int(total) - int(elapsed) - int(reserve))
             if int(elapsed) > int(total) or int(wait) + int(retry) > available:
                 yield gap("deadline_exceeded", op, [loc, budget], "wait")
 
 
-def load_checks(files, rows, answers):
+def load_checks(files, rows, answers, settlements=None):
     for line, (op, scope, workload, *sample, basis) in milestones.rows(files, API, "nexus-load", LOAD):
         loc = dict(path=API, line=line)
         plan = rows.get((op, "payment", ""), {}).get(API)
@@ -247,6 +298,8 @@ def load_checks(files, rows, answers):
         if basis not in answers:
             yield gap("unverified_load_basis", op, [loc], "payment")
         total, reserve, call, _, _, _, parallel, pct = plan["value"]
+        settlement = (settlements or {}).get(op, {}).get(API)
+        cutoff = settlement["value"][0] if settlement else "undecided"
         if (scope != "isolated" or workload != "same-item" or
                 any(not re.fullmatch(r"[0-9]{1,19}|unknown", s) for s in sample)):
             kind = "invalid_load_sample"
@@ -256,7 +309,8 @@ def load_checks(files, rows, answers):
             elapsed, wait, duration, concurrency, successes, attempts = map(int, sample)
             if not attempts or successes > attempts or not concurrency:
                 kind = "invalid_load_sample"
-            elif duration > int(call) or elapsed + wait + int(call) + int(reserve) > int(total):
+            elif (duration > int(call) or elapsed + wait + int(call) + int(reserve) > int(total)
+                  or (cutoff != "undecided" and elapsed + wait > int(cutoff))):
                 kind = "load_budget_exceeded"
             elif concurrency < int(parallel) or successes * 100 < attempts * int(pct):
                 kind = "load_target_missed"
@@ -310,18 +364,27 @@ def upstream_races(files, op, locations):
 def check(files, parsed):
     """Historical reports with neither declarations nor marked operations remain readable."""
     rows = declarations(files)
-    issues = list(wait_errors(files, rows))
+    settlements = payment_evidence.declarations(files, DOCUMENTS, "nexus-settlement", payment_evidence.SETTLEMENT)
+    versions = payment_evidence.declarations(files, DOCUMENTS, "nexus-sale-version", SALE_VERSION)
+    lookups = {op for op, _, _, spec in parsed if "x-nexus-lookup-only" in spec}
+    issues = list(wait_errors(files, rows, lookups))
     answers = answered_questions(files)
-    issues.extend(load_checks(files, rows, answers))
-    issues.extend(payment_evidence.check(files, parsed, rows, gap))
+    outcomes, _ = contract_semantics.declarations(files, DOCUMENTS)
+    issues.extend(payment_evidence.check(files, parsed, rows, gap, settlements, answers, outcomes))
+    issues.extend(load_checks(files, rows, answers, settlements))
     for op, loc, doc, spec in parsed:
         issues.extend(rejection_checks(op, loc, doc, spec, rows, answers))
     operations = {op: (loc, doc, spec) for op, loc, doc, spec in parsed}
+    for op in sorted(versions):
+        if op not in operations or operations[op][2].get("x-nexus-transaction") != "sale":
+            issues.append(gap("unknown_transaction", op, [
+                dict(path=p, line=r["line"]) for p, r in versions[op].items()], "sale"))
     for op, (loc, _, spec) in operations.items():
         role = spec.get("x-nexus-transaction")
         if role is not None:
             require(role in ("payment", "stock", "sale"), "invalid x-nexus-transaction")
             if role == "sale":
+                issues.extend(versioned_sale(op, operations, versions.get(op, {}), rows))
                 for reason in SALE:
                     if (op, "failure", reason) not in rows:
                         issues.append(gap("missing_reason", op, [loc], reason))
@@ -329,7 +392,6 @@ def check(files, parsed):
                 issues.append(gap("missing_transaction", op, [loc], role))
     if not rows:
         return issues
-    outcomes, _ = contract_semantics.declarations(files, DOCUMENTS)
     for (op, tag, reason), entries in sorted(rows.items()):
         paths = (API,) if tag == "race" else DOCUMENTS
         locations = [entries.get(p, dict(path=p, line=None)) for p in paths]
@@ -366,8 +428,9 @@ def check(files, parsed):
         if any("undecided" in column.split(",") for column in values):
             issues.append(gap("undecided_transaction", op, locations, field))
         if tag == "failure":
-            if primary in ("stock", "sale") and reason == "precondition-failed":
-                issues.extend(stock_conflicts(files, op, entries, outcomes.get((op, "declined"), {})))
+            if ((primary == "stock" and reason == "precondition-failed")
+                    or (primary == "sale" and reason in ("state-conflict", "precondition-failed"))):
+                issues.extend(stock_conflicts(files, op, entries, outcomes.get((op, "declined"), {}), reason))
             if (primary == "stock" and reason == "stock-overflow" and values[0] != "undecided"
                     and not overflow_problem(doc, spec, values[0])):
                 issues.append(gap("missing_stock_overflow_problem", op, locations, reason))

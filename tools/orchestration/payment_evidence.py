@@ -11,10 +11,29 @@ SECURITY = "reports/08_infrastructure/security-design.md"
 ROUTE = ("operationId", "relation", "status", "lookup", "reconcile", "charge")
 HISTORY = ("operationId", "identity", "legacy", "duplicates", "uniqueScope", "recharge")
 HISTORY_PATHS = (DATA, milestones.MIGRATION)
+SETTLEMENT = ("operationId", "lastStartMs", "commitMs", "uncertain", "beforeCall",
+              "expiredKey", "identityHours", "basis")
 
 
 def prompt(phase):
     text = ""
+    if phase in ("design-data-layer", "design-api", "design-security"):
+        text += (" For each synchronous payment include | nexus-settlement | " + " | ".join(SETTLEMENT) +
+                 " |. Latest start plus payment cap, positive commit budget and response reserve must fit "
+                 "the original deadline. Use hold, rollback-retain, reject, positive tombstone hours "
+                 "and an answered policy ID. Use undecided where approval is missing. Give a separate "
+                 "payment-not-started failure (503, none, none, no) and a matching nexus-outcome "
+                 "(payment-not-started, rollback, none, none, none). Roll back all reservations, retain "
+                 "the attempt marker, and never re-charge an expired key. Distinguish this from uncertainty.")
+    if phase == "design-api":
+        text += (" Include a payment-not-started Problem example. If a separate manual lookup is approved, "
+                 "declare x-nexus-lookup-only with basis, header Idempotency-Lookup-Only, value 'true', "
+                 "automaticRetriesAfter409 0, minDelaySeconds matching Retry-After, reauthorize true, "
+                 "createIfAbsent false, sideEffects [], absent/expired 404, uncertain 503, running 409, "
+                 "mismatch 422, timeoutMs, waitMs, rateClass read/write, missingHeader reject-lookup, "
+                 "replayHeader stored-only. Require Idempotency-Key and an independent Idempotency-Intent "
+                 "header (submit or lookup). Reject lost or inconsistent lookup signals. Test gateway "
+                 "preservation. Show zero automatic retry time and no replay marker on lookup misses.")
     if phase == "design-microservices":
         text += (" In target-architecture.md put 503 outcome-unknown on the synchronous payment relation "
                  "in the communication table. Include | nexus-charge | " + " | ".join(ROUTE) +
@@ -104,14 +123,14 @@ def replay_errors(text, op):
         yield "replay_branch_conflict", [dict(path=SECURITY, line=line)]
 
 
-def retry_delay_ms(doc, spec):
+def retry_delays_ms(doc, spec):
     """A 409 for another reason does not set the in-flight retry example."""
     def resolve(value):
         return contract_semantics.local(doc, value)
 
     responses = spec.get("responses", {})
     conflict = resolve(responses.get("409", responses.get(409, {})))
-    delays = [0]
+    delays = []
     for name, header in conflict.get("headers", {}).items():
         if name.lower() == "retry-after":
             floor = resolve(resolve(header).get("schema", {})).get("minimum", 0)
@@ -128,7 +147,94 @@ def retry_delay_ms(doc, spec):
             delay = value.get("retry_after_ms", 0)
             require(type(delay) is int and delay >= 0, "invalid in-flight retry_after_ms")
             delays.append(delay)
-    return max(delays)
+    return delays
+
+
+def problem_example(doc, spec, status, reason):
+    responses = {str(k): v for k, v in spec.get("responses", {}).items()}
+    response = contract_semantics.local(doc, responses.get(status, {}))
+    media = response.get("content", {}).get("application/problem+json", {})
+    examples = [media.get("example")] + [contract_semantics.local(doc, e).get("value")
+                                        for e in media.get("examples", {}).values()]
+    return any(isinstance(v, dict) and re.search(r"[:/]" + re.escape(reason) + "$", str(v.get("type", "")))
+               and str(v.get("status")) == status for v in examples)
+
+
+def manual_lookup(doc, spec, loc, delays, answers):
+    """Only an independently identifiable, authenticated read can outlive the request."""
+    policy = spec.get("x-nexus-lookup-only")
+    if not isinstance(policy, dict) or not loc["authenticated"] or not loc["replay"]:
+        return False
+    expected = dict(header="Idempotency-Lookup-Only", value="true", automaticRetriesAfter409=0,
+                    reauthorize=True, createIfAbsent=False, sideEffects=[], absent=404, expired=404,
+                    uncertain=503, running=409, mismatch=422, missingHeader="reject-lookup",
+                    replayHeader="stored-only")
+    if any(type(policy.get(k)) is not type(v) or policy[k] != v for k, v in expected.items()):
+        return False
+    timeout, wait, seconds = (policy.get(k) for k in ("timeoutMs", "waitMs", "minDelaySeconds"))
+    basis = policy.get("basis")
+    if (not isinstance(basis, str) or basis not in answers or policy.get("rateClass") not in ("read", "write")
+            or any(type(i) is not int for i in (timeout, wait, seconds)) or not 0 <= wait < timeout
+            or seconds <= 0 or set(delays) != {seconds * 1000}):
+        return False
+    responses = {str(k): v for k, v in spec.get("responses", {}).items()}
+    conflict = contract_semantics.local(doc, responses.get("409", {}))
+    if not any(k.lower() == "retry-after" for k in conflict.get("headers", {})):
+        return False
+    headers = {}
+    for scope in (doc["paths"][loc["route"]], spec):
+        for param in scope.get("parameters", []):
+            item = contract_semantics.local(doc, param)
+            if item.get("in") == "header":
+                headers[item["name"].lower()] = item
+    for name, required, values in (("idempotency-lookup-only", False, ["true"]),
+                                   ("idempotency-intent", True, ["lookup", "submit"])):
+        field = headers.get(name, {})
+        schema = contract_semantics.local(doc, field.get("schema", {}))
+        if (field.get("required", False) is not required or schema.get("type") != "string"
+                or schema.get("enum") not in (values, values[::-1])):
+            return False
+    return {"400", "404", "409", "422", "503"} <= responses.keys()
+
+
+def settlement_checks(op, loc, doc, spec, rows, plans, answers, gap, outcomes):
+    entries = plans.get(op, {})
+    sources = [dict(path=p, line=r["line"]) for p, r in entries.items()]
+    if len(entries) != 3:
+        yield gap("missing_settlement", op, [loc, *sources], "payment")
+    if len({tuple(r["value"]) for r in entries.values()}) > 1:
+        yield gap("settlement_conflict", op, [loc, *sources], "payment")
+    errors = set()
+    for path, entry in entries.items():
+        start, commit, uncertain, before, expired, hours, basis = entry["value"]
+        if "undecided" in entry["value"]:
+            errors.add("undecided_settlement")
+        if basis != "undecided" and basis not in answers:
+            errors.add("unverified_settlement_basis")
+        if (uncertain not in ("hold", "undecided") or before not in ("rollback-retain", "undecided")
+                or expired not in ("reject", "undecided")
+                or (hours != "undecided" and not re.fullmatch(r"[1-9][0-9]{0,18}", hours))):
+            errors.add("unsafe_settlement")
+        require(all(re.fullmatch(r"[0-9]{1,19}|undecided", n) for n in (start, commit)),
+                "invalid nexus-settlement budget")
+        budget = rows[op, "payment", ""].get(path)
+        if not budget:
+            continue  # the transaction checker reports the missing companion
+        total, reserve, call = budget["value"][:3]
+        if "undecided" not in (start, commit, total, reserve, call):
+            if (not int(commit) or int(start) + int(commit) + int(call) + int(reserve) > int(total)
+                    or spec.get("x-timeout-ms", int(total)) != int(total)):
+                errors.add("settlement_budget_exceeded")
+    for kind in sorted(errors):
+        yield gap(kind, op, [loc, *sources], "payment")
+    reason = contract_semantics.PRECHARGE
+    failures = rows.get((op, "failure", reason), {})
+    aborted = outcomes.get((op, reason), {})
+    if (len(failures) != 3 or any(f["value"] != ["503", "none", "none", "no"] for f in failures.values())
+            or len(aborted) != 3 or any(r["value"] != ["rollback", ["none"], "none", "none"]
+                                       for r in aborted.values())
+            or not problem_example(doc, spec, "503", reason)):
+        yield gap("precharge_conflict", op, [loc, *failures.values(), *aborted.values()], reason)
 
 
 def historical_writes(parsed):
@@ -139,21 +245,28 @@ def historical_writes(parsed):
             yield states["write"]
 
 
-def check(files, parsed, rows, gap):
+def check(files, parsed, rows, gap, plans, answers, outcomes):
     routes = declarations(files, (TARGET,), "nexus-charge", ROUTE)
     histories = declarations(files, HISTORY_PATHS, "nexus-payment-history", HISTORY)
     legacy = set(historical_writes(parsed))
     payments = {op for op, tag, _ in rows if tag == "payment"}
-    for op in sorted((routes.keys() | histories.keys()) - payments):
+    for op in sorted((routes.keys() | histories.keys() | plans.keys()) - payments):
         yield gap("unknown_transaction", op, list(routes.get(op, {}).values()) +
-                  list(histories.get(op, {}).values()), "payment")
+                  list(histories.get(op, {}).values()) +
+                  [dict(path=p, line=r["line"]) for p, r in plans.get(op, {}).items()], "payment")
     for op, loc, doc, spec in parsed:
         if op not in payments:
             continue
-        delay = retry_delay_ms(doc, spec)
+        delays = retry_delays_ms(doc, spec)
+        lookup = manual_lookup(doc, spec, loc, delays, answers)
+        if "x-nexus-lookup-only" in spec and not lookup:
+            yield gap("unsafe_payment_lookup", op, [loc], "idempotency-key-in-flight")
+        if (op in plans or (op, contract_semantics.PRECHARGE) in outcomes
+                or spec.get("x-nexus-transaction") == "payment"):
+            yield from settlement_checks(op, loc, doc, spec, rows, plans, answers, gap, outcomes)
         for row in rows[op, "payment", ""].values():
             _, reserve, _, deadline, *_ = row["value"]
-            if deadline == "original" and reserve != "undecided" and delay > int(reserve):
+            if not lookup and deadline == "original" and reserve != "undecided" and max(delays, default=0) > int(reserve):
                 yield gap("retry_after_exceeds_deadline", op, [loc, row], "idempotency-key-in-flight")
                 break
         if TARGET in files or spec.get("x-nexus-transaction") == "payment":
