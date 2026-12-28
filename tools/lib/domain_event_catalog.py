@@ -13,6 +13,7 @@ a payload of identities and values — never another aggregate's interior.
 Usage:  python3 tools/lib/domain_event_catalog.py <project_dir>   (exit 1 on violations)
 """
 
+from datetime import datetime
 import json
 import os
 import re
@@ -55,6 +56,56 @@ def aggregate_events(aggregate_manifest):
             if isinstance(event, dict) and _text(event.get("name")):
                 declared.setdefault(event["name"], (agg.get("name"), agg.get("bounded_context")))
     return declared, contexts
+
+
+def _valid_notification(event, catalog, manifest):
+    """Application-local fan-out is published across contexts, with a separate key per recipient."""
+    notice = event.get("notification")
+    if not isinstance(notice, dict):
+        return False
+    roles, controls = notice.get("recipients"), notice.get("controls")
+    token = r"[A-Za-z0-9][A-Za-z0-9_.-]{0,95}"
+    if (not isinstance(roles, list) or not roles
+            or not all(isinstance(r, str) and re.fullmatch(token, r) for r in roles)
+            or len(set(roles)) != len(roles) or not isinstance(controls, dict) or not controls.keys() <= set(roles)):
+        return False
+    for control in controls.values():
+        if (not isinstance(control, dict) or set(control) != {"procedure", "basis"}
+                or not isinstance(control["procedure"], str) or not re.fullmatch(token, control["procedure"])
+                or not isinstance(control["basis"], str) or not re.fullmatch(r"OQ-[0-9]+", control["basis"])):
+            return False
+    contexts = catalog.get("contexts")
+    _, required = aggregate_events(manifest)
+    if (not isinstance(contexts, list) or not all(_text(c) for c in contexts)
+            or len(set(contexts)) != len(contexts) or not set(required or ()) <= set(contexts)):
+        return False
+    try:
+        stamps = [datetime.fromisoformat(str(doc.get("generated_at")).replace("Z", "+00:00"))
+                  for doc in (catalog, manifest) if isinstance(doc, dict)]
+        if any(t.tzinfo is None for t in stamps) or stamps[0] < stamps[-1]:
+            return False
+    except (ValueError, OverflowError):
+        return False
+    payload = event.get("payload")
+    if not isinstance(payload, list) or "recipientRole" in payload:
+        return False
+    # A related identity (e.g. memberId on an order) would collapse separate occurrences.
+    publisher = event.get("publisher")
+    if required and isinstance(publisher, dict):
+        for agg in manifest["aggregates"]:
+            if not isinstance(agg, dict) or agg.get("name") != publisher.get("aggregate"):
+                continue
+            members = agg.get("members", [])
+            if not isinstance(members, list):
+                return False
+            for member in members:
+                if isinstance(member, dict) and member.get("kind") == "root" and _text(member.get("identity")):
+                    if event.get("idempotency_key") != member["identity"] + "+recipientRole":
+                        return False
+    return (event.get("scope") == "published" and event.get("visibility") == "application"
+            and event.get("delivery") == "at-most-once" and notice.get("after_commit") is True
+            and notice.get("on_partial_failure") == "keep-order-no-retry"
+            and any(_text(field) and event.get("idempotency_key") == field + "+recipientRole" for field in payload))
 
 
 def validate_catalog(catalog, aggregate_manifest=None):
@@ -117,6 +168,8 @@ def validate_catalog(catalog, aggregate_manifest=None):
                           % (where, publisher["bounded_context"]))
 
         scope = event.get("scope")
+        if "notification" in event and not _valid_notification(event, catalog, aggregate_manifest):
+            errors.append("%s: invalid application notification delivery, recipients or provenance" % where)
         if scope not in SCOPES:
             errors.append("%s: scope must be one of %s" % (where, "/".join(SCOPES)))
         payload = event.get("payload")

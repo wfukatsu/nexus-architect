@@ -89,6 +89,33 @@ in its contract test):
 - **Completeness** — every event an aggregate declares has a catalog entry. An event the
   manifest emits and the catalog omits is a contract nobody wrote down.
 
+## Application-only notification after commit
+
+For an at-most-once notification across contexts within one application, keep `scope: published`
+and set `visibility: application`. Include the aggregate contexts and the consuming context in
+`contexts`. Date the catalog at or after the aggregate manifest, with an explicit UTC offset.
+Use the publishing aggregate root's payload identity plus the destination role, such as `orderId+recipientRole`, as the
+`idempotency_key`. Resolve the role locally. The payload contains no destination.
+
+Add this event field with the actual roles and approved control references.
+
+```json
+{
+  "notification": {
+    "recipients": ["member", "admin"],
+    "after_commit": true,
+    "on_partial_failure": "keep-order-no-retry",
+    "controls": {"admin": {"procedure": "NOTICE-CHANGE", "basis": "OQ-014"}}
+  }
+}
+```
+
+Mirror the event with `| nexus-notice | event | visibility | contexts | key | recipients | failure |`
+in the Markdown projection. Use comma-separated lists in catalog order. Link the procedure
+to the destination control and its question to the migration test. A procedure ID alone
+does not establish that a change was approved. Test each destination failing independently,
+while attempting every destination once and preserving the committed transaction.
+
 ## Projection frontmatter
 
 The `.md` projection's frontmatter:
