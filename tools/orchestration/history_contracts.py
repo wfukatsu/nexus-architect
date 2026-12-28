@@ -276,6 +276,12 @@ def command_error(op, spec, commands):
         required.update(command.get("also_writes") or [])
     if not required <= touched:
         return "missing_collaborating_command"
+    if spec.get("x-nexus-transaction") == "payment":
+        lifecycle = {"recordSuccess", "recordDecline", "reconcile"}
+        for aggregate in {a for a, name in commands if name == "recordSuccess"}:
+            expected = {(aggregate, name) for name in lifecycle}
+            if expected <= commands.keys() and seen & expected and not expected <= seen:
+                return "missing_payment_command"
     return None
 
 
