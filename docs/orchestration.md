@@ -340,7 +340,21 @@ order after an abort or duplicate prevention after purging identifiers remains u
 |---|---|---|---|---|---|---|---|
 | nexus-payment-resolution | buy | 4400 | OQ-191 | undecided | undecided | undecided | undecided |
 
-On a confirmed pre-call abort, roll back reservations. Record `payment-not-started` in
+The ceiling decision cannot authorize the disposition of an unmatched payment. Map the
+payment aggregate's `recordSuccess`, `recordDecline` and `reconcile` commands with their
+respective invariants. Keep the transient order state distinct from read-only history
+in both the operation contract and the state machine description.
+
+For writes with `x-replay-store`, specify `x-nexus-key-expiry`. Give `responseHours` and
+`identityHours` as positive integers, with identity protection lasting at least as long
+as the response. State how reuse is prevented after expiry and deletion. Use `reject`
+for `expired` and `afterPurge` and cite the answered policy ID in `basis`. Leave pending
+values `undecided`. Keep the hours and expiry behavior consistent with settlement.
+
+While a pre-call abort is proposed, set `x-nexus-proposed-problems.payment-not-started`
+to `undecided` and omit the type from response examples and schemas. After approval
+remove the proposal and provide a 503 example without retry hints. In either case,
+describe the rollback plan. Record `payment-not-started` in
 `nexus-failure` with `503 | abort_marker | none | no` and in `nexus-outcome` with
 `rollback | abort_marker | none | none`. Omit retry hints. If the marker cannot be confirmed,
 hold the attempt and reconcile the primary and provider records before any further action.
@@ -367,6 +381,27 @@ Record grant creation in `creation` with `initial` set to `registerMember`, `rei
 `confirmAbsent` to return from `IN_PROGRESS` to `PENDING` while retaining the slot. An uncertain
 result enters `UNKNOWN`. Set `duplicate_attempt` to `{"same":"replay","different":"reject"}`.
 Test saturation, concurrent reapplication, replay of old receipts and uncertain grants.
+
+Distinguish repeated refusal after identity verification from expiry before verification.
+Use the same row in the operation contract, data design and security design. Give a
+positive limit, operator termination after confirming absence and no active grant,
+hold an unknown result, release once on termination, `review` or `deny` for reissue and
+`count` or `exclude` for downtime. Leave pending decisions visible.
+
+| nexus-grant-refusal | operationId | attemptLimit | termination | unknown | release | reissue | downtime | basis |
+|---|---|---|---|---|---|---|---|---|
+| nexus-grant-refusal | join | undecided | undecided | hold | once | undecided | undecided | undecided |
+
+In the migration plan, deployment guide and security design reserve the `nexus-closure`
+basis for the planned limit. Leave approval `undecided` until emergency authority is
+defined. Record the existing ingress decision separately from emergency approval.
+Give trigger and approver IDs, `joint` or `separate` for admin closure and `deny-first`
+or `pause-first` for precedence. Only a separate, answered decision can support
+`per-incident` approval. No row grants permission to deploy or reopen a route.
+
+| nexus-emergency | operationId | ingressBasis | trigger | approver | adminClosure | precedence | basis |
+|---|---|---|---|---|---|---|---|
+| nexus-emergency | buy | OQ-177 | undecided | undecided | undecided | undecided | undecided |
 
 When historical states refer to a payment write, include matching rows in the data
 design and the migration plan. Choose `separate` with `new-only` for read-only legacy

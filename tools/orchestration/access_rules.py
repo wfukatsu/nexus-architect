@@ -285,11 +285,15 @@ def grant_rules(files, grants, operations, answers):
                 break
 
 
-def refusal_checks(op, records, answers):
+def policy_gaps(op, records, name):
     if not all(records):
-        yield gap("missing_grant_refusal", op, *records)
+        yield gap("missing_" + name, op, *records)
     if len({tuple(r["fields"]) for r in records if r}) > 1:
-        yield gap("grant_refusal_conflict", op, *records)
+        yield gap(name + "_conflict", op, *records)
+
+
+def refusal_checks(op, records, answers):
+    yield from policy_gaps(op, records, "grant_refusal")
     errors = set()
     for row in records:
         if not row:
@@ -470,11 +474,9 @@ def admin_routes(files, parsed, access, answers):
 
 
 def emergency_checks(op, records, planned_basis, approval, answers):
-    if not all(records):
-        yield gap("missing_emergency_policy", op, *records)
-        return
-    if any(r["fields"] != records[0]["fields"] for r in records):
-        yield gap("emergency_policy_conflict", op, *records)
+    conflict = next(policy_gaps(op, records, "emergency_policy"), None)
+    if conflict:
+        yield conflict
         return
     entry, trigger, approver, admin, priority, basis = records[0]["fields"]
     pending = "undecided" in records[0]["fields"]
