@@ -338,6 +338,25 @@ def local_success(machine, event, published, rules):
                     and labels(r.get("legacy")) == labels(rules[0].get("legacy")) for r in rules))
 
 
+def legacy_transition_text(files, machine, op, event):
+    """Limit assertions to the mapped machine and its own document, not unrelated pending states."""
+    document = machine.get("document")
+    old = labels(machine.get("legacy_read_only"))
+    final = labels(machine.get("terminal_states"))
+    if not old or not final or not isinstance(document, str) or not machine.get("transient"):
+        return
+    source = "(?:" + "|".join(map(re.escape, sorted(old))) + ")"
+    target = "(?:" + "|".join(map(re.escape, sorted(final))) + ")"
+    edge = re.compile(rf"\b{source}\s*(?:から|→|->|to)\s*{target}(?:に移|へ遷移|\b)")
+    initial = re.compile(rf"(?:新規の\s*{source}\s*は取引内|new\s+{source}\s+is transient)")
+    for path in (API, document):
+        for number, line in enumerate(files.get(path, "").splitlines(), 1):
+            line = line.replace("`", "")
+            if ((path == document and initial.search(line))
+                    or ((machine["id"] in line or event in line) and edge.search(line))):
+                yield model_gap("legacy_state_in_live_transition", op, dict(path=path, line=number))
+
+
 def transition_checks(files, writes, reads):
     traces = table(files, milestones.MIGRATION, "nexus-transition", TRANSITION)
     if not traces:
@@ -351,6 +370,7 @@ def transition_checks(files, writes, reads):
     for op, row in traces.items():
         model, event, unit, integration, *handling = row["fields"]
         machine = machines.get(model, {})
+        yield from legacy_transition_text(files, machine, op, event)
         start = nodes.get(("migration", integration, "start"), {})
         done = nodes.get(("migration", unit, "pass"), {})
         gate = providers.get(("migration", "order-aggregate-gate"))
