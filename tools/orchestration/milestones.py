@@ -285,13 +285,14 @@ def prerequisites(files, nodes, providers, edges, operations, summaries):
             obligations.append((key[1], key, summary["requires"], summary))
     declared = list(needs(files))
     if GUIDE in files:
-        members = {op for _, (op, role, *rest) in rows(files, operation_contracts.API, "nexus-access", ACCESS)
+        members = {op for _, (op, role, *_) in rows(files, operation_contracts.API, "nexus-access", ACCESS)
                    if role in ("owner", "registration")}
-        for op, key, deps, loc in declared:
-            if op not in members or key[0::2] != ("migration", "open") or "auth-cutover-gate" not in deps:
+        for op, (flow, _, event), deps, loc in declared:
+            if (op not in members or (flow, event) != ("migration", "open")
+                    or "auth-cutover-gate" not in deps):
                 continue
             updates = [(k, d, r) for name, k, d, r in declared
-                       if name == op and k[0::2] == ("update", "open")]
+                       if name == op and k[0] == "update" and k[2] == "open"]
             if not updates:
                 yield gap("member_reopen_conflict", op, [loc], "update")
             for opening, required, row in updates:

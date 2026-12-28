@@ -235,7 +235,7 @@ def auth_sequence(files, declared, graph):
     if not policies and not handoff and not stores:
         return
     answers = answered_questions(files)
-    stages = {row[1]: (row[2], loc) for row, loc in declared}
+    stages = {row[1]: row[2] for row, _ in declared}
     for item in sorted(stores | stages.keys()):
         if handoff.get(item) != "included":
             yield gap("handoff_incomplete", item, dict(path=PLAN, line=None))
@@ -244,8 +244,9 @@ def auth_sequence(files, declared, graph):
             yield gap("auth_sequence_conflict", change, dict(path=PLAN, line=None))
             continue
         (_, migration, regression, order, basis), loc = policies[change]
-        relation = (change in graph.get(migration, ()), migration in graph.get(change, ()))
-        if (regression != stages[change][0] or regression not in graph.get(migration, ())
+        relation = (change in roadmap.reachable(graph, migration),
+                    migration in roadmap.reachable(graph, change))
+        if (regression != stages[change] or regression not in graph.get(migration, ())
                 or len({change, migration, regression}) != 3
                 or relation != {"before": (True, False), "after": (False, True),
                                 "undecided": (False, False)}.get(order)):

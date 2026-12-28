@@ -188,6 +188,10 @@ Score --> Deploy
         self.assertIn("auth_sequence_conflict", errors(s.replace("before", "after")))
         self.assertIn("auth_sequence_pending", errors(s.replace("OQ-011", "undecided")))
         self.assertIn("auth_sequence_conflict", errors(s.replace("Migrate --> Test", "")))
+        pending = s.replace("before | OQ-011", "undecided | undecided").replace("Migrate --> Upgrade", "")
+        self.assertNotIn("auth_sequence_conflict", errors(pending))
+        self.assertIn("auth_sequence_conflict", errors(pending.replace("Check --> Upgrade",
+                      "Check --> Upgrade\nUpgrade --> Prepare\nPrepare --> Migrate")))
         for stage in ("Replay", "Upgrade"):
             self.assertIn("handoff_incomplete", errors(s.replace(f"| nexus-handoff | {stage} | included |", "")))
 

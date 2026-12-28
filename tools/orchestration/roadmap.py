@@ -107,6 +107,16 @@ def issue(kind, op, loc):
                 locations=[dict(path=loc["path"], line=loc["line"])])
 
 
+def reachable(graph, start):
+    seen, todo = set(), [start]
+    while todo:
+        node = todo.pop()
+        if node not in seen:
+            seen.add(node)
+            todo.extend(graph.get(node, ()))
+    return seen
+
+
 def dependencies(files):
     graph, reverse, declared = {}, {}, {}
     for source, label, dest in edges(files.get(PLAN, "")):
@@ -117,12 +127,7 @@ def dependencies(files):
         declared.setdefault(provider, {})[consumer] = loc
     for provider, consumers in declared.items():
         # Any downstream node that also leads back to the prerequisite creates a cycle.
-        upstream, todo = set(), [provider]
-        while todo:
-            node = todo.pop()
-            if node not in upstream:
-                upstream.add(node)
-                todo.extend(reverse.get(node, ()))
+        upstream = reachable(reverse, provider)
         drawn = graph.get(provider, set())
         for consumer in sorted((drawn ^ consumers.keys()) | (upstream & consumers.keys())):
             loc = consumers.get(consumer, dict(path=PLAN, line=None))
