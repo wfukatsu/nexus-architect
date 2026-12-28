@@ -338,6 +338,12 @@ def settlement_checks(op, loc, doc, spec, rows, plans, answers, gap, outcomes):
                 errors.add("settlement_budget_exceeded")
     for kind in sorted(errors):
         yield gap(kind, op, [loc, *sources], "payment")
+    yield from abort_checks(op, loc, doc, spec, entries, rows, answers, gap, outcomes)
+
+
+def abort_checks(op, loc, doc, spec, entries, rows, answers, gap, outcomes):
+    """Check the planned effects even when the public response is still withheld."""
+    sources = [dict(path=p, line=r["line"]) for p, r in entries.items()]
     reason = contract_semantics.PRECHARGE
     failures = rows.get((op, "failure", reason), {})
     aborted = outcomes.get((op, reason), {})

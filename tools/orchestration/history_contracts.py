@@ -48,7 +48,9 @@ def prompt(phase):
         detail += (" In the bounded context redesign give | nexus-context | aggregate | context | "
                    "using each supplied aggregate ID and its canonical context name. ")
     if phase == "design-api":
-        detail += (" For nested history give firstPage in x-nexus-history with field, next, limit, detail "
+        detail += (" For a payment aggregate with recordSuccess, recordDecline and reconcile, map all "
+                   "three commands with their preserved invariants in x-nexus-commands. "
+                   "For nested history give firstPage in x-nexus-history with field, next, limit, detail "
                    "(operation ID), terminal omit. Use string status codes. ")
     if phase in ("design-microservices", "design-data-layer", "design-api"):
         detail += (" In the migration, data and operation contracts repeat | nexus-legacy-check | " + " | ".join(LEGACY)
