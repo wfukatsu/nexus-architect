@@ -6,6 +6,8 @@ import milestones
 from operation_contracts import API, operations as openapi_operations
 
 OVERVIEW = "reports/01_analysis/system-overview.md"
+ACTORS = "reports/01_analysis/actors-roles-permissions.md"
+ADMIN_ROUTE = ("operationId", "route", "role", "listener", "approval", "denied", "response", "publicRead", "basis")
 SECURITY = "reports/08_infrastructure/security-design.md"
 DATA = "reports/03_design/data-layer-design.md"
 ACCESS = ("operationId", "role", "listener", "approval", "basis")
@@ -47,6 +49,13 @@ def queue_prompt():
 
 def prompt(phase):
     detail = phase_prompt(phase)
+    if phase in ("analyze", "design-security", "design-api"):
+        detail += (" For each confirmed internal admin operation use x-nexus-listener: internal in OpenAPI. "
+                   "Mirror | nexus-admin-route | " + " | ".join(ADMIN_ROUTE) +
+                   " | in actors-roles-permissions.md and security-design.md with METHOD /path, admin, internal, "
+                   "environment-operation, forbidden public METHOD /path, 404, retained public GET operation ID "
+                   "and the answered OQ ID. Use - for all three alias fields when inapplicable. Match the API5 "
+                   "total and internal admin operation counts to OpenAPI. Never treat planned approval as granted. ")
     if phase in ("design-microservices", "design-security", "design-infrastructure"):
         detail += (" In the transformation plan, security design and deployment guide repeat "
                    "| nexus-closure | operationId | step | planned | emergency | approval | basis | "
@@ -293,6 +302,7 @@ def access_checks(files, operations, access, grants, answers, roles, listeners):
         if op not in registrations or any(not row or row["fields"] != SAFE_FLOW for row in pair):
             yield gap("grant_flow_conflict", op, *pair)
     openings = {}
+    confirmed = table(files, SECURITY, "nexus-admin-route", ADMIN_ROUTE)
     for op, (_, _, event), deps, loc in milestones.needs(files):
         if event == "open" and loc["path"] == API:
             openings.setdefault(op, []).append((deps, loc))
@@ -333,7 +343,7 @@ def access_checks(files, operations, access, grants, answers, roles, listeners):
             for deps, opening in openings.get(op, []):
                 if "admin-approval" not in deps:
                     yield gap("missing_admin_gate", op, opening)
-            if openings and op not in openings:
+            if (openings or op in confirmed) and op not in openings:
                 yield gap("missing_admin_gate", op, *pair)
         if role == "registration" and op not in registrations:
             required.clear()
@@ -354,6 +364,47 @@ def answered_questions(files):
             if cells[2] == "answered" and cells[3]:
                 answers.add(cells[0])
     return answers
+
+
+def admin_routes(files, parsed, access, answers):
+    """Bind the two permission matrices to actual methods, including a blocked public write alias."""
+    mirrors = [table(files, p, "nexus-admin-route", ADMIN_ROUTE) for p in (ACTORS, SECURITY)]
+    routes = {op: (loc, spec) for op, loc, _, spec in parsed}
+    internal = {op for declarations in access for op, row in declarations.items()
+                if row["fields"][:2] == ["admin", "internal"]}
+    if not any(mirrors) and not (internal and ACTORS in files and SECURITY in files and API in files):
+        return
+    live = {shape(route(loc)) for loc, _ in routes.values()}
+    for op in sorted(internal.union(*mirrors)):
+        pair = [m.get(op) for m in mirrors]
+        loc, spec = routes.get(op, (None, {}))
+        if not loc or not all(pair) or pair[0]["fields"] != pair[1]["fields"]:
+            yield gap("admin_route_conflict", op, loc, *pair)
+            continue
+        target, role, listener, approval, denied, response, read, basis = pair[0]["fields"]
+        valid = (target == route(loc) and loc["authenticated"] and spec.get("x-nexus-listener") == "internal"
+                 and (role, listener, approval) == ("admin", "internal", "environment-operation")
+                 and basis in answers and all(op in a and a[op]["fields"] == [role, listener, "operation", basis]
+                                              for a in access))
+        if (denied, response, read) == ("-", "-", "-"):
+            valid = valid and spec.get("x-nexus-transaction") != "creation"
+        else:
+            get, _ = routes.get(read, (None, {}))
+            valid = (valid and get and route(get) == "GET " + denied.partition(" ")[2]
+                     and not get["authenticated"] and all(read in a and a[read]["fields"][:2] == ["public", "public"]
+                                                         for a in access)
+                     and re.fullmatch(ROUTE, denied) and denied.partition(" ")[0] == loc["method"].upper()
+                     and response == "404" and shape(denied) not in live)
+        if not valid:
+            yield gap("admin_route_conflict", op, loc, *pair)
+    for n, line in enumerate(files.get(SECURITY, "").splitlines(), 1):
+        if not re.match(r"^\s*\|\s*[*`]*API5\b", line, re.I):
+            continue
+        totals = re.findall(r"全\s*([0-9]+)\s*操作|\b([0-9]+)\s+operations?\b", line, re.I)
+        private = re.findall(r"内部(?:管理)?\s*([0-9]+)\s*操作|\b([0-9]+)\s+internal (?:admin )?operations?\b", line, re.I)
+        if (any((ja or en) != str(len(routes)) for ja, en in totals)
+                or any((ja or en) != str(len(internal)) for ja, en in private)):
+            yield gap("api5_count_conflict", "*", dict(path=SECURITY, line=n))
 
 
 def closures(files, answers):
@@ -388,6 +439,7 @@ def check(files, parsed):
     roles = {op: str(spec["x-authorization"].get("role", "")).lower()
              for op, _, _, spec in parsed if isinstance(spec.get("x-authorization"), dict)}
     issues = list(retirements(files, operations))
+    issues.extend(admin_routes(files, parsed, access, answers))
     issues.extend(closures(files, answers))
     # Historical reports have no role, grant, or cutover declarations.
     if (any(access) or any(grants) or "nexus-access-test" in files.get(milestones.MIGRATION, "")

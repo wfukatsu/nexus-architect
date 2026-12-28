@@ -11,6 +11,7 @@ FAULTS = ("concurrent", "before-commit", "after-commit")
 EXTRA = {"grant": "grant-failed", "stock": "stock-conflict"}
 ROLLBACK = ("schema", "auth", "secrets", "critical-fixes")
 OPEN = {"", "-", "unknown", "tbd", "undecided", "未定", "未決", "未確認"}
+AUDIT = ("operationId", "outcomes", "verify", "retryScope", "deduplicate", "faults", "receipts")
 
 
 def prompt(phase):
@@ -26,7 +27,11 @@ def prompt(phase):
                  "or declares audit outbox on any outcome, add one audit-offline row. Simulate both "
                  "an unavailable sink and a lost acknowledgement after receipt. Retry delivery by "
                  "attempt ID, verify a single receipt and reconcile business state and any ledger "
-                 "including reactivation. Cover additional failure points explicitly. "
+                 "including reactivation. For audit-offline use reconcile-first. Verify commit on the primary, "
+                 "then retry only the existing outbox delivery, never the business request. Add "
+                 "| nexus-audit-recovery | " + " | ".join(AUDIT) + " | with the applicable comma list of "
+                 "success,declined (include reason-specific rejections), primary, audit-only, attempt-id, "
+                 "offline,ack-lost and 1. Cover additional failure points explicitly. "
                  "Retry tokens: no, same-key or reconcile-first. ")
     elif phase == "design-infrastructure":
         intro = (" In deployment-guide.md use operationId rollback and one recovery row for each "
@@ -42,26 +47,45 @@ def prompt(phase):
                     "an open question. Never claim execution from a plan. ")
 
 
-def audit_obligations(files, *, success_only=False):
-    """Take the first qualifying outcome as evidence for each producer, regardless of case."""
+def audit_cases(files):
+    """Group committed outboxes by producer and outcome, including named rejection cases."""
     outcomes, _ = contract_semantics.declarations(files, (API,))
     sources = {}
     for (op, case), entries in outcomes.items():
-        if success_only and case != "success":
-            continue
         source = entries[API]
         _, commits, audit, _ = source["value"]
         if "audit_outbox" in commits or audit == "outbox":
-            sources.setdefault(op, source)
-    if success_only:
-        return sources
+            sources.setdefault(op, {}).setdefault(case, source)
     for (op, tag, _), entries in transaction_rules.declarations({API: files.get(API, "")}).items():
         if tag == "failure":
             source = entries[API]
             _, commits, audit, _ = source["value"]
             if "audit_outbox" in commits.split(",") or audit == "outbox":
-                sources.setdefault(op, source)
+                sources.setdefault(op, {}).setdefault("declined", source)
     return sources
+
+
+def audit_obligations(files, *, success_only=False):
+    return {op: cases["success"] if success_only else next(iter(cases.values()))
+            for op, cases in audit_cases(files).items() if not success_only or "success" in cases}
+
+
+def audit_recovery(files, cases, report):
+    plans = {}
+    for line, (op, *fields) in rows(files, API, "nexus-audit-recovery", AUDIT):
+        require(op not in plans, f"duplicate nexus-audit-recovery in {API}:{line}")
+        plans[op] = (fields, dict(path=API, line=line))
+    if not plans and "nexus-failure" not in files[API]:
+        return  # Historical outcome-only contracts have no per-case delivery plan.
+    for op in sorted(cases.keys() | plans.keys()):
+        if op not in plans:
+            report("audit_recovery_conflict", op, "audit-offline", next(iter(cases[op].values())))
+            continue
+        (outcomes, verify, scope, dedup, faults, receipts), loc = plans[op]
+        if (sorted(outcomes.split(",")) != sorted(cases.get(op, {}))
+                or (verify, scope, dedup, receipts) != ("primary", "audit-only", "attempt-id", "1")
+                or sorted(faults.split(",")) != ["ack-lost", "offline"]):
+            report("audit_recovery_conflict", op, "audit-offline", loc)
 
 
 def check(files, operations=None):
@@ -93,7 +117,9 @@ def check(files, operations=None):
             for op, loc in writes(files) if operations is None else operations:
                 if op not in expected:
                     report("missing_effect", op, None, loc)
-            audit_sources = audit_obligations(files)
+            cases = audit_cases(files)
+            audit_recovery(files, cases, report)
+            audit_sources = {op: next(iter(group.values())) for op, group in cases.items()}
             for op, source in audit_sources.items():
                 if op in expected:
                     expected[op] += ("audit-offline",)
@@ -110,7 +136,8 @@ def check(files, operations=None):
             elif result == "undecided" or any(v.casefold() in OPEN or re.match(r"TBD\b", v, re.I)
                                              for v in (durable, retry, owner, action, completion, test)):
                 report("undecided", op, fault, loc)
-            elif retry not in (("forward-only",) if path == GUIDE else ("no", "same-key", "reconcile-first")):
+            elif ((fault == "audit-offline" and retry != "reconcile-first")
+                  or retry not in (("forward-only",) if path == GUIDE else ("no", "same-key", "reconcile-first"))):
                 report("unsafe_retry", op, fault, loc)
             elif result == "untested" and evidence == "-":
                 report("untested", op, fault, loc)

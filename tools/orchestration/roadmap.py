@@ -1,10 +1,14 @@
 """Compare explicit prerequisites and audit acceptance criteria with simple Mermaid edges."""
+import json
 import re
 
 from adapters import require
 from milestones import MIGRATION, TOKEN, rows
 from access_rules import answered_questions, table
-from recovery import audit_obligations
+from operation_contracts import API
+from recovery import audit_cases
+import inputs  # noqa: F401 — load tools/lib for standalone use
+import domain_event_catalog as catalog
 
 PLAN = "reports/02_evaluation/unified-improvement-plan.md"
 TARGET = "reports/03_design/target-architecture.md"
@@ -12,6 +16,9 @@ BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
 CONTEXT = "reports/03_design/context-map.md"
 NOTICES = ("channel", "basis", "changeRef", "checks")
 NOTICE_TESTS = {"commit-only", "no-replay", "no-decline", "keep-order"}
+NOTICE_DOC = catalog.CATALOG_PATH.replace(".json", ".md")
+NOTICE = ("event", "visibility", "contexts", "key", "recipients", "failure")
+SCENARIO = ("event", "failed", "attempted", "retries", "transaction")
 TABLES = {
     "integrate-evaluations": (PLAN, "roadmap", ("capability", "provider", "consumer")),
     "design-microservices": (TARGET, "transfer", ("operationId", "sink", "relation", "atomicity",
@@ -29,17 +36,20 @@ GUIDANCE = {
         "List each operation that commits an audit outbox, including declines, product creation, replenishment and sales "
         "changes. Match API operation IDs. Use transaction, attempt-id and approved retention in days "
         "or unknown. In Mermaid draw Source -.->|\"relation label\"| Sink with the same sink ID and "
-        "relation ID. For success outboxes list each operation ID after the relation ID in the Mermaid label. "
-        "In transformation-plan.md repeat each success transfer in | nexus-transfer-test | operationId | "
+        "relation ID. For success and declined outboxes list each operation ID after the relation ID in the Mermaid label. "
+        "In transformation-plan.md repeat each transfer in | nexus-transfer-test | operationId | "
         "sink | relation | atomicity | deduplicate | retentionDays | deliveries | with exactly 1 delivery "
         "per attempt even after a lost acknowledgement. For each declared notification "
         "channel include | nexus-notification-test | channel | basis | changeRef | checks | in the migration "
         "plan. Use an answered OQ ID, a non-secret change record ID or unknown, and tests "
-        "commit-only,no-replay,no-decline,keep-order. Do not include real addresses."),
+        "commit-only,no-replay,no-decline,keep-order. For each application notification repeat "
+        "| nexus-notice-test | event | failed | attempted | retries | transaction | per failed recipient role, "
+        "attempt all roles once (comma list), 0 retries, keep. Do not include real addresses."),
     "redesign": (
-        "For each operation with audit transfer on success, name its operation ID, relation ID and sink node "
+        "For each operation with audit transfer, name its operation ID, relation ID and sink node "
         "ID in its Outbound or 送信 table row. In the context map list the operation IDs after the relation "
-        "ID on the same Mermaid edge to the sink. Include product creation as well as changes. "
+        "ID on the same Mermaid edge to the sink. Include creation and changes. In each Outbound row "
+        "list declined=op1,op2 for the operations also sending on rejection, including decline-only transfers. "
         "For each notification destination give non-sensitive control references only. Never output "
         "destinations or secret values. Use unknown and record a question for missing decisions."),
 }
@@ -93,7 +103,8 @@ def edges(text, *, operation=None):
 
 
 def issue(kind, op, loc):
-    return dict(topic="roadmap", kind=kind, severity="critical", operations=[op], locations=[loc])
+    return dict(topic="roadmap", kind=kind, severity="critical", operations=[op],
+                locations=[dict(path=loc["path"], line=loc["line"])])
 
 
 def dependencies(files):
@@ -118,23 +129,75 @@ def dependencies(files):
             yield issue("roadmap_conflict", consumer, loc)
 
 
-def success_transfer(files, transfer, test):
+def transfer_checks(files, transfer, test, declined):
     op, sink, relation, *_ = transfer
     for path in (TARGET, CONTEXT):
         if path in files and not any((rel, dest) == (relation, sink)
                                      for _, rel, dest in edges(files[path], operation=op)):
             yield issue("audit_operation_edge", op, dict(path=path, line=None))
-    if BOUNDS in files and not any(
-            re.match(r"^\s*\|\s*(?:送信|Outbound)\s*\|", line, re.I)
-            and {relation, op, sink} <= set(re.findall(TOKEN, line)) for line in files[BOUNDS].splitlines()):
-        yield issue("audit_outbound", op, dict(path=BOUNDS, line=None))
+    if BOUNDS in files:
+        outbound = [line for line in files[BOUNDS].splitlines()
+                    if re.match(r"^\s*\|\s*(?:送信|Outbound)\s*\|", line, re.I)
+                    and {relation, op, sink} <= set(re.findall(TOKEN, line))]
+        if not outbound:
+            yield issue("audit_outbound", op, dict(path=BOUNDS, line=None))
+        if declined and not any(op in group.split(",") for line in outbound
+                                for group in re.findall(r"\bdeclined=([A-Za-z0-9_.,-]+)", line)):
+            yield issue("audit_decline_outbound", op, dict(path=BOUNDS, line=None))
     if MIGRATION in files and (not test or test["fields"] != [*transfer[1:], "1"]):
         yield issue("audit_test_conflict", op, dict(path=MIGRATION, line=test and test["line"]))
+
+
+def notice_checks(files, checks):
+    mirrors = table(files, NOTICE_DOC, "nexus-notice", NOTICE)
+    scenarios = table(files, MIGRATION, "nexus-notice-test", SCENARIO, 2)
+    controls = {channel: (procedure, loc) for (channel, _, _, procedure), loc in declarations(files, "redesign")}
+    loc = dict(path=catalog.CATALOG_PATH, line=None)
+    if catalog.CATALOG_PATH not in files and not mirrors and not scenarios:
+        return
+    try:
+        doc = json.loads(files.get(catalog.CATALOG_PATH, "{}"))
+        manifest = json.loads(files.get(catalog.AGGREGATE_MANIFEST_PATH, "null"))
+        events = [e for e in doc["events"] if isinstance(e, dict) and "notification" in e]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        yield issue("notification_contract_conflict", "*", loc)
+        return
+    if not events and not mirrors and not scenarios and not (controls and checks):
+        return
+    if not events or catalog.validate_catalog(doc, manifest):
+        yield issue("notification_contract_conflict", "*", loc)
+        return
+    linked = set()
+    for event in events:
+        name, notice = event["name"], event["notification"]
+        roles = notice["recipients"]
+        mirror = mirrors.pop(name, None)
+        expected = [event["visibility"], ",".join(doc["contexts"]), event["idempotency_key"],
+                    ",".join(roles), notice["on_partial_failure"]]
+        if not mirror or mirror["fields"] != expected:
+            yield issue("notification_catalog_drift", name, dict(path=NOTICE_DOC, line=mirror and mirror["line"]))
+        for role, ref in notice["controls"].items():
+            linked.add(role)
+            if (role not in controls or controls[role][0] != ref["procedure"]
+                    or role not in checks or checks[role]["fields"][0] != ref["basis"]):
+                yield issue("notification_control_conflict", name, loc)
+        for failed in roles:
+            case = scenarios.pop((name, failed), None)
+            if (not case or sorted(case["fields"][0].split(",")) != sorted(roles)
+                    or case["fields"][1:] != ["0", "keep"]):
+                yield issue("notification_scenario_conflict", name, dict(path=MIGRATION, line=case and case["line"]))
+    if controls.keys() - linked:
+        yield issue("notification_control_conflict", "*", loc)
+    if mirrors:
+        yield issue("notification_catalog_drift", "*", dict(path=NOTICE_DOC, line=None))
+    if scenarios:
+        yield issue("notification_scenario_conflict", "*", dict(path=MIGRATION, line=None))
 
 
 def check(files):
     issues = list(dependencies(files))
     checks = table(files, MIGRATION, "nexus-notification-test", NOTICES)
+    issues.extend(notice_checks(files, checks))
     answers = answered_questions(files)
     for (channel, *controls), loc in declarations(files, "redesign"):
         if {"unknown", "none", "undecided"} & set(controls):
@@ -155,18 +218,20 @@ def check(files):
     text = files.get(TARGET, "")
     header = TABLES["design-microservices"][2]
     tests = table(files, MIGRATION, "nexus-transfer-test", (*header, "deliveries"))
-    successes = audit_obligations(files, success_only=True)
-    if not tests and not (successes and TARGET in files) and not any(rows(files, TARGET, "nexus-transfer", header)):
+    cases = audit_cases(files)
+    explicit = "nexus-audit-recovery" in files.get(API, "")
+    traced = {op for op, group in cases.items() if "success" in group or explicit}
+    if not tests and not (traced and TARGET in files) and not any(rows(files, TARGET, "nexus-transfer", header)):
         return issues  # Historical designs did not declare this table.
-    obligations = audit_obligations(files)
+    obligations = {op: next(iter(group.values())) for op, group in cases.items()}
     relations = {(rel, dest) for _, rel, dest in edges(text)}
     for transfer, loc in declarations(files, "design-microservices"):
         op, sink, relation, unit, dedup, days = transfer
         obligations.pop(op, None)
         if unit != "transaction" or dedup != "attempt-id" or not re.fullmatch(r"[1-9][0-9]{0,8}", days):
             issues.append(issue("audit_acceptance", op, loc))
-        if op in successes:
-            issues.extend(success_transfer(files, transfer, tests.pop(op, None)))
+        if op in traced:
+            issues.extend(transfer_checks(files, transfer, tests.pop(op, None), explicit and "declined" in cases[op]))
         if (relation, sink) not in relations or re.search(
                 rf"(?<![\w-]){re.escape(relation)}\s*(?:は描いていない|is not (?:shown|drawn))", text, re.I):
             issues.append(issue("audit_diagram", op, loc))
