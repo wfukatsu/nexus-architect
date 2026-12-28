@@ -84,10 +84,11 @@ class Alignment(unittest.TestCase):
     def test_stopped_writes_explain_confirmation_separately_from_general_retries(self):
         spec = WRITE.replace("after409: stop", "after409: stop, inFlightRetries: 0, confirmation: same-key-replay")
         spec = spec.replace("x-timeout-ms", "x-max-retries: 1\n      x-timeout-ms")
-        self.assertEqual(set(), self.write(spec))
+        spec = spec.replace("x-nexus-registration: true", "")
+        self.assertEqual(set(), self.write(spec, ""))
         for old, new in (("same-key-replay", "new-key"), ("inFlightRetries: 0", "inFlightRetries: 1"),
                          ("confirmation: same-key-replay,", "")):
-            self.assertIn("invalid_write_window", self.write(spec.replace(old, new)))
+            self.assertIn("invalid_write_window", self.write(spec.replace(old, new), ""))
 
     def test_reason_scoped_nonpayment_outcomes_and_evidence(self):
         common = """| nexus-failure | enroll | idempotency-key-in-flight | 409 | none | none | no |
