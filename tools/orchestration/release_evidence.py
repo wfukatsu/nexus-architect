@@ -174,6 +174,17 @@ def pool_status(values):
     return "pool_unverified"
 
 
+def continuity_status(key, values, seen):
+    criterion, result, proof, review = values
+    if criterion == CRITERIA[key]:
+        if (result, proof, review) == ("pending", "-", "-"):
+            return "continuity_pending"
+        if result == "passed" and not missing(proof, review) and proof != review and proof not in seen:
+            seen.add(proof)
+            return "continuity_unverified"
+    return "continuity_conflict"
+
+
 def environment_checks(files):
     rollout = bool(milestones.rollouts(files)) and INFRA in files
     for tag, header, expected in (("pool", POOL, {"initial", "update"}), ("continuity", CONTINUITY, set(CRITERIA))):
@@ -187,16 +198,7 @@ def environment_checks(files):
             values, location = next((e for e in entries if e), ([], dict(path=GUIDE, line=None)))
             kind = tag + "_conflict"
             if key in expected and all(e and e[0] == values for e in entries):
-                if tag == "pool":
-                    kind = pool_status(values)
-                else:
-                    criterion, result, proof, review = values
-                    if criterion == CRITERIA[key]:
-                        if (result, proof, review) == ("pending", "-", "-"):
-                            kind = "continuity_pending"
-                        elif result == "passed" and not missing(proof, review) and proof != review and proof not in seen:
-                            kind = "continuity_unverified"
-                            seen.add(proof)
+                kind = pool_status(values) if tag == "pool" else continuity_status(key, values, seen)
             yield gap(kind, key, location)
 
 
