@@ -65,6 +65,8 @@ their use. Without declarations the helper reports the resulting limits on inspe
 Projection checks follow JSON key paths, including numeric array indices, and match the
 rendered text literally. An absent field cannot pass by omission.
 
+To check a decision in a specific summary, set `summaryPrefix` on its binding. Exactly one line of the bound report must begin with that text after indentation and include the complete decision ID. A citation elsewhere cannot satisfy that check.
+
 For change review, copy the previous result's `hashes` to `baseline`. The helper computes
 transitive impact, including deletions. Declare all authors and the editors of changed files
 when naming reviewers. The preview excludes both groups from their own work. Treat missing
@@ -142,6 +144,20 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 | `nexus-pause-policy` | Operation contracts, migration, security, infrastructure and deployment | `POST /api/products`, `404`, `401,403`, `503`, `approved-ingress-503`, `no-auto-retry`, basis |
 | `nexus-admission` | Operation contracts, member aggregate, data, security and improvement plan | `registerMember`, `PENDING,IN_PROGRESS,UNKNOWN`, 5 total, 1 per principal, 2 per source, 3 attempts, 1 reissue per member, limits basis, precedence basis, reissue basis |
 | `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `reconciliation-log`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
+| `nexus-staff` | Operations and security | `workbox`, `staff-issuer`, `staff-audience`, `open-and-execute`, `deny`, `operations`, `security`, `independent-admin`, `distinct-staff-id`, basis |
+| `nexus-private-action` | Operations and security | Command, `private-workbox`, role, privilege, `assigned-case`, check, effect, `audit`, staff basis |
+| `nexus-order-retry` | Operations, data and security | `placeOrder`, 5000 ms, 0 automatic retries, `manual-lookup`, 1000 ms, `hold`, `confirmed-abort-only`, basis |
+| `nexus-close-record` | Same as `nexus-mismatch` | `closeMismatch`, `reconciliation-log`, `attemptId`, `operatorRef,approverRef,confirmedAt,evidenceRef,reason,state`, `CLOSED_MISMATCH`, `once`, mismatch basis |
+| `nexus-replay-identity` | Operations, data, security and improvement plan | `writes`, `issuer,subject,operationId,generation,key_digest`, `no-raw-key`, 24 hours, 30 days, `reject-retired`, `hold`, key expiry basis |
+| `nexus-admin-opening` | Operations, security, product aggregate and improvement plan | `createProduct`, `T-06,T-08,series-verified`, `environment-operation`, `legacy-only`, basis |
+
+Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `independent` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `independent` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID.
+
+In OpenAPI, include each applicable basis in `x-nexus-requirements`. Match `x-nexus-order-retry` (`after409`, `minLookupMs`, `unknown`, `newKey`, `basis`) with the order budget and `x-max-retries`. Manual lookup after 409 never starts an order. In `x-nexus-admin-opening` list the `requires` stages, `approval`, `preIdentityPause` and `basis`. Only the old route can use the emergency exception before identity is available.
+
+In the boundary redesign and operation contracts, mirror `nexus-registration-order` with `registerMember`, `replay,occupancy,duplicate,capacity`, 429, 409, 503, 429 for overlap and the precedence basis. Include all nine cells on each line of `nexus-grant-refusal`, including the Markdown separator.
+
+Use a separate invariant for exact product names, including inactive products. Reference its ID in `x-nexus-conflict.invariant` and in the product creation command. Keep two recovery cases for creation. A `name-conflict` saves only `audit_outbox,replay`. A technical `stock-conflict` while creating initial stock rolls back with `none`. Neither case retries automatically. Check every Problem example against the registry URI, fixed title and status. Put distinctions such as occupancy and capacity in the example summary. Only a rate-based 429 carries retry guidance.
 
 Apply rate limits and authorized replay before checking occupancy, duplicates and total capacity, in that order. Only the old product registration route checks permission before a temporary pause when identity is available. A separately approved emergency closure may return 503 before identity is available. Use `pause-first` for old orders. Compare exact product names across active and inactive rows. Restocking accepts inactive products and distinguishes a missing ledger from a stale version.
 
@@ -161,7 +177,13 @@ An optional `kind` in an evidence row requires a UTF-8 JSON object under `work/e
 | `cutover` | Measured `plannedSeconds` and `recoverySeconds`. A person still decides the limit. |
 | `legacy` | Equal `source` and `reconciled` counts with zero `unresolved`. |
 
+Optional inventory controls narrow the evidence accepted for a target. Set `requireCoverage` on support rows to require a `coverageRef`. On pool rows use `flow` to distinguish `initial` from `update`. With `requireBudget` on cutover, supply separate `plannedRef` and `recoveryRef` and compare both durations against `budgetSeconds` less `usedSeconds`. A budget check never sets the permitted outage.
+
+For legacy reconciliation give related rows a shared `snapshotGroup` and a `category`. Each receipt must repeat its category and identify the same source point with `snapshotRef`. For `invalid-price` and `unknown-owner` match `affected` against `isolated`. For `missing-status` and `unknown-status` match `affected` against `ownerReadOnly`. For `duplicate-name` document affected rows. Payments require `duplicates`, `orphans` and `amountMismatches` with no unresolved exceptions. Positive duplicate counts require a `duplicateReviewRef`. Supply metadata only.
+
 For notification changes, give the operations row an `updaterRole` and the runtime row a `changeId` pointing to the operations row ID. Use the same target and subject for both. Each JSON object contains just the three common identity fields and the fields below. Never include destinations, personal names or logs.
 
 - `notification-change` requires distinct `changeRef`, `requestRef`, `approvalRef` and `updateRef`, different pseudonyms for `requesterRef` and `approverRef`, the matching `updaterRole` and ordered timezone-aware `requestedAt`, `approvedAt`, `updatedAt` through observation.
 - `notification-run` repeats `changeRef` with a separate `runRef`. Record `memberSent` and `adminSent` as 1, `replaySent` and `declineSent` as 0, and `memberFailure` and `adminFailure` as `keep-order-no-retry`. Observe the run after the update. An unmatched change blocks the run. Collecting both receipts leaves operational approval with the responsible people.
+
+Set `requireExecutionTime` on a notification run to require an offset-aware `executedAt` timestamp. The test must run on or after the linked update and no later than the recorded observation. A recent observation alone cannot show that the test used the new configuration.

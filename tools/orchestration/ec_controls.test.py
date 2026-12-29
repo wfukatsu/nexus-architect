@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""EC-only cross-document contracts for private work, order handling and opening."""
+import unittest
+
+import consistency
+import ec_contracts as ec
+
+API, DATA, SEC, PLAN = ec.API, ec.DATA, ec.SECURITY, ec.PLAN
+PRODUCT = "reports/03_design/aggregates/aggregate-product.md"
+STORE = "work/context.md"
+ANSWERS = "| OQ-031 | Decision | answered | Adopted |\n| OQ-032 | Other | answered | Other |\n"
+LOC = {"method": "post", "path": "reports/03_design/api-specifications/openapi/shop.yaml", "line": 3}
+STAFF = """| nexus-staff | workbox | staff-issuer | staff-audience | open-and-execute | deny | operations | security | independent-admin | distinct-staff-id | OQ-031 |
+| nexus-private-action | confirmSaved | private-workbox | operator | saved-read | assigned-case | reauthorize-owner | saved-only | audit | OQ-031 |
+| nexus-private-action | closeMismatch | private-workbox | operator | close-mismatch | assigned-case | independent | once-per-attempt | audit | OQ-031 |
+| nexus-private-action | approveReissue | private-workbox | approver | approve-reissue | assigned-case | independent | once-per-member | audit | OQ-031 |
+"""
+RETRY = "| nexus-order-retry | placeOrder | 5000 | 0 | manual-lookup | 1000 | hold | confirmed-abort-only | OQ-031 |\n"
+ORDER = {"x-timeout-ms": 5000, "x-max-retries": 0, "x-nexus-requirements": ["OQ-031"],
+         "x-nexus-order-retry": {"after409": "manual-lookup", "minLookupMs": 1000, "unknown": "hold",
+                                 "newKey": "confirmed-abort-only", "basis": "OQ-031"}}
+RECORD = ("| nexus-close-record | closeMismatch | reconciliation-log | attemptId | operatorRef,approverRef,"
+          "confirmedAt,evidenceRef,reason,state | CLOSED_MISMATCH | once | OQ-031 |\n")
+IDENTITY = ("| nexus-replay-identity | writes | issuer,subject,operationId,generation,key_digest | "
+            "no-raw-key | 24 | 30 | reject-retired | hold | OQ-031 |\n")
+OPEN = "| nexus-admin-opening | createProduct | T-06,T-08,series-verified | environment-operation | legacy-only | OQ-031 |\n"
+CREATE = {"x-nexus-requirements": ["OQ-031"],
+          "x-nexus-admin-opening": {"requires": ["T-06", "T-08", "series-verified"],
+                                    "approval": "environment-operation", "preIdentityPause": "legacy-only",
+                                    "basis": "OQ-031"}}
+
+
+def findings(files, op=None, spec=None):
+    parsed = [(op, LOC, {}, spec)] if op else []
+    return {g["kind"] for g in ec.check({STORE: ANSWERS, **files}, parsed)}
+
+
+class ECControls(unittest.TestCase):
+    def check_copies(self, kind, paths, text, substitutions, op=None, spec=None):
+        files = dict.fromkeys(paths, text)
+        self.assertNotIn(kind, findings(files, op, spec))
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertIn(kind, findings({**files, path: ""}, op, spec))
+                for token in substitutions:
+                    self.assertIn(token, text)
+                    self.assertIn(kind, findings({**files, path: text.replace(token, "| wrong |" if "|" in token else "wrong")}, op, spec), token)
+        self.assertIn(kind, findings({**files, STORE: ANSWERS.replace("answered", "deferred")}, op, spec))
+        self.assertIn(kind, findings({**files, paths[0]: text.replace("OQ-031", "OQ-032")}, op, spec))
+
+    def test_staff_policy_and_independent_privileges(self):
+        self.check_copies("staff_policy_conflict", (API, SEC), STAFF, [
+            "staff-issuer", "staff-audience", "open-and-execute", "deny", "operations", "security",
+            "independent-admin", "distinct-staff-id"])
+        files = {API: STAFF, SEC: STAFF}
+        for line in STAFF.splitlines()[1:]:
+            name = line.split("|")[2].strip()
+            for i in range(2, 10):
+                cells = line.split("|")
+                cells[i] = " wrong "
+                self.assertIn("private_action_conflict", findings({**files, SEC: STAFF.replace(line, "|".join(cells))}))
+            self.assertIn("private_action_conflict", findings(files, name, {}))
+            alias = {"x-nexus-commands": [{"aggregate": "AGG-003", "command": name}]}
+            self.assertIn("private_action_conflict", findings(files, "alias", alias))
+        self.assertNotIn("private_action_conflict", findings(files))
+
+    def test_order_attempts_are_not_manual_lookups(self):
+        code = "order_retry_conflict"
+        files = dict.fromkeys((API, DATA, SEC), RETRY)
+        self.check_copies(code, tuple(files), RETRY, ["5000", "| 0 |", "manual-lookup", "1000", "hold",
+                                                    "confirmed-abort-only"], "placeOrder", ORDER)
+        for k, v in [("x-max-retries", 1), ("x-max-retries", False), ("x-timeout-ms", 5000.0),
+                     ("x-nexus-requirements", []), ("x-nexus-order-retry", None)]:
+            self.assertIn(code, findings(files, "placeOrder", {**ORDER, k: v}))
+        for k in ORDER["x-nexus-order-retry"]:
+            policy = {**ORDER["x-nexus-order-retry"], k: []}
+            self.assertIn(code, findings(files, "placeOrder", {**ORDER, "x-nexus-order-retry": policy}))
+        self.assertIn(code, findings(files))
+        self.assertIn(code, findings({}, "placeOrder", ORDER))
+
+    def test_one_dual_confirmation_per_attempt(self):
+        self.check_copies("close_record_conflict", (API, DATA, SEC, ec.PAYMENT), RECORD, [
+            "reconciliation-log", "attemptId", "operatorRef", "approverRef", "confirmedAt",
+            "evidenceRef", "reason", "state", "CLOSED_MISMATCH", "once"])
+
+    def test_generation_in_claim_and_acceptance(self):
+        self.check_copies("replay_identity_conflict", (API, DATA, SEC, PLAN), IDENTITY, [
+            "generation,", "key_digest", "no-raw-key", "24", "30", "reject-retired", "hold"])
+
+    def test_admin_opening_needs_regression_and_separate_approval(self):
+        code = "admin_opening_conflict"
+        files = dict.fromkeys((API, SEC, PRODUCT, PLAN), OPEN)
+        self.check_copies(code, tuple(files), OPEN, ["T-06", "T-08", "series-verified", "environment-operation",
+                                                    "legacy-only"], "createProduct", CREATE)
+        for k in CREATE["x-nexus-admin-opening"]:
+            policy = {**CREATE["x-nexus-admin-opening"], k: None}
+            self.assertIn(code, findings(files, "createProduct", {**CREATE, "x-nexus-admin-opening": policy}))
+        self.assertIn(code, findings(files))
+        self.assertIn(code, findings({}, "createProduct", CREATE))
+
+    def test_opening_must_consume_the_regression_result(self):
+        code = "admin_opening_conflict"
+        files = dict.fromkeys((API, SEC, PRODUCT, PLAN), OPEN)
+        files[API] += ("| nexus-need | createProduct | migration | T-08 | start | series-verified |\n"
+                       "| nexus-need | createProduct | migration | OPEN-ADMIN | open | admin-approval,series-verified |\n")
+        migration = ec.milestones.MIGRATION
+        files[migration] = "| nexus-step | migration | T-REG | pass | 14 | series-verified | - | OPEN-ADMIN |\n"
+        self.assertNotIn(code, findings(files, "createProduct", CREATE))
+        for path, old, new in [(migration, "T-REG", "T-OTHER"), (API, "start | series-verified", "start | other"),
+                               (API, "admin-approval,series-verified", "admin-approval"), (API, "admin-approval", "other")]:
+            broken = {**files, path: files[path].replace(old, new)}
+            self.assertIn(code, findings(broken, "createProduct", CREATE), old)
+
+    def test_partial_and_unrelated_projects(self):
+        self.assertEqual(findings({}), set())
+        self.assertEqual(consistency.check({STORE: ANSWERS, API: STAFF}, profile="generic"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
