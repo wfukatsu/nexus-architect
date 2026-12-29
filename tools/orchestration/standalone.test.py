@@ -24,6 +24,50 @@ LEDGER = ("## Open Questions\n\n| ID | Question | Status | Answer | Options offe
 
 
 class Evidence(unittest.TestCase):
+    def test_notification_run_requires_a_matching_independent_change(self):
+        now = datetime.now(timezone.utc).isoformat()
+        change = dict(id="change", target="lab", kind="notification-change", changeRef="chg-01",
+                      requestRef="req-01", requesterRef="person-1", approverRef="person-2",
+                      approvalRef="ok-01", updateRef="upd-01", updaterRole="ops-updater",
+                      requestedAt=now, approvedAt=now, updatedAt=now)
+        run = dict(id="run", target="lab", kind="notification-run", changeRef="chg-01", runRef="run-1",
+                   memberSent=1, adminSent=1, replaySent=0, declineSent=0,
+                   memberFailure="keep-order-no-retry", adminFailure="keep-order-no-retry")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "work/evidence").mkdir(parents=True)
+
+            def inspect(*values):
+                records, findings = [], []
+                for data in values:
+                    path = "work/evidence/" + data["id"] + ".json"
+                    body = json.dumps(data)
+                    (root / path).write_text(body, encoding="utf-8")
+                    row = dict(id=data["id"], kind=data["kind"], target="lab", observed=now,
+                               layer="operations" if data["id"] == "change" else "runtime", subject="admin",
+                               path=path, owner="ops", approver="reviewer", result="pass", max_age_days=7,
+                               sha256=hashlib.sha256(body.encode()).hexdigest())
+                    if data["id"] == "run":
+                        row.update(changeId="change")
+                    else:
+                        row.update(updaterRole="ops-updater")
+                    records.append(row)
+                statuses = audit_controls.evidence(root, dict(target="lab", evidence=records), findings)
+                self.assertNotRegex(str((statuses, findings)), r"person-|chg-|@example|req-|upd-")
+                return {item["id"]: item["status"] for item in statuses}
+
+            self.assertEqual(inspect(run, change), {"change": "recorded", "run": "recorded"})
+            self.assertEqual(inspect(run)["run"], "unmatched-change")
+            for bad in (dict(requesterRef="PERSON-2"), dict(approvalRef="REQ-01"),
+                        dict(approverRef="staff@example.invalid"), dict(destination="staff@example.invalid"),
+                        dict(updaterRole="read-only"), dict(approvedAt="1999-01-01T00:00:00Z")):
+                self.assertEqual(inspect({**change, **bad}, run),
+                                 {"change": "incomplete-receipt", "run": "unmatched-change"})
+            for bad in (dict(changeRef="chg-02"), dict(runRef="OK-01"), dict(memberSent=True),
+                        dict(adminSent=0), dict(replaySent=1), dict(declineSent=1), dict(memberFailure="retry"),
+                        dict(adminFailure="rollback"), dict(target="prod"), dict(log="private")):
+                self.assertNotEqual(inspect({**run, **bad}, change)["run"], "recorded")
+
     def test_receipts_require_target_specific_content_beyond_a_matching_hash(self):
         now = datetime.now(timezone.utc)
         with tempfile.TemporaryDirectory() as tmp:

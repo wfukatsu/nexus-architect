@@ -122,11 +122,11 @@ class Roadmap(unittest.TestCase):
         self.assertEqual(inspect(trace.replace("passed | run", "untested | -")), {"notification_run_untested"})
         self.assertEqual(inspect(trace.replace("passed", "failed")), {"notification_run_failed"})
         for old, new in (("staff2", "staff1"), ("staff2", "STAFF1"), ("updater", "reader"),
-                         ("change-1", "change-2"), ("approval", "req"), ("req", "unknown"),
+                         ("change-1", "change-2"), ("approval", "req"), ("update |", "REQ |"), ("req", "unknown"),
                          ("staff1", "person@example.invalid"), ("update |", "- |")):
             with self.subTest(old=old, new=new):
                 self.assertIn("notification_change_conflict", inspect(trace.replace(old, new)))
-        for value in ("-", "approval", "unknown", "ops@example.invalid"):
+        for value in ("-", "approval", "APPROVAL", "unknown", "ops@example.invalid"):
             self.assertIn("notification_run_conflict", inspect(trace.replace("run |", value + " |")))
         self.assertIn("notification_change_conflict", inspect(trace.replace("| ops |", "| ops@example.invalid |")))
         self.assertIn("nexus-notification-evidence", roadmap.prompt("design-microservices"))
