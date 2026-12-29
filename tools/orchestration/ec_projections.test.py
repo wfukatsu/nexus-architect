@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """The EC model, documentation and examples must express the same decisions."""
 import copy
+import hashlib
 import json
+from pathlib import Path
+import tempfile
 import unittest
 from datetime import datetime, timezone
 
 import consistency
+import audit_controls
 import audit_receipts
 import ec_contracts as ec
 from audit_sources import AGG
@@ -112,6 +116,29 @@ class Projections(unittest.TestCase):
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_reconciliation_rejects_mixed_snapshots_without_echoing_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / "work/evidence").mkdir(parents=True)
+
+            def inspect(snapshot):
+                records = []
+                for key, ref in [("invalid-price", "batch-one"), ("unknown-owner", snapshot)]:
+                    path = "work/evidence/" + key + ".json"
+                    basic = dict(id=key, target="lab", kind="legacy", category=key)
+                    data = json.dumps(dict(**basic, snapshotRef=ref, source=10, reconciled=10, unresolved=0,
+                                           affected=2, isolated=2, runRef="test"))
+                    (root / path).write_text(data)
+                    records.append(dict(**basic, path=path, layer="runtime", owner="operations", subject=key,
+                                        observed=datetime.now(timezone.utc).isoformat(), max_age_days=1, result="pass",
+                                        snapshotGroup="cutover", sha256=hashlib.sha256(data.encode()).hexdigest()))
+                statuses = audit_controls.evidence(root, dict(target="lab", evidence=records), [])
+                self.assertNotIn("batch-", str(statuses))
+                return [s["status"] for s in statuses]
+
+            self.assertEqual(inspect("batch-one"), ["recorded"] * 2)
+            self.assertEqual(inspect("batch-two"), ["snapshot-mismatch"] * 2)
+
     def assert_fields(self, kind, required, metadata, changes):
         layer = "operations" if kind == "support" else "runtime"
         row = {"id": "control", "kind": kind, "target": "test", "layer": layer, **required}
