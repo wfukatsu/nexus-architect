@@ -37,6 +37,52 @@ def manifest_files():
                                     ("domain-event-catalog.json", "events", event))}
 
 
+class LifecycleEvidence(unittest.TestCase):
+    def test_creation_and_duplicate_order_match_each_machine_and_its_document(self):
+        def issues(role, command, initial, change=None, doc_change=None):
+            machine = json.loads(manifest_files()[history.MODELS[1]])["machines"][0]
+            machine.update(document="state.md", initial_state=initial,
+                           creation={"initial": command, "to": initial},
+                           duplicate_attempt={"same": "replay", "different": "reject"},
+                           duplicate_precedence="attempt-before-transition")
+            if change:
+                change(machine)
+            model = json.loads(manifest_files()[history.MODELS[0]])["aggregates"][0]
+            model["commands"][0]["name"] = command
+            model["members"][0]["identity"] = "id"
+            doc = f"| nexus-initial | STM-001 | {command} | {initial} | attempt-before-transition | replay | reject |\n"
+            files = {history.DATA: f"| nexus-lifecycle | AGG-001 | Billing | {role} | id |\n",
+                     history.MODELS[0]: json.dumps(dict(aggregates=[model])),
+                     history.MODELS[1]: json.dumps(dict(machines=[machine])),
+                     "state.md": doc if not doc_change else doc.replace(*doc_change)}
+            return {i["kind"] for i in history.lifecycle_checks(files, {})}
+        for role, command, initial in [("order", "placeOrder", "DRAFT"), ("product", "createProduct", "ACTIVE"),
+                                       ("member", "registerMember", "PENDING")]:
+            def errors(**kwargs):
+                return issues(role, command, initial, **kwargs)
+            self.assertNotIn("initial_contract_conflict", errors())
+            for mutate in (lambda m: m.pop("creation"), lambda m: m["creation"].update(initial="other"),
+                           lambda m: m["creation"].update(to="other"), lambda m: m.pop("duplicate_precedence"),
+                           lambda m: m["duplicate_attempt"].update(different="replay"),
+                           lambda m: m["transitions"][0].update(idempotency="reject")):
+                self.assertIn("initial_contract_conflict", errors(change=mutate))
+            self.assertIn("initial_contract_conflict", errors(doc_change=(command, "other")))
+
+    def test_measured_exceptions_must_reconcile_to_the_same_source_and_reason(self):
+        row = "| nexus-legacy-check | price | invalid-price | quarantine | pre-cutover | OQ-011 | passed | run-1 |\n"
+        count = "| nexus-legacy-count | price | invalid-price | 10 | 0 | 0 | run-1 |\n"
+        def errors(proof):
+            files = {history.DATA: row + proof, history.API: row, history.milestones.MIGRATION: row,
+                     "work/context.md": "| OQ-011 | Exception | answered | quarantine |\n"}
+            return {i["kind"] for i in history.legacy_checks(files)}
+        self.assertEqual({"legacy_check_unverified"}, errors(count))
+        for invalid in ("", count.replace("10", "unknown"), count.replace("| 0 | 0", "| 1 | 0"),
+                        count.replace("| 0 | 0", "| 11 | 11"), count.replace("run-1", "other"),
+                        count.replace("invalid-price", "missing-status")):
+            self.assertIn("legacy_count_conflict", errors(invalid))
+
+
+
 class AggregateEvidence(unittest.TestCase):
     """The lifecycle table opts a model into checking the document as well as the JSON."""
     def setUp(self):

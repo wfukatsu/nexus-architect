@@ -7,6 +7,7 @@ from adapters import require
 from milestones import GUIDE, TOKEN, rows, cycles
 from operation_contracts import API
 import roadmap
+import milestones
 from access_rules import CLOSURE, answered_questions
 
 SECURITY = "reports/08_infrastructure/security-design.md"
@@ -22,6 +23,11 @@ LINK = ("product", "resolved", "checked", "stage", "deployment")
 UPGRADE = ("check", "upgrade", "auth", "sql", "behavior", "score", "deploy", "result", "evidence")
 SEQUENCE = ("upgrade", "migration", "regression", "order", "basis")
 HANDOFF = ("item", "status")
+RUN = ("upgrade", "clearance", "series", "authentication", "regression", "scope", "order", "basis")
+POOL = ("flow", "quota", "migration", "operations", "monitoring", "active", "updating",
+        "terminating", "perPool", "result", "evidence")
+CONTINUITY = ("fault", "criterion", "result", "evidence", "review")
+CRITERIA = {"standby": "no-loss", "restore": "point-in-time", "counter": "stop-before-write"}
 
 
 def instruction(tag, fields):
@@ -29,6 +35,12 @@ def instruction(tag, fields):
 
 
 def prompt(phase):
+    if phase == "design-microservices":
+        return (" When the improvement plan requires a series upgrade, include in transformation-plan.md "
+                + instruction("upgrade-run", RUN) + "Copy the upgrade ID, order and basis. Map the four "
+                "tokens to distinct migration outputs. Require clearance before isolated series work, "
+                "then both the series and authentication outputs for regression. Scope isolated. Guard "
+                "each opening with regression. Hold deployment if the order has no answer. ")
     if phase == "integrate-evaluations":
         return (" In the improvement plan trace each supplied application and platform nexus-support row." +
                 instruction("support-link", LINK) + "Copy the product ID, resolved version and checked date "
@@ -38,7 +50,8 @@ def prompt(phase):
                 "plain --> edge per line. Use planned and - until tested. "
                 + instruction("auth-sequence", SEQUENCE) + "Mark authentication migration before or after "
                 "the upgrade only with an answered ID. If undecided, draw neither ordering edge. Both "
-                "must lead to the authentication regression. "
+                "must lead to the authentication regression. Declare and draw a direct replay-store "
+                "dependency for the independent rescore. "
                 + instruction("handoff", HANDOFF) + "Mark each upgrade and replay-store provider included. "
                 "Use hold until independently "
                 "verified including distributor, coverage, expiry, operator review and critical remediation. ")
@@ -53,7 +66,13 @@ def prompt(phase):
                 "URLs or infer support. If no products apply use none in every column. ")
         if phase == "investigate":
             return text + "List critical findings in issues-and-debt.md with ID and CRITICAL in adjacent cells. "
-        return text + (" In deployment-guide.md" + instruction("drill", DRILL) +
+        return text + (" In both the infrastructure design and deployment guide record applicable target "
+            "evidence." + instruction("pool", POOL) + "For initial and update, include all simultaneous "
+            "pools in measured capacity. Use eight unknown cells, pending and - until measured. "
+            + instruction("continuity", CONTINUITY) + "For standby/no-loss, restore/point-in-time "
+            "and counter/stop-before-write record pending with two dashes until passed with distinct "
+            "target records and independent review. Do not claim measurement from local simulations. "
+            "In deployment-guide.md" + instruction("drill", DRILL) +
             "In both ELI5 summaries name each held closure question ID and its pending status together. "
             "Separate adopted decisions, proposals, measurements and deployment or reopening approval. "
             "For initial and update use isolated before-commit with reconcile-first for every write, "
@@ -138,6 +157,50 @@ def support(files, path, as_of):
         else:
             # Never follow a URL in a generated report or accept a citation as an operator signature.
             yield gap("support_unverified", name, loc, False)
+
+
+def pool_status(values):
+    numbers, result, proof = values[:8], values[8], values[9]
+    if numbers == ["unknown"] * 8 and result == "pending" and proof == "-":
+        return "pool_pending"
+    if (result != "measured" or missing(proof)
+            or any(not re.fullmatch(r"0|[1-9][0-9]{0,18}", n) for n in numbers)):
+        return "pool_conflict"
+    quota, migration, operations, monitoring, active, updating, terminating, per_pool = map(int, numbers)
+    available = quota - migration - operations - monitoring
+    simultaneous = active + updating + terminating
+    if not active or not per_pool or per_pool * simultaneous > available:
+        return "pool_conflict"
+    return "pool_unverified"
+
+
+def continuity_status(key, values, seen):
+    criterion, result, proof, review = values
+    if criterion == CRITERIA[key]:
+        if (result, proof, review) == ("pending", "-", "-"):
+            return "continuity_pending"
+        if result == "passed" and not missing(proof, review) and proof != review and proof not in seen:
+            seen.add(proof)
+            return "continuity_unverified"
+    return "continuity_conflict"
+
+
+def environment_checks(files):
+    pool_index = milestones.ROLLOUT.index("pool") - 1  # flow is the map key
+    uses_pool = INFRA in files and any(steps[pool_index] != "none" for _, steps in milestones.rollouts(files).values())
+    for tag, header, expected in (("pool", POOL, {"initial", "update"}), ("continuity", CONTINUITY, set(CRITERIA))):
+        inventories = [{data[0]: (data[1:], loc) for data, loc in records(files, p, tag, header)}
+                       for p in (INFRA, GUIDE)]
+        if not uses_pool and not any(inventories):
+            continue
+        seen = set()
+        for key in sorted(expected.union(*inventories)):
+            entries = [d.get(key) for d in inventories]
+            values, location = next((e for e in entries if e), ([], dict(path=GUIDE, line=None)))
+            kind = tag + "_conflict"
+            if key in expected and all(e and e[0] == values for e in entries):
+                kind = pool_status(values) if tag == "pool" else continuity_status(key, values, seen)
+            yield gap(kind, key, location)
 
 
 def remedies(files):
@@ -283,6 +346,40 @@ def auth_sequence(files, declared, graph):
             yield gap("auth_sequence_pending", change, loc)
 
 
+def upgrade_runs(files, declared, graph):
+    if roadmap.MIGRATION not in files:
+        return
+    policies = {r[0]: r[-2:] for r, _ in records(files, PLAN, "auth-sequence", SEQUENCE)}
+    runs = {r[0]: (r[1:], loc) for r, loc in records(files, roadmap.MIGRATION, "upgrade-run", RUN)}
+    stores = {r[1] for r, _ in roadmap.declarations(files, "integrate-evaluations") if r[0] == "replay-store"}
+    nodes, providers = milestones.parse(files)
+    openings = {step: node for (flow, step, event), node in nodes.items() if flow == "migration" and event == "open"}
+    for data, where in declared:
+        change, score = data[1], data[5]
+        for store in sorted(stores):
+            if score not in graph.get(store, ()):
+                yield gap("replay_rescore_missing", store, where)
+        if change not in runs:
+            yield gap("upgrade_run_conflict", change, where)
+            continue
+        fields, loc = runs.pop(change)
+        clearance, series, auth, regression, scope, order, basis = fields
+        stages = [providers.get(("migration", name)) for name in fields[:4]]
+        if (None in stages or len(set(stages)) != 4 or scope != "isolated"
+                or policies.get(change) != [order, basis]):
+            yield gap("upgrade_run_conflict", change, loc)
+            continue
+        update = nodes.get(("migration", stages[1][1], "start"), {})
+        tests = nodes.get(("migration", stages[3][1], "start"), {})
+        guards = nodes[stages[3]]["enables"]
+        if (clearance not in update.get("requires", ()) or not {series, auth} <= set(tests.get("requires", ()))
+                or not openings or set(guards) != openings.keys()
+                or any(regression not in n["requires"] for n in openings.values())):
+            yield gap("upgrade_run_conflict", change, loc)
+    for change, (_, loc) in runs.items():
+        yield gap("upgrade_run_conflict", change, loc)
+
+
 def upgrades(files):
     declared = list(records(files, PLAN, "upgrade", UPGRADE))
     stages = {r[3] for r, _ in records(files, PLAN, "support-link", LINK)}
@@ -295,6 +392,7 @@ def upgrades(files):
         graph.setdefault(src, set()).add(target)
         graph.setdefault(target, set())
     yield from auth_sequence(files, declared, graph)
+    yield from upgrade_runs(files, declared, graph)
     for data, loc in declared:
         check, change, auth, sql, behavior, score, deploy, result, proof = data
         tests = (auth, sql, behavior)
@@ -315,6 +413,7 @@ def upgrades(files):
 def check(files, as_of=None, *, writes=()):
     """Replay uses recorded dates. An explicit as_of date also tests expiry at a later review."""
     issues = list(support_links(files))
+    issues.extend(environment_checks(files))
     issues.extend(upgrades(files))
     for path in [*stacks(files), INFRA]:
         issues.extend(support(files, path, as_of))
