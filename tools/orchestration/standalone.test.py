@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Offline contracts for design review from a single Claude Code installation."""
 import json
+import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
 import sys
@@ -86,6 +88,66 @@ class Standalone(unittest.TestCase):
         self.assertIn("missing-artifact", str(data))
         self.assertFalse(data["delivery_approved"])
         self.assertFalse((self.project / "work/pipeline-progress.json").exists())
+
+    def test_failure_liveness(self):
+        self.write("reports/03_design/state-machines/state-machine-manifest.json", {
+            "machines": [{"id": "STM-001", "initial_state": "WAIT",
+                          "states": [{"name": n} for n in ("WAIT", "WORK", "DONE")],
+                          "terminal_states": ["DONE"], "transitions": [
+                              {"from": "WAIT", "event": "begin", "to": "WORK"},
+                              {"from": "WORK", "event": "again", "to": "WAIT"}]}]})
+        self.write("work/design-audit.json", {"procedures": [{"id": "approve", "owner": "ops"}]})
+        data = self.check("failures", 1)
+        self.assertIn("no-terminal-path", str(data))
+        self.assertIn("missing-procedure-control", str(data))
+        self.assertIn("audit", str(data))
+
+    def test_evidence_is_local_and_bound(self):
+        path = "work/evidence/record.txt"
+        doc = self.write(path, "tested")
+        evidence = dict(id="E1", subject="workflow", layer="runtime", target="abc", owner="reviewer",
+                        path=path, sha256=hashlib.sha256(doc.read_bytes()).hexdigest(),
+                        observed=datetime.now(timezone.utc).isoformat(), max_age_days=2, result="pass")
+        config = dict(target="abc", evidence=[evidence])
+        self.write("work/design-audit.json", config)
+        self.assertEqual(self.check("evidence")["evidence"][0]["status"], "recorded")
+        doc.write_text("changed", encoding="utf-8")
+        self.assertIn("digest-mismatch", str(self.check("evidence", 1)))
+        evidence.update(observed="2001-01-01T00:00:00Z")
+        self.write("work/design-audit.json", config)
+        self.assertIn("stale", str(self.check("evidence", 1)))
+        evidence.update(path="../private.txt")
+        self.write("work/design-audit.json", config)
+        self.check("evidence", 2)
+
+    def test_continuity(self):
+        entry = dict(id="PAY-1", severity="major", action="decision", issue=12, key="old-key")
+        a = dict(id="a", snapshot="same", scope="scope", findings=[entry])
+        b = dict(a, id="b", findings=[dict(entry, key="new-key")])
+        self.write("work/design-audit.json", dict(history=[a, b]))
+        result = self.check("reconcile", 1)
+        self.assertEqual(result["topics"][0]["status"], "continuing")
+        self.assertEqual(result["topics"][0]["issue"], 12)
+        b["findings"] = []
+        self.write("work/design-audit.json", dict(history=[a, b]))
+        self.assertEqual(self.check("reconcile", 1)["topics"][0]["status"], "unverified")
+
+    def test_dashboard(self):
+        a = dict(id="a", snapshot="same", scope="scope", findings=[
+            dict(id="X", severity="minor", action="external", key="r1"),
+            dict(id="X", severity="major", action="external", key="r2")])
+        self.write("work/design-audit.json", dict(history=[a, dict(a, id="b")]))
+        result = self.check("retrospective", 1)
+        self.assertEqual(result["recommendation"], "wait-for-evidence")
+        self.assertEqual(result["metrics"]["topics"], 1)
+        self.assertEqual(result["metrics"]["opinions"], 2)
+        self.assertFalse(result["delivery_approved"])
+        self.assertIsNone(self.check("dashboard", 1)["metrics"]["coverage"])
+
+    def test_profile(self):
+        self.write("work/design-audit.json", {"profile": "unknown"})
+        self.check("validate", 2)
+        self.assertTrue((HERE / "ec_profile.py").is_file())
 
     def test_projection_inventory(self):
         folder = "reports/03_design/state-machines/"
