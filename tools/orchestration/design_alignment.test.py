@@ -70,6 +70,58 @@ class Alignment(unittest.TestCase):
         links[-1]["invariants"] = ["INV-1"]
         self.assertEqual("write_command_conflict", history.command_error("buy", spec, commands))
 
+    def test_conditional_ceiling_is_distinct_from_a_zero_retry_proposal(self):
+        read = """paths:
+  /objects:
+    get:
+      operationId: browse
+      x-timeout-ms: 1000
+      x-max-retries: 1
+      x-nexus-read-window: {mode: if-fits, late: stop, basis: OQ-011, proposedRetries: 0, proposalBasis: undecided}
+      responses:
+        '200': {}
+        '429':
+          headers: {Retry-After: {schema: {minimum: 1}}}
+"""
+        row = "| nexus-retry | browse | 1000 | 1 | if-fits | stop | OQ-011 | 0 | undecided |\n"
+        self.assertEqual({"unverified_read_window"}, self.write(read, row))
+        for old, new in (("retries: 1", "retries: 0"), ("late: stop", "late: extend"),
+                         ("proposedRetries: 0", "proposedRetries: false"), ("basis: OQ-011", "basis: -")):
+            self.assertIn("invalid_read_window", self.write(read.replace(old, new), row))
+        self.assertIn("retry_contract_conflict", self.write(read, ""))
+        files = {API: row, SPEC: read, STORE: CTX, access_rules.SECURITY: row.replace("1000", "2000")}
+        self.assertIn("retry_contract_conflict", kinds(transactions.check(files, list(contracts.operations(files)))))
+
+    def test_only_assigned_operator_can_confirm_a_saved_write_after_409(self):
+        spec = WRITE.replace("x-nexus-registration: true", "x-replay-store: replay\n      x-max-retries: 1")
+        spec = spec.replace("after409: stop", "after409: stop, inFlightRetries: 0, confirmation: same-key-replay")
+        row = ("| nexus-confirmation | enroll | assigned-operator | reauthorize | saved-only | manual | "
+               "manual | hold | confirmed-absent | OQ-011 |\n")
+        self.assertIn("confirmation_conflict", self.write(spec, ""))
+        self.assertNotIn("confirmation_conflict", self.write(spec, row))
+        self.assertIn("confirmation_pending", self.write(spec, row.replace("OQ-011", "undecided")))
+        for cell in ("assigned-operator", "reauthorize", "saved-only", "manual", "hold", "confirmed-absent"):
+            self.assertIn("confirmation_conflict", self.write(spec, row.replace(cell, "submit")))
+        files = {**dict.fromkeys(consistency.DOCUMENTS, row), SPEC: spec, STORE: CTX, API: row.replace(
+            "confirmed-absent", "never")}
+        self.assertIn("confirmation_conflict", kinds(transactions.check(files, list(contracts.operations(files)))))
+
+    def test_denial_recovery_distinguishes_audit_delivery_from_replay(self):
+        spec = WRITE.replace("x-nexus-registration: true", "x-nexus-registration: true\n      x-replay-store: replay")
+        spec = spec.replace("      responses:", """      x-nexus-failure-basis: {state-conflict: undecided,
+        forbidden: undecided, service-unavailable: undecided}
+      responses:""")
+        rows = FAILURES + "".join(
+            f"| nexus-denial | enroll | {reason} | {mode} | undecided |\n"
+            for reason, mode in (("state-conflict", "replay-only"), ("forbidden", "none"),
+                                 ("service-unavailable", "none")))
+        self.assertIn("denial_recovery_conflict", self.write(spec, FAILURES))
+        self.assertNotIn("denial_recovery_conflict", self.write(spec, rows))
+        for bad in ("none", "replay-and-forward"):
+            self.assertIn("denial_recovery_conflict", self.write(spec, rows.replace("replay-only", bad)))
+        self.assertIn("denial_recovery_conflict", self.write(spec, rows.replace("undecided", "OQ-011")))
+
+
     def test_read_window_respects_backoff_and_the_original_deadline(self):
         read = """paths:
   /objects:
