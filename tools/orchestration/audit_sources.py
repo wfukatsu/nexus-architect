@@ -44,19 +44,21 @@ def read(root, name):
     return body
 
 
-def snapshot(root):
+def snapshot(root, *, reports_required=True):
     files = {}
+    config = from_json(read(root, CONFIG)) if safe_path(root, CONFIG).exists() else {}
+    require(isinstance(config, dict), "expected design-audit object")
+    if not reports_required:
+        return files, config
     reports = safe_path(root, "reports")
     for path in sorted(reports.rglob("*")):
         require(not path.is_symlink(), "symbolic link within reports")
         if path.is_file() and path.suffix.lower() in (".md", ".json", ".yaml", ".yml"):
             rel = path.relative_to(root).as_posix()
             files[rel] = read(root, rel)
-    for name in (LEDGER, "work/traceability.json", CONFIG):
+    for name in (LEDGER, "work/traceability.json"):
         if safe_path(root, name).exists():
             files[name] = read(root, name)
-    config = from_json(files.pop(CONFIG, "{}"))
-    require(isinstance(config, dict), "expected design-audit object")
     return files, config
 
 
@@ -78,8 +80,6 @@ def issue(code, subject, action="edit", **extra):
 
 def decision_index(files, config, findings):
     text = files.get(LEDGER, "")
-    if not re.search(r"(?mi)^\s*\|\s*(?:id|oq-###)\s*\|", text):
-        text = "| ID | Question | Status | Answer | Options offered | Owner | Impact |\n" + text
     ledger = {r["id"]: r for _, r in open_questions.store_rows(text)}
     overrides = {}
     for item in rows(config, "decisions"):
@@ -97,7 +97,7 @@ def decision_index(files, config, findings):
             findings.append(issue("missing-explicit-answer", k, "decision"))
             state = default
         decisions[k] = dict(id=k, state=state, answer=answer, question=r.get("question", ""),
-                            owner=r.get("owner", ""), impact=r.get("impact", ""),
+                            owner=r.get("owner", ""), impact=r.get("impact", ""), role=r.get("role", ""),
                             options=r.get("options offered", ""), scope=strings(extra.get("scope", [])),
                             proposal=extra.get("proposal"), rationale=extra.get("rationale"))
     # Do not use a text similarity score to copy or authorize another answer.
@@ -118,6 +118,22 @@ def decision_index(files, config, findings):
     return decisions
 
 
+def component(document, item, kind):
+    """Follow local references only, preserving proposal flags on the reference itself."""
+    seen = set()
+    proposed = False
+    while "$ref" in item:
+        proposed = proposed or bool(item.get("x-nexus-proposed"))
+        ref = item["$ref"]
+        prefix = "#/components/" + kind + "/"
+        require(isinstance(ref, str) and ref.startswith(prefix) and ref not in seen,
+                "invalid local component reference")
+        seen.add(ref)
+        name = ref[len(prefix):].replace("~1", "/").replace("~0", "~")
+        item = document["components"][kind][name]
+    return item, proposed or bool(item.get("x-nexus-proposed"))
+
+
 def check_bindings(files, config, decisions, findings):
     bindings = list(rows(config, "bindings"))
     seen = set()
@@ -126,7 +142,9 @@ def check_bindings(files, config, decisions, findings):
             continue
         api = yaml.safe_load(body)
         require(isinstance(api, dict), "invalid API document")
-        for methods in api.get("paths", {}).values():
+        for route, methods in api.get("paths", {}).items():
+            if str(route).startswith("x-"):
+                continue
             for method, op in methods.items():
                 if method not in ("get", "put", "post", "patch", "delete", "head", "options", "trace"):
                     continue
@@ -135,13 +153,21 @@ def check_bindings(files, config, decisions, findings):
                     findings.append(issue("duplicate-operation", name, path=path))
                 seen.add(name)
                 for code, response in op.get("responses", {}).items():
-                    if response.get("x-nexus-proposed"):
+                    if component(api, response, "responses")[1]:
                         findings.append(issue("proposed-response", name, path=path, status=str(code)))
                 for key in strings(op.get("x-nexus-decisions", [])):
                     bindings.append(dict(id=key, scope=name, path=path))
-                for param in op.get("parameters", []):
-                    if param.get("required") and param.get("x-nexus-proposed"):
+                effective = {}
+                for ref in [*methods.get("parameters", []), *op.get("parameters", [])]:
+                    param, proposed = component(api, ref, "parameters")
+                    effective[param["in"], param["name"]] = param, proposed
+                for param, proposed in effective.values():
+                    if param.get("required") and proposed:
                         findings.append(issue("proposed-required-parameter", name, path=path))
+                if "requestBody" in op:
+                    request, proposed = component(api, op["requestBody"], "requestBodies")
+                    if request.get("required") and proposed:
+                        findings.append(issue("proposed-required-body", name, path=path))
     for binding in bindings:
         k, scope, path = binding["id"], binding["scope"], binding["path"]
         item = decisions.get(k, {})

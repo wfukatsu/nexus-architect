@@ -40,13 +40,15 @@ def candidate(files, config, inventory, findings):
 
 
 def run(action, project):
-    files, config = sources.snapshot(project)
+    files, config = sources.snapshot(project, reports_required=action in ("validate", "decisions", "failures"))
     profile = config.get("profile", "generic")
     require(profile in ("generic", "ec"), "unknown audit profile")
     findings = []
     result = dict(action=action, profile=profile, delivery_approved=False, findings=findings)
     if action in ("reconcile", "retrospective", "dashboard"):
         result.update(audit_trends.review(project, config, findings))
+        if result.get("warnings"):
+            result["unchecked"] = ["audit-comparability"]
         if action == "dashboard":
             # The dashboard never includes citations, tracker notes or evidence contents.
             result.pop("topics", None)
@@ -55,7 +57,8 @@ def run(action, project):
     if action == "evidence" or (action == "validate" and "evidence" in config):
         result["evidence"] = audit_controls.evidence(project, config, findings)
     if action == "failures" or (action == "validate" and
-                                (sources.STM in files or "procedures" in config or "recovery" in config)):
+                                (sources.STM in files or "procedures" in config or "recovery" in config
+                                 or any("/openapi/" in p for p in files))):
         result["controls"] = audit_controls.failures(files, config, findings)
     if action in ("decisions", "validate"):
         decisions = sources.decision_index(files, config, findings)

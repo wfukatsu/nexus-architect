@@ -15,6 +15,7 @@ def termination(machine, policy):
     terminal = set(strings(machine["terminal_states"]))
     edges = machine["transitions"]
     states = {s["name"] for s in machine["states"]}
+    require(all(t["from"] in states and t["to"] in states for t in edges), "unknown transition endpoint")
     bounded = machine.get("creation", {}).get("capacity") == "acquire-once"
     scenarios = [{"name": "all", "disabled": []}, *rows(policy, "scenarios")]
     for case in scenarios:
@@ -37,7 +38,9 @@ def termination(machine, policy):
         for t in edges:
             if t.get("release") != ("once" if t["to"] in terminal else "hold"):
                 yield issue("invalid-release", machine["id"], event=t["event"])
-        if not policy.get("scenarios") or not policy.get("retry_limit") or not policy.get("exhaustion"):
+        limit = policy.get("retry_limit")
+        if (not policy.get("scenarios") or type(limit) is not int or limit < 0
+                or missing(policy, ("exhaustion",))):
             yield issue("unbounded-capacity-retry", machine["id"], "decision")
 
 
@@ -100,7 +103,8 @@ def receipt(root, target, row, now):
     value = read(root, path)
     if not value.strip() or hashlib.sha256(value.encode()).hexdigest() != row["sha256"]:
         return "digest-mismatch"
-    if row["layer"] == "operations" and (not row.get("approver") or row["owner"] == row["approver"]):
+    if row["layer"] == "operations" and (missing(row, ("approver",))
+            or row["owner"].strip().casefold() == row["approver"].strip().casefold()):
         return "missing-independent-approval"
     return "recorded" if row["result"] == "pass" else "not-passed"
 
@@ -115,6 +119,7 @@ def evidence(root, config, findings):
         require(row["layer"] in LAYERS, "unknown evidence layer")
         status = receipt(root, config.get("target"), row, now)
         result.append(dict(id=key, layer=row["layer"], subject=row.get("subject"), owner=row.get("owner"),
+                           target=row.get("target"), result=row.get("result"), approver=row.get("approver"),
                            path=row.get("path"), observed=row.get("observed"), status=status))
         if status != "recorded":
             findings.append(issue(status, key, "external"))

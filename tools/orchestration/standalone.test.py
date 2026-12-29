@@ -2,6 +2,8 @@
 """Offline contracts for design review from a single Claude Code installation."""
 import json
 import hashlib
+import os
+import shlex
 from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
@@ -12,9 +14,13 @@ import unittest
 import comparison
 import design_outputs
 import review_result
+import audit_trends
+import audit_controls
 
 HERE = Path(__file__).resolve().parent
 CLI = HERE / "local_audit.py"
+LEDGER = ("## Open Questions\n\n| ID | Question | Status | Answer | Options offered | Owner | Impact |\n"
+          "|---|---|---|---|---|---|---|\n")
 
 
 class Evidence(unittest.TestCase):
@@ -67,7 +73,7 @@ class Standalone(unittest.TestCase):
         return json.loads(process.stdout)
 
     def test_decisions(self):
-        self.write("work/context.md", "| OQ-001 | Cost? | answered | Yes | note |\n")
+        self.write("work/context.md", LEDGER + "| OQ-001 | Cost? | answered | Yes | note | owner | read |\n")
         policy = {"decisions": [{"id": "OQ-001", "state": "approved", "scope": ["read"]}],
                   "bindings": [{"id": "OQ-001", "scope": "read", "path": "reports/03_design/example.md"}]}
         self.write("work/design-audit.json", policy)
@@ -79,6 +85,46 @@ class Standalone(unittest.TestCase):
         policy["decisions"][0].update(state="approved", scope=["write"])
         self.write("work/design-audit.json", policy)
         self.assertIn("unapproved-binding", str(self.check("decisions", 1)))
+
+    def test_untrusted_table_and_reference(self):
+        row = "| OQ-001 | Cost? | answered | Yes | note | owner | read |\n"
+        self.write("work/context.md", row)
+        self.assertIn("missing-question-ledger", str(self.check("decisions", 1)))
+        self.write("work/context.md", LEDGER + row)
+        self.write("reports/03_design/api-specifications/openapi/case.json", {
+            "paths": {"/case": {"parameters": [{"$ref": "#/components/parameters/Proposed"}],
+                                "post": {"operationId": "openCase", "responses": {}}}},
+            "components": {"parameters": {"Proposed": {"name": "intent", "in": "header",
+                                                         "required": True, "x-nexus-proposed": True}}}})
+        self.assertIn("proposed-required-parameter", str(self.check("decisions", 1)))
+        self.assertEqual(self.check("failures", 1)["controls"]["writes"], 1)
+
+    def test_registered_skill_commands(self):
+        root = HERE.parents[1]
+        plugins = json.loads((root / ".claude-plugin/marketplace.json").read_text())["plugins"]
+        actions = {"validate-design": "validate", "review-failure-scenarios": "failures",
+                   "resolve-decisions": "decisions", "collect-evidence": "evidence",
+                   "reconcile-findings": "reconcile", "retrospective": "retrospective"}
+        self.project = self.project / "project with spaces"
+        self.write("reports/03_design/example.md", "case")
+        before = list(self.project.rglob("*"))
+        for name, action in actions.items():
+            plugin = "nexus" if name == "retrospective" else "architect"
+            paths = next(p["skills"] for p in plugins if p["name"] == plugin)
+            skill, = [root / path / "SKILL.md" for path in paths if Path(path).name == name]
+            command, = [line for line in skill.read_text().splitlines() if line.startswith("python3 ")]
+            argv = shlex.split(command)
+            self.assertEqual(argv, ["python3", "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py",
+                                     action, "<project_dir>"])
+            env = dict(os.environ, PATH=str(Path(sys.executable).parent), CLAUDE_PLUGIN_ROOT=str(root))
+            result = subprocess.run([sys.executable, argv[1].replace("${CLAUDE_PLUGIN_ROOT}", str(root)),
+                                     argv[2], str(self.project)], env=env, cwd=self.project,
+                                    capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(result.returncode, 1, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["action"], action)
+            self.assertFalse(report["delivery_approved"])
+        self.assertEqual(before, list(self.project.rglob("*")))
 
     def test_inventory(self):
         doc = "reports/03_design/example.md"
@@ -101,6 +147,14 @@ class Standalone(unittest.TestCase):
         self.assertIn("no-terminal-path", str(data))
         self.assertIn("missing-procedure-control", str(data))
         self.assertIn("audit", str(data))
+
+    def test_exhausted_retry(self):
+        machine = dict(id="STM-001", initial_state="WAIT", terminal_states=["DONE"],
+                       creation={"capacity": "acquire-once"}, states=[dict(name=n) for n in ("WAIT", "DONE")],
+                       transitions=[{"from": "WAIT", "event": "approve", "to": "DONE", "release": "once"}])
+        policy = dict(retry_limit=-1, exhaustion="unknown", scenarios=[dict(name="refused", disabled=["approve"])])
+        self.assertEqual({f["code"] for f in audit_controls.termination(machine, policy)},
+                         {"no-terminal-path", "unbounded-capacity-retry"})
 
     def test_evidence_is_local_and_bound(self):
         path = "work/evidence/record.txt"
@@ -131,6 +185,29 @@ class Standalone(unittest.TestCase):
         b["findings"] = []
         self.write("work/design-audit.json", dict(history=[a, b]))
         self.assertEqual(self.check("reconcile", 1)["topics"][0]["status"], "unverified")
+
+    def test_proof_per_opinion(self):
+        item = dict(id="topic", key="old", action="edit", severity="minor")
+        history = [dict(id="a", findings=[item]), dict(id="b", findings=[dict(item, key="new")]),
+                   dict(id="c", findings=[])]
+        proofs = {("c", "new"): "proof"}
+        topic, = audit_trends.reconcile(history, proofs, [])
+        self.assertEqual(topic["status"], "unverified")
+        self.assertEqual(topic["pending"], ["old"])
+        proofs[("b", "old")] = "proof"
+        topic, = audit_trends.reconcile(history, proofs, [])
+        self.assertEqual(topic["status"], "resolved")
+        history.append(dict(id="d", findings=[item]))
+        self.assertEqual(audit_trends.reconcile(history, proofs, [])[0]["status"], "reopened")
+
+    def test_unknown_coverage(self):
+        a = dict(id="a", snapshot="same", scope="scope", reviewed=4, findings=[])
+        self.write("work/design-audit.json", dict(history=[a, dict(a, id="b")]))
+        result = self.check("dashboard", 1)
+        self.assertIsNone(result["metrics"]["coverage"])
+        self.assertEqual(result["status"], "partial")
+        self.assertFalse(result["comparable"])
+        self.assertNotIn("same", str(result["audits"]))
 
     def test_dashboard(self):
         a = dict(id="a", snapshot="same", scope="scope", findings=[

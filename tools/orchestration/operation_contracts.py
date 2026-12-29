@@ -26,7 +26,7 @@ def parameters(doc, entries):
 def operations(files):
     import yaml
     for path, text in files.items():
-        if not path.startswith(SPECS + "openapi/") or not path.endswith((".yaml", ".yml")):
+        if not path.startswith(SPECS + "openapi/") or not path.endswith((".yaml", ".yml", ".json")):
             continue
         try:
             doc = yaml.safe_load(text)

@@ -75,7 +75,7 @@ def entry(record):
         warnings.append("cross_review_unknown")
     elif any(not v for v in checks.values()):
         warnings.append("incomplete_cross_review")
-    if missing or excluded:
+    if missing or excluded or any(snap["limitations"].values()):
         warnings.append("limited_coverage")
     if run.get("unanswered") is None:
         warnings.append("unanswered_unknown")
