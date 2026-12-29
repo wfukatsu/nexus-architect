@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Offline contracts for design review from a single Claude Code installation."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import comparison
+import review_result
+
+HERE = Path(__file__).resolve().parent
+CLI = HERE / "local_audit.py"
+
+
+class Evidence(unittest.TestCase):
+    def test_scope(self):
+        path = "reports/design.md"
+        finding = dict(path=path, severity="minor", issue="[edit] wrong state", evidence="old")
+        key = comparison.key(finding)
+        proof = dict(path=path, key=key, evidence="fixed")
+        limit = dict(layer="runtime", reason="No runtime test", paths=[], keys=[])
+        result = dict(reviewed=[path], limitations=[limit], resolutions=[proof], summary="OK", findings=[])
+        files = {path: "fixed"}
+
+        def status():
+            review_result.validate(result, files, {key: finding})
+            group = dict(agents={"second": dict(status="completed", result=result)}, findings=[])
+            after = comparison.snapshot(dict(id="b", reviews=[group]))
+            return comparison.compare(dict(id="a", findings=[finding]), after,
+                                      {path: "old"}, files)["items"][0]
+
+        self.assertTrue(hasattr(comparison, "design_limit"))
+        self.assertEqual(status()["status"], "resolved")
+        self.assertEqual(status()["assessments"][0]["unverified_layers"], ["runtime"])
+        limit.update(layer="design")
+        self.assertEqual(status()["status"], "unverified")
+        limit.update(layer="bogus")
+        with self.assertRaises(ValueError):
+            status()
+        result["limitations"] = ["ambiguous legacy limitation"]
+        self.assertEqual(status()["status"], "unverified")
+
+
+class Standalone(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.project = Path(temp.name)
+        self.write("reports/03_design/example.md", "example")
+
+    def write(self, name, data):
+        dest = self.project / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+        return dest
+
+    def check(self, action, code=0):
+        self.assertTrue(CLI.is_file(), "local audit command is missing")
+        process = subprocess.run([sys.executable, str(CLI), action, str(self.project)],
+                                 capture_output=True, text=True, encoding="utf-8", cwd=self.project)
+        self.assertEqual(process.returncode, code, process.stderr + process.stdout[:300])
+        return json.loads(process.stdout)
+
+    def test_decisions(self):
+        self.write("work/context.md", "| OQ-001 | Cost? | answered | Yes | note |\n")
+        policy = {"decisions": [{"id": "OQ-001", "state": "approved", "scope": ["read"]}],
+                  "bindings": [{"id": "OQ-001", "scope": "read", "path": "reports/03_design/example.md"}]}
+        self.write("work/design-audit.json", policy)
+        self.assertEqual(self.check("decisions")["decisions"][0]["answer"], "Yes")
+        for state in ("proposed", "measurement-pending", "deferred", "rejected"):
+            policy["decisions"][0]["state"] = state
+            self.write("work/design-audit.json", policy)
+            self.assertIn("unapproved-binding", str(self.check("decisions", 1)))
+        policy["decisions"][0].update(state="approved", scope=["write"])
+        self.write("work/design-audit.json", policy)
+        self.assertIn("unapproved-binding", str(self.check("decisions", 1)))
+
+    def test_inventory(self):
+        doc = "reports/03_design/example.md"
+        self.write("work/design-audit.json", {"dependencies": {doc: ["reports/other.md"]}})
+        data = self.check("validate", 1)
+        self.assertIn("reports/other.md", data["impact"][doc])
+        self.assertIn("missing-artifact", str(data))
+        self.assertFalse(data["delivery_approved"])
+        self.assertFalse((self.project / "work/pipeline-progress.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
