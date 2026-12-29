@@ -417,41 +417,53 @@ def read_delays(doc, spec):
                 yield delay
 
 
+def retry_mirrors(op, loc, spec, retries):
+    rule = spec.get("x-nexus-read-window")
+    mirrors = [r.get(op) for r in retries]
+    if any(mirrors) or (isinstance(rule, dict) and "mode" in rule):
+        values = [str(spec.get("x-timeout-ms")), str(spec.get("x-max-retries"))]
+        if isinstance(rule, dict):
+            values.extend(str(rule.get(k)) for k in ("mode", "late", "basis", "proposedRetries", "proposalBasis"))
+        if loc["method"] != "get" or any(not r or r["fields"] != values for r in mirrors):
+            yield gap("retry_contract_conflict", op, [loc, *filter(None, mirrors)], "retry")
+
+
+def confirmation_checks(op, loc, spec, confirmations, answers):
+    window = spec.get("x-nexus-write-window")
+    stopped = isinstance(window, dict) and window.get("after409") == "stop"
+    records = [r.get(op) for r in confirmations]
+    if any(records) or (stopped and "x-replay-store" in spec):
+        present = [r for r in records if r]
+        fields = present[0]["fields"] if present else []
+        if (not stopped or not loc["replay"] or any(not r or r["fields"] != fields for r in records)
+                or fields[:6] != ["assigned-operator", "reauthorize", "saved-only", "manual", "manual", "hold"]
+                or fields[6] not in ("never", "confirmed-absent", "undecided")):
+            yield gap("confirmation_conflict", op, [loc, *present], "retry")
+        elif fields[6] == "undecided" or fields[7] not in answers:
+            yield gap("confirmation_pending", op, [loc, *present], "retry")
+
+
+def denial_recovery(op, loc, spec, rows, denials):
+    evidence = spec.get("x-nexus-failure-basis")
+    if "x-replay-store" in spec and isinstance(evidence, dict):
+        for reason, basis in evidence.items():
+            plan = denials.pop((op, reason), None)
+            results = rows.get((op, "failure", reason), {})
+            modes = {("none", "none", "no"): "none", ("replay", "none", "yes"): "replay-only",
+                     ("audit_outbox,replay", "outbox", "yes"): "replay-and-forward"}
+            if (not plan or not results or any(plan["fields"] != [modes.get(tuple(r["value"][1:])), basis]
+                                              for r in results.values())):
+                yield gap("denial_recovery_conflict", op, [loc, *results.values()], reason)
+
+
 def retry_contracts(files, operations, rows, answers):
     retries = [table(files, p, "nexus-retry", RETRY) for p in (API, DOCUMENTS[2])]
     confirmations = [table(files, p, "nexus-confirmation", CONFIRM) for p in DOCUMENTS]
     denials = table(files, API, "nexus-denial", DENIAL, 2)
     for op, (loc, _, spec) in operations.items():
-        rule = spec.get("x-nexus-read-window")
-        mirrors = [r.get(op) for r in retries]
-        if any(mirrors) or (isinstance(rule, dict) and "mode" in rule):
-            values = [str(spec.get("x-timeout-ms")), str(spec.get("x-max-retries"))]
-            if isinstance(rule, dict):
-                values.extend(str(rule.get(k)) for k in ("mode", "late", "basis", "proposedRetries", "proposalBasis"))
-            if loc["method"] != "get" or any(not r or r["fields"] != values for r in mirrors):
-                yield gap("retry_contract_conflict", op, [loc, *filter(None, mirrors)], "retry")
-        window = spec.get("x-nexus-write-window")
-        stopped = isinstance(window, dict) and window.get("after409") == "stop"
-        records = [r.get(op) for r in confirmations]
-        if any(records) or (stopped and "x-replay-store" in spec):
-            present = [r for r in records if r]
-            fields = present[0]["fields"] if present else []
-            if (not stopped or not loc["replay"] or any(not r or r["fields"] != fields for r in records)
-                    or fields[:6] != ["assigned-operator", "reauthorize", "saved-only", "manual", "manual", "hold"]
-                    or fields[6] not in ("never", "confirmed-absent", "undecided")):
-                yield gap("confirmation_conflict", op, [loc, *present], "retry")
-            elif fields[6] == "undecided" or fields[7] not in answers:
-                yield gap("confirmation_pending", op, [loc, *present], "retry")
-        evidence = spec.get("x-nexus-failure-basis")
-        if "x-replay-store" in spec and isinstance(evidence, dict):
-            for reason, basis in evidence.items():
-                plan = denials.pop((op, reason), None)
-                results = rows.get((op, "failure", reason), {})
-                modes = {("none", "none", "no"): "none", ("replay", "none", "yes"): "replay-only",
-                         ("audit_outbox,replay", "outbox", "yes"): "replay-and-forward"}
-                if (not plan or not results or any(plan["fields"] != [modes.get(tuple(r["value"][1:])), basis]
-                                                  for r in results.values())):
-                    yield gap("denial_recovery_conflict", op, [loc, *results.values()], reason)
+        yield from retry_mirrors(op, loc, spec, retries)
+        yield from confirmation_checks(op, loc, spec, confirmations, answers)
+        yield from denial_recovery(op, loc, spec, rows, denials)
     for (op, reason), plan in denials.items():
         yield gap("denial_recovery_conflict", op, [plan], reason)
     for t in retries + confirmations:
