@@ -145,6 +145,8 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 
 Apply rate limits and authorized replay before checking occupancy, duplicates and total capacity, in that order. Only the old product registration route checks permission before a temporary pause when identity is available. A separately approved emergency closure may return 503 before identity is available. Use `pause-first` for old orders. Compare exact product names across active and inactive rows. Restocking accepts inactive products and distinguishes a missing ledger from a stale version.
 
+In the registration machine, compare `limits.activeStates`, `attempts`, `capacity`, `perPrincipal`, `perSource`, `reissuesPerMember`, `terminalFailure` and the hold for unknown results with the operation. Use the `planned-or-emergency-pause` 503 example on each write, plus `occupancy` 429 and `grant-capacity` 503 for registration. Omit retry hints from these examples.
+
 For each write, match the bounded generation prefix and key digest to `x-nexus-key-expiry`. Expired submissions return 404. Trace both intent headers, the read-only lookup and the precharge deadline in the payment sequence. Require independent confirmation for a provider-only success. Distinguish `owner-read-only` history from a pending inspection.
 
 ### Typed receipts

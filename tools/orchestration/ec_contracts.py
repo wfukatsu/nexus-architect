@@ -81,8 +81,13 @@ def admission_checks(files, policy, answers, loc):
     bases = [policy.get(k) for k in ("basis", "priorityBasis", "reissueBasis")]
     expected = [",".join(active), *map(str, limits), *bases]
     drift = mirrors(files, (API, DATA, SECURITY, PLAN, MEMBER), "nexus-admission", ADMISSION, "registerMember", expected)
-    if STM in files and not machine_matches(json.loads(files[STM]), policy):
-        drift.append(dict(path=STM))
+    if STM in files:
+        try:
+            valid = machine_matches(json.loads(files[STM]), policy)
+        except (ValueError, RecursionError):
+            valid = False
+        if not valid:
+            drift.append(dict(path=STM))
     if (drift or any(type(v) is not int for v in limits) or limits != [5, 1, 2, 3, 1]
             or policy.get("active") != active or policy.get("precedence") != priority
             or policy.get("occupancyRetry") is not False or policy.get("terminal") != "manual-review"
@@ -93,7 +98,10 @@ def admission_checks(files, policy, answers, loc):
 
 def machine_matches(document, policy):
     """A per-chain cap would let an operator restart the allowance with the next ticket."""
-    machines = [m for m in document.get("machines", []) if m.get("creation", {}).get("initial") == "registerMember"]
+    if not isinstance(document, dict) or not isinstance(document.get("machines"), list):
+        return False
+    machines = [m for m in document["machines"] if isinstance(m, dict) and isinstance(m.get("creation"), dict)
+                and m["creation"].get("initial") == "registerMember"]
     if len(machines) != 1:
         return False
     limits = machines[0].get("limits")
