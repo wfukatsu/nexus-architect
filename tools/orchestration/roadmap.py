@@ -206,7 +206,13 @@ def notice_checks(files, checks):
         yield issue("notification_scenario_conflict", "*", dict(path=MIGRATION, line=None))
 
 
+def evidence_id(value):
+    return (re.fullmatch(TOKEN, value)
+            and value.lower() not in {"unknown", "none", "undecided", "pending", "tbd", "unverified"})
+
+
 def notice_evidence(channel, role, test, record):
+    """Check the declared chain and the run separately. Neither can certify a real-world change."""
     if not record:
         yield issue("notification_change_missing", channel, test)
         yield issue("notification_run_missing", channel, test)
@@ -214,19 +220,15 @@ def notice_evidence(channel, role, test, record):
     change, request, requester, approval, approver, update, updater, result, run = record["fields"]
     references = (change, request, approval, update)
 
-    def present(value):
-        return (re.fullmatch(TOKEN, value)
-                and value.lower() not in {"unknown", "none", "undecided", "pending", "tbd", "unverified"})
-
-    if not present(test["fields"][1]) or not present(change):
+    if not evidence_id(test["fields"][1]) or not evidence_id(change):
         yield issue("notification_change_missing", channel, record)
     elif (change != test["fields"][1] or role != updater or requester.lower() == approver.lower()
-          or not all(map(present, (*references, requester, approver, updater)))
+          or not all(map(evidence_id, (*references, requester, approver, updater)))
           or len(set(references)) != len(references)):
         yield issue("notification_change_conflict", channel, record)
     if result == "untested" and run == "-":
         yield issue("notification_run_untested", channel, record)
-    elif result not in ("passed", "failed") or not present(run) or run in references:
+    elif result not in ("passed", "failed") or not evidence_id(run) or run in references:
         yield issue("notification_run_conflict", channel, record)
     elif result == "failed":
         yield issue("notification_run_failed", channel, record)
@@ -238,8 +240,8 @@ def check(files):
     evidence = table(files, MIGRATION, "nexus-notification-evidence", NOTICE_EVIDENCE)
     issues.extend(notice_checks(files, checks))
     answers = answered_questions(files)
-    for (channel, *controls), loc in declarations(files, "redesign"):
-        if {"unknown", "none", "undecided"} & set(controls):
+    for (channel, store, updater, procedure), loc in declarations(files, "redesign"):
+        if {"unknown", "none", "undecided"} & {store, updater, procedure}:
             issues.append(issue("undecided_notification", channel, loc))
         test = checks.pop(channel, None)
         if not test:
@@ -251,7 +253,7 @@ def check(files):
             issues.append(issue("notification_basis", channel, test))
         if not NOTICE_TESTS <= set(cases.split(",")):
             issues.append(issue("notification_test_gap", channel, test))
-        issues.extend(notice_evidence(channel, controls[1], test, evidence.pop(channel, None)))
+        issues.extend(notice_evidence(channel, updater, test, evidence.pop(channel, None)))
     for test in checks.values():
         issues.append(issue("missing_notification_controls", "*", test))
     for record in evidence.values():
