@@ -101,8 +101,8 @@ def examples(entries, op, loc, doc, spec):
     for status, response in spec.get("responses", {}).items():
         resolved = local(doc, response)
         body = resolved.get("content", {}).get("application/problem+json", {})
-        items = [(name, local(doc, obj).get("value")) for name, obj in body.get("examples", {}).items()
-                 if isinstance(obj, dict)]
+        items = [(name, local(doc, obj).get("value") if isinstance(obj, dict) else None)
+                 for name, obj in body.get("examples", {}).items()]
         if "example" in body:
             items.append(("", body["example"]))
         if not items:
