@@ -10,6 +10,8 @@ import yaml
 
 from adapters import require
 import audit_sources as sources
+import audit_controls
+import audit_trends
 from audit_sources import issue, strings
 import consistency
 from inputs import digest
@@ -43,6 +45,18 @@ def run(action, project):
     require(profile in ("generic", "ec"), "unknown audit profile")
     findings = []
     result = dict(action=action, profile=profile, delivery_approved=False, findings=findings)
+    if action in ("reconcile", "retrospective", "dashboard"):
+        result.update(audit_trends.review(project, config, findings))
+        if action == "dashboard":
+            # The dashboard never includes citations, tracker notes or evidence contents.
+            result.pop("topics", None)
+            result.pop("review_rules_for", None)
+            result["findings"] = [dict(code=f["code"], action=f["action"]) for f in findings]
+    if action == "evidence" or (action == "validate" and "evidence" in config):
+        result["evidence"] = audit_controls.evidence(project, config, findings)
+    if action == "failures" or (action == "validate" and
+                                (sources.STM in files or "procedures" in config or "recovery" in config)):
+        result["controls"] = audit_controls.failures(files, config, findings)
     if action in ("decisions", "validate"):
         decisions = sources.decision_index(files, config, findings)
         result["bindings_checked"] = sources.check_bindings(files, config, decisions, findings)
@@ -84,7 +98,8 @@ def run(action, project):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("action", choices=("validate", "decisions"))
+    parser.add_argument("action", choices=("validate", "decisions", "failures", "evidence",
+                                          "reconcile", "retrospective", "dashboard"))
     parser.add_argument("project", type=Path)
     args = parser.parse_args()
     try:

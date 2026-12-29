@@ -88,7 +88,11 @@ def entry(record):
                 unanswered=len(run["unanswered"]) if run.get("unanswered") is not None else None,
                 duplicates=len(findings) - len(citations), disagreements=sum(g["disagreement"] for g in citations),
                 usage_coverage=usage, wall_s=stats.get("wall_s"),
-                findings=[dict(pointer(f, files, run["id"]), severity=f["severity"]) for f in findings])
+                artifact_digest=digest(files),
+                findings=[dict(pointer(f, files, run["id"]), severity=f["severity"],
+                               action=next((a for a in ("edit", "external", "decision", "run")
+                                            if f["issue"].startswith("[" + a + "] ")), "run"))
+                          for f in findings])
 
 
 def compare_conditions(previous, row):
