@@ -186,11 +186,12 @@ def continuity_status(key, values, seen):
 
 
 def environment_checks(files):
-    rollout = INFRA in files and any(steps[1] != "none" for _, steps in milestones.rollouts(files).values())
+    pool_index = milestones.ROLLOUT.index("pool") - 1  # flow is the map key
+    uses_pool = INFRA in files and any(steps[pool_index] != "none" for _, steps in milestones.rollouts(files).values())
     for tag, header, expected in (("pool", POOL, {"initial", "update"}), ("continuity", CONTINUITY, set(CRITERIA))):
         inventories = [{data[0]: (data[1:], loc) for data, loc in records(files, p, tag, header)}
                        for p in (INFRA, GUIDE)]
-        if not rollout and not any(inventories):
+        if not uses_pool and not any(inventories):
             continue
         seen = set()
         for key in sorted(expected.union(*inventories)):
