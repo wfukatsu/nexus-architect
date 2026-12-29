@@ -192,6 +192,20 @@ class PrivateRoutes(unittest.TestCase):
         self.assertIn("admin_diagram_count_conflict", problems(label.replace("内部 HTTPS（商品登録・照会の1操作）", "2 internal operations")))
         self.assertEqual(set(), problems("内部 HTTPS（例示の5操作）\n"))
 
+    def test_infrastructure_count_matches_private_access_and_excludes_comments(self):
+        diagram = ('内部管理 5 操作\n```mermaid\nflowchart TD\n  %% 内部管理 5 操作\n'
+                   '  AdminClient -->|"内部 HTTPS（商品登録・照会の1操作）"| Internal\n'
+                   '  AdminClient -->|add| Internal\n```\n')
+        path = consistency.INFRA
+        self.assertEqual(set(), self.issues({path: diagram}))
+        for label in ("内部 HTTPS（照会・補充・販売変更の5操作）", "5 internal admin operations"):
+            with self.subTest(label=label):
+                files = {**self.files, path: diagram.replace("内部 HTTPS（商品登録・照会の1操作）", label)}
+                results = access.check(files, list(contracts.operations(files)))
+                self.assertEqual(kinds(results), {"admin_diagram_count_conflict"})
+                self.assertEqual(results[0]["locations"], [{"path": path, "line": 5}])
+        self.assertIn("internal management diagram", access.prompt("design-infrastructure"))
+
     def test_forbidden_public_alias_and_stale_api5_count(self):
         path = contracts.SPECS + "openapi/s.yaml"
         self.assertIn("admin_route_conflict", self.issues({path: self.spec + "    post: {operationId: publicAdd}\n"}))
