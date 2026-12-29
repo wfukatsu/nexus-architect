@@ -13,12 +13,25 @@ from release_evidence import PLAN
 DATA, SECURITY = access.DATA, access.SECURITY
 MEMBER = "reports/03_design/aggregates/aggregate-member.md"
 PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
+PRODUCT = "reports/03_design/aggregates/aggregate-product.md"
 PAUSE = ("route", "retired", "denied", "authorized", "beforeIdentity", "retry", "basis")
 ADMISSION = ("operationId", "active", "capacity", "principal", "source", "attempts", "reissues",
              "limitsBasis", "priorityBasis", "reissueBasis")
 MISMATCH = ("operationId", "command", "actor", "approval", "result", "record", "terminal", "recharge",
             "incomplete", "basis")
 SELECTOR = ["issuer", "subject", "operationId", "generation", "key_digest"]
+STAFF = ("entry", "issuer", "audience", "revocation", "unavailable", "request", "approval", "grantRevoke",
+         "separation", "basis")
+ACTION = ("command", "entry", "role", "privilege", "assignment", "check", "effect", "trace", "basis")
+PRIVATE = {
+    "confirmSaved": ["operator", "saved-read", "assigned-case", "reauthorize-owner", "saved-only"],
+    "closeMismatch": ["operator", "close-mismatch", "assigned-case", "independent", "once-per-attempt"],
+    "approveReissue": ["approver", "approve-reissue", "assigned-case", "independent", "once-per-member"],
+}
+ORDER_RETRY = ("operationId", "timeoutMs", "automatic", "after409", "minLookupMs", "unknown", "newKey", "basis")
+CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "cardinality", "basis")
+REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
+ADMIN_OPENING = ("operationId", "requires", "approval", "preIdentityPause", "basis")
 
 
 def prompt(phase):
@@ -182,8 +195,103 @@ def extension(spec, key):
     return value if isinstance(value, dict) else {}
 
 
+def staff_checks(files, parsed, answers):
+    paths = (API, SECURITY)
+    if not any(tag in files.get(p, "") for p in paths
+               for tag in ("nexus-operator", "nexus-staff", "nexus-private-action")):
+        return
+    row = access.table(files, API, "nexus-staff", STAFF).get("workbox")
+    basis = row["fields"][-1] if row else ""
+    policy = ["staff-issuer", "staff-audience", "open-and-execute", "deny", "operations", "security",
+              "independent-admin", "distinct-staff-id", basis]
+    drift = mirrors(files, paths, "nexus-staff", STAFF, "workbox", policy)
+    if drift or basis not in answers:
+        yield gap("staff_policy_conflict", "workbox", *drift, row)
+    # Grant transitions have their own manifest. These privileges must never become HTTP commands.
+    for path in paths:
+        rows = access.table(files, path, "nexus-private-action", ACTION)
+        for name in sorted(set(rows) | set(PRIVATE)):
+            record = rows.get(name)
+            if (not record or name not in PRIVATE or basis not in answers
+                    or record["fields"] != ["private-workbox", *PRIVATE[name], "audit", basis]):
+                yield gap("private_action_conflict", name, record or dict(path=path))
+    for op, loc, _, spec in parsed:
+        commands = spec.get("x-nexus-commands")
+        if op in PRIVATE or (isinstance(commands, list) and any(
+                isinstance(c, dict) and isinstance(c.get("command"), str) and c["command"] in PRIVATE
+                for c in commands)):
+            yield gap("private_action_conflict", op, loc)
+
+
+def policy_checks(files, parsed, answers):
+    """Check the complete mirror even if the last copy was removed but its source contract survives."""
+    operations = {op: (loc, spec) for op, loc, _, spec in parsed}
+    order_loc, order = operations.get("placeOrder", (None, {}))
+    create_loc, create = operations.get("createProduct", (None, {}))
+    settlement = extension(order, "settlement")
+    common = (API, DATA, SECURITY)
+
+    def present(tag, paths):
+        return any(tag in files.get(p, "") for p in paths)
+
+    def compare(paths, tag, header, key, values):
+        row = access.table(files, API, tag, header).get(key)
+        basis = row["fields"][-1] if row else ""
+        drift = mirrors(files, paths, tag, header, key, [*values, basis])
+        if not drift and basis not in answers:
+            drift.append(row)
+        return basis, drift
+
+    if present("nexus-close-record", (*common, PAYMENT)) or settlement or present("nexus-mismatch", common):
+        basis, drift = compare((*common, PAYMENT), "nexus-close-record", CLOSE_RECORD, "closeMismatch", [
+            "reconciliation-log", "attemptId", "operatorRef,approverRef,confirmedAt,evidenceRef,reason,state",
+            "CLOSED_MISMATCH", "once"])
+        mismatch = access.table(files, API, "nexus-mismatch", MISMATCH).get("placeOrder")
+        if mismatch and mismatch["fields"][-1] != basis:
+            drift.append(mismatch)
+        if drift or (settlement and settlement.get("mismatchBasis") != basis):
+            yield gap("close_record_conflict", "closeMismatch", order_loc, *drift)
+
+    writes = [(loc, extension(s, "key-expiry")) for _, loc, _, s in parsed
+              if "x-replay-store" in s or "x-nexus-key-expiry" in s]
+    if writes or present("nexus-replay-identity", (*common, PLAN)):
+        basis, drift = compare((*common, PLAN), "nexus-replay-identity", REPLAY_IDENTITY, "writes", [
+            ",".join(SELECTOR), "no-raw-key", "24", "30", "reject-retired", "hold"])
+        drift.extend(loc for loc, policy in writes if policy.get("basis") != basis
+                     or policy.get("responseHours") != 24 or policy.get("selector") != SELECTOR)
+        if drift:
+            yield gap("replay_identity_conflict", "writes", *drift)
+
+    if settlement or "x-nexus-order-retry" in order or present("nexus-order-retry", common):
+        basis, drift = compare(common, "nexus-order-retry", ORDER_RETRY, "placeOrder", [
+            "5000", "0", "manual-lookup", "1000", "hold", "confirmed-abort-only"])
+        retry = extension(order, "order-retry")
+        requirements = order.get("x-nexus-requirements")
+        if (drift or not isinstance(requirements, list) or basis not in requirements
+                or type(order.get("x-timeout-ms")) is not int or order["x-timeout-ms"] != 5000
+                or type(order.get("x-max-retries")) is not int or order["x-max-retries"] != 0
+                or type(retry.get("minLookupMs")) is not int or retry["minLookupMs"] != 1000
+                or retry.get("basis") != basis or retry.get("after409") != "manual-lookup"
+                or retry.get("newKey") != "confirmed-abort-only" or retry.get("unknown") != "hold"):
+            yield gap("order_retry_conflict", "placeOrder", order_loc, *drift)
+
+    paths = (API, SECURITY, PRODUCT, PLAN)
+    if "x-nexus-conflict" in create or "x-nexus-admin-opening" in create or present("nexus-admin-opening", paths):
+        stages = ["T-06", "T-08", "series-verified"]
+        basis, drift = compare(paths, "nexus-admin-opening", ADMIN_OPENING, "createProduct", [
+            ",".join(stages), "environment-operation", "legacy-only"])
+        opening = extension(create, "admin-opening")
+        requirements = create.get("x-nexus-requirements")
+        if (drift or not isinstance(requirements, list) or basis not in requirements
+                or opening.get("basis") != basis or opening.get("requires") != stages
+                or opening.get("approval") != "environment-operation" or opening.get("preIdentityPause") != "legacy-only"):
+            yield gap("admin_opening_conflict", "createProduct", create_loc, *drift)
+
+
 def check(files, parsed):
     answers = access.answered_questions(files)
+    yield from staff_checks(files, parsed, answers)
+    yield from policy_checks(files, parsed, answers)
     yield from pause_checks(files, answers)
     if any("nexus-mismatch" in files.get(p, "") for p in (API, DATA, SECURITY, PAYMENT)) or any(
             op == "placeOrder" and "x-nexus-settlement" in spec for op, _, _, spec in parsed):
