@@ -1,7 +1,7 @@
 ---
 description: |
-  Review reports or delegate analysis, domain redesign and review through Orca. Inspect progress or retry failures.
-argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--proposals=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
+  Coordinate analysis, design, review and delivery through Orca.
+argument-hint: '<review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--lifecycle] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--proposals=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]'
 model: sonnet
 disable-model-invocation: true
 ---
@@ -11,7 +11,7 @@ disable-model-invocation: true
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
-**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--proposals=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
+**Usage:** `/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--lifecycle] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--proposals=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]`
 
 ## Desired Outcome
 
@@ -73,6 +73,10 @@ and indirect effects, retained paths, the ordered phases, agents and inputs. Sho
 `decision_changes`. Stop on `unchanged` or `blocked` and report conflicting answers.
 Use Step 2 for a changed plan. Preserve the original run. Use the new design
 ID for questions and audit. Start a fresh preview from the last completed design on failure.
+
+For a local candidate outside this runner, use the read-only workflow in @docs/local-audit.md.
+Do not submit a local preview as independent review evidence. Read @rules/review/evidence-scope.md
+before evaluating citations.
 
 For `audit`, pass the same full-design ID and optional answers, the explicitly requested
 `--reviewers`, `--timeout` and `--max-revisions` (0–3). Use the local Orca coordinator.
@@ -176,6 +180,7 @@ Use the same timeout and resume options as for review. Forward the requested opt
   review of the two redesign reports. Only in that scope may the user specify `--reviewers`
   excluding the design author and `--max-revisions` from 0 (default) to 3.
 - `--jobs` bounds concurrent workers within a batch from 1 to 3 (default 3).
+- `--lifecycle` adds design-aggregate and design-state-machine to full-design after redesign when guarded lifecycles require them. Verify the expanded preview and event catalog before dispatch.
 - `--scope=full-design` adds current data model analysis, redesign, target architecture, the
   non-ScalarDB data layer, API contracts, security and infrastructure. See @docs/orchestration.md.
 - `--retries=0|1|2` permits that many additional attempts on settled analysis failures.

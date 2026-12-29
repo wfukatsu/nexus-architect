@@ -573,7 +573,19 @@ def coverage(files, parsed):
                 yield finding("milestones", "missing_" + tag, [op], [loc, dict(path=path, line=None)], True)
 
 
-def check(files, decisions=None):
+def check(files, decisions=None, *, profile="legacy"):
+    if profile == "generic":
+        parsed = list(operation_contracts.operations(files))
+        issues = list(approval_claims(files))
+        if all(p in files for p in DOCUMENTS):
+            issues.extend(contract_semantics.check(files, DOCUMENTS, parsed))
+        if MIGRATION in files and milestones.GUIDE in files:
+            writes = list(operation_contracts.writes(files, parsed))
+            issues.extend(milestones.check(files, writes))
+            issues.extend(recovery.check(files, writes))
+        return issues
+    if profile not in ("legacy", "ec"):
+        raise ValueError("unknown consistency profile")
     rows = declarations(files)
     operations = sorted({op for table in rows.values() for op in table})
     policy = policy_rows(files)

@@ -10,6 +10,11 @@ model: opus
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Apply @rules/design/failure-recovery.md. For each outcome check business mutations, the
+savepoint, audit outbox, stored response and ownership after expiry against the API and lifecycle.
+Keep source counts, exceptions and reconciled counts distinct from unknown measurements.
+
 ## Desired Outcome
 
 Generic data layer design for projects not using ScalarDB:

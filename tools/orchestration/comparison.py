@@ -44,6 +44,15 @@ def matches(a, b):
             or normalized(a["evidence"]) == normalized(b["evidence"]))
 
 
+def design_limit(limit):
+    return isinstance(limit, str) or limit.get("layer", "design") == "design"
+
+
+def applies(limit, path, finding_key):
+    return (isinstance(limit, str) or (not limit["paths"] and not limit["keys"])
+            or path in limit["paths"] or finding_key in limit["keys"])
+
+
 def assess(item, after, old, new, eligible, matches_current):
     path = item["path"]
     proofs = [p for p in after.get("proofs", []) if p["path"] == path]
@@ -51,8 +60,9 @@ def assess(item, after, old, new, eligible, matches_current):
         if proof["key"] != key(item) or proof["path"] != path:
             continue
         quote = proof["evidence"]
-        limits = [v for v in after.get("limitations", {}).get(proof["reviewer"], [])
-                  if isinstance(v, str) or path in v["paths"] or proof["key"] in v["keys"]]
+        affected = [v for v in after.get("limitations", {}).get(proof["reviewer"], [])
+                    if applies(v, path, proof["key"])]
+        limits = [v for v in affected if design_limit(v) or not item["issue"].startswith("[edit] ")]
         if limits:
             reason = "limited_review"
         elif proof not in proofs:
@@ -69,7 +79,11 @@ def assess(item, after, old, new, eligible, matches_current):
             reason = "recycled_quote"
         else:
             reason = "independent_evidence"
-        yield dict(proof, accepted=reason == "independent_evidence", reason=reason, limitations=limits)
+        assessment = dict(proof, accepted=reason == "independent_evidence", reason=reason, limitations=limits)
+        if any(isinstance(v, dict) and "layer" in v for v in affected):
+            assessment.update(evidence_layer="design", unverified_layers=sorted({
+                v["layer"] for v in affected if isinstance(v, dict) and "layer" in v}))
+        yield assessment
 
 
 def compare(before, after, old, new):
@@ -115,7 +129,8 @@ def snapshot(run):
         assumptions[agent] = answer.get("assumptions", [])
         limitations[agent] = limits
         submitted.extend(dict(p, reviewer=agent) for p in answer.get("resolutions", []))
-        if any(isinstance(limit, str) for limit in limits):
+        limits = [limit for limit in limits if design_limit(limit)]
+        if any(isinstance(limit, str) or not (limit["paths"] or limit["keys"]) for limit in limits):
             continue
         paths = {p for limit in limits for p in limit["paths"]}
         for limit in limits:

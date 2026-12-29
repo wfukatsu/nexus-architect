@@ -11,6 +11,10 @@ model: opus
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Map every write to its command, actor, creation state, invariant, success and refusal.
+Mark operator-only commands separately and reconcile the domain event catalog with actual publishers.
+
 ## Desired Outcome
 
 For every cluster of objects that changes together under an invariant, a model that answers

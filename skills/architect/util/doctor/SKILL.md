@@ -1,8 +1,6 @@
 ---
 description: |
-  Check the install, the environment and a project: plugins at a checkout's version and enabled,
-  hooks guarded, Python packages, Node and the skill listing budget, the two knowledge bundles
-  pinned and fresh, the project's registry and stores readable. Run it first when a command misbehaves.
+  Diagnose plugin, hook, runtime, listing budget, knowledge bundle and project store problems.
 argument-hint: '[project_dir] [--checkout=<path>]'
 allowed-tools:
   - Bash(${CLAUDE_PLUGIN_ROOT}/tools/doctor.sh *)

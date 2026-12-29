@@ -1,0 +1,71 @@
+"""EC-specific command names, state names and membership constraints."""
+
+
+def grant_lifecycle(machine, commands):
+    terminal = {"COMPLETED", "REJECTED", "EXPIRED"}
+    required = {("PENDING", "startGrant", "IN_PROGRESS"),
+                ("IN_PROGRESS", "markUnknown", "UNKNOWN"),
+                ("IN_PROGRESS", "completeGrant", "COMPLETED"),
+                ("IN_PROGRESS", "confirmAbsent", "PENDING"),
+                ("UNKNOWN", "confirmGrant", "COMPLETED"),
+                ("UNKNOWN", "confirmAbsent", "PENDING"),
+                ("PENDING", "rejectGrant", "REJECTED"), ("PENDING", "expireGrant", "EXPIRED")}
+    creation = machine.get("creation")
+    return (machine.get("initial_state") == "PENDING" and set(machine["terminal_states"]) == terminal
+            and isinstance(creation, dict) and "registerMember" in commands
+            and creation.get("initial") == "registerMember" and creation.get("reissue") == "reissueGrant"
+            and creation.get("to") == "PENDING" and creation.get("capacity") == "acquire-once"
+            and machine.get("duplicate_attempt") == {"same": "replay", "different": "reject"}
+            and machine.get("reissue") == "new-linked" and "reissueGrant" in commands
+            and machine.get("reissue_from") == ["REJECTED", "EXPIRED"]
+            and len(machine["transitions"]) == len(required)
+            and {(t["from"], t["event"], t["to"]) for t in machine["transitions"]} == required
+            and all(t["event"] in commands and t.get("release") == ("once" if t["to"] in terminal else "hold")
+                    for t in machine["transitions"]))
+
+
+def historical_order(machine, rules):
+    """Legacy records have a separate, exhaustive deny matrix, never an entry to the live workflow."""
+    from history_contracts import labels
+    legacy = labels(machine.get("legacy_read_only"))
+    current = {s["name"] for s in machine["states"]}
+    events = {e["name"] for e in machine["events"]}
+    matrix = machine.get("legacy_matrix", [])
+    if (not rules or not legacy or not events or not isinstance(matrix, list)
+            or machine.get("origin") == "legacy-read-only" or legacy & current
+            or machine["initial_state"] not in current or machine.get("transient") != [machine["initial_state"]]
+            or any(t["from"] in legacy or t["to"] in legacy for t in machine["transitions"])):
+        return False
+    return (all(labels(r.get("legacy")) == legacy for r in rules)
+            and len(matrix) == len(legacy) * len(events)
+            and {(c["state"], c["event"], c["verdict"]) for c in matrix}
+            == {(s, e, "reject") for s in legacy for e in events})
+
+
+def role_matches(role, model, machine, reads):
+    fields = {m["name"] for m in model["members"] if m["kind"] == "value"}
+    commands = {c["name"] for c in model["commands"]}
+    if role == "inventory":
+        covered = {c for rule in model.get("specifications", []) for c in rule["used_by"]}
+        return ({"quantity", "reserved", "version"} <= fields
+                and {"reserveAndConfirm", "initializeStock", "restockInventory"} <= covered & commands)
+    if role == "payment":
+        return ("attemptId" in fields and all(m.get("identity") != "attemptId" for m in model["members"])
+                and {"recordSuccess", "recordDecline", "reconcile"} <= commands)
+    if (not machine or machine["aggregate"] != model["name"]
+            or machine["bounded_context"] != model["bounded_context"]
+            or machine.get("duplicate_attempt") != {"same": "replay", "different": "reject"}
+            or any(t["idempotency"] != "ignore" or t["consistency"] != "local" for t in machine["transitions"])):
+        return False
+    if role == "product":
+        return (bool({"version", "ProductVersion"} & fields)
+                and {"suspendProduct", "resumeProduct"} <= commands
+                and {(t["from"], t["to"], t["event"], t.get("conflict")) for t in machine["transitions"]}
+                == {("ACTIVE", "SUSPENDED", "suspendProduct", 409), ("SUSPENDED", "ACTIVE", "resumeProduct", 409)})
+    if role == "member":
+        return (any(m.get("identity") == "receiptId" and m["kind"] == "entity" for m in model["members"])
+                and grant_lifecycle(machine, commands))
+    if role == "order":
+        rules = [r for group in reads.values() for r in group if r.get("aggregate") == model["name"]]
+        return historical_order(machine, rules)
+    return False

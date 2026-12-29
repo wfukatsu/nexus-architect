@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from adapters import require
-from inputs import TOOLS, safe_path
+from inputs import MAX_BYTES, TOOLS, safe_path
 import api_style_decisions as styles
 
 PREFIX = "reports/03_design/"
@@ -88,6 +88,38 @@ def contract_guidance(checks):
             "with the project's actual problem base. ")
 
 
+MODEL_GUIDANCE = (
+    " For an aggregate with a lifecycle reserve its STM ID in the aggregate manifest and "
+    "document before handoff. Supply the event catalog and its projection with the aggregates. "
+    "The state machine phase must honor these IDs. Write each declared model document in its own "
+    "output directory and keep upstream artifacts immutable. Report missing links as questions. ")
+
+
+def model_paths(base, outputs, phase):
+    """Read only the declared manifest and the projections named by it."""
+    aggregate = phase == "design-aggregate"
+    folder = PREFIX + ("aggregates/" if aggregate else "state-machines/")
+    stem = "aggregate" if aggregate else "state-machine"
+    manifest = folder + stem + "-manifest.json"
+    require(folder in outputs and manifest in outputs, "missing lifecycle output")
+    path = safe_path(base, manifest)
+    require(path.is_file() and path.stat().st_nlink == 1 and path.stat().st_size <= MAX_BYTES,
+            "invalid model manifest")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    require(isinstance(data, dict), "invalid model manifest")
+    models = data.get("aggregates" if aggregate else "machines")
+    require(isinstance(models, list) and 0 < len(models) <= 255, "invalid lifecycle models")
+    documents = set()
+    for model in models:
+        doc = model.get("document") if isinstance(model, dict) else None
+        require(isinstance(doc, str) and re.fullmatch(re.escape(folder + stem) + r"-[\w-]+\.md", doc)
+                and doc not in documents, "invalid or duplicate model document")
+        documents.add(doc)
+    actual = {p.relative_to(base).as_posix() for p in path.parent.iterdir()}
+    require(actual == documents | {manifest}, "unexpected or missing lifecycle projection")
+    return sorted(documents | (set(outputs) - {folder}))
+
+
 def expand(base, outputs):
     """Do not recurse through worker paths, follow links or ingest arbitrary auxiliary files."""
     require(SPECS in outputs and STYLE + ".json" in outputs and STYLE + ".md" in outputs,
@@ -131,6 +163,15 @@ def render(files, language):
 
 def validate(stage, files):
     """Use trusted validators only on the coordinator's private copy."""
+    import aggregate_manifest
+    import state_machine_manifest
+    import domain_event_catalog
+    for validator, key in ((aggregate_manifest, aggregate_manifest.MANIFEST_PATH),
+                           (state_machine_manifest, state_machine_manifest.MANIFEST_PATH),
+                           (domain_event_catalog, domain_event_catalog.CATALOG_PATH)):
+        if key in files:
+            _, errors = validator.load_and_validate(str(stage))
+            require(not errors, "invalid lifecycle model: " + key)
     checks = [("validate-cross-references.py", REFERENCES)]
     if any(p.startswith(SPECS + "openapi/") for p in files):
         checks.insert(0, ("validate-openapi-contract.py", FAILED))

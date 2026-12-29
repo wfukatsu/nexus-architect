@@ -75,7 +75,7 @@ def entry(record):
         warnings.append("cross_review_unknown")
     elif any(not v for v in checks.values()):
         warnings.append("incomplete_cross_review")
-    if missing or excluded:
+    if missing or excluded or any(snap["limitations"].values()):
         warnings.append("limited_coverage")
     if run.get("unanswered") is None:
         warnings.append("unanswered_unknown")
@@ -88,7 +88,11 @@ def entry(record):
                 unanswered=len(run["unanswered"]) if run.get("unanswered") is not None else None,
                 duplicates=len(findings) - len(citations), disagreements=sum(g["disagreement"] for g in citations),
                 usage_coverage=usage, wall_s=stats.get("wall_s"),
-                findings=[dict(pointer(f, files, run["id"]), severity=f["severity"]) for f in findings])
+                artifact_digest=digest(files),
+                findings=[dict(pointer(f, files, run["id"]), severity=f["severity"],
+                               action=next((a for a in ("edit", "external", "decision", "run")
+                                            if f["issue"].startswith("[" + a + "] ")), "run"))
+                          for f in findings])
 
 
 def compare_conditions(previous, row):
@@ -158,6 +162,9 @@ def evidence(row, ja):
             lines.append(f"  {item['status']} {item['severity']}  " + " -> ".join(refs))
             for proof in item.get("assessments", []):
                 lines.append(f"    {proof['reviewer']} {proof['key']} {proof['path']} {proof['reason']}")
+                if proof.get("unverified_layers"):
+                    lines.append(("    設計の引用のみ。未確認 " if ja else "    Design citation only. Unverified ")
+                                 + ", ".join(proof["unverified_layers"]))
             if item.get("reason") and not item.get("assessments"):
                 lines.append("    " + item["reason"])
     return lines

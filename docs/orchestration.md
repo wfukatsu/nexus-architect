@@ -6,6 +6,15 @@
 `/nexus:start`, `/architect:pipeline`, standalone Codex and Claude Code sessions and the Omnigent
 loader keep their existing behaviour. No provider discovery runs on those paths.
 
+## Local checks and stateful designs
+
+Start with [local checks in Claude Code](local-audit.md) for offline validation, decisions,
+failure cases, evidence and audit history. Run `/architect:design-aggregate` and
+`/architect:design-state-machine` after redesign when state matters, before data and API design.
+For delegated analysis, adding `--lifecycle` to `--scope=full-design` previews those two
+additional phases and their artifacts. Review the new preview before approving any dispatch.
+Omitting the option keeps the original 13 phases.
+
 ## Check a standalone installation
 
 In a project with `work/pipeline-progress.json`, run

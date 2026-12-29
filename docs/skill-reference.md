@@ -22,6 +22,7 @@ For a separate review of an existing project's reports, see [Independent report 
 |---------|-------|-------------|
 | `/nexus:start` | inherit | Entry point for the whole toolkit: three rounds of selection (goal; where it starts, how far it goes, focus areas; plan approval), then the product, architect, infra and scalardb skills the plan names, in order. Resumes an approved plan without asking again (--goal, --until, --focus, --replan). Typed by the user; a step whose skill is user-typed is handed over as a command |
 | `/nexus:orchestrate` | sonnet | Review reports via CLI or Orca, or use Orca for analysis, design, grouped questions, independent review, bounded revisions and gated delivery (--reviewers, --via, --phase, --assign, --profile, --scope, --jobs, --max-revisions, --auto-edit, --retries, --fallback, --name, --interval-minutes, --runs, --tick, --lang, --timeout, --resume, --run, --answers, --proposals, --repo, --stage, --issue, --approve) |
+| `/nexus:retrospective` | sonnet | Review local audit history, repeated topics, proof coverage and reasons to pause another audit. |
 
 ## Orchestration
 
@@ -148,6 +149,11 @@ merges).
 | `/architect:review-business` | sonnet | BIZ- | Business requirements |
 | `/architect:review-synthesizer` | sonnet | SYN- | Consolidation and quality gate |
 | `/architect:revise-design` | opus | — | After a failed review: sort each finding into edit, run, decision or external, revise the documents in place, run the skills a finding asks for, review again (--rounds, --delegate) |
+| `/architect:validate-design` | sonnet | — | Check local design artifacts, authoritative sources and review scope before an independent audit. |
+| `/architect:resolve-decisions` | sonnet | — | Prepare a local decision agenda from open questions, aliases, owner, impact and approved scope. |
+| `/architect:review-failure-scenarios` | sonnet | — | Inspect write failure cases, terminal paths, retries, resource release and manual controls. |
+| `/architect:reconcile-findings` | sonnet | — | Trace audit findings across revisions and map each topic to its Issue, PR and independent proof. |
+| `/architect:collect-evidence` | sonnet | — | Inventory local support, test, measurement and operational receipts and report stale or missing evidence. |
 
 ## Infrastructure
 
@@ -294,7 +300,8 @@ path by their router, so they are not slash commands and have no signature here.
 ```text
 # Workflow entry
 /nexus:start [target_path] [--goal=new-system|improve-system|migrate-system|infrastructure|scalardb-app] [--until=<name>] [--focus=<areas>] [--replan]
-/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--proposals=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]
+/nexus:orchestrate <review|analysis|schedule|questions|rerun|audit|triage|repair|compare|history|delivery|status> <project_dir> [--reviewers=<names>] [--via=cli|orca] [--phase=<name>] [--assign=<phase>:<agent>] [--profile=balanced|speed|quality|cost] [--scope=investigate|analysis|design|review|full-design] [--lifecycle] [--jobs=1|2|3] [--max-revisions=0|1|2|3] [--auto-edit] [--retries=0|1|2] [--fallback=<phase>:<agent>] [--name=<schedule>] [--interval-minutes=<minutes>] [--runs=<count>] [--tick] [--lang=en|ja] [--timeout=<seconds>] [--resume=<id>] [--run=<id>] [--answers=<file>] [--proposals=<file>] [--force=<phase|all>] [--interactive] [--baseline=<id>] [--finding=<key>] [--max-rounds=1|2|3] [--candidate=<id>] [--format=json|text] [--design-only] [--local-usage=<coordinator>] [--repo=<owner/name>] [--stage=prepare|backlog|implement|test|pr|publish|ci] [--evidence=<file>] [--issue=<id>] [--approve=<digest>]
+/nexus:retrospective <project_dir>
 
 # Orchestration & setup
 /architect:start [target_path] [--profile=full|enterprise|poc|analysis] [--depth=minimal|standard|comprehensive] [--no-learnings]
@@ -376,6 +383,11 @@ path by their router, so they are not slash commands and have no signature here.
 /architect:review-api-security [--mode=design|code] [--source-root=<path>] [--scope=changed|service|repo]
 /architect:review-synthesizer
 /architect:revise-design [target_path] [--rounds=<n>] [--delegate=<name>]
+/architect:validate-design <project_dir>
+/architect:resolve-decisions <project_dir>
+/architect:review-failure-scenarios <project_dir>
+/architect:reconcile-findings <project_dir>
+/architect:collect-evidence <project_dir>
 /architect:review-report
 
 # Backlog delivery

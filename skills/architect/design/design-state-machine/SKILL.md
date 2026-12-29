@@ -11,6 +11,11 @@ model: opus
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Apply @rules/design/failure-recovery.md to every guarded lifecycle. Follow known refusal,
+lost replies and retry exhaustion through the graph. Show who can end a stalled case, which
+claim is retained and when a finite slot is released exactly once.
+
 ## Desired Outcome
 
 For every aggregate whose behaviour depends on its condition, a model that answers precisely:

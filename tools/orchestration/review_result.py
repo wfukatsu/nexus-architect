@@ -34,13 +34,15 @@ def validate(answer, files, prior=None):
     for limit in answer["limitations"]:
         if isinstance(limit, str):
             continue  # Free text always limits the whole reviewer's assessment.
-        require(isinstance(limit, dict) and set(limit) == {"reason", "paths", "keys"}
+        require(isinstance(limit, dict) and set(limit) in ({"reason", "paths", "keys"},
+                                                         {"reason", "paths", "keys", "layer"})
+                and limit.get("layer", "design") in adapters.LAYERS
                 and isinstance(limit["reason"], str) and limit["reason"].strip(), "invalid limitation")
         for field, allowed in (("paths", files), ("keys", prior or {})):
             require(isinstance(limit[field], list)
                     and all(isinstance(s, str) and s in allowed for s in limit[field]),
                     "invalid limitation " + field)
-        require(limit["paths"] or limit["keys"], "empty limitation scope")
+        require(limit["paths"] or limit["keys"] or "layer" in limit, "empty limitation scope")
     require(isinstance(answer["findings"], list), "invalid findings")
     for finding in answer["findings"]:
         require(isinstance(finding, dict) and set(finding) == {"severity", "path", "evidence", "issue"}

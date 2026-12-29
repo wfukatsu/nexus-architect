@@ -22,8 +22,10 @@ def record(**fields):
 TEXT = {"type": "string"}
 STRINGS = {"type": "array", "items": TEXT}
 LIMITATION = record(reason=TEXT, paths=STRINGS, keys=STRINGS)
+LAYERS = ("design", "implementation", "runtime", "operations")
+LAYER_LIMIT = record(reason=TEXT, paths=STRINGS, keys=STRINGS, layer=dict(type="string", enum=list(LAYERS)))
 SCHEMA = record(summary=TEXT, reviewed=STRINGS, assumptions=STRINGS,
-                limitations={"type": "array", "items": {"anyOf": [TEXT, LIMITATION]}}, findings={
+                limitations={"type": "array", "items": {"anyOf": [TEXT, LIMITATION, LAYER_LIMIT]}}, findings={
     "type": "array", "items": record(severity=dict(type="string", enum=["critical", "major", "minor"]),
                                      path=TEXT, evidence=TEXT, issue=TEXT)})
 SCHEMA_TEXT = json.dumps(SCHEMA, separators=(",", ":"))
@@ -67,7 +69,10 @@ def prompt(agent, language, *, scoped=False):
             "reviewed. Cite an exact nonempty excerpt in evidence for each issue. Report missing "
             "context in limitations. In assumptions list only premises that do not prevent a check. "
             "Give a limitation's reason, affected reviewed paths and affected baseline keys (empty "
-            "when no baseline). Use plain text only for unknown or global scope. "
+            "when no baseline). When only one layer is affected, include layer (design, implementation, "
+            "runtime or operations). Empty paths and keys then cover that whole layer. Mark unavailable "
+            "tests as runtime and missing operational approvals as operations. Use separate design "
+            "limitations for unread passages. Use plain text for unknown or all-layer limitations. "
             "Do not claim to have inspected source code.")
 
 

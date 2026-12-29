@@ -1041,6 +1041,19 @@ class Analysis(unittest.TestCase):
             self.command(*args[:-1], "--resume=" + state["executions"][0]["id"], mode="schedule", rc=1)
         mock.assert_called_once()
 
+    def test_opt_in_lifecycle(self):
+        args = ["--scope=full-design", "--profile=cost"]
+        base = self.command(*args)
+        enhanced = self.command(*args, "--lifecycle")
+        self.assertNotIn("design-aggregate", base["routes"])
+        self.assertNotEqual(base["approval"], enhanced["approval"])
+        self.assertEqual(len(enhanced["routes"]), 15)
+        for phase in ("design-data-layer", "design-api", "design-microservices"):
+            self.assertIn("design-state-machine", enhanced["inputs"][phase]["reports"])
+            self.assertIn("design-aggregate", enhanced["inputs"][phase]["reports"])
+        self.assertIn("reports/03_design/domain-event-catalog.json", enhanced["outputs"]["design-aggregate"])
+        self.assertFalse(self.calls)
+
     def test_full_design_preserves_validated_api_on_resume(self):
         args = ["--scope=full-design", "--profile=cost", "--lang=ja"]
         plan = self.command(*args)

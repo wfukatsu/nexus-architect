@@ -10,6 +10,11 @@ model: opus
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Apply @rules/design/operational-completeness.md. Compare first deployment with updates.
+Show approvals, connection measurements, isolated load tests and recovery drills in dependency
+order. Separate a planned result from a measurement tied to the deployment target.
+
 ## Desired Outcome
 
 Design a production-grade infrastructure configuration:

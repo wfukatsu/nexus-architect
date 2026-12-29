@@ -39,6 +39,7 @@ def verify_plan(project, source):
     """Rebuild the approved manifest, source snapshot, bundles and provider routes."""
     recovery = source.get("recovery", {})
     args = SimpleNamespace(scope="full-design", via="orca", profile=source["profile"],
+                           lifecycle="design-aggregate" in source["routes"],
                            assign=[k + ":" + v for k, v in source["routes"].items()],
                            fallback=[k + ":" + v for k, v in recovery.get("fallbacks", {}).items()],
                            retries=recovery.get("retries", 0), timeout=source["timeout"],
