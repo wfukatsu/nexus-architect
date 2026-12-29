@@ -2,6 +2,13 @@
 
 `/nexus:orchestrate` では、Orca で分析・ドメイン再設計・レビューを分担するか、既存レポートを指定した AI にレビューさせるかを選べます。Claude Code 単体、Codex 単体、Omnigent での実行方法は変わりません。通常の `/nexus:start` や `/architect:pipeline` では追加の CLI を探したり起動したりしません。
 
+## ローカル検査と状態を持つ設計
+
+[Claude Code 単体での設計検査](local-audit_ja.md) では、判断台帳、異常時の復旧、証拠、指摘履歴をローカルで照合できます。
+状態を持つ設計では、境界の再設計後、データ層・API 設計の前に集約と状態機械を設計します。
+Orca で分担するときは `--scope=full-design` に `--lifecycle` を付けると、この 2 工程を加えた
+15 工程をプレビューできます。送信前に新しい計画を確認してください。省略時は従来の 13 工程です。
+
 ## 単体での動作確認
 
 `work/pipeline-progress.json` のあるプロジェクトで、Claude Code から

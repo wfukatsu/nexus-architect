@@ -9,6 +9,10 @@ model: sonnet
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Compare milestone IDs, edges, work tiers and owners across the plan, diagram, completion
+table and reassessment prerequisites. Show unresolved orderings without drawing an ordering edge.
+
 ## Desired Outcome
 
 Integrate the MMI and DDD evaluation results and formulate a unified improvement plan for microservice transformation.

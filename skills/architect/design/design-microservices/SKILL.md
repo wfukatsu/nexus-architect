@@ -10,6 +10,11 @@ model: opus
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Apply @rules/design/failure-recovery.md. Separate an entry-only shutdown from deployment.
+Check prerequisites for starting and opening each stage, measured outage and recovery allowance,
+event consumers and irreversible changes against the same migration plan.
+
 ## Desired Outcome
 
 1. **Target Architecture** -- Service catalog, classification, communication patterns, Mermaid diagrams

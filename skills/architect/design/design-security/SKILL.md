@@ -10,6 +10,11 @@ model: sonnet
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Apply @rules/design/operational-completeness.md. Trace every manual task to its actor,
+object scope, authenticated entry, retry limit and audit. Check occupancy, rate counters and
+the failure policy against the same operations and entry diagrams as the API.
+
 ## Desired Outcome
 
 - Authentication infrastructure design (OAuth2/OIDC, inter-service mTLS)

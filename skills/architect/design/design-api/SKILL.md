@@ -11,6 +11,12 @@ model: opus
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Apply @rules/design/failure-recovery.md. Trace each binding decision by listing its approved
+question IDs under x-nexus-decisions on the relevant OpenAPI operation. Check old data types,
+key expiry, every error example, and the command and invariant mapping for all outcomes.
+Keep proposed response types and required headers out of the binding protocol.
+
 ## Desired Outcome
 
 Design the API surface for inter-service and client-facing communication, as specification files that

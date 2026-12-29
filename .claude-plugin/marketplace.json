@@ -110,6 +110,11 @@
         "./skills/architect/review/review-api-security",
         "./skills/architect/review/review-synthesizer",
         "./skills/architect/review/revise-design",
+        "./skills/architect/review/validate-design",
+        "./skills/architect/review/resolve-decisions",
+        "./skills/architect/review/review-failure-scenarios",
+        "./skills/architect/review/reconcile-findings",
+        "./skills/architect/review/collect-evidence",
         "./skills/architect/report/report",
         "./skills/architect/report/review-report",
         "./skills/architect/report/render-mermaid",
@@ -292,7 +297,8 @@
       "source": "./",
       "skills": [
         "./skills/nexus/start",
-        "./skills/nexus/orchestrate"
+        "./skills/nexus/orchestrate",
+        "./skills/nexus/retrospective"
       ]
     }
   ]

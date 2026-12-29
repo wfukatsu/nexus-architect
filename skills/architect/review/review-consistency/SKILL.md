@@ -10,6 +10,11 @@ model: sonnet
 Shared files: a path written `@rules/…`, `@skills/…`, `@templates/…` or `@docs/…` is relative to the
 plugin root, `${CLAUDE_PLUGIN_ROOT}` — not to the project being worked on. Read it from there.
 
+Apply @rules/design/cross-artifact-consistency.md and @rules/reports/decision-lifecycle.md.
+Use @rules/review/evidence-scope.md. Report projection drift and missing sources separately.
+Trace changed decisions to prior claims in every affected view, including user summaries and
+diagrams. Record precisely which claims remain unverified and the reason.
+
 ## Expected Outcome
 
 Verify the structural consistency of design documents and output findings in JSON format.

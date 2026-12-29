@@ -6,7 +6,7 @@ Every rule and reference in the repository, with the condition under which to re
 `rules/product/` and `rules/infra/`.
 
 Rules sit in one folder per area: `rules/scalardb/`, `rules/api/`, `rules/migration/`,
-`rules/delivery/`, `rules/design/`, `rules/reports/` and `rules/knowledge/`, beside the two
+`rules/delivery/`, `rules/design/`, `rules/review/`, `rules/reports/` and `rules/knowledge/`, beside the two
 plugin folders `rules/product/` and `rules/infra/`. No rule sits directly under `rules/`.
 
 Read on demand when the condition applies; deliberately not imported, to keep
@@ -14,6 +14,13 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 
 | Resource | Location | When to read |
 |----------|----------|--------------|
+| Decision lifecycle | rules/reports/decision-lifecycle.md | Using an answer, pending measurement or proposal in a contract |
+| Cross-artifact consistency | rules/design/cross-artifact-consistency.md | Changing a design source or derived contract |
+| Failure and recovery | rules/design/failure-recovery.md | Designing write paths, bounded resources or recovery tests |
+| Operational completeness | rules/design/operational-completeness.md | Modeling manual, administrative or exceptional work |
+| Finding lifecycle | rules/review/finding-lifecycle.md | Linking findings between reviews, Issues and pull requests |
+| Issue completion | rules/delivery/issue-completion.md | Deciding whether a tracked audit item can close |
+| Audit convergence | rules/review/audit-convergence.md | Evaluating an audit series or recommending another review |
 | product input requirements | docs/product-input-requirements.md | Before the product pipeline |
 | architect input requirements | docs/architect-input-requirements.md | Before the architect pipeline |
 | DDD technique coverage | docs/ddd-coverage.md | "Does the toolkit do <DDD technique>?", or changing a DDD skill; update its row in the same commit |

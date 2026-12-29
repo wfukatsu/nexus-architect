@@ -1,0 +1,125 @@
+# Local design audit in Claude Code
+
+[日本語の手順](local-audit_ja.md)
+
+Use the commands in a Claude Code session with the corresponding plugin installed. They call
+the same local Python helper as the examples below. They require Python and the repository
+requirements. They do not start Orca, another model, a tracker client or a background process.
+Each command takes one project directory. The project may be a local candidate with no Git
+remote, orchestration registry or provider accounts.
+
+| Command | Local action | Result |
+|---|---|---|
+| `/architect:validate-design` | validate | Source hashes, changed consumers, missing projections, decisions and review exclusions |
+| `/architect:resolve-decisions` | decisions | Canonical questions, answer conflicts, owners, impact and scoped proposals |
+| `/architect:review-failure-scenarios` | failures | Write cases, manual work and terminal paths |
+| `/architect:reconcile-findings` | reconcile | Topics, previous keys, issues, PRs and missing proof |
+| `/architect:collect-evidence` | evidence | Local receipt integrity, applicability and age |
+| `/nexus:retrospective` | retrospective | Repeated topics, coverage, blockers and the next useful step |
+
+From a checkout, set the project path and run the same actions directly.
+
+```bash
+project=/path/to/project
+python3 tools/orchestration/local_audit.py validate "$project"
+python3 tools/orchestration/local_audit.py dashboard "$project"
+```
+
+All helper actions emit JSON on stdout. Exit 0 means the requested checks ran without a
+reported gap, 1 means findings or partial coverage, and 2 means invalid input. No exit code
+confers delivery approval. The commands only read files. Changes to the question store
+require an explicit answer through the existing question workflow. Keep local evidence private.
+
+## Project inputs
+
+The reader snapshots Markdown, JSON and YAML under `reports/`, plus `work/context.md` and
+`work/traceability.json` when present. It rejects links, multiple hard links, masked-secret
+violations and individual files larger than 8 MiB. Keep human notes separate from the
+machine-readable settings. Use the optional `work/design-audit.json` object below. Add sections
+applicable to the project. The tables and manifests remain authoritative.
+
+```json
+{
+  "profile": "generic",
+  "lifecycle": true,
+  "decisions": [
+    {"id":"OQ-001","state":"approved","scope":["openCase"]},
+    {"id":"OQ-002","state":"measurement-pending","scope":[],"proposal":"Measure first","rationale":"No timing data"}
+  ],
+  "aliases": [["OQ-003","OQ-004"]],
+  "bindings": [{"id":"OQ-001","scope":"openCase","path":"reports/03_design/api-specifications/operation-contracts.md"}],
+  "dependencies": {"reports/model.json":["reports/description.md"]},
+  "projections": [{"source":"reports/model.json","keys":["cases","0","state"],"path":"reports/description.md","template":"Initial {value}"}],
+  "authors": {"reports/model.json":["analyst"]},
+  "editors": {"reports/model.json":["editor"]},
+  "reviewers": ["reviewer"]
+}
+```
+
+Use the latest OQ row from the question ledger. The state can be approved, proposed, deferred,
+measurement-pending, rejected or unasked. Only an answered row with a nonempty answer can be
+approved. Bindings must have an explicitly matching scope. An OpenAPI operation may declare
+`x-nexus-decisions: [OQ-001]` for its operationId. A binding never extends an answer to a
+different operation. Document true aliases only. Conflicting states, answers and scopes block
+their use. Without declarations the helper reports the resulting limits on inspection.
+Projection checks follow JSON key paths, including numeric array indices, and match the
+rendered text literally. An absent field cannot pass by omission.
+
+For change review, copy the previous result's `hashes` to `baseline`. The helper computes
+transitive impact, including deletions. Declare all authors and the editors of changed files
+when naming reviewers. The preview excludes both groups from their own work. Treat missing
+authorship as a blocker. Compare the manifest digest before using a review plan. This local
+snapshot does not create an approved external run. Use the independent review workflow for
+actual dispatch and proof. Its `--scope=full-design --lifecycle` option adds the existing
+aggregate and state machine stages and catalog. The original 13 stages remain the default.
+In a Claude-only workflow, run those two architect commands after redesign, then continue
+with the architecture, data, API, security and infrastructure skills. The resulting project
+can be checked directly without an orchestration ID.
+
+Generic checks require no EC operation names. Select `"profile":"ec"` explicitly for the
+full EC contract checks, including payment and grant rules. Existing orchestration snapshots
+retain the legacy policy. Report the chosen profile with results.
+
+## Failure cases and evidence
+
+```json
+{
+  "lifecycles": [{"machine":"STM-001","retry_limit":3,"exhaustion":"operator review","scenarios":[
+    {"name":"operator denied","from":"WAIT","disabled":["approve"]}]}],
+  "procedures": [{"id":"close","owner":"operator","authority":"case owner","deadline":"15 minutes","audit":"case and reason","retry":"lookup first","completion":"confirmed","escalation":"manager"}],
+  "recovery": [{"operation":"openCase","cases":[
+    {"failure":"unknown","durable":"claim","response":"hold","recovery":"compare records","check":"one outcome","retry":"reconcile-first"}]}],
+  "target":"staging-build-42",
+  "evidence":[{"id":"E1","subject":"failover","layer":"runtime","target":"staging-build-42","owner":"ops","path":"work/evidence/test.txt","sha256":"replace-with-file-digest","observed":"2026-01-01T00:00:00Z","max_age_days":30,"result":"pass"}]
+}
+```
+
+These examples are illustrative. Supply each applicable fact from a verified source. Each write
+requires before-commit, after-commit, unknown, expired-key, conflict and replay cases. Document
+non-applicability with reasons. A bounded resource needs explicit adverse scenarios and an
+exhaustion policy. Disabled events approximate false guards. Inspect the actual guards separately.
+Evidence layers are design, implementation, runtime and operations. Use sanitized UTF-8 text
+receipts under `work/evidence/`, hashed over the original bytes. Operations also require a distinct
+`approver`. A recorded receipt is a supplied claim, never automatic operational acceptance.
+
+## Findings and dashboard
+
+```json
+{
+  "history": [
+    {"id":"first","snapshot":"digest-a","scope":"design","reviewed":3,"total":4,"findings":[
+      {"id":"CASE-1","key":"original-key","severity":"major","action":"decision","issue":123}]},
+    {"id":"next","snapshot":"digest-b","scope":"design","reviewed":4,"total":4,"findings":[
+      {"id":"CASE-1","key":"changed-key","severity":"minor","action":"decision","issue":123,"pr":124}]}
+  ]
+}
+```
+
+Order the runs oldest first. Use a stable topic ID and retain each original opinion key.
+Actions are edit, run, decision or external. Local history can show continuing work and
+unverified omissions. For verified independent resolutions, supply `audit_ids` instead of
+`history` and an optional `links` object mapping original keys to objects with id, issue and pr.
+A single audit ID follows its baseline chain. The existing history reader checks receipts and
+independence. A PR never serves as an independent resolution. The dashboard omits citations
+and evidence contents. Compare counts only within comparable scopes. Coverage is null when
+the denominator is unknown. Repeated topics suggest where to add a generation rule and test.

@@ -17,14 +17,14 @@ it, which `tools/docs_consistency.test.py` holds to the registry and to `EXTENSI
 
 ## Command Reference
 
-**144 slash commands across five plugins.** The catalogue — every command with its model,
+**150 slash commands across five plugins.** The catalogue — every command with its model,
 prerequisites and full flag signature — is `docs/skill-reference.md` (`_ja` for Japanese), read on
 demand. This table maps *which group does what*; the counts
-partition all 144.
+partition all 150.
 
 | Group | Entry point | What it does | n |
 |-------|-------------|--------------|---|
-| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow, review completed reports or use Orca for analysis, domain redesign and review | 2 |
+| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate`, `/nexus:retrospective` | Start an approved workflow, review completed reports or use Orca for analysis, domain redesign and review | 3 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions; hands off to `/architect:define-requirements`. Skills under `skills/product/`, rules under `rules/product/` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report. Phases, order, outputs and models are the manifest's: `skills/common/skill-dependencies.yaml` | 29 |
@@ -33,7 +33,7 @@ partition all 144.
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion (the router delegates to nested sub-skills) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice | 11 |
 | **Multi-Cloud Infrastructure** `/infra:*` | `/infra:start` | Terraform / Kubernetes / Helm / Kustomize / Argo CD / GitLab CI / Cosign / Vault / ESO / Prometheus / Kyverno across AWS-Azure-GCP × local-test-staging-production, grounded in `okf-k8s-tf`. Skills under `skills/infra/`, rules under `rules/infra/` | 4 |
-| **Status & utility** | `/architect:report-status` | One dashboard (`tools/nexus-status.sh`; `Tab` cycles four views), `render-mermaid`, `update-knowledge`, `revise-knowledge`, `investigate-db-design` (DDL/design documents), `investigate-db-live` (catalogs and statistics), `explain` (any generated artifact), `doctor` (install and project health), `revise-design` (acts on a failed review: revises in place, runs what findings ask for, reviews again), `portable-python` (reviews Python for native Windows, macOS and Linux, or makes it portable; its rule is read by the implementation, review and verification skills when Python is in scope) | 10 |
+| **Status & utility** | `/architect:report-status` | One dashboard (`tools/nexus-status.sh`; `Tab` cycles four views), `render-mermaid`, `update-knowledge`, `revise-knowledge`, `investigate-db-design` (DDL/design documents), `investigate-db-live` (catalogs and statistics), `explain` (any generated artifact), `doctor` (install and project health), `revise-design` (acts on a failed review: revises in place, runs what findings ask for, reviews again), `portable-python` (reviews Python for native Windows, macOS and Linux, or makes it portable; its rule is read by the implementation, review and verification skills when Python is in scope), plus five [local audit commands](local-audit.md) | 15 |
 
 Which phases `/architect:pipeline` runs is the manifest's — narrowed by its `profiles` / `depths`
 tables (`--profile`, `--depth`); which the dashboard files under Code Generation is
@@ -52,7 +52,7 @@ a path pattern. `tools/lib/skill_paths.test.py` holds the layout below.
 | `skills/architect/analysis/` | `investigate*`, `analyze`, `analyze-data-model`, `analyze-ui` |
 | `skills/architect/evaluation/` | `evaluate-*`, `integrate-evaluations` |
 | `skills/architect/design/` | `redesign`, `map-domains`, `create-domain-story`, `select-scalardb-edition`, and the `design-*` skills that are not about a migration |
-| `skills/architect/review/` | the design-review perspectives, `review-synthesizer`, `revise-design` |
+| `skills/architect/review/` | the design-review perspectives, `review-synthesizer`, `revise-design`, `validate-design`, `resolve-decisions`, `review-failure-scenarios`, `reconcile-findings`, `collect-evidence` |
 | `skills/architect/codegen/` | `generate-*` (except the migration adapters), `verify-implementation`, `portable-python` |
 | `skills/architect/migration/` | `migrate-*` with their nested sub-skills, the three `*-sql-migration` skills, and the system-migration skills from `discover-behaviors` to `plan-decommission` |
 | `skills/architect/backlog/` | Backlog Delivery: `deliver-backlog`, `export-backlog`, `implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `setup-ship`, `report-backlog-status` |
@@ -61,7 +61,7 @@ a path pattern. `tools/lib/skill_paths.test.py` holds the layout below.
 | `skills/architect/util/` | `doctor`, `update-knowledge`, `revise-knowledge` |
 | `skills/scalardb/` | the 11 scalardb skills |
 | `skills/product/`, `skills/infra/` | the product and infra skills, with `skills/product/common/` beside them |
-| `skills/nexus/` | `start`, the entry point over the other four plugins |
+| `skills/nexus/` | `start`, `orchestrate`, `retrospective` |
 | `skills/common/` | what several skills share: the architect manifest, references, sub-agent prompts, schemas. Not a skill folder |
 
 The folders are for people finding a skill; they are not the groups of the Command Reference
@@ -104,7 +104,8 @@ status dashboard renders as its own group, so the two are edited together.
 The extension tier is **not** everything outside the manifest. Three further groups sit outside
 both, none run by `/architect:pipeline`: orchestration and setup (`start`, `pipeline`,
 `init-output`, `define-standards`); status and utility (`report-status`, `render-mermaid`, `update-knowledge`,
-`revise-knowledge`, `investigate-db-design`, `investigate-db-live`, `explain`, `doctor`, `revise-design`, `portable-python`); and two pipelines
+`revise-knowledge`, `investigate-db-design`, `investigate-db-live`, `explain`, `doctor`, `revise-design`, `portable-python`,
+`validate-design`, `resolve-decisions`, `collect-evidence`, `reconcile-findings`, `review-failure-scenarios`); and two pipelines
 in their own right — **Backlog Delivery** (`deliver-backlog`, `export-backlog`,
 `implement-backlog`, `review-issue`, `merge-issue`, `capture-followup`, `setup-ship`, `report-backlog-status`)
 and **Database Migration** (`migrate-database`, `migrate-oracle`, `migrate-mysql`,

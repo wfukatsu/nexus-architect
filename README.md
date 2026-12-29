@@ -1,10 +1,10 @@
 # Nexus Architect
 
-System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 144 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
+System architecture toolkit for Claude Code, Codex and Omnigent. Claude Code uses this repository as five plugins with 150 skills; Codex and Omnigent use the same skill files. One entry document, `AGENTS.md`, serves all three runtimes (`CLAUDE.md` is a stub that imports it).
 
-- **nexus** (2 skills) — `/nexus:start` scopes and runs an approved plan. [`/nexus:orchestrate`](docs/orchestration.md) reviews reports with local CLIs or Orca and can delegate analysis, domain redesign and independent review through Orca.
+- **nexus** (3 skills) — `/nexus:start` scopes and runs an approved plan. [`/nexus:orchestrate`](docs/orchestration.md) reviews reports with local CLIs or Orca and can delegate analysis, domain redesign and independent review through Orca. `/nexus:retrospective` summarizes audit evidence locally.
 - **product** (29 skills) — Product direction: validation-driven, dialogue-based pipeline from product vision to SLA/NFR; hands off to architect for system implementation design
-- **architect** (98 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
+- **architect** (103 skills) — Legacy refactoring, greenfield design, database investigation and migration, backlog delivery, consulting deliverables
 - **scalardb** (11 skills) — ScalarDB application development toolkit
 - **infra** (4 skills) — Multi-cloud (AWS / Azure / GCP) × four-environment infrastructure: design, implementation and review of Terraform / Kubernetes / GitOps
 
@@ -203,17 +203,17 @@ what you want to achieve.
 
 ## Commands
 
-**144 slash commands across five plugins.** The full catalogue — every command with its model, its
+**150 slash commands across five plugins.** The full catalogue — every command with its model, its
 prerequisites and its complete flag signature — lives in one place:
 
 > **[docs/skill-reference.md](docs/skill-reference.md)** · [日本語](docs/skill-reference_ja.md)
 
 It is the single source of truth; this table is the map of which group does what, and the counts
-partition all 144.
+partition all 150.
 
 | Group | Start here | What it does | n |
 |-------|-----------|--------------|---|
-| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate` | Start an approved workflow, review completed reports or use Orca for analysis, domain redesign and review | 2 |
+| **Workflow Entry** `/nexus:*` | `/nexus:start`, `/nexus:orchestrate`, `/nexus:retrospective` | Start an approved workflow, review completed reports or use Orca for analysis, domain redesign and review | 3 |
 | **Product Direction** `/product:*` | `/product:start` | Validation-driven pipeline from product vision to SLA/NFR, gating on the riskiest assumptions before deep design; hands off to `/architect:define-requirements` | 29 |
 | **Orchestration & setup** | `/architect:start`, `/architect:pipeline` | Interactive or automated execution of the architect core pipeline, plus `init-output` and `define-standards` (the conventions and software stack every later skill follows) | 4 |
 | **Core pipeline** `/architect:*` | run by the orchestrators | requirements → investigate → analyze → evaluate → redesign → design → review → report — see [Pipeline Dependency Graph](#pipeline-dependency-graph) | 29 |
@@ -222,7 +222,7 @@ partition all 144.
 | **Database Migration** | `/architect:migrate-database` | Oracle / MySQL / PostgreSQL → ScalarDB: schema extraction, analysis, SP/trigger conversion — see [Database Migration Guide](docs/database-migration.md) | 4 |
 | **ScalarDB Development** `/scalardb:*` | `/scalardb:build-app` | Schema modeling, configuration, scaffolding, CRUD/JDBC patterns, exception handling, code review, migration advice — see [ScalarDB Development Guide](docs/scalardb-development.md) | 11 |
 | **Multi-Cloud Infrastructure** `/infra:*` | `/infra:start` | Terraform / Kubernetes / Helm / Kustomize / Argo CD / GitLab CI / Cosign / Vault / ESO / Prometheus / Kyverno across AWS-Azure-GCP × local-test-staging-production, grounded in the vendored `okf-k8s-tf` bundle — see [Multi-Cloud Infrastructure Guide](docs/infrastructure.md) | 4 |
-| **Status & utility** | `/architect:report-status` | One terminal dashboard (`tools/nexus-status.sh`) whose `Tab` cycles four views — Product, Architect, Code Generation, Backlog Delivery — plus `render-mermaid`, `update-knowledge` and `revise-knowledge`; standalone database investigation from design documents or live catalogs; `explain` to understand — and learn from — any generated design or code; `doctor` for install and project health; `revise-design` to act on a failed design review without a person; `portable-python` to review Python for native Windows, macOS and Linux, or make it portable | 10 |
+| **Status & utility** | `/architect:report-status` | One terminal dashboard (`tools/nexus-status.sh`) whose `Tab` cycles four views — Product, Architect, Code Generation, Backlog Delivery — plus `render-mermaid`, `update-knowledge` and `revise-knowledge`; standalone database investigation from design documents or live catalogs; `explain` to understand — and learn from — any generated design or code; `doctor` for install and project health; `revise-design` to act on a failed design review without a person; `portable-python` to review Python for native Windows, macOS and Linux, or make it portable, plus five [local audit commands](docs/local-audit.md) | 15 |
 
 ## Workflows
 
