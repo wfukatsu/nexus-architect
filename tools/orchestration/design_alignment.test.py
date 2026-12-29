@@ -56,6 +56,35 @@ def kinds(issues):
 
 
 class ECDecisions(unittest.TestCase):
+    def test_reissue_limits_in_the_machine_are_per_member(self):
+        import ec_contracts
+        policy = dict(active=["PENDING", "IN_PROGRESS", "UNKNOWN"], capacity=5, perPrincipal=1, perSource=2,
+                      attemptLimit=3, reissuesPerMember=1, terminal="manual-review")
+        limits = dict(attempts=3, activeStates=policy["active"], capacity=5, perPrincipal=1, perSource=2,
+                      reissuesPerMember=1, unknown="hold", terminalFailure="manual-review")
+        def check(**updates):
+            machine = dict(creation={"initial": "registerMember"}, limits={**limits, **updates})
+            return ec_contracts.machine_matches({"machines": [machine]}, policy)
+        self.assertTrue(check())
+        for bad in (dict(reissuesPerChain=1), dict(reissuesPerMember=True), dict(terminalFailure="new-ticket"),
+                    dict(attempts=4), dict(unknown="release"), dict(activeStates=["PENDING"])):
+            self.assertFalse(check(**bad))
+
+    def test_paused_and_saturated_examples_never_advertise_retry(self):
+        import ec_contracts
+        body = {"type": "https://example.invalid/problems/service-unavailable", "status": 503}
+        response = {"headers": {"Retry-After": {"required": False}}, "content": {
+            "application/problem+json": {"examples": {"planned-or-emergency-pause": {"value": body}}}}}
+        def check():
+            return ec_contracts.no_retry_example({}, {"responses": {"503": response}}, "503",
+                                                 "planned-or-emergency-pause", "service-unavailable")
+        self.assertTrue(check())
+        body["retry_after_ms"] = 0
+        self.assertFalse(check())
+        del body["retry_after_ms"]
+        response["headers"] = {"retry-after": {"required": True}}
+        self.assertFalse(check())
+
     def test_checkout_uses_a_read_only_lookup_before_the_charge_cutoff(self):
         sequence = """```mermaid
 sequenceDiagram
