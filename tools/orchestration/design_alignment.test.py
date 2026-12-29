@@ -94,11 +94,16 @@ class Alignment(unittest.TestCase):
 
     def test_only_assigned_operator_can_confirm_a_saved_write_after_409(self):
         spec = WRITE.replace("x-nexus-registration: true", "x-replay-store: replay\n      x-max-retries: 1")
-        spec = spec.replace("after409: stop", "after409: stop, inFlightRetries: 0, confirmation: same-key-replay")
+        spec = spec.replace("after409: stop", "after409: stop, inFlightRetries: 0, confirmation: operator-saved-only")
         row = ("| nexus-confirmation | enroll | assigned-operator | reauthorize | saved-only | manual | "
                "manual | hold | confirmed-absent | OQ-011 |\n")
         self.assertIn("confirmation_conflict", self.write(spec, ""))
-        self.assertNotIn("confirmation_conflict", self.write(spec, row))
+        for contract in (spec, spec.replace("      x-max-retries: 1\n", "")):
+            self.assertFalse({"confirmation_conflict", "invalid_write_window"} & self.write(contract, row))
+            for old, new in (("operator-saved-only", "same-key-replay"), ("inFlightRetries: 0", "inFlightRetries: false"),
+                             ("basis: OQ-011", "basis: OQ-012"), ("confirmation: operator-saved-only, ", "")):
+                with self.subTest(change=old):
+                    self.assertIn("confirmation_conflict", self.write(contract.replace(old, new), row))
         self.assertIn("confirmation_pending", self.write(spec, row.replace("OQ-011", "undecided")))
         for cell in ("assigned-operator", "reauthorize", "saved-only", "manual", "hold", "confirmed-absent"):
             self.assertIn("confirmation_conflict", self.write(spec, row.replace(cell, "submit")))

@@ -3,6 +3,7 @@
 import json
 import unittest
 
+import access_rules
 import history_contracts as history
 import operation_contracts as contracts
 
@@ -38,6 +39,35 @@ def manifest_files():
 
 
 class LifecycleEvidence(unittest.TestCase):
+    def test_private_grant_actions_match_the_manifest_and_stay_out_of_http(self):
+        commands = ["startGrant", "markUnknown", "completeGrant", "confirmGrant", "confirmAbsent",
+                    "rejectGrant", "expireGrant", "reissueGrant"]
+        model = dict(id="AGG-005", bounded_context="Member", members=[dict(kind="root", identity="id")],
+                     commands=[dict(name="registerMember", actor="verified-subject")] +
+                              [dict(name=name, actor="operator") for name in commands])
+        rows = "".join(f"| nexus-operator | {name} | private-workbox | staff-identity | operator | "
+                       "assigned-command | one-ticket | reconcile-only | transition | OQ-205 |\n" for name in commands)
+
+        def conflicts(api=rows, security=rows, exposed="registerMember"):
+            files = {history.DATA: "| nexus-lifecycle | AGG-005 | Member | member | id |\n",
+                     history.MODELS[0]: json.dumps(dict(aggregates=[model])),
+                     history.API: api, access_rules.SECURITY: security,
+                     "work/context.md": "| OQ-205 | Grant | answered | Yes |\n",
+                     contracts.SPECS + "openapi/private.yaml": f"paths:\n  /work:\n    post:\n      operationId: {exposed}\n"}
+            return {gap["operations"][0] for gap in history.check(files, list(contracts.operations(files)))
+                    if gap["kind"] == "operator_contract_conflict"}
+
+        self.assertFalse(conflicts())
+        self.assertEqual(conflicts(api=""), set(commands))
+        self.assertEqual(conflicts(security=rows.split("\n", 1)[1]), {"startGrant"})
+        self.assertEqual(conflicts(exposed="expireGrant"), {"expireGrant"})
+        for field in ("private-workbox", "staff-identity", " operator ", "assigned-command", "one-ticket",
+                      "reconcile-only", "transition", "OQ-205"):
+            changed = rows.replace(field, "admin", 1)
+            self.assertEqual(conflicts(changed, changed), {"startGrant"}, field)
+        model["commands"][-1]["actor"] = "admin"
+        self.assertEqual(conflicts(), {"reissueGrant"})
+
     def test_creation_and_duplicate_order_match_each_machine_and_its_document(self):
         def issues(role, command, initial, change=None, doc_change=None):
             machine = json.loads(manifest_files()[history.MODELS[1]])["machines"][0]
