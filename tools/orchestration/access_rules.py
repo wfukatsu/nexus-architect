@@ -455,6 +455,10 @@ def admin_routes(files, parsed, access, answers):
 
 
 def admin_totals(files, path, internal, total):
+    """Compare explicit counts in Mermaid diagrams and the security report's API5 table."""
+    def mismatched(counts, expected):
+        return any((ja or en) != str(expected) for ja, en in counts)
+
     fence = None
     for n, line in enumerate(files.get(path, "").splitlines(), 1):
         if fence:
@@ -465,7 +469,7 @@ def admin_totals(files, path, internal, total):
                 continue
             counts = re.findall(r"内部(?:管理)?\s*(?:HTTPS\s*[（(][^）)]*?)?([0-9]+)\s*操作"
                                 r"|\b([0-9]+)\s+internal (?:admin )?operations?\b", line, re.I)
-            if any((ja or en) != str(internal) for ja, en in counts):
+            if mismatched(counts, internal):
                 yield gap("admin_diagram_count_conflict", "*", dict(path=path, line=n))
             continue
         start = re.fullmatch(r"\s*(\x60{3,}|~{3,})\s*mermaid\s*", line)
@@ -476,8 +480,7 @@ def admin_totals(files, path, internal, total):
             continue
         totals = re.findall(r"全\s*([0-9]+)\s*操作|\b([0-9]+)\s+operations?\b", line, re.I)
         private = re.findall(r"内部(?:管理)?\s*([0-9]+)\s*操作|\b([0-9]+)\s+internal (?:admin )?operations?\b", line, re.I)
-        if (any((ja or en) != str(total) for ja, en in totals)
-                or any((ja or en) != str(internal) for ja, en in private)):
+        if mismatched(totals, total) or mismatched(private, internal):
             yield gap("api5_count_conflict", "*", dict(path=SECURITY, line=n))
 
 
