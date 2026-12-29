@@ -107,6 +107,16 @@ Score --> Deploy
             self.assertIn("upgrade_run_conflict", issues(migration.replace(old, new)))
         self.assertIn("upgrade_run_conflict", issues(""))
         self.assertIn("replay_rescore_missing", issues(migration, plan.replace("Replay --> Score", "")))
+        ordered = migration.replace("upgraded,login", "upgraded,login,order-aggregate-gate")
+        ordered += "| nexus-step | migration | history | pass | 4 | order-aggregate-gate | - | - |\n"
+        for domain in ("inventory", "payment", "notify"):
+            ordered += (f"| nexus-step | migration | {domain} | start | 7 | - | tested | - |\n"
+                        f"| nexus-step | migration | {domain} | pass | 8 | {domain}-gate | - | - |\n")
+        self.assertEqual(set(issues(migration)), set(issues(ordered)))
+        self.assertIn("upgrade_regression_prerequisite", issues(ordered.replace(",order-aggregate-gate", "")))
+        for domain in ("inventory", "payment", "notify"):
+            start = f"{domain} | start | 7 | - | "
+            self.assertIn("upgrade_consumer_prerequisite", issues(ordered.replace(start + "tested", start + "upgraded")))
 
 
     def test_expiry_unknown_vendor_and_unsupported_series(self):

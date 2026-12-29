@@ -80,6 +80,12 @@ Generic checks require no EC operation names. Select `"profile":"ec"` explicitly
 full EC contract checks, including payment and grant rules. Existing orchestration snapshots
 retain the legacy policy. Report the chosen profile with results.
 
+For EC, `validate-design` checks `operator-saved-only` against the three confirmation
+tables. It also compares private grant commands with the operation and security
+contracts and checks the migration dependencies on both sides of the regression
+stage. See the [EC contract tables](orchestration.md) for the fields. These
+checks inspect the supplied design files and need no external reviewer.
+
 ## Failure cases and evidence
 
 ```json
@@ -126,3 +132,36 @@ A single audit ID follows its baseline chain. The existing history reader checks
 independence. A PR never serves as an independent resolution. The dashboard identifies runs by
 sequence number and omits citations, free text and evidence contents. Compare counts only within comparable scopes. Coverage is null when
 the denominator is unknown. Repeated topics suggest where to add a generation rule and test.
+
+## EC decision checks
+
+Use the following mirrors with the EC profile when the sample has adopted the corresponding answers. Each basis must refer to an answered question. A passing comparison says nothing about a live cutover.
+
+| Table | Reports | Values after the table name, in order |
+|---|---|---|
+| `nexus-pause-policy` | Operation contracts, migration, security, infrastructure and deployment | `POST /api/products`, `404`, `401,403`, `503`, `approved-ingress-503`, `no-auto-retry`, basis |
+| `nexus-admission` | Operation contracts, member aggregate, data, security and improvement plan | `registerMember`, `PENDING,IN_PROGRESS,UNKNOWN`, 5 total, 1 per principal, 2 per source, 3 attempts, 1 reissue per member, limits basis, precedence basis, reissue basis |
+| `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `reconciliation-log`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
+
+Apply rate limits and authorized replay before checking occupancy, duplicates and total capacity, in that order. Only the old product registration route checks permission before a temporary pause when identity is available. A separately approved emergency closure may return 503 before identity is available. Use `pause-first` for old orders. Compare exact product names across active and inactive rows. Restocking accepts inactive products and distinguishes a missing ledger from a stale version.
+
+In the registration machine, compare `limits.activeStates`, `attempts`, `capacity`, `perPrincipal`, `perSource`, `reissuesPerMember`, `terminalFailure` and the hold for unknown results with the operation. Use the `planned-or-emergency-pause` 503 example on each write, plus `occupancy` 429 and `grant-capacity` 503 for registration. Omit retry hints from these examples.
+
+For each write, match the bounded generation prefix and key digest to `x-nexus-key-expiry`. Expired submissions return 404. Trace both intent headers, the read-only lookup and the precharge deadline in the payment sequence. Require independent confirmation for a provider-only success. Distinguish `owner-read-only` history from a pending inspection.
+
+### Typed receipts
+
+An optional `kind` in an evidence row requires a UTF-8 JSON object under `work/evidence/` with matching `id`, `target` and `kind`. The common digest, age, layer and result checks still apply. Use references to protected records. Runtime receipts require `runRef`.
+
+| Kind | Required metadata |
+|---|---|
+| `support` (operations) | `version`, `distributor`, `artifactRef`, `lockRef`, `contractRef`, `reviewRef` and current `supportUntil` (ISO date). Match any version or distributor specified on the row. |
+| `pool` | `quota` minus `migration`, `operations` and `monitoring` must cover `perPool` times the sum of `active`, `updating` and `terminating` pools. |
+| `continuity` | `reviewRef` and the matching `fault` and `criterion` pair, one of `standby/no-loss`, `restore/point-in-time` or `counter/stop-before-write`. |
+| `cutover` | Measured `plannedSeconds` and `recoverySeconds`. A person still decides the limit. |
+| `legacy` | Equal `source` and `reconciled` counts with zero `unresolved`. |
+
+For notification changes, give the operations row an `updaterRole` and the runtime row a `changeId` pointing to the operations row ID. Use the same target and subject for both. Each JSON object contains just the three common identity fields and the fields below. Never include destinations, personal names or logs.
+
+- `notification-change` requires distinct `changeRef`, `requestRef`, `approvalRef` and `updateRef`, different pseudonyms for `requesterRef` and `approverRef`, the matching `updaterRole` and ordered timezone-aware `requestedAt`, `approvedAt`, `updatedAt` through observation.
+- `notification-run` repeats `changeRef` with a separate `runRef`. Record `memberSent` and `adminSent` as 1, `replaySent` and `declineSent` as 0, and `memberFailure` and `adminFailure` as `keep-order-no-retry`. Observe the run after the update. An unmatched change blocks the run. Collecting both receipts leaves operational approval with the responsible people.

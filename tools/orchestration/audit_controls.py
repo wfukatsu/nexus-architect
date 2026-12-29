@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 from pathlib import PurePosixPath
 
+from audit_receipts import paired, typed_receipt
 from adapters import LAYERS, require
 from audit_sources import STM, from_json, issue, read, rows, strings
 from milestones import rows as table_rows
@@ -107,7 +108,7 @@ def failures(files, config, findings, *, detailed_recovery=False, explicit=True)
     return dict(machines=len(machines), procedures=len(procedures), writes=len(actual))
 
 
-def receipt(root, target, row, now):
+def receipt(root, target, row, now, notifications=None):
     path = row.get("path")
     if path:
         require(isinstance(path, str) and "\\" not in path and PurePosixPath(path).parts[:2] == ("work", "evidence")
@@ -130,6 +131,15 @@ def receipt(root, target, row, now):
     if row["layer"] == "operations" and (missing(row, ("approver",))
             or row["owner"].strip().casefold() == row["approver"].strip().casefold()):
         return "missing-independent-approval"
+    if "kind" in row:
+        try:
+            data = from_json(value)
+            if not typed_receipt(row, data, now):
+                return "incomplete-receipt"
+        except (TypeError, ValueError, RecursionError):
+            return "incomplete-receipt"
+        if notifications is not None and row["kind"] in ("notification-change", "notification-run"):
+            notifications[row["id"]] = data
     return "recorded" if row["result"] == "pass" else "not-passed"
 
 
@@ -139,9 +149,17 @@ def evidence(root, config, findings):
     now = datetime.now(timezone.utc)
     if not records:
         findings.append(issue("missing-evidence", "inventory", "external"))
+    statuses, notifications = {}, {}
     for key, row in records.items():
         require(row["layer"] in LAYERS, "unknown evidence layer")
-        status = receipt(root, config.get("target"), row, now)
+        statuses[key] = receipt(root, config.get("target"), row, now, notifications)
+    for key, row in records.items():
+        status = statuses[key]
+        if status == "recorded" and row.get("kind") == "notification-run":
+            change = row["changeId"]
+            if (statuses.get(change) != "recorded" or row["subject"] != records[change]["subject"]
+                    or not paired(notifications[key], notifications.get(change, {}), row["observed"])):
+                status = "unmatched-change"
         result.append(dict(id=key, layer=row["layer"], subject=row.get("subject"), owner=row.get("owner"),
                            target=row.get("target"), result=row.get("result"), approver=row.get("approver"),
                            path=row.get("path"), observed=row.get("observed"), status=status))

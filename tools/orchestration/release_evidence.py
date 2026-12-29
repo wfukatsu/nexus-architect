@@ -39,7 +39,10 @@ def prompt(phase):
         return (" When the improvement plan requires a series upgrade, include in transformation-plan.md "
                 + instruction("upgrade-run", RUN) + "Copy the upgrade ID, order and basis. Map the four "
                 "tokens to distinct migration outputs. Require clearance before isolated series work, "
-                "then both the series and authentication outputs for regression. Scope isolated. Guard "
+                "then both the series and authentication outputs for regression. For EC require "
+                "order-aggregate-gate before regression. Limit it to existing behavior, authentication, "
+                "SQL and replay. Require its pass token directly at the start of each stage providing "
+                "inventory-gate, payment-gate or notify-gate. Verify new behavior there. Scope isolated. Guard "
                 "each opening with regression. Hold deployment if the order has no answer. ")
     if phase == "integrate-evaluations":
         return (" In the improvement plan trace each supplied application and platform nexus-support row." +
@@ -346,6 +349,23 @@ def auth_sequence(files, declared, graph):
             yield gap("auth_sequence_pending", change, loc)
 
 
+def regression_dependencies(nodes, providers, stage, regression):
+    """Check explicit start dependencies even when the current wave order looks safe."""
+    consumers = ("inventory-gate", "payment-gate", "notify-gate")
+    order = "order-aggregate-gate"
+    if not any(("migration", token) in providers for token in (order, *consumers)):
+        return
+    tests = nodes.get(("migration", stage[1], "start"))
+    if ("migration", order) not in providers or not tests or order not in tests["requires"]:
+        yield gap("upgrade_regression_prerequisite", stage[1], tests or nodes[stage])
+    for token in consumers:
+        provider = providers.get(("migration", token))
+        if provider:
+            start = nodes.get(("migration", provider[1], "start"))
+            if not start or regression not in start["requires"]:
+                yield gap("upgrade_consumer_prerequisite", provider[1], start or nodes[provider])
+
+
 def upgrade_runs(files, declared, graph):
     if roadmap.MIGRATION not in files:
         return
@@ -371,6 +391,7 @@ def upgrade_runs(files, declared, graph):
             continue
         update = nodes.get(("migration", stages[1][1], "start"), {})
         tests = nodes.get(("migration", stages[3][1], "start"), {})
+        yield from regression_dependencies(nodes, providers, stages[3], regression)
         guards = nodes[stages[3]]["enables"]
         if (clearance not in update.get("requires", ()) or not {series, auth} <= set(tests.get("requires", ()))
                 or not openings or set(guards) != openings.keys()

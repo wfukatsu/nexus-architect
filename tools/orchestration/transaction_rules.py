@@ -59,8 +59,11 @@ def prompt(phase):
             "responses. For each nonpayment idempotent write with an in-flight 409 give x-timeout-ms and "
             "x-nexus-write-window with waitUntilMs, reserveMs, retryMs, after409 (stop or bounded), basis "
             "(answered question ID or undecided). Stop means no retry hint and retryMs zero. For bounded retry "
-            "include the delay and retry inside the original deadline. For stop, separate inFlightRetries 0 "
-            "and confirmation same-key-replay from the general retry limit. Reauthorize before replay and "
+            "include the delay and retry inside the original deadline. For stop, set inFlightRetries 0. "
+            "With x-replay-store set confirmation operator-saved-only and match the nexus-confirmation basis. "
+            "Describe the private read and ordinary same-key submission separately. Only the assigned operator "
+            "can confirm a saved result after reauthorization. Never submit a write to check its outcome. "
+            "Without a store keep confirmation same-key-replay. Reauthorize before replay and "
             "never execute a missing or expired result as a new request. Never borrow payment lookup rules. "
             "For stopped stored writes repeat | nexus-confirmation | " + " | ".join(CONFIRM) +
             " | across API, data and security. Use assigned-operator, reauthorize, saved-only, manual "
@@ -430,17 +433,25 @@ def retry_mirrors(op, loc, spec, retries):
 
 def confirmation_checks(op, loc, spec, confirmations, answers):
     window = spec.get("x-nexus-write-window")
-    stopped = isinstance(window, dict) and window.get("after409") == "stop"
+    window = window if isinstance(window, dict) else {}
+    stopped = window.get("after409") == "stop"
+    operator = window.get("confirmation") == "operator-saved-only"
     records = [r.get(op) for r in confirmations]
-    if any(records) or (stopped and "x-replay-store" in spec):
+    if any(records) or (stopped and "x-replay-store" in spec) or operator:
         present = [r for r in records if r]
         fields = present[0]["fields"] if present else []
-        if (not stopped or not loc["replay"] or any(not r or r["fields"] != fields for r in records)
+        description = window.get("description", "")
+        if (not stopped or not operator or not loc["replay"] or not spec.get("x-replay-store")
+                or not isinstance(description, str) or "same-key-replay" in description.casefold()
+                or type(window.get("inFlightRetries")) is not int or window["inFlightRetries"] != 0
+                or any(not r or r["fields"] != fields for r in records)
                 or fields[:6] != ["assigned-operator", "reauthorize", "saved-only", "manual", "manual", "hold"]
                 or fields[6] not in ("never", "confirmed-absent", "undecided")):
             yield gap("confirmation_conflict", op, [loc, *present], "retry")
         elif fields[6] == "undecided" or fields[7] not in answers:
             yield gap("confirmation_pending", op, [loc, *present], "retry")
+        elif window.get("basis") != fields[7]:
+            yield gap("confirmation_conflict", op, [loc, *present], "retry")
 
 
 def denial_recovery(op, loc, spec, rows, denials):
@@ -515,7 +526,7 @@ def write_window(op, loc, doc, spec, answers):
              and ((rule.get("after409") == "stop" and retry == 0 and not header and not any(delays))
                   or (rule.get("after409") == "bounded" and retry > 0 and header
                       and len(set(delays)) == 1 and delays[0] > 0)))
-    if rule.get("after409") == "stop" and "x-max-retries" in spec:
+    if rule.get("after409") == "stop" and "x-max-retries" in spec and "x-replay-store" not in spec:
         valid = (valid and type(rule.get("inFlightRetries")) is int and rule["inFlightRetries"] == 0
                  and rule.get("confirmation") == "same-key-replay")
     if not valid:

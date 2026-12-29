@@ -1,15 +1,20 @@
 """EC-specific command names, state names and membership constraints."""
 
+GRANT_TRANSITIONS = {
+    ("PENDING", "startGrant", "IN_PROGRESS"),
+    ("IN_PROGRESS", "markUnknown", "UNKNOWN"),
+    ("IN_PROGRESS", "completeGrant", "COMPLETED"),
+    ("IN_PROGRESS", "confirmAbsent", "PENDING"),
+    ("UNKNOWN", "confirmGrant", "COMPLETED"),
+    ("UNKNOWN", "confirmAbsent", "PENDING"),
+    ("PENDING", "rejectGrant", "REJECTED"),
+    ("PENDING", "expireGrant", "EXPIRED"),
+}
+GRANT_COMMANDS = {event for _, event, _ in GRANT_TRANSITIONS} | {"reissueGrant"}
+
 
 def grant_lifecycle(machine, commands):
     terminal = {"COMPLETED", "REJECTED", "EXPIRED"}
-    required = {("PENDING", "startGrant", "IN_PROGRESS"),
-                ("IN_PROGRESS", "markUnknown", "UNKNOWN"),
-                ("IN_PROGRESS", "completeGrant", "COMPLETED"),
-                ("IN_PROGRESS", "confirmAbsent", "PENDING"),
-                ("UNKNOWN", "confirmGrant", "COMPLETED"),
-                ("UNKNOWN", "confirmAbsent", "PENDING"),
-                ("PENDING", "rejectGrant", "REJECTED"), ("PENDING", "expireGrant", "EXPIRED")}
     creation = machine.get("creation")
     return (machine.get("initial_state") == "PENDING" and set(machine["terminal_states"]) == terminal
             and isinstance(creation, dict) and "registerMember" in commands
@@ -18,8 +23,8 @@ def grant_lifecycle(machine, commands):
             and machine.get("duplicate_attempt") == {"same": "replay", "different": "reject"}
             and machine.get("reissue") == "new-linked" and "reissueGrant" in commands
             and machine.get("reissue_from") == ["REJECTED", "EXPIRED"]
-            and len(machine["transitions"]) == len(required)
-            and {(t["from"], t["event"], t["to"]) for t in machine["transitions"]} == required
+            and len(machine["transitions"]) == len(GRANT_TRANSITIONS)
+            and {(t["from"], t["event"], t["to"]) for t in machine["transitions"]} == GRANT_TRANSITIONS
             and all(t["event"] in commands and t.get("release") == ("once" if t["to"] in terminal else "hold")
                     for t in machine["transitions"]))
 
