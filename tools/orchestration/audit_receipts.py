@@ -24,7 +24,7 @@ def typed_receipt(row, data, now):
         if row["layer"] != "operations" or not present(data, "version", "distributor", "contractRef",
                                                        "artifactRef", "lockRef", "reviewRef", "supportUntil"):
             return False
-        return (not (row.get("requireCoverage") and not present(data, "coverageRef"))
+        return ((not row.get("requireCoverage") or present(data, "coverageRef"))
                 and date.fromisoformat(data["supportUntil"]) >= now.date()
                 and data["version"] == row.get("version", data["version"])
                 and data["distributor"] == row.get("distributor", data["distributor"]))
@@ -91,6 +91,17 @@ def notification(row, data):
     """Only opaque identifiers, workflow timestamps and a fixed set of test outcomes are allowed."""
     common = {"id", "target", "kind", "changeRef"}
     if row["kind"] == "notification-run":
+        if row.get("requireExecutionTime"):
+            common.add("executedAt")
+            if not present(data, "executedAt") or not present(row, "observed"):
+                return False
+            try:
+                executed = datetime.fromisoformat(data["executedAt"].replace("Z", "+00:00"))
+                observed = datetime.fromisoformat(row["observed"].replace("Z", "+00:00"))
+            except ValueError:
+                return False
+            if not executed.tzinfo or not observed.tzinfo or executed > observed:
+                return False
         return (row["layer"] == "runtime" and present(row, "changeId")
                 and set(data) == common | {"runRef", *COUNTS, "memberFailure", "adminFailure"}
                 and present(data, "changeRef", "runRef") and token(data["changeRef"]) and token(data["runRef"])
@@ -113,4 +124,4 @@ def paired(run, change, observed):
     return (change.get("kind") == "notification-change" and change["changeRef"] == run["changeRef"]
             and run["runRef"].casefold() not in {change[k].casefold() for k in CHANGE_REFS}
             and datetime.fromisoformat(change["updatedAt"].replace("Z", "+00:00"))
-            <= datetime.fromisoformat(observed.replace("Z", "+00:00")))
+            <= datetime.fromisoformat(run.get("executedAt", observed).replace("Z", "+00:00")))

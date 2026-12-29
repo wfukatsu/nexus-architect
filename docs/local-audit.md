@@ -65,6 +65,8 @@ their use. Without declarations the helper reports the resulting limits on inspe
 Projection checks follow JSON key paths, including numeric array indices, and match the
 rendered text literally. An absent field cannot pass by omission.
 
+To check a decision in a specific summary, set `summaryPrefix` on its binding. Exactly one line of the bound report must begin with that text after indentation and include the complete decision ID. A citation elsewhere cannot satisfy that check.
+
 For change review, copy the previous result's `hashes` to `baseline`. The helper computes
 transitive impact, including deletions. Declare all authors and the editors of changed files
 when naming reviewers. The preview excludes both groups from their own work. Treat missing
@@ -183,3 +185,5 @@ For notification changes, give the operations row an `updaterRole` and the runti
 
 - `notification-change` requires distinct `changeRef`, `requestRef`, `approvalRef` and `updateRef`, different pseudonyms for `requesterRef` and `approverRef`, the matching `updaterRole` and ordered timezone-aware `requestedAt`, `approvedAt`, `updatedAt` through observation.
 - `notification-run` repeats `changeRef` with a separate `runRef`. Record `memberSent` and `adminSent` as 1, `replaySent` and `declineSent` as 0, and `memberFailure` and `adminFailure` as `keep-order-no-retry`. Observe the run after the update. An unmatched change blocks the run. Collecting both receipts leaves operational approval with the responsible people.
+
+Set `requireExecutionTime` on a notification run to require an offset-aware `executedAt` timestamp. The test must run on or after the linked update and no later than the recorded observation. A recent observation alone cannot show that the test used the new configuration.

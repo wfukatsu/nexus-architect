@@ -176,6 +176,13 @@ def check_bindings(files, config, decisions, findings):
         if (not scope or item.get("state") != "approved" or item.get("conflict")
                 or scope not in item.get("scope", ())):
             findings.append(issue("unapproved-binding", k, "decision", scope=scope, path=path))
+        if "summaryPrefix" in binding:
+            prefix = binding["summaryPrefix"]
+            require(isinstance(prefix, str) and prefix.strip() == prefix and bool(prefix),
+                    "invalid summary prefix")
+            lines = [line for line in files.get(path, "").splitlines() if line.lstrip().startswith(prefix)]
+            if len(lines) != 1 or k not in re.findall(r"(?<![A-Za-z0-9_-])OQ-\d+(?![A-Za-z0-9_-])", lines[0]):
+                findings.append(issue("summary-reference-conflict", k, scope=scope, path=path))
     return len(bindings)
 
 
