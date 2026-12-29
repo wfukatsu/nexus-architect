@@ -483,6 +483,15 @@ def model_gap(kind, subject, *rows):
                 locations=[dict(path=r["path"], line=r["line"]) for r in rows if r])
 
 
+def count_matches(fields, result, proof):
+    if not fields or any(not re.fullmatch(r"0|[1-9][0-9]{0,18}", n) for n in fields[:3]):
+        return False
+    total, affected, reconciled = map(int, fields[:3])
+    evidence = fields[3]
+    return (affected == reconciled <= total and evidence not in ("-", "unknown", "undecided")
+            and (result != "passed" or evidence == proof))
+
+
 def legacy_checks(files):
     answers = answered_questions(files)
     counts = table(files, DATA, "nexus-legacy-count", COUNTS, 2)
@@ -507,9 +516,7 @@ def legacy_checks(files):
             fields = count["fields"] if count else []
             if fields == ["unknown", "unknown", "unknown", "-"] and result == "untested":
                 yield model_gap("legacy_count_pending", key[1], count)
-            elif (not count or any(not re.fullmatch(r"0|[1-9][0-9]{0,18}", n) for n in fields[:3])
-                    or not int(fields[1]) == int(fields[2]) <= int(fields[0])
-                    or fields[3] in ("-", "unknown", "undecided") or (result == "passed" and fields[3] != proof)):
+            elif not count_matches(fields, result, proof):
                 yield model_gap("legacy_count_conflict", key[1], *rows, count)
         if (any(not row or row["fields"] != values for row in rows) or stage != "pre-cutover"
                 or action not in ("hold", "quarantine") or result not in ("untested", "passed")
