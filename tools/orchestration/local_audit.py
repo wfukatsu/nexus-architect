@@ -67,7 +67,8 @@ def run(action, project):
                                  or any("/openapi/" in p for p in files))):
         # The consistency checker already reports the same drills by file and line.
         detailed = action == "validate" and consistency.MIGRATION in files and consistency.milestones.GUIDE in files
-        result["controls"] = audit_controls.failures(files, config, findings, detailed_recovery=detailed)
+        result["controls"] = audit_controls.failures(files, config, findings, detailed_recovery=detailed,
+                                                    explicit=action == "failures")
     if action in ("decisions", "validate"):
         decisions = sources.decision_index(files, config, findings)
         result["bindings_checked"] = sources.check_bindings(files, config, decisions, findings)

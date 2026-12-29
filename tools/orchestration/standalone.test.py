@@ -239,6 +239,25 @@ class Standalone(unittest.TestCase):
         self.check("validate", 2)
         self.assertTrue((HERE / "ec_profile.py").is_file())
 
+    def test_read_only_generic_api_has_no_write_obligations(self):
+        self.write("work/context.md", LEDGER + "| OQ-001 | Read? | answered | Yes | note | ops | read |\n")
+        self.write("reports/03_design/api-specifications/openapi/cases.yaml",
+                   "paths:\n  /cases:\n    get:\n      operationId: readCase\n"
+                   "      x-nexus-decisions: [OQ-001]\n      responses: {}\n")
+        config = dict(decisions=[dict(id="OQ-001", state="approved", scope=["readCase"])])
+        self.write("work/design-audit.json", config)
+        result = self.check("validate", 1)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["profile"], "generic")
+        self.assertEqual(result["findings"], [])
+        self.assertEqual(result["bindings_checked"], 1)
+        self.assertIn("missing-failure-scope", str(self.check("failures", 1)))
+        self.write("work/design-audit.json", dict(config, profile="ec"))
+        self.assertEqual(self.check("validate", 1)["status"], "hold")
+        config["decisions"][0]["state"] = "proposed"
+        self.write("work/design-audit.json", config)
+        self.assertIn("unapproved-binding", str(self.check("validate", 1)))
+
     def test_projection_inventory(self):
         folder = "reports/03_design/state-machines/"
         doc = folder + "state-machine-case.md"

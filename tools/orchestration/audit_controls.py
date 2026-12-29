@@ -74,7 +74,7 @@ def declared_cases(files, findings, *, detailed_recovery):
     return declared
 
 
-def failures(files, config, findings, *, detailed_recovery=False):
+def failures(files, config, findings, *, detailed_recovery=False, explicit=True):
     machines = from_json(files[STM])["machines"] if STM in files else []
     policies = index(config, "lifecycles", "machine")
     require(policies.keys() <= {m["id"] for m in machines}, "unknown machine")
@@ -102,7 +102,7 @@ def failures(files, config, findings, *, detailed_recovery=False):
                 findings.append(issue("missing-failure-control", name, "run", failure=case, missing=absent))
             if case == "unknown" and record and record.get("retry") != "reconcile-first":
                 findings.append(issue("unsafe-retry", name, failure=case))
-    if not (machines or procedures or actual or controls):
+    if explicit and not (machines or procedures or actual):
         findings.append(issue("missing-failure-scope", "recovery", "run"))
     return dict(machines=len(machines), procedures=len(procedures), writes=len(actual))
 
