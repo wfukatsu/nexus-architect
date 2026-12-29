@@ -126,6 +126,11 @@ def payment_sequence(text, limit):
     return sum("->>PAY:" in line and "charge" in line for line in messages) == 1
 
 
+def extension(spec, key):
+    value = spec.get("x-nexus-" + key)
+    return value if isinstance(value, dict) else {}
+
+
 def check(files, parsed):
     answers = access.answered_questions(files)
     yield from pause_checks(files, answers)
@@ -139,15 +144,15 @@ def check(files, parsed):
         if drift or basis not in answers:
             yield gap("mismatch_closure_conflict", "placeOrder", *drift, row)
     for op, loc, doc, spec in parsed:
-        expiry = spec.get("x-nexus-key-expiry", {})
+        expiry = extension(spec, "key-expiry")
         if "x-replay-store" in spec or "generationMaxDays" in expiry:
             if not generation_matches(doc, spec, loc, expiry):
                 yield gap("generation_conflict", op, loc)
         if op == "registerMember" and ("x-nexus-admission" in spec or "x-replay-store" in spec):
-            yield from admission_checks(files, spec.get("x-nexus-admission", {}), answers, loc)
+            yield from admission_checks(files, extension(spec, "admission"), answers, loc)
         if op in ("createProduct", "restockInventory") and ("x-nexus-conflict" in spec or "x-replay-store" in spec):
-            if not catalog_matches(op, doc, spec, spec.get("x-nexus-conflict", {}), answers):
+            if not catalog_matches(op, doc, spec, extension(spec, "conflict"), answers):
                 yield gap("catalog_conflict", op, loc)
         if op == "placeOrder" and "x-nexus-settlement" in spec:
-            if not payment_sequence(files.get(SECURITY, ""), spec["x-nexus-settlement"].get("lastStartMs")):
+            if not payment_sequence(files.get(SECURITY, ""), extension(spec, "settlement").get("lastStartMs")):
                 yield gap("payment_sequence_conflict", op, loc, dict(path=SECURITY))

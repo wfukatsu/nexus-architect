@@ -132,3 +132,29 @@ A single audit ID follows its baseline chain. The existing history reader checks
 independence. A PR never serves as an independent resolution. The dashboard identifies runs by
 sequence number and omits citations, free text and evidence contents. Compare counts only within comparable scopes. Coverage is null when
 the denominator is unknown. Repeated topics suggest where to add a generation rule and test.
+
+## EC decision checks
+
+Use the following mirrors with the EC profile when the sample has adopted the corresponding answers. Each basis must refer to an answered question. A passing comparison says nothing about a live cutover.
+
+| Table | Reports | Values after the table name, in order |
+|---|---|---|
+| `nexus-pause-policy` | Operation contracts, migration, security, infrastructure and deployment | `POST /api/products`, `404`, `401,403`, `503`, `approved-ingress-503`, `no-auto-retry`, basis |
+| `nexus-admission` | Operation contracts, member aggregate, data, security and improvement plan | `registerMember`, `PENDING,IN_PROGRESS,UNKNOWN`, 5 total, 1 per principal, 2 per source, 3 attempts, 1 reissue per member, limits basis, precedence basis, reissue basis |
+| `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `reconciliation-log`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
+
+Apply rate limits and authorized replay before checking occupancy, duplicates and total capacity, in that order. Only the old product registration route checks permission before a temporary pause when identity is available. A separately approved emergency closure may return 503 before identity is available. Use `pause-first` for old orders. Compare exact product names across active and inactive rows. Restocking accepts inactive products and distinguishes a missing ledger from a stale version.
+
+For each write, match the bounded generation prefix and key digest to `x-nexus-key-expiry`. Expired submissions return 404. Trace both intent headers, the read-only lookup and the precharge deadline in the payment sequence. Require independent confirmation for a provider-only success. Distinguish `owner-read-only` history from a pending inspection.
+
+### Typed receipts
+
+An optional `kind` in an evidence row requires a UTF-8 JSON object under `work/evidence/` with matching `id`, `target` and `kind`. The common digest, age, layer and result checks still apply. Use references to protected records. Runtime receipts require `runRef`.
+
+| Kind | Required metadata |
+|---|---|
+| `support` (operations) | `version`, `distributor`, `artifactRef`, `lockRef`, `contractRef`, `reviewRef` and current `supportUntil` (ISO date). Match any version or distributor specified on the row. |
+| `pool` | `quota` minus `migration`, `operations` and `monitoring` must cover `perPool` times the sum of `active`, `updating` and `terminating` pools. |
+| `continuity` | `reviewRef` and the matching `fault` and `criterion` pair, one of `standby/no-loss`, `restore/point-in-time` or `counter/stop-before-write`. |
+| `cutover` | Measured `plannedSeconds` and `recoverySeconds`. A person still decides the limit. |
+| `legacy` | Equal `source` and `reconciled` counts with zero `unresolved`. |
