@@ -55,6 +55,113 @@ def kinds(issues):
     return {i["kind"] for i in issues}
 
 
+class ECDecisions(unittest.TestCase):
+    def test_checkout_uses_a_read_only_lookup_before_the_charge_cutoff(self):
+        sequence = """```mermaid
+sequenceDiagram
+ C->>GW: POST /orders Idempotency-Intent: submit
+ alt invalid intent
+ GW-->>C: 400 invalid-request
+ else lookup
+ C->>GW: Idempotency-Intent: lookup, Idempotency-Lookup-Only: true
+ APP->>DB: read-only
+ else submit
+ %% nexus-replay placeOrder
+ alt elapsed > 4300ms
+ APP-->>C: 503 payment-not-started
+ else within deadline
+ APP->>PAY: charge
+ end
+ end
+```"""
+        def check(text):
+            return self.gaps({access_rules.SECURITY: text}, "placeOrder",
+                             **{"x-nexus-settlement": {"lastStartMs": 4300}})
+        self.assertNotIn("payment_sequence_conflict", check(sequence))
+        for token in ("Idempotency-Intent: submit", "400 invalid-request", "Idempotency-Lookup-Only: true",
+                      "read-only", "4300ms", "503 payment-not-started"):
+            self.assertIn("payment_sequence_conflict", check(sequence.replace(token, "old")))
+
+    def gaps(self, files, op=None, **fields):
+        if op:
+            spec = dict(operationId=op, responses={}, **fields)
+            files = {**files, SPEC: json.dumps({"paths": {"/sample": {"post": spec}}})}
+        return kinds(consistency.check({STORE: CTX, **files}, profile="ec"))
+
+    def test_only_product_creation_can_prioritize_denial_during_a_pause(self):
+        rule = ("| nexus-pause-policy | POST /api/products | 404 | 401,403 | 503 | "
+                "approved-ingress-503 | no-auto-retry | OQ-011 |\n")
+        order = "| nexus-emergency | placeOrder | OQ-001 | incident | duty | separate | pause-first | OQ-011 |\n"
+        paths = (API, MIGRATION, GUIDE, access_rules.SECURITY, access_rules.INFRA)
+        files = dict.fromkeys(paths, rule + order)
+        self.assertNotIn("pause_policy_conflict", self.gaps(files))
+        for before, after in (("pause-first", "deny-first"), ("products", "orders"),
+                              ("no-auto-retry", "retry"), ("approved-ingress-503", "always-503")):
+            self.assertIn("pause_policy_conflict", self.gaps({**files, GUIDE: (rule + order).replace(before, after)}))
+
+    def test_grant_admission_and_reissue_are_scoped_to_one_member(self):
+        limits = dict(active=["PENDING", "IN_PROGRESS", "UNKNOWN"], capacity=5, perPrincipal=1, perSource=2,
+                      limit=429, full=503, basis="OQ-011", attemptLimit=3, reissuesPerMember=1,
+                      precedence=["rate", "replay", "occupancy", "duplicate", "capacity"],
+                      occupancyRetry=False, terminal="manual-review", reissueBasis="OQ-011", priorityBasis="OQ-011")
+        row = "| nexus-admission | registerMember | PENDING,IN_PROGRESS,UNKNOWN | 5 | 1 | 2 | 3 | 1 | OQ-011 | OQ-011 | OQ-011 |\n"
+        files = dict.fromkeys((*consistency.DOCUMENTS, PLAN, "reports/03_design/aggregates/aggregate-member.md"), row)
+
+        def check(config, docs=files):
+            return self.gaps(docs, "registerMember", **{"x-nexus-admission": config})
+
+        self.assertNotIn("admission_conflict", check(limits))
+        for mutation in (dict(perPrincipal=True), dict(active=["PENDING"]), dict(reissuesPerMember=2),
+                         dict(terminal="auto-grant"), dict(occupancyRetry=True), dict(precedence=["duplicate", "occupancy"])):
+            self.assertIn("admission_conflict", check({**limits, **mutation}))
+        self.assertIn("admission_conflict", check(limits, {**files, PLAN: row.replace("| 3 |", "| 4 |")}))
+
+    def test_generation_is_bounded_and_held_keys_cannot_restart(self):
+        key = dict(type="string", maxLength=193, pattern=r"^[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{16,128}$")
+        expiry = dict(generationMaxDays=30, generationMaxLength=64, neverReuseGeneration=True,
+                      retainUntil=["generation-closed", "last-response-expired"], unresolved="hold",
+                      selector=["issuer", "subject", "operationId", "generation", "key_digest"],
+                      expiredStatus=404, pausedRetry=False)
+
+        def check(schema=key, **policy):
+            return self.gaps({}, "createProduct", parameters=[dict(name="Idempotency-Key", required=True,
+                             schema=schema, **{"in": "header"})], **{"x-nexus-key-expiry": {**expiry, **policy}})
+        self.assertNotIn("generation_conflict", check())
+        for mutation in (dict(generationMaxDays=31), dict(selector=["issuer", "key"]), dict(unresolved="delete"),
+                         dict(pausedRetry=True), dict(expiredStatus=201), dict(neverReuseGeneration=False)):
+            self.assertIn("generation_conflict", check(**mutation))
+        self.assertIn("generation_conflict", check(dict(key, pattern=key["pattern"].replace("{1,64}", "+"))))
+        self.assertIn("generation_conflict", check(dict(key, maxLength=180)))
+
+    def test_product_conflict_and_missing_ledger_have_different_guards(self):
+        spec = {"x-nexus-conflict": dict(basis="OQ-011", match="exact-name", includeInactive=True,
+                                          storage="replay-and-forward")}
+        self.assertNotIn("catalog_conflict", self.gaps({}, "createProduct", **spec))
+        for key, value in (("match", "folded"), ("includeInactive", False), ("storage", "replay-only")):
+            changed = dict(spec["x-nexus-conflict"], **{key: value})
+            self.assertIn("catalog_conflict", self.gaps({}, "createProduct", **{"x-nexus-conflict": changed}))
+        stock = {"x-nexus-conflict": dict(basis="OQ-011", match="ledger-missing", allowInactive=True)}
+        response = {"409": {"content": {"application/problem+json": {"examples": {"state-conflict": {}}}}}}
+        self.assertNotIn("catalog_conflict", self.gaps({}, "restockInventory", **stock))
+        self.assertIn("catalog_conflict", self.gaps({}, "restockInventory", responses=response, **stock))
+
+    def test_mismatch_closure_requires_separate_proof_and_no_recharge(self):
+        row = ("| nexus-mismatch | placeOrder | closeMismatch | operator | independent | provider-only | "
+               "reconciliation-log | CLOSED_MISMATCH | forbidden | hold | OQ-011 |\n")
+        docs = (*consistency.DOCUMENTS, "reports/03_design/aggregates/aggregate-payment.md")
+        files = dict.fromkeys(docs, row)
+        self.assertNotIn("mismatch_closure_conflict", self.gaps(files))
+        for value in ("independent", "provider-only", "reconciliation-log", "forbidden", "hold"):
+            self.assertIn("mismatch_closure_conflict", self.gaps({**files, API: row.replace(value, "abort_marker")}))
+
+    def test_read_only_history_never_authorizes_a_transition(self):
+        row = "| nexus-legacy-check | orders.status | missing-status | owner-read-only | pre-cutover | OQ-011 | untested | - |\n"
+        files = dict.fromkeys((API, history.DATA, MIGRATION), row)
+        self.assertNotIn("legacy_check_conflict", self.gaps(files))
+        invalid = dict.fromkeys(files, row.replace("missing-status", "invalid-price"))
+        self.assertIn("legacy_check_conflict", self.gaps(invalid))
+
+
 class Alignment(unittest.TestCase):
     def test_payment_links_cover_decline_and_reconciliation_on_the_same_aggregate(self):
         commands = {}

@@ -24,6 +24,41 @@ LEDGER = ("## Open Questions\n\n| ID | Question | Status | Answer | Options offe
 
 
 class Evidence(unittest.TestCase):
+    def test_receipts_require_target_specific_content_beyond_a_matching_hash(self):
+        now = datetime.now(timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            path = "work/evidence/record.json"
+            (root / path).parent.mkdir(parents=True)
+
+            def inspect(kind, **values):
+                body = json.dumps(dict(id="case", target="lab", kind=kind, **values))
+                (root / path).write_text(body, encoding="utf-8")
+                row = dict(id="case", kind=kind, observed=now.isoformat(), result="pass", max_age_days=2,
+                           target="lab", owner="ops", layer="operations" if kind == "support" else "runtime",
+                           approver="reviewer", path=path, subject="case", sha256=hashlib.sha256(body.encode()).hexdigest())
+                return audit_controls.receipt(root, "lab", row, now)
+
+            cases = {
+                "support": dict(version="1.2", distributor="publisher", contractRef="contract-1",
+                                artifactRef="build-1", lockRef="lock-1", reviewRef="review-1", supportUntil="2099-01-01"),
+                "pool": dict(quota=60, migration=5, operations=5, monitoring=5, active=1, updating=1,
+                             terminating=1, perPool=15, runRef="run-1"),
+                "legacy": dict(source=10, reconciled=10, unresolved=0, runRef="run-2"),
+                "continuity": dict(fault="restore", criterion="point-in-time", runRef="run-3", reviewRef="review-3"),
+                "cutover": dict(plannedSeconds=15, recoverySeconds=40, runRef="run-4"),
+            }
+            for kind, sample in cases.items():
+                self.assertEqual(inspect(kind, **sample), "recorded")
+                for field in sample:
+                    partial = {k: v for k, v in sample.items() if k != field}
+                    self.assertEqual(inspect(kind, **partial), "incomplete-receipt", (kind, field))
+            for kind, changes in (("pool", {"perPool": 16}), ("pool", {"terminating": False}),
+                                  ("legacy", {"unresolved": 1}), ("legacy", {"reconciled": 9}),
+                                  ("continuity", {"fault": "counter"}), ("support", {"supportUntil": "2001-01-01"}),
+                                  ("support", {"version": "unknown"}), ("cutover", {"recoverySeconds": -1})):
+                self.assertEqual(inspect(kind, **{**cases[kind], **changes}), "incomplete-receipt")
+
     def test_scope(self):
         path = "reports/design.md"
         finding = dict(path=path, severity="minor", issue="[edit] wrong state", evidence="old")
