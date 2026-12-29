@@ -158,6 +158,9 @@ def evidence(row, ja):
             lines.append(f"  {item['status']} {item['severity']}  " + " -> ".join(refs))
             for proof in item.get("assessments", []):
                 lines.append(f"    {proof['reviewer']} {proof['key']} {proof['path']} {proof['reason']}")
+                if proof.get("unverified_layers"):
+                    lines.append(("    設計の引用のみ。未確認 " if ja else "    Design citation only. Unverified ")
+                                 + ", ".join(proof["unverified_layers"]))
             if item.get("reason") and not item.get("assessments"):
                 lines.append("    " + item["reason"])
     return lines

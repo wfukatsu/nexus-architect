@@ -69,6 +69,7 @@ session context small — do not load ScalarDB rules for non-ScalarDB work.
 | ScalarDB coding patterns | rules/scalardb/scalardb-coding-patterns.md | Index of the ScalarDB rule files with the transaction-lifecycle quick reference |
 | ScalarDB edition profiles | rules/scalardb/scalardb-edition-profiles.md | Edition selection |
 | ScalarDB access control | rules/scalardb/scalardb-access-control.md | ScalarDB accounts, roles, grants or row-level access (RBAC / ABAC) |
+| Evidence scope | rules/review/evidence-scope.md | Comparing independent reviews or deciding whether a claim is supported |
 | Evaluation frameworks | rules/design/evaluation-frameworks.md | MMI/DDD scoring |
 | Aggregate design | rules/design/aggregate-design.md | Modeling, reviewing or generating the tactical model inside a bounded context |
 | Architecture Decision Records | rules/design/architecture-decision-records.md | Making or reviewing a design decision a later phase depends on; the additive `ADR-` allocation |
