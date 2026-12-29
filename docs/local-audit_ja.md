@@ -23,6 +23,10 @@ Architect と Nexus のプラグイン、およびリポジトリの `requiremen
 状態を持つ設計では境界の再設計後に `/architect:design-aggregate`、`/architect:design-state-machine` を順に実行し、
 データ層と API の設計に反映してから `lifecycle` を `true` にして検査します。
 
+EC の `validate-design` は `operator-saved-only` と3文書の確認手順、付与票の専任操作と
+操作契約・セキュリティ設計、回帰試験の前後の移行条件を照合します。
+項目は[契約表の説明](orchestration_ja.md)にあります。この検査は手元の設計資料だけで実行できます。
+
 履歴は `history` に古い順に記録し、同じ論点には同じ ID を割り当てます。
 独立した解消の証拠を検証する場合は `audit_ids` で既存の監査記録を指定します。
 リポジトリ直下で次を実行すると、集計だけを JSON で確認できます。

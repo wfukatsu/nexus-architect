@@ -440,7 +440,9 @@ def confirmation_checks(op, loc, spec, confirmations, answers):
     if any(records) or (stopped and "x-replay-store" in spec) or operator:
         present = [r for r in records if r]
         fields = present[0]["fields"] if present else []
+        description = window.get("description", "")
         if (not stopped or not operator or not loc["replay"] or not spec.get("x-replay-store")
+                or not isinstance(description, str) or "same-key-replay" in description.casefold()
                 or type(window.get("inFlightRetries")) is not int or window["inFlightRetries"] != 0
                 or any(not r or r["fields"] != fields for r in records)
                 or fields[:6] != ["assigned-operator", "reauthorize", "saved-only", "manual", "manual", "hold"]

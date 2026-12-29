@@ -80,6 +80,12 @@ Generic checks require no EC operation names. Select `"profile":"ec"` explicitly
 full EC contract checks, including payment and grant rules. Existing orchestration snapshots
 retain the legacy policy. Report the chosen profile with results.
 
+For EC, `validate-design` checks `operator-saved-only` against the three confirmation
+tables. It also compares private grant commands with the operation and security
+contracts and checks the migration dependencies on both sides of the regression
+stage. See the [EC contract tables](orchestration.md) for the fields. These
+checks inspect the supplied design files and need no external reviewer.
+
 ## Failure cases and evidence
 
 ```json

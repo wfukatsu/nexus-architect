@@ -12,7 +12,7 @@ import inputs  # noqa: F401 — load tools/lib on the standalone CLI
 import aggregate_manifest
 import domain_event_catalog
 import state_machine_manifest
-from ec_profile import grant_lifecycle, historical_order, role_matches
+from ec_profile import GRANT_COMMANDS, grant_lifecycle, historical_order, role_matches
 
 
 MODELS = (aggregate_manifest.MANIFEST_PATH, state_machine_manifest.MANIFEST_PATH,
@@ -631,7 +631,8 @@ def http_entries(parsed, aggregate):
 
 
 def operator_checks(files, model, parsed):
-    commands = {c["name"]: c["actor"] for c in model["commands"] if c["name"] != "registerMember"}
+    commands = {c["name"]: c["actor"] for c in model["commands"]
+                if c["name"] in GRANT_COMMANDS or c["actor"] == "operator"}
     api, security = (table(files, path, "nexus-operator", OPERATOR) for path in (API, SECURITY))
     answers = answered_questions(files)
     exposed = dict(http_entries(parsed, model["id"]))
