@@ -6,6 +6,8 @@ import access_rules as access
 from audit_sources import STM
 import contract_semantics
 import milestones
+import ec_projections as projections
+from ec_projections import PRODUCT, gap
 import payment_evidence
 from operation_contracts import API
 from release_evidence import PLAN
@@ -13,7 +15,6 @@ from release_evidence import PLAN
 DATA, SECURITY = access.DATA, access.SECURITY
 MEMBER = "reports/03_design/aggregates/aggregate-member.md"
 PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
-PRODUCT = "reports/03_design/aggregates/aggregate-product.md"
 PAUSE = ("route", "retired", "denied", "authorized", "beforeIdentity", "retry", "basis")
 ADMISSION = ("operationId", "active", "capacity", "principal", "source", "attempts", "reissues",
              "limitsBasis", "priorityBasis", "reissueBasis")
@@ -36,7 +37,7 @@ ADMIN_OPENING = ("operationId", "requires", "approval", "preIdentityPause", "bas
 
 def prompt(phase):
     if phase not in ("design-microservices", "design-infrastructure", "design-api", "design-data-layer",
-                     "design-security", "integrate-evaluations", "design-aggregate"):
+                     "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
     if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure"):
@@ -44,7 +45,10 @@ def prompt(phase):
                      + " | ".join(PAUSE) + " |. Retired routes take 404. Only old product creation checks "
                      "401,403 first. Record the individually approved ingress-only exception separately. "
                      "Use pause-first for legacy orders and omit retry hints on paused 503.")
-    if phase not in ("design-microservices", "design-infrastructure"):
+    if phase in ("redesign", "design-api"):
+        rules.append("Mirror | nexus-registration-order | " + " | ".join(projections.PRIORITY) +
+                     " | in boundary redesign and operations. Explain the outcome when occupancy and duplicate overlap.")
+    if phase not in ("design-microservices", "design-infrastructure", "redesign"):
         rules.append("Mirror | nexus-admission | " + " | ".join(ADMISSION) +
                      " | in the plan, member aggregate, operations, data and security. Match attempts, reissuesPerMember, activeStates and terminalFailure in the machine limits. "
                      "Show grant occupancy, "
@@ -57,6 +61,15 @@ def prompt(phase):
                      "503 examples on registration, all without retry hints. "
                      "Show invalid intent, read-only lookup, submit and precharge cutoff in the payment sequence. "
                      "Distinguish product name collisions from missing inventory ledgers and version errors.")
+    if phase in ("design-api", "design-aggregate"):
+        rules.append("Give exact product names including inactive products a separate invariant with positive "
+                     "and negative cases. Bind x-nexus-conflict.invariant to that invariant and the creation command. "
+                     "Separate name-conflict (audit_outbox,replay) from initial stock-conflict (none) in recovery.")
+    if phase == "design-api":
+        rules.append("Use the registered fixed title and status for every Problem example. Keep scenario labels "
+                     "in summary, outside the wire value. Omit retry hints on occupancy, capacity and pause.")
+    if phase in ("design-api", "design-security", "design-data-layer"):
+        rules.append("Use nine cells including the tag on the header, separator and data of nexus-grant-refusal.")
     if phase in ("design-api", "design-security"):
         rules.append("Keep grant transitions in nexus-operator. In operations and security add | nexus-staff | "
                      + " | ".join(STAFF) + " | and | nexus-private-action | " + " | ".join(ACTION) +
@@ -75,11 +88,6 @@ def prompt(phase):
         rules.append("In operations, security, product aggregate and the plan give | nexus-admin-opening | "
                      + " | ".join(ADMIN_OPENING) + " |. Match x-nexus-admin-opening and separate the legacy pause.")
     return " For an EC sample with these answered policies only, follow the EC profile in docs/local-audit.md. " + " ".join(rules)
-
-
-def gap(code, subject, *locations):
-    return dict(topic="ec-contract", kind=code, severity="critical", operations=[subject],
-                locations=[dict(path=r["path"], line=r.get("line")) for r in locations if r])
 
 
 def mirrors(files, paths, tag, header, key, expected):
@@ -325,6 +333,8 @@ def policy_checks(files, parsed, answers):
 
 def check(files, parsed):
     answers = access.answered_questions(files)
+    entries = projections.registry(files.get(projections.PROBLEMS, ""))
+    yield from projections.grant_tables(files)
     yield from staff_checks(files, parsed, answers)
     yield from policy_checks(files, parsed, answers)
     yield from pause_checks(files, answers)
@@ -338,6 +348,7 @@ def check(files, parsed):
         if drift or basis not in answers:
             yield gap("mismatch_closure_conflict", "placeOrder", *drift, row)
     for op, loc, doc, spec in parsed:
+        yield from projections.examples(entries, op, loc, doc, spec)
         yield from reply_checks(doc, spec, op, loc)
         expiry = extension(spec, "key-expiry")
         if "x-replay-store" in spec or "generationMaxDays" in expiry:
@@ -345,7 +356,10 @@ def check(files, parsed):
                 yield gap("generation_conflict", op, loc)
         if op == "registerMember" and ("x-nexus-admission" in spec or "x-replay-store" in spec):
             yield from admission_checks(files, extension(spec, "admission"), answers, loc)
+            yield from projections.admission_order(files, extension(spec, "admission"), answers, loc)
         if op in ("createProduct", "restockInventory") and ("x-nexus-conflict" in spec or "x-replay-store" in spec):
+            if op == "createProduct" and not projections.product_name(files, spec, extension(spec, "conflict")):
+                yield gap("product_name_conflict", op, loc, dict(path=API), dict(path=projections.AGG))
             if not catalog_matches(op, doc, spec, extension(spec, "conflict"), answers):
                 yield gap("catalog_conflict", op, loc)
         if op == "placeOrder" and "x-nexus-settlement" in spec:

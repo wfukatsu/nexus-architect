@@ -108,7 +108,7 @@ def failures(files, config, findings, *, detailed_recovery=False, explicit=True)
     return dict(machines=len(machines), procedures=len(procedures), writes=len(actual))
 
 
-def receipt(root, target, row, now, notifications=None):
+def receipt(root, target, row, now, notifications=None, snapshots=None):
     path = row.get("path")
     if path:
         require(isinstance(path, str) and "\\" not in path and PurePosixPath(path).parts[:2] == ("work", "evidence")
@@ -140,6 +140,8 @@ def receipt(root, target, row, now, notifications=None):
             return "incomplete-receipt"
         if notifications is not None and row["kind"] in ("notification-change", "notification-run"):
             notifications[row["id"]] = data
+        if snapshots is not None and row["kind"] == "legacy" and "snapshotGroup" in row and row["result"] == "pass":
+            snapshots.setdefault(row["snapshotGroup"], {})[row["id"]] = data["snapshotRef"]
     return "recorded" if row["result"] == "pass" else "not-passed"
 
 
@@ -149,10 +151,13 @@ def evidence(root, config, findings):
     now = datetime.now(timezone.utc)
     if not records:
         findings.append(issue("missing-evidence", "inventory", "external"))
-    statuses, notifications = {}, {}
+    statuses, notifications, snapshots = {}, {}, {}
     for key, row in records.items():
         require(row["layer"] in LAYERS, "unknown evidence layer")
-        statuses[key] = receipt(root, config.get("target"), row, now, notifications)
+        statuses[key] = receipt(root, config.get("target"), row, now, notifications, snapshots)
+    for group in snapshots.values():
+        if len(set(group.values())) > 1:
+            statuses.update(dict.fromkeys(group, "snapshot-mismatch"))
     for key, row in records.items():
         status = statuses[key]
         if status == "recorded" and row.get("kind") == "notification-run":

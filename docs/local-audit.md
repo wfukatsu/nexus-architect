@@ -153,6 +153,10 @@ Keep the eight grant commands in `nexus-operator`. The private actions have dist
 
 In OpenAPI, include each applicable basis in `x-nexus-requirements`. Match `x-nexus-order-retry` (`after409`, `minLookupMs`, `unknown`, `newKey`, `basis`) with the order budget and `x-max-retries`. Manual lookup after 409 never starts an order. In `x-nexus-admin-opening` list the `requires` stages, `approval`, `preIdentityPause` and `basis`. Only the old route can use the emergency exception before identity is available.
 
+In the boundary redesign and operation contracts, mirror `nexus-registration-order` with `registerMember`, `replay,occupancy,duplicate,capacity`, 429, 409, 503, 429 for overlap and the precedence basis. Include all nine cells on each line of `nexus-grant-refusal`, including the Markdown separator.
+
+Use a separate invariant for exact product names, including inactive products. Reference its ID in `x-nexus-conflict.invariant` and in the product creation command. Keep two recovery cases for creation. A `name-conflict` saves only `audit_outbox,replay`. A technical `stock-conflict` while creating initial stock rolls back with `none`. Neither case retries automatically. Check every Problem example against the registry URI, fixed title and status. Put distinctions such as occupancy and capacity in the example summary. Only a rate-based 429 carries retry guidance.
+
 Apply rate limits and authorized replay before checking occupancy, duplicates and total capacity, in that order. Only the old product registration route checks permission before a temporary pause when identity is available. A separately approved emergency closure may return 503 before identity is available. Use `pause-first` for old orders. Compare exact product names across active and inactive rows. Restocking accepts inactive products and distinguishes a missing ledger from a stale version.
 
 In the registration machine, compare `limits.activeStates`, `attempts`, `capacity`, `perPrincipal`, `perSource`, `reissuesPerMember`, `terminalFailure` and the hold for unknown results with the operation. Use the `planned-or-emergency-pause` 503 example on each write, plus `occupancy` 429 and `grant-capacity` 503 for registration. Omit retry hints from these examples.
@@ -170,6 +174,10 @@ An optional `kind` in an evidence row requires a UTF-8 JSON object under `work/e
 | `continuity` | `reviewRef` and the matching `fault` and `criterion` pair, one of `standby/no-loss`, `restore/point-in-time` or `counter/stop-before-write`. |
 | `cutover` | Measured `plannedSeconds` and `recoverySeconds`. A person still decides the limit. |
 | `legacy` | Equal `source` and `reconciled` counts with zero `unresolved`. |
+
+Optional inventory controls narrow the evidence accepted for a target. Set `requireCoverage` on support rows to require a `coverageRef`. On pool rows use `flow` to distinguish `initial` from `update`. With `requireBudget` on cutover, supply separate `plannedRef` and `recoveryRef` and compare both durations against `budgetSeconds` less `usedSeconds`. A budget check never sets the permitted outage.
+
+For legacy reconciliation give related rows a shared `snapshotGroup` and a `category`. Each receipt must repeat its category and identify the same source point with `snapshotRef`. For `invalid-price` and `unknown-owner` match `affected` against `isolated`. For `missing-status` and `unknown-status` match `affected` against `ownerReadOnly`. For `duplicate-name` document affected rows. Payments require `duplicates`, `orphans` and `amountMismatches` with no unresolved exceptions. Positive duplicate counts require a `duplicateReviewRef`. Supply metadata only.
 
 For notification changes, give the operations row an `updaterRole` and the runtime row a `changeId` pointing to the operations row ID. Use the same target and subject for both. Each JSON object contains just the three common identity fields and the fields below. Never include destinations, personal names or logs.
 
