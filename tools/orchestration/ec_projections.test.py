@@ -61,6 +61,11 @@ class Projections(unittest.TestCase):
         self.assertIn(code, scan(RATE, registry=""))
         self.assertIn(code, scan(RATE, registry=REGISTRY * 2))
 
+    def test_malformed_named_example_cannot_disappear_from_checks(self):
+        media = {"examples": {"valid": {"value": RATE}, "missing": None}}
+        spec = {"responses": {"429": {"content": {"application/problem+json": media}}}}
+        self.assertIn("problem_example_conflict", codes({PROBLEMS: REGISTRY}, spec))
+
     def test_only_rate_throttling_gets_retry_guidance(self):
         uri = "https://shop.test/rate-limit-exceeded"
         registry = REGISTRY.replace("shop.test/limit", "shop.test/rate-limit-exceeded")
