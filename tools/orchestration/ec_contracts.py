@@ -57,6 +57,23 @@ def prompt(phase):
                      "503 examples on registration, all without retry hints. "
                      "Show invalid intent, read-only lookup, submit and precharge cutoff in the payment sequence. "
                      "Distinguish product name collisions from missing inventory ledgers and version errors.")
+    if phase in ("design-api", "design-security"):
+        rules.append("Keep grant transitions in nexus-operator. In operations and security add | nexus-staff | "
+                     + " | ".join(STAFF) + " | and | nexus-private-action | " + " | ".join(ACTION) +
+                     " | for confirmSaved, closeMismatch and approveReissue. Keep these off HTTP.")
+    if phase in ("design-api", "design-security", "design-data-layer"):
+        rules.append("Mirror | nexus-order-retry | " + " | ".join(ORDER_RETRY) +
+                     " | in operations, security and data. Match x-nexus-order-retry, x-timeout-ms and "
+                     "x-max-retries. Count manual lookup separately from automatic retry.")
+    if phase in ("design-api", "design-security", "design-data-layer", "design-aggregate"):
+        rules.append("Include | nexus-close-record | " + " | ".join(CLOSE_RECORD) +
+                     " | alongside nexus-mismatch. Name the additional fields for dual confirmation.")
+    if phase in ("design-api", "design-security", "design-data-layer", "integrate-evaluations"):
+        rules.append("In operations, security, data and the plan give | nexus-replay-identity | "
+                     + " | ".join(REPLAY_IDENTITY) + " |. Match x-nexus-key-expiry even on the initial claim.")
+    if phase in ("design-api", "design-security", "design-aggregate", "integrate-evaluations"):
+        rules.append("In operations, security, product aggregate and the plan give | nexus-admin-opening | "
+                     + " | ".join(ADMIN_OPENING) + " |. Match x-nexus-admin-opening and separate the legacy pause.")
     return " For an EC sample with these answered policies only, follow the EC profile in docs/local-audit.md. " + " ".join(rules)
 
 
@@ -223,6 +240,23 @@ def staff_checks(files, parsed, answers):
             yield gap("private_action_conflict", op, loc)
 
 
+def opening_dependencies(files):
+    """A declaration on the operation alone cannot establish a working migration gate."""
+    if "nexus-need" in files.get(API, "") or milestones.MIGRATION in files:
+        needs = access.table(files, API, "nexus-need", milestones.NEED, keys=4)
+        for step, event, required in (("T-08", "start", {"series-verified"}),
+                                      ("OPEN-ADMIN", "open", {"series-verified", "admin-approval"})):
+            row = needs.get(("createProduct", "migration", step, event))
+            if not row or not required.issubset(row["fields"][0].split(",")):
+                yield row or dict(path=API)
+    if milestones.MIGRATION in files:
+        providers = [(line, fields) for line, fields in milestones.rows(
+            files, milestones.MIGRATION, "nexus-step", milestones.HEADER)
+            if fields[0] == "migration" and "series-verified" in fields[4].split(",")]
+        if len(providers) != 1 or providers[0][1][1:3] != ["T-REG", "pass"]:
+            yield dict(path=milestones.MIGRATION, line=providers[0][0] if providers else None)
+
+
 def policy_checks(files, parsed, answers):
     """Check the complete mirror even if the last copy was removed but its source contract survives."""
     operations = {op: (loc, spec) for op, loc, _, spec in parsed}
@@ -280,6 +314,7 @@ def policy_checks(files, parsed, answers):
         stages = ["T-06", "T-08", "series-verified"]
         basis, drift = compare(paths, "nexus-admin-opening", ADMIN_OPENING, "createProduct", [
             ",".join(stages), "environment-operation", "legacy-only"])
+        drift.extend(opening_dependencies(files))
         opening = extension(create, "admin-opening")
         requirements = create.get("x-nexus-requirements")
         if (drift or not isinstance(requirements, list) or basis not in requirements
