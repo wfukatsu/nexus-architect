@@ -224,11 +224,11 @@ def notice_evidence(channel, role, test, record):
         yield issue("notification_change_missing", channel, record)
     elif (change != test["fields"][1] or role != updater or requester.lower() == approver.lower()
           or not all(map(evidence_id, (*references, requester, approver, updater)))
-          or len(set(references)) != len(references)):
+          or len({ref.casefold() for ref in references}) != len(references)):
         yield issue("notification_change_conflict", channel, record)
     if result == "untested" and run == "-":
         yield issue("notification_run_untested", channel, record)
-    elif result not in ("passed", "failed") or not evidence_id(run) or run in references:
+    elif result not in ("passed", "failed") or not evidence_id(run) or run.casefold() in {ref.casefold() for ref in references}:
         yield issue("notification_run_conflict", channel, record)
     elif result == "failed":
         yield issue("notification_run_failed", channel, record)
