@@ -183,6 +183,8 @@ def source(project, key):
     run = load(state_path(project, key))
     output = safe_path(project, "work/orchestration/" + key + "/output")
     expected = set(profiles.DEFAULT) | set(profiles.DESIGN) | {"redesign", "analyze-data-model"}
+    if "design-aggregate" in run["routes"]:
+        expected.update(profiles.LIFECYCLE)
     require(run["id"] == key and run["mode"] == "analysis" and run["scope"] == "full-design"
             and run["status"] == "completed" and run["project"] == str(project)
             and run["output"] == str(output) and set(run["phases"]) == expected

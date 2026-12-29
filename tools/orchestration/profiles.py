@@ -3,6 +3,7 @@ from adapters import PROGRAMS, require
 
 DEFAULT = {"investigate": "codex", "analyze": "claude", "evaluate-mmi": "codex",
            "evaluate-ddd": "claude", "integrate-evaluations": "antigravity", "map-domains": "claude"}
+LIFECYCLE = {"design-aggregate": "claude", "design-state-machine": "codex"}
 DESIGN = {"design-microservices": "claude", "design-data-layer": "codex", "design-api": "codex",
           "design-security": "antigravity", "design-infrastructure": "claude"}
 PROMPTS = {
@@ -24,6 +25,9 @@ def routing(args, names):
         routes = {"investigate": routes["investigate"]}
     elif args.scope != "analysis":
         routes["redesign"] = "claude"
+    if getattr(args, "lifecycle", False):
+        require(args.scope == "full-design", "--lifecycle requires --scope=full-design")
+        routes.update(LIFECYCLE)
     if args.scope == "full-design":
         routes.update(DESIGN)
     if args.profile == "speed":
@@ -60,7 +64,7 @@ def recovery(args, routes, reviewers):
 
 def inputs(profile, phase, deps, earlier):
     # Cost mode avoids sending source again to downstream synthesis and design workers.
-    sources = profile != "cost" or phase not in ("integrate-evaluations", "map-domains", "redesign", *DESIGN)
+    sources = profile != "cost" or phase not in ("integrate-evaluations", "map-domains", "redesign", *DESIGN, *LIFECYCLE)
     reports = earlier
     if profile in ("speed", "cost"):
         reports = list(deps)

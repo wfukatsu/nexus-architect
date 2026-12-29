@@ -110,6 +110,8 @@ def plan_for(project, args):
     files, masked = source_snapshot(project)
     kits = {name: skill_bundle(name) for name in names}
     outputs = {name: [p.replace("{project}", project.name) for p in manifest[name]["outputs"]] for name in names}
+    if "design-aggregate" in routes:
+        outputs["design-aggregate"].extend(manifest["design-aggregate"]["shared_outputs"])
     deps = {n: [d for d in manifest[n]["depends_on"] if d in routes] for n in names}
     if "redesign" in deps:
         # The legacy redesign canvas reuses the domain IDs when map-domains ran.
@@ -145,6 +147,8 @@ def plan_for(project, args):
         plan.update(scalardb_enabled=False, design_spec=digest([design_outputs.RULES, design_outputs.API]),
                     consistency_spec=digest(consistency.INSTRUCTION),
                     policy_spec={n: digest(text) for n in names if (text := consistency.policy_prompt(n))})
+        if "design-aggregate" in routes:
+            plan["design_spec"] = digest([plan["design_spec"], design_outputs.MODEL_GUIDANCE])
     if args.retries or args.fallback:
         plan["recovery"] = profiles.recovery(args, routes, reviewers)
     return plan, files, kits
@@ -163,6 +167,8 @@ def collect(base, paths, phase, language="en", publishing=False):
     total = 0
     if phase == "design-api":
         paths = design_outputs.expand(base, paths)
+    elif phase in profiles.LIFECYCLE:
+        paths = design_outputs.model_paths(base, paths, phase)
     for rel in paths:
         if phase == "design-api" and rel == design_outputs.STYLE + ".md":
             continue  # The coordinator renders the canonical Markdown, never a worker.
@@ -216,6 +222,7 @@ def generate(workspace, run, name, sources, kit, prior, update, revision=False, 
                 (" Use legacy analysis, minimal depth, no UI or UX phase. Create all listed Markdown "
                  "files relative to project, making directories as needed. " if run["scope"] != "full-design"
                  else design_outputs.RULES + (design_outputs.API if name == "design-api" else "") +
+                 (design_outputs.MODEL_GUIDANCE if name in profiles.LIFECYCLE else "") +
                  (consistency.INSTRUCTION if name in consistency.PHASES else "") +
                  consistency.policy_prompt(name) +
                  design_outputs.retry_guidance(phase.get("history", [])) +
@@ -361,7 +368,7 @@ def execute(path, run, workspace, sources, kits, prior, cache=None):
                     else:
                         files, data = result
                         put(output, files)
-                        if name == "design-api":
+                        if name == "design-api" or name in profiles.LIFECYCLE:
                             record["artifacts"] = list(files)
                         if "applied_answers" in run:
                             # Preserve the original question IDs even when a worker stops asking.

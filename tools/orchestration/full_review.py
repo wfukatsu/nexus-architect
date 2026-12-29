@@ -1,4 +1,4 @@
-"""Advisory cross-review of an immutable 13-phase design and bounded, isolated text edits."""
+"""Advisory cross-review of immutable design outputs and bounded, isolated text edits."""
 import json
 from pathlib import Path
 import re

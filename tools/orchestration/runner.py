@@ -138,6 +138,7 @@ def main(argv):
     analysis.add_argument("project")
     analysis.add_argument("--via", required=True, choices=["orca"])
     analysis.add_argument("--assign", action="append", default=[])
+    analysis.add_argument("--lifecycle", action="store_true")
     analysis.add_argument("--profile", choices=list(profiles.PROMPTS), default="balanced")
     analysis.add_argument("--scope", choices=["investigate", "analysis", "design", "review", "full-design"],
                           default="analysis")

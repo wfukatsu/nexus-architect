@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 import comparison
+import design_outputs
 import review_result
 
 HERE = Path(__file__).resolve().parent
@@ -85,6 +86,27 @@ class Standalone(unittest.TestCase):
         self.assertIn("missing-artifact", str(data))
         self.assertFalse(data["delivery_approved"])
         self.assertFalse((self.project / "work/pipeline-progress.json").exists())
+
+    def test_projection_inventory(self):
+        folder = "reports/03_design/state-machines/"
+        doc = folder + "state-machine-case.md"
+        manifest = folder + "state-machine-manifest.json"
+        self.write(doc, "case")
+        self.write(manifest, {"machines": [{"document": doc}]})
+        args = self.project.resolve(), [folder, manifest], "design-state-machine"
+        self.assertEqual(design_outputs.model_paths(*args), [doc, manifest])
+        self.write(folder + "unrelated.md", "extra")
+        with self.assertRaises(ValueError):
+            design_outputs.model_paths(*args)
+
+    def test_projection_drift(self):
+        self.write("reports/model.json", {"state": "READY"})
+        self.write("work/design-audit.json", {"projections": [
+            {"source": "reports/model.json", "keys": ["state"], "template": "Initial {value}",
+             "path": "reports/03_design/example.md"}]})
+        self.assertIn("projection-drift", str(self.check("validate", 1)))
+        self.write("reports/03_design/example.md", "Initial READY")
+        self.assertNotIn("projection-drift", str(self.check("validate", 1)))
 
     def test_candidate_excludes_author_and_editor(self):
         doc = "reports/03_design/example.md"
