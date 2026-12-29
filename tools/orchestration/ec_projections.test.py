@@ -12,7 +12,7 @@ import consistency
 import audit_controls
 import audit_receipts
 import ec_contracts as ec
-from audit_sources import AGG
+from audit_sources import AGG, check_bindings
 from operation_contracts import SPECS
 
 LOC = {"path": SPECS + "openapi/ec.yaml", "line": 2, "method": "post"}
@@ -35,6 +35,17 @@ def codes(files, spec=None, doc=None, op="registerMember"):
 
 
 class Projections(unittest.TestCase):
+    def test_summary_requires_one_matching_line_and_whole_decision_ids(self):
+        binding = dict(id="OQ-101", scope="placeOrder", path=PROBLEMS, summaryPrefix="Basis for orders")
+        decisions = {"OQ-101": dict(state="approved", scope=["placeOrder"])}
+        summary = "Basis for orders OQ-100・OQ-101"
+        for text in (summary, summary + "0", "Other OQ-101", "Basis for orders OQ-100\nOther OQ-101",
+                     summary + "\n" + summary):
+            findings = []
+            check_bindings({PROBLEMS: text}, {"bindings": [binding]}, decisions, findings)
+            expected = [] if text == summary else ["summary-reference-conflict"]
+            self.assertEqual([f["code"] for f in findings], expected, text)
+
     def test_problem_examples_resolve_references_and_check_every_entry(self):
         def scan(body, registry=REGISTRY, status="429"):
             doc = {"components": {"examples": {"second": {"value": body}}}}
@@ -116,6 +127,22 @@ class Projections(unittest.TestCase):
 
 
 class ReceiptTests(unittest.TestCase):
+    def test_notification_execution_must_follow_change_and_precede_observation(self):
+        observed = "2026-12-01T11:00:00Z"
+        row = dict(kind="notification-run", changeId="change", layer="runtime", observed=observed,
+                   requireExecutionTime=True)
+        change = dict(kind="notification-change", changeRef="change", requestRef="request",
+                      approvalRef="approval", updateRef="update", updatedAt="2026-12-01T10:00:00Z")
+        run = dict(id="T-10", target="test", kind="notification-run", changeRef="change", runRef="run",
+                   memberFailure="keep-order-no-retry", adminFailure="keep-order-no-retry", **audit_receipts.COUNTS)
+        self.assertFalse(audit_receipts.notification(row, run))
+        for value in ("2026-12-01T11:00:01Z", "2026-12-01T10:30:00", "bad"):
+            self.assertFalse(audit_receipts.notification(row, dict(run, executedAt=value)))
+        for value, ok in (("2026-12-01T18:59:59+09:00", False), ("2026-12-01T19:00:00+09:00", True)):
+            receipt = dict(run, executedAt=value)
+            self.assertTrue(audit_receipts.notification(row, receipt))
+            self.assertEqual(audit_receipts.paired(receipt, change, observed), ok)
+
     def test_reconciliation_rejects_mixed_snapshots_without_echoing_records(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
