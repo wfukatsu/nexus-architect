@@ -86,6 +86,16 @@ class Standalone(unittest.TestCase):
         self.assertFalse(data["delivery_approved"])
         self.assertFalse((self.project / "work/pipeline-progress.json").exists())
 
+    def test_candidate_excludes_author_and_editor(self):
+        doc = "reports/03_design/example.md"
+        config = dict(authors={doc: ["author"]}, editors={doc: ["editor"]},
+                      reviewers=["author", "editor", "peer"])
+        self.write("work/design-audit.json", config)
+        before = self.check("validate", 1)
+        self.assertEqual(before["assignments"][doc], ["peer"])
+        self.write(doc, "changed")
+        self.assertNotEqual(before["manifest"], self.check("validate", 1)["manifest"])
+
 
 if __name__ == "__main__":
     unittest.main()
