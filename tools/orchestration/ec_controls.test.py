@@ -98,6 +98,19 @@ class ECControls(unittest.TestCase):
         self.assertIn(code, findings(files))
         self.assertIn(code, findings({}, "createProduct", CREATE))
 
+    def test_opening_must_consume_the_regression_result(self):
+        code = "admin_opening_conflict"
+        files = dict.fromkeys((API, SEC, PRODUCT, PLAN), OPEN)
+        files[API] += ("| nexus-need | createProduct | migration | T-08 | start | series-verified |\n"
+                       "| nexus-need | createProduct | migration | OPEN-ADMIN | open | admin-approval,series-verified |\n")
+        migration = ec.milestones.MIGRATION
+        files[migration] = "| nexus-step | migration | T-REG | pass | 14 | series-verified | - | OPEN-ADMIN |\n"
+        self.assertNotIn(code, findings(files, "createProduct", CREATE))
+        for path, old, new in [(migration, "T-REG", "T-OTHER"), (API, "start | series-verified", "start | other"),
+                               (API, "admin-approval,series-verified", "admin-approval"), (API, "admin-approval", "other")]:
+            broken = {**files, path: files[path].replace(old, new)}
+            self.assertIn(code, findings(broken, "createProduct", CREATE), old)
+
     def test_partial_and_unrelated_projects(self):
         self.assertEqual(findings({}), set())
         self.assertEqual(consistency.check({STORE: ANSWERS, API: STAFF}, profile="generic"), [])
