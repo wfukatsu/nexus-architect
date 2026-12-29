@@ -13,6 +13,7 @@ import roadmap
 import transaction_rules
 import api_requirements
 import evaluation_rules
+import ec_contracts
 import question_evidence
 
 DATA = "reports/03_design/data-layer-design.md"
@@ -64,7 +65,7 @@ POLICIES = {
 def policy_prompt(phase):
     guidance = "".join(module.prompt(phase) for module in
                        (access_rules, history_contracts, transaction_rules, release_evidence, roadmap,
-                        api_requirements, evaluation_rules, question_evidence))
+                        api_requirements, evaluation_rules, question_evidence, ec_contracts))
     path = POLICY_FILES.get(phase)
     if phase in ("design-security", "design-infrastructure"):
         guidance += (" For each x-nexus-listener declaration draw one simple Mermaid edge "
@@ -600,6 +601,8 @@ def check(files, decisions=None, *, profile="legacy"):
     issues.extend(contract_semantics.check(files, DOCUMENTS, parsed))
     issues.extend(access_rules.check(files, parsed))
     issues.extend(history_contracts.check(files, parsed))
+    if profile == "ec":
+        issues.extend(ec_contracts.check(files, parsed))
     issues.extend(transaction_rules.check(files, parsed))
     issues.extend(release_evidence.check(files, writes=writes))
     issues.extend(roadmap.check(files))

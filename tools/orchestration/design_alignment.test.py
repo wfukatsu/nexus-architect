@@ -84,7 +84,7 @@ sequenceDiagram
 
     def gaps(self, files, op=None, **fields):
         if op:
-            spec = dict(operationId=op, responses={}, **fields)
+            spec = {"operationId": op, "responses": {}, **fields}
             files = {**files, SPEC: json.dumps({"paths": {"/sample": {"post": spec}}})}
         return kinds(consistency.check({STORE: CTX, **files}, profile="ec"))
 

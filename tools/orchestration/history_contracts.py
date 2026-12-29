@@ -67,8 +67,9 @@ def prompt(phase):
                    "(operation ID), terminal omit. Use string status codes. ")
     if phase in ("design-microservices", "design-data-layer", "design-api"):
         detail += (" In the migration, data and operation contracts repeat | nexus-legacy-check | " + " | ".join(LEGACY)
-                   + " | for invalid-price, missing-status and unknown-status where applicable. Use hold or "
-                   "quarantine, pre-cutover, answered question ID or undecided, untested and - until verified. "
+                   + " | for invalid-price, missing-status and unknown-status where applicable. Use hold, "
+                   "quarantine or owner-read-only (only approved missing/unknown order states). Use "
+                   "pre-cutover, answered question ID or undecided, untested and - until verified. "
                    "Hold migration pending a decision. Separate these exceptions from approved owner-visible "
                    "historical amounts with review reasons. Do not infer approval for quarantine or data loss. "
                    "In the data design add | nexus-legacy-count | " + " | ".join(COUNTS) +
@@ -529,13 +530,17 @@ def legacy_checks(files):
                 yield model_gap("legacy_count_pending", key[1], count)
             elif not count_matches(fields, result, proof):
                 yield model_gap("legacy_count_conflict", key[1], *rows, count)
+        read_only = key[0] == "orders.status" and key[1] in ("missing-status", "unknown-status")
         if (any(not row or row["fields"] != values for row in rows) or stage != "pre-cutover"
-                or action not in ("hold", "quarantine") or result not in ("untested", "passed")
-                or (action == "quarantine" and basis not in answers)
+                or action not in ("hold", "quarantine", "owner-read-only") or result not in ("untested", "passed")
+                or (action == "owner-read-only" and not read_only)
+                or (action != "hold" and basis not in answers)
                 or (result == "untested") != (proof == "-")):
             kind = "legacy_check_conflict"
-        elif result == "untested" or basis not in answers:
+        elif basis not in answers or (result == "untested" and not count):
             kind = "legacy_check_pending"
+        elif result == "untested":
+            kind = "legacy_check_untested"
         else:
             kind = "legacy_check_unverified"
         yield model_gap(kind, key[1], *rows)

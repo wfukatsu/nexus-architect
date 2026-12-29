@@ -97,7 +97,7 @@ def run(action, project):
             if "pending" in kind or "undecided" in kind or "unverified" in kind:
                 action = "decision"
             if kind in ("untested", "unverified_result", "incomplete_support", "drill_planned", "legacy_count_pending",
-                        "unconfirmed_users", "unconfirmed_shutdown") or "measurement" in kind:
+                        "legacy_check_untested", "unconfirmed_users", "unconfirmed_shutdown") or "measurement" in kind:
                 action = "external"
             findings.append(issue(kind, gap["topic"], action, severity=gap["severity"],
                                   operations=gap["operations"],
