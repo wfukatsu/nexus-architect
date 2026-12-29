@@ -19,6 +19,8 @@ MODELS = (aggregate_manifest.MANIFEST_PATH, state_machine_manifest.MANIFEST_PATH
 KEYWORDS = {"type", "maximum", "minimum", "minLength", "maxLength", "minItems", "maxItems", "pattern"}
 SECTIONS = {"textLimits", "page", "firstPage", "states", "irregular"}
 LEGACY = ("field", "reason", "action", "stage", "basis", "result", "evidence")
+COUNTS = ("field", "reason", "sourceRows", "affected", "reconciled", "evidence")
+INITIAL = ("machine", "command", "state", "precedence", "same", "different")
 LIFECYCLE = ("aggregate", "context", "role", "primary")
 AGGREGATE_TABLES = {
     "nexus-repository": ("root", "lookups"),
@@ -57,7 +59,16 @@ def prompt(phase):
                    + " | for invalid-price, missing-status and unknown-status where applicable. Use hold or "
                    "quarantine, pre-cutover, answered question ID or undecided, untested and - until verified. "
                    "Hold migration pending a decision. Separate these exceptions from approved owner-visible "
-                   "historical amounts with review reasons. Do not infer approval for quarantine or data loss. ")
+                   "historical amounts with review reasons. Do not infer approval for quarantine or data loss. "
+                   "In the data design add | nexus-legacy-count | " + " | ".join(COUNTS) +
+                   " | per field and reason. Use unknown, unknown, unknown and - until measured. The "
+                   "reconciled count must equal affected rows and cite the same run as the completed check. ")
+    if phase in ("design-state-machine", "design-data-layer"):
+        detail += (" In each order, product and grant machine link creation.initial to its aggregate "
+                   "command and creation.to to initial_state. Set duplicate_precedence to "
+                   "attempt-before-transition. After authorization and matching, replay the same attempt, "
+                   "reject a conflicting duplicate. Transition ignore only prevents a second effect. "
+                   "Repeat in that machine's document | nexus-initial | " + " | ".join(INITIAL) + " |. ")
     if phase == "design-data-layer":
         detail += (" For inventory, product, payment, member grants and order history give | nexus-lifecycle | "
                    "aggregate | context | role | primary | with aggregate ID, context name, inventory/product/"
@@ -474,6 +485,7 @@ def model_gap(kind, subject, *rows):
 
 def legacy_checks(files):
     answers = answered_questions(files)
+    counts = table(files, DATA, "nexus-legacy-count", COUNTS, 2)
     data, migration = (table(files, path, "nexus-legacy-check", LEGACY, 2)
                        for path in (DATA, milestones.MIGRATION))
     roles = {r["fields"][1] for r in table(files, DATA, "nexus-lifecycle", LIFECYCLE).values()}
@@ -490,6 +502,15 @@ def legacy_checks(files):
         rows = [source.get(key) for source in sources]
         values = next(r["fields"] for r in rows if r)
         action, stage, basis, result, proof = values
+        count = counts.pop(key, None)
+        if count or result == "passed" or key[1] in required:
+            fields = count["fields"] if count else []
+            if fields == ["unknown", "unknown", "unknown", "-"] and result == "untested":
+                yield model_gap("legacy_count_pending", key[1], count)
+            elif (not count or any(not re.fullmatch(r"0|[1-9][0-9]{0,18}", n) for n in fields[:3])
+                    or not int(fields[1]) == int(fields[2]) <= int(fields[0])
+                    or fields[3] in ("-", "unknown", "undecided") or (result == "passed" and fields[3] != proof)):
+                yield model_gap("legacy_count_conflict", key[1], *rows, count)
         if (any(not row or row["fields"] != values for row in rows) or stage != "pre-cutover"
                 or action not in ("hold", "quarantine") or result not in ("untested", "passed")
                 or (action == "quarantine" and basis not in answers)
@@ -500,6 +521,8 @@ def legacy_checks(files):
         else:
             kind = "legacy_check_unverified"
         yield model_gap(kind, key[1], *rows)
+    for key, count in counts.items():
+        yield model_gap("legacy_count_conflict", key[1], count)
 
 
 def grant_lifecycle(machine, commands):
@@ -629,6 +652,23 @@ def aggregate_evidence(files, model, role, primary, row):
                 yield model_gap("aggregate_document_conflict", key, row, found or loc)
 
 
+def initial_contract(files, machine, model):
+    if not machine or not isinstance(machine.get("creation"), dict):
+        return False
+    command = machine["creation"].get("initial")
+    initial = machine["initial_state"]
+    duplicate = machine.get("duplicate_attempt")
+    path = machine.get("document")
+    mirrors = table(files, path, "nexus-initial", INITIAL)
+    mirror = mirrors.get(machine["id"])
+    return (command in {c["name"] for c in model["commands"]}
+            and machine["creation"].get("to") == initial
+            and machine.get("duplicate_precedence") == "attempt-before-transition"
+            and duplicate == {"same": "replay", "different": "reject"}
+            and all(t["idempotency"] == "ignore" for t in machine["transitions"])
+            and mirror and mirror["fields"] == [command, initial, "attempt-before-transition", "replay", "reject"])
+
+
 def lifecycle_checks(files, reads):
     rows = table(files, DATA, "nexus-lifecycle", LIFECYCLE)
     if not rows:
@@ -649,10 +689,13 @@ def lifecycle_checks(files, reads):
                 yield model_gap("lifecycle_missing", key, row, context)
                 continue
             name, role, primary = row["fields"]
+            machine = machines.get(model.get("state_machine"))
+            if role in ("order", "product", "member") and not initial_contract(files, machine, model):
+                yield model_gap("initial_contract_conflict", key, row, dict(path=MODELS[1], line=None))
             roots = [m["identity"] for m in model["members"] if m["kind"] == "root"]
             if (name != model["bounded_context"] or roots != [primary]
                     or (BOUNDS in files and (not context or context["fields"] != [name]))
-                    or not role_matches(role, model, machines.get(model.get("state_machine")), reads)):
+                    or not role_matches(role, model, machine, reads)):
                 yield model_gap("lifecycle_conflict", key, row, context)
             else:
                 yield from aggregate_evidence(files, model, role, primary, row)

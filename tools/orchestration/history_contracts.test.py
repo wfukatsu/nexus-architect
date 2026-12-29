@@ -76,8 +76,8 @@ class LifecycleEvidence(unittest.TestCase):
                      "work/context.md": "| OQ-011 | Exception | answered | quarantine |\n"}
             return {i["kind"] for i in history.legacy_checks(files)}
         self.assertEqual({"legacy_check_unverified"}, errors(count))
-        for invalid in ("", count.replace("10", "unknown"), count.replace("0 | 0", "1 | 0"),
-                        count.replace("0 | 0", "11 | 11"), count.replace("run-1", "other"),
+        for invalid in ("", count.replace("10", "unknown"), count.replace("| 0 | 0", "| 1 | 0"),
+                        count.replace("| 0 | 0", "| 11 | 11"), count.replace("run-1", "other"),
                         count.replace("invalid-price", "missing-status")):
             self.assertIn("legacy_count_conflict", errors(invalid))
 
