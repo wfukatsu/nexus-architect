@@ -45,6 +45,8 @@ class Notice(unittest.TestCase):
             NOTICES: "| nexus-notice | InvoiceReady | application | Billing,Mail,Stock | invoiceId+recipientRole | "
                      "client,ops | keep-order-no-retry |\n",
             PLAN: "| nexus-notification-test | ops | OQ-014 | rec-1 | commit-only,no-replay,no-decline,keep-order |\n"
+                  "| nexus-notification-evidence | ops | rec-1 | req | agent1 | approval | agent2 | "
+                  "update | updater | passed | run |\n"
                   "| nexus-notice-test | InvoiceReady | client | client,ops | 0 | keep |\n"
                   "| nexus-notice-test | InvoiceReady | ops | client,ops | 0 | keep |\n"}
 
@@ -84,7 +86,7 @@ class Notice(unittest.TestCase):
         self.assertIn("notification_catalog_drift", kinds(self.issues(**{NOTICES: ""})))
         changed = self.files[roadmap.BOUNDS].replace("CHANGE", "DIFFERENT")
         self.assertIn("notification_control_conflict", kinds(self.issues(**{roadmap.BOUNDS: changed})))
-        self.assertIn("notification_test_gap", kinds(self.issues(**{PLAN: self.files[PLAN].replace("rec-1", "unknown")})))
+        self.assertIn("notification_change_missing", kinds(self.issues(**{PLAN: self.files[PLAN].replace("rec-1", "unknown")})))
         self.assertNotIn("rec-1", str(self.issues(**{NOTICES: ""})))
 
     def test_partial_failure_cannot_replay_or_cancel_other_destination(self):
