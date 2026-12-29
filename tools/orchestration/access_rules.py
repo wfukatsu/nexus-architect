@@ -15,6 +15,8 @@ GRANT = ("operationId", "control", "policy", "basis")
 RETIRE = ("route", "operationId", "target", "response", "users", "shutdown")
 PAUSE = ("route", "response", "retry", "basis")
 CLOSURE = ("operationId", "step", "planned", "emergency", "approval", "basis")
+EMERGENCY = ("operationId", "ingressBasis", "trigger", "approver", "adminClosure", "precedence", "basis")
+REFUSAL = ("operationId", "attemptLimit", "termination", "unknown", "release", "reissue", "downtime", "basis")
 RETIRE_POLICY = ("route", "response", "basis")
 FLOW = ("operationId", "new", "pending", "lookup", "receipt", "conflict", "retry")
 SAFE_FLOW = ["stop-new", "continue", "linked-only", "private", "generic", "grant-only"]
@@ -46,7 +48,12 @@ def queue_prompt():
             "Never expire or release an in-flight or uncertain grant. Serialize reapplication with terminal "
             "transitions and capacity release. Recheck identity on expiry and use dual review after rejection. "
             "Distinguish confirmed grant refusal from an unknown result. Specify receipt delivery, expiry "
-            "origin, per-source occupancy and downtime accounting. Keep unresolved choices on hold. ")
+            "origin, per-source occupancy and downtime accounting. For repeated refusals after identity "
+            "verification add | nexus-grant-refusal | " + " | ".join(REFUSAL) +
+            " |. Give a positive attempt limit, operator termination only after confirmed absence and no "
+            "active work, hold for unknown, once for terminal release, review or deny for reissue, count "
+            "or exclude for downtime, and an answered ID. Use undecided where pending and hold admission. "
+            "Describe the operator entry, authorization, replay and audit for every grant action. ")
 
 
 def prompt(phase):
@@ -62,8 +69,12 @@ def prompt(phase):
         detail += (" In the transformation plan, security design and deployment guide repeat "
                    "| nexus-closure | operationId | step | planned | emergency | approval | basis | "
                    "for each interrupted cutover. Use the closing step ID, hold while measurements or an "
-                   "answer are pending, ingress-only for emergency closure, per-incident approval, and "
-                   "the outage limit question ID. Identify affected routes, authorization owner, trigger and "
+                   "answer are pending, ingress-only for emergency closure, per-incident or undecided for "
+                   "approval, and the outage limit question ID for the planned stop only. Add "
+                   "| nexus-emergency | " + " | ".join(EMERGENCY) +
+                   " | with the existing ingress decision ID, trigger and approver IDs, separate or joint "
+                   "admin closure, deny-first or pause-first, and a distinct emergency decision ID. Use "
+                   "undecided for open choices. Identify affected routes, authorization owner, trigger and "
                    "scope of existing-ingress closures separately from the measured migration window. "
                    "No deployment or reopening under emergency authority. ")
     if phase == "design-api":
@@ -274,9 +285,38 @@ def grant_rules(files, grants, operations, answers):
                 break
 
 
+def policy_gaps(op, records, name):
+    if not all(records):
+        yield gap("missing_" + name, op, *records)
+    if len({tuple(r["fields"]) for r in records if r}) > 1:
+        yield gap(name + "_conflict", op, *records)
+
+
+def refusal_checks(op, records, answers):
+    yield from policy_gaps(op, records, "grant_refusal")
+    errors = set()
+    for row in records:
+        if not row:
+            continue
+        limit, end, unknown, release, reissue, downtime, basis = row["fields"]
+        if "undecided" in row["fields"]:
+            errors.add("undecided_grant_refusal")
+        if basis != "undecided" and basis not in answers:
+            errors.add("unverified_grant_refusal")
+        if ((limit != "undecided" and not re.fullmatch(r"[1-9][0-9]{0,18}", limit))
+                or end not in ("operator", "undecided") or unknown != "hold" or release != "once"
+                or reissue not in ("review", "deny", "undecided")
+                or downtime not in ("count", "exclude", "undecided")):
+            errors.add("unsafe_grant_refusal")
+    for kind in sorted(errors):
+        yield gap(kind, op, *records)
+
+
 def queue_checks(files, flows, answers):
     queues = [table(files, path, "nexus-grant-queue", QUEUE) for path in (API, SECURITY, DATA)]
-    for op in sorted(set().union(*flows, *queues)):
+    refusals = [table(files, path, "nexus-grant-refusal", REFUSAL) for path in (API, SECURITY, DATA)]
+    for op in sorted(set().union(*flows, *queues, *refusals)):
+        yield from refusal_checks(op, [r.get(op) for r in refusals], answers)
         records = [q.get(op) for q in queues]
         if not all(records):
             yield gap("missing_grant_queue", op, *records, *(f.get(op) for f in flows))
@@ -433,24 +473,46 @@ def admin_routes(files, parsed, access, answers):
             yield gap("api5_count_conflict", "*", dict(path=SECURITY, line=n))
 
 
+def emergency_checks(op, records, planned_basis, approval, answers):
+    conflict = next(policy_gaps(op, records, "emergency_policy"), None)
+    if conflict:
+        yield conflict
+        return
+    entry, trigger, approver, admin, priority, basis = records[0]["fields"]
+    pending = "undecided" in records[0]["fields"]
+    if pending or approval == "undecided":
+        yield gap("undecided_emergency_policy", op, *records)
+    if ((entry != "undecided" and (entry not in answers or entry == planned_basis))
+            or (basis != "undecided" and (basis not in answers or basis in (entry, planned_basis)))
+            or (pending and approval != "undecided")):
+        yield gap("unverified_emergency_policy", op, *records)
+    if (admin not in ("joint", "separate", "undecided")
+            or priority not in ("deny-first", "pause-first", "undecided")
+            or any(v in NO_PROOF or v == "none" or not re.fullmatch(milestones.TOKEN, v)
+                   for v in (trigger, approver))):
+        yield gap("unsafe_emergency_policy", op, *records)
+
+
 def closures(files, answers):
     paths = (milestones.MIGRATION, SECURITY, milestones.GUIDE)
     plans = [table(files, p, "nexus-closure", CLOSURE) for p in paths]
+    emergency_rows = [table(files, p, "nexus-emergency", EMERGENCY) for p in paths]
     cuts = milestones.cutovers(files)
     outages = table(files, milestones.MIGRATION, "nexus-outage", milestones.OUTAGE)
-    if not any(plans) and not (outages and all(p in files for p in paths)):
+    if not any(plans + emergency_rows) and not (outages and all(p in files for p in paths)):
         return
     nodes, providers = milestones.parse(files)
-    for op in sorted(set(cuts).union(*plans) - {"none"}):
+    for op in sorted(set(cuts).union(*plans, *emergency_rows) - {"none"}):
         rows = [p.get(op) for p in plans]
         cut, outage = cuts.get(op), outages.get(op)
         if not cut or not outage or not all(rows) or any(r["fields"] != rows[0]["fields"] for r in rows):
             yield gap("closure_conflict", op, *rows, cut, outage)
             continue
         step, planned, emergency, approval, basis = rows[0]["fields"]
+        yield from emergency_checks(op, [r.get(op) for r in emergency_rows], basis, approval, answers)
         pending = cut["limit"] == "unknown" or "unknown" in outage["fields"] or basis not in answers
         if (outage["fields"][0] != emergency or outage["fields"][-1] != basis
-                or (emergency, approval) != ("ingress-only", "per-incident")
+                or emergency != "ingress-only" or approval not in ("per-incident", "undecided")
                 or planned not in ("hold", "pending-tests") or (pending and planned != "hold")
                 or (nodes and providers.get(("migration", cut["closed"])) != ("migration", step, "pass"))):
             yield gap("closure_conflict", op, *rows, cut, outage)
@@ -469,7 +531,8 @@ def check(files, parsed):
     issues.extend(closures(files, answers))
     # Historical reports have no role, grant, or cutover declarations.
     if (any(access) or any(grants) or "nexus-access-test" in files.get(milestones.MIGRATION, "")
-            or any("nexus-grant-queue" in files.get(path, "") for path in (*paths, DATA))):
+            or any(tag in files.get(path, "") for path in (*paths, DATA)
+                   for tag in ("nexus-grant-queue", "nexus-grant-refusal"))):
         issues.extend(grant_rules(files, grants, operations, answers))
         listeners = {op: spec["x-nexus-listener"] for op, _, _, spec in parsed if "x-nexus-listener" in spec}
         issues.extend(access_checks(files, operations, access, grants, answers, roles, listeners))

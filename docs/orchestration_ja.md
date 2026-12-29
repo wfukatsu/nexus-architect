@@ -281,7 +281,18 @@ Retry-After の最小値と処理中の応答例の待ち時間を、応答用�
 |---|---|---|---|---|---|---|---|
 | nexus-payment-resolution | buy | 4400 | OQ-191 | undecided | undecided | undecided | undecided |
 
-決済前の中止を確認したら全引当を戻します。`payment-not-started` の `nexus-failure` は
+決済開始の上限と、模擬先だけが成功した場合の処置は別々の回答で確認します。発注には決済集約の
+`recordSuccess`、`recordDecline`、`reconcile` と各不変条件を対応付けます。操作契約と状態機械の
+説明でも、取引内の仮注文と読取専用の旧履歴を区別します。
+
+`x-replay-store` のある書込みでは `x-nexus-key-expiry` に応答の保持時間 `responseHours` と
+識別情報の保持時間 `identityHours` を正の整数で示します。後者は前者以上とし、期限後・破棄後に
+再実行を防ぐ方法を書きます。`expired` と `afterPurge` は `reject`、`basis` は回答済みの根拠IDとし、
+未決の値は `undecided` のままにします。決済の保持時間と期限後の扱いも照合します。
+
+決済前中止が提案段階なら `x-nexus-proposed-problems.payment-not-started` を `undecided` とし、
+応答例とスキーマから除きます。承認後に提案の印を外し、再送指示なしの503の例を記載します。
+どちらの場合も、全引当を戻す計画を記載します。`payment-not-started` の `nexus-failure` は
 `503 | abort_marker | none | no`、`nexus-outcome` は `rollback | abort_marker | none | none` とし、
 再試行を指示しません。中止記録の確定を確認できなければ処理を保留し、主DBと決済先を照合します。
 
@@ -303,6 +314,25 @@ Retry-After の最小値と処理中の応答例の待ち時間を、応答用�
 `IN_PROGRESS` から枠を保持して `PENDING` に戻し、結果不明のときだけ `UNKNOWN` へ進めます。
 `duplicate_attempt` は `{"same":"replay","different":"reject"}` とします。
 満枠、同時再申請、旧番号の再送、付与結果不明を試験します。
+
+本人確認後に付与を繰り返し拒否される場合は、本人未確認の失効と分けて同じ3資料に記載します。
+試行上限は正の整数、未付与と処理終了を確認した担当者による打ち切りは `operator`、結果不明は
+`hold`、終端での枠解放は `once`、再発行は `review` または `deny`、停止時間の算入は
+`count` または `exclude` とし、未決の項目を明示します。
+
+| nexus-grant-refusal | operationId | attemptLimit | termination | unknown | release | reissue | downtime | basis |
+|---|---|---|---|---|---|---|---|---|
+| nexus-grant-refusal | join | undecided | undecided | hold | once | undecided | undecided | undecided |
+
+移行計画、配備手順、セキュリティ設計の `nexus-closure` の根拠は計画停止の上限だけを指します。
+既存入口の使用根拠と緊急閉鎖の根拠を分け、発動条件と承認者のID、管理経路の同時閉鎖 `joint` または
+先行閉鎖 `separate`、拒否優先 `deny-first` または一時停止優先 `pause-first` を記載します。
+緊急閉鎖の承認方式は別の回答を得るまで `undecided` とし、個別承認を採用した場合だけ
+`per-incident` とします。これらの記載で配備や再開は承認されません。
+
+| nexus-emergency | operationId | ingressBasis | trigger | approver | adminClosure | precedence | basis |
+|---|---|---|---|---|---|---|---|
+| nexus-emergency | buy | OQ-177 | undecided | undecided | undecided | undecided | undecided |
 
 旧履歴の状態が決済を伴う書込みを参照する場合、データ層設計と移行計画に同じ表を置きます。
 旧行を別形式で保全し新規だけに一意制約を設ける場合は `separate` と `new-only`、

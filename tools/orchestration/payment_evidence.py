@@ -35,7 +35,12 @@ def prompt(phase):
                  "after abort, reject after identifier purge and the supporting decision ID. Use undecided "
                  "for missing decisions. Specify the final disposition, owner and durable duplicate protection.")
     if phase == "design-api":
-        text += (" Include a payment-not-started Problem example without retry hints. Never require Retry-After "
+        text += (" For stored writes declare x-nexus-key-expiry with responseHours, identityHours "
+                 "(no shorter than the response), expired and afterPurge (reject) and basis. Use undecided for "
+                 "pending decisions. Explain how to prevent reuse after purge without storing raw keys. "
+                 "For an unapproved abort response set x-nexus-proposed-problems.payment-not-started to "
+                 "undecided and omit that type from binding schemas and examples. Only after approval "
+                 "include a payment-not-started Problem example without retry hints. Never require Retry-After "
                  "on all 503s. If a separate manual lookup is approved, "
                  "declare x-nexus-lookup-only with basis, header Idempotency-Lookup-Only, value 'true', "
                  "automaticRetriesAfter409 0, minDelaySeconds matching Retry-After, reauthorize true, "
@@ -240,7 +245,8 @@ def resolution_checks(op, loc, entries, resolutions, budgets, answers, gap):
         limit, limit_basis, unmatched, aborted, purged, basis = record["value"]
         if "undecided" in record["value"]:
             errors.add("undecided_payment_resolution")
-        if any(ref != "undecided" and ref not in answers for ref in (limit_basis, basis)):
+        if ((basis != "undecided" and basis == limit_basis)
+                or any(ref != "undecided" and ref not in answers for ref in (limit_basis, basis))):
             errors.add("unverified_payment_resolution")
         if (unmatched not in ("reconcile-only", "undecided")
                 or aborted not in ("hold", "new-key-after-confirmation", "undecided")
@@ -258,6 +264,48 @@ def resolution_checks(op, loc, entries, resolutions, budgets, answers, gap):
                 errors.add("unverified_settlement_basis")
     for kind in sorted(errors):
         yield gap(kind, op, [loc, *sources], "payment")
+
+
+def key_expiry_errors(spec, answers, entries):
+    policy = spec.get("x-nexus-key-expiry")
+    if not isinstance(policy, dict):
+        yield "missing_key_expiry"
+        return
+    response, identity = (policy.get(key) for key in ("responseHours", "identityHours"))
+    basis = policy.get("basis")
+    rules = policy.get("expired"), policy.get("afterPurge")
+    if "undecided" in (response, identity, basis, *rules):
+        yield "undecided_key_expiry"
+    if basis != "undecided" and (not isinstance(basis, str) or basis not in answers):
+        yield "unverified_key_expiry"
+    if (any(n != "undecided" and (type(n) is not int or n <= 0) for n in (response, identity))
+            or ("undecided" not in (response, identity) and identity < response)
+            or any(v not in ("reject", "undecided") for v in rules)):
+        yield "unsafe_key_expiry"
+    if any(row["value"][5] != str(identity) or row["value"][4] != rules[0]
+           for row in entries.values()):
+        yield "key_expiry_conflict"
+
+
+def published_abort(doc, spec):
+    """A proposed type must not enter a response example or its referenced schema."""
+    reason = contract_semantics.PRECHARGE
+    pending = list(spec.get("responses", {}).values())
+    seen = set()
+    while pending:
+        item = pending.pop()
+        if id(item) in seen:
+            continue
+        seen.add(id(item))
+        if isinstance(item, dict):
+            if "$ref" in item:
+                pending.append(contract_semantics.local(doc, item))
+            pending.extend(v for k, v in item.items() if k not in ("description", "summary"))
+        elif isinstance(item, list):
+            pending.extend(item)
+        elif isinstance(item, str) and re.search(r"[:/]" + re.escape(reason) + "$", item):
+            return True
+    return False
 
 
 def settlement_checks(op, loc, doc, spec, rows, plans, answers, gap, outcomes):
@@ -290,13 +338,27 @@ def settlement_checks(op, loc, doc, spec, rows, plans, answers, gap, outcomes):
                 errors.add("settlement_budget_exceeded")
     for kind in sorted(errors):
         yield gap(kind, op, [loc, *sources], "payment")
+    yield from abort_checks(op, loc, doc, spec, entries, rows, answers, gap, outcomes)
+
+
+def abort_checks(op, loc, doc, spec, entries, rows, answers, gap, outcomes):
+    """Check the planned effects even when the public response is still withheld."""
+    sources = [dict(path=p, line=r["line"]) for p, r in entries.items()]
     reason = contract_semantics.PRECHARGE
     failures = rows.get((op, "failure", reason), {})
     aborted = outcomes.get((op, reason), {})
+    proposals = spec.get("x-nexus-proposed-problems", {})
+    proposed = isinstance(proposals, dict) and proposals.get(reason) == "undecided"
+    pending = any(r["value"][-1] not in answers for r in entries.values())
+    if proposed:
+        yield gap("undecided_precharge", op, [loc, *sources], reason)
+    if ((proposed and published_abort(doc, spec)) or (pending and not proposed)
+            or not isinstance(proposals, dict) or (reason in proposals and not proposed)):
+        yield gap("unapproved_precharge", op, [loc, *sources], reason)
     if (len(failures) != 3 or any(f["value"] != ["503", "abort_marker", "none", "no"] for f in failures.values())
             or len(aborted) != 3 or any(r["value"] != ["rollback", ["abort_marker"], "none", "none"]
                                        for r in aborted.values())
-            or not problem_example(doc, spec, "503", reason)):
+            or (not proposed and not problem_example(doc, spec, "503", reason))):
         yield gap("precharge_conflict", op, [loc, *failures.values(), *aborted.values()], reason)
 
 
@@ -320,6 +382,9 @@ def check(files, parsed, rows, gap, plans, answers, outcomes):
                   list(histories.get(op, {}).values()) +
                   list(plans.get(op, {}).values()) + list(resolutions.get(op, {}).values()), "payment")
     for op, loc, doc, spec in parsed:
+        if "x-replay-store" in spec or "x-nexus-key-expiry" in spec:
+            for kind in key_expiry_errors(spec, answers, plans.get(op, {})):
+                yield gap(kind, op, [loc], "expired-key")
         if op not in payments:
             continue
         delays = retry_delays_ms(doc, spec)

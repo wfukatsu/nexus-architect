@@ -326,6 +326,61 @@ components:
         self.modify("| nexus-outcome | pause | declined | none | audit_outbox,replay | outbox | 409 |",
                     "", "stock_outcome_conflict", [consistency.DATA])
 
+    def test_proposed_abort_is_not_a_public_problem(self):
+        for path in rules.DOCUMENTS:
+            self.files[path] += (
+                "| nexus-settlement | buy | 3800 | 100 | hold | rollback-retain | reject | undecided | undecided |\n"
+                "| nexus-payment-resolution | buy | 3900 | OQ-030 | undecided | undecided | undecided | undecided |\n"
+                "| nexus-outcome | buy | payment-not-started | rollback | abort_marker | none | none |\n"
+                "| nexus-failure | buy | payment-not-started | 503 | abort_marker | none | no |\n")
+        self.files["work/context.md"] = "| OQ-030 | Ceiling? | answered | Agreed |\n"
+        self.files[SPEC] = SPEC_TEXT.replace("operationId: buy", """operationId: buy
+      x-nexus-proposed-problems: {payment-not-started: undecided}""").replace(
+            "'503': {}", """'503':
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+              examples: {timeout: {value: {type: 'urn:x:unavailable', status: 503}}}""") + """
+components:
+  schemas:
+    Problem:
+      properties:
+        type: {enum: ['urn:x:unavailable']}
+"""
+        kinds = {e["kind"] for e in self.errors()}
+        self.assertIn("undecided_precharge", kinds)
+        self.assertNotIn("precharge_conflict", kinds)
+        self.assertNotIn("unapproved_precharge", kinds)
+        for old in ("['urn:x:unavailable']", "type: 'urn:x:unavailable'"):
+            self.modify(old, old.replace("unavailable", "payment-not-started"),
+                        "unapproved_precharge", [SPEC])
+        self.modify("payment-not-started: undecided", "payment-not-started: OQ-030",
+                    "unapproved_precharge", [SPEC])
+        self.modify("abort_marker", "none", "precharge_conflict")
+
+    def test_replay_identity_must_survive_response_expiry_on_every_stored_write(self):
+        self.files["work/context.md"] = "| OQ-040 | Policy? | answered | Agreed |\n"
+        parsed = list(operation_contracts.operations(self.files))
+        def errors():
+            return {(i["operations"][0], i["kind"]) for i in rules.check(self.files, parsed)}
+        for op, loc, _, spec in parsed[:2]:
+            loc["replay"] = True
+            spec["x-replay-store"] = "results"
+            self.assertIn((op, "missing_key_expiry"), errors())
+            policy = spec["x-nexus-key-expiry"] = dict(responseHours=24, identityHours=72, expired="reject",
+                                                      afterPurge="reject", basis="OQ-040")
+            self.assertNotIn((op, "missing_key_expiry"), errors())
+            for field, value, error in (("identityHours", 12, "unsafe_key_expiry"),
+                                        ("identityHours", True, "unsafe_key_expiry"),
+                                        ("afterPurge", "execute", "unsafe_key_expiry"),
+                                        ("expired", "execute", "unsafe_key_expiry"),
+                                        ("basis", "OQ-099", "unverified_key_expiry"),
+                                        ("identityHours", "undecided", "undecided_key_expiry")):
+                spec["x-nexus-key-expiry"] = dict(policy, **{field: value})
+                self.assertIn((op, error), errors())
+            spec["x-nexus-key-expiry"] = policy
+            self.assertFalse(any("key_expiry" in error for _, error in errors()))
+
     def test_commit_and_cutoff_are_part_of_the_original_deadline(self):
         plan = "| nexus-settlement | buy | 3800 | 100 | hold | rollback-retain | reject | 72 | OQ-031 |\n"
         outcome = "| nexus-outcome | buy | payment-not-started | rollback | abort_marker | none | none |\n"
@@ -362,6 +417,7 @@ components:
         self.modify(resolution, resolution.replace("3900", "3901"), "payment_ceiling_conflict")
         self.modify(resolution, resolution.replace("3900", "3800"), "payment_resolution_conflict", [API])
         self.modify(resolution, resolution.replace("OQ-030", "OQ-032"), "unverified_payment_resolution")
+        self.modify(resolution, resolution.replace("OQ-031", "OQ-030"), "unverified_payment_resolution")
         self.modify(resolution, resolution.replace("OQ-031", "undecided"), "undecided_payment_resolution")
         self.modify(plan, plan.replace("OQ-031", "OQ-030"), "unverified_settlement_basis")
         for unsafe in ("reconcile-only", "new-key-after-confirmation", "reject"):
