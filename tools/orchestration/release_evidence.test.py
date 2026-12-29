@@ -33,6 +33,16 @@ class Readiness(unittest.TestCase):
     def kinds(self, files):
         return [i["kind"] for i in evidence.check(files, as_of=TODAY)]
 
+    def test_explicitly_unused_pool_does_not_create_target_requirements(self):
+        no_pool = "".join(f"| nexus-rollout | {flow} | none | none | none | none |\n"
+                          for flow in ("initial", "update"))
+        files = {GUIDE: no_pool, evidence.INFRA: "| nexus-support |" + " none |" * 10 + "\n"}
+        self.assertEqual([], self.kinds(files))
+        files[GUIDE] = no_pool.replace("none | none | none | none", "none | App | none | none")
+        self.assertEqual(2, self.kinds(files).count("pool_conflict"))
+        self.assertEqual(3, self.kinds(files).count("continuity_conflict"))
+
+
     def test_pool_budget_counts_surge_and_terminating_pools_without_certification(self):
         rows = "".join(f"| nexus-pool | {flow} | 53 | 1 | 1 | 1 | 2 | 2 | 1 | 10 | measured | run-{flow} |\n"
                        for flow in ("initial", "update"))
