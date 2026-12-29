@@ -1,7 +1,9 @@
 """Cross-check the EC sample's adopted wire, cutover and private procedure contracts."""
+import json
 import re
 
 import access_rules as access
+from audit_sources import STM
 import contract_semantics
 import milestones
 import payment_evidence
@@ -31,12 +33,15 @@ def prompt(phase):
                      "Use pause-first for legacy orders and omit retry hints on paused 503.")
     if phase not in ("design-microservices", "design-infrastructure"):
         rules.append("Mirror | nexus-admission | " + " | ".join(ADMISSION) +
-                     " | in the plan, member aggregate, operations, data and security. Show grant occupancy, "
+                     " | in the plan, member aggregate, operations, data and security. Match attempts, reissuesPerMember, activeStates and terminalFailure in the machine limits. "
+                     "Show grant occupancy, "
                      "duplicate and global limit precedence. Bound reissue across the member's whole chain.")
     if phase in ("design-api", "design-data-layer", "design-security", "design-aggregate"):
         rules.append("In payment aggregate, operations, data and security give | nexus-mismatch | "
                      + " | ".join(MISMATCH) + " |. Separate dual confirmation of provider-only success from "
                      "a precharge abort. Use generation and key_digest for replay. Bound the generation prefix. "
+                     "Use a planned-or-emergency-pause 503 example on each write, and occupancy 429 and grant-capacity "
+                     "503 examples on registration, all without retry hints. "
                      "Show invalid intent, read-only lookup, submit and precharge cutoff in the payment sequence. "
                      "Distinguish product name collisions from missing inventory ledgers and version errors.")
     return " For an EC sample with these answered policies only, follow the EC profile in docs/local-audit.md. " + " ".join(rules)
@@ -76,12 +81,50 @@ def admission_checks(files, policy, answers, loc):
     bases = [policy.get(k) for k in ("basis", "priorityBasis", "reissueBasis")]
     expected = [",".join(active), *map(str, limits), *bases]
     drift = mirrors(files, (API, DATA, SECURITY, PLAN, MEMBER), "nexus-admission", ADMISSION, "registerMember", expected)
+    if STM in files and not machine_matches(json.loads(files[STM]), policy):
+        drift.append(dict(path=STM))
     if (drift or any(type(v) is not int for v in limits) or limits != [5, 1, 2, 3, 1]
             or policy.get("active") != active or policy.get("precedence") != priority
             or policy.get("occupancyRetry") is not False or policy.get("terminal") != "manual-review"
             or policy.get("limit") != 429 or policy.get("full") != 503
             or any(not isinstance(k, str) or k not in answers for k in bases)):
         yield gap("admission_conflict", "registerMember", loc, *drift)
+
+
+def machine_matches(document, policy):
+    """A per-chain cap would let an operator restart the allowance with the next ticket."""
+    machines = [m for m in document.get("machines", []) if m.get("creation", {}).get("initial") == "registerMember"]
+    if len(machines) != 1:
+        return False
+    limits = machines[0].get("limits")
+    pairs = {"capacity": "capacity", "attempts": "attemptLimit", "perPrincipal": "perPrincipal",
+             "perSource": "perSource", "reissuesPerMember": "reissuesPerMember"}
+    return (isinstance(limits, dict) and "reissuesPerChain" not in limits and limits.get("unknown") == "hold"
+            and limits.get("terminalFailure") == policy.get("terminal")
+            and limits.get("activeStates") == policy.get("active")
+            and all(type(limits.get(k)) is int and limits[k] == policy.get(field) for k, field in pairs.items()))
+
+
+def no_retry_example(doc, spec, status, name, reason):
+    response = contract_semantics.local(doc, spec.get("responses", {}).get(status, {}))
+    for key, header in response.get("headers", {}).items():
+        if key.casefold() == "retry-after" and contract_semantics.local(doc, header).get("required", False):
+            return False
+    examples = response.get("content", {}).get("application/problem+json", {}).get("examples", {})
+    body = contract_semantics.local(doc, examples.get(name, {})).get("value")
+    return (isinstance(body, dict) and body.get("status") == int(status)
+            and str(body.get("type")).endswith("/" + reason) and "retry_after_ms" not in body)
+
+
+def reply_checks(doc, spec, op, loc):
+    if "x-replay-store" not in spec:
+        return
+    cases = [("503", "planned-or-emergency-pause", "service-unavailable")]
+    if op == "registerMember":
+        cases.extend([("429", "occupancy", "rate-limit-exceeded"),
+                      ("503", "grant-capacity", "service-unavailable")])
+    if any(not no_retry_example(doc, spec, *case) for case in cases):
+        yield gap("retry_hint_conflict", op, loc)
 
 
 def generation_matches(doc, spec, loc, policy):
@@ -144,6 +187,7 @@ def check(files, parsed):
         if drift or basis not in answers:
             yield gap("mismatch_closure_conflict", "placeOrder", *drift, row)
     for op, loc, doc, spec in parsed:
+        yield from reply_checks(doc, spec, op, loc)
         expiry = extension(spec, "key-expiry")
         if "x-replay-store" in spec or "generationMaxDays" in expiry:
             if not generation_matches(doc, spec, loc, expiry):
