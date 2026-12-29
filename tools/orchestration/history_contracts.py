@@ -7,7 +7,7 @@ from adapters import require
 import contract_semantics
 import milestones
 from operation_contracts import API
-from access_rules import table, answered_questions
+from access_rules import SECURITY, table, answered_questions
 import inputs  # noqa: F401 — load tools/lib on the standalone CLI
 import aggregate_manifest
 import domain_event_catalog
@@ -23,6 +23,9 @@ LEGACY = ("field", "reason", "action", "stage", "basis", "result", "evidence")
 COUNTS = ("field", "reason", "sourceRows", "affected", "reconciled", "evidence")
 INITIAL = ("machine", "command", "state", "precedence", "same", "different")
 LIFECYCLE = ("aggregate", "context", "role", "primary")
+OPERATOR = ("command", "entry", "authentication", "role", "authorization", "access", "retry", "audit", "basis")
+PRIVATE_GRANT = ["private-workbox", "staff-identity", "operator", "assigned-command",
+                 "one-ticket", "reconcile-only", "transition"]
 AGGREGATE_TABLES = {
     "nexus-repository": ("root", "lookups"),
     "nexus-invariant": ("id", "statement", "commands", "positive", "negative"),
@@ -38,6 +41,13 @@ TRANSITION = ("operationId", "machine", "trigger", "unit", "integration", "same"
 
 def prompt(phase):
     detail = phase_prompt(phase)
+    if phase in ("design-api", "design-security"):
+        detail += (" For a member grant lifecycle, repeat | nexus-operator | " + " | ".join(OPERATOR) +
+                   " | in the operation and security contracts for every operator command. Use " +
+                   ", ".join(PRIVATE_GRANT) + " and the answered question ID. Describe the non-HTTP workbox, "
+                   "individual staff sign-in, assignment and action checks, application-mediated ticket access, "
+                   "reconciliation without repeating a grant, and audited state changes. Keep saved-result "
+                   "confirmation read-only and separate. Do not expose these commands as API operations. ")
     if phase == "design-aggregate":
         detail += (" In each lifecycle aggregate document include " +
                    " ".join("| " + tag + " | " + " | ".join(header) + " |"
@@ -608,7 +618,28 @@ def initial_contract(files, machine, model):
             and mirror and mirror["fields"] == [command, initial, "attempt-before-transition", "replay", "reject"])
 
 
-def lifecycle_checks(files, reads):
+def operator_checks(files, model, parsed):
+    commands = {c["name"]: c["actor"] for c in model["commands"] if c["name"] != "registerMember"}
+    api, security = (table(files, path, "nexus-operator", OPERATOR) for path in (API, SECURITY))
+    answers = answered_questions(files)
+    exposed = {}
+    for op, loc, _, spec in parsed:
+        exposed[op] = loc
+        links = spec.get("x-nexus-commands")
+        if isinstance(links, list):
+            for link in links:
+                if isinstance(link, dict) and link.get("aggregate") == model["id"] and isinstance(link.get("command"), str):
+                    exposed[link["command"]] = loc
+    for name in sorted(commands.keys() | api.keys() | security.keys()):
+        left, right = api.get(name), security.get(name)
+        if (commands.get(name) != "operator" or name in exposed or not left or not right
+                or left["fields"] != right["fields"] or left["fields"][:-1] != PRIVATE_GRANT
+                or left["fields"][-1] not in answers):
+            yield model_gap("operator_contract_conflict", name, dict(path=MODELS[0], line=None),
+                            left or dict(path=API, line=None), right or dict(path=SECURITY, line=None), exposed.get(name))
+
+
+def lifecycle_checks(files, reads, parsed=()):
     rows = table(files, DATA, "nexus-lifecycle", LIFECYCLE)
     if not rows:
         if DATA in files and (table(files, BOUNDS, "nexus-context", ("aggregate", "context"))
@@ -628,6 +659,8 @@ def lifecycle_checks(files, reads):
                 yield model_gap("lifecycle_missing", key, row, context)
                 continue
             name, role, primary = row["fields"]
+            if role == "member":
+                yield from operator_checks(files, model, parsed)
             machine = machines.get(model.get("state_machine"))
             if role in ("order", "product", "member") and not initial_contract(files, machine, model):
                 yield model_gap("initial_contract_conflict", key, row, dict(path=MODELS[1], line=None))
@@ -699,5 +732,5 @@ def check(files, parsed):
         results.append(dict(topic="history", kind="history_batch_conflict", severity="critical",
                             operations=[op], locations=[dict(path=DATA, line=batch["line"])]))
     results.extend(transition_checks(files, writes, reads))
-    results.extend(lifecycle_checks(files, reads))
+    results.extend(lifecycle_checks(files, reads, parsed))
     return results

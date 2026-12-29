@@ -39,7 +39,10 @@ def prompt(phase):
         return (" When the improvement plan requires a series upgrade, include in transformation-plan.md "
                 + instruction("upgrade-run", RUN) + "Copy the upgrade ID, order and basis. Map the four "
                 "tokens to distinct migration outputs. Require clearance before isolated series work, "
-                "then both the series and authentication outputs for regression. Scope isolated. Guard "
+                "then both the series and authentication outputs for regression. For EC require "
+                "order-aggregate-gate before regression. Limit it to existing behavior, authentication, "
+                "SQL and replay. Require its pass token directly at the start of each stage providing "
+                "inventory-gate, payment-gate or notify-gate. Verify new behavior there. Scope isolated. Guard "
                 "each opening with regression. Hold deployment if the order has no answer. ")
     if phase == "integrate-evaluations":
         return (" In the improvement plan trace each supplied application and platform nexus-support row." +
@@ -371,6 +374,14 @@ def upgrade_runs(files, declared, graph):
             continue
         update = nodes.get(("migration", stages[1][1], "start"), {})
         tests = nodes.get(("migration", stages[3][1], "start"), {})
+        consumers = [providers.get(("migration", token)) for token in ("inventory-gate", "payment-gate", "notify-gate")]
+        if ("migration", "order-aggregate-gate") in providers or any(consumers):
+            if ("migration", "order-aggregate-gate") not in providers or "order-aggregate-gate" not in tests.get("requires", ()):
+                yield gap("upgrade_regression_prerequisite", stages[3][1], tests or loc)
+            for consumer in filter(None, consumers):
+                start = nodes.get(("migration", consumer[1], "start"))
+                if not start or regression not in start["requires"]:
+                    yield gap("upgrade_consumer_prerequisite", consumer[1], start or nodes[consumer])
         guards = nodes[stages[3]]["enables"]
         if (clearance not in update.get("requires", ()) or not {series, auth} <= set(tests.get("requires", ()))
                 or not openings or set(guards) != openings.keys()
