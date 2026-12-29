@@ -490,6 +490,7 @@ retain their original projections.
 | Evidence | What to check |
 |---|---|
 | API requirements | Give each REST operation an `x-nexus-requirements` array and match it to the contract's `operationId` and `requirement_ids` columns. Each REST surface lists the union of its operations' IDs. Regenerate the Markdown view from the style JSON. |
+| Domain mapping | In the summary of `domain-code-mapping.md`, separate observed legacy behavior from adopted rules. Cite the same answered question in the summary and the technical rule. For repeated items distinguish input limits, grouping before reservation, and the original input sequence used for replay comparison when required. |
 | Reads | In the data design, put the GET and HEAD count, the public, owner, admin and authenticated lists and the internal subset in one `nexus-reads` row. Use `-` for an empty list. Compare each read with its own `nexus-check` and the API's `nexus-access`. |
 | Decisions | Cite answered IDs under **Adopted conditions** and outstanding IDs under **Open questions** in the operation and problem reports. |
 | Approval | Use **Adopted conditions** in headings. Adopting an answer grants no design or deployment approval. The checker distinguishes direct approval claims from pending approvals and quoted examples. |

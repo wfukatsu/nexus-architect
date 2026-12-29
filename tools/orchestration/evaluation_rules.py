@@ -150,6 +150,32 @@ def rescoring(files):
         yield finding(kind, metric, MIGRATION, claim["line"], blocking=kind != "rescore_unverified")
 
 
+def decision_report(path, report, known, answered, current):
+    """Trace adopted mapping decisions into the body without guessing rules from free text."""
+    adopted, summary = None, False
+    references = {}
+    for line, text in enumerate(report.splitlines(), 1):
+        if path == MAPPING and text.startswith("## "):
+            summary = text.startswith("## ELI5")
+        if not summary and references:
+            for qid in DECISION_ID.findall(text):
+                references.pop(qid, None)
+        if text.startswith(("#", "**")):
+            heading = text.strip("#* ：:").casefold()
+            adopted = True if heading.endswith(ADOPTED) else False if heading in OPEN else None
+        elif adopted is not None and (bullet := re.match(r"^\s*[-*]\s+(.+)", text)):
+            ids = DECISION_ID.findall(bullet[1])
+            if current and not ids and not NO_DECISION.match(bullet[1]):
+                yield finding("missing_decision_id", "*", path, line)
+            for qid in ids:
+                if qid in known and (qid in answered) != adopted:
+                    yield finding("decision_heading_conflict", qid, path, line)
+                elif summary and adopted and qid in answered:
+                    references[qid] = line
+    for qid, line in references.items():
+        yield finding("mapping_decision_missing", qid, path, line, blocking=False)
+
+
 def decisions(files, *, current):
     ledger = files.get("work/context.md", "")
     known = set(re.findall(r"^\s*\|\s*(OQ-\d+)\s*\|", ledger, re.M))
@@ -157,29 +183,7 @@ def decisions(files, *, current):
         return
     answered = answered_questions(files)
     for path in (API, SPECS + "problem-types.md", MAPPING):
-        adopted = None
-        summary = False
-        references = {}
-        for line, text in enumerate(files.get(path, "").splitlines(), 1):
-            if path == MAPPING and text.startswith("## "):
-                summary = text.startswith("## ELI5")
-            if not summary and references:
-                for qid in DECISION_ID.findall(text):
-                    references.pop(qid, None)
-            if text.startswith(("#", "**")):
-                heading = text.strip("#* ：:").casefold()
-                adopted = True if heading.endswith(ADOPTED) else False if heading in OPEN else None
-            elif adopted is not None and (bullet := re.match(r"^\s*[-*]\s+(.+)", text)):
-                ids = DECISION_ID.findall(bullet[1])
-                if current and not ids and not NO_DECISION.match(bullet[1]):
-                    yield finding("missing_decision_id", "*", path, line)
-                for qid in ids:
-                    if qid in known and (qid in answered) != adopted:
-                        yield finding("decision_heading_conflict", qid, path, line)
-                    elif summary and adopted and qid in answered:
-                        references[qid] = line
-        for qid, line in references.items():
-            yield finding("mapping_decision_missing", qid, path, line, blocking=False)
+        yield from decision_report(path, files.get(path, ""), known, answered, current)
 
 
 def check(files, parsed):
