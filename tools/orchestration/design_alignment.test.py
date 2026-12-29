@@ -100,6 +100,8 @@ class Alignment(unittest.TestCase):
         self.assertIn("confirmation_conflict", self.write(spec, ""))
         for contract in (spec, spec.replace("      x-max-retries: 1\n", "")):
             self.assertFalse({"confirmation_conflict", "invalid_write_window"} & self.write(contract, row))
+            stale = contract.replace("after409: stop", "after409: stop, description: same-key-replay")
+            self.assertIn("confirmation_conflict", self.write(stale, row))
             for old, new in (("operator-saved-only", "same-key-replay"), ("inFlightRetries: 0", "inFlightRetries: false"),
                              ("basis: OQ-011", "basis: OQ-012"), ("confirmation: operator-saved-only, ", "")):
                 with self.subTest(change=old):

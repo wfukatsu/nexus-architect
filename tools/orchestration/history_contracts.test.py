@@ -58,6 +58,9 @@ class LifecycleEvidence(unittest.TestCase):
                     if gap["kind"] == "operator_contract_conflict"}
 
         self.assertFalse(conflicts())
+        model["commands"].append(dict(name="updateProfile", actor="owner"))
+        self.assertFalse(conflicts(exposed="updateProfile"))
+        model["commands"].pop()
         self.assertEqual(conflicts(api=""), set(commands))
         self.assertEqual(conflicts(security=rows.split("\n", 1)[1]), {"startGrant"})
         self.assertEqual(conflicts(exposed="expireGrant"), {"expireGrant"})
