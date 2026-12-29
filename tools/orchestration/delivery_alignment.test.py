@@ -45,6 +45,8 @@ class Notice(unittest.TestCase):
             NOTICES: "| nexus-notice | InvoiceReady | application | Billing,Mail,Stock | invoiceId+recipientRole | "
                      "client,ops | keep-order-no-retry |\n",
             PLAN: "| nexus-notification-test | ops | OQ-014 | rec-1 | commit-only,no-replay,no-decline,keep-order |\n"
+                  "| nexus-notification-evidence | ops | rec-1 | req | agent1 | approval | agent2 | "
+                  "update | updater | passed | run |\n"
                   "| nexus-notice-test | InvoiceReady | client | client,ops | 0 | keep |\n"
                   "| nexus-notice-test | InvoiceReady | ops | client,ops | 0 | keep |\n"}
 
@@ -84,7 +86,7 @@ class Notice(unittest.TestCase):
         self.assertIn("notification_catalog_drift", kinds(self.issues(**{NOTICES: ""})))
         changed = self.files[roadmap.BOUNDS].replace("CHANGE", "DIFFERENT")
         self.assertIn("notification_control_conflict", kinds(self.issues(**{roadmap.BOUNDS: changed})))
-        self.assertIn("notification_test_gap", kinds(self.issues(**{PLAN: self.files[PLAN].replace("rec-1", "unknown")})))
+        self.assertIn("notification_change_missing", kinds(self.issues(**{PLAN: self.files[PLAN].replace("rec-1", "unknown")})))
         self.assertNotIn("rec-1", str(self.issues(**{NOTICES: ""})))
 
     def test_partial_failure_cannot_replay_or_cancel_other_destination(self):
@@ -189,6 +191,20 @@ class PrivateRoutes(unittest.TestCase):
         self.assertIn("admin_diagram_count_conflict", problems(label.replace("1操作", "2操作")))
         self.assertIn("admin_diagram_count_conflict", problems(label.replace("内部 HTTPS（商品登録・照会の1操作）", "2 internal operations")))
         self.assertEqual(set(), problems("内部 HTTPS（例示の5操作）\n"))
+
+    def test_infrastructure_count_matches_private_access_and_excludes_comments(self):
+        diagram = ('内部管理 5 操作\n```mermaid\nflowchart TD\n  %% 内部管理 5 操作\n'
+                   '  AdminClient -->|"内部 HTTPS（商品登録・照会の1操作）"| Internal\n'
+                   '  AdminClient -->|add| Internal\n```\n')
+        path = consistency.INFRA
+        self.assertEqual(set(), self.issues({path: diagram}))
+        for label in ("内部 HTTPS（照会・補充・販売変更の5操作）", "5 internal admin operations"):
+            with self.subTest(label=label):
+                files = {**self.files, path: diagram.replace("内部 HTTPS（商品登録・照会の1操作）", label)}
+                results = access.check(files, list(contracts.operations(files)))
+                self.assertEqual(kinds(results), {"admin_diagram_count_conflict"})
+                self.assertEqual(results[0]["locations"], [{"path": path, "line": 5}])
+        self.assertIn("internal management diagram", access.prompt("design-infrastructure"))
 
     def test_forbidden_public_alias_and_stale_api5_count(self):
         path = contracts.SPECS + "openapi/s.yaml"

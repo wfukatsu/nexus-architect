@@ -15,6 +15,8 @@ TARGET = "reports/03_design/target-architecture.md"
 BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
 CONTEXT = "reports/03_design/context-map.md"
 NOTICES = ("channel", "basis", "changeRef", "checks")
+NOTICE_EVIDENCE = ("channel", "changeRef", "requestRef", "requester", "approvalRef", "approver",
+                   "updateRef", "updaterRole", "result", "testRef")
 NOTICE_TESTS = {"commit-only", "no-replay", "no-decline", "keep-order"}
 NOTICE_DOC = catalog.CATALOG_PATH.replace(".json", ".md")
 NOTICE = ("event", "visibility", "contexts", "key", "recipients", "failure")
@@ -42,7 +44,12 @@ GUIDANCE = {
         "per attempt even after a lost acknowledgement. For each declared notification "
         "channel include | nexus-notification-test | channel | basis | changeRef | checks | in the migration "
         "plan. Use an answered OQ ID, a non-secret change record ID or unknown, and tests "
-        "commit-only,no-replay,no-decline,keep-order. For each application notification repeat "
+        "commit-only,no-replay,no-decline,keep-order. For each channel also include "
+        "| nexus-notification-evidence | " + " | ".join(NOTICE_EVIDENCE) + " |. Use opaque references "
+        "to the request, independent approval and update under the declared updater role. Use distinct "
+        "pseudonyms for requester and approver. Repeat the changeRef. Without records use unknown for "
+        "changeRef and - for missing fields. Report untested with testRef - or passed/failed with a "
+        "separate run ID. Never infer execution from a plan. For each application notification repeat "
         "| nexus-notice-test | event | failed | attempted | retries | transaction | per failed recipient role, "
         "attempt all roles once (comma list), 0 retries, keep. Do not include real addresses."),
     "redesign": (
@@ -199,27 +206,58 @@ def notice_checks(files, checks):
         yield issue("notification_scenario_conflict", "*", dict(path=MIGRATION, line=None))
 
 
+def evidence_id(value):
+    return (re.fullmatch(TOKEN, value)
+            and value.lower() not in {"unknown", "none", "undecided", "pending", "tbd", "unverified"})
+
+
+def notice_evidence(channel, role, test, record):
+    """Check the declared chain and the run separately. Neither can certify a real-world change."""
+    if not record:
+        yield issue("notification_change_missing", channel, test)
+        yield issue("notification_run_missing", channel, test)
+        return
+    change, request, requester, approval, approver, update, updater, result, run = record["fields"]
+    references = (change, request, approval, update)
+
+    if not evidence_id(test["fields"][1]) or not evidence_id(change):
+        yield issue("notification_change_missing", channel, record)
+    elif (change != test["fields"][1] or role != updater or requester.lower() == approver.lower()
+          or not all(map(evidence_id, (*references, requester, approver, updater)))
+          or len(set(references)) != len(references)):
+        yield issue("notification_change_conflict", channel, record)
+    if result == "untested" and run == "-":
+        yield issue("notification_run_untested", channel, record)
+    elif result not in ("passed", "failed") or not evidence_id(run) or run in references:
+        yield issue("notification_run_conflict", channel, record)
+    elif result == "failed":
+        yield issue("notification_run_failed", channel, record)
+
+
 def check(files):
     issues = list(dependencies(files))
     checks = table(files, MIGRATION, "nexus-notification-test", NOTICES)
+    evidence = table(files, MIGRATION, "nexus-notification-evidence", NOTICE_EVIDENCE)
     issues.extend(notice_checks(files, checks))
     answers = answered_questions(files)
-    for (channel, *controls), loc in declarations(files, "redesign"):
-        if {"unknown", "none", "undecided"} & set(controls):
+    for (channel, store, updater, procedure), loc in declarations(files, "redesign"):
+        if {"unknown", "none", "undecided"} & {store, updater, procedure}:
             issues.append(issue("undecided_notification", channel, loc))
         test = checks.pop(channel, None)
         if not test:
             if MIGRATION in files:
                 issues.append(issue("missing_notification_test", channel, loc))
             continue
-        basis, change, cases = test["fields"]
+        basis, _, cases = test["fields"]
         if basis not in answers:
             issues.append(issue("notification_basis", channel, test))
-        if (not re.fullmatch(TOKEN, change) or change in ("unknown", "none", "undecided")
-                or not NOTICE_TESTS <= set(cases.split(","))):
+        if not NOTICE_TESTS <= set(cases.split(",")):
             issues.append(issue("notification_test_gap", channel, test))
-    for channel, test in checks.items():
-        issues.append(issue("missing_notification_controls", channel, test))
+        issues.extend(notice_evidence(channel, updater, test, evidence.pop(channel, None)))
+    for test in checks.values():
+        issues.append(issue("missing_notification_controls", "*", test))
+    for record in evidence.values():
+        issues.append(issue("notification_change_conflict", "*", record))
     text = files.get(TARGET, "")
     header = TABLES["design-microservices"][2]
     tests = table(files, MIGRATION, "nexus-transfer-test", (*header, "deliveries"))

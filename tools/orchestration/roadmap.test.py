@@ -90,15 +90,46 @@ class Roadmap(unittest.TestCase):
     def test_notification_requires_decision_and_post_commit_acceptance(self):
         from milestones import MIGRATION
         files = {roadmap.BOUNDS: "| nexus-notification | ops | store | role | procedure |\n",
-                 MIGRATION: "| nexus-notification-test | ops | OQ-044 | change-1 | commit-only,no-replay,no-decline,keep-order |\n",
+                 MIGRATION: "| nexus-notification-test | ops | OQ-044 | change-1 | commit-only,no-replay,no-decline,keep-order |\n"
+                            "| nexus-notification-evidence | ops | change-1 | req | staff1 | approval | staff2 | "
+                            "update | role | passed | run |\n",
                  "work/context.md": "| OQ-044 | How? | deferred | |\n"}
         self.assertIn("notification_basis", [i["kind"] for i in roadmap.check(files)])
         files["work/context.md"] = "| OQ-044 | How? | answered | Use approved procedure |\n"
         self.assertFalse(roadmap.check(files))
-        for key in ("commit-only", "no-replay", "no-decline", "keep-order", "change-1"):
+        for key in ("commit-only", "no-replay", "no-decline", "keep-order"):
             alt = files[MIGRATION].replace(key, "unknown")
             self.assertIn("notification_test_gap", [i["kind"] for i in roadmap.check({**files, MIGRATION: alt})])
         self.assertFalse(any("change-1" in str(i) for i in roadmap.check(files)))
+
+    def test_change_trace_and_notification_run_are_independent(self):
+        plan = "| nexus-notification-test | ops | OQ-044 | change-1 | commit-only,no-replay,no-decline,keep-order |\n"
+        trace = ("| nexus-notification-evidence | ops | change-1 | req | staff1 | approval | staff2 | "
+                 "update | updater | passed | run |\n")
+
+        def inspect(row, tests=plan):
+            issues = roadmap.check({roadmap.BOUNDS: "| nexus-notification | ops | store | updater | proc |\n",
+                                    roadmap.MIGRATION: tests + row,
+                                    "work/context.md": "| OQ-044 | Who? | answered | Two people |\n"})
+            self.assertNotRegex(str(issues), r"staff[12]|change-1|@example")
+            return {i["kind"] for i in issues}
+
+        self.assertEqual(inspect(trace), set())
+        missing = "| nexus-notification-evidence | ops | unknown | - | - | - | - | - | - | untested | - |\n"
+        self.assertEqual(inspect(missing, plan.replace("change-1", "unknown")),
+                         {"notification_change_missing", "notification_run_untested"})
+        self.assertEqual(inspect(""), {"notification_change_missing", "notification_run_missing"})
+        self.assertEqual(inspect(trace.replace("passed | run", "untested | -")), {"notification_run_untested"})
+        self.assertEqual(inspect(trace.replace("passed", "failed")), {"notification_run_failed"})
+        for old, new in (("staff2", "staff1"), ("staff2", "STAFF1"), ("updater", "reader"),
+                         ("change-1", "change-2"), ("approval", "req"), ("req", "unknown"),
+                         ("staff1", "person@example.invalid"), ("update |", "- |")):
+            with self.subTest(old=old, new=new):
+                self.assertIn("notification_change_conflict", inspect(trace.replace(old, new)))
+        for value in ("-", "approval", "unknown", "ops@example.invalid"):
+            self.assertIn("notification_run_conflict", inspect(trace.replace("run |", value + " |")))
+        self.assertIn("notification_change_conflict", inspect(trace.replace("| ops |", "| ops@example.invalid |")))
+        self.assertIn("nexus-notification-evidence", roadmap.prompt("design-microservices"))
 
 
 if __name__ == "__main__":

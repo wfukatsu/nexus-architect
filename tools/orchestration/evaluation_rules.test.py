@@ -95,6 +95,25 @@ class Evaluation(unittest.TestCase):
         old = {path: "**判断が必要な点**\n- An old bullet", "work/context.md": LEDGER}
         self.assertEqual(rules.check(old, []), [])
 
+    def test_mapping_separates_observed_behavior_and_traces_the_adopted_rule(self):
+        path = "reports/01_analysis/domain-code-mapping.md"
+        summary = ("## ELI5 — Summary\n- 現行は行ごとに確認する。\n"
+                   "**採用した条件**\n- OQ-021 引当前に商品別にまとめ、再送は元の明細列で比較する。\n")
+        body = "## Rules\n| GAP-06 | OQ-021 引当前に合算し、再送は元の列で比較 |\n"
+
+        def check(text):
+            return [i["kind"] for i in rules.check({path: text, "work/context.md": LEDGER}, [])]
+
+        self.assertEqual(check(summary + body), [])
+        self.assertEqual(check(summary.replace("採用した条件", "判断が必要な点") + body),
+                         ["decision_heading_conflict"])
+        self.assertIn("decision_heading_conflict", check((summary + body).replace("OQ-021", "OQ-044")))
+        self.assertEqual(check(summary + body.replace("OQ-021", "OQ-0210")), ["mapping_decision_missing"])
+        self.assertEqual(check(summary.replace("採用した条件", "Adopted conditions") + body), [])
+        self.assertEqual(check("## Existing behavior\n- No rule for repeated items.\n"), [])
+        self.assertIn("original input sequence", rules.prompt("analyze"))
+        self.assertIn("before reservation", rules.prompt("analyze"))
+
     def test_self_assessment_or_incomplete_rescoring_never_clears_final_verification(self):
         files = {MIGRATION: SCORES}
         claims = rules.check(files, [])

@@ -7,6 +7,7 @@ from milestones import HEADER, MIGRATION, TOKEN, names, rows
 from operation_contracts import API, SPECS
 
 DATA = "reports/03_design/data-layer-design.md"
+MAPPING = "reports/01_analysis/domain-code-mapping.md"
 READS = ("count", "public", "owner", "admin", "authenticated", "internal")
 SCORES = ("metric", "step", "baseline", "scorer", "reviewer", "result", "evidence")
 METRICS = ("MMI", "DDD")
@@ -19,6 +20,13 @@ NO_DECISION = re.compile(r"^(?:なし|ありません|該当なし|(?:none|nothi
 
 
 def prompt(phase):
+    if phase == "analyze":
+        return (" In domain-code-mapping.md explicitly distinguish current code behavior from adopted "
+                "target rules in the ELI5 summary. Under 'Adopted conditions' or 採用した条件 cite the "
+                "answered OQ IDs and repeat each in its technical rule. When repeated items are relevant, "
+                "describe whether grouping is required before reservation, which limits apply to input "
+                "lines and grouped quantities, and whether replay compares the original input sequence. "
+                "Do not infer target behavior from an undefined legacy rule. ")
     if phase == "design-data-layer":
         return (" In data-layer-design.md summarize the proposed HTTP GET/HEAD inventory in exactly "
                 "one | nexus-reads | count | public | owner | admin | authenticated | internal | data "
@@ -142,25 +150,40 @@ def rescoring(files):
         yield finding(kind, metric, MIGRATION, claim["line"], blocking=kind != "rescore_unverified")
 
 
+def decision_report(path, report, known, answered, current):
+    """Trace adopted mapping decisions into the body without guessing rules from free text."""
+    adopted, summary = None, False
+    references = {}
+    for line, text in enumerate(report.splitlines(), 1):
+        if path == MAPPING and text.startswith("## "):
+            summary = text.startswith("## ELI5")
+        if not summary and references:
+            for qid in DECISION_ID.findall(text):
+                references.pop(qid, None)
+        if text.startswith(("#", "**")):
+            heading = text.strip("#* ：:").casefold()
+            adopted = True if heading.endswith(ADOPTED) else False if heading in OPEN else None
+        elif adopted is not None and (bullet := re.match(r"^\s*[-*]\s+(.+)", text)):
+            ids = DECISION_ID.findall(bullet[1])
+            if current and not ids and not NO_DECISION.match(bullet[1]):
+                yield finding("missing_decision_id", "*", path, line)
+            for qid in ids:
+                if qid in known and (qid in answered) != adopted:
+                    yield finding("decision_heading_conflict", qid, path, line)
+                elif summary and adopted and qid in answered:
+                    references[qid] = line
+    for qid, line in references.items():
+        yield finding("mapping_decision_missing", qid, path, line, blocking=False)
+
+
 def decisions(files, *, current):
     ledger = files.get("work/context.md", "")
     known = set(re.findall(r"^\s*\|\s*(OQ-\d+)\s*\|", ledger, re.M))
     if not known:
         return
     answered = answered_questions(files)
-    for path in (API, SPECS + "problem-types.md"):
-        adopted = None
-        for line, text in enumerate(files.get(path, "").splitlines(), 1):
-            if text.startswith(("#", "**")):
-                heading = text.strip("#* ：:").casefold()
-                adopted = True if heading.endswith(ADOPTED) else False if heading in OPEN else None
-            elif adopted is not None and (bullet := re.match(r"^\s*[-*]\s+(.+)", text)):
-                ids = DECISION_ID.findall(bullet[1])
-                if current and not ids and not NO_DECISION.match(bullet[1]):
-                    yield finding("missing_decision_id", "*", path, line)
-                for qid in ids:
-                    if qid in known and (qid in answered) != adopted:
-                        yield finding("decision_heading_conflict", qid, path, line)
+    for path in (API, SPECS + "problem-types.md", MAPPING):
+        yield from decision_report(path, files.get(path, ""), known, answered, current)
 
 
 def check(files, parsed):
