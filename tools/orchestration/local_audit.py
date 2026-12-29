@@ -53,13 +53,21 @@ def run(action, project):
             # The dashboard never includes citations, tracker notes or evidence contents.
             result.pop("topics", None)
             result.pop("review_rules_for", None)
+            for number, run in enumerate(result.get("audits", []), 1):
+                run.pop("id")
+                run["number"] = number
+            if "warnings" in result:
+                result["warnings"] = audit_trends.safe_warnings(result["warnings"])
             result["findings"] = [dict(code=f["code"], action=f["action"]) for f in findings]
     if action == "evidence" or (action == "validate" and "evidence" in config):
         result["evidence"] = audit_controls.evidence(project, config, findings)
     if action == "failures" or (action == "validate" and
                                 (sources.STM in files or "procedures" in config or "recovery" in config
+                                 or "nexus-recovery" in files.get(audit_controls.API, "")
                                  or any("/openapi/" in p for p in files))):
-        result["controls"] = audit_controls.failures(files, config, findings)
+        # The consistency checker already reports the same drills by file and line.
+        detailed = action == "validate" and consistency.MIGRATION in files and consistency.milestones.GUIDE in files
+        result["controls"] = audit_controls.failures(files, config, findings, detailed_recovery=detailed)
     if action in ("decisions", "validate"):
         decisions = sources.decision_index(files, config, findings)
         result["bindings_checked"] = sources.check_bindings(files, config, decisions, findings)
@@ -87,7 +95,7 @@ def run(action, project):
             action = "run"
             if "pending" in kind or "undecided" in kind or "unverified" in kind:
                 action = "decision"
-            if kind in ("untested", "incomplete_support", "drill_planned", "legacy_count_pending",
+            if kind in ("untested", "unverified_result", "incomplete_support", "drill_planned", "legacy_count_pending",
                         "unconfirmed_users", "unconfirmed_shutdown") or "measurement" in kind:
                 action = "external"
             findings.append(issue(kind, gap["topic"], action, severity=gap["severity"],
@@ -119,4 +127,7 @@ def main():
 
 
 if __name__ == "__main__":
+    for _stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8")
     sys.exit(main())

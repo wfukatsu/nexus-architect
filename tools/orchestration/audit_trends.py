@@ -8,6 +8,13 @@ ACTIONS = ("edit", "run", "decision", "external")
 SEVERITIES = ("minor", "major", "critical")
 
 
+def safe_warnings(warnings):
+    """Dashboard fields are fixed labels and numbers, including for manually supplied history."""
+    from audit_history import WARNINGS_JA
+    known = set(WARNINGS_JA) | {"incomplete-comparison", "scope-changed", "partial-review", "unknown-coverage"}
+    return sorted({w if w in known else "other-limitation" for w in warnings})
+
+
 def sources(root, config):
     """Reuse the validated history reader when the project has independent receipts."""
     audits = strings(config.get("audit_ids", []))

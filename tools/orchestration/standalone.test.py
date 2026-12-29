@@ -156,6 +156,17 @@ class Standalone(unittest.TestCase):
         self.assertEqual({f["code"] for f in audit_controls.termination(machine, policy)},
                          {"no-terminal-path", "unbounded-capacity-retry"})
 
+    def test_declared_recovery_is_not_lost_or_treated_as_executed(self):
+        report = "reports/03_design/api-specifications/operation-contracts.md"
+        self.write(report, "| nexus-recovery | openCase | before-commit | claim | reconcile-first | ops |"
+                   " compare | no duplicates | interrupt and verify | untested | - |\n")
+        data = self.check("failures", 1)
+        self.assertEqual(data["controls"]["writes"], 1)
+        missing = next(f for f in data["findings"] if f.get("failure") == "before-commit"
+                       and f["code"] == "missing-failure-control")
+        self.assertEqual(missing["missing"], ["response"])
+        self.assertTrue(any(f["action"] == "external" and f.get("path") == report for f in data["findings"]))
+
     def test_evidence_is_local_and_bound(self):
         path = "work/evidence/record.txt"
         doc = self.write(path, "tested")
@@ -201,13 +212,15 @@ class Standalone(unittest.TestCase):
         self.assertEqual(audit_trends.reconcile(history, proofs, [])[0]["status"], "reopened")
 
     def test_unknown_coverage(self):
-        a = dict(id="a", snapshot="same", scope="scope", reviewed=4, findings=[])
+        a = dict(id="private-audit-name", snapshot="same", scope="scope", reviewed=4, findings=[],
+                 warnings=["private-comment"])
         self.write("work/design-audit.json", dict(history=[a, dict(a, id="b")]))
         result = self.check("dashboard", 1)
         self.assertIsNone(result["metrics"]["coverage"])
         self.assertEqual(result["status"], "partial")
         self.assertFalse(result["comparable"])
         self.assertNotIn("same", str(result["audits"]))
+        self.assertNotIn("private-", str(result))
 
     def test_dashboard(self):
         a = dict(id="a", snapshot="same", scope="scope", findings=[

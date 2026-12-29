@@ -88,7 +88,7 @@ retain the legacy policy. Report the chosen profile with results.
     {"name":"operator denied","from":"WAIT","disabled":["approve"]}]}],
   "procedures": [{"id":"close","owner":"operator","authority":"case owner","deadline":"15 minutes","audit":"case and reason","retry":"lookup first","completion":"confirmed","escalation":"manager"}],
   "recovery": [{"operation":"openCase","cases":[
-    {"failure":"unknown","durable":"claim","response":"hold","recovery":"compare records","check":"one outcome","retry":"reconcile-first"}]}],
+    {"failure":"unknown","durable":"claim","response":"hold","owner":"ops","recovery":"compare records","completion":"one outcome","check":"interrupt and verify","retry":"reconcile-first"}]}],
   "target":"staging-build-42",
   "evidence":[{"id":"E1","subject":"failover","layer":"runtime","target":"staging-build-42","owner":"ops","path":"work/evidence/test.txt","sha256":"replace-with-file-digest","observed":"2026-01-01T00:00:00Z","max_age_days":30,"result":"pass"}]
 }
@@ -96,7 +96,10 @@ retain the legacy policy. Report the chosen profile with results.
 
 These examples are illustrative. Supply each applicable fact from a verified source. Each write
 requires before-commit, after-commit, unknown, expired-key, conflict and replay cases. Document
-non-applicability with reasons. A bounded resource needs explicit adverse scenarios and an
+the response and any missing controls for cases already declared in the operation contract's
+`nexus-recovery` rows. A conflicting supplement is reported and cannot replace the declaration.
+An untested drill remains a separate evidence gap. Explain any inapplicable controls.
+A bounded resource needs explicit adverse scenarios and an
 exhaustion policy. Disabled events approximate false guards. Inspect the actual guards separately.
 Evidence layers are design, implementation, runtime and operations. Use sanitized UTF-8 text
 receipts under `work/evidence/`, hashed over the original bytes. Operations also require a distinct
@@ -120,6 +123,6 @@ Actions are edit, run, decision or external. Local history can show continuing w
 unverified omissions. For verified independent resolutions, supply `audit_ids` instead of
 `history` and an optional `links` object mapping original keys to objects with id, issue and pr.
 A single audit ID follows its baseline chain. The existing history reader checks receipts and
-independence. A PR never serves as an independent resolution. The dashboard omits citations
-and evidence contents. Compare counts only within comparable scopes. Coverage is null when
+independence. A PR never serves as an independent resolution. The dashboard identifies runs by
+sequence number and omits citations, free text and evidence contents. Compare counts only within comparable scopes. Coverage is null when
 the denominator is unknown. Repeated topics suggest where to add a generation rule and test.

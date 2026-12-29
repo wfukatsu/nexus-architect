@@ -5,7 +5,8 @@ from pathlib import PurePosixPath
 
 from adapters import LAYERS, require
 from audit_sources import STM, from_json, issue, read, rows, strings
-from operation_contracts import operations, writes
+from milestones import rows as table_rows
+from operation_contracts import API, RECOVERY_HEADER, operations, writes
 
 FAILURES = ("before-commit", "after-commit", "unknown", "expired-key", "conflict", "replay")
 
@@ -46,7 +47,7 @@ def termination(machine, policy):
 
 def missing(record, keys):
     return [k for k in keys if not isinstance(record.get(k), str)
-            or record[k].strip().lower() in ("", "-", "unknown", "undecided", "untested")]
+            or record[k].strip().lower() in ("", "-", "unknown", "undecided", "untested", "tbd", "未決", "未確認")]
 
 
 def index(config, name, key):
@@ -56,7 +57,24 @@ def index(config, name, key):
     return result
 
 
-def failures(files, config, findings):
+def declared_cases(files, findings, *, detailed_recovery):
+    """Read existing recovery facts. A plan or a local supplement cannot upgrade an untested drill."""
+    declared = {}
+    for line, fields in table_rows(files, API, "nexus-recovery", RECOVERY_HEADER):
+        name, failure, durable, retry, owner, action, completion, test, result, evidence = fields
+        if name == "none":
+            continue
+        cases = declared.setdefault(name, {})
+        require(failure not in cases, "duplicate recovery declaration")
+        cases[failure] = dict(durable=durable, retry=retry, owner=owner, recovery=action,
+                              completion=completion, check=test)
+        if not detailed_recovery and (result != "passed" or evidence == "-"):
+            findings.append(issue("recovery-evidence-pending", name, "external", path=API,
+                                  line=line, failure=failure))
+    return declared
+
+
+def failures(files, config, findings, *, detailed_recovery=False):
     machines = from_json(files[STM])["machines"] if STM in files else []
     policies = index(config, "lifecycles", "machine")
     require(policies.keys() <= {m["id"] for m in machines}, "unknown machine")
@@ -68,12 +86,18 @@ def failures(files, config, findings):
         if absent:
             findings.append(issue("missing-procedure-control", name, "decision", missing=absent))
     controls = index(config, "recovery", "operation")
-    actual = [name for name, _ in writes(files, list(operations(files)))]
-    for name in sorted(set(actual) | set(controls)):
+    declared = declared_cases(files, findings, detailed_recovery=detailed_recovery)
+    actual = {name for name, _ in writes(files, list(operations(files)))} | set(declared) | set(controls)
+    for name in sorted(actual):
         cases = index(controls.get(name, {}), "cases", "failure")
         for case in FAILURES:
-            record = cases.get(case, {})
-            absent = missing(record, ("durable", "response", "recovery", "check"))
+            record = dict(declared.get(name, {}).get(case, {}))
+            for key, value in cases.get(case, {}).items():
+                if key in record and record[key] != value:
+                    findings.append(issue("conflicting-failure-control", name, failure=case, field=key))
+                else:
+                    record[key] = value
+            absent = missing(record, ("durable", "response", "owner", "retry", "recovery", "completion", "check"))
             if absent:
                 findings.append(issue("missing-failure-control", name, "run", failure=case, missing=absent))
             if case == "unknown" and record and record.get("retry") != "reconcile-first":
