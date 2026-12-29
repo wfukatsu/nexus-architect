@@ -433,14 +433,14 @@ def retry_mirrors(op, loc, spec, retries):
 
 def confirmation_checks(op, loc, spec, confirmations, answers):
     window = spec.get("x-nexus-write-window")
-    stopped = isinstance(window, dict) and window.get("after409") == "stop"
+    window = window if isinstance(window, dict) else {}
+    stopped = window.get("after409") == "stop"
+    operator = window.get("confirmation") == "operator-saved-only"
     records = [r.get(op) for r in confirmations]
-    if any(records) or (stopped and "x-replay-store" in spec) or (
-            isinstance(window, dict) and window.get("confirmation") == "operator-saved-only"):
+    if any(records) or (stopped and "x-replay-store" in spec) or operator:
         present = [r for r in records if r]
         fields = present[0]["fields"] if present else []
-        if (not stopped or not loc["replay"] or not spec.get("x-replay-store")
-                or window.get("confirmation") != "operator-saved-only"
+        if (not stopped or not operator or not loc["replay"] or not spec.get("x-replay-store")
                 or type(window.get("inFlightRetries")) is not int or window["inFlightRetries"] != 0
                 or any(not r or r["fields"] != fields for r in records)
                 or fields[:6] != ["assigned-operator", "reauthorize", "saved-only", "manual", "manual", "hold"]

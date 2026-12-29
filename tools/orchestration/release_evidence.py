@@ -349,6 +349,23 @@ def auth_sequence(files, declared, graph):
             yield gap("auth_sequence_pending", change, loc)
 
 
+def regression_dependencies(nodes, providers, stage, regression):
+    """Check explicit start dependencies even when the current wave order looks safe."""
+    consumers = ("inventory-gate", "payment-gate", "notify-gate")
+    order = "order-aggregate-gate"
+    if not any(("migration", token) in providers for token in (order, *consumers)):
+        return
+    tests = nodes.get(("migration", stage[1], "start"))
+    if ("migration", order) not in providers or not tests or order not in tests["requires"]:
+        yield gap("upgrade_regression_prerequisite", stage[1], tests or nodes[stage])
+    for token in consumers:
+        provider = providers.get(("migration", token))
+        if provider:
+            start = nodes.get(("migration", provider[1], "start"))
+            if not start or regression not in start["requires"]:
+                yield gap("upgrade_consumer_prerequisite", provider[1], start or nodes[provider])
+
+
 def upgrade_runs(files, declared, graph):
     if roadmap.MIGRATION not in files:
         return
@@ -374,14 +391,7 @@ def upgrade_runs(files, declared, graph):
             continue
         update = nodes.get(("migration", stages[1][1], "start"), {})
         tests = nodes.get(("migration", stages[3][1], "start"), {})
-        consumers = [providers.get(("migration", token)) for token in ("inventory-gate", "payment-gate", "notify-gate")]
-        if ("migration", "order-aggregate-gate") in providers or any(consumers):
-            if ("migration", "order-aggregate-gate") not in providers or "order-aggregate-gate" not in tests.get("requires", ()):
-                yield gap("upgrade_regression_prerequisite", stages[3][1], tests or loc)
-            for consumer in filter(None, consumers):
-                start = nodes.get(("migration", consumer[1], "start"))
-                if not start or regression not in start["requires"]:
-                    yield gap("upgrade_consumer_prerequisite", consumer[1], start or nodes[consumer])
+        yield from regression_dependencies(nodes, providers, stages[3], regression)
         guards = nodes[stages[3]]["enables"]
         if (clearance not in update.get("requires", ()) or not {series, auth} <= set(tests.get("requires", ()))
                 or not openings or set(guards) != openings.keys()

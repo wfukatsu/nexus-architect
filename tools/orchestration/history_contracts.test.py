@@ -61,6 +61,8 @@ class LifecycleEvidence(unittest.TestCase):
         self.assertEqual(conflicts(api=""), set(commands))
         self.assertEqual(conflicts(security=rows.split("\n", 1)[1]), {"startGrant"})
         self.assertEqual(conflicts(exposed="expireGrant"), {"expireGrant"})
+        alias = "processTicket\n      x-nexus-commands: [{aggregate: AGG-005, command: rejectGrant}]"
+        self.assertEqual(conflicts(exposed=alias), {"rejectGrant"})
         for field in ("private-workbox", "staff-identity", " operator ", "assigned-command", "one-ticket",
                       "reconcile-only", "transition", "OQ-205"):
             changed = rows.replace(field, "admin", 1)

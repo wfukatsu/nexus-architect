@@ -172,8 +172,13 @@ obligation per operation. The error surface that comes with it:
 |-----------|--------|-------------|
 | Same key, same request body, original completed | Replay the **original** response verbatim (2xx), with `Idempotency-Replayed: true` | — |
 | Same key, **different** request body | 422 | `idempotency-key-reuse` |
-| Same key, original still in flight | 409 | `idempotency-key-in-flight` — retryable, set `Retry-After` |
+| Same key, original still in flight | 409 | `idempotency-key-in-flight` — set `Retry-After` only if the operation permits a retry within its deadline |
 | Key required by the contract but absent | 400 | `idempotency-key-required` |
+
+For `after409: stop`, omit retry hints and stop automatic retries. When the contract specifies
+`operator-saved-only`, the assigned operator reauthorizes the requester and reads only the
+matching stored result. The confirmation path cannot start or repeat a write. Document how an
+ordinary submission with the original key behaves separately.
 
 The stored idempotency record and the business write must land in the **same** ScalarDB transaction.
 A record committed separately reintroduces exactly the duplicate the key exists to prevent, and it is

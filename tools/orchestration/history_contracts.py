@@ -618,18 +618,23 @@ def initial_contract(files, machine, model):
             and mirror and mirror["fields"] == [command, initial, "attempt-before-transition", "replay", "reject"])
 
 
+def http_entries(parsed, aggregate):
+    """An alias can expose a command through a differently named REST operation."""
+    for op, loc, _, spec in parsed:
+        yield op, loc
+        links = spec.get("x-nexus-commands")
+        if isinstance(links, list):
+            for link in links:
+                if (isinstance(link, dict) and link.get("aggregate") == aggregate
+                        and isinstance(link.get("command"), str)):
+                    yield link["command"], loc
+
+
 def operator_checks(files, model, parsed):
     commands = {c["name"]: c["actor"] for c in model["commands"] if c["name"] != "registerMember"}
     api, security = (table(files, path, "nexus-operator", OPERATOR) for path in (API, SECURITY))
     answers = answered_questions(files)
-    exposed = {}
-    for op, loc, _, spec in parsed:
-        exposed[op] = loc
-        links = spec.get("x-nexus-commands")
-        if isinstance(links, list):
-            for link in links:
-                if isinstance(link, dict) and link.get("aggregate") == model["id"] and isinstance(link.get("command"), str):
-                    exposed[link["command"]] = loc
+    exposed = dict(http_entries(parsed, model["id"]))
     for name in sorted(commands.keys() | api.keys() | security.keys()):
         left, right = api.get(name), security.get(name)
         if (commands.get(name) != "operator" or name in exposed or not left or not right
