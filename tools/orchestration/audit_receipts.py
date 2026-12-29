@@ -4,7 +4,7 @@ import re
 
 
 def present(record, *keys):
-    absent = {"-", "unknown", "pending", "unverified", "none", "tbd", "未確認"}
+    absent = {"-", "unknown", "pending", "unverified", "undecided", "none", "tbd", "未確認"}
     return all(isinstance(record.get(k), str) and record[k].strip()
                and record[k].strip().casefold() not in absent for k in keys)
 
@@ -74,8 +74,8 @@ def notification(row, data):
             or data["requesterRef"].casefold() == data["approverRef"].casefold()
             or len({data[k].casefold() for k in CHANGE_REFS}) != len(CHANGE_REFS)):
         return False
-    times = [datetime.fromisoformat(value.replace("Z", "+00:00"))
-             for value in [*(data[k] for k in CHANGE_TIMES), row["observed"]]]
+    timestamps = [data[k] for k in CHANGE_TIMES] + [row["observed"]]
+    times = [datetime.fromisoformat(value.replace("Z", "+00:00")) for value in timestamps]
     return all(t.tzinfo is not None for t in times) and times == sorted(times)
 
 

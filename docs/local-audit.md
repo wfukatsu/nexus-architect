@@ -158,3 +158,8 @@ An optional `kind` in an evidence row requires a UTF-8 JSON object under `work/e
 | `continuity` | `reviewRef` and the matching `fault` and `criterion` pair, one of `standby/no-loss`, `restore/point-in-time` or `counter/stop-before-write`. |
 | `cutover` | Measured `plannedSeconds` and `recoverySeconds`. A person still decides the limit. |
 | `legacy` | Equal `source` and `reconciled` counts with zero `unresolved`. |
+
+For notification changes, give the operations row an `updaterRole` and the runtime row a `changeId` pointing to the operations row ID. Use the same target and subject for both. Each JSON object contains just the three common identity fields and the fields below. Never include destinations, personal names or logs.
+
+- `notification-change` requires distinct `changeRef`, `requestRef`, `approvalRef` and `updateRef`, different pseudonyms for `requesterRef` and `approverRef`, the matching `updaterRole` and ordered timezone-aware `requestedAt`, `approvedAt`, `updatedAt` through observation.
+- `notification-run` repeats `changeRef` with a separate `runRef`. Record `memberSent` and `adminSent` as 1, `replaySent` and `declineSent` as 0, and `memberFailure` and `adminFailure` as `keep-order-no-retry`. Observe the run after the update. An unmatched change blocks the run. Collecting both receipts leaves operational approval with the responsible people.
