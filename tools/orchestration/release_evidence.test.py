@@ -33,6 +33,72 @@ class Readiness(unittest.TestCase):
     def kinds(self, files):
         return [i["kind"] for i in evidence.check(files, as_of=TODAY)]
 
+    def test_pool_budget_counts_surge_and_terminating_pools_without_certification(self):
+        rows = "".join(f"| nexus-pool | {flow} | 53 | 1 | 1 | 1 | 2 | 2 | 1 | 10 | measured | run-{flow} |\n"
+                       for flow in ("initial", "update"))
+        def problems(text, mirror=None):
+            return self.kinds({GUIDE: text, evidence.INFRA: text if mirror is None else mirror})
+        self.assertEqual(2, problems(rows).count("pool_unverified"))
+        for bad in (rows.replace("10 |", "11 |"), rows.replace("53", "3"), rows.replace("run-update", "-"),
+                    rows.replace("53", "unknown"), rows.splitlines()[0]):
+            self.assertIn("pool_conflict", problems(bad))
+        self.assertIn("pool_conflict", problems(rows, rows.replace("53", "90")))
+        blank = "| nexus-pool | initial |" + " unknown |" * 8 + " pending | - |\n"
+        self.assertIn("pool_pending", problems(blank))
+
+    def test_continuity_checks_require_separate_target_records(self):
+        data = "".join(f"| nexus-continuity | {fault} | {criterion} | passed | {fault}-run | review |\n"
+                       for fault, criterion in (("standby", "no-loss"), ("restore", "point-in-time"),
+                                                ("counter", "stop-before-write")))
+        def problems(rows):
+            return self.kinds({GUIDE: rows, evidence.INFRA: rows})
+        self.assertEqual(3, problems(data).count("continuity_unverified"))
+        for broken in (data.replace("no-loss", "allow-loss"), data.splitlines()[0],
+                       data.replace("counter-run", "restore-run"), data.replace("review", "-")):
+            self.assertIn("continuity_conflict", problems(broken))
+        self.assertIn("continuity_pending", problems(data.replace("passed | standby-run | review",
+                                                                    "pending | - | -")))
+
+    def test_upgrade_and_regression_precede_opening_and_independent_rescore(self):
+        plan = """| nexus-upgrade | Check | Series | Auth | SQL | Old | Score | Deploy | planned | - |
+| nexus-auth-sequence | Series | Login | Auth | undecided | undecided |
+| nexus-handoff | Series | included |
+| nexus-handoff | Replay | included |
+| nexus-roadmap | replay-store | Replay | Score |
+~~~mermaid
+graph TD
+Check --> Series
+Series --> Auth
+Login --> Auth
+Series --> SQL
+Series --> Old
+Auth --> Score
+SQL --> Score
+Old --> Score
+Replay --> Score
+Score --> Deploy
+~~~
+"""
+        migration = """| nexus-upgrade-run | Series | ready | upgraded | login | tested | isolated | undecided | undecided |
+| nexus-step | migration | check | pass | 2 | ready | - | - |
+| nexus-step | migration | upgrade | start | 3 | - | ready | - |
+| nexus-step | migration | upgrade | pass | 4 | upgraded | - | - |
+| nexus-step | migration | login | pass | 4 | login | - | - |
+| nexus-step | migration | tests | start | 5 | - | upgraded,login | - |
+| nexus-step | migration | tests | pass | 6 | tested | - | open |
+| nexus-step | migration | open | open | 7 | - | tested | - |
+"""
+        def issues(steps, text=plan):
+            return self.kinds({evidence.PLAN: text, evidence.roadmap.MIGRATION: steps})
+        self.assertEqual({"upgrade_pending", "auth_sequence_pending"}, set(issues(migration)))
+        for old, new in (("upgraded,login", "upgraded"), ("3 | - | ready", "3 | - | other"),
+                         ("isolated", "live"), ("undecided | undecided", "before | OQ-1"),
+                         ("tested | - | open", "tested | - | -"), ("7 | - | tested", "7 | - | ready")):
+            self.assertIn("upgrade_run_conflict", issues(migration.replace(old, new)))
+        self.assertIn("upgrade_run_conflict", issues(""))
+        self.assertIn("replay_rescore_missing", issues(migration, plan.replace("Replay --> Score", "")))
+
+
     def test_expiry_unknown_vendor_and_unsupported_series(self):
         self.assertEqual(self.kinds({STACK: SUPPORT}), ["support_unverified"])
         for before, after in [("2026-03-01", "2026-02-27"), ("2026-02-02", "2026-03-02"),
