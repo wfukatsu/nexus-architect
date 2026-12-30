@@ -15,6 +15,10 @@ STAFF = """| nexus-staff | workbox | staff-issuer | staff-audience | open-and-ex
 | nexus-private-action | closeMismatch | private-workbox | operator | close-mismatch | assigned-case | independent | once-per-attempt | audit | OQ-031 |
 | nexus-private-action | approveReissue | private-workbox | approver | approve-reissue | assigned-case | independent | once-per-member | audit | OQ-031 |
 """
+APPROVAL = """| nexus-private-action | approveMismatch | private-workbox | approver | approve-mismatch | assigned-case | distinct-staff-id | once-per-attempt | audit | OQ-032 |
+| nexus-private-action | confirmNoEffect | private-workbox | approver | confirm-no-effect | assigned-case | distinct-staff-id | finished-no-effect | audit | OQ-032 |
+"""
+HISTORY = "| nexus-staff-history | workbox | 90 | closed-or-revoked | hold | member-lifetime | once | OQ-033 |\n"
 RETRY = "| nexus-order-retry | placeOrder | 5000 | 0 | manual-lookup | 1000 | hold | confirmed-abort-only | OQ-031 |\n"
 ORDER = {"x-timeout-ms": 5000, "x-max-retries": 0, "x-nexus-requirements": ["OQ-031"],
          "x-nexus-order-retry": {"after409": "manual-lookup", "minLookupMs": 1000, "unknown": "hold",
@@ -36,6 +40,28 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_independent_approval_and_retention(self):
+        ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
+        files = {API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
+                 DATA: HISTORY, STORE: ledger}
+        self.assertEqual(findings(files), set())
+        for path in (API, SEC):
+            for token in ("approve-mismatch", "confirm-no-effect", "finished-no-effect",
+                          "distinct-staff-id | once", "OQ-032"):
+                changed = files[path].replace(token, "wrong")
+                self.assertIn("private_action_conflict", findings({**files, path: changed}), token)
+            self.assertIn("private_action_conflict", findings({**files, path: STAFF + HISTORY}))
+        for command in ("approveMismatch", "confirmNoEffect"):
+            self.assertIn("private_action_conflict", findings(files, command, {}))
+            alias = {"x-nexus-commands": [{"command": command}]}
+            self.assertIn("private_action_conflict", findings(files, "alias", alias))
+        for path in (API, SEC, DATA):
+            for token in ("90", "closed-or-revoked", "hold", "member-lifetime", "once | OQ-033"):
+                changed = files[path].replace(token, "wrong")
+                self.assertIn("staff_history_conflict", findings({**files, path: changed}), token)
+        for key, code in (("032", "private_action_conflict"), ("033", "staff_history_conflict")):
+            self.assertIn(code, findings({**files, STORE: ledger.replace(key, "999")}))
+
     def check_copies(self, kind, paths, text, substitutions, op=None, spec=None):
         files = dict.fromkeys(paths, text)
         self.assertNotIn(kind, findings(files, op, spec))
