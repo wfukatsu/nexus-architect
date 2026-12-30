@@ -35,6 +35,15 @@ def codes(files, spec=None, doc=None, op="registerMember"):
 
 
 class Projections(unittest.TestCase):
+    def test_phase_prompts_request_the_ec_rows_they_must_produce(self):
+        for phase in ("design-api", "design-security", "design-data-layer"):
+            self.assertIn("rate-limit-exceeded | 429 | none | none | no", ec.prompt(phase))
+        for phase in ("design-api", "design-microservices", "design-data-layer"):
+            self.assertIn("products.name | duplicate-name", ec.prompt(phase))
+        self.assertIn("AP-ADMIN", ec.prompt("design-microservices"))
+        self.assertIn("nexus-denial", ec.prompt("design-api"))
+        self.assertEqual("", ec.prompt("investigate"))
+
     def test_occupancy_failure_has_no_business_effects_in_all_three_reports(self):
         spec = {"x-nexus-admission": {"priorityBasis": "OQ-101"},
                 "x-nexus-failure-basis": {"rate-limit-exceeded": "OQ-101"}}
