@@ -132,7 +132,10 @@ class ECControls(unittest.TestCase):
         migration = ec.milestones.MIGRATION
         files[migration] = "| nexus-step | migration | T-REG | pass | 14 | series-verified | - | OPEN-ADMIN |\n"
         self.assertNotIn(code, findings(files, "createProduct", CREATE))
-        for path, old, new in [(migration, "T-REG", "T-OTHER"), (API, "start | series-verified", "start | other"),
+        files[migration] += "| nexus-step | migration | AP-ADMIN | start | 17 | - | inventory-gate,series-verified | - |\n"
+        self.assertNotIn(code, findings(files, "createProduct", CREATE))
+        for path, old, new in [(migration, "inventory-gate,series-verified", "inventory-gate"),
+                               (migration, "T-REG", "T-OTHER"), (API, "start | series-verified", "start | other"),
                                (API, "admin-approval,series-verified", "admin-approval"), (API, "admin-approval", "other")]:
             broken = {**files, path: files[path].replace(old, new)}
             self.assertIn(code, findings(broken, "createProduct", CREATE), old)

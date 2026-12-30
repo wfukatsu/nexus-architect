@@ -35,6 +35,40 @@ def codes(files, spec=None, doc=None, op="registerMember"):
 
 
 class Projections(unittest.TestCase):
+    def test_occupancy_failure_has_no_business_effects_in_all_three_reports(self):
+        spec = {"x-nexus-admission": {"priorityBasis": "OQ-101"},
+                "x-nexus-failure-basis": {"rate-limit-exceeded": "OQ-101"}}
+        failure = "| nexus-failure | registerMember | rate-limit-exceeded | 429 | none | none | no |\n"
+        denial = "| nexus-denial | registerMember | rate-limit-exceeded | none | OQ-101 |\n"
+        files = dict.fromkeys((ec.API, ec.DATA, ec.SECURITY), failure)
+        files[ec.API] += denial
+        code = "occupancy_failure_conflict"
+        self.assertNotIn(code, codes(files, spec))
+        self.assertIn(code, codes({}, spec))
+        for path in files:
+            for bad in ("", failure.replace("429", "503"), failure.replace("none | no", "outbox | yes")):
+                self.assertIn(code, codes({**files, path: files[path].replace(failure, bad)}, spec))
+        for bad in ("", denial.replace("none", "replay-only"), denial.replace("101", "102")):
+            self.assertIn(code, codes({**files, ec.API: failure + bad}, spec))
+        for basis in (None, {}, {"rate-limit-exceeded": "OQ-102"}):
+            self.assertIn(code, codes(files, {**spec, "x-nexus-failure-basis": basis}))
+        self.assertIn(code, codes({**files, LEDGER: ""}, spec))
+
+    def test_name_uniqueness_requires_a_pre_cutover_check_and_counts(self):
+        spec = {"x-nexus-conflict": {"match": "exact-name", "basis": "OQ-101"}}
+        check = "| nexus-legacy-check | products.name | duplicate-name | hold | pre-cutover | OQ-101 | untested | - |\n"
+        count = "| nexus-legacy-count | products.name | duplicate-name | unknown | unknown | unknown | - |\n"
+        files = dict.fromkeys((ec.API, ec.DATA, ec.milestones.MIGRATION), check)
+        files[ec.DATA] += count
+        code = "product_name_cutover_conflict"
+        self.assertNotIn(code, codes(files, spec, op="createProduct"))
+        self.assertIn(code, codes({}, spec, op="createProduct"))
+        for path in files:
+            for bad in ("", check.replace("hold", "quarantine"), check.replace("101", "102")):
+                broken = {**files, path: files[path].replace(check, bad)}
+                self.assertIn(code, codes(broken, spec, op="createProduct"))
+        self.assertIn(code, codes({**files, ec.DATA: check}, spec, op="createProduct"))
+
     def test_retry_projection_is_bound_to_the_selected_summary(self):
         spec = SPECS + "openapi/shop.yaml"
         key = ["paths", "/orders", "post", "x-max-retries"]
