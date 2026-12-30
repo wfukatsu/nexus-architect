@@ -29,6 +29,11 @@ PRIVATE = {
     "closeMismatch": ["operator", "close-mismatch", "assigned-case", "independent", "once-per-attempt"],
     "approveReissue": ["approver", "approve-reissue", "assigned-case", "independent", "once-per-member"],
 }
+CONFIRMATIONS = {
+    "approveMismatch": ["approver", "approve-mismatch", "assigned-case", "distinct-staff-id", "once-per-attempt"],
+    "confirmNoEffect": ["approver", "confirm-no-effect", "assigned-case", "distinct-staff-id", "finished-no-effect"],
+}
+STAFF_HISTORY = ("entry", "days", "start", "unresolved", "reissueMarker", "cardinality", "basis")
 ORDER_RETRY = ("operationId", "timeoutMs", "automatic", "after409", "minLookupMs", "unknown", "newKey", "basis")
 CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "cardinality", "basis")
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
@@ -73,11 +78,14 @@ def prompt(phase):
     if phase in ("design-api", "design-security"):
         rules.append("Keep grant transitions in nexus-operator. In operations and security add | nexus-staff | "
                      + " | ".join(STAFF) + " | and | nexus-private-action | " + " | ".join(ACTION) +
-                     " | for confirmSaved, closeMismatch and approveReissue. Keep these off HTTP.")
+                     " | for confirmSaved, closeMismatch and approveReissue. If independently approved, add "
+                     "approveMismatch and confirmNoEffect under separate privileges. Keep these off HTTP.")
     if phase in ("design-api", "design-security", "design-data-layer"):
         rules.append("Mirror | nexus-order-retry | " + " | ".join(ORDER_RETRY) +
                      " | in operations, security and data. Match x-nexus-order-retry, x-timeout-ms and "
-                     "x-max-retries. Count manual lookup separately from automatic retry.")
+                     "x-max-retries. Count manual lookup separately from automatic retry. Exclude orders from "
+                     "retry allowances for other writes in every summary. When the staff retention policy is "
+                     "approved, mirror | nexus-staff-history | " + " | ".join(STAFF_HISTORY) + " |.")
     if phase in ("design-api", "design-security", "design-data-layer", "design-aggregate"):
         rules.append("Include | nexus-close-record | " + " | ".join(CLOSE_RECORD) +
                      " | alongside nexus-mismatch. Name the additional fields for dual confirmation.")
@@ -222,8 +230,18 @@ def extension(spec, key):
 
 def staff_checks(files, parsed, answers):
     paths = (API, SECURITY)
-    if not any(tag in files.get(p, "") for p in paths
-               for tag in ("nexus-operator", "nexus-staff", "nexus-private-action")):
+    actions = PRIVATE | CONFIRMATIONS
+    for op, loc, _, spec in parsed:
+        commands = spec.get("x-nexus-commands")
+        if op in actions or (isinstance(commands, list) and any(
+                isinstance(c, dict) and isinstance(c.get("command"), str) and c["command"] in actions
+                for c in commands)):
+            yield gap("private_action_conflict", op, loc)
+    history_paths = (*paths, DATA)
+    extended = any("nexus-staff-history" in files.get(p, "") or
+                   any(name in files.get(p, "") for name in CONFIRMATIONS) for p in history_paths)
+    if not extended and not any(tag in files.get(p, "") for p in paths
+                                for tag in ("nexus-operator", "nexus-staff", "nexus-private-action")):
         return
     row = access.table(files, API, "nexus-staff", STAFF).get("workbox")
     basis = row["fields"][-1] if row else ""
@@ -232,20 +250,26 @@ def staff_checks(files, parsed, answers):
     drift = mirrors(files, paths, "nexus-staff", STAFF, "workbox", policy)
     if drift or basis not in answers:
         yield gap("staff_policy_conflict", "workbox", *drift, row)
+    required = actions if extended else PRIVATE
+    if extended:
+        approval = access.table(files, API, "nexus-private-action", ACTION).get("approveMismatch")
+        approval_basis = approval["fields"][-1] if approval else ""
+        history = access.table(files, API, "nexus-staff-history", STAFF_HISTORY).get("workbox")
+        history_basis = history["fields"][-1] if history else ""
+        drift = mirrors(files, history_paths, "nexus-staff-history", STAFF_HISTORY, "workbox",
+                        ["90", "closed-or-revoked", "hold", "member-lifetime", "once", history_basis])
+        if drift or history_basis not in answers or history_basis in (basis, approval_basis):
+            yield gap("staff_history_conflict", "workbox", *drift, history)
     # Grant transitions have their own manifest. These privileges must never become HTTP commands.
     for path in paths:
         rows = access.table(files, path, "nexus-private-action", ACTION)
-        for name in sorted(set(rows) | set(PRIVATE)):
+        for name in sorted(set(rows) | set(required)):
             record = rows.get(name)
-            if (not record or name not in PRIVATE or basis not in answers
-                    or record["fields"] != ["private-workbox", *PRIVATE[name], "audit", basis]):
+            decision = approval_basis if extended and name in CONFIRMATIONS else basis
+            if (not record or name not in required or decision not in answers
+                    or (name in CONFIRMATIONS and decision == basis)
+                    or record["fields"] != ["private-workbox", *required[name], "audit", decision]):
                 yield gap("private_action_conflict", name, record or dict(path=path))
-    for op, loc, _, spec in parsed:
-        commands = spec.get("x-nexus-commands")
-        if op in PRIVATE or (isinstance(commands, list) and any(
-                isinstance(c, dict) and isinstance(c.get("command"), str) and c["command"] in PRIVATE
-                for c in commands)):
-            yield gap("private_action_conflict", op, loc)
 
 
 def opening_dependencies(files):
