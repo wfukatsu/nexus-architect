@@ -12,7 +12,7 @@ import consistency
 import audit_controls
 import audit_receipts
 import ec_contracts as ec
-from audit_sources import AGG, check_bindings
+from audit_sources import AGG, check_bindings, inventory
 from operation_contracts import SPECS
 
 LOC = {"path": SPECS + "openapi/ec.yaml", "line": 2, "method": "post"}
@@ -35,6 +35,26 @@ def codes(files, spec=None, doc=None, op="registerMember"):
 
 
 class Projections(unittest.TestCase):
+    def test_retry_projection_is_bound_to_the_selected_summary(self):
+        spec = SPECS + "openapi/shop.yaml"
+        key = ["paths", "/orders", "post", "x-max-retries"]
+        projection = dict(source=spec, keys=key, path=ec.DATA, summaryPrefix="Order limits",
+                          template="automatic retries {value}.")
+        summary = "Order limits — automatic retries 0."
+        for text, valid in ((summary, True), ("  " + summary, True),
+                            ("Other automatic retries 0.", False),
+                            ("Order limits — automatic retries 1.\nOther automatic retries 0.", False),
+                            (summary + "\n" + summary, False)):
+            with self.subTest(text=text):
+                findings = []
+                source = '{"paths":{"/orders":{"post":{"x-max-retries":0}}}}'
+                inventory({spec: source, ec.DATA: text}, {"projections": [projection]}, findings)
+                self.assertEqual([f["code"] for f in findings], [] if valid else ["projection-drift"])
+        findings = []
+        inventory({spec: "paths:\n  /orders:\n    post:\n      x-max-retries: 0\n", ec.DATA: summary},
+                  {"projections": [projection]}, findings)
+        self.assertEqual(findings, [])
+
     def test_summary_requires_one_matching_line_and_whole_decision_ids(self):
         binding = dict(id="OQ-101", scope="placeOrder", path=PROBLEMS, summaryPrefix="Basis for orders")
         decisions = {"OQ-101": dict(state="approved", scope=["placeOrder"])}
