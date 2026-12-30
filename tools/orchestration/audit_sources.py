@@ -193,10 +193,14 @@ def inventory(files, config, findings):
             "invalid baseline hashes")
     changed = sorted(p for p in set(hashes) | set(previous) if hashes.get(p) != previous.get(p))
     graph = defaultdict(set)
+    sources = {}
     for reference in rows(config, "projections"):
         parent, path = reference["source"], reference["path"]
         graph[parent].add(path)
-        value = from_json(files[parent]) if parent in files else None
+        if parent in files and parent not in sources:
+            parse = yaml.safe_load if parent.endswith((".yaml", ".yml")) else from_json
+            sources[parent] = parse(files[parent])
+        value = sources.get(parent)
         for token in strings(reference["keys"]):
             if isinstance(value, dict):
                 value = value.get(token)
@@ -206,8 +210,14 @@ def inventory(files, config, findings):
                 value = None
         template = reference["template"]
         require(isinstance(template, str) and template.count("{value}") == 1, "invalid projection template")
-        if (not isinstance(value, (str, int)) or path not in files
-                or template.replace("{value}", str(value)) not in files[path]):
+        text = files.get(path, "")
+        if "summaryPrefix" in reference:
+            prefix = reference["summaryPrefix"]
+            require(isinstance(prefix, str) and prefix.strip() == prefix and bool(prefix),
+                    "invalid summary prefix")
+            lines = [line for line in text.splitlines() if line.lstrip().startswith(prefix)]
+            text = lines[0] if len(lines) == 1 else ""
+        if not isinstance(value, (str, int)) or template.replace("{value}", str(value)) not in text:
             findings.append(issue("projection-drift", parent, path=path, keys=reference["keys"]))
     for parent, children in config.get("dependencies", {}).items():
         graph[parent].update(strings(children))
