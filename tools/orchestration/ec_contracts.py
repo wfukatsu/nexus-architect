@@ -228,15 +228,20 @@ def extension(spec, key):
     return value if isinstance(value, dict) else {}
 
 
-def staff_checks(files, parsed, answers):
-    paths = (API, SECURITY)
-    actions = PRIVATE | CONFIRMATIONS
+def exposed_actions(parsed, actions):
+    """Keep private commands out of both operation IDs and aggregate command aliases."""
     for op, loc, _, spec in parsed:
         commands = spec.get("x-nexus-commands")
         if op in actions or (isinstance(commands, list) and any(
                 isinstance(c, dict) and isinstance(c.get("command"), str) and c["command"] in actions
                 for c in commands)):
             yield gap("private_action_conflict", op, loc)
+
+
+def staff_checks(files, parsed, answers):
+    paths = (API, SECURITY)
+    actions = PRIVATE | CONFIRMATIONS
+    yield from exposed_actions(parsed, actions)
     history_paths = (*paths, DATA)
     extended = any("nexus-staff-history" in files.get(p, "") or
                    any(name in files.get(p, "") for name in CONFIRMATIONS) for p in history_paths)
@@ -251,6 +256,7 @@ def staff_checks(files, parsed, answers):
     if drift or basis not in answers:
         yield gap("staff_policy_conflict", "workbox", *drift, row)
     required = actions if extended else PRIVATE
+    approval_basis = ""
     if extended:
         approval = access.table(files, API, "nexus-private-action", ACTION).get("approveMismatch")
         approval_basis = approval["fields"][-1] if approval else ""
