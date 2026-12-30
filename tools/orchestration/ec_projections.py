@@ -3,6 +3,9 @@ import json
 import re
 
 import access_rules as access
+import history_contracts as history
+import milestones
+import transaction_rules as transactions
 from audit_sources import AGG
 from contract_semantics import local
 from operation_contracts import API, RECOVERY_HEADER, SPECS
@@ -42,6 +45,35 @@ def admission_order(files, policy, answers, loc):
         row = access.table(files, path, "nexus-registration-order", PRIORITY).get("registerMember")
         if not row or row["fields"] != expected or not isinstance(basis, str) or basis not in answers:
             yield gap("registration_order_conflict", "registerMember", loc, row or dict(path=path))
+
+
+def occupancy_failure(files, spec, basis, answers, loc):
+    """Check against admission, even when every copy of the failure row was lost."""
+    key = ("registerMember", "rate-limit-exceeded")
+    evidence = spec.get("x-nexus-failure-basis")
+    denial = access.table(files, API, "nexus-denial", transactions.DENIAL, 2).get(key)
+    if (not isinstance(basis, str) or basis not in answers or not isinstance(evidence, dict)
+            or evidence.get(key[1]) != basis or not denial or denial["fields"] != ["none", basis]):
+        yield gap("occupancy_failure_conflict", key[0], loc, denial or dict(path=API))
+    for path in transactions.DOCUMENTS:
+        row = access.table(files, path, "nexus-failure", transactions.HEADERS["failure"], 2).get(key)
+        if not row or row["fields"] != ["429", "none", "none", "no"]:
+            yield gap("occupancy_failure_conflict", key[0], loc, row or dict(path=path))
+
+
+def name_cutover(files, policy, answers, loc):
+    """A catalog constraint also needs a check on existing rows, including inactive products."""
+    if policy.get("match") != "exact-name":
+        return
+    key = ("products.name", "duplicate-name")
+    basis = policy.get("basis")
+    for path in (API, access.DATA, milestones.MIGRATION):
+        row = access.table(files, path, "nexus-legacy-check", history.LEGACY, 2).get(key)
+        if (not isinstance(basis, str) or basis not in answers or not row
+                or row["fields"][:3] != ["hold", "pre-cutover", basis]):
+            yield gap("product_name_cutover_conflict", "createProduct", loc, row or dict(path=path))
+    if key not in access.table(files, access.DATA, "nexus-legacy-count", history.COUNTS, 2):
+        yield gap("product_name_cutover_conflict", "createProduct", loc, dict(path=access.DATA))
 
 
 def product_name(files, spec, policy):

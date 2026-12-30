@@ -288,11 +288,14 @@ def opening_dependencies(files):
             if not row or not required.issubset(row["fields"][0].split(",")):
                 yield row or dict(path=API)
     if milestones.MIGRATION in files:
-        providers = [(line, fields) for line, fields in milestones.rows(
-            files, milestones.MIGRATION, "nexus-step", milestones.HEADER)
-            if fields[0] == "migration" and "series-verified" in fields[4].split(",")]
+        steps = [(line, fields) for line, fields in milestones.rows(
+            files, milestones.MIGRATION, "nexus-step", milestones.HEADER) if fields[0] == "migration"]
+        providers = [(line, fields) for line, fields in steps if "series-verified" in fields[4].split(",")]
         if len(providers) != 1 or providers[0][1][1:3] != ["T-REG", "pass"]:
             yield dict(path=milestones.MIGRATION, line=providers[0][0] if providers else None)
+        for line, fields in steps:
+            if fields[1:3] == ["AP-ADMIN", "start"] and "series-verified" not in fields[5].split(","):
+                yield dict(path=milestones.MIGRATION, line=line)
 
 
 def policy_checks(files, parsed, answers):
@@ -387,7 +390,11 @@ def check(files, parsed):
         if op == "registerMember" and ("x-nexus-admission" in spec or "x-replay-store" in spec):
             yield from admission_checks(files, extension(spec, "admission"), answers, loc)
             yield from projections.admission_order(files, extension(spec, "admission"), answers, loc)
+            yield from projections.occupancy_failure(files, spec, extension(spec, "admission").get("priorityBasis"),
+                                                     answers, loc)
         if op in ("createProduct", "restockInventory") and ("x-nexus-conflict" in spec or "x-replay-store" in spec):
+            if op == "createProduct":
+                yield from projections.name_cutover(files, extension(spec, "conflict"), answers, loc)
             if op == "createProduct" and not projections.product_name(files, spec, extension(spec, "conflict")):
                 yield gap("product_name_conflict", op, loc, dict(path=API), dict(path=projections.AGG))
             if not catalog_matches(op, doc, spec, extension(spec, "conflict"), answers):
