@@ -72,9 +72,19 @@ def prompt(phase):
                      "Separate name-conflict (audit_outbox,replay) from initial stock-conflict (none) in recovery.")
     if phase == "design-api":
         rules.append("Use the registered fixed title and status for every Problem example. Keep scenario labels "
-                     "in summary, outside the wire value. Omit retry hints on occupancy, capacity and pause.")
+                     "in summary, outside the wire value. Omit retry hints on occupancy, capacity and pause. "
+                     "Match the occupancy nexus-denial (none) and x-nexus-failure-basis to admission.priorityBasis.")
+    if phase in ("design-api", "design-microservices", "design-data-layer"):
+        rules.append("For exact-name uniqueness, include | nexus-legacy-check | products.name | duplicate-name "
+                     "| hold | pre-cutover | with the conflict basis. Supply nexus-legacy-count in data.")
+    if phase == "design-microservices":
+        rules.append("Require series-verified directly at AP-ADMIN start. Distinguish common reconciliation "
+                     "progress from terminal payment records linked by attempt ID.")
+    if phase == "design-infrastructure":
+        rules.append("Count manual order lookup as a protected read and submit as a write in the rate table.")
     if phase in ("design-api", "design-security", "design-data-layer"):
-        rules.append("Use nine cells including the tag on the header, separator and data of nexus-grant-refusal.")
+        rules.append("Use nine cells including the tag on the header, separator and data of nexus-grant-refusal. "
+                     "For occupancy include | nexus-failure | registerMember | rate-limit-exceeded | 429 | none | none | no |.")
     if phase in ("design-api", "design-security"):
         rules.append("Keep grant transitions in nexus-operator. In operations and security add | nexus-staff | "
                      + " | ".join(STAFF) + " | and | nexus-private-action | " + " | ".join(ACTION) +
