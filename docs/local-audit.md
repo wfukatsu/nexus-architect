@@ -62,8 +62,10 @@ approved. Bindings must have an explicitly matching scope. An OpenAPI operation 
 `x-nexus-decisions: [OQ-001]` for its operationId. A binding never extends an answer to a
 different operation. Document true aliases only. Conflicting states, answers and scopes block
 their use. Without declarations the helper reports the resulting limits on inspection.
-Projection checks follow JSON key paths, including numeric array indices, and match the
-rendered text literally. An absent field cannot pass by omission.
+Projection checks follow key paths in JSON or YAML, including numeric array indices, and
+match the rendered text literally. A projection may select one line with `summaryPrefix`.
+For example, bind the order retry summary to the operation's `x-max-retries` value.
+Missing fields, ambiguous prefixes and a matching value elsewhere all fail this check.
 
 To check a decision in a specific summary, set `summaryPrefix` on its binding. Exactly one line of the bound report must begin with that text after indentation and include the complete decision ID. A citation elsewhere cannot satisfy that check.
 
@@ -146,6 +148,7 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 | `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `reconciliation-log`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
 | `nexus-staff` | Operations and security | `workbox`, `staff-issuer`, `staff-audience`, `open-and-execute`, `deny`, `operations`, `security`, `independent-admin`, `distinct-staff-id`, basis |
 | `nexus-private-action` | Operations and security | Command, `private-workbox`, role, privilege, `assigned-case`, check, effect, `audit`, staff basis |
+| `nexus-staff-history` | Operations, data and security | `workbox`, 90 days, `closed-or-revoked`, `hold`, `member-lifetime`, `once`, retention basis |
 | `nexus-order-retry` | Operations, data and security | `placeOrder`, 5000 ms, 0 automatic retries, `manual-lookup`, 1000 ms, `hold`, `confirmed-abort-only`, basis |
 | `nexus-close-record` | Same as `nexus-mismatch` | `closeMismatch`, `reconciliation-log`, `attemptId`, `operatorRef,approverRef,confirmedAt,evidenceRef,reason,state`, `CLOSED_MISMATCH`, `once`, mismatch basis |
 | `nexus-replay-identity` | Operations, data, security and improvement plan | `writes`, `issuer,subject,operationId,generation,key_digest`, `no-raw-key`, 24 hours, 30 days, `reject-retired`, `hold`, key expiry basis |
@@ -153,9 +156,24 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 
 Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `independent` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `independent` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID.
 
-In OpenAPI, include each applicable basis in `x-nexus-requirements`. Match `x-nexus-order-retry` (`after409`, `minLookupMs`, `unknown`, `newKey`, `basis`) with the order budget and `x-max-retries`. Manual lookup after 409 never starts an order. In `x-nexus-admin-opening` list the `requires` stages, `approval`, `preIdentityPause` and `basis`. Only the old route can use the emergency exception before identity is available.
+When the two additional confirmations are adopted, give both the `approver` role and the
+`distinct-staff-id` check. Use `approve-mismatch` and `once-per-attempt` for `approveMismatch`,
+and `confirm-no-effect` and `finished-no-effect` for `confirmNoEffect`. The latter verifies that a
+non-order write has finished without effect. The owner must consent again before a new key
+can be used. Reference separate answers for the staff policy, additional permissions and retention.
+Keep unresolved cases. The 90 days start at case closure or privilege revocation. Keep the
+one-time reissue marker while the membership exists.
+
+In OpenAPI, include each applicable basis in `x-nexus-requirements`. Match `x-nexus-order-retry` (`after409`, `minLookupMs`, `unknown`, `newKey`, `basis`) with the order budget and `x-max-retries`. Manual lookup after 409 never starts an order. In `x-nexus-admin-opening` list the `requires` stages, `approval`, `preIdentityPause` and `basis`. Only the old route can use the emergency exception before identity is available. List `series-verified` directly at `AP-ADMIN` start in the migration plan.
 
 In the boundary redesign and operation contracts, mirror `nexus-registration-order` with `registerMember`, `replay,occupancy,duplicate,capacity`, 429, 409, 503, 429 for overlap and the precedence basis. Include all nine cells on each line of `nexus-grant-refusal`, including the Markdown separator.
+
+For occupancy, include `registerMember | rate-limit-exceeded | 429 | none | none | no` in
+`nexus-failure` in operations, data and security. In operations set `nexus-denial` recovery to
+`none`. Its basis and the corresponding `x-nexus-failure-basis` must match `x-nexus-admission.priorityBasis`.
+For exact names, include `products.name | duplicate-name | hold | pre-cutover` with the
+conflict basis in the operations, data and migration `nexus-legacy-check` tables. Add a
+matching `nexus-legacy-count` in data. Leave counts unknown until measured.
 
 Use a separate invariant for exact product names, including inactive products. Reference its ID in `x-nexus-conflict.invariant` and in the product creation command. Keep two recovery cases for creation. A `name-conflict` saves only `audit_outbox,replay`. A technical `stock-conflict` while creating initial stock rolls back with `none`. Neither case retries automatically. Check every Problem example against the registry URI, fixed title and status. Put distinctions such as occupancy and capacity in the example summary. Only a rate-based 429 carries retry guidance.
 

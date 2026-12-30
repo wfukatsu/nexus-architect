@@ -29,6 +29,11 @@ PRIVATE = {
     "closeMismatch": ["operator", "close-mismatch", "assigned-case", "independent", "once-per-attempt"],
     "approveReissue": ["approver", "approve-reissue", "assigned-case", "independent", "once-per-member"],
 }
+CONFIRMATIONS = {
+    "approveMismatch": ["approver", "approve-mismatch", "assigned-case", "distinct-staff-id", "once-per-attempt"],
+    "confirmNoEffect": ["approver", "confirm-no-effect", "assigned-case", "distinct-staff-id", "finished-no-effect"],
+}
+STAFF_HISTORY = ("entry", "days", "start", "unresolved", "reissueMarker", "cardinality", "basis")
 ORDER_RETRY = ("operationId", "timeoutMs", "automatic", "after409", "minLookupMs", "unknown", "newKey", "basis")
 CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "cardinality", "basis")
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
@@ -67,17 +72,30 @@ def prompt(phase):
                      "Separate name-conflict (audit_outbox,replay) from initial stock-conflict (none) in recovery.")
     if phase == "design-api":
         rules.append("Use the registered fixed title and status for every Problem example. Keep scenario labels "
-                     "in summary, outside the wire value. Omit retry hints on occupancy, capacity and pause.")
+                     "in summary, outside the wire value. Omit retry hints on occupancy, capacity and pause. "
+                     "Match the occupancy nexus-denial (none) and x-nexus-failure-basis to admission.priorityBasis.")
+    if phase in ("design-api", "design-microservices", "design-data-layer"):
+        rules.append("For exact-name uniqueness, include | nexus-legacy-check | products.name | duplicate-name "
+                     "| hold | pre-cutover | with the conflict basis. Supply nexus-legacy-count in data.")
+    if phase == "design-microservices":
+        rules.append("Require series-verified directly at AP-ADMIN start. Distinguish common reconciliation "
+                     "progress from terminal payment records linked by attempt ID.")
+    if phase == "design-infrastructure":
+        rules.append("Count manual order lookup as a protected read and submit as a write in the rate table.")
     if phase in ("design-api", "design-security", "design-data-layer"):
-        rules.append("Use nine cells including the tag on the header, separator and data of nexus-grant-refusal.")
+        rules.append("Use nine cells including the tag on the header, separator and data of nexus-grant-refusal. "
+                     "For occupancy include | nexus-failure | registerMember | rate-limit-exceeded | 429 | none | none | no |.")
     if phase in ("design-api", "design-security"):
         rules.append("Keep grant transitions in nexus-operator. In operations and security add | nexus-staff | "
                      + " | ".join(STAFF) + " | and | nexus-private-action | " + " | ".join(ACTION) +
-                     " | for confirmSaved, closeMismatch and approveReissue. Keep these off HTTP.")
+                     " | for confirmSaved, closeMismatch and approveReissue. If independently approved, add "
+                     "approveMismatch and confirmNoEffect under separate privileges. Keep these off HTTP.")
     if phase in ("design-api", "design-security", "design-data-layer"):
         rules.append("Mirror | nexus-order-retry | " + " | ".join(ORDER_RETRY) +
                      " | in operations, security and data. Match x-nexus-order-retry, x-timeout-ms and "
-                     "x-max-retries. Count manual lookup separately from automatic retry.")
+                     "x-max-retries. Count manual lookup separately from automatic retry. Exclude orders from "
+                     "retry allowances for other writes in every summary. When the staff retention policy is "
+                     "approved, mirror | nexus-staff-history | " + " | ".join(STAFF_HISTORY) + " |.")
     if phase in ("design-api", "design-security", "design-data-layer", "design-aggregate"):
         rules.append("Include | nexus-close-record | " + " | ".join(CLOSE_RECORD) +
                      " | alongside nexus-mismatch. Name the additional fields for dual confirmation.")
@@ -220,10 +238,25 @@ def extension(spec, key):
     return value if isinstance(value, dict) else {}
 
 
+def exposed_actions(parsed, actions):
+    """Keep private commands out of both operation IDs and aggregate command aliases."""
+    for op, loc, _, spec in parsed:
+        commands = spec.get("x-nexus-commands")
+        if op in actions or (isinstance(commands, list) and any(
+                isinstance(c, dict) and isinstance(c.get("command"), str) and c["command"] in actions
+                for c in commands)):
+            yield gap("private_action_conflict", op, loc)
+
+
 def staff_checks(files, parsed, answers):
     paths = (API, SECURITY)
-    if not any(tag in files.get(p, "") for p in paths
-               for tag in ("nexus-operator", "nexus-staff", "nexus-private-action")):
+    actions = PRIVATE | CONFIRMATIONS
+    yield from exposed_actions(parsed, actions)
+    history_paths = (*paths, DATA)
+    extended = any("nexus-staff-history" in files.get(p, "") or
+                   any(name in files.get(p, "") for name in CONFIRMATIONS) for p in history_paths)
+    if not extended and not any(tag in files.get(p, "") for p in paths
+                                for tag in ("nexus-operator", "nexus-staff", "nexus-private-action")):
         return
     row = access.table(files, API, "nexus-staff", STAFF).get("workbox")
     basis = row["fields"][-1] if row else ""
@@ -232,20 +265,27 @@ def staff_checks(files, parsed, answers):
     drift = mirrors(files, paths, "nexus-staff", STAFF, "workbox", policy)
     if drift or basis not in answers:
         yield gap("staff_policy_conflict", "workbox", *drift, row)
+    required = actions if extended else PRIVATE
+    approval_basis = ""
+    if extended:
+        approval = access.table(files, API, "nexus-private-action", ACTION).get("approveMismatch")
+        approval_basis = approval["fields"][-1] if approval else ""
+        history = access.table(files, API, "nexus-staff-history", STAFF_HISTORY).get("workbox")
+        history_basis = history["fields"][-1] if history else ""
+        drift = mirrors(files, history_paths, "nexus-staff-history", STAFF_HISTORY, "workbox",
+                        ["90", "closed-or-revoked", "hold", "member-lifetime", "once", history_basis])
+        if drift or history_basis not in answers or history_basis in (basis, approval_basis):
+            yield gap("staff_history_conflict", "workbox", *drift, history)
     # Grant transitions have their own manifest. These privileges must never become HTTP commands.
     for path in paths:
         rows = access.table(files, path, "nexus-private-action", ACTION)
-        for name in sorted(set(rows) | set(PRIVATE)):
+        for name in sorted(set(rows) | set(required)):
             record = rows.get(name)
-            if (not record or name not in PRIVATE or basis not in answers
-                    or record["fields"] != ["private-workbox", *PRIVATE[name], "audit", basis]):
+            decision = approval_basis if extended and name in CONFIRMATIONS else basis
+            if (not record or name not in required or decision not in answers
+                    or (name in CONFIRMATIONS and decision == basis)
+                    or record["fields"] != ["private-workbox", *required[name], "audit", decision]):
                 yield gap("private_action_conflict", name, record or dict(path=path))
-    for op, loc, _, spec in parsed:
-        commands = spec.get("x-nexus-commands")
-        if op in PRIVATE or (isinstance(commands, list) and any(
-                isinstance(c, dict) and isinstance(c.get("command"), str) and c["command"] in PRIVATE
-                for c in commands)):
-            yield gap("private_action_conflict", op, loc)
 
 
 def opening_dependencies(files):
@@ -258,11 +298,14 @@ def opening_dependencies(files):
             if not row or not required.issubset(row["fields"][0].split(",")):
                 yield row or dict(path=API)
     if milestones.MIGRATION in files:
-        providers = [(line, fields) for line, fields in milestones.rows(
-            files, milestones.MIGRATION, "nexus-step", milestones.HEADER)
-            if fields[0] == "migration" and "series-verified" in fields[4].split(",")]
+        steps = [(line, fields) for line, fields in milestones.rows(
+            files, milestones.MIGRATION, "nexus-step", milestones.HEADER) if fields[0] == "migration"]
+        providers = [(line, fields) for line, fields in steps if "series-verified" in fields[4].split(",")]
         if len(providers) != 1 or providers[0][1][1:3] != ["T-REG", "pass"]:
             yield dict(path=milestones.MIGRATION, line=providers[0][0] if providers else None)
+        for line, fields in steps:
+            if fields[1:3] == ["AP-ADMIN", "start"] and "series-verified" not in fields[5].split(","):
+                yield dict(path=milestones.MIGRATION, line=line)
 
 
 def policy_checks(files, parsed, answers):
@@ -355,12 +398,17 @@ def check(files, parsed):
             if not generation_matches(doc, spec, loc, expiry):
                 yield gap("generation_conflict", op, loc)
         if op == "registerMember" and ("x-nexus-admission" in spec or "x-replay-store" in spec):
-            yield from admission_checks(files, extension(spec, "admission"), answers, loc)
-            yield from projections.admission_order(files, extension(spec, "admission"), answers, loc)
+            admission = extension(spec, "admission")
+            yield from admission_checks(files, admission, answers, loc)
+            yield from projections.admission_order(files, admission, answers, loc)
+            yield from projections.occupancy_failure(files, spec, admission.get("priorityBasis"), answers, loc)
         if op in ("createProduct", "restockInventory") and ("x-nexus-conflict" in spec or "x-replay-store" in spec):
-            if op == "createProduct" and not projections.product_name(files, spec, extension(spec, "conflict")):
-                yield gap("product_name_conflict", op, loc, dict(path=API), dict(path=projections.AGG))
-            if not catalog_matches(op, doc, spec, extension(spec, "conflict"), answers):
+            conflict = extension(spec, "conflict")
+            if op == "createProduct":
+                yield from projections.name_cutover(files, conflict, answers, loc)
+                if not projections.product_name(files, spec, conflict):
+                    yield gap("product_name_conflict", op, loc, dict(path=API), dict(path=projections.AGG))
+            if not catalog_matches(op, doc, spec, conflict, answers):
                 yield gap("catalog_conflict", op, loc)
         if op == "placeOrder" and "x-nexus-settlement" in spec:
             if not payment_sequence(files.get(SECURITY, ""), extension(spec, "settlement").get("lastStartMs")):
