@@ -47,8 +47,8 @@ class ECControls(unittest.TestCase):
         self.assertEqual(findings(files), set())
         for path in (API, SEC):
             for token in ("approve-mismatch", "confirm-no-effect", "finished-no-effect",
-                          "distinct-staff-id | once", "OQ-032"):
-                changed = files[path].replace(token, "wrong")
+                          "distinct-staff-id", "OQ-032"):
+                changed = STAFF + APPROVAL.replace(token, "wrong") + HISTORY
                 self.assertIn("private_action_conflict", findings({**files, path: changed}), token)
             self.assertIn("private_action_conflict", findings({**files, path: STAFF + HISTORY}))
         for command in ("approveMismatch", "confirmNoEffect"):
@@ -56,8 +56,8 @@ class ECControls(unittest.TestCase):
             alias = {"x-nexus-commands": [{"command": command}]}
             self.assertIn("private_action_conflict", findings(files, "alias", alias))
         for path in (API, SEC, DATA):
-            for token in ("90", "closed-or-revoked", "hold", "member-lifetime", "once | OQ-033"):
-                changed = files[path].replace(token, "wrong")
+            for token in ("90", "closed-or-revoked", "hold", "member-lifetime", "once"):
+                changed = files[path].replace(HISTORY, HISTORY.replace(token, "wrong"))
                 self.assertIn("staff_history_conflict", findings({**files, path: changed}), token)
         for key, code in (("032", "private_action_conflict"), ("033", "staff_history_conflict")):
             self.assertIn(code, findings({**files, STORE: ledger.replace(key, "999")}))
