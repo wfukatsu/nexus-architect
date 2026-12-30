@@ -388,16 +388,17 @@ def check(files, parsed):
             if not generation_matches(doc, spec, loc, expiry):
                 yield gap("generation_conflict", op, loc)
         if op == "registerMember" and ("x-nexus-admission" in spec or "x-replay-store" in spec):
-            yield from admission_checks(files, extension(spec, "admission"), answers, loc)
-            yield from projections.admission_order(files, extension(spec, "admission"), answers, loc)
-            yield from projections.occupancy_failure(files, spec, extension(spec, "admission").get("priorityBasis"),
-                                                     answers, loc)
+            admission = extension(spec, "admission")
+            yield from admission_checks(files, admission, answers, loc)
+            yield from projections.admission_order(files, admission, answers, loc)
+            yield from projections.occupancy_failure(files, spec, admission.get("priorityBasis"), answers, loc)
         if op in ("createProduct", "restockInventory") and ("x-nexus-conflict" in spec or "x-replay-store" in spec):
+            conflict = extension(spec, "conflict")
             if op == "createProduct":
-                yield from projections.name_cutover(files, extension(spec, "conflict"), answers, loc)
-            if op == "createProduct" and not projections.product_name(files, spec, extension(spec, "conflict")):
-                yield gap("product_name_conflict", op, loc, dict(path=API), dict(path=projections.AGG))
-            if not catalog_matches(op, doc, spec, extension(spec, "conflict"), answers):
+                yield from projections.name_cutover(files, conflict, answers, loc)
+                if not projections.product_name(files, spec, conflict):
+                    yield gap("product_name_conflict", op, loc, dict(path=API), dict(path=projections.AGG))
+            if not catalog_matches(op, doc, spec, conflict, answers):
                 yield gap("catalog_conflict", op, loc)
         if op == "placeOrder" and "x-nexus-settlement" in spec:
             if not payment_sequence(files.get(SECURITY, ""), extension(spec, "settlement").get("lastStartMs")):
