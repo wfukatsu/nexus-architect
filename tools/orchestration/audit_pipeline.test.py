@@ -255,6 +255,35 @@ class Pipeline(unittest.TestCase):
             self.assertIn("work/context.md", batch["references"] + batch["paths"])
             self.assertNotIn("work/traceability.json", batch["paths"])
 
+    def test_provider_alias_and_missing_author_do_not_prove_independence(self):
+        import review_runs
+        actor = "reader-2"
+        receipt = dict(id="review", mode="audit", files={A: "", B: "", C: ""}, status="completed",
+                       assignments={actor: [A, B, C]}, providers={actor: "reader"},
+                       original_authors={A: "reader", B: "other"},
+                       reviews=[dict(agents={actor: dict(status="completed", started_at="now", dispatch="r",
+                                    result=dict(reviewed=[A, B, C], findings=[]))})])
+        self.assertEqual(review_runs.summarize(receipt, {}, [])["full_read"], 1)
+
+    def test_excluded_previous_finding_is_visible_without_widening_scope(self):
+        self.cfg.update(authors={A: ["other"]}, reviewers=["peer"],
+                        review_plan=dict(targets=[A], prior={"old": {"path": B}}))
+        result = self.report("plan")
+        self.assertEqual(result["dispatch"], "stop")
+        self.assertIn("prior-outside-scope", {item["code"] for item in result["findings"]})
+        self.assertNotIn(B, result["batches"][0]["paths"])
+
+    def test_projection_alone_marks_delta_and_japanese_decision_text(self):
+        self.write(C, "改訂後のOQ-001に従う")
+        self.cfg.update(dependencies={}, projections=[dict(source=A, path=B, keys=["write"], template="{value}")],
+                        authors={p: ["other"] for p in (A, B, C)}, editors={A: ["other"]},
+                        review_plan=dict(delta=True, targets=[A, B, C]), reviewers=["peer"])
+        result = self.report()
+        self.assertIn(C, result["decision_snapshot"]["OQ-001"]["paths"])
+        self.cfg["baseline"] = result["hashes"]
+        self.write(A, '{"write":{"retry":1}}')
+        self.assertIn(B, self.report("plan")["priority"])
+
     def test_regression_unparseable_mutant_never_counts_as_detection(self):
         self.cfg["facts"] = [dict(id="retry", source=dict(path=A, keys=["write", "retry"]),
                                   mirrors=[dict(path=B, keys=["write", "retry"])])]
