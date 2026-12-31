@@ -3,6 +3,7 @@ from adapters import require
 from audit_sources import issue, rows, strings
 from inputs import MAX_BYTES, digest
 from review_scope import input_bytes
+from design_checks import closure
 
 
 def eligible(path, cfg, changed):
@@ -63,7 +64,40 @@ def review_groups(cfg, targets, files):
     return sorted(todo, key=lambda g: (-sum(len(files[p].encode()) for p in g), sorted(g)))
 
 
-def plan(files, cfg, changed, findings):
+def select(project, files, cfg, inventory, targets, prior, findings):
+    """Prioritize affected claims. Only verified, unchanged and independent work can be skipped."""
+    policy = cfg["review_plan"]
+    outstanding = {item["path"] for item in prior.values()}
+    changed = set(inventory["changed"])
+    graph = {p: set(v) for p, v in inventory["impact"].items()}
+    for record in rows(cfg, "generated"):
+        for parent in record["sources"]:
+            graph.setdefault(parent, set()).add(record["path"])
+    for fact in rows(cfg, "facts"):
+        graph.setdefault(fact["source"]["path"], set()).update(r["path"] for r in rows(fact, "mirrors"))
+    for src, children in cfg.get("dependencies", {}).items():
+        graph.setdefault(src, set()).update(children)
+    for pair in groups(cfg):
+        for path in pair:
+            graph.setdefault(path, set()).update(pair)
+    priority = closure(graph, changed | outstanding) & files.keys()
+    unchanged = targets - priority
+    reused = set()
+    if cfg.get("baseline") and policy.get("reuse_audit"):
+        import comparison
+        run, previous = comparison.read_audit(project, policy["reuse_audit"])
+        qualified = comparison.snapshot(run)
+        flagged = {item["path"] for item in qualified["findings"]}
+        for path in unchanged - flagged:
+            independent = eligible(path, cfg, changed)
+            if files[path] == previous.get(path) and independent.intersection(qualified["coverage"].get(path, [])):
+                reused.add(path)
+    return dict(selection="delta" if cfg.get("baseline") else "full", priority=sorted(priority),
+                outstanding=sorted(outstanding), reused=sorted(reused), unverified=sorted(unchanged-reused))
+
+
+def plan(project, files, cfg, inventory, findings):
+    changed = inventory["changed"]
     policy = cfg.get("review_plan", {})
     limit = policy.get("limit_bytes", MAX_BYTES)
     require(type(limit) is int and 0 < limit <= MAX_BYTES, "invalid byte limit")
@@ -72,8 +106,16 @@ def plan(files, cfg, changed, findings):
     prior = policy.get("prior", {})
     require(isinstance(prior, dict) and all(v["path"] in files for v in prior.values()), "unbound opinion")
     require(targets and targets | refs <= files.keys(), "missing review input")
+    selection = {}
+    priority = targets
+    if policy.get("delta"):
+        selection = select(project, files, cfg, inventory, targets, prior, findings)
+        priority = set(selection["priority"])
+        targets = (targets | priority) - set(selection["reused"])
+        if not changed and not prior:
+            return dict(selection, batches=[], blocked=[], limit_bytes=limit, dispatch="stop")
     batches, blocked = [], []
-    for group in review_groups(cfg, targets, files):
+    for group in sorted(review_groups(cfg, targets, files), key=lambda g: not bool(g & priority)):
         actors = set.intersection(*(eligible(p, cfg, changed) for p in group))
         if not actors:
             findings.append(issue("no-independent-reviewer", sorted(group), "external"))
@@ -93,5 +135,6 @@ def plan(files, cfg, changed, findings):
                 blocked.append(batch["paths"])
             else:
                 batches.append(batch)
-    return dict(batches=batches, blocked=blocked, limit_bytes=limit, dispatch="stop" if blocked else "preview-only",
+    return dict(selection, batches=batches, blocked=blocked, limit_bytes=limit,
+                dispatch="stop" if blocked or findings or not batches else "preview-only",
                 plan_digest=digest([files, policy, batches, blocked]))

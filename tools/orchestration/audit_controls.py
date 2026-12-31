@@ -7,7 +7,7 @@ from audit_receipts import paired, typed_receipt
 from adapters import LAYERS, require
 from audit_sources import STM, from_json, issue, read, rows, strings
 from milestones import rows as table_rows
-from operation_contracts import API, RECOVERY_HEADER, operations, writes
+from operation_contracts import API, RECOVERY_HEADER, profile_operations, writes
 
 FAILURES = ("before-commit", "after-commit", "unknown", "expired-key", "conflict", "replay")
 
@@ -102,7 +102,8 @@ def failures(files, config, findings, *, detailed_recovery=False, explicit=True)
             findings.append(issue("missing-procedure-control", name, "decision", missing=absent))
     controls = index(config, "recovery", "operation")
     declared = declared_cases(files, findings, detailed_recovery=detailed_recovery)
-    actual = {name for name, _ in writes(files, list(operations(files)))} | set(declared) | set(controls)
+    parsed = list(profile_operations(files, config.get("profile", "generic")))
+    actual = {name for name, _ in writes(files, parsed)} | set(declared) | set(controls)
     for name in sorted(actual):
         cases = index(controls.get(name, {}), "cases", "failure")
         for case in FAILURES:

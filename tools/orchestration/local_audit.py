@@ -12,6 +12,7 @@ from adapters import require
 import audit_sources as sources
 import audit_controls
 import audit_trends
+import audit_feedback
 from audit_sources import issue, strings
 import consistency
 import design_checks
@@ -43,16 +44,26 @@ def candidate(files, config, inventory, findings):
 
 
 def run(action, project):
-    files, config = sources.snapshot(project, reports_required=action in ("validate", "decisions", "failures", "plan"))
+    files, config = sources.snapshot(project, reports_required=action in (
+        "validate", "decisions", "failures", "plan", "regressions", "dashboard"))
+    return inspect_snapshot(action, project, files, config)
+
+
+def inspect_snapshot(action, project, files, config):
     profile = config.get("profile", "generic")
     require(profile in ("generic", "ec"), "unknown audit profile")
     findings = []
     result = dict(action=action, profile=profile, delivery_approved=False, findings=findings)
+    if action == "regressions":
+        def validate(candidate):
+            return inspect_snapshot("validate", project, candidate, config)["findings"]
+        result.update(audit_feedback.regressions(files, config, findings, validate))
     if action in ("reconcile", "retrospective", "dashboard"):
         result.update(audit_trends.review(project, config, findings))
         if result.get("warnings"):
             result["unchecked"] = ["audit-comparability"]
         if action == "dashboard":
+            result["indicators"] = audit_feedback.indicators(project, files, config, result, findings)
             # The dashboard never includes citations, tracker notes or evidence contents.
             result.pop("topics", None)
             result.pop("review_rules_for", None)
@@ -88,7 +99,7 @@ def run(action, project):
                                       "external" if item["state"] == "measurement-pending" else "decision"))
     if action == "plan":
         inventory = sources.inventory(files, config, findings)
-        result.update(review_planning.plan(files, config, inventory["changed"], findings))
+        result.update(review_planning.plan(project, files, config, inventory, findings))
     if action == "validate":
         if not any(path.startswith("reports/") for path in files):
             findings.append(issue("no-design-reports", "reports/", "run"))
@@ -122,7 +133,7 @@ def run(action, project):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("action", choices=("validate", "decisions", "failures", "evidence", "plan",
+    parser.add_argument("action", choices=("validate", "decisions", "failures", "evidence", "plan", "regressions",
                                           "reconcile", "retrospective", "dashboard"))
     parser.add_argument("project", type=Path)
     args = parser.parse_args()
