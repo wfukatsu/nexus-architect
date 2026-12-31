@@ -62,6 +62,8 @@ EC用の検査では、回答済みの根拠と[各表の列と値](local-audit.
 
 試行IDで独立して扱う場合は、`nexus-close-owner` と同じ5文書に `nexus-attempt-store` を記す。決済領域の `attempt_store` に承認と終結の記録と専用手続きを置き、成功決済の子要素と操作から外す。成功行を取得・補作成せず、元の承認行をロックし、別職員の承認を確認して終結を一度だけ記録する。確認不能なら保留する。
 
+`nexus-close-replay` と決済の `attempt_store.replay` には同じ再要求規則を記す。再認可後、同じ根拠なら既存の終結を参照する。根拠の異なる新たな要求は拒否し、元の終結を維持して差異を照合する。`closeMismatch` と `approveReissue` は `distinct-staff-id` で別アカウントでも同じ職員IDを拒否する。`approveMismatch` がある場合は `closeMismatch` にも同じ承認の根拠を使う。
+
 登録操作と状態機械の枠・試行回数・会員ごとの再発行上限・結果不明時の保留・終端処理を照合する。書込み各操作の `planned-or-emergency-pause`（503）、登録の `occupancy`（429）と `grant-capacity`（503）の例から再試行案内を除く。
 
 登録の優先順は操作契約と境界設計の `nexus-registration-order` を照合する。商品名の完全一致は独立した不変条件として正例・負例を持たせ、商品登録のコマンドと復旧試験に結び付ける。エラー応答例ごとに登録簿の種別、固定タイトル、状態番号を確認する。判断の参照元を要約行に限定するときは `bindings` の `summaryPrefix` に行頭の文字列を指定する。該当する行は1行に限り、判断番号を省略せずに記す。

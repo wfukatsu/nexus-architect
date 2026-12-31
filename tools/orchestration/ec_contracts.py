@@ -8,7 +8,7 @@ import contract_semantics
 import milestones
 import ec_projections as projections
 from ec_projections import PRODUCT, gap
-from ec_profile import PAYMENT_RECORDS, independent_attempt_store
+from ec_profile import CLOSE_REPLAY, PAYMENT_RECORDS, independent_attempt_store
 import payment_evidence
 from operation_contracts import API
 from release_evidence import PLAN
@@ -32,8 +32,8 @@ STAFF = ("entry", "issuer", "audience", "revocation", "unavailable", "request", 
 ACTION = access.PRIVATE_ACTION
 PRIVATE = {
     "confirmSaved": ["operator", "saved-read", "assigned-case", "reauthorize-owner", "saved-only"],
-    "closeMismatch": ["operator", "close-mismatch", "assigned-case", "independent", "once-per-attempt"],
-    "approveReissue": ["approver", "approve-reissue", "assigned-case", "independent", "once-per-member"],
+    "closeMismatch": ["operator", "close-mismatch", "assigned-case", "distinct-staff-id", "once-per-attempt"],
+    "approveReissue": ["approver", "approve-reissue", "assigned-case", "distinct-staff-id", "once-per-member"],
 }
 CONFIRMATIONS = {
     "approveMismatch": ["approver", "approve-mismatch", "assigned-case", "distinct-staff-id", "once-per-attempt"],
@@ -108,7 +108,9 @@ def prompt(phase):
         rules.append("With an independent attempt store, mirror | nexus-attempt-store | "
                      + " | ".join(ATTEMPT_STORE) + " | alongside nexus-close-owner. Use the separate "
                      "decision and procedure contract in docs/local-audit.md. Lock the original approval "
-                     "by attemptId, verify distinct staff IDs and insert the closure at most once.")
+                     "by attemptId, verify distinct staff IDs and insert the closure at most once. Mirror "
+                     "| nexus-close-replay | command | same | changed | terminal | followup | basis | "
+                     "using Payment.attempt_store.replay. Reject changed input, keep the closure and review the discrepancy.")
         rules.append("In target architecture, operations, security, data and payment aggregate mirror "
                      "| nexus-close-owner | " + " | ".join(CLOSE_OWNER) +
                      " | for closeMismatch: common, reconciliation-log, payment, mismatch_approvals, "
@@ -167,7 +169,9 @@ def prompt(phase):
         rules.append("Keep grant transitions in nexus-operator. In operations and security add | nexus-staff | "
                      + " | ".join(STAFF) + " | and | nexus-private-action | " + " | ".join(ACTION) +
                      " | for confirmSaved, closeMismatch and approveReissue. If independently approved, add "
-                     "approveMismatch and confirmNoEffect under separate privileges. Keep these off HTTP.")
+                     "approveMismatch and confirmNoEffect under separate privileges. Require distinct-staff-id for "
+                     "closeMismatch and approveReissue. Use the approval basis for closeMismatch when approveMismatch "
+                     "is defined. Keep these off HTTP.")
     if phase in ("design-api", "design-security", "design-data-layer"):
         rules.append("Mirror | nexus-order-retry | " + " | ".join(ORDER_RETRY) +
                      " | in operations, security and data. Match x-nexus-order-retry, x-timeout-ms and "
@@ -433,7 +437,8 @@ def staff_checks(files, parsed, answers):
         rows = access.table(files, path, "nexus-private-action", ACTION)
         for name in sorted(set(rows) | set(required)):
             record = rows.get(name)
-            decision = approval_basis if extended and name in CONFIRMATIONS else basis
+            approval = name in CONFIRMATIONS or name == "closeMismatch"
+            decision = approval_basis if extended and approval else basis
             if (not record or name not in required or decision not in answers
                     or (name in CONFIRMATIONS and decision == basis)
                     or record["fields"] != ["private-workbox", *required[name], "audit", decision]):
@@ -506,6 +511,8 @@ def closure_checks(files, order_loc, order, present, compare):
     if present("nexus-attempt-store", owners) or '"attempt_store"' in files.get(projections.AGG, ""):
         basis, drift = compare(owners, "nexus-attempt-store", ATTEMPT_STORE, "closeMismatch", [
             "attemptId", "independent", "no-success-row", "lock-approval", "distinct-staff-id", "insert-once", "hold"])
+        drift.extend(mirrors(files, owners, "nexus-close-replay", ("command", *CLOSE_REPLAY, "basis"),
+                             "closeMismatch", [*CLOSE_REPLAY.values(), basis]))
         try:
             models = json.loads(files.get(projections.AGG, "{}"))["aggregates"]
             payment, = [model for model in models if model["name"] == "Payment"]

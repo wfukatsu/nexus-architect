@@ -27,12 +27,16 @@ def payment_records_match(members, commands):
                     and m.get("storage") == PAYMENT_RECORDS[m["name"]] for m in records))
 
 
+CLOSE_REPLAY = {"same": "read-existing", "changed": "reject-request", "terminal": "keep-closed", "followup": "review"}
+
+
 def independent_attempt_store(payment, basis):
     """The provider can succeed without creating the Payment aggregate in the primary DB."""
     store = payment["attempt_store"]
     if (store["basis"] != basis or store["lookup"] != "attemptId" or store["requires_payment"] is not False
             or store["creates_payment"] is not False or store["lock"] != PAYMENT_RECORDS["MismatchApproval"]
-            or store["unknown"] != "hold" or store["separation"] != "distinct-staff-id"):
+            or store["unknown"] != "hold" or store["separation"] != "distinct-staff-id"
+            or store.get("replay") != CLOSE_REPLAY):
         return False
     members = payment["members"]
     if (any(m["name"] in PAYMENT_RECORDS or m.get("storage") in PAYMENT_RECORDS.values() for m in members)

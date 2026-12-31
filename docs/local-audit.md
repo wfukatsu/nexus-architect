@@ -194,7 +194,14 @@ the successful payment's members and commands. Set `basis` to the same ID, `look
 Lock the unique approval and recheck the evidence and both staff identities before closure.
 Never insert a successful payment to reconcile an attempt.
 
-Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `independent` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `independent` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID.
+Mirror `nexus-close-replay | command | same | changed | terminal | followup | basis` beside
+each attempt store. For `closeMismatch`, copy the four fields of `attempt_store.replay`
+in that order and cite the attempt store decision. Use `read-existing`, `reject-request`,
+`keep-closed`, `review`. After reauthorization return the existing closure for identical
+evidence. Reject conflicting input and refer the discrepancy for review. The original
+terminal record stays closed and unchanged.
+
+Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `distinct-staff-id` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `distinct-staff-id` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID. When `approveMismatch` is defined, cite its basis on `closeMismatch` too.
 
 When the two additional confirmations are adopted, give both the `approver` role and the
 `distinct-staff-id` check. Use `approve-mismatch` and `once-per-attempt` for `approveMismatch`,
