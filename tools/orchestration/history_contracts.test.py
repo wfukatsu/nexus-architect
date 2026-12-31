@@ -151,6 +151,18 @@ class AggregateEvidence(unittest.TestCase):
                  "payment.md": self.report if report is None else report}
         return {e["kind"] for e in history.lifecycle_checks(files, {})}
 
+    def test_attempt_ids_belong_to_payment_approval_and_closure_records_only(self):
+        members = self.model["members"]
+        approval = dict(name="MismatchApproval", kind="entity", identity="attemptId", storage="mismatch_approvals")
+        closure = dict(name="MismatchClosure", kind="entity", identity="attemptId", storage="payment_mismatch_closures")
+        self.assertEqual(set(), self.issues(members=[*members, approval, closure]))
+        for records in ([approval], [closure], [approval, dict(closure, identity="id")],
+                        [approval, dict(closure, storage=approval["storage"])],
+                        [approval, dict(closure, kind="value")], [dict(approval, name="PaymentCopy"), closure]):
+            self.assertIn("lifecycle_conflict", self.issues(members=[*members, *records]))
+        self.assertIn("lifecycle_conflict", self.issues(
+            members=[dict(members[0], identity="attemptId"), *members[1:], approval, closure]))
+
     def test_primary_and_attempt_lookup_have_one_definition(self):
         self.assertEqual(set(), self.issues())
         repo = self.model["repository"]
