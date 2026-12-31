@@ -175,6 +175,58 @@ class Pipeline(unittest.TestCase):
         self.cfg["editors"] = {A: ["a"]}
         self.assertIn("no-independent-reviewer", self.codes("plan"))
 
+    def test_regression_requires_clean_original_and_detected_mutation(self):
+        self.cfg["facts"] = [dict(id="retry", source=dict(path=A, keys=["write", "retry"]),
+                                  mirrors=[dict(path=B, keys=["write", "retry"])])]
+        case = dict(key="I05", path=B, original="retry: 0", replacement="retry: 1", code="fact-drift")
+        self.cfg["regressions"] = [case]
+        before = (self.root / B).read_bytes()
+        r = self.report("regressions")
+        self.assertEqual(r.get("detected"), 1)
+        self.assertEqual((self.root / B).read_bytes(), before)
+        case["replacement"] = "retry: 0  "
+        self.assertIn("regression-missed", self.codes("regressions"))
+        self.write(B, "write: {retry: 1}")
+        self.assertIn("regression-baseline", self.codes("regressions"))
+
+    def test_dashboard_denominators_and_redaction(self):
+        old = dict(id="private-one", scope="x", snapshot="1", reviewed=1, total=1,
+                   findings=[dict(id="private-topic", key="k", action="run", severity="major")])
+        self.cfg.update(history=[old, dict(old, id="two", snapshot="2")], reviewers=["peer"],
+                        authors={A: ["other"]}, readings=[dict(reviewer="peer", full=[A])])
+        r = self.report("dashboard")
+        self.assertIn("indicators", r)
+        self.assertEqual(r["indicators"]["recurrence"], dict(numerator=1, denominator=1, ratio=1))
+        self.assertIsNone(r["indicators"]["evidence"]["ratio"])
+        self.assertEqual(r["indicators"]["full_read"]["numerator"], 1)
+        self.assertNotIn("private-", json.dumps(r))
+        self.cfg["history"][1]["scope"] = "different"
+        self.assertIsNone(self.report("dashboard")["indicators"]["recurrence"]["ratio"])
+
+    def test_delta_orders_indirect_impacts_and_unverified_inputs(self):
+        paths = [A, B, C, "work/context.md"]
+        self.cfg.update(authors={p: ["author"] for p in paths}, editors={A: ["editor"]},
+                        reviewers=["peer"], review_plan=dict(delta=True))
+        self.assertEqual(self.report("plan").get("selection"), "full")
+        self.cfg["baseline"] = self.report()["hashes"]
+        self.assertEqual(self.report("plan")["dispatch"], "stop")
+        self.cfg["review_plan"]["prior"] = {"k": {"path": C}}
+        self.assertIn(C, self.report("plan")["outstanding"])
+        self.write(A, "{}")
+        r = self.report("plan")
+        self.assertTrue({A, B, C} <= set(r["priority"]))
+        self.assertIn("work/context.md", r["unverified"])
+        self.assertEqual(set().union(*(b["paths"] for b in r["batches"])), set(paths))
+
+    def test_non_ec_profile_does_not_infer_registration_by_operation_name(self):
+        import operation_contracts
+        path = "reports/03_design/api-specifications/openapi/library.yaml"
+        files = {path: "paths: {/index: {post: {operationId: registerMember}}}"}
+        self.assertTrue(hasattr(operation_contracts, "profile_operations"))
+        self.assertFalse(next(operation_contracts.profile_operations(files, "generic"))[1]["registration"])
+        self.assertTrue(next(operation_contracts.profile_operations(files, "ec"))[1]["registration"])
+        self.assertFalse(any(s.startswith("ec-") for s in self.codes()))
+
 
 if __name__ == "__main__":
     unittest.main()
