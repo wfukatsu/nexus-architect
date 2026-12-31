@@ -64,7 +64,7 @@ def review_groups(cfg, targets, files):
     return sorted(todo, key=lambda g: (-sum(len(files[p].encode()) for p in g), sorted(g)))
 
 
-def select(project, files, cfg, inventory, targets, prior, findings):
+def select(project, files, cfg, inventory, targets, prior):
     """Prioritize affected claims. Only verified, unchanged and independent work can be skipped."""
     policy = cfg["review_plan"]
     outstanding = {item["path"] for item in prior.values()}
@@ -109,7 +109,7 @@ def plan(project, files, cfg, inventory, findings):
     selection = {}
     priority = targets
     if policy.get("delta"):
-        selection = select(project, files, cfg, inventory, targets, prior, findings)
+        selection = select(project, files, cfg, inventory, targets, prior)
         priority = set(selection["priority"])
         targets = (targets | priority) - set(selection["reused"])
         if not changed and not prior:

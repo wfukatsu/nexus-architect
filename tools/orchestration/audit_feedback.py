@@ -3,6 +3,7 @@ from collections import Counter
 
 from adapters import require
 import audit_controls
+import audit_sources
 from audit_sources import issue, rows
 import review_planning
 
@@ -44,7 +45,7 @@ def indicators(project, files, cfg, review, findings):
     values = dict.fromkeys(("recurrence", "resolution", "full_read", "evidence"), ratio())
     audits = review.get("audits", [])
     if review.get("comparable") and len(audits) >= 2:
-        current, last = (a["id"] for a in audits[-2:][::-1])
+        last, current = (a["id"] for a in audits[-2:])
         topics = review["topics"]
         previous = [t for t in topics if any(o["audit"] == last for o in t["opinions"])]
         repeated = sum(any(o["audit"] == current for o in t["opinions"]) for t in previous)
@@ -52,7 +53,6 @@ def indicators(project, files, cfg, review, findings):
                        for t in previous)
         values.update(recurrence=ratio(repeated, len(previous)), resolution=ratio(resolved, len(previous)))
     if "readings" in cfg:
-        import audit_sources
         changed = audit_sources.inventory(files, cfg, findings)["changed"]
         coverage = review_planning.reading_coverage(files, cfg, changed, findings)
         values["full_read"] = ratio(len(coverage["full"]), len(files))
