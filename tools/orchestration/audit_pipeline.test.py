@@ -164,14 +164,15 @@ class Pipeline(unittest.TestCase):
     def check_wire_limit(self, newline):
         self.cfg.update(authors={A: ["owner"], B: ["owner"], C: ["owner"]},
                         editors={}, cross_checks=[[A, B]], reviewers=["a", "owner"])
-        self.write(A, '{"item":"新規"}')
         ref = "work/context.md"
-        for path in (B, ref):
-            target = self.root / path
-            target.write_bytes(target.read_text(encoding="utf-8").replace("\n", newline).encode("utf-8"))
+        # JSON escapes both bytes of CRLF. Text-mode reads would normalize them to LF.
+        reports = {A: '{"item":"新規"}', B: f"write:{newline}  retry: 0{newline}"}
+        references = {ref: LEDGER.replace("\n", newline)}
+        for path, body in {**reports, **references}.items():
+            (self.root / path).write_bytes(body.encode("utf-8"))
         prior = {"key": {"path": A, "evidence": "変更"}}
-        size = sum(len(json.dumps(obj, ensure_ascii=False).encode()) for obj in (
-            {p: (self.root / p).read_text() for p in (A, B)}, prior, {ref: LEDGER}))
+        size = sum(len(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+                   for obj in (reports, prior, references))
         self.cfg["review_plan"] = dict(limit_bytes=size, targets=[A, B, C], references=[ref], prior=prior)
         r = self.report("plan")
         self.assertIn("batches", r)
