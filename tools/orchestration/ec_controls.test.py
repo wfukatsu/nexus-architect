@@ -13,9 +13,10 @@ ANSWERS = "| OQ-031 | Decision | answered | Adopted |\n| OQ-032 | Other | answer
 LOC = {"method": "post", "path": "reports/03_design/api-specifications/openapi/shop.yaml", "line": 3}
 STAFF = """| nexus-staff | workbox | staff-issuer | staff-audience | open-and-execute | deny | operations | security | independent-admin | distinct-staff-id | OQ-031 |
 | nexus-private-action | confirmSaved | private-workbox | operator | saved-read | assigned-case | reauthorize-owner | saved-only | audit | OQ-031 |
-| nexus-private-action | closeMismatch | private-workbox | operator | close-mismatch | assigned-case | independent | once-per-attempt | audit | OQ-031 |
-| nexus-private-action | approveReissue | private-workbox | approver | approve-reissue | assigned-case | independent | once-per-member | audit | OQ-031 |
+| nexus-private-action | closeMismatch | private-workbox | operator | close-mismatch | assigned-case | distinct-staff-id | once-per-attempt | audit | OQ-031 |
+| nexus-private-action | approveReissue | private-workbox | approver | approve-reissue | assigned-case | distinct-staff-id | once-per-member | audit | OQ-031 |
 """
+EXECUTION = STAFF.replace("once-per-attempt | audit | OQ-031", "once-per-attempt | audit | OQ-032")
 APPROVAL = """| nexus-private-action | approveMismatch | private-workbox | approver | approve-mismatch | assigned-case | distinct-staff-id | once-per-attempt | audit | OQ-032 |
 | nexus-private-action | confirmNoEffect | private-workbox | approver | confirm-no-effect | assigned-case | distinct-staff-id | finished-no-effect | audit | OQ-032 |
 """
@@ -41,6 +42,122 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_registration_rate_and_occupancy_hints_are_distinct(self):
+        base = dict(type="https://ec.example.invalid/problems/rate-limit-exceeded", title="Limit", status=429)
+        examples = {"rate-limit-exceeded": {"value": dict(base, retry_after_ms=1000)},
+                    "occupancy": {"value": dict(base)}}
+        response = {"headers": {"retry-after": {"schema": {"type": "integer", "minimum": 1}}},
+                    "content": {"application/problem+json": {"examples": examples}}}
+        spec = {"x-replay-store": True, "responses": {"429": response}}
+        code = "registration_hint_conflict"
+
+        def check(value):
+            issues = ec.reply_checks({}, dict(spec, responses={"429": value}), "registerMember", LOC)
+            return code in {issue["kind"] for issue in issues}
+
+        self.assertFalse(check(response))
+        for headers in ({}, {"Retry-After": {"required": True}}, {"Retry-After": {}, "retry-after": {}}):
+            self.assertTrue(check(dict(response, headers=headers)))
+        for name, field, bad in (("rate-limit-exceeded", "retry_after_ms", 0),
+                                 ("rate-limit-exceeded", "retry_after_ms", True),
+                                 ("occupancy", "retry_after_ms", 1000), ("occupancy", "memberId", "123")):
+            body = dict(examples[name]["value"], **{field: bad})
+            changed = {**examples, name: {"value": body}}
+            self.assertTrue(check(dict(response, content={"application/problem+json": {"examples": changed}})))
+        del examples["rate-limit-exceeded"]
+        self.assertTrue(check(response))
+
+    def test_security_events_follow_retention_and_catalog_ownership(self):
+        columns = {
+            "approval_history": ("workbox", "audit", "case-closed", "90-days", "review"),
+            "staff_role_history": ("staff", "audit", "revoked", "90-days", "review"),
+            "mismatch_approvals": ("Payment", "business", "approved", "dedup-required", "retain"),
+            "payment_mismatch_closures": ("Payment", "business", "closed", "dedup-required", "retain"),
+            "no_effect_confirmations": ("common", "business", "confirmed", "dedup-required", "retain"),
+            "reissue_approvals": ("Member", "business", "approved", "dedup-required", "retain"),
+            "reissue_markers": ("Member", "business", "reissued", "member-lifetime", "retain"),
+        }
+        actions = ("confirmSaved", "staffRoleChange", "approveMismatch", "closeMismatch",
+                   "confirmNoEffect", "approveReissue", "reissueGrant")
+        data = security = ""
+        for action, (name, (owner, kind, start, duration, expiry)) in zip(actions, columns.items()):
+            rule = f"{start} | {duration} | hold | {expiry} | OQ-031 |\n"
+            data += f"| nexus-retention | {name} | {owner} | {kind} | key | {rule}"
+            security += f"| nexus-staff-audit | {action} | {name} | {owner} | {kind} | {rule}"
+        catalog = ("|BC-04|Members|Master|users, reissue_approvals, reissue_markers|ops|-|-|\n"
+                   "|BC-05|Payment|Integration|payments、mismatch_approvals、payment_mismatch_closures|ops|-|-|\n"
+                   "|common|Replay|Supporting|request_results, no_effect_confirmations|ops|-|-|\n")
+        files = {DATA: data, SEC: security, ec.ARCHITECTURE: catalog}
+        audit, owner = "staff_audit_conflict", "service_owner_conflict"
+        self.assertFalse(findings(files) & {audit, owner})
+        for line in security.splitlines():
+            self.assertIn(audit, findings({**files, SEC: security.replace(line, "")}))
+        for field in ("case-closed", "revoked", "business", "hold", "90-days", "review", "Member", "OQ-031"):
+            self.assertIn(audit, findings({**files, SEC: security.replace(field, "wrong")}), field)
+        swap = security.replace("confirmSaved", "temp").replace("closeMismatch", "confirmSaved")
+        self.assertIn(audit, findings({**files, SEC: swap.replace("temp", "closeMismatch")}))
+        for name in list(columns)[2:]:
+            for bad in (catalog.replace(name, name + "_old"), catalog.replace(name, "") + name,
+                        catalog.replace("users,", "users, " + name + ",") if "reissue" not in name
+                        else catalog.replace("payments、", "payments、" + name + "、")):
+                self.assertIn(owner, findings({**files, ec.ARCHITECTURE: bad}), name)
+        self.assertIn("nexus-staff-audit", ec.prompt("design-security"))
+
+    def test_registration_metrics_keep_the_reason_internal(self):
+        row = ("| nexus-registration-429 | registerMember | rate-limit-exceeded | rate-only | "
+               "rate,occupancy | internal | cause-only | OQ-031 |\n")
+        docs = (API, SEC, DATA, ec.access.INFRA, ec.projections.PROBLEMS)
+        files = dict.fromkeys(docs, row)
+        code = "registration_metrics_conflict"
+        self.assertNotIn(code, findings(files))
+        for path in docs:
+            self.assertIn(code, findings({**files, path: ""}))
+        for token in ("rate-limit-exceeded", "rate-only", "rate,occupancy", "internal", "cause-only", "OQ-031"):
+            self.assertIn(code, findings(dict.fromkeys(docs, row.replace(token, "wrong"))), token)
+        self.assertIn(code, findings({**files, STORE: ANSWERS.replace("answered", "deferred")}))
+
+    def test_no_effect_requires_the_original_attempt_and_each_writes_own_proof(self):
+        writes = {
+            "registerMember": ("member-read", "users,grant_tasks,replay", "occupancy", "none"),
+            "createProduct": ("catalog-inventory-read", "products,inventory,product_ledger,audit_outbox,replay",
+                              "none", "outbox-and-receipt"),
+            "restockInventory": ("inventory-read", "inventory,inventory_audit,audit_outbox,replay",
+                                 "none", "outbox-and-receipt"),
+            "suspendProduct": ("catalog-read", "products,product_ledger,product_audit,audit_outbox,replay",
+                               "none", "outbox-and-receipt"),
+            "resumeProduct": ("catalog-read", "products,product_ledger,product_audit,audit_outbox,replay",
+                              "none", "outbox-and-receipt"),
+        }
+        confirmation, evidence = "", ""
+        for op, (reader, stores, capacity, delivery) in writes.items():
+            confirmation += (
+                f"| nexus-confirmation | {op} | assigned-operator | reauthorize | saved-only | manual | manual | "
+                "hold | confirmed-no-effect | OQ-031 | saved-read | confirmNoEffect | approver | confirm-no-effect | "
+                "distinct-staff-id | finished-no-effect | required | OQ-032 |\n"
+                f"| nexus-outcome | {op} | success | none | {stores} | none | 200 |\n")
+            evidence += (f"| nexus-no-effect | {op} | terminal-no-commit | {reader} | {stores} | {capacity} | "
+                         f"{delivery} | hold | OQ-032 |\n")
+        paths = (DATA, API, SEC)
+        valid = confirmation + evidence
+        code = "no_effect_conflict"
+        self.assertNotIn(code, findings(dict.fromkeys(paths, valid)))
+        self.assertIn(code, findings(dict.fromkeys(paths, confirmation)))
+        for path in paths:
+            self.assertIn(code, findings({**dict.fromkeys(paths, valid), path: confirmation}))
+        for before, after in (("terminal-no-commit", "response-missing"), ("occupancy", "none"),
+                              ("outbox-and-receipt", "outbox"), ("inventory-read", "member-read"),
+                              ("product_ledger,", ""), ("hold", "allow"), ("OQ-032", "OQ-031")):
+            self.assertIn(code, findings(dict.fromkeys(paths, confirmation + evidence.replace(before, after))), before)
+        for op in writes:
+            missing = "".join(row for row in evidence.splitlines(True) if f"| {op} |" not in row)
+            self.assertIn(code, findings(dict.fromkeys(paths, confirmation + missing)), op)
+        extra = evidence.splitlines()[0].replace("registerMember", "placeOrder")
+        self.assertIn(code, findings(dict.fromkeys(paths, valid + extra)))
+        self.assertIn(code, findings(dict.fromkeys(paths, confirmation.replace("users,", "users,addresses,") + evidence)))
+        self.assertIn(code, findings({**dict.fromkeys(paths, valid), STORE: ANSWERS.replace("answered", "deferred")}))
+        for phase in ("design-api", "design-data-layer", "design-security"):
+            self.assertIn("nexus-no-effect", ec.prompt(phase))
+
     def test_projection_owners_get_the_ec_scope_and_checks(self):
         for phase, fields in {
             "design-state-machine": ("reissuesPerMember", "memberId", "original receipt"),
@@ -71,7 +188,7 @@ class ECControls(unittest.TestCase):
                                commands=[dict(name=c, writes_record=n) for c, n, _, _ in actions],
                                members=[dict(name=n, kind="entity", storage=s, identity=i) for _, n, s, i in actions]))
         model = json.dumps(dict(aggregates=models))
-        files = {STORE: ledger, API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
+        files = {STORE: ledger, API: EXECUTION + APPROVAL + HISTORY, SEC: EXECUTION + APPROVAL + HISTORY,
                  DATA: HISTORY + retention, ec.projections.AGG: model}
         self.assertFalse(findings(files) & {"record_owner_conflict", "retention_conflict"})
         for old, new in (("business", "audit"), ("dedup-required", "90-days"), ("hold", "delete"),
@@ -83,6 +200,73 @@ class ECControls(unittest.TestCase):
         for old in ("reissue_markers", "mismatch_approvals", "originalReceiptId", "reissueGrant", "approveMismatch"):
             self.assertIn("record_owner_conflict", findings({**files, ec.projections.AGG: model.replace(old, "other")}))
         self.assertIn("nexus-retention", ec.prompt("design-data-layer"))
+        revised = retention.replace("approval_history | workbox", "approval_history | common").replace(
+            "staff_role_history | staff", "staff_role_history | staff-registry").replace(
+            "stage | revoked", "stage | closed-or-revoked").replace("review | OQ-033", "review | OQ-034")
+        revised += ("| nexus-retention | abort_marker | common | business | attemptId | aborted | "
+                    "generation-closed-and-last-response-expired | hold | review | OQ-035 |\n"
+                    "| nexus-retention | reconciliation-log | common | audit | attemptId,sequence | "
+                    "case-closed | 90-days | hold | review | OQ-035 |\n")
+        decisions = ledger + "| OQ-034 | Owners | answered | Yes |\n| OQ-035 | Records | answered | Yes |\n"
+        current = {**files, STORE: decisions, DATA: HISTORY + revised}
+        self.assertNotIn("retention_conflict", findings(current))
+        for old in ("approval_history | common", "staff-registry", "closed-or-revoked",
+                    "generation-closed-and-last-response-expired", "attemptId,sequence", "aborted", "review"):
+            bad = revised.replace(old, "approval_history | wrong" if "|" in old else "wrong")
+            self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + bad}), old)
+        for record in ("approval_history", "staff_role_history", "abort_marker", "reconciliation-log"):
+            missing = "".join(row for row in revised.splitlines(True) if record not in row)
+            self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + missing}), record)
+        no_progress = "".join(row for row in revised.splitlines(True) if "OQ-035" not in row)
+        self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + no_progress,
+                                                     ec.ARCHITECTURE: "|common|Replay|Supporting|request_results, "
+                                                                      "abort_marker|ops|-|-|"}))
+        for key in ("OQ-034", "OQ-035"):
+            self.assertIn("retention_conflict", findings({**current, STORE: decisions.replace(key, "OQ-036")}))
+            self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + revised.replace(key, "OQ-033")}))
+
+    def test_mismatch_can_close_without_loading_or_creating_a_payment(self):
+        policy = ("| nexus-attempt-store | closeMismatch | attemptId | independent | no-success-row | "
+                  "lock-approval | distinct-staff-id | insert-once | hold | OQ-032 |\n"
+                  "| nexus-close-replay | closeMismatch | read-existing | reject-request | "
+                  "keep-closed | review | OQ-032 |\n")
+        store = dict(basis="OQ-032", lookup="attemptId", requires_payment=False, creates_payment=False,
+                     lock="mismatch_approvals", separation="distinct-staff-id", unknown="hold",
+                     replay=dict(same="read-existing", changed="reject-request", terminal="keep-closed",
+                                 followup="review"),
+                     records=[dict(name=name, kind="entity", identity="attemptId", storage=table)
+                              for name, table in ec.PAYMENT_RECORDS.items()],
+                     procedures=[dict(name="approveMismatch", actor="approver", writes_record="MismatchApproval",
+                                      mode="insert-once"),
+                                 dict(name="closeMismatch", actor="operator", writes_record="MismatchClosure",
+                                      mode="insert-once")])
+        payment = dict(name="Payment", members=[dict(name="Payment", kind="root", identity="id")],
+                       commands=[dict(name="recordSuccess")], attempt_store=store)
+        docs = dict.fromkeys((API, DATA, SEC, ec.PAYMENT, ec.ARCHITECTURE), policy)
+        key = ec.projections.AGG
+        files = {**docs, key: json.dumps(dict(aggregates=[payment]))}
+        code = "attempt_store_conflict"
+        self.assertNotIn(code, findings(files))
+        for key_name, value in store["replay"].items():
+            for path in files:
+                bad = files[path].replace(value, "overwrite")
+                self.assertIn(code, findings({**files, path: bad}), (path, key_name))
+        for path in files:
+            self.assertIn(code, findings({**files, path: ""}), path)
+        for field, value in (("requires_payment", True), ("requires_payment", 0), ("creates_payment", True),
+                             ("lookup", "id"), ("lock", "payments"), ("unknown", "create"),
+                             ("separation", "same-account"), ("basis", "OQ-031"), ("records", [])):
+            bad = dict(payment, attempt_store={**store, field: value})
+            self.assertIn(code, findings({**docs, key: json.dumps(dict(aggregates=[bad]))}), field)
+        for old in ("mismatch_approvals", "payment_mismatch_closures", "approveMismatch", "closeMismatch",
+                    "insert-once", "approver", "operator"):
+            self.assertIn(code, findings({**files, key: files[key].replace(old, "wrong")}), old)
+        for field, duplicate in (("members", store["records"][0]), ("commands", store["procedures"][1])):
+            bad = {**payment, field: payment[field] + [duplicate]}
+            self.assertIn(code, findings({**docs, key: json.dumps(dict(aggregates=[bad]))}))
+        self.assertIn(code, findings({**files, STORE: ANSWERS.replace("answered", "deferred")}))
+        for phase in ("design-microservices", "design-api", "design-security", "design-data-layer", "design-aggregate"):
+            self.assertIn("nexus-attempt-store", ec.prompt(phase))
 
     def test_payment_owns_the_only_terminal_record(self):
         owner = ("| nexus-close-owner | closeMismatch | common | reconciliation-log | payment | "
@@ -110,6 +294,37 @@ class ECControls(unittest.TestCase):
         for phase in ("design-microservices", "design-api", "design-data-layer", "design-security", "design-aggregate"):
             self.assertIn("nexus-close-owner", ec.prompt(phase))
 
+    def test_same_candidate_is_required_from_pre_up_through_initial_supply(self):
+        policy = ("| nexus-candidate | placeOrder | PRE-UP | candidate-frozen | digest | apply-and-verify | "
+                  "repeat-regression-drill-budget | hold | OQ-032 |\n")
+        migration, guide = ec.milestones.MIGRATION, ec.milestones.GUIDE
+        docs = (migration, guide, API, SEC, PLAN)
+        steps = ["PRE-REG", "PRE-DRILL", "PLAN-LIMIT", "T-03", "T-03A", "T-05", "T-06", "T-07",
+                 "T-UP", "T-REG", "T-08", "T-09", "T-10", "T-OV2"]
+        nodes = ("|nexus-step|migration|PRE-UP|pass|2|pre-series-ready,candidate-frozen|-|-|\n" +
+                 "".join(f"|nexus-step|migration|{step}|start|{i}|-|candidate-frozen|-|\n"
+                         for i, step in enumerate(steps, 3)))
+        deploy = ("|nexus-step|initial|I-SUPPLY|start|1|-|migration/candidate-frozen|-|\n"
+                  "|nexus-step|initial|I-APP|start|3|-|migration/candidate-frozen|-|\n")
+        code = "candidate_digest_conflict"
+        files = dict.fromkeys(docs, policy)
+        files[migration] += nodes
+        files[guide] += deploy
+        self.assertNotIn(code, findings(files))
+        for path in docs:
+            self.assertIn(code, findings({**files, path: files[path].replace(policy, "")}))
+        for token in ("PRE-UP", "digest", "apply-and-verify", "repeat-regression-drill-budget", "hold"):
+            self.assertIn(code, findings({p: s.replace(token, "other") for p, s in files.items()}))
+        for path in (migration, guide):
+            for line in files[path].splitlines()[1:]:
+                with self.subTest(step=line.split("|")[3]):
+                    bad = files[path].replace(line, line.replace("candidate-frozen", "unrelated"))
+                    self.assertIn(code, findings({**files, path: bad}))
+        self.assertIn(code, findings({**files, STORE: ANSWERS.replace("answered", "deferred")}))
+        for phase in ("design-microservices", "design-api", "design-security",
+                      "design-infrastructure", "integrate-evaluations"):
+            self.assertIn("nexus-candidate", ec.prompt(phase))
+
     def test_preclosure_drill_is_reachable_without_target_closure(self):
         policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
                   "business-and-operations | remaining-budget | OQ-031 |\n")
@@ -124,10 +339,11 @@ class ECControls(unittest.TestCase):
             ("T-03A", "application-hardened", "legacy-closed,deploy-clearance"),
         ]
         path = ec.milestones.MIGRATION
-        docs = (path, ec.milestones.GUIDE, API, SEC)
+        docs = (path, ec.milestones.GUIDE, API, SEC, PLAN)
 
-        def check(sequence, rows=policy, ledger=ANSWERS):
+        def check(sequence, rows=policy, ledger=ANSWERS, plan=policy):
             files = dict.fromkeys(docs, rows)
+            files[PLAN] = plan
             files[STORE] = ledger
             files[path] += "| nexus-cutover | placeOrder | legacy-closed | application-hardened | tested | OPEN | unknown |\n"
             for i, (name, output, needs) in enumerate(sequence):
@@ -136,6 +352,9 @@ class ECControls(unittest.TestCase):
             return "preflight_conflict" in findings(files)
 
         self.assertFalse(check(steps))
+        self.assertTrue(check(steps, plan=""))
+        self.assertTrue(check(steps, plan=policy.replace("isolated", "target")))
+        self.assertTrue(check(steps, plan=policy.replace("OQ-031", "OQ-032")))
         for i, deps in ((1, "deploy-clearance"), (2, "pre-auth-verified"),
                         (3, "pre-series-ready,legacy-closed"), (4, "pre-series-ready"),
                         (5, "stop-measured"), (6, "-"), (7, "deploy-clearance")):
@@ -155,18 +374,37 @@ class ECControls(unittest.TestCase):
         self.assertTrue(check(steps, rows=""))
         self.assertTrue(check(steps, rows=policy.replace("same-digest", "any-image")))
         self.assertTrue(check(steps, ledger=ANSWERS.replace("answered", "deferred")))
-        for phase in ("design-microservices", "design-infrastructure", "design-security", "design-api"):
+        for phase in ("design-microservices", "design-infrastructure", "design-security", "design-api",
+                      "integrate-evaluations"):
             self.assertIn("nexus-preflight", ec.prompt(phase))
+
+    def test_deployment_summary_cites_rehearsal_and_freeze_decisions(self):
+        guide = ec.milestones.GUIDE
+        policies = ("\n## Gates\n| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
+                    "business-and-operations | remaining-budget | OQ-031 |\n"
+                    "| nexus-candidate | placeOrder | PRE-UP | candidate-frozen | digest | apply-and-verify | "
+                    "repeat-regression-drill-budget | hold | OQ-032 |\n")
+        summary = "## ELI5 — Overview\nOQ-031・OQ-032\n"
+        code = "deployment_basis_missing"
+        self.assertNotIn(code, findings({guide: summary + policies}))
+        for bad in ("", summary.replace("OQ-031", "OQ-0310"), summary.replace("OQ-032", "OQ-033"),
+                    summary.replace("OQ-031", "## Next\nOQ-031")):
+            self.assertIn(code, findings({guide: bad + policies}))
+        self.assertNotIn(code, findings({guide: "## ELI5\nNo migration yet."}))
 
     def test_independent_approval_and_retention(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
-        files = {API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
+        files = {API: EXECUTION + APPROVAL + HISTORY, SEC: EXECUTION + APPROVAL + HISTORY,
                  DATA: HISTORY, STORE: ledger}
         self.assertEqual(findings(files), set())
         for path in (API, SEC):
+            for effect in ("once-per-attempt", "once-per-member"):
+                weak = files[path].replace("distinct-staff-id | " + effect, "independent | " + effect)
+                self.assertIn("private_action_conflict", findings({**files, path: weak}), effect)
+            self.assertIn("private_action_conflict", findings({**files, path: STAFF + APPROVAL + HISTORY}))
             for token in ("approve-mismatch", "confirm-no-effect", "finished-no-effect",
                           "distinct-staff-id", "OQ-032"):
-                changed = STAFF + APPROVAL.replace(token, "wrong") + HISTORY
+                changed = EXECUTION + APPROVAL.replace(token, "wrong") + HISTORY
                 self.assertIn("private_action_conflict", findings({**files, path: changed}), token)
             self.assertIn("private_action_conflict", findings({**files, path: STAFF + HISTORY}))
         for command in ("approveMismatch", "confirmNoEffect"):

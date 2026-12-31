@@ -7,18 +7,93 @@ import history_contracts as history
 import milestones
 import transaction_rules as transactions
 from audit_sources import AGG
-from contract_semantics import local
+from contract_semantics import OUTCOME, local
 from operation_contracts import API, RECOVERY_HEADER, SPECS
 
 PRODUCT = "reports/03_design/aggregates/aggregate-product.md"
 BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
 PROBLEMS = SPECS + "problem-types.md"
+STAFF_AUDIT = ("event", "record", "owner", "category", "start", "retention", "unresolved", "expiry", "basis")
+STAFF_RECORDS = {
+    "staffRoleChange": "staff_role_history", "confirmSaved": "approval_history",
+    "approveMismatch": "mismatch_approvals", "closeMismatch": "payment_mismatch_closures",
+    "confirmNoEffect": "no_effect_confirmations", "approveReissue": "reissue_approvals",
+    "reissueGrant": "reissue_markers",
+}
+OWNER_TABLES = {"Payment": "payments", "Member": "users", "common": "request_results"}
 PRIORITY = ("operationId", "order", "occupancy", "duplicate", "capacity", "overlap", "basis")
+NO_EFFECT = ("operationId", "claim", "reader", "primary", "capacity", "delivery", "uncertain", "basis")
+SALE_PROOF = ("catalog-read", "products,product_ledger,product_audit,audit_outbox,replay")
+WRITE_PROOFS = {
+    "registerMember": ("member-read", "users,grant_tasks,replay"),
+    "createProduct": ("catalog-inventory-read", "products,inventory,product_ledger,audit_outbox,replay"),
+    "restockInventory": ("inventory-read", "inventory,inventory_audit,audit_outbox,replay"),
+    "suspendProduct": SALE_PROOF,
+    "resumeProduct": SALE_PROOF,
+}
 
 
 def gap(code, subject, *locations):
     return dict(topic="ec-contract", kind=code, severity="critical", operations=[subject],
                 locations=[dict(path=r["path"], line=r.get("line")) for r in locations if r])
+
+
+def staff_audit_checks(files, records):
+    """The event table projects retention, without repeating the storage key column."""
+    events = access.table(files, access.SECURITY, "nexus-staff-audit", STAFF_AUDIT)
+    for name in sorted(events.keys() | STAFF_RECORDS.keys()):
+        row, record = events.get(name), STAFF_RECORDS.get(name)
+        source = records.get(record)
+        if not row or not source or row["fields"] != [record, *source["fields"][:2], *source["fields"][3:]]:
+            yield gap("staff_audit_conflict", name, row or dict(path=access.SECURITY),
+                      source or dict(path=access.DATA))
+
+
+def catalog_owners(files, path, records):
+    """Read only the owned tables column. Mentions in dependencies do not confer ownership."""
+    rows = []
+    for index, raw in enumerate(files.get(path, "").splitlines(), 1):
+        cells = [c.strip() for c in raw.strip().strip("|").split("|")]
+        if len(cells) == 7 and not cells[0].startswith("nexus-"):
+            tables = re.findall(r"[a-zA-Z0-9_-]+", cells[3])
+            rows.append((index, tables))
+    for name, source in records.items():
+        anchor = OWNER_TABLES.get(source["fields"][0])
+        if not anchor:
+            continue
+        owners = [(index, tables) for index, tables in rows if name in tables]
+        if len(owners) != 1 or anchor not in owners[0][1]:
+            yield gap("service_owner_conflict", name, source, dict(path=path, line=owners[0][0] if owners else None))
+
+
+def no_effect_checks(files, answers):
+    """A missing replay entry cannot establish that a write had no effect."""
+    paths = transactions.DOCUMENTS
+    confirmations = {p: transactions.confirmation_table(files, p) for p in paths}
+    proofs = {p: access.table(files, p, "nexus-no-effect", NO_EFFECT) for p in paths}
+    if not any(proofs.values()) and not any(
+            "confirmed-no-effect" in row["fields"] for table in confirmations.values() for row in table.values()):
+        return
+    outcomes = {p: access.table(files, p, "nexus-outcome", OUTCOME, keys=2) for p in paths}
+    for op in sorted(set().union(*proofs.values()) - WRITE_PROOFS.keys()):
+        yield gap("no_effect_conflict", op, *(table.get(op) for table in proofs.values()))
+    for op, (reader, stores) in WRITE_PROOFS.items():
+        registration = op == "registerMember"
+        expected = ["terminal-no-commit", reader, stores, "occupancy" if registration else "none",
+                    "none" if registration else "outbox-and-receipt", "hold"]
+        basis = confirmations[API].get(op, {}).get("fields", [None])[-1]
+        drift = []
+        for path in paths:
+            proof = proofs[path].get(op)
+            restart = confirmations[path].get(op, {}).get("fields", [])
+            success = outcomes[path].get((op, "success"))
+            if (basis not in answers or len(restart) != len(transactions.CONFIRM_SEPARATE) - 1
+                    or restart[6] != "confirmed-no-effect" or restart[-1] != basis
+                    or not proof or proof["fields"] != [*expected, basis]
+                    or not success or set(milestones.names(success["fields"][1])) != set(stores.split(","))):
+                drift.append(proof or dict(path=path))
+        if drift:
+            yield gap("no_effect_conflict", op, *drift)
 
 
 def grant_tables(files):
@@ -127,6 +202,26 @@ def matches_example(name, value, status, entry, headers):
         delay = value.get("retry_after_ms")
         return type(delay) is int and delay > 0 and any(k.casefold() == "retry-after" for k in headers)
     return True
+
+
+def registration_hints(doc, spec):
+    """Both examples must be present. Only a rate denial can advertise a wait."""
+    response = local(doc, spec.get("responses", {}).get("429", {}))
+    headers = {k: local(doc, v) for k, v in response.get("headers", {}).items()}
+    retry = [h for k, h in headers.items() if k.casefold() == "retry-after"]
+    if len(retry) != 1 or retry[0].get("required", False):
+        return False
+    examples = response.get("content", {}).get("application/problem+json", {}).get("examples", {})
+    rate = local(doc, examples.get("rate-limit-exceeded", {})).get("value")
+    capacity = local(doc, examples.get("occupancy", {})).get("value")
+    if not isinstance(rate, dict) or not isinstance(capacity, dict):
+        return False
+    fields = {"type", "title", "status", "trace_id"}
+    delay = rate.get("retry_after_ms")
+    return (type(delay) is int and delay > 0 and set(rate) <= fields | {"retry_after_ms"}
+            and set(capacity) <= fields and rate.get("status") == capacity.get("status") == 429
+            and rate.get("title") == capacity.get("title") and rate.get("type") == capacity.get("type")
+            and str(rate.get("type")).endswith("/rate-limit-exceeded"))
 
 
 def examples(entries, op, loc, doc, spec):

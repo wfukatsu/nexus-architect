@@ -8,7 +8,7 @@ import contract_semantics
 import milestones
 import ec_projections as projections
 from ec_projections import PRODUCT, gap
-from ec_profile import PAYMENT_RECORDS
+from ec_profile import CLOSE_REPLAY, PAYMENT_RECORDS, independent_attempt_store
 import payment_evidence
 from operation_contracts import API
 from release_evidence import PLAN
@@ -19,6 +19,7 @@ PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
 ARCHITECTURE = "reports/03_design/target-architecture.md"
 CLOSE_OWNER = ("command", "progressOwner", "progress", "owner", "approval", "terminal", "lock", "unique",
                "reader", "basis")
+ATTEMPT_STORE = ("command", "lookup", "access", "payment", "lock", "separation", "write", "unknown", "basis")
 TERMINAL = PAYMENT_RECORDS["MismatchClosure"]
 PAUSE = ("route", "retired", "denied", "authorized", "beforeIdentity", "retry", "basis")
 ADMISSION = ("operationId", "active", "capacity", "principal", "source", "attempts", "reissues",
@@ -31,8 +32,8 @@ STAFF = ("entry", "issuer", "audience", "revocation", "unavailable", "request", 
 ACTION = access.PRIVATE_ACTION
 PRIVATE = {
     "confirmSaved": ["operator", "saved-read", "assigned-case", "reauthorize-owner", "saved-only"],
-    "closeMismatch": ["operator", "close-mismatch", "assigned-case", "independent", "once-per-attempt"],
-    "approveReissue": ["approver", "approve-reissue", "assigned-case", "independent", "once-per-member"],
+    "closeMismatch": ["operator", "close-mismatch", "assigned-case", "distinct-staff-id", "once-per-attempt"],
+    "approveReissue": ["approver", "approve-reissue", "assigned-case", "distinct-staff-id", "once-per-member"],
 }
 CONFIRMATIONS = {
     "approveMismatch": ["approver", "approve-mismatch", "assigned-case", "distinct-staff-id", "once-per-attempt"],
@@ -40,6 +41,7 @@ CONFIRMATIONS = {
 }
 STAFF_HISTORY = ("entry", "days", "start", "unresolved", "reissueMarker", "cardinality", "basis")
 RETENTION = ("record", "owner", "category", "unique", "start", "retention", "unresolved", "expiry", "basis")
+REGISTRATION_LIMIT = ("operationId", "type", "retry", "causes", "visibility", "labels", "basis")
 BUSINESS_RECORDS = {
     PAYMENT_RECORDS["MismatchApproval"]: ("Payment", "attemptId", "approved", "approveMismatch", "MismatchApproval"),
     TERMINAL: ("Payment", "attemptId", "closed", "closeMismatch", "MismatchClosure"),
@@ -51,6 +53,9 @@ CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "car
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
 ADMIN_OPENING = ("operationId", "requires", "approval", "preIdentityPause", "basis")
 PREFLIGHT = ("operationId", "scope", "candidate", "timing", "approval", "budget", "basis")
+CANDIDATE = ("operationId", "freezeAt", "artifact", "identity", "afterClosure", "onChange", "onMismatch", "basis")
+FROZEN_STEPS = ("PRE-REG", "PRE-DRILL", "PLAN-LIMIT", "T-03", "T-03A", "T-05", "T-06", "T-07",
+                "T-UP", "T-REG", "T-08", "T-09", "T-10", "T-OV2")
 PREFLIGHT_INPUTS = {
     "pre-auth-verified": set(),
     "pre-series-ready": {"pre-auth-verified", "deploy-clearance"},
@@ -76,30 +81,71 @@ def prompt(phase):
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase in ("design-api", "design-data-layer", "design-security"):
+        rules.append("For confirmed-no-effect mirror | nexus-no-effect | " + " | ".join(projections.NO_EFFECT)
+                     + " | for the five non-order writes in operations, data and security. Match the primary "
+                     "effects to each success row. Follow the read-only evidence matrix in docs/local-audit.md. "
+                     "Require a terminal uncommitted attempt. Hold missing or conflicting evidence.")
+    if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure",
+                 "integrate-evaluations"):
+        rules.append("For a fixed EC cutover candidate, mirror | nexus-candidate | " + " | ".join(CANDIDATE)
+                     + " | in the improvement plan, migration, deployment guide, operations and security. "
+                     "Finish the fixes before PRE-UP passes. Require candidate-frozen directly at "
+                     + ", ".join(FROZEN_STEPS) + ", migration/candidate-frozen at I-SUPPLY and I-APP. "
+                     "Apply and reverify only after closure. Follow the digest checks in docs/local-audit.md.")
     if phase == "integrate-evaluations":
         rules.append("Preserve original_generated_at. Check generated_at against actual revision evidence in UTC "
                      "and the ledger's time zone. A date alone cannot establish the order of same-day changes.")
+    if phase in ("design-api", "design-data-layer", "design-security", "design-infrastructure"):
+        rules.append("When the internal registration counters are approved, mirror | nexus-registration-429 | "
+                     + " | ".join(REGISTRATION_LIMIT) + " | in operations, Problem types, data, security and "
+                     "infrastructure. Count rate and occupancy internally by cause alone. Keep one public type "
+                     "and title. Only the rate-limit-exceeded example carries a retry delay.")
+    if phase == "design-security":
+        rules.append("For the staff audit event table use | nexus-staff-audit | " +
+                     " | ".join(projections.STAFF_AUDIT) + " | and the exact event-to-record mapping in "
+                     "docs/local-audit.md. Project each record's retention from the data layer.")
+    if phase == "design-microservices":
+        rules.append("In the seven-column service catalog list each retained EC table exactly once in the "
+                     "fourth column alongside its owner's users, payments or request_results table.")
     if phase == "design-data-layer":
         rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
                      " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
-                     "Review audit references after 90 days. Preserve business keys needed to prevent repeats.")
+                     "Review audit references after 90 days. Preserve business keys needed to prevent repeats. "
+                     "When approved, distinguish the common approval history and external staff registry, "
+                     "including applications closed without a grant. Give abort_marker and reconciliation-log "
+                     "separate keys, clocks and review criteria.")
     if phase == "design-aggregate":
-        rules.append("Identify the payment approval and closure, member reissue approval and member-lifetime "
-                     "marker as owned entities with storage and identity. Bind each writer using writes_record.")
+        rules.append("Identify owned records with storage and identity. Bind each writer using writes_record. "
+                     "Keep reissue approval and the lifetime marker in Member. For independent mismatch "
+                     "handling put records and procedures under Payment.attempt_store, outside members and "
+                     "commands. No successful Payment is loaded or created.")
     if phase in ("design-microservices", "design-api", "design-security", "design-data-layer", "design-aggregate"):
+        rules.append("With an independent attempt store, mirror | nexus-attempt-store | "
+                     + " | ".join(ATTEMPT_STORE) + " | alongside nexus-close-owner. Use the separate "
+                     "decision and procedure contract in docs/local-audit.md. Lock the original approval "
+                     "by attemptId, verify distinct staff IDs and insert the closure at most once. Mirror "
+                     "| nexus-close-replay | command | same | changed | terminal | followup | basis | "
+                     "using Payment.attempt_store.replay. Reject changed input, keep the closure and review the discrepancy.")
         rules.append("In target architecture, operations, security, data and payment aggregate mirror "
                      "| nexus-close-owner | " + " | ".join(CLOSE_OWNER) +
                      " | for closeMismatch: common, reconciliation-log, payment, mismatch_approvals, "
                      "payment_mismatch_closures, attemptId, attemptId, payment-read-only and the ownership "
                      "decision ID. Only closeMismatch writes the terminal row. Use that table in nexus-mismatch "
                      "and nexus-close-record. Keep the original dual confirmation basis on those two rows.")
-    if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure"):
-        rules.append("In migration, deployment guide, operations and security mirror | nexus-preflight | "
+    if phase == "design-infrastructure":
+        rules.append("Cite the rehearsal and candidate freeze decision IDs in the deployment guide ELI5.")
+    if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure",
+                 "integrate-evaluations"):
+        rules.append("In migration, deployment guide, operations, security and improvement plan mirror | nexus-preflight | "
                      + " | ".join(PREFLIGHT) + " | for placeOrder: isolated, same-digest, separate-durations, "
                      "business-and-operations, remaining-budget and the decision ID. Test authentication before "
                      "clearance is needed. Require pre-auth-verified and deploy-clearance for pre-series-ready, "
                      "then pre-series-verified for stop-measured and recovery-measured. Require both for "
-                     "planned-window before legacy-closed. Keep these separate from target acceptance.")
+                     "planned-window before legacy-closed. Map IMP-05 to PRE-AUTH. Distinguish T-12 clearance, "
+                     "PRE-UP candidate preparation, PRE-REG and PRE-DRILL from target acceptance at T-05, "
+                     "T-06, T-UP and T-REG.")
+    if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure"):
         rules.append("In migration, operations, security, infrastructure and deployment give | nexus-pause-policy | "
                      + " | ".join(PAUSE) + " |. Retired routes take 404. Only old product creation checks "
                      "401,403 first. Record the individually approved ingress-only exception separately. "
@@ -145,7 +191,9 @@ def prompt(phase):
         rules.append("Keep grant transitions in nexus-operator. In operations and security add | nexus-staff | "
                      + " | ".join(STAFF) + " | and | nexus-private-action | " + " | ".join(ACTION) +
                      " | for confirmSaved, closeMismatch and approveReissue. If independently approved, add "
-                     "approveMismatch and confirmNoEffect under separate privileges. Keep these off HTTP.")
+                     "approveMismatch and confirmNoEffect under separate privileges. Require distinct-staff-id for "
+                     "closeMismatch and approveReissue. Use the approval basis for closeMismatch when approveMismatch "
+                     "is defined. Keep these off HTTP.")
     if phase in ("design-api", "design-security", "design-data-layer"):
         rules.append("Mirror | nexus-order-retry | " + " | ".join(ORDER_RETRY) +
                      " | in operations, security and data. Match x-nexus-order-retry, x-timeout-ms and "
@@ -191,16 +239,52 @@ def isolated_from(provider, blocked, nodes, providers):
     return True
 
 
+def candidate_checks(files, answers, nodes, providers, paths):
+    """A successful rehearsal is specific to the artifact used at planned cutover."""
+    paths = (*paths, PLAN)
+    frozen = providers.get(("migration", "candidate-frozen"))
+    if not frozen and not any("nexus-candidate" in files.get(p, "") for p in paths):
+        return
+    row = access.table(files, API, "nexus-candidate", CANDIDATE).get("placeOrder")
+    basis = row["fields"][-1] if row else ""
+    drift = mirrors(files, paths, "nexus-candidate", CANDIDATE, "placeOrder", [
+        "PRE-UP", "candidate-frozen", "digest", "apply-and-verify", "repeat-regression-drill-budget", "hold", basis])
+    if frozen != ("migration", "PRE-UP", "pass") or providers.get(("migration", "pre-series-ready")) != frozen:
+        drift.append(nodes.get(frozen) or dict(path=milestones.MIGRATION))
+    for flow, steps, artifact, path in (
+            ("migration", FROZEN_STEPS, "candidate-frozen", milestones.MIGRATION),
+            ("initial", ("I-SUPPLY", "I-APP"), "migration/candidate-frozen", milestones.GUIDE)):
+        for step in steps:
+            start = nodes.get((flow, step, "start"))
+            if not start or artifact not in start["requires"]:
+                drift.append(start or dict(path=path))
+    if drift or basis not in answers:
+        yield gap("candidate_digest_conflict", "placeOrder", *drift, row)
+
+
+def deployment_summary_checks(files):
+    guide = milestones.GUIDE
+    summary = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", files.get(guide, ""))
+    refs = set(re.findall(r"\bOQ-\d+(?!\d)", summary.group())) if summary else set()
+    for tag, header in (("nexus-preflight", PREFLIGHT), ("nexus-candidate", CANDIDATE)):
+        row = access.table(files, guide, tag, header).get("placeOrder")
+        if row and row["fields"][-1] not in refs:
+            yield gap("deployment_basis_missing", "placeOrder", row)
+
+
 def preflight_checks(files, answers):
     paths = (milestones.MIGRATION, milestones.GUIDE, API, SECURITY)
     cutover = milestones.cutovers(files).get("placeOrder", {})
+    nodes, providers = milestones.parse(files)
+    yield from candidate_checks(files, answers, nodes, providers, paths)
+    yield from deployment_summary_checks(files)
+    paths = (*paths, PLAN)
     if cutover.get("closed") != "legacy-closed" and not any("nexus-preflight" in files.get(p, "") for p in paths):
         return
     policy = access.table(files, API, "nexus-preflight", PREFLIGHT).get("placeOrder")
     basis = policy["fields"][-1] if policy else ""
     drift = mirrors(files, paths, "nexus-preflight", PREFLIGHT, "placeOrder", [
         "isolated", "same-digest", "separate-durations", "business-and-operations", "remaining-budget", basis])
-    nodes, providers = milestones.parse(files)
     if cutover.get("closed") != "legacy-closed" or cutover.get("deployed") != "application-hardened":
         drift.append(cutover or dict(path=milestones.MIGRATION))
     target_gates = {"legacy-closed", "application-hardened", "member-link-gate", "auth-cutover-gate",
@@ -291,6 +375,8 @@ def reply_checks(doc, spec, op, loc):
         return
     cases = [("503", "planned-or-emergency-pause", "service-unavailable")]
     if op == "registerMember":
+        if not projections.registration_hints(doc, spec):
+            yield gap("registration_hint_conflict", op, loc)
         cases.extend([("429", "occupancy", "rate-limit-exceeded"),
                       ("503", "grant-capacity", "service-unavailable")])
     if any(not no_retry_example(doc, spec, *case) for case in cases):
@@ -387,19 +473,35 @@ def staff_checks(files, parsed, answers):
         rows = access.table(files, path, "nexus-private-action", ACTION)
         for name in sorted(set(rows) | set(required)):
             record = rows.get(name)
-            decision = approval_basis if extended and name in CONFIRMATIONS else basis
+            approval = name in CONFIRMATIONS or name == "closeMismatch"
+            decision = approval_basis if extended and approval else basis
             if (not record or name not in required or decision not in answers
                     or (name in CONFIRMATIONS and decision == basis)
                     or record["fields"] != ["private-workbox", *required[name], "audit", decision]):
                 yield gap("private_action_conflict", name, record or dict(path=path))
 
 
+def registration_metrics(files, answers):
+    paths = (API, DATA, SECURITY, access.INFRA, projections.PROBLEMS)
+    tag = "nexus-registration-429"
+    if not any(tag in files.get(path, "") for path in paths):
+        return
+    row = access.table(files, API, tag, REGISTRATION_LIMIT).get("registerMember")
+    basis = row["fields"][-1] if row else ""
+    drift = mirrors(files, paths, tag, REGISTRATION_LIMIT, "registerMember",
+                    ["rate-limit-exceeded", "rate-only", "rate,occupancy", "internal", "cause-only", basis])
+    if drift or basis not in answers:
+        yield gap("registration_metrics_conflict", "registerMember", *drift, row)
+
+
 def retention_checks(files, answers):
-    """Use the staff-history basis for both the audit references and the keys that survive them."""
+    """Keep the staff-history, custody and progress decisions independently traceable."""
     records = access.table(files, DATA, "nexus-retention", RETENTION)
     history = access.table(files, DATA, "nexus-staff-history", STAFF_HISTORY).get("workbox")
     if not records and not (history and projections.AGG in files):
         return
+    yield from projections.staff_audit_checks(files, records)
+    yield from projections.catalog_owners(files, ARCHITECTURE, records)
     basis = history["fields"][-1] if history else ""
     expected = {
         "approval_history": ["workbox", "audit", "caseId,action,referenceId", "case-closed", "90-days", "hold", "review"],
@@ -410,16 +512,43 @@ def retention_checks(files, answers):
     for store, (owner, key, start, _, _) in BUSINESS_RECORDS.items():
         duration = "member-lifetime" if store == "reissue_markers" else "dedup-required"
         expected[store] = [owner, "business", key, start, duration, "hold", "retain"]
+
+    def decision(record):
+        return records[record]["fields"][-1] if record in records else ""
+
+    bases = {}
+    # Older snapshots have only the original staff retention decision.
+    if any(decision(n) != basis for n in ("approval_history", "staff_role_history")):
+        custody = decision("approval_history")
+        expected["approval_history"][0] = "common"
+        expected["staff_role_history"] = ["staff-registry", "audit", "changeId,stage", "closed-or-revoked",
+                                          "90-days", "hold", "review"]
+        bases.update(approval_history=custody, staff_role_history=custody)
+    if records.keys() & {"abort_marker", "reconciliation-log"} or "abort_marker" in files.get(ARCHITECTURE, ""):
+        progress = decision("abort_marker")
+        expected["abort_marker"] = ["common", "business", "attemptId", "aborted",
+                                    "generation-closed-and-last-response-expired", "hold", "review"]
+        expected["reconciliation-log"] = ["common", "audit", "attemptId,sequence", "case-closed",
+                                          "90-days", "hold", "review"]
+        if progress in (basis, bases.get("approval_history")):
+            progress = ""
+        bases.update({"abort_marker": progress, "reconciliation-log": progress})
     for store in sorted(records.keys() | expected.keys()):
         row = records.get(store)
-        if not row or store not in expected or basis not in answers or row["fields"] != [*expected[store], basis]:
+        source = bases.get(store, basis)
+        if not row or store not in expected or source not in answers or row["fields"] != [*expected[store], source]:
             yield gap("retention_conflict", store, row or dict(path=DATA), history)
     try:
         models = json.loads(files.get(projections.AGG, "{}")).get("aggregates", [])
         for store, (owner, key, _, writer, entity) in BUSINESS_RECORDS.items():
             model, = [m for m in models if m["name"] == owner]
-            member, = [m for m in model["members"] if m["name"] == entity]
-            writers = [c["name"] for c in model["commands"] if c.get("writes_record") == entity]
+            if owner == "Payment" and "attempt_store" in model:
+                members = model["attempt_store"]["records"]
+                commands = model["attempt_store"]["procedures"]
+            else:
+                members, commands = model["members"], model["commands"]
+            member, = [m for m in members if m["name"] == entity]
+            writers = [c["name"] for c in commands if c.get("writes_record") == entity]
             if (writers != [writer] or member["kind"] != "entity" or member.get("storage") != store
                     or member.get("identity") != key):
                 yield gap("record_owner_conflict", writer, dict(path=projections.AGG), records.get(store))
@@ -452,6 +581,21 @@ def closure_checks(files, order_loc, order, present, compare):
     settlement = extension(order, "settlement")
     contracts = (API, DATA, SECURITY, PAYMENT)
     owners = (*contracts, ARCHITECTURE)
+    if present("nexus-attempt-store", owners) or '"attempt_store"' in files.get(projections.AGG, ""):
+        basis, drift = compare(owners, "nexus-attempt-store", ATTEMPT_STORE, "closeMismatch", [
+            "attemptId", "independent", "no-success-row", "lock-approval", "distinct-staff-id", "insert-once", "hold"])
+        drift.extend(mirrors(files, owners, "nexus-close-replay", ("command", *CLOSE_REPLAY, "basis"),
+                             "closeMismatch", [*CLOSE_REPLAY.values(), basis]))
+        try:
+            models = json.loads(files.get(projections.AGG, "{}"))["aggregates"]
+            payment, = [model for model in models if model["name"] == "Payment"]
+            valid = independent_attempt_store(payment, basis)
+        except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+            valid = False
+        if not valid:
+            drift.append(dict(path=projections.AGG))
+        if drift:
+            yield gap("attempt_store_conflict", "closeMismatch", *drift)
     mismatch_required = present("nexus-mismatch", contracts) or "x-nexus-settlement" in order
     split = (present("nexus-close-owner", owners) or present(TERMINAL, owners) or
              (mismatch_required and "approveMismatch" in access.table(files, API, "nexus-private-action", ACTION)))
@@ -540,7 +684,9 @@ def check(files, parsed):
     answers = access.answered_questions(files)
     entries = projections.registry(files.get(projections.PROBLEMS, ""))
     yield from projections.grant_tables(files)
+    yield from projections.no_effect_checks(files, answers)
     yield from staff_checks(files, parsed, answers)
+    yield from registration_metrics(files, answers)
     yield from retention_checks(files, answers)
     yield from policy_checks(files, parsed, answers)
     yield from pause_checks(files, answers)

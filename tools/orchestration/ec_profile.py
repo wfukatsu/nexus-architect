@@ -12,6 +12,8 @@ GRANT_TRANSITIONS = {
 }
 GRANT_COMMANDS = {event for _, event, _ in GRANT_TRANSITIONS} | {"reissueGrant"}
 PAYMENT_RECORDS = {"MismatchApproval": "mismatch_approvals", "MismatchClosure": "payment_mismatch_closures"}
+ATTEMPT_WRITERS = {"approveMismatch": ("approver", "MismatchApproval"),
+                   "closeMismatch": ("operator", "MismatchClosure")}
 
 
 def payment_records_match(members, commands):
@@ -23,6 +25,29 @@ def payment_records_match(members, commands):
             and {m["name"] for m in records} == PAYMENT_RECORDS.keys()
             and all(m["kind"] == "entity" and m.get("identity") == "attemptId"
                     and m.get("storage") == PAYMENT_RECORDS[m["name"]] for m in records))
+
+
+CLOSE_REPLAY = {"same": "read-existing", "changed": "reject-request", "terminal": "keep-closed", "followup": "review"}
+
+
+def independent_attempt_store(payment, basis):
+    """The provider can succeed without creating the Payment aggregate in the primary DB."""
+    store = payment["attempt_store"]
+    if (store["basis"] != basis or store["lookup"] != "attemptId" or store["requires_payment"] is not False
+            or store["creates_payment"] is not False or store["lock"] != PAYMENT_RECORDS["MismatchApproval"]
+            or store["unknown"] != "hold" or store["separation"] != "distinct-staff-id"
+            or store.get("replay") != CLOSE_REPLAY):
+        return False
+    members = payment["members"]
+    if (any(m["name"] in PAYMENT_RECORDS or m.get("storage") in PAYMENT_RECORDS.values() for m in members)
+            or any(c["name"] in ATTEMPT_WRITERS or c.get("writes_record") in PAYMENT_RECORDS
+                   for c in payment["commands"])):
+        return False
+    records, procedures = store["records"], store["procedures"]
+    return (len(records) == len(PAYMENT_RECORDS) and payment_records_match(records, ATTEMPT_WRITERS.keys())
+            and len(procedures) == len(ATTEMPT_WRITERS)
+            and {p["name"]: (p["actor"], p["writes_record"]) for p in procedures} == ATTEMPT_WRITERS
+            and all(p["mode"] == "insert-once" for p in procedures))
 
 
 def grant_lifecycle(machine, commands):

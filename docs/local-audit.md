@@ -145,7 +145,7 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 |---|---|---|
 | `nexus-pause-policy` | Operation contracts, migration, security, infrastructure and deployment | `POST /api/products`, `404`, `401,403`, `503`, `approved-ingress-503`, `no-auto-retry`, basis |
 | `nexus-admission` | Operation contracts, member aggregate, data, security and improvement plan | `registerMember`, `PENDING,IN_PROGRESS,UNKNOWN`, 5 total, 1 per principal, 2 per source, 3 attempts, 1 reissue per member, limits basis, precedence basis, reissue basis |
-| `nexus-preflight` | Migration, deployment guide, operation contracts and security | `placeOrder`, `isolated`, `same-digest`, `separate-durations`, `business-and-operations`, `remaining-budget`, rehearsal basis |
+| `nexus-preflight` | Migration, deployment guide, operation contracts, security and improvement plan | `placeOrder`, `isolated`, `same-digest`, `separate-durations`, `business-and-operations`, `remaining-budget`, rehearsal basis |
 | `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `payment_mismatch_closures`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
 | `nexus-close-owner` | Same as `nexus-mismatch` plus target architecture | `closeMismatch`, `common`, `reconciliation-log`, `payment`, `mismatch_approvals`, `payment_mismatch_closures`, `attemptId` for locking and again for uniqueness, `payment-read-only`, ownership basis |
 | `nexus-staff` | Operations and security | `workbox`, `staff-issuer`, `staff-audience`, `open-and-execute`, `deny`, `operations`, `security`, `independent-admin`, `distinct-staff-id`, basis |
@@ -156,12 +156,29 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 | `nexus-replay-identity` | Operations, data, security and improvement plan | `writes`, `issuer,subject,operationId,generation,key_digest`, `no-raw-key`, 24 hours, 30 days, `reject-retired`, `hold`, key expiry basis |
 | `nexus-admin-opening` | Operations, security, product aggregate and improvement plan | `createProduct`, `T-06,T-08,series-verified`, `environment-operation`, `legacy-only`, basis |
 
+Link the improvement plan's IMP-05 to PRE-AUTH and record its isolated test evidence.
+Document the support clearance, candidate preparation and rehearsal separately from
+the target acceptance tests. Cite both the rehearsal and frozen candidate decisions in the
+deployment guide's ELI5 section. Keep the original timestamp and date new revisions from
+the actual edit. Compare adoption and revision times in the same time zone when available.
+
 Run isolated authentication checks independently of support clearance. Require both
 `pre-auth-verified` and `deploy-clearance` before producing `pre-series-ready`.
 Regression produces `pre-series-verified`. Measure stop and recovery separately on that
 candidate. Require `stop-measured` and `recovery-measured` for the `planned-window`
 decision before `legacy-closed`. Keep the target deployment and acceptance gates.
 These checks validate dependencies only. They cannot approve an outage or a deployment.
+
+For the EC candidate frozen at PRE-UP, mirror
+`nexus-candidate | operationId | freezeAt | artifact | identity | afterClosure | onChange | onMismatch | basis`
+in migration, deployment, operations, security and the improvement plan. Use
+`placeOrder | PRE-UP | candidate-frozen | digest | apply-and-verify | repeat-regression-drill-budget | hold`
+and the decision ID. Complete all implementation changes by PRE-UP, which supplies
+both `candidate-frozen` and `pre-series-ready`. Require the former directly at PRE-REG,
+PRE-DRILL, PLAN-LIMIT, T-03, T-03A, T-05 through T-10, T-UP, T-REG and T-OV2.
+I-SUPPLY and I-APP require `migration/candidate-frozen`. Compare the actual digest at
+each checkpoint. Replacing a candidate invalidates regression, timing and budget evidence.
+After closure only apply and verify the same artifact. Hold on a mismatch.
 
 With independent mismatch approval, keep progress in the common log and the unique closure
 in Payment. Only `closeMismatch` writes it. The common module reads through Payment.
@@ -170,7 +187,27 @@ Keep `id` as the Payment root identity. In the aggregate manifest, give both
 Their `storage` values are `mismatch_approvals` and `payment_mismatch_closures`, respectively.
 Snapshots predating independent approval can retain the original progress log as the record.
 
-Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `independent` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `independent` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID.
+When the sample adopts independent access by attempt ID, mirror
+`nexus-attempt-store | command | lookup | access | payment | lock | separation | write | unknown | basis`
+beside each `nexus-close-owner` table. Use
+`closeMismatch | attemptId | independent | no-success-row | lock-approval | distinct-staff-id | insert-once | hold`
+and the decision ID. In the Payment manifest entry, place the two entities in
+`attempt_store.records` and their writers in `attempt_store.procedures`. Remove them from
+the successful payment's members and commands. Set `basis` to the same ID, `lookup` to
+`attemptId`, `requires_payment` and `creates_payment` to false, `lock` to `mismatch_approvals`,
+`separation` to `distinct-staff-id` and `unknown` to `hold`. The approver runs
+`approveMismatch` and the operator runs `closeMismatch`, both with `mode: insert-once`.
+Lock the unique approval and recheck the evidence and both staff identities before closure.
+Never insert a successful payment to reconcile an attempt.
+
+Mirror `nexus-close-replay | command | same | changed | terminal | followup | basis` beside
+each attempt store. For `closeMismatch`, copy the four fields of `attempt_store.replay`
+in that order and cite the attempt store decision. Use `read-existing`, `reject-request`,
+`keep-closed`, `review`. After reauthorization return the existing closure for identical
+evidence. Reject conflicting input and refer the discrepancy for review. The original
+terminal record stays closed and unchanged.
+
+Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `distinct-staff-id` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `distinct-staff-id` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID. When `approveMismatch` is defined, cite its basis on `closeMismatch` too.
 
 When the two additional confirmations are adopted, give both the `approver` role and the
 `distinct-staff-id` check. Use `approve-mismatch` and `once-per-attempt` for `approveMismatch`,
@@ -187,20 +224,59 @@ contracts, data layer and security design. Keep the saved-read basis aligned wit
 with values `saved-read | confirmNoEffect | approver | confirm-no-effect | distinct-staff-id | finished-no-effect | required`
 and the separate decision ID from the private action. Missing or expired results alone never authorize a restart.
 
+For EC writes using this separate confirmation, put
+`nexus-no-effect | operationId | claim | reader | primary | capacity | delivery | uncertain | basis`
+in the same three documents. Use `terminal-no-commit` for the original attempt, `hold` for
+uncertainty and the matching `restartBasis`. Check the primary records for that attempt
+through the named read-only procedure. Compare them with the success row in `nexus-outcome`.
+
+| Operation | Reader | Primary records | Capacity | Delivery |
+|---|---|---|---|---|
+| registerMember | member-read | users,grant_tasks,replay | occupancy | none |
+| createProduct | catalog-inventory-read | products,inventory,product_ledger,audit_outbox,replay | none | outbox-and-receipt |
+| restockInventory | inventory-read | inventory,inventory_audit,audit_outbox,replay | none | outbox-and-receipt |
+| suspendProduct, resumeProduct (one row each) | catalog-read | products,product_ledger,product_audit,audit_outbox,replay | none | outbox-and-receipt |
+
+Check grant occupancy for registration. For the four administrative writes, reconcile
+the outbox and EXT-02 receipt by attempt ID, including rejected business updates.
+Missing delivery alone cannot prove rollback. Hold an incomplete or contradictory
+record. Test a committed write with a lost response, an unresolved write and a
+confirmed rollback with renewed consent separately. These checks concern the design.
+
 Use `nexus-retention | record | owner | category | unique | start | retention | unresolved | expiry | basis`
-in the data layer. Repeat the staff-history basis and use `hold` while unresolved.
-Use `review` for audit references after 90 days and `retain` for the business records.
-The audit deadline does not authorize deletion.
+in the data layer. Use `hold` while unresolved. The approval and staff history rows share
+the custody decision, while the abort marker and progress log share the progress retention
+decision. Use the original staff-history decision for the five remaining records.
+Use `review` for audit rows and the abort marker, and `retain` for deduplication records.
+Expiry requires a separate review and deletion approval. Never expire an unresolved case.
 
 | Record | Owner | Category | Unique fields | Start | Retention | Writer → aggregate entity |
 |---|---|---|---|---|---|---|
-| approval_history | workbox | audit | caseId,action,referenceId | case-closed | 90-days | — |
-| staff_role_history | staff | audit | changeId,stage | revoked | 90-days | — |
+| approval_history | common | audit | caseId,action,referenceId | case-closed | 90-days | — |
+| staff_role_history | staff-registry | audit | changeId,stage | closed-or-revoked | 90-days | — |
+| abort_marker | common | business | attemptId | aborted | generation-closed-and-last-response-expired | — |
+| reconciliation-log | common | audit | attemptId,sequence | case-closed | 90-days | — |
 | mismatch_approvals | Payment | business | attemptId | approved | dedup-required | approveMismatch → MismatchApproval |
 | payment_mismatch_closures | Payment | business | attemptId | closed | dedup-required | closeMismatch → MismatchClosure |
 | no_effect_confirmations | common | business | requestId,operationId | confirmed | dedup-required | — |
 | reissue_approvals | Member | business | memberId,originalReceiptId | approved | dedup-required | approveReissue → ReissueApproval |
 | reissue_markers | Member | business | memberId | reissued | member-lifetime | reissueGrant → ReissueMarker |
+
+Under the EC custody policy, append approval references in the same primary DB transaction
+as the originating action. The private workbox is an interface. Keep the staff grant history
+in the external staff registry and check current revocation with the issuer. Start its clock
+at revocation for an active grant or final closure for an application that never led to a grant.
+An abort marker stays until both generation closure and expiry of the last saved response.
+Retired generations remain ineligible for a new execution after record disposal.
+
+In the security design, project the data rows into
+`nexus-staff-audit | event | record | owner | category | start | retention | unresolved | expiry | basis`.
+For the four named writers above, trace the written record. Use `confirmSaved` for the
+audit reference to reading a saved result, `confirmNoEffect` for `no_effect_confirmations`
+and `staffRoleChange` for `staff_role_history`. The saved-result read must never change the
+business record. Key the audit reference for `confirmSaved` to `approval_history`.
+Use the fourth column of the seven-column service catalog to list retained records beside
+`users` (Member), `payments` (Payment) or `request_results` (common). Each has one owner.
 
 For each named writer, set its `writes_record` to the entity name in the aggregate manifest.
 Match entity `storage` to the record name and `identity` to the unique fields. Keep the
@@ -225,6 +301,15 @@ Apply rate limits and authorized replay before checking occupancy, duplicates an
 In the registration machine, compare `limits.activeStates`, `attempts`, `capacity`, `perPrincipal`, `perSource`, `reissuesPerMember`, `terminalFailure` and the hold for unknown results with the operation. Use the `planned-or-emergency-pause` 503 example on each write, plus `occupancy` 429 and `grant-capacity` 503 for registration. Omit retry hints from these examples.
 
 For each write, match the bounded generation prefix and key digest to `x-nexus-key-expiry`. Expired submissions return 404. Trace both intent headers, the read-only lookup and the precharge deadline in the payment sequence. Require independent confirmation for a provider-only success. Distinguish `owner-read-only` history from a pending inspection.
+
+For the approved internal registration policy, mirror
+`nexus-registration-429 | operationId | type | retry | causes | visibility | labels | basis`
+in operations, Problem types, data, security and infrastructure. Use
+`registerMember | rate-limit-exceeded | rate-only | rate,occupancy | internal | cause-only`
+and its decision ID. Count a rejection once at the rejecting component. Keep identity,
+source and member status out of metric labels. Keep the public title and type identical.
+Declare one optional Retry-After header and show positive retry_after_ms only for the rate
+example. The occupancy example must not include a reason or retry advice.
 
 ### Typed receipts
 
