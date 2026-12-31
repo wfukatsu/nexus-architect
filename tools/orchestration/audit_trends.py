@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 
 from adapters import require
 from audit_sources import issue, rows, strings
+import review_runs
 
 ACTIONS = ("edit", "run", "decision", "external")
 SEVERITIES = ("minor", "major", "critical")
@@ -19,7 +20,7 @@ def sources(root, config):
     """Reuse the validated history reader when the project has independent receipts."""
     audits = strings(config.get("audit_ids", []))
     if not audits:
-        return rows(config, "history"), {}, {}
+        return list(rows(config, "history")), {}, {}
     require(not config.get("history"), "use one history source at a time")
     import audit_history
     records = audit_history.execute(root, audits)["runs"]
@@ -106,10 +107,11 @@ def coverage_of(run):
 
 def review(root, config, findings):
     runs, verified, continuing = sources(root, config)
+    review_runs.append(root, config, runs, findings)
     require(len({r["id"] for r in runs}) == len(runs), "duplicate audit ID")
     if not runs:
         findings.append(issue("no-history", "audits", "external"))
-        return dict(topics=[], metrics=dict(coverage=None), recommendation="collect-baseline")
+        return dict(topics=[], metrics=dict(coverage=None), recommendation="collect-baseline", dispatch="stop")
     topics = reconcile(runs, verified, findings, continuing)
     current = runs[-1]
     previous = runs[-2] if len(runs) > 1 else {}
@@ -130,6 +132,10 @@ def review(root, config, findings):
     active = current["findings"]
     actions = Counter(item["action"] for item in active)
     statuses = Counter(t["status"] for t in topics)
+    blockers = Counter()
+    for topic in topics:
+        for action in {o["action"] for o in topic["opinions"] if o["key"] in topic["pending"]}:
+            blockers[action] += 1
     same = all(previous.get(k) and previous[k] == current.get(k) for k in conditions)
     if actions.get("edit") or actions.get("run"):
         next_step = "repair-locally"
@@ -147,9 +153,11 @@ def review(root, config, findings):
     repeat = [t["id"] for t in topics if t["status"] == "reopened" or
               len({o["audit"] for o in t["opinions"]}) > 1 and t["status"] == "continuing"]
     return dict(topics=topics, metrics=metrics, warnings=warnings, comparable=not warnings,
+                blockers=dict(blockers), dispatch="stop" if same or blockers or warnings else "preview-only",
                 same_snapshot=bool(same), recommendation=next_step, review_rules_for=repeat,
                 audits=[dict(id=r["id"], opinions=len(r["findings"]), coverage=coverage_of(r),
                              reviewed=r.get("reviewed"), total=r.get("total"),
+                             **{k: r[k] for k in ("attempts", "accepted", "reference", "missing") if k in r},
                              severity=dict(Counter(i["severity"] for i in r["findings"])),
                              actions=dict(Counter(i["action"] for i in r["findings"])),
                              topics=len({i["id"] for i in r["findings"]})) for r in runs])

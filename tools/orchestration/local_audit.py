@@ -14,6 +14,7 @@ import audit_controls
 import audit_trends
 from audit_sources import issue, strings
 import consistency
+import design_checks
 from inputs import digest
 
 
@@ -64,14 +65,16 @@ def run(action, project):
     if action == "failures" or (action == "validate" and
                                 (sources.STM in files or "procedures" in config or "recovery" in config
                                  or "nexus-recovery" in files.get(audit_controls.API, "")
-                                 or any("/openapi/" in p for p in files))):
+                                 or "journeys" in config or any("/openapi/" in p for p in files))):
         # The consistency checker already reports the same drills by file and line.
         detailed = action == "validate" and consistency.MIGRATION in files and consistency.milestones.GUIDE in files
         result["controls"] = audit_controls.failures(files, config, findings, detailed_recovery=detailed,
                                                     explicit=action == "failures")
+        design_checks.journeys(config, findings)
     if action in ("decisions", "validate"):
         decisions = sources.decision_index(files, config, findings)
         result["bindings_checked"] = sources.check_bindings(files, config, decisions, findings)
+        result.update(design_checks.decision_impact(files, config, decisions, findings))
         result["decision_counts"] = dict(Counter(d["state"] for d in decisions.values()))
         if action == "decisions":
             result["decisions"] = list(decisions.values())
@@ -85,6 +88,7 @@ def run(action, project):
         if not any(path.startswith("reports/") for path in files):
             findings.append(issue("no-design-reports", "reports/", "run"))
         result.update(sources.inventory(files, config, findings))
+        design_checks.facts(files, config, findings)
         result.update(candidate(files, config, result, findings))
         sources.check_models(files, config, findings)
         result["unchecked"] = [path for path in (*sources.MODELS, *consistency.DOCUMENTS)

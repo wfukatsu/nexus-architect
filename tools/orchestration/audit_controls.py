@@ -103,7 +103,7 @@ def failures(files, config, findings, *, detailed_recovery=False, explicit=True)
                 findings.append(issue("missing-failure-control", name, "run", failure=case, missing=absent))
             if case == "unknown" and record and record.get("retry") != "reconcile-first":
                 findings.append(issue("unsafe-retry", name, failure=case))
-    if explicit and not (machines or procedures or actual):
+    if explicit and not (machines or procedures or actual or config.get("journeys")):
         findings.append(issue("missing-failure-scope", "recovery", "run"))
     return dict(machines=len(machines), procedures=len(procedures), writes=len(actual))
 

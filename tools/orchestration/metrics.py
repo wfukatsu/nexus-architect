@@ -58,7 +58,7 @@ def elapsed(start):
 def tasks(run):
     for agent, entry in run.get("agents", {}).items():
         yield "review", agent, entry
-    if run.get("mode") not in ("analysis", "audit"):
+    if run.get("mode") not in ("analysis", "audit") and not run.get("reviews"):
         return
     for phase, entry in run.get("phases", {}).items():
         yield phase, entry["agent"], entry

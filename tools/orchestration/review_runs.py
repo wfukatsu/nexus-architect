@@ -1,0 +1,67 @@
+"""Import split-run accounting locally. Raw worker files never grant resolution credit."""
+from collections import Counter
+import re
+
+from adapters import require
+from audit_sources import from_json, issue, read, rows, strings
+from inputs import digest, safe_path
+import metrics
+
+
+def summarize(run, links, findings):
+    agents = run["reviews"][-1]["agents"]
+    expected = set(run["assignments"])
+    accepted, references, reviewed, opinions, warnings = set(), set(), set(), [], ["advisory-receipt"]
+    seen = set()
+    for name, entry in agents.items():
+        dispatch = entry.get("dispatch")
+        if dispatch and dispatch in seen:
+            findings.append(issue("duplicate-dispatch", run["id"], "run"))
+            warnings.append("duplicate-dispatch")
+            continue
+        if dispatch:
+            seen.add(dispatch)
+        result = entry.get("result")
+        if entry.get("status") != "completed" or name not in expected or not result or not dispatch:
+            references.add(name)
+            continue
+        accepted.add(name)
+        covered = set(strings(result["reviewed"]))
+        require(covered <= set(run["assignments"][name]) <= run["files"].keys(), "review outside assignment")
+        reviewed.update(covered)
+        if result.get("limitations"):
+            warnings.append("partial-review")
+        for f in rows(result, "findings"):
+            require(f["path"] in covered, "finding outside review")
+            key = digest(dict(f, reviewer=name))[:24]
+            ref = links.get(key, {})
+            tag = re.match(r"^\[(decision|external|run|edit)\]", f["issue"])
+            opinions.append(dict(id=ref.get("id", key), key=key, path=f["path"], reviewer=name,
+                                 action=tag[1] if tag else "run", severity=f["severity"],
+                                 issue=ref.get("issue"), pr=ref.get("pr")))
+    if accepted != expected or references or run.get("status") != "completed":
+        warnings.append("incomplete-run")
+    return dict(id=run["id"], baseline=(run.get("baseline") or {}).get("id"),
+                scope=digest(run["assignments"]), snapshot=digest(run["files"]), findings=opinions,
+                reviewed=len(reviewed), total=len(run["files"]), warnings=sorted(set(warnings)),
+                attempts=metrics.summary(run)["attempts"], accepted=len(accepted), reference=len(references),
+                missing=len(expected - agents.keys()))
+
+
+def append(root, config, runs, findings):
+    folder = safe_path(root, "work/audit-runs")
+    if not folder.exists():
+        return
+    imports = []
+    for child in sorted(folder.iterdir()):
+        require(not child.is_symlink() and child.is_dir(), "unsafe audit folder")
+        state = from_json(read(root, "work/audit-runs/" + child.name + "/execution.json"))
+        require(state["id"] == child.name, "audit folder mismatch")
+        imports.append((state.get("started_at", ""), child.name, state))
+    for _, _, state in sorted(imports):
+        record = summarize(state, config.get("links", {}), findings)
+        previous = runs[-1]["id"] if runs else None
+        if record["baseline"] != previous:
+            record["warnings"].append("history-gap")
+            findings.append(issue("history-gap", record["id"], "run"))
+        runs.append(record)
