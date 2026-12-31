@@ -11,7 +11,7 @@ def summarize(run, links, findings):
     agents = run["reviews"][-1]["agents"]
     expected = set(run["assignments"])
     accepted, references, reviewed, opinions, warnings = set(), set(), set(), [], ["advisory-receipt"]
-    seen = set()
+    seen, fully_read = set(), set()
     for name, entry in agents.items():
         dispatch = entry.get("dispatch")
         if dispatch and dispatch in seen:
@@ -30,6 +30,15 @@ def summarize(run, links, findings):
         reviewed.update(covered)
         if result.get("limitations"):
             warnings.append("partial-review")
+        limited = set()
+        for limit in result.get("limitations", []):
+            if isinstance(limit, str) or limit.get("layer") not in ("runtime", "operations", "implementation"):
+                limited.update(covered if isinstance(limit, str) else limit.get("paths") or covered)
+        for path in covered - limited:
+            authors = (run.get("original_authors") or {}).get(path, [])
+            editors = (run.get("editors") or {}).get(path, [])
+            if name not in authors and name not in editors:
+                fully_read.add(path)
         for f in rows(result, "findings"):
             require(f["path"] in covered, "finding outside review")
             key = digest(dict(f, reviewer=name))[:24]
@@ -44,20 +53,37 @@ def summarize(run, links, findings):
                 scope=digest(run["assignments"]), snapshot=digest(run["files"]), findings=opinions,
                 reviewed=len(reviewed), total=len(run["files"]), warnings=sorted(set(warnings)),
                 attempts=metrics.summary(run)["attempts"], accepted=len(accepted), reference=len(references),
-                missing=len(expected - agents.keys()))
+                full_read=len(fully_read), missing=len(expected - agents.keys()))
 
 
-def append(root, config, runs, findings):
+def imports(root):
     folder = safe_path(root, "work/audit-runs")
     if not folder.exists():
-        return
-    imports = []
+        return []
+    entries = []
     for child in sorted(folder.iterdir()):
         require(not child.is_symlink() and child.is_dir(), "unsafe audit folder")
         state = from_json(read(root, "work/audit-runs/" + child.name + "/execution.json"))
         require(state["id"] == child.name, "audit folder mismatch")
-        imports.append((state.get("started_at", ""), child.name, state))
-    for _, _, state in sorted(imports):
+        entries.append((state.get("started_at", ""), child.name, state))
+    return [state for _, _, state in sorted(entries)]
+
+
+def prior(root):
+    history = imports(root)
+    if not history:
+        return {}
+    result = {}
+    for name, item in history[-1]["reviews"][-1]["agents"].items():
+        if item.get("status") == "completed" and item.get("dispatch"):
+            for f in rows(item["result"], "findings"):
+                opinion = dict(f, reviewer=name)
+                result[digest(opinion)[:24]] = opinion
+    return result
+
+
+def append(root, config, runs, findings):
+    for state in imports(root):
         record = summarize(state, config.get("links", {}), findings)
         previous = runs[-1]["id"] if runs else None
         if record["baseline"] != previous:

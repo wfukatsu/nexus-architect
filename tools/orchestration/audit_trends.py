@@ -12,7 +12,8 @@ SEVERITIES = ("minor", "major", "critical")
 def safe_warnings(warnings):
     """Dashboard fields are fixed labels and numbers, including for manually supplied history."""
     from audit_history import WARNINGS_JA
-    known = set(WARNINGS_JA) | {"incomplete-comparison", "scope-changed", "partial-review", "unknown-coverage"}
+    known = set(WARNINGS_JA) | {"incomplete-comparison", "scope-changed", "partial-review", "unknown-coverage",
+                                "advisory-receipt", "history-gap", "incomplete-run", "duplicate-dispatch"}
     return sorted({w if w in known else "other-limitation" for w in warnings})
 
 
@@ -162,7 +163,8 @@ def review(root, config, findings):
                 same_snapshot=bool(same), recommendation=next_step, review_rules_for=repeat,
                 audits=[dict(id=r["id"], opinions=len(r["findings"]), coverage=coverage_of(r),
                              reviewed=r.get("reviewed"), total=r.get("total"),
-                             **{k: r[k] for k in ("attempts", "accepted", "reference", "missing") if k in r},
+                             **{k: r[k] for k in ("attempts", "accepted", "reference", "missing", "full_read")
+                                if type(r.get(k)) is int and r[k] >= 0},
                              severity=dict(Counter(i["severity"] for i in r["findings"])),
                              actions=dict(Counter(i["action"] for i in r["findings"])),
                              topics=len({i["id"] for i in r["findings"]})) for r in runs])

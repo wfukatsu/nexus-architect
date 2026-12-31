@@ -1,6 +1,7 @@
 """Read-only, dependency-aware partitioning of the three existing review input documents."""
 from adapters import require
-from audit_sources import issue, rows, strings
+from audit_sources import issue, rows, strings, LEDGER
+import review_runs
 from inputs import MAX_BYTES, digest
 from review_scope import input_bytes
 from design_checks import closure
@@ -101,9 +102,9 @@ def plan(project, files, cfg, inventory, findings):
     policy = cfg.get("review_plan", {})
     limit = policy.get("limit_bytes", MAX_BYTES)
     require(type(limit) is int and 0 < limit <= MAX_BYTES, "invalid byte limit")
-    targets = set(strings(policy.get("targets", sorted(files))))
-    refs = set(strings(policy.get("references", [])))
-    prior = policy.get("prior", {})
+    targets = set(strings(policy.get("targets", sorted(p for p in files if p.startswith("reports/") or p == LEDGER))))
+    refs = set(strings(policy.get("references", [LEDGER] if LEDGER in files else [])))
+    prior = policy["prior"] if "prior" in policy else review_runs.prior(project)
     require(isinstance(prior, dict) and all(v["path"] in files for v in prior.values()), "unbound opinion")
     require(targets and targets | refs <= files.keys(), "missing review input")
     selection = {}
@@ -111,6 +112,8 @@ def plan(project, files, cfg, inventory, findings):
     if policy.get("delta"):
         selection = select(project, files, cfg, inventory, targets, prior)
         priority = set(selection["priority"])
+        priority &= targets | set(selection["outstanding"]) | {p for p in files if p.startswith("reports/")}
+        selection["priority"] = sorted(priority)
         targets = (targets | priority) - set(selection["reused"])
         if not changed and not prior:
             return dict(selection, batches=[], blocked=[], limit_bytes=limit, dispatch="stop")
@@ -136,5 +139,5 @@ def plan(project, files, cfg, inventory, findings):
             else:
                 batches.append(batch)
     return dict(selection, batches=batches, blocked=blocked, limit_bytes=limit,
-                dispatch="stop" if blocked or findings or not batches else "preview-only",
+                dispatch="stop" if blocked or findings or not batches or not changed else "preview-only",
                 plan_digest=digest([files, policy, batches, blocked]))
