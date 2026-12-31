@@ -13,9 +13,10 @@ ANSWERS = "| OQ-031 | Decision | answered | Adopted |\n| OQ-032 | Other | answer
 LOC = {"method": "post", "path": "reports/03_design/api-specifications/openapi/shop.yaml", "line": 3}
 STAFF = """| nexus-staff | workbox | staff-issuer | staff-audience | open-and-execute | deny | operations | security | independent-admin | distinct-staff-id | OQ-031 |
 | nexus-private-action | confirmSaved | private-workbox | operator | saved-read | assigned-case | reauthorize-owner | saved-only | audit | OQ-031 |
-| nexus-private-action | closeMismatch | private-workbox | operator | close-mismatch | assigned-case | independent | once-per-attempt | audit | OQ-031 |
-| nexus-private-action | approveReissue | private-workbox | approver | approve-reissue | assigned-case | independent | once-per-member | audit | OQ-031 |
+| nexus-private-action | closeMismatch | private-workbox | operator | close-mismatch | assigned-case | distinct-staff-id | once-per-attempt | audit | OQ-031 |
+| nexus-private-action | approveReissue | private-workbox | approver | approve-reissue | assigned-case | distinct-staff-id | once-per-member | audit | OQ-031 |
 """
+EXECUTION = STAFF.replace("once-per-attempt | audit | OQ-031", "once-per-attempt | audit | OQ-032")
 APPROVAL = """| nexus-private-action | approveMismatch | private-workbox | approver | approve-mismatch | assigned-case | distinct-staff-id | once-per-attempt | audit | OQ-032 |
 | nexus-private-action | confirmNoEffect | private-workbox | approver | confirm-no-effect | assigned-case | distinct-staff-id | finished-no-effect | audit | OQ-032 |
 """
@@ -113,7 +114,7 @@ class ECControls(unittest.TestCase):
                                commands=[dict(name=c, writes_record=n) for c, n, _, _ in actions],
                                members=[dict(name=n, kind="entity", storage=s, identity=i) for _, n, s, i in actions]))
         model = json.dumps(dict(aggregates=models))
-        files = {STORE: ledger, API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
+        files = {STORE: ledger, API: EXECUTION + APPROVAL + HISTORY, SEC: EXECUTION + APPROVAL + HISTORY,
                  DATA: HISTORY + retention, ec.projections.AGG: model}
         self.assertFalse(findings(files) & {"record_owner_conflict", "retention_conflict"})
         for old, new in (("business", "audit"), ("dedup-required", "90-days"), ("hold", "delete"),
@@ -128,9 +129,13 @@ class ECControls(unittest.TestCase):
 
     def test_mismatch_can_close_without_loading_or_creating_a_payment(self):
         policy = ("| nexus-attempt-store | closeMismatch | attemptId | independent | no-success-row | "
-                  "lock-approval | distinct-staff-id | insert-once | hold | OQ-032 |\n")
+                  "lock-approval | distinct-staff-id | insert-once | hold | OQ-032 |\n"
+                  "| nexus-close-replay | closeMismatch | read-existing | reject-request | "
+                  "keep-closed | review | OQ-032 |\n")
         store = dict(basis="OQ-032", lookup="attemptId", requires_payment=False, creates_payment=False,
                      lock="mismatch_approvals", separation="distinct-staff-id", unknown="hold",
+                     replay=dict(same="read-existing", changed="reject-request", terminal="keep-closed",
+                                 followup="review"),
                      records=[dict(name=name, kind="entity", identity="attemptId", storage=table)
                               for name, table in ec.PAYMENT_RECORDS.items()],
                      procedures=[dict(name="approveMismatch", actor="approver", writes_record="MismatchApproval",
@@ -144,6 +149,10 @@ class ECControls(unittest.TestCase):
         files = {**docs, key: json.dumps(dict(aggregates=[payment]))}
         code = "attempt_store_conflict"
         self.assertNotIn(code, findings(files))
+        for key_name, value in store["replay"].items():
+            for path in files:
+                bad = files[path].replace(value, "overwrite")
+                self.assertIn(code, findings({**files, path: bad}), (path, key_name))
         for path in files:
             self.assertIn(code, findings({**files, path: ""}), path)
         for field, value in (("requires_payment", True), ("requires_payment", 0), ("creates_payment", True),
@@ -268,13 +277,17 @@ class ECControls(unittest.TestCase):
 
     def test_independent_approval_and_retention(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
-        files = {API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
+        files = {API: EXECUTION + APPROVAL + HISTORY, SEC: EXECUTION + APPROVAL + HISTORY,
                  DATA: HISTORY, STORE: ledger}
         self.assertEqual(findings(files), set())
         for path in (API, SEC):
+            for effect in ("once-per-attempt", "once-per-member"):
+                weak = files[path].replace("distinct-staff-id | " + effect, "independent | " + effect)
+                self.assertIn("private_action_conflict", findings({**files, path: weak}), effect)
+            self.assertIn("private_action_conflict", findings({**files, path: STAFF + APPROVAL + HISTORY}))
             for token in ("approve-mismatch", "confirm-no-effect", "finished-no-effect",
                           "distinct-staff-id", "OQ-032"):
-                changed = STAFF + APPROVAL.replace(token, "wrong") + HISTORY
+                changed = EXECUTION + APPROVAL.replace(token, "wrong") + HISTORY
                 self.assertIn("private_action_conflict", findings({**files, path: changed}), token)
             self.assertIn("private_action_conflict", findings({**files, path: STAFF + HISTORY}))
         for command in ("approveMismatch", "confirmNoEffect"):
