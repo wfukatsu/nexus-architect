@@ -40,6 +40,45 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_preclosure_drill_is_reachable_without_target_closure(self):
+        policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
+                  "business-and-operations | remaining-budget | OQ-031 |\n")
+        steps = [
+            ("T-12", "deploy-clearance", "-"),
+            ("PRE-AUTH", "pre-auth-verified", "-"),
+            ("PRE-UP", "pre-series-ready", "pre-auth-verified,deploy-clearance"),
+            ("PRE-REG", "pre-series-verified", "pre-series-ready"),
+            ("PRE-DRILL", "stop-measured,recovery-measured", "pre-series-verified"),
+            ("PLAN-LIMIT", "planned-window", "stop-measured,recovery-measured"),
+            ("T-03", "legacy-closed", "planned-window"),
+            ("T-03A", "application-hardened", "legacy-closed,deploy-clearance"),
+        ]
+        path = ec.milestones.MIGRATION
+        docs = (path, ec.milestones.GUIDE, API, SEC)
+        def check(sequence, rows=policy, ledger=ANSWERS):
+            files = dict.fromkeys(docs, rows)
+            files[STORE] = ledger
+            files[path] += "| nexus-cutover | placeOrder | legacy-closed | application-hardened | tested | OPEN | unknown |\n"
+            for i, (name, output, needs) in enumerate(sequence):
+                files[path] += (f"|nexus-step|migration|{name}|start|{2*i+1}|-|{needs}|-|\n"
+                                f"|nexus-step|migration|{name}|pass|{2*i+2}|{output}|-|-|\n")
+            return "preflight_conflict" in findings(files)
+
+        self.assertFalse(check(steps))
+        for i, deps in ((1, "deploy-clearance"), (2, "pre-auth-verified"),
+                        (3, "pre-series-ready,legacy-closed"), (4, "pre-series-ready"),
+                        (5, "stop-measured"), (6, "-"), (7, "deploy-clearance")):
+            name, output, _ = steps[i]
+            self.assertTrue(check(steps[:i] + [(name, output, deps)] + steps[i+1:]), name)
+        indirect = [("PREP", "prepared", "legacy-closed"), *steps]
+        indirect[2] = ("PRE-AUTH", "pre-auth-verified", "prepared")
+        self.assertTrue(check(indirect))
+        self.assertTrue(check(steps, rows=""))
+        self.assertTrue(check(steps, rows=policy.replace("same-digest", "any-image")))
+        self.assertTrue(check(steps, ledger=ANSWERS.replace("answered", "deferred")))
+        for phase in ("design-microservices", "design-infrastructure", "design-security", "design-api"):
+            self.assertIn("nexus-preflight", ec.prompt(phase))
+
     def test_independent_approval_and_retention(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
         files = {API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
