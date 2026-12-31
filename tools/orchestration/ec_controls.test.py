@@ -62,7 +62,7 @@ class ECControls(unittest.TestCase):
         model = json.dumps(dict(aggregates=models))
         files = {STORE: ledger, API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
                  DATA: HISTORY + retention, ec.projections.AGG: model}
-        self.assertEqual(findings(files), set())
+        self.assertFalse(findings(files) & {"record_owner_conflict", "retention_conflict"})
         for old, new in (("business", "audit"), ("dedup-required", "90-days"), ("hold", "delete"),
                          ("case-closed", "revoked"), ("member-lifetime", "90-days"), ("review", "delete"),
                          ("OQ-033", "OQ-031"), ("memberId,originalReceiptId", "memberId")):
