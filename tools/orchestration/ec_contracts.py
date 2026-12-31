@@ -64,10 +64,21 @@ PREFLIGHT_INPUTS = {
 
 
 def prompt(phase):
+    scope = " For an EC sample with these answered policies only, follow the EC profile in docs/local-audit.md. "
+    if phase == "analyze":
+        return scope + ("Preserve the original route for product creation in the system overview. In the same "
+                        "feature row distinguish the dedicated createProduct listener and public POST returning "
+                        "404. Cite the routing decision without implying that cutover has happened.")
+    if phase == "design-state-machine":
+        return scope + ("Match every reissue summary to limits.reissuesPerMember. Check memberId across all "
+                        "tickets, even when the original receipt changes. Keep the marker for the member lifetime.")
     if phase not in ("design-microservices", "design-infrastructure", "design-api", "design-data-layer",
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase == "integrate-evaluations":
+        rules.append("Preserve original_generated_at. Check generated_at against actual revision evidence in UTC "
+                     "and the ledger's time zone. A date alone cannot establish the order of same-day changes.")
     if phase == "design-data-layer":
         rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
                      " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
@@ -122,7 +133,9 @@ def prompt(phase):
                      "| hold | pre-cutover | with the conflict basis. Supply nexus-legacy-count in data.")
     if phase == "design-microservices":
         rules.append("Require series-verified directly at AP-ADMIN start. Distinguish common reconciliation "
-                     "progress from terminal payment records linked by attempt ID.")
+                     "progress from terminal payment records linked by attempt ID. Separate the payment request, "
+                     "decline and reconciliation interface from private approveMismatch and closeMismatch actions. "
+                     "State what the caller sees on outbox persistence failure and on post-commit delivery failure.")
     if phase == "design-infrastructure":
         rules.append("Count manual order lookup as a protected read and submit as a write in the rate table.")
     if phase in ("design-api", "design-security", "design-data-layer"):
@@ -148,7 +161,7 @@ def prompt(phase):
     if phase in ("design-api", "design-security", "design-aggregate", "integrate-evaluations"):
         rules.append("In operations, security, product aggregate and the plan give | nexus-admin-opening | "
                      + " | ".join(ADMIN_OPENING) + " |. Match x-nexus-admin-opening and separate the legacy pause.")
-    return " For an EC sample with these answered policies only, follow the EC profile in docs/local-audit.md. " + " ".join(rules)
+    return scope + " ".join(rules)
 
 
 def mirrors(files, paths, tag, header, key, expected):
