@@ -249,6 +249,31 @@ class Alignment(unittest.TestCase):
             "confirmed-absent", "never")}
         self.assertIn("confirmation_conflict", kinds(transactions.check(files, list(contracts.operations(files)))))
 
+    def test_saved_read_is_not_permission_to_restart(self):
+        spec = WRITE.replace("x-nexus-registration: true", "x-replay-store: replay\n      x-max-retries: 1")
+        spec = spec.replace("after409: stop", "after409: stop, inFlightRetries: 0, confirmation: operator-saved-only")
+        prefix = "| nexus-confirmation | enroll | assigned-operator | reauthorize | saved-only | manual | manual | hold | "
+        row = (prefix + "confirmed-no-effect | OQ-011 | saved-read | confirmNoEffect | approver | "
+               "confirm-no-effect | distinct-staff-id | finished-no-effect | required | OQ-012 |\n")
+        action = ("| nexus-private-action | confirmNoEffect | private-workbox | approver | confirm-no-effect | "
+                  "assigned-case | distinct-staff-id | finished-no-effect | audit | OQ-012 |\n")
+        ledger = CTX + "| OQ-012 | Restart | answered | Yes |\n| OQ-013 | Other | answered | Yes |\n"
+
+        def check(body, policy=action, answers=ledger):
+            files = {**dict.fromkeys(transactions.DOCUMENTS, body), SPEC: spec, STORE: answers}
+            for path in (API, access_rules.SECURITY):
+                files[path] += policy
+            return kinds(transactions.check(files, list(contracts.operations(files))))
+
+        self.assertNotIn("confirmation_conflict", check(row))
+        for token in ("confirmed-no-effect", "saved-read", "confirmNoEffect", "approver", "confirm-no-effect",
+                      "distinct-staff-id", "finished-no-effect", "required", "OQ-012"):
+            self.assertIn("confirmation_conflict", check(row.replace(token, "OQ-013")), token)
+        self.assertIn("confirmation_conflict", check(prefix + "confirmed-absent | OQ-011 |\n"))
+        self.assertIn("confirmation_conflict", check(row, policy=""))
+        self.assertIn("confirmation_conflict", check(row, policy=action.replace("OQ-012", "OQ-013")))
+        self.assertIn("confirmation_pending", check(row, answers=ledger.replace("answered | Yes", "deferred | Yes")))
+
     def test_denial_recovery_distinguishes_audit_delivery_from_replay(self):
         spec = WRITE.replace("x-nexus-registration: true", "x-nexus-registration: true\n      x-replay-store: replay")
         spec = spec.replace("      responses:", """      x-nexus-failure-basis: {state-conflict: undecided,

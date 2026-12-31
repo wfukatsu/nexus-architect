@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """EC-only cross-document contracts for private work, order handling and opening."""
+import json
 import unittest
 
 import consistency
@@ -40,6 +41,123 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_projection_owners_get_the_ec_scope_and_checks(self):
+        for phase, fields in {
+            "design-state-machine": ("reissuesPerMember", "memberId", "original receipt"),
+            "design-microservices": ("approveMismatch", "closeMismatch", "outbox", "post-commit"),
+            "analyze": ("createProduct", "original route", "404"),
+            "integrate-evaluations": ("generated_at", "UTC", "original_generated_at"),
+        }.items():
+            for field in fields:
+                self.assertIn(field, ec.prompt(phase), phase)
+        self.assertEqual(ec.prompt("unrelated"), "")
+
+    def test_staff_history_does_not_expire_the_business_records(self):
+        ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
+        retention = """| nexus-retention | approval_history | workbox | audit | caseId,action,referenceId | case-closed | 90-days | hold | review | OQ-033 |
+| nexus-retention | staff_role_history | staff | audit | changeId,stage | revoked | 90-days | hold | review | OQ-033 |
+| nexus-retention | mismatch_approvals | Payment | business | attemptId | approved | dedup-required | hold | retain | OQ-033 |
+| nexus-retention | payment_mismatch_closures | Payment | business | attemptId | closed | dedup-required | hold | retain | OQ-033 |
+| nexus-retention | no_effect_confirmations | common | business | requestId,operationId | confirmed | dedup-required | hold | retain | OQ-033 |
+| nexus-retention | reissue_approvals | Member | business | memberId,originalReceiptId | approved | dedup-required | hold | retain | OQ-033 |
+| nexus-retention | reissue_markers | Member | business | memberId | reissued | member-lifetime | hold | retain | OQ-033 |
+"""
+        models = []
+        for name, actions in (("Payment", [("approveMismatch", "MismatchApproval", "mismatch_approvals", "attemptId"),
+                                            ("closeMismatch", "MismatchClosure", "payment_mismatch_closures", "attemptId")]),
+                              ("Member", [("approveReissue", "ReissueApproval", "reissue_approvals", "memberId,originalReceiptId"),
+                                          ("reissueGrant", "ReissueMarker", "reissue_markers", "memberId")])):
+            models.append(dict(name=name,
+                               commands=[dict(name=c, writes_record=n) for c, n, _, _ in actions],
+                               members=[dict(name=n, kind="entity", storage=s, identity=i) for _, n, s, i in actions]))
+        model = json.dumps(dict(aggregates=models))
+        files = {STORE: ledger, API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
+                 DATA: HISTORY + retention, ec.projections.AGG: model}
+        self.assertFalse(findings(files) & {"record_owner_conflict", "retention_conflict"})
+        for old, new in (("business", "audit"), ("dedup-required", "90-days"), ("hold", "delete"),
+                         ("case-closed", "revoked"), ("member-lifetime", "90-days"), ("review", "delete"),
+                         ("OQ-033", "OQ-031"), ("memberId,originalReceiptId", "memberId")):
+            changed = HISTORY + retention.replace(old, new)
+            self.assertIn("retention_conflict", findings({**files, DATA: changed}), old)
+        self.assertIn("retention_conflict", findings({**files, DATA: HISTORY}))
+        for old in ("reissue_markers", "mismatch_approvals", "originalReceiptId", "reissueGrant", "approveMismatch"):
+            self.assertIn("record_owner_conflict", findings({**files, ec.projections.AGG: model.replace(old, "other")}))
+        self.assertIn("nexus-retention", ec.prompt("design-data-layer"))
+
+    def test_payment_owns_the_only_terminal_record(self):
+        owner = ("| nexus-close-owner | closeMismatch | common | reconciliation-log | payment | "
+                 "mismatch_approvals | payment_mismatch_closures | attemptId | attemptId | "
+                 "payment-read-only | OQ-032 |\n")
+        close = RECORD.replace("reconciliation-log", "payment_mismatch_closures")
+        mismatch = ("| nexus-mismatch | placeOrder | closeMismatch | operator | independent | provider-only | "
+                    "payment_mismatch_closures | CLOSED_MISMATCH | forbidden | hold | OQ-031 |\n")
+        contracts = (API, DATA, SEC, ec.PAYMENT)
+        docs = dict.fromkeys(contracts, owner + close + mismatch)
+        docs["reports/03_design/target-architecture.md"] = owner
+        self.assertEqual(findings(docs), set())
+        for path, body in docs.items():
+            self.assertIn("close_owner_conflict", findings({**docs, path: body.replace(owner, "")}))
+        for token in ("common", "reconciliation-log", "payment", "mismatch_approvals",
+                      "payment_mismatch_closures", "attemptId", "payment-read-only", "OQ-032"):
+            bad = owner.replace(token, "wrong", 1)
+            self.assertIn("close_owner_conflict", findings({p: s.replace(owner, bad) for p, s in docs.items()}))
+        self.assertIn("close_owner_conflict", findings(dict.fromkeys(contracts, close + mismatch)))
+        self.assertIn("close_owner_conflict", findings({**docs, STORE: ANSWERS.replace("OQ-032", "OQ-033")}))
+        for path in contracts:
+            self.assertIn("close_record_conflict", findings({**docs, path: owner + RECORD + mismatch}))
+            bad = mismatch.replace("payment_mismatch_closures", "mismatch_approvals")
+            self.assertIn("mismatch_closure_conflict", findings({**docs, path: owner + close + bad}))
+        for phase in ("design-microservices", "design-api", "design-data-layer", "design-security", "design-aggregate"):
+            self.assertIn("nexus-close-owner", ec.prompt(phase))
+
+    def test_preclosure_drill_is_reachable_without_target_closure(self):
+        policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
+                  "business-and-operations | remaining-budget | OQ-031 |\n")
+        steps = [
+            ("T-12", "deploy-clearance", "-"),
+            ("PRE-AUTH", "pre-auth-verified", "-"),
+            ("PRE-UP", "pre-series-ready", "pre-auth-verified,deploy-clearance"),
+            ("PRE-REG", "pre-series-verified", "pre-series-ready"),
+            ("PRE-DRILL", "stop-measured,recovery-measured", "pre-series-verified"),
+            ("PLAN-LIMIT", "planned-window", "stop-measured,recovery-measured"),
+            ("T-03", "legacy-closed", "planned-window"),
+            ("T-03A", "application-hardened", "legacy-closed,deploy-clearance"),
+        ]
+        path = ec.milestones.MIGRATION
+        docs = (path, ec.milestones.GUIDE, API, SEC)
+
+        def check(sequence, rows=policy, ledger=ANSWERS):
+            files = dict.fromkeys(docs, rows)
+            files[STORE] = ledger
+            files[path] += "| nexus-cutover | placeOrder | legacy-closed | application-hardened | tested | OPEN | unknown |\n"
+            for i, (name, output, needs) in enumerate(sequence):
+                files[path] += (f"|nexus-step|migration|{name}|start|{2*i+1}|-|{needs}|-|\n"
+                                f"|nexus-step|migration|{name}|pass|{2*i+2}|{output}|-|-|\n")
+            return "preflight_conflict" in findings(files)
+
+        self.assertFalse(check(steps))
+        for i, deps in ((1, "deploy-clearance"), (2, "pre-auth-verified"),
+                        (3, "pre-series-ready,legacy-closed"), (4, "pre-series-ready"),
+                        (5, "stop-measured"), (6, "-"), (7, "deploy-clearance")):
+            name, output, _ = steps[i]
+            self.assertTrue(check(steps[:i] + [(name, output, deps)] + steps[i+1:]), name)
+        indirect = [("PREP", "prepared", "legacy-closed"), *steps]
+        indirect[2] = ("PRE-AUTH", "pre-auth-verified", "prepared")
+        self.assertTrue(check(indirect))
+        aliases = list(steps)
+        aliases[0] = ("T-12", "deploy-clearance,also-cleared", "-")
+        aliases[1] = ("PRE-AUTH", "pre-auth-verified", "also-cleared")
+        self.assertTrue(check(aliases))
+        for target in ("auth-cutover-gate", "series-verified", "order-v2-gate", "member-link-gate"):
+            aliased = list(steps)
+            aliased[3] = ("PRE-REG", "pre-series-verified," + target, "pre-series-ready")
+            self.assertTrue(check(aliased), target)
+        self.assertTrue(check(steps, rows=""))
+        self.assertTrue(check(steps, rows=policy.replace("same-digest", "any-image")))
+        self.assertTrue(check(steps, ledger=ANSWERS.replace("answered", "deferred")))
+        for phase in ("design-microservices", "design-infrastructure", "design-security", "design-api"):
+            self.assertIn("nexus-preflight", ec.prompt(phase))
+
     def test_independent_approval_and_retention(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
         files = {API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,

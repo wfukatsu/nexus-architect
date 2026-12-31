@@ -11,6 +11,18 @@ GRANT_TRANSITIONS = {
     ("PENDING", "expireGrant", "EXPIRED"),
 }
 GRANT_COMMANDS = {event for _, event, _ in GRANT_TRANSITIONS} | {"reissueGrant"}
+PAYMENT_RECORDS = {"MismatchApproval": "mismatch_approvals", "MismatchClosure": "payment_mismatch_closures"}
+
+
+def payment_records_match(members, commands):
+    """Only the two payment-owned records can use attemptId as their identity."""
+    records = [m for m in members if m["name"] in PAYMENT_RECORDS or m.get("identity") == "attemptId"]
+    if not records:
+        return not {"approveMismatch", "closeMismatch"} <= commands
+    return (len(records) == len(PAYMENT_RECORDS)
+            and {m["name"] for m in records} == PAYMENT_RECORDS.keys()
+            and all(m["kind"] == "entity" and m.get("identity") == "attemptId"
+                    and m.get("storage") == PAYMENT_RECORDS[m["name"]] for m in records))
 
 
 def grant_lifecycle(machine, commands):
@@ -55,7 +67,7 @@ def role_matches(role, model, machine, reads):
         return ({"quantity", "reserved", "version"} <= fields
                 and {"reserveAndConfirm", "initializeStock", "restockInventory"} <= covered & commands)
     if role == "payment":
-        return ("attemptId" in fields and all(m.get("identity") != "attemptId" for m in model["members"])
+        return ("attemptId" in fields and payment_records_match(model["members"], commands)
                 and {"recordSuccess", "recordDecline", "reconcile"} <= commands)
     if (not machine or machine["aggregate"] != model["name"]
             or machine["bounded_context"] != model["bounded_context"]

@@ -145,14 +145,30 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 |---|---|---|
 | `nexus-pause-policy` | Operation contracts, migration, security, infrastructure and deployment | `POST /api/products`, `404`, `401,403`, `503`, `approved-ingress-503`, `no-auto-retry`, basis |
 | `nexus-admission` | Operation contracts, member aggregate, data, security and improvement plan | `registerMember`, `PENDING,IN_PROGRESS,UNKNOWN`, 5 total, 1 per principal, 2 per source, 3 attempts, 1 reissue per member, limits basis, precedence basis, reissue basis |
-| `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `reconciliation-log`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
+| `nexus-preflight` | Migration, deployment guide, operation contracts and security | `placeOrder`, `isolated`, `same-digest`, `separate-durations`, `business-and-operations`, `remaining-budget`, rehearsal basis |
+| `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `payment_mismatch_closures`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
+| `nexus-close-owner` | Same as `nexus-mismatch` plus target architecture | `closeMismatch`, `common`, `reconciliation-log`, `payment`, `mismatch_approvals`, `payment_mismatch_closures`, `attemptId` for locking and again for uniqueness, `payment-read-only`, ownership basis |
 | `nexus-staff` | Operations and security | `workbox`, `staff-issuer`, `staff-audience`, `open-and-execute`, `deny`, `operations`, `security`, `independent-admin`, `distinct-staff-id`, basis |
 | `nexus-private-action` | Operations and security | Command, `private-workbox`, role, privilege, `assigned-case`, check, effect, `audit`, staff basis |
 | `nexus-staff-history` | Operations, data and security | `workbox`, 90 days, `closed-or-revoked`, `hold`, `member-lifetime`, `once`, retention basis |
 | `nexus-order-retry` | Operations, data and security | `placeOrder`, 5000 ms, 0 automatic retries, `manual-lookup`, 1000 ms, `hold`, `confirmed-abort-only`, basis |
-| `nexus-close-record` | Same as `nexus-mismatch` | `closeMismatch`, `reconciliation-log`, `attemptId`, `operatorRef,approverRef,confirmedAt,evidenceRef,reason,state`, `CLOSED_MISMATCH`, `once`, mismatch basis |
+| `nexus-close-record` | Same as `nexus-mismatch` | `closeMismatch`, `payment_mismatch_closures`, `attemptId`, `operatorRef,approverRef,confirmedAt,evidenceRef,reason,state`, `CLOSED_MISMATCH`, `once`, mismatch basis |
 | `nexus-replay-identity` | Operations, data, security and improvement plan | `writes`, `issuer,subject,operationId,generation,key_digest`, `no-raw-key`, 24 hours, 30 days, `reject-retired`, `hold`, key expiry basis |
 | `nexus-admin-opening` | Operations, security, product aggregate and improvement plan | `createProduct`, `T-06,T-08,series-verified`, `environment-operation`, `legacy-only`, basis |
+
+Run isolated authentication checks independently of support clearance. Require both
+`pre-auth-verified` and `deploy-clearance` before producing `pre-series-ready`.
+Regression produces `pre-series-verified`. Measure stop and recovery separately on that
+candidate. Require `stop-measured` and `recovery-measured` for the `planned-window`
+decision before `legacy-closed`. Keep the target deployment and acceptance gates.
+These checks validate dependencies only. They cannot approve an outage or a deployment.
+
+With independent mismatch approval, keep progress in the common log and the unique closure
+in Payment. Only `closeMismatch` writes it. The common module reads through Payment.
+Keep `id` as the Payment root identity. In the aggregate manifest, give both
+`MismatchApproval` and `MismatchClosure` kind `entity` and identity `attemptId`.
+Their `storage` values are `mismatch_approvals` and `payment_mismatch_closures`, respectively.
+Snapshots predating independent approval can retain the original progress log as the record.
 
 Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `independent` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `independent` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID.
 
@@ -163,6 +179,33 @@ non-order write has finished without effect. The owner must consent again before
 can be used. Reference separate answers for the staff policy, additional permissions and retention.
 Keep unresolved cases. The 90 days start at case closure or privilege revocation. Keep the
 one-time reissue marker while the membership exists.
+
+For each of the five non-order writes, mirror `nexus-confirmation` in the operation
+contracts, data layer and security design. Keep the saved-read basis aligned with
+`x-nexus-write-window.basis`. Use `confirmed-no-effect` for restart. Append columns
+`readPrivilege | procedure | role | privilege | separation | proof | ownerReapproval | restartBasis`
+with values `saved-read | confirmNoEffect | approver | confirm-no-effect | distinct-staff-id | finished-no-effect | required`
+and the separate decision ID from the private action. Missing or expired results alone never authorize a restart.
+
+Use `nexus-retention | record | owner | category | unique | start | retention | unresolved | expiry | basis`
+in the data layer. Repeat the staff-history basis and use `hold` while unresolved.
+Use `review` for audit references after 90 days and `retain` for the business records.
+The audit deadline does not authorize deletion.
+
+| Record | Owner | Category | Unique fields | Start | Retention | Writer → aggregate entity |
+|---|---|---|---|---|---|---|
+| approval_history | workbox | audit | caseId,action,referenceId | case-closed | 90-days | — |
+| staff_role_history | staff | audit | changeId,stage | revoked | 90-days | — |
+| mismatch_approvals | Payment | business | attemptId | approved | dedup-required | approveMismatch → MismatchApproval |
+| payment_mismatch_closures | Payment | business | attemptId | closed | dedup-required | closeMismatch → MismatchClosure |
+| no_effect_confirmations | common | business | requestId,operationId | confirmed | dedup-required | — |
+| reissue_approvals | Member | business | memberId,originalReceiptId | approved | dedup-required | approveReissue → ReissueApproval |
+| reissue_markers | Member | business | memberId | reissued | member-lifetime | reissueGrant → ReissueMarker |
+
+For each named writer, set its `writes_record` to the entity name in the aggregate manifest.
+Match entity `storage` to the record name and `identity` to the unique fields. Keep the
+minimum key and result while replay or duplicate prevention depends on them. Changing the
+original receipt cannot reset a member's reissue count.
 
 In OpenAPI, include each applicable basis in `x-nexus-requirements`. Match `x-nexus-order-retry` (`after409`, `minLookupMs`, `unknown`, `newKey`, `basis`) with the order budget and `x-max-retries`. Manual lookup after 409 never starts an order. In `x-nexus-admin-opening` list the `requires` stages, `approval`, `preIdentityPause` and `basis`. Only the old route can use the emergency exception before identity is available. List `series-verified` directly at `AP-ADMIN` start in the migration plan.
 

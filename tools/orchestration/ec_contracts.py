@@ -8,6 +8,7 @@ import contract_semantics
 import milestones
 import ec_projections as projections
 from ec_projections import PRODUCT, gap
+from ec_profile import PAYMENT_RECORDS
 import payment_evidence
 from operation_contracts import API
 from release_evidence import PLAN
@@ -15,6 +16,10 @@ from release_evidence import PLAN
 DATA, SECURITY = access.DATA, access.SECURITY
 MEMBER = "reports/03_design/aggregates/aggregate-member.md"
 PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
+ARCHITECTURE = "reports/03_design/target-architecture.md"
+CLOSE_OWNER = ("command", "progressOwner", "progress", "owner", "approval", "terminal", "lock", "unique",
+               "reader", "basis")
+TERMINAL = PAYMENT_RECORDS["MismatchClosure"]
 PAUSE = ("route", "retired", "denied", "authorized", "beforeIdentity", "retry", "basis")
 ADMISSION = ("operationId", "active", "capacity", "principal", "source", "attempts", "reissues",
              "limitsBasis", "priorityBasis", "reissueBasis")
@@ -23,7 +28,7 @@ MISMATCH = ("operationId", "command", "actor", "approval", "result", "record", "
 SELECTOR = ["issuer", "subject", "operationId", "generation", "key_digest"]
 STAFF = ("entry", "issuer", "audience", "revocation", "unavailable", "request", "approval", "grantRevoke",
          "separation", "basis")
-ACTION = ("command", "entry", "role", "privilege", "assignment", "check", "effect", "trace", "basis")
+ACTION = access.PRIVATE_ACTION
 PRIVATE = {
     "confirmSaved": ["operator", "saved-read", "assigned-case", "reauthorize-owner", "saved-only"],
     "closeMismatch": ["operator", "close-mismatch", "assigned-case", "independent", "once-per-attempt"],
@@ -34,18 +39,67 @@ CONFIRMATIONS = {
     "confirmNoEffect": ["approver", "confirm-no-effect", "assigned-case", "distinct-staff-id", "finished-no-effect"],
 }
 STAFF_HISTORY = ("entry", "days", "start", "unresolved", "reissueMarker", "cardinality", "basis")
+RETENTION = ("record", "owner", "category", "unique", "start", "retention", "unresolved", "expiry", "basis")
+BUSINESS_RECORDS = {
+    PAYMENT_RECORDS["MismatchApproval"]: ("Payment", "attemptId", "approved", "approveMismatch", "MismatchApproval"),
+    TERMINAL: ("Payment", "attemptId", "closed", "closeMismatch", "MismatchClosure"),
+    "reissue_approvals": ("Member", "memberId,originalReceiptId", "approved", "approveReissue", "ReissueApproval"),
+    "reissue_markers": ("Member", "memberId", "reissued", "reissueGrant", "ReissueMarker"),
+}
 ORDER_RETRY = ("operationId", "timeoutMs", "automatic", "after409", "minLookupMs", "unknown", "newKey", "basis")
 CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "cardinality", "basis")
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
 ADMIN_OPENING = ("operationId", "requires", "approval", "preIdentityPause", "basis")
+PREFLIGHT = ("operationId", "scope", "candidate", "timing", "approval", "budget", "basis")
+PREFLIGHT_INPUTS = {
+    "pre-auth-verified": set(),
+    "pre-series-ready": {"pre-auth-verified", "deploy-clearance"},
+    "pre-series-verified": {"pre-series-ready"},
+    "stop-measured": {"pre-series-verified"},
+    "recovery-measured": {"pre-series-verified"},
+    "planned-window": {"stop-measured", "recovery-measured"},
+    "legacy-closed": {"planned-window"},
+    "application-hardened": {"legacy-closed", "deploy-clearance"},
+}
 
 
 def prompt(phase):
+    scope = " For an EC sample with these answered policies only, follow the EC profile in docs/local-audit.md. "
+    if phase == "analyze":
+        return scope + ("Preserve the original route for product creation in the system overview. In the same "
+                        "feature row distinguish the dedicated createProduct listener and public POST returning "
+                        "404. Cite the routing decision without implying that cutover has happened.")
+    if phase == "design-state-machine":
+        return scope + ("Match every reissue summary to limits.reissuesPerMember. Check memberId across all "
+                        "tickets, even when the original receipt changes. Keep the marker for the member lifetime.")
     if phase not in ("design-microservices", "design-infrastructure", "design-api", "design-data-layer",
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase == "integrate-evaluations":
+        rules.append("Preserve original_generated_at. Check generated_at against actual revision evidence in UTC "
+                     "and the ledger's time zone. A date alone cannot establish the order of same-day changes.")
+    if phase == "design-data-layer":
+        rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
+                     " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
+                     "Review audit references after 90 days. Preserve business keys needed to prevent repeats.")
+    if phase == "design-aggregate":
+        rules.append("Identify the payment approval and closure, member reissue approval and member-lifetime "
+                     "marker as owned entities with storage and identity. Bind each writer using writes_record.")
+    if phase in ("design-microservices", "design-api", "design-security", "design-data-layer", "design-aggregate"):
+        rules.append("In target architecture, operations, security, data and payment aggregate mirror "
+                     "| nexus-close-owner | " + " | ".join(CLOSE_OWNER) +
+                     " | for closeMismatch: common, reconciliation-log, payment, mismatch_approvals, "
+                     "payment_mismatch_closures, attemptId, attemptId, payment-read-only and the ownership "
+                     "decision ID. Only closeMismatch writes the terminal row. Use that table in nexus-mismatch "
+                     "and nexus-close-record. Keep the original dual confirmation basis on those two rows.")
     if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure"):
+        rules.append("In migration, deployment guide, operations and security mirror | nexus-preflight | "
+                     + " | ".join(PREFLIGHT) + " | for placeOrder: isolated, same-digest, separate-durations, "
+                     "business-and-operations, remaining-budget and the decision ID. Test authentication before "
+                     "clearance is needed. Require pre-auth-verified and deploy-clearance for pre-series-ready, "
+                     "then pre-series-verified for stop-measured and recovery-measured. Require both for "
+                     "planned-window before legacy-closed. Keep these separate from target acceptance.")
         rules.append("In migration, operations, security, infrastructure and deployment give | nexus-pause-policy | "
                      + " | ".join(PAUSE) + " |. Retired routes take 404. Only old product creation checks "
                      "401,403 first. Record the individually approved ingress-only exception separately. "
@@ -79,7 +133,9 @@ def prompt(phase):
                      "| hold | pre-cutover | with the conflict basis. Supply nexus-legacy-count in data.")
     if phase == "design-microservices":
         rules.append("Require series-verified directly at AP-ADMIN start. Distinguish common reconciliation "
-                     "progress from terminal payment records linked by attempt ID.")
+                     "progress from terminal payment records linked by attempt ID. Separate the payment request, "
+                     "decline and reconciliation interface from private approveMismatch and closeMismatch actions. "
+                     "State what the caller sees on outbox persistence failure and on post-commit delivery failure.")
     if phase == "design-infrastructure":
         rules.append("Count manual order lookup as a protected read and submit as a write in the rate table.")
     if phase in ("design-api", "design-security", "design-data-layer"):
@@ -105,7 +161,7 @@ def prompt(phase):
     if phase in ("design-api", "design-security", "design-aggregate", "integrate-evaluations"):
         rules.append("In operations, security, product aggregate and the plan give | nexus-admin-opening | "
                      + " | ".join(ADMIN_OPENING) + " |. Match x-nexus-admin-opening and separate the legacy pause.")
-    return " For an EC sample with these answered policies only, follow the EC profile in docs/local-audit.md. " + " ".join(rules)
+    return scope + " ".join(rules)
 
 
 def mirrors(files, paths, tag, header, key, expected):
@@ -114,6 +170,56 @@ def mirrors(files, paths, tag, header, key, expected):
     if all(r and r["fields"] == expected for r in entries):
         return []
     return [row or dict(path=path) for path, row in zip(paths, entries)]
+
+
+def isolated_from(provider, blocked, nodes, providers):
+    """Follow start and pass dependencies, including aliases produced by the same step."""
+    forbidden = {providers.get(("migration", output)) for output in blocked}
+    pending, seen = [provider], set()
+    while pending:
+        key = pending.pop()
+        if key is None or key in forbidden:
+            return False
+        if key in seen:
+            continue
+        seen.add(key)
+        start = nodes.get(("migration", key[1], "start"))
+        if not start:
+            return False
+        for token in start["requires"] + nodes[key]["requires"]:
+            pending.append(providers.get(("migration", token)))
+    return True
+
+
+def preflight_checks(files, answers):
+    paths = (milestones.MIGRATION, milestones.GUIDE, API, SECURITY)
+    cutover = milestones.cutovers(files).get("placeOrder", {})
+    if cutover.get("closed") != "legacy-closed" and not any("nexus-preflight" in files.get(p, "") for p in paths):
+        return
+    policy = access.table(files, API, "nexus-preflight", PREFLIGHT).get("placeOrder")
+    basis = policy["fields"][-1] if policy else ""
+    drift = mirrors(files, paths, "nexus-preflight", PREFLIGHT, "placeOrder", [
+        "isolated", "same-digest", "separate-durations", "business-and-operations", "remaining-budget", basis])
+    nodes, providers = milestones.parse(files)
+    if cutover.get("closed") != "legacy-closed" or cutover.get("deployed") != "application-hardened":
+        drift.append(cutover or dict(path=milestones.MIGRATION))
+    target_gates = {"legacy-closed", "application-hardened", "member-link-gate", "auth-cutover-gate",
+                    "series-ready", "series-verified", "order-v2-gate", cutover.get("verified")}
+    for output, needs in PREFLIGHT_INPUTS.items():
+        provider = providers.get(("migration", output))
+        start = nodes.get(("migration", provider[1], "start")) if provider else None
+        if not start or not needs.issubset(start["requires"]):
+            drift.append(start or dict(path=milestones.MIGRATION))
+            continue
+        if output in ("legacy-closed", "application-hardened"):
+            continue
+        blocked = target_gates.copy()
+        if output == "pre-auth-verified":
+            blocked.add("deploy-clearance")
+        if not isolated_from(provider, blocked, nodes, providers):
+            drift.append(start)
+    if drift or basis not in answers:
+        yield gap("preflight_conflict", "placeOrder", *drift, policy)
 
 
 def pause_checks(files, answers):
@@ -288,6 +394,39 @@ def staff_checks(files, parsed, answers):
                 yield gap("private_action_conflict", name, record or dict(path=path))
 
 
+def retention_checks(files, answers):
+    """Use the staff-history basis for both the audit references and the keys that survive them."""
+    records = access.table(files, DATA, "nexus-retention", RETENTION)
+    history = access.table(files, DATA, "nexus-staff-history", STAFF_HISTORY).get("workbox")
+    if not records and not (history and projections.AGG in files):
+        return
+    basis = history["fields"][-1] if history else ""
+    expected = {
+        "approval_history": ["workbox", "audit", "caseId,action,referenceId", "case-closed", "90-days", "hold", "review"],
+        "staff_role_history": ["staff", "audit", "changeId,stage", "revoked", "90-days", "hold", "review"],
+        "no_effect_confirmations": ["common", "business", "requestId,operationId", "confirmed",
+                                    "dedup-required", "hold", "retain"],
+    }
+    for store, (owner, key, start, _, _) in BUSINESS_RECORDS.items():
+        duration = "member-lifetime" if store == "reissue_markers" else "dedup-required"
+        expected[store] = [owner, "business", key, start, duration, "hold", "retain"]
+    for store in sorted(records.keys() | expected.keys()):
+        row = records.get(store)
+        if not row or store not in expected or basis not in answers or row["fields"] != [*expected[store], basis]:
+            yield gap("retention_conflict", store, row or dict(path=DATA), history)
+    try:
+        models = json.loads(files.get(projections.AGG, "{}")).get("aggregates", [])
+        for store, (owner, key, _, writer, entity) in BUSINESS_RECORDS.items():
+            model, = [m for m in models if m["name"] == owner]
+            member, = [m for m in model["members"] if m["name"] == entity]
+            writers = [c["name"] for c in model["commands"] if c.get("writes_record") == entity]
+            if (writers != [writer] or member["kind"] != "entity" or member.get("storage") != store
+                    or member.get("identity") != key):
+                yield gap("record_owner_conflict", writer, dict(path=projections.AGG), records.get(store))
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+        yield gap("record_owner_conflict", "workbox", dict(path=projections.AGG))
+
+
 def opening_dependencies(files):
     """A declaration on the operation alone cannot establish a working migration gate."""
     if "nexus-need" in files.get(API, "") or milestones.MIGRATION in files:
@@ -308,12 +447,43 @@ def opening_dependencies(files):
                 yield dict(path=milestones.MIGRATION, line=line)
 
 
+def closure_checks(files, order_loc, order, present, compare):
+    """Compare the ownership decision independently of the dual confirmation policy."""
+    settlement = extension(order, "settlement")
+    contracts = (API, DATA, SECURITY, PAYMENT)
+    owners = (*contracts, ARCHITECTURE)
+    mismatch_required = present("nexus-mismatch", contracts) or "x-nexus-settlement" in order
+    split = (present("nexus-close-owner", owners) or present(TERMINAL, owners) or
+             (mismatch_required and "approveMismatch" in access.table(files, API, "nexus-private-action", ACTION)))
+    record = TERMINAL if split else "reconciliation-log"
+    if split:
+        _, drift = compare(owners, "nexus-close-owner", CLOSE_OWNER, "closeMismatch", [
+            "common", "reconciliation-log", "payment", PAYMENT_RECORDS["MismatchApproval"], TERMINAL, "attemptId",
+            "attemptId", "payment-read-only"])
+        if drift:
+            yield gap("close_owner_conflict", "closeMismatch", *drift)
+    if mismatch_required or split:
+        _, drift = compare(contracts, "nexus-mismatch", MISMATCH, "placeOrder", [
+            "closeMismatch", "operator", "independent", "provider-only", record, "CLOSED_MISMATCH",
+            "forbidden", "hold"])
+        if drift:
+            yield gap("mismatch_closure_conflict", "placeOrder", *drift)
+    if present("nexus-close-record", contracts) or mismatch_required or split:
+        basis, drift = compare(contracts, "nexus-close-record", CLOSE_RECORD, "closeMismatch", [
+            record, "attemptId", "operatorRef,approverRef,confirmedAt,evidenceRef,reason,state",
+            "CLOSED_MISMATCH", "once"])
+        mismatch = access.table(files, API, "nexus-mismatch", MISMATCH).get("placeOrder")
+        if mismatch and mismatch["fields"][-1] != basis:
+            drift.append(mismatch)
+        if drift or (settlement and settlement.get("mismatchBasis") != basis):
+            yield gap("close_record_conflict", "closeMismatch", order_loc, *drift)
+
+
 def policy_checks(files, parsed, answers):
     """Check the complete mirror even if the last copy was removed but its source contract survives."""
     operations = {op: (loc, spec) for op, loc, _, spec in parsed}
     order_loc, order = operations.get("placeOrder", (None, {}))
     create_loc, create = operations.get("createProduct", (None, {}))
-    settlement = extension(order, "settlement")
     common = (API, DATA, SECURITY)
 
     def present(tag, paths):
@@ -327,15 +497,7 @@ def policy_checks(files, parsed, answers):
             drift.append(row)
         return basis, drift
 
-    if present("nexus-close-record", (*common, PAYMENT)) or settlement or present("nexus-mismatch", common):
-        basis, drift = compare((*common, PAYMENT), "nexus-close-record", CLOSE_RECORD, "closeMismatch", [
-            "reconciliation-log", "attemptId", "operatorRef,approverRef,confirmedAt,evidenceRef,reason,state",
-            "CLOSED_MISMATCH", "once"])
-        mismatch = access.table(files, API, "nexus-mismatch", MISMATCH).get("placeOrder")
-        if mismatch and mismatch["fields"][-1] != basis:
-            drift.append(mismatch)
-        if drift or (settlement and settlement.get("mismatchBasis") != basis):
-            yield gap("close_record_conflict", "closeMismatch", order_loc, *drift)
+    yield from closure_checks(files, order_loc, order, present, compare)
 
     writes = [(loc, extension(s, "key-expiry")) for _, loc, _, s in parsed
               if "x-replay-store" in s or "x-nexus-key-expiry" in s]
@@ -347,7 +509,7 @@ def policy_checks(files, parsed, answers):
         if drift:
             yield gap("replay_identity_conflict", "writes", *drift)
 
-    if settlement or "x-nexus-order-retry" in order or present("nexus-order-retry", common):
+    if extension(order, "settlement") or "x-nexus-order-retry" in order or present("nexus-order-retry", common):
         basis, drift = compare(common, "nexus-order-retry", ORDER_RETRY, "placeOrder", [
             "5000", "0", "manual-lookup", "1000", "hold", "confirmed-abort-only"])
         retry = extension(order, "order-retry")
@@ -379,17 +541,10 @@ def check(files, parsed):
     entries = projections.registry(files.get(projections.PROBLEMS, ""))
     yield from projections.grant_tables(files)
     yield from staff_checks(files, parsed, answers)
+    yield from retention_checks(files, answers)
     yield from policy_checks(files, parsed, answers)
     yield from pause_checks(files, answers)
-    if any("nexus-mismatch" in files.get(p, "") for p in (API, DATA, SECURITY, PAYMENT)) or any(
-            op == "placeOrder" and "x-nexus-settlement" in spec for op, _, _, spec in parsed):
-        row = access.table(files, API, "nexus-mismatch", MISMATCH).get("placeOrder")
-        basis = row["fields"][-1] if row else ""
-        expected = ["closeMismatch", "operator", "independent", "provider-only", "reconciliation-log",
-                    "CLOSED_MISMATCH", "forbidden", "hold", basis]
-        drift = mirrors(files, (API, DATA, SECURITY, PAYMENT), "nexus-mismatch", MISMATCH, "placeOrder", expected)
-        if drift or basis not in answers:
-            yield gap("mismatch_closure_conflict", "placeOrder", *drift, row)
+    yield from preflight_checks(files, answers)
     for op, loc, doc, spec in parsed:
         yield from projections.examples(entries, op, loc, doc, spec)
         yield from reply_checks(doc, spec, op, loc)
