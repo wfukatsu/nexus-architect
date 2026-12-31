@@ -40,6 +40,32 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_payment_owns_the_only_terminal_record(self):
+        owner = ("| nexus-close-owner | closeMismatch | common | reconciliation-log | payment | "
+                 "mismatch_approvals | payment_mismatch_closures | attemptId | attemptId | "
+                 "payment-read-only | OQ-032 |\n")
+        close = RECORD.replace("reconciliation-log", "payment_mismatch_closures")
+        mismatch = ("| nexus-mismatch | placeOrder | closeMismatch | operator | independent | provider-only | "
+                    "payment_mismatch_closures | CLOSED_MISMATCH | forbidden | hold | OQ-031 |\n")
+        contracts = (API, DATA, SEC, ec.PAYMENT)
+        docs = dict.fromkeys(contracts, owner + close + mismatch)
+        docs["reports/03_design/target-architecture.md"] = owner
+        self.assertEqual(findings(docs), set())
+        for path, body in docs.items():
+            self.assertIn("close_owner_conflict", findings({**docs, path: body.replace(owner, "")}))
+        for token in ("common", "reconciliation-log", "payment", "mismatch_approvals",
+                      "payment_mismatch_closures", "attemptId", "payment-read-only", "OQ-032"):
+            bad = owner.replace(token, "wrong", 1)
+            self.assertIn("close_owner_conflict", findings({p: s.replace(owner, bad) for p, s in docs.items()}))
+        self.assertIn("close_owner_conflict", findings(dict.fromkeys(contracts, close + mismatch)))
+        self.assertIn("close_owner_conflict", findings({**docs, STORE: ANSWERS.replace("OQ-032", "OQ-033")}))
+        for path in contracts:
+            self.assertIn("close_record_conflict", findings({**docs, path: owner + RECORD + mismatch}))
+            bad = mismatch.replace("payment_mismatch_closures", "mismatch_approvals")
+            self.assertIn("mismatch_closure_conflict", findings({**docs, path: owner + close + bad}))
+        for phase in ("design-microservices", "design-api", "design-data-layer", "design-security", "design-aggregate"):
+            self.assertIn("nexus-close-owner", ec.prompt(phase))
+
     def test_preclosure_drill_is_reachable_without_target_closure(self):
         policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
                   "business-and-operations | remaining-budget | OQ-031 |\n")
