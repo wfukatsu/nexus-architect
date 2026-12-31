@@ -181,6 +181,19 @@ Keep `id` as the Payment root identity. In the aggregate manifest, give both
 Their `storage` values are `mismatch_approvals` and `payment_mismatch_closures`, respectively.
 Snapshots predating independent approval can retain the original progress log as the record.
 
+When the sample adopts independent access by attempt ID, mirror
+`nexus-attempt-store | command | lookup | access | payment | lock | separation | write | unknown | basis`
+beside each `nexus-close-owner` table. Use
+`closeMismatch | attemptId | independent | no-success-row | lock-approval | distinct-staff-id | insert-once | hold`
+and the decision ID. In the Payment manifest entry, place the two entities in
+`attempt_store.records` and their writers in `attempt_store.procedures`. Remove them from
+the successful payment's members and commands. Set `basis` to the same ID, `lookup` to
+`attemptId`, `requires_payment` and `creates_payment` to false, `lock` to `mismatch_approvals`,
+`separation` to `distinct-staff-id` and `unknown` to `hold`. The approver runs
+`approveMismatch` and the operator runs `closeMismatch`, both with `mode: insert-once`.
+Lock the unique approval and recheck the evidence and both staff identities before closure.
+Never insert a successful payment to reconcile an attempt.
+
 Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `independent` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `independent` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID.
 
 When the two additional confirmations are adopted, give both the `approver` role and the

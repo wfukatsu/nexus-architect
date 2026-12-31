@@ -8,7 +8,7 @@ import contract_semantics
 import milestones
 import ec_projections as projections
 from ec_projections import PRODUCT, gap
-from ec_profile import PAYMENT_RECORDS
+from ec_profile import PAYMENT_RECORDS, independent_attempt_store
 import payment_evidence
 from operation_contracts import API
 from release_evidence import PLAN
@@ -19,6 +19,7 @@ PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
 ARCHITECTURE = "reports/03_design/target-architecture.md"
 CLOSE_OWNER = ("command", "progressOwner", "progress", "owner", "approval", "terminal", "lock", "unique",
                "reader", "basis")
+ATTEMPT_STORE = ("command", "lookup", "access", "payment", "lock", "separation", "write", "unknown", "basis")
 TERMINAL = PAYMENT_RECORDS["MismatchClosure"]
 PAUSE = ("route", "retired", "denied", "authorized", "beforeIdentity", "retry", "basis")
 ADMISSION = ("operationId", "active", "capacity", "principal", "source", "attempts", "reissues",
@@ -99,9 +100,15 @@ def prompt(phase):
                      " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
                      "Review audit references after 90 days. Preserve business keys needed to prevent repeats.")
     if phase == "design-aggregate":
-        rules.append("Identify the payment approval and closure, member reissue approval and member-lifetime "
-                     "marker as owned entities with storage and identity. Bind each writer using writes_record.")
+        rules.append("Identify owned records with storage and identity. Bind each writer using writes_record. "
+                     "Keep reissue approval and the lifetime marker in Member. For independent mismatch "
+                     "handling put records and procedures under Payment.attempt_store, outside members and "
+                     "commands. No successful Payment is loaded or created.")
     if phase in ("design-microservices", "design-api", "design-security", "design-data-layer", "design-aggregate"):
+        rules.append("With an independent attempt store, mirror | nexus-attempt-store | "
+                     + " | ".join(ATTEMPT_STORE) + " | alongside nexus-close-owner. Use the separate "
+                     "decision and procedure contract in docs/local-audit.md. Lock the original approval "
+                     "by attemptId, verify distinct staff IDs and insert the closure at most once.")
         rules.append("In target architecture, operations, security, data and payment aggregate mirror "
                      "| nexus-close-owner | " + " | ".join(CLOSE_OWNER) +
                      " | for closeMismatch: common, reconciliation-log, payment, mismatch_approvals, "
@@ -457,8 +464,13 @@ def retention_checks(files, answers):
         models = json.loads(files.get(projections.AGG, "{}")).get("aggregates", [])
         for store, (owner, key, _, writer, entity) in BUSINESS_RECORDS.items():
             model, = [m for m in models if m["name"] == owner]
-            member, = [m for m in model["members"] if m["name"] == entity]
-            writers = [c["name"] for c in model["commands"] if c.get("writes_record") == entity]
+            if owner == "Payment" and "attempt_store" in model:
+                members = model["attempt_store"]["records"]
+                commands = model["attempt_store"]["procedures"]
+            else:
+                members, commands = model["members"], model["commands"]
+            member, = [m for m in members if m["name"] == entity]
+            writers = [c["name"] for c in commands if c.get("writes_record") == entity]
             if (writers != [writer] or member["kind"] != "entity" or member.get("storage") != store
                     or member.get("identity") != key):
                 yield gap("record_owner_conflict", writer, dict(path=projections.AGG), records.get(store))
@@ -491,6 +503,19 @@ def closure_checks(files, order_loc, order, present, compare):
     settlement = extension(order, "settlement")
     contracts = (API, DATA, SECURITY, PAYMENT)
     owners = (*contracts, ARCHITECTURE)
+    if present("nexus-attempt-store", owners) or '"attempt_store"' in files.get(projections.AGG, ""):
+        basis, drift = compare(owners, "nexus-attempt-store", ATTEMPT_STORE, "closeMismatch", [
+            "attemptId", "independent", "no-success-row", "lock-approval", "distinct-staff-id", "insert-once", "hold"])
+        try:
+            models = json.loads(files.get(projections.AGG, "{}"))["aggregates"]
+            payment, = [model for model in models if model["name"] == "Payment"]
+            valid = independent_attempt_store(payment, basis)
+        except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+            valid = False
+        if not valid:
+            drift.append(dict(path=projections.AGG))
+        if drift:
+            yield gap("attempt_store_conflict", "closeMismatch", *drift)
     mismatch_required = present("nexus-mismatch", contracts) or "x-nexus-settlement" in order
     split = (present("nexus-close-owner", owners) or present(TERMINAL, owners) or
              (mismatch_required and "approveMismatch" in access.table(files, API, "nexus-private-action", ACTION)))
