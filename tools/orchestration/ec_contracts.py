@@ -38,6 +38,17 @@ ORDER_RETRY = ("operationId", "timeoutMs", "automatic", "after409", "minLookupMs
 CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "cardinality", "basis")
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
 ADMIN_OPENING = ("operationId", "requires", "approval", "preIdentityPause", "basis")
+PREFLIGHT = ("operationId", "scope", "candidate", "timing", "approval", "budget", "basis")
+PREFLIGHT_INPUTS = {
+    "pre-auth-verified": set(),
+    "pre-series-ready": {"pre-auth-verified", "deploy-clearance"},
+    "pre-series-verified": {"pre-series-ready"},
+    "stop-measured": {"pre-series-verified"},
+    "recovery-measured": {"pre-series-verified"},
+    "planned-window": {"stop-measured", "recovery-measured"},
+    "legacy-closed": {"planned-window"},
+    "application-hardened": {"legacy-closed", "deploy-clearance"},
+}
 
 
 def prompt(phase):
@@ -46,6 +57,12 @@ def prompt(phase):
         return ""
     rules = []
     if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure"):
+        rules.append("In migration, deployment guide, operations and security mirror | nexus-preflight | "
+                     + " | ".join(PREFLIGHT) + " | for placeOrder: isolated, same-digest, separate-durations, "
+                     "business-and-operations, remaining-budget and the decision ID. Test authentication before "
+                     "clearance is needed. Require pre-auth-verified and deploy-clearance for pre-series-ready, "
+                     "then pre-series-verified for stop-measured and recovery-measured. Require both for "
+                     "planned-window before legacy-closed. Keep these separate from target acceptance.")
         rules.append("In migration, operations, security, infrastructure and deployment give | nexus-pause-policy | "
                      + " | ".join(PAUSE) + " |. Retired routes take 404. Only old product creation checks "
                      "401,403 first. Record the individually approved ingress-only exception separately. "
@@ -114,6 +131,46 @@ def mirrors(files, paths, tag, header, key, expected):
     if all(r and r["fields"] == expected for r in entries):
         return []
     return [row or dict(path=path) for path, row in zip(paths, entries)]
+
+
+def preflight_checks(files, answers):
+    paths = (milestones.MIGRATION, milestones.GUIDE, API, SECURITY)
+    cutover = milestones.cutovers(files).get("placeOrder", {})
+    if cutover.get("closed") != "legacy-closed" and not any("nexus-preflight" in files.get(p, "") for p in paths):
+        return
+    policy = access.table(files, API, "nexus-preflight", PREFLIGHT).get("placeOrder")
+    basis = policy["fields"][-1] if policy else ""
+    drift = mirrors(files, paths, "nexus-preflight", PREFLIGHT, "placeOrder", [
+        "isolated", "same-digest", "separate-durations", "business-and-operations", "remaining-budget", basis])
+    nodes, providers = milestones.parse(files)
+    for output, needs in PREFLIGHT_INPUTS.items():
+        provider = providers.get(("migration", output))
+        start = nodes.get(("migration", provider[1], "start")) if provider else None
+        if not start or not needs.issubset(start["requires"]):
+            drift.append(start or dict(path=milestones.MIGRATION))
+            continue
+        if output in ("legacy-closed", "application-hardened"):
+            continue
+        blocked = {"legacy-closed", "application-hardened"}
+        if output == "pre-auth-verified":
+            blocked.add("deploy-clearance")
+        pending, seen = [provider], set()
+        while pending:
+            key = pending.pop()
+            if key in seen:
+                continue
+            seen.add(key)
+            if key is None or any(key == providers.get(("migration", token)) for token in blocked):
+                drift.append(start)
+                break
+            first = nodes.get(("migration", key[1], "start"))
+            if not first:
+                drift.append(start)
+                break
+            for token in first["requires"] + nodes[key]["requires"]:
+                pending.append(providers.get(("migration", token)))
+    if drift or basis not in answers:
+        yield gap("preflight_conflict", "placeOrder", *drift, policy)
 
 
 def pause_checks(files, answers):
@@ -381,6 +438,7 @@ def check(files, parsed):
     yield from staff_checks(files, parsed, answers)
     yield from policy_checks(files, parsed, answers)
     yield from pause_checks(files, answers)
+    yield from preflight_checks(files, answers)
     if any("nexus-mismatch" in files.get(p, "") for p in (API, DATA, SECURITY, PAYMENT)) or any(
             op == "placeOrder" and "x-nexus-settlement" in spec for op, _, _, spec in parsed):
         row = access.table(files, API, "nexus-mismatch", MISMATCH).get("placeOrder")
