@@ -39,6 +39,13 @@ CONFIRMATIONS = {
     "confirmNoEffect": ["approver", "confirm-no-effect", "assigned-case", "distinct-staff-id", "finished-no-effect"],
 }
 STAFF_HISTORY = ("entry", "days", "start", "unresolved", "reissueMarker", "cardinality", "basis")
+RETENTION = ("record", "owner", "category", "unique", "start", "retention", "unresolved", "expiry", "basis")
+BUSINESS_RECORDS = {
+    PAYMENT_RECORDS["MismatchApproval"]: ("Payment", "attemptId", "approved", "approveMismatch", "MismatchApproval"),
+    TERMINAL: ("Payment", "attemptId", "closed", "closeMismatch", "MismatchClosure"),
+    "reissue_approvals": ("Member", "memberId,originalReceiptId", "approved", "approveReissue", "ReissueApproval"),
+    "reissue_markers": ("Member", "memberId", "reissued", "reissueGrant", "ReissueMarker"),
+}
 ORDER_RETRY = ("operationId", "timeoutMs", "automatic", "after409", "minLookupMs", "unknown", "newKey", "basis")
 CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "cardinality", "basis")
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
@@ -61,6 +68,13 @@ def prompt(phase):
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase == "design-data-layer":
+        rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
+                     " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
+                     "Review audit references after 90 days. Preserve business keys needed to prevent repeats.")
+    if phase == "design-aggregate":
+        rules.append("Identify the payment approval and closure, member reissue approval and member-lifetime "
+                     "marker as owned entities with storage and identity. Bind each writer using writes_record.")
     if phase in ("design-microservices", "design-api", "design-security", "design-data-layer", "design-aggregate"):
         rules.append("In target architecture, operations, security, data and payment aggregate mirror "
                      "| nexus-close-owner | " + " | ".join(CLOSE_OWNER) +
@@ -367,6 +381,39 @@ def staff_checks(files, parsed, answers):
                 yield gap("private_action_conflict", name, record or dict(path=path))
 
 
+def retention_checks(files, answers):
+    """Use the staff-history basis for both the audit references and the keys that survive them."""
+    records = access.table(files, DATA, "nexus-retention", RETENTION)
+    history = access.table(files, DATA, "nexus-staff-history", STAFF_HISTORY).get("workbox")
+    if not records and not (history and projections.AGG in files):
+        return
+    basis = history["fields"][-1] if history else ""
+    expected = {
+        "approval_history": ["workbox", "audit", "caseId,action", "case-closed", "90-days", "hold", "review"],
+        "staff_role_history": ["staff", "audit", "changeId,stage", "revoked", "90-days", "hold", "review"],
+        "no_effect_confirmations": ["common", "business", "requestId,operationId", "confirmed",
+                                    "dedup-required", "hold", "retain"],
+    }
+    for store, (owner, key, start, _, _) in BUSINESS_RECORDS.items():
+        duration = "member-lifetime" if store == "reissue_markers" else "dedup-required"
+        expected[store] = [owner, "business", key, start, duration, "hold", "retain"]
+    for store in sorted(records.keys() | expected.keys()):
+        row = records.get(store)
+        if not row or store not in expected or basis not in answers or row["fields"] != [*expected[store], basis]:
+            yield gap("retention_conflict", store, row or dict(path=DATA), history)
+    try:
+        models = json.loads(files.get(projections.AGG, "{}")).get("aggregates", [])
+        for store, (owner, key, _, writer, entity) in BUSINESS_RECORDS.items():
+            model, = [m for m in models if m["name"] == owner]
+            member, = [m for m in model["members"] if m["name"] == entity]
+            writers = [c["name"] for c in model["commands"] if c.get("writes_record") == entity]
+            if (writers != [writer] or member["kind"] != "entity" or member.get("storage") != store
+                    or member.get("identity") != key):
+                yield gap("record_owner_conflict", writer, dict(path=projections.AGG), records.get(store))
+    except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+        yield gap("record_owner_conflict", "workbox", dict(path=projections.AGG))
+
+
 def opening_dependencies(files):
     """A declaration on the operation alone cannot establish a working migration gate."""
     if "nexus-need" in files.get(API, "") or milestones.MIGRATION in files:
@@ -481,6 +528,7 @@ def check(files, parsed):
     entries = projections.registry(files.get(projections.PROBLEMS, ""))
     yield from projections.grant_tables(files)
     yield from staff_checks(files, parsed, answers)
+    yield from retention_checks(files, answers)
     yield from policy_checks(files, parsed, answers)
     yield from pause_checks(files, answers)
     yield from preflight_checks(files, answers)
