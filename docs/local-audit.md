@@ -187,6 +187,25 @@ contracts, data layer and security design. Keep the saved-read basis aligned wit
 with values `saved-read | confirmNoEffect | approver | confirm-no-effect | distinct-staff-id | finished-no-effect | required`
 and the separate decision ID from the private action. Missing or expired results alone never authorize a restart.
 
+For EC writes using this separate confirmation, put
+`nexus-no-effect | operationId | claim | reader | primary | capacity | delivery | uncertain | basis`
+in the same three documents. Use `terminal-no-commit` for the original attempt, `hold` for
+uncertainty and the matching `restartBasis`. Check the primary records for that attempt
+through the named read-only procedure. Compare them with the success row in `nexus-outcome`.
+
+| Operation | Reader | Primary records | Capacity | Delivery |
+|---|---|---|---|---|
+| registerMember | member-read | users,grant_tasks,replay | occupancy | none |
+| createProduct | catalog-inventory-read | products,inventory,product_ledger,audit_outbox,replay | none | outbox-and-receipt |
+| restockInventory | inventory-read | inventory,inventory_audit,audit_outbox,replay | none | outbox-and-receipt |
+| suspendProduct, resumeProduct (one row each) | catalog-read | products,product_ledger,product_audit,audit_outbox,replay | none | outbox-and-receipt |
+
+Check grant occupancy for registration. For the four administrative writes, reconcile
+the outbox and EXT-02 receipt by attempt ID, including rejected business updates.
+Missing delivery alone cannot prove rollback. Hold an incomplete or contradictory
+record. Test a committed write with a lost response, an unresolved write and a
+confirmed rollback with renewed consent separately. These checks concern the design.
+
 Use `nexus-retention | record | owner | category | unique | start | retention | unresolved | expiry | basis`
 in the data layer. Repeat the staff-history basis and use `hold` while unresolved.
 Use `review` for audit references after 90 days and `retain` for the business records.

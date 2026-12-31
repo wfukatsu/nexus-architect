@@ -76,6 +76,11 @@ def prompt(phase):
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase in ("design-api", "design-data-layer", "design-security"):
+        rules.append("For confirmed-no-effect mirror | nexus-no-effect | " + " | ".join(projections.NO_EFFECT)
+                     + " | for the five non-order writes in operations, data and security. Match the primary "
+                     "effects to each success row. Follow the read-only evidence matrix in docs/local-audit.md. "
+                     "Require a terminal uncommitted attempt. Hold missing or conflicting evidence.")
     if phase == "integrate-evaluations":
         rules.append("Preserve original_generated_at. Check generated_at against actual revision evidence in UTC "
                      "and the ledger's time zone. A date alone cannot establish the order of same-day changes.")
@@ -540,6 +545,7 @@ def check(files, parsed):
     answers = access.answered_questions(files)
     entries = projections.registry(files.get(projections.PROBLEMS, ""))
     yield from projections.grant_tables(files)
+    yield from projections.no_effect_checks(files, answers)
     yield from staff_checks(files, parsed, answers)
     yield from retention_checks(files, answers)
     yield from policy_checks(files, parsed, answers)

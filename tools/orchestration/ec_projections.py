@@ -7,18 +7,57 @@ import history_contracts as history
 import milestones
 import transaction_rules as transactions
 from audit_sources import AGG
-from contract_semantics import local
+from contract_semantics import OUTCOME, local
 from operation_contracts import API, RECOVERY_HEADER, SPECS
 
 PRODUCT = "reports/03_design/aggregates/aggregate-product.md"
 BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
 PROBLEMS = SPECS + "problem-types.md"
 PRIORITY = ("operationId", "order", "occupancy", "duplicate", "capacity", "overlap", "basis")
+NO_EFFECT = ("operationId", "claim", "reader", "primary", "capacity", "delivery", "uncertain", "basis")
+SALE_PROOF = ("catalog-read", "products,product_ledger,product_audit,audit_outbox,replay")
+WRITE_PROOFS = {
+    "registerMember": ("member-read", "users,grant_tasks,replay"),
+    "createProduct": ("catalog-inventory-read", "products,inventory,product_ledger,audit_outbox,replay"),
+    "restockInventory": ("inventory-read", "inventory,inventory_audit,audit_outbox,replay"),
+    "suspendProduct": SALE_PROOF,
+    "resumeProduct": SALE_PROOF,
+}
 
 
 def gap(code, subject, *locations):
     return dict(topic="ec-contract", kind=code, severity="critical", operations=[subject],
                 locations=[dict(path=r["path"], line=r.get("line")) for r in locations if r])
+
+
+def no_effect_checks(files, answers):
+    """A missing replay entry cannot establish that a write had no effect."""
+    paths = transactions.DOCUMENTS
+    confirmations = {p: transactions.confirmation_table(files, p) for p in paths}
+    proofs = {p: access.table(files, p, "nexus-no-effect", NO_EFFECT) for p in paths}
+    if not any(proofs.values()) and not any(
+            "confirmed-no-effect" in row["fields"] for table in confirmations.values() for row in table.values()):
+        return
+    outcomes = {p: access.table(files, p, "nexus-outcome", OUTCOME, keys=2) for p in paths}
+    for op in sorted(set().union(*proofs.values()) - WRITE_PROOFS.keys()):
+        yield gap("no_effect_conflict", op, *(table.get(op) for table in proofs.values()))
+    for op, (reader, stores) in WRITE_PROOFS.items():
+        registration = op == "registerMember"
+        expected = ["terminal-no-commit", reader, stores, "occupancy" if registration else "none",
+                    "none" if registration else "outbox-and-receipt", "hold"]
+        basis = confirmations[API].get(op, {}).get("fields", [None])[-1]
+        drift = []
+        for path in paths:
+            proof = proofs[path].get(op)
+            restart = confirmations[path].get(op, {}).get("fields", [])
+            success = outcomes[path].get((op, "success"))
+            if (basis not in answers or len(restart) != len(transactions.CONFIRM_SEPARATE) - 1
+                    or restart[6] != "confirmed-no-effect" or restart[-1] != basis
+                    or not proof or proof["fields"] != [*expected, basis]
+                    or not success or set(milestones.names(success["fields"][1])) != set(stores.split(","))):
+                drift.append(proof or dict(path=path))
+        if drift:
+            yield gap("no_effect_conflict", op, *drift)
 
 
 def grant_tables(files):
