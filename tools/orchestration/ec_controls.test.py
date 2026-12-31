@@ -103,6 +103,19 @@ class ECControls(unittest.TestCase):
                 self.assertIn(owner, findings({**files, ec.ARCHITECTURE: bad}), name)
         self.assertIn("nexus-staff-audit", ec.prompt("design-security"))
 
+    def test_registration_metrics_keep_the_reason_internal(self):
+        row = ("| nexus-registration-429 | registerMember | rate-limit-exceeded | rate-only | "
+               "rate,occupancy | internal | cause-only | OQ-031 |\n")
+        docs = (API, SEC, DATA, ec.access.INFRA, ec.projections.PROBLEMS)
+        files = dict.fromkeys(docs, row)
+        code = "registration_metrics_conflict"
+        self.assertNotIn(code, findings(files))
+        for path in docs:
+            self.assertIn(code, findings({**files, path: ""}))
+        for token in ("rate-limit-exceeded", "rate-only", "rate,occupancy", "internal", "cause-only", "OQ-031"):
+            self.assertIn(code, findings(dict.fromkeys(docs, row.replace(token, "wrong"))), token)
+        self.assertIn(code, findings({**files, STORE: ANSWERS.replace("answered", "deferred")}))
+
     def test_no_effect_requires_the_original_attempt_and_each_writes_own_proof(self):
         writes = {
             "registerMember": ("member-read", "users,grant_tasks,replay", "occupancy", "none"),
@@ -187,6 +200,26 @@ class ECControls(unittest.TestCase):
         for old in ("reissue_markers", "mismatch_approvals", "originalReceiptId", "reissueGrant", "approveMismatch"):
             self.assertIn("record_owner_conflict", findings({**files, ec.projections.AGG: model.replace(old, "other")}))
         self.assertIn("nexus-retention", ec.prompt("design-data-layer"))
+        revised = retention.replace("approval_history | workbox", "approval_history | common").replace(
+            "staff_role_history | staff", "staff_role_history | staff-registry").replace(
+            "stage | revoked", "stage | closed-or-revoked").replace("review | OQ-033", "review | OQ-034")
+        revised += ("| nexus-retention | abort_marker | common | business | attemptId | aborted | "
+                    "generation-closed-and-last-response-expired | hold | review | OQ-035 |\n"
+                    "| nexus-retention | reconciliation-log | common | audit | attemptId,sequence | "
+                    "case-closed | 90-days | hold | review | OQ-035 |\n")
+        decisions = ledger + "| OQ-034 | Owners | answered | Yes |\n| OQ-035 | Records | answered | Yes |\n"
+        current = {**files, STORE: decisions, DATA: HISTORY + revised}
+        self.assertNotIn("retention_conflict", findings(current))
+        for old in ("approval_history | common", "staff-registry", "stage | closed-or-revoked",
+                    "generation-closed-and-last-response-expired", "attemptId,sequence", "aborted", "review"):
+            bad = revised.replace(old, "wrong")
+            self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + bad}), old)
+        for record in ("approval_history", "staff_role_history", "abort_marker", "reconciliation-log"):
+            missing = "".join(row for row in revised.splitlines(True) if record not in row)
+            self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + missing}), record)
+        for key in ("OQ-034", "OQ-035"):
+            self.assertIn("retention_conflict", findings({**current, STORE: decisions.replace(key, "OQ-036")}))
+            self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + revised.replace(key, "OQ-033")}))
 
     def test_mismatch_can_close_without_loading_or_creating_a_payment(self):
         policy = ("| nexus-attempt-store | closeMismatch | attemptId | independent | no-success-row | "
