@@ -2,6 +2,7 @@
 import re
 
 from adapters import require
+from ec_profile import REGISTRATION_OPERATIONS
 
 SPECS = "reports/03_design/api-specifications/"
 API = SPECS + "operation-contracts.md"
@@ -24,6 +25,11 @@ def parameters(doc, entries):
 
 
 def operations(files):
+    yield from profile_operations(files, "legacy")
+
+
+def profile_operations(files, profile):
+    require(profile in ("generic", "legacy", "ec"), "invalid API profile")
     import yaml
     for path, text in files.items():
         if not path.startswith(SPECS + "openapi/") or not path.endswith((".yaml", ".yml", ".json")):
@@ -49,7 +55,7 @@ def operations(files):
                                replay=headers.get("idempotency-key", False),
                                authenticated=bool(security) and all(security),
                                registration=op.get("x-nexus-registration") is True
-                               or name in ("registerMember", "registerUser"))
+                               or (profile != "generic" and name in REGISTRATION_OPERATIONS))
                     yield name, loc, doc, op
         except (AttributeError, TypeError, KeyError, RecursionError, yaml.YAMLError) as error:
             raise ValueError("cannot inspect OpenAPI operations: " + path) from error

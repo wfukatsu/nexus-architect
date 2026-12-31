@@ -13,3 +13,8 @@ the other IDs as evidence. Present conflicting answers verbatim and wait for rec
 For unresolved forks show the responsible owner, at least two feasible options, a recommendation
 with evidence and affected files. Request an explicit decision. Do not reinterpret a deferral
 as permission. Recompute impact when an approved answer changes.
+
+Compare the last reviewed decision digest, scope and bindings with the current ledger.
+Follow direct references, declared dependencies, mirrors and generated outputs to a fixed
+point. List removed bindings and missing versions. A changed file still needs a content
+check. Preserve the prior snapshot until the consumer list has been reconciled.

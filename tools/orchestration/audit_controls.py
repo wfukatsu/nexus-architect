@@ -7,7 +7,7 @@ from audit_receipts import paired, typed_receipt
 from adapters import LAYERS, require
 from audit_sources import STM, from_json, issue, read, rows, strings
 from milestones import rows as table_rows
-from operation_contracts import API, RECOVERY_HEADER, operations, writes
+from operation_contracts import API, RECOVERY_HEADER, profile_operations, writes
 
 FAILURES = ("before-commit", "after-commit", "unknown", "expired-key", "conflict", "replay")
 
@@ -18,6 +18,13 @@ def termination(machine, policy):
     edges = machine["transitions"]
     states = {s["name"] for s in machine["states"]}
     require(all(t["from"] in states and t["to"] in states for t in edges), "unknown transition endpoint")
+    seen = {}
+    for edge in edges:
+        key = (edge["from"], edge["event"], edge.get("guard", ""))
+        if key in seen:
+            kind = "duplicate-transition" if seen[key] == edge else "conflicting-transition"
+            yield issue(kind, machine["id"], state=edge["from"], event=edge["event"])
+        seen[key] = edge
     bounded = machine.get("creation", {}).get("capacity") == "acquire-once"
     scenarios = [{"name": "all", "disabled": []}, *rows(policy, "scenarios")]
     for case in scenarios:
@@ -34,8 +41,15 @@ def termination(machine, policy):
                     reachable.add(t["to"])
                 if t["to"] in exits:
                     exits.add(t["from"])
-        if (terminal or bounded) and reachable - exits:
-            yield issue("no-terminal-path", machine["id"], case=case["name"], states=sorted(reachable - exits))
+        if case is scenarios[0] and states - reachable:
+            yield issue("unreachable-state", machine["id"], states=sorted(states - reachable))
+        stuck = reachable - exits
+        hold = set(strings(case.get("hold", [])))
+        if hold and not missing(case, ("reason",)) and hold <= stuck:
+            yield issue("intentional-hold", machine["id"], "external", case=case["name"], states=sorted(hold))
+            stuck -= hold
+        if (terminal or bounded) and stuck:
+            yield issue("no-terminal-path", machine["id"], case=case["name"], states=sorted(stuck))
     if bounded:
         for t in edges:
             if t.get("release") != ("once" if t["to"] in terminal else "hold"):
@@ -88,7 +102,8 @@ def failures(files, config, findings, *, detailed_recovery=False, explicit=True)
             findings.append(issue("missing-procedure-control", name, "decision", missing=absent))
     controls = index(config, "recovery", "operation")
     declared = declared_cases(files, findings, detailed_recovery=detailed_recovery)
-    actual = {name for name, _ in writes(files, list(operations(files)))} | set(declared) | set(controls)
+    parsed = list(profile_operations(files, config.get("profile", "generic")))
+    actual = {name for name, _ in writes(files, parsed)} | set(declared) | set(controls)
     for name in sorted(actual):
         cases = index(controls.get(name, {}), "cases", "failure")
         for case in FAILURES:
@@ -103,7 +118,7 @@ def failures(files, config, findings, *, detailed_recovery=False, explicit=True)
                 findings.append(issue("missing-failure-control", name, "run", failure=case, missing=absent))
             if case == "unknown" and record and record.get("retry") != "reconcile-first":
                 findings.append(issue("unsafe-retry", name, failure=case))
-    if explicit and not (machines or procedures or actual):
+    if explicit and not (machines or procedures or actual or config.get("journeys")):
         findings.append(issue("missing-failure-scope", "recovery", "run"))
     return dict(machines=len(machines), procedures=len(procedures), writes=len(actual))
 

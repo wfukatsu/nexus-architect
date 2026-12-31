@@ -38,6 +38,24 @@ python3 tools/orchestration/local_audit.py dashboard /path/to/project
 終了コード 0 は指定範囲で指摘なし、1 は指摘ありまたは未検査あり、2 は入力不備です。
 回答の確定、独立監査での解消、実動確認、配備・納品の承認は、それぞれ別に記録してください。
 
+## 変更の影響、監査計画、回帰検査
+
+入力は既存の `work/design-audit.json` に必要な項目を追記します。
+[設定例と入力仕様](local-audit.md#change-impact-and-repeatable-checks)に汎用の例があります。
+宣言していない条件は検証の対象外です。ECの条件を使う場合だけ `profile` に `ec` を指定します。
+
+1. 比較元の `validate` の出力を別途保管します。`hashes` を `baseline`、`decision_snapshot` を `decision_baseline` として設定し、回答変更後の `regenerate` で間接的な影響先も確認します。
+2. `facts` で正本と各資料の値、`generated` で生成元と出力のハッシュを照合します。`journeys` には成功・失敗・競合・再送・復旧の経路を、`records` には記録の所有・保全条件を、`stages` には予行と適用の前提、配布物を指定します。
+3. `readings` は精読と部分確認を分けます。`cross_checks` の各組は同じ独立した審査で全資料を精読する必要があります。過去の実行記録を使う場合は、マスク済みの写しを `work/audit-runs/<実行ID>/execution.json` に置きます。写しだけでは解消を認定できません。
+4. `review_plan.delta` を有効にすると、変更、影響先、未解決の指摘を優先します。証拠のない資料は残します。分割時は参照資料と前回所見もバイト数に含めます。計画の作成だけで外部送信は行いません。
+5. [第15回の回帰例](examples/round15-regressions.json)は対象のEC修正版の作業コピー用です。既存の項目を残して `facts` と `regressions` の両方を追加します。汎用検査で資料間の値の違いを再現できます。両方に同じ誤りがある場合は検出できません。ダッシュボードの比率には分子と分母を表示し、比較不能な値は `null` とします。
+
+```bash
+python3 tools/orchestration/local_audit.py plan "$project"
+python3 tools/orchestration/local_audit.py regressions "$project"
+python3 tools/orchestration/local_audit.py dashboard "$project"
+```
+
 ## ECサンプルの判断と証拠の検査
 
 PRE-UP で配布物を確定する場合は、改善計画、移行、配備、操作契約、セキュリティの `nexus-candidate` を照合する。改修は PRE-UP 完了までに済ませ、回帰試験から停止予行、上限判断、閉鎖、適用まで同じ digest を要求する。閉鎖後は適用と再検証に限る。候補変更時は回帰試験と予行をやり直し、上限と残予算を再確認する。不一致なら開放を保留する。

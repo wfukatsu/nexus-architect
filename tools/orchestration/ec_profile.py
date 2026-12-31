@@ -1,5 +1,7 @@
 """EC-specific command names, state names and membership constraints."""
 
+REGISTRATION_OPERATIONS = {"registerMember", "registerUser"}
+
 GRANT_TRANSITIONS = {
     ("PENDING", "startGrant", "IN_PROGRESS"),
     ("IN_PROGRESS", "markUnknown", "UNKNOWN"),

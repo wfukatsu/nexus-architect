@@ -200,6 +200,13 @@ reviewers and revision limit. Explain that later workers receive the questions, 
 traceability links. An approved edit round can send the prior design and findings to its author
 and the new design to the reviewers. Never publish over a standalone run.
 
+When work/design-audit.json declares review_plan, first run the local preview
+`python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" plan "<project_dir>"`.
+Use @docs/local-audit.md to check independent readers, affected files, previous keys and
+the encoded bytes of each batch. Resolve blocked groups or scope gaps before proposing
+a dispatch. A preview never dispatches. Reconcile it with the actual provider plan and
+seek approval for that exact scope, including each split. Keep reference-only results separate.
+
 ## Step 2 — Confirm scope and dispatch
 
 Show the paths, reviewers, transport, timeout and any original verdict. For worker runs explain

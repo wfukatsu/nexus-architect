@@ -76,6 +76,10 @@ against rather than a blank page. Detail in @rules/api/api-security-checks.md.
 | API9 Improper Inventory Management | How the API inventory stays current, and how non-production and deprecated versions are prevented from being reachable |
 | API10 Unsafe Consumption of Third-Party APIs | Which upstreams are trusted, what is validated on the way back in, and the failure mode |
 
+Cross-check every private and public operation against its actual entry point, verifier,
+assigned privileges and audit owner. Follow the same facts into diagrams, access tables
+and retention rules. Describe the response when identity or revocation cannot be verified.
+
 ## Prerequisites
 
 | File | Required/Recommended | Source |

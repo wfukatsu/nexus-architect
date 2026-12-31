@@ -42,6 +42,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" retrospective
 Read the JSON even when the command exits 1. Exit 2 indicates invalid inputs. Stop and
 report that failure without printing raw file contents.
 
+Compare scopes, full readings, blockers and provenance before quoting trends. Also run
+`python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" dashboard "<project_dir>"`
+for ratios with denominators. Report null as unknown. For repeated causes propose a local
+regression example. Respect a stop recommendation and name the evidence needed to proceed.
+
 ## Step 2 — Present the result
 
 Summarize distinct topics, opinions by severity, continuing or reopened findings and validated

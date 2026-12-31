@@ -66,6 +66,10 @@ The modeling method, the seven well-formedness rules and the concurrency contrac
   no-op, what a payment timeout does — is asked with `AskUserQuestion`; what stays open becomes an
   `OQ-` entry in `work/context.md`, and the placeholder in the document carries its ID.
 
+Recheck reachability and terminal paths with individual events disabled. Give intentional
+holds a reason and an exit condition. Distinguish duplicate transitions from replay of an
+already committed result. Carry the guards into the manifest and examples.
+
 ## Prerequisites
 
 | File | Required/Recommended | Source |

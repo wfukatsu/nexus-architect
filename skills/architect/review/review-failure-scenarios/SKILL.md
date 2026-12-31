@@ -42,6 +42,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" failures "<pr
 Read the JSON even when the command exits 1. Exit 2 indicates invalid inputs. Stop and
 report that failure without printing raw file contents.
 
+Follow each declared journey through success, rejection, contention, replay and recovery.
+Explain how an uncertain outcome blocks a second effect. Separate unreachable states and
+conflicting transitions from a deliberate hold with an owner and a reason. List untested paths.
+
 ## Step 2 — Present the result
 
 Trace one successful and one failed attempt through each affected write. For a retained

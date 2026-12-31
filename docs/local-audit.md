@@ -137,6 +137,114 @@ independence. A PR never serves as an independent resolution. The dashboard iden
 sequence number and omits citations, free text and evidence contents. Compare counts only within comparable scopes. Coverage is null when
 the denominator is unknown. Repeated topics suggest where to add a generation rule and test.
 
+## Change impact and repeatable checks
+
+The following optional sections extend the same `work/design-audit.json`. Merge only the
+sections the project uses. Preserve existing entries. Omitting a section leaves that claim
+unchecked. The default generic profile takes registration behavior from explicit OpenAPI
+metadata. The EC profile also recognizes the sample operation names.
+
+Save the previous reviewed `validate` result outside the candidate. Copy its `hashes` to
+`baseline` and its `decision_snapshot` to `decision_baseline` when comparing revisions.
+The `regenerate` map follows bindings, textual decision IDs and downstream dependencies.
+Reconcile removed bindings and unchanged consumers before replacing that baseline.
+
+For example, a non-EC case management project can compare its retry count in a model,
+an API description and a guide. The guide must have one simple pipe row starting with
+`| policy | write |`. Column indices start at zero. JSON and YAML selectors use string
+keys, including decimal array indices. The comparison distinguishes zero from false.
+
+```json
+{
+  "facts": [{
+    "id": "write-retry",
+    "source": {"path":"reports/model.json","keys":["write","retry"]},
+    "mirrors": [
+      {"path":"reports/api.yaml","keys":["write","retry"]},
+      {"path":"reports/guide.md","row":["policy","write"],"column":2}
+    ]
+  }],
+  "journeys": [{"operation":"write","paths":{
+    "success":["accept","commit","return"],
+    "failure":["accept","abort"],
+    "concurrent":["accept","reject","commit"],
+    "replay":["accept","commit","replay"],
+    "recovery":["accept","unknown","no-effect","reauthorize","restart","commit"]
+  }}],
+  "records": [{"id":"claim","owner":"cases","unique":["attempt"],"start":"closed",
+               "retention":"90d","unresolved":"hold","expiry":"review"}],
+  "stages": [
+    {"id":"build","requires":[],"artifact":"X"},
+    {"id":"drill","requires":["build"],"artifact":"X"},
+    {"id":"deploy","requires":["drill"],"artifact":"X","rehearsal":"drill","recovery":["build"]}
+  ],
+  "regressions": [{"key":"retry-1","path":"reports/api.yaml",
+    "original":"retry: 0","replacement":"retry: 1","code":"fact-drift"}]
+}
+```
+
+- `generated` lists objects with output `path`, `sources` mapping every input path to its
+  SHA-256 digest, and `output` holding the generated file's SHA-256 digest. Use lowercase
+  hex digests recorded by the generator. Review stale sources and edited outputs separately.
+- `failures` checks all five declared paths. A confirmed outcome can also recover as
+  `["accept","unknown","confirmed","replay"]`. A lifecycle scenario can provide
+  `"hold":["waiting"]` and a nonempty `reason` to flag deliberate waits separately.
+- Keep one record owner, a nonempty unique key and an unresolved hold. Expiry actions are
+  `retain`, `review` and `authorized-delete`. This check never deletes a record.
+  Name the same immutable build in the rehearsal and deployment and include every
+  prerequisite in the dependency graph. These are static checks on declarations.
+
+## Local review plans and feedback
+
+```bash
+python3 tools/orchestration/local_audit.py plan "$project"
+python3 tools/orchestration/local_audit.py regressions "$project"
+python3 tools/orchestration/local_audit.py retrospective "$project"
+python3 tools/orchestration/local_audit.py dashboard "$project"
+```
+
+Use the existing `authors`, `editors` and `reviewers` settings with stable identities.
+The next example assumes both files have known authors and an eligible reader called
+`peer`. Report the actual reading scope after each pass.
+
+```json
+{
+  "cross_checks": [["reports/model.json","reports/api.yaml"]],
+  "readings": [{"reviewer":"peer","full":["reports/model.json"],"partial":["reports/api.yaml"]}],
+  "review_plan": {
+    "targets":["reports/model.json","reports/api.yaml"],
+    "references":["work/context.md"],"limit_bytes":1048576,"delta":true
+  }
+}
+```
+
+This example leaves a cross-review gap until one independent pass covers both files in
+full. The planner packs whole groups and counts the actual encoded review, reference
+and prior finding inputs. The default scope includes reports and the question ledger.
+No eligible reader, an oversized group or an out-of-scope dependency requires attention.
+Use `prior` inside `review_plan` to supply a map of previous keys to finding objects with a
+path. Otherwise local copies of the latest completed assignments provide the prior keys.
+With `delta`, prioritize changes, indirect impacts and outstanding claims. Without a baseline
+plan the full scope. Only `reuse_audit` naming a validated independent audit can allow
+unchanged files to be skipped. No local plan sends data, changes scope approval or
+overrides a stop from the retrospective.
+
+For local accounting place masked copies under `work/audit-runs/<run-id>/execution.json`.
+Keep the ID equal to the folder name and maintain the chronological baseline chain.
+Optional `links` maps each opinion key to its topic `id` and optional `issue` and `pr`.
+Use only copies you are authorized to process. Copies are advisory. They can count
+attempts, references, missing assignments and reading limitations but cannot prove resolution.
+The dashboard suppresses topic text and reports numerators, denominators and ratios for
+recurrence, independent resolution, full reading and evidence. Unknown ratios are null.
+
+Run `regressions` with up to 128 reviewed examples. Each original must occur exactly once.
+The helper checks one in-memory change at a time. A pre-existing finding of the expected
+kind, an invalid mutation or a missed detection receives no credit. The
+[five EC examples](examples/round15-regressions.json) are scoped to the corrected round 15
+candidate. Merge both arrays (`facts` and `regressions`) into a matching local project
+copy, retaining other entries. These examples use the generic fact comparison to detect
+disagreement between documents. They do not establish that a value shared by both is correct.
+
 ## EC decision checks
 
 Use the following mirrors with the EC profile when the sample has adopted the corresponding answers. Each basis must refer to an answered question. A passing comparison says nothing about a live cutover.

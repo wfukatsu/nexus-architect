@@ -576,7 +576,7 @@ def coverage(files, parsed):
 
 def check(files, decisions=None, *, profile="legacy"):
     if profile == "generic":
-        parsed = list(operation_contracts.operations(files))
+        parsed = list(operation_contracts.profile_operations(files, profile))
         issues = list(approval_claims(files))
         if all(p in files for p in DOCUMENTS):
             issues.extend(contract_semantics.check(files, DOCUMENTS, parsed))

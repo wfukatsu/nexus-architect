@@ -12,3 +12,8 @@ mean the whole named layer. Record unread passages as design limitations. Unknow
 plain-text limitations or conflicting evidence still prevent acceptance. An unavailable runtime
 test can coexist with an independently proven editorial fix. Keep other claims and the overall
 clearance on hold. Never infer resolution from a missing finding or a merged PR.
+
+Record full and partial readings per independent pass. An assignment or a reference alone
+does not establish a full read. Verify related reports together in one eligible pass when a
+claim crosses files. Resolve provider aliases before excluding authors and editors. Keep
+unscoped reading limitations visible and leave unverified files in future review plans.

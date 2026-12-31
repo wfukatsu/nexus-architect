@@ -12,8 +12,12 @@ from adapters import require
 import audit_sources as sources
 import audit_controls
 import audit_trends
+import audit_feedback
 from audit_sources import issue, strings
 import consistency
+import design_checks
+import design_integrity
+import review_planning
 from inputs import digest
 
 
@@ -40,16 +44,26 @@ def candidate(files, config, inventory, findings):
 
 
 def run(action, project):
-    files, config = sources.snapshot(project, reports_required=action in ("validate", "decisions", "failures"))
+    files, config = sources.snapshot(project, reports_required=action in (
+        "validate", "decisions", "failures", "plan", "regressions", "dashboard"))
+    return inspect_snapshot(action, project, files, config)
+
+
+def inspect_snapshot(action, project, files, config):
     profile = config.get("profile", "generic")
     require(profile in ("generic", "ec"), "unknown audit profile")
     findings = []
     result = dict(action=action, profile=profile, delivery_approved=False, findings=findings)
+    if action == "regressions":
+        def validate(candidate):
+            return inspect_snapshot("validate", project, candidate, config)["findings"]
+        result.update(audit_feedback.regressions(files, config, findings, validate))
     if action in ("reconcile", "retrospective", "dashboard"):
         result.update(audit_trends.review(project, config, findings))
         if result.get("warnings"):
             result["unchecked"] = ["audit-comparability"]
         if action == "dashboard":
+            result["indicators"] = audit_feedback.indicators(project, files, config, result, findings)
             # The dashboard never includes citations, tracker notes or evidence contents.
             result.pop("topics", None)
             result.pop("review_rules_for", None)
@@ -64,14 +78,16 @@ def run(action, project):
     if action == "failures" or (action == "validate" and
                                 (sources.STM in files or "procedures" in config or "recovery" in config
                                  or "nexus-recovery" in files.get(audit_controls.API, "")
-                                 or any("/openapi/" in p for p in files))):
+                                 or "journeys" in config or any("/openapi/" in p for p in files))):
         # The consistency checker already reports the same drills by file and line.
         detailed = action == "validate" and consistency.MIGRATION in files and consistency.milestones.GUIDE in files
         result["controls"] = audit_controls.failures(files, config, findings, detailed_recovery=detailed,
                                                     explicit=action == "failures")
+        design_checks.journeys(config, findings)
     if action in ("decisions", "validate"):
         decisions = sources.decision_index(files, config, findings)
         result["bindings_checked"] = sources.check_bindings(files, config, decisions, findings)
+        result.update(design_checks.decision_impact(files, config, decisions, findings))
         result["decision_counts"] = dict(Counter(d["state"] for d in decisions.values()))
         if action == "decisions":
             result["decisions"] = list(decisions.values())
@@ -81,10 +97,17 @@ def run(action, project):
             if item["state"] not in ("approved", "rejected"):
                 findings.append(issue("decision-pending", item["id"],
                                       "external" if item["state"] == "measurement-pending" else "decision"))
+    if action == "plan":
+        inventory = sources.inventory(files, config, findings)
+        result.update(review_planning.plan(project, files, config, inventory, findings))
     if action == "validate":
         if not any(path.startswith("reports/") for path in files):
             findings.append(issue("no-design-reports", "reports/", "run"))
         result.update(sources.inventory(files, config, findings))
+        design_checks.facts(files, config, findings)
+        design_integrity.check(files, config, findings)
+        if "readings" in config or "cross_checks" in config:
+            result["reading_coverage"] = review_planning.reading_coverage(files, config, result["changed"], findings)
         result.update(candidate(files, config, result, findings))
         sources.check_models(files, config, findings)
         result["unchecked"] = [path for path in (*sources.MODELS, *consistency.DOCUMENTS)
@@ -110,7 +133,7 @@ def run(action, project):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("action", choices=("validate", "decisions", "failures", "evidence",
+    parser.add_argument("action", choices=("validate", "decisions", "failures", "evidence", "plan", "regressions",
                                           "reconcile", "retrospective", "dashboard"))
     parser.add_argument("project", type=Path)
     args = parser.parse_args()
