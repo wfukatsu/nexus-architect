@@ -5,7 +5,7 @@ from adapters import require
 import contract_semantics
 import milestones
 import payment_evidence
-from access_rules import answered_questions, table
+from access_rules import PRIVATE_ACTION, answered_questions, table
 from operation_contracts import API, RECOVERY_HEADER
 
 DOCUMENTS = ("reports/03_design/data-layer-design.md", API, "reports/08_infrastructure/security-design.md")
@@ -28,6 +28,10 @@ NUMERIC = {"payment": (0, 1, 2, 6, 7), "stock": (0, 1), "race": range(5)}
 WAIT = ("operationId", "elapsedMs", "waitMs", "retryMs")
 RETRY = ("operationId", "totalMs", "ceiling", "mode", "late", "basis", "proposal", "proposalBasis")
 CONFIRM = ("operationId", "actor", "authorization", "access", "expired", "absent", "unknown", "restart", "basis")
+CONFIRM_SEPARATE = CONFIRM + ("readPrivilege", "procedure", "role", "privilege", "separation",
+                              "proof", "ownerReapproval", "restartBasis")
+RESTART = ("saved-read", "confirmNoEffect", "approver", "confirm-no-effect", "distinct-staff-id",
+           "finished-no-effect", "required")
 DENIAL = ("operationId", "reason", "recovery", "basis")
 LOAD = ("operationId", "scope", "workload", "elapsedMs", "waitMs", "callMs", "concurrency",
         "refilled", "attempted", "basis")
@@ -68,7 +72,10 @@ def prompt(phase):
             "For stopped stored writes repeat | nexus-confirmation | " + " | ".join(CONFIRM) +
             " | across API, data and security. Use assigned-operator, reauthorize, saved-only, manual "
             "for expired and absent, hold for unknown, never or confirmed-absent for a new key and an "
-            "answered ID or undecided. In the API recovery plan add | nexus-denial | " + " | ".join(DENIAL) +
+            "answered ID or undecided. With a separate confirmNoEffect decision use confirmed-no-effect "
+            "as restart and expand all three tables to | nexus-confirmation | " + " | ".join(CONFIRM_SEPARATE) +
+            " |. Append " + ", ".join(RESTART) + " and its independent action basis. An absent response "
+            "alone never permits another write. In the API recovery plan add | nexus-denial | " + " | ".join(DENIAL) +
             " | per x-nexus-failure-basis entry. Match none, replay-only or replay-and-forward to actual effects. "
             "On timed GETs record x-max-retries and x-nexus-read-window with elapsedMs, retryMs and basis. "
             "For a conditional one-retry ceiling with a proposed zero-retry override use mode if-fits, "
@@ -431,7 +438,15 @@ def retry_mirrors(op, loc, spec, retries):
             yield gap("retry_contract_conflict", op, [loc, *filter(None, mirrors)], "retry")
 
 
-def confirmation_checks(op, loc, spec, confirmations, answers):
+def confirmation_table(files, path):
+    """Read historical short tables independently so a partial upgrade is reported as drift."""
+    extended = any(len(line.strip().strip("|").split("|")) == len(CONFIRM_SEPARATE) + 1
+                   for line in files.get(path, "").splitlines()
+                   if line.strip().strip("|").partition("|")[0].strip(" \t`") == "nexus-confirmation")
+    return table(files, path, "nexus-confirmation", CONFIRM_SEPARATE if extended else CONFIRM)
+
+
+def confirmation_checks(op, loc, spec, confirmations, answers, approvals):
     window = spec.get("x-nexus-write-window")
     window = window if isinstance(window, dict) else {}
     stopped = window.get("after409") == "stop"
@@ -440,15 +455,22 @@ def confirmation_checks(op, loc, spec, confirmations, answers):
     if any(records) or (stopped and "x-replay-store" in spec) or operator:
         present = [r for r in records if r]
         fields = present[0]["fields"] if present else []
+        separate = any(approvals) or len(fields) == len(CONFIRM_SEPARATE) - 1
         description = window.get("description", "")
         if (not stopped or not operator or not loc["replay"] or not spec.get("x-replay-store")
                 or not isinstance(description, str) or "same-key-replay" in description.casefold()
                 or type(window.get("inFlightRetries")) is not int or window["inFlightRetries"] != 0
                 or any(not r or r["fields"] != fields for r in records)
                 or fields[:6] != ["assigned-operator", "reauthorize", "saved-only", "manual", "manual", "hold"]
-                or fields[6] not in ("never", "confirmed-absent", "undecided")):
+                or (not separate and fields[6] not in ("never", "confirmed-absent", "undecided"))):
             yield gap("confirmation_conflict", op, [loc, *present], "retry")
-        elif fields[6] == "undecided" or fields[7] not in answers:
+        elif separate and (fields[6] != "confirmed-no-effect" or tuple(fields[8:-1]) != RESTART
+                           or fields[7] == fields[-1]
+                           or any(not r or r["fields"] != ["private-workbox", "approver", "confirm-no-effect",
+                                                          "assigned-case", "distinct-staff-id", "finished-no-effect",
+                                                          "audit", fields[-1]] for r in approvals)):
+            yield gap("confirmation_conflict", op, [loc, *present, *filter(None, approvals)], "retry")
+        elif fields[6] == "undecided" or fields[7] not in answers or fields[-1] not in answers:
             yield gap("confirmation_pending", op, [loc, *present], "retry")
         elif window.get("basis") != fields[7]:
             yield gap("confirmation_conflict", op, [loc, *present], "retry")
@@ -469,11 +491,13 @@ def denial_recovery(op, loc, spec, rows, denials):
 
 def retry_contracts(files, operations, rows, answers):
     retries = [table(files, p, "nexus-retry", RETRY) for p in (API, DOCUMENTS[2])]
-    confirmations = [table(files, p, "nexus-confirmation", CONFIRM) for p in DOCUMENTS]
+    confirmations = [confirmation_table(files, p) for p in DOCUMENTS]
+    approvals = [table(files, p, "nexus-private-action", PRIVATE_ACTION).get("confirmNoEffect")
+                 for p in (API, DOCUMENTS[2])]
     denials = table(files, API, "nexus-denial", DENIAL, 2)
     for op, (loc, _, spec) in operations.items():
         yield from retry_mirrors(op, loc, spec, retries)
-        yield from confirmation_checks(op, loc, spec, confirmations, answers)
+        yield from confirmation_checks(op, loc, spec, confirmations, answers, approvals)
         yield from denial_recovery(op, loc, spec, rows, denials)
     for (op, reason), plan in denials.items():
         yield gap("denial_recovery_conflict", op, [plan], reason)

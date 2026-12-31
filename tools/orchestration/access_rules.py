@@ -8,6 +8,7 @@ from operation_contracts import API, operations as openapi_operations
 OVERVIEW = "reports/01_analysis/system-overview.md"
 ACTORS = "reports/01_analysis/actors-roles-permissions.md"
 ADMIN_ROUTE = ("operationId", "route", "role", "listener", "approval", "denied", "response", "publicRead", "basis")
+PRIVATE_ACTION = ("command", "entry", "role", "privilege", "assignment", "check", "effect", "trace", "basis")
 SECURITY = "reports/08_infrastructure/security-design.md"
 INFRA = "reports/08_infrastructure/infrastructure-architecture.md"
 DATA = "reports/03_design/data-layer-design.md"

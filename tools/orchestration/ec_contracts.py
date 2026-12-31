@@ -28,7 +28,7 @@ MISMATCH = ("operationId", "command", "actor", "approval", "result", "record", "
 SELECTOR = ["issuer", "subject", "operationId", "generation", "key_digest"]
 STAFF = ("entry", "issuer", "audience", "revocation", "unavailable", "request", "approval", "grantRevoke",
          "separation", "basis")
-ACTION = ("command", "entry", "role", "privilege", "assignment", "check", "effect", "trace", "basis")
+ACTION = access.PRIVATE_ACTION
 PRIVATE = {
     "confirmSaved": ["operator", "saved-read", "assigned-case", "reauthorize-owner", "saved-only"],
     "closeMismatch": ["operator", "close-mismatch", "assigned-case", "independent", "once-per-attempt"],
