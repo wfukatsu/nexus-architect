@@ -157,10 +157,18 @@ class Pipeline(unittest.TestCase):
         self.assertIn("cross-review-gap", self.codes())
 
     def test_wire_limit_and_indivisible_pair(self):
+        for newline in ("\n", "\r\n"):
+            with self.subTest(newline=newline):
+                self.check_wire_limit(newline)
+
+    def check_wire_limit(self, newline):
         self.cfg.update(authors={A: ["owner"], B: ["owner"], C: ["owner"]},
-                        cross_checks=[[A, B]], reviewers=["a", "owner"])
+                        editors={}, cross_checks=[[A, B]], reviewers=["a", "owner"])
         self.write(A, '{"item":"新規"}')
         ref = "work/context.md"
+        for path in (B, ref):
+            target = self.root / path
+            target.write_bytes(target.read_text(encoding="utf-8").replace("\n", newline).encode("utf-8"))
         prior = {"key": {"path": A, "evidence": "変更"}}
         size = sum(len(json.dumps(obj, ensure_ascii=False).encode()) for obj in (
             {p: (self.root / p).read_text() for p in (A, B)}, prior, {ref: LEDGER}))
