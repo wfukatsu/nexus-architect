@@ -241,10 +241,11 @@ class ECControls(unittest.TestCase):
             ("T-03A", "application-hardened", "legacy-closed,deploy-clearance"),
         ]
         path = ec.milestones.MIGRATION
-        docs = (path, ec.milestones.GUIDE, API, SEC)
+        docs = (path, ec.milestones.GUIDE, API, SEC, PLAN)
 
-        def check(sequence, rows=policy, ledger=ANSWERS):
+        def check(sequence, rows=policy, ledger=ANSWERS, plan=policy):
             files = dict.fromkeys(docs, rows)
+            files[PLAN] = plan
             files[STORE] = ledger
             files[path] += "| nexus-cutover | placeOrder | legacy-closed | application-hardened | tested | OPEN | unknown |\n"
             for i, (name, output, needs) in enumerate(sequence):
@@ -253,6 +254,9 @@ class ECControls(unittest.TestCase):
             return "preflight_conflict" in findings(files)
 
         self.assertFalse(check(steps))
+        self.assertTrue(check(steps, plan=""))
+        self.assertTrue(check(steps, plan=policy.replace("isolated", "target")))
+        self.assertTrue(check(steps, plan=policy.replace("OQ-031", "OQ-032")))
         for i, deps in ((1, "deploy-clearance"), (2, "pre-auth-verified"),
                         (3, "pre-series-ready,legacy-closed"), (4, "pre-series-ready"),
                         (5, "stop-measured"), (6, "-"), (7, "deploy-clearance")):
@@ -272,8 +276,23 @@ class ECControls(unittest.TestCase):
         self.assertTrue(check(steps, rows=""))
         self.assertTrue(check(steps, rows=policy.replace("same-digest", "any-image")))
         self.assertTrue(check(steps, ledger=ANSWERS.replace("answered", "deferred")))
-        for phase in ("design-microservices", "design-infrastructure", "design-security", "design-api"):
+        for phase in ("design-microservices", "design-infrastructure", "design-security", "design-api",
+                      "integrate-evaluations"):
             self.assertIn("nexus-preflight", ec.prompt(phase))
+
+    def test_deployment_summary_cites_rehearsal_and_freeze_decisions(self):
+        guide = ec.milestones.GUIDE
+        policies = ("\n## Gates\n| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
+                    "business-and-operations | remaining-budget | OQ-031 |\n"
+                    "| nexus-candidate | placeOrder | PRE-UP | candidate-frozen | digest | apply-and-verify | "
+                    "repeat-regression-drill-budget | hold | OQ-032 |\n")
+        summary = "## ELI5 — Overview\nOQ-031・OQ-032\n"
+        code = "deployment_basis_missing"
+        self.assertNotIn(code, findings({guide: summary + policies}))
+        for bad in ("", summary.replace("OQ-031", "OQ-0310"), summary.replace("OQ-032", "OQ-033"),
+                    summary.replace("OQ-031", "## Next\nOQ-031")):
+            self.assertIn(code, findings({guide: bad + policies}))
+        self.assertNotIn(code, findings({guide: "## ELI5\nNo migration yet."}))
 
     def test_independent_approval_and_retention(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
