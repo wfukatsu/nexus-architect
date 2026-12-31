@@ -42,6 +42,42 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_security_events_follow_retention_and_catalog_ownership(self):
+        columns = {
+            "approval_history": ("workbox", "audit", "case-closed", "90-days", "review"),
+            "staff_role_history": ("staff", "audit", "revoked", "90-days", "review"),
+            "mismatch_approvals": ("Payment", "business", "approved", "dedup-required", "retain"),
+            "payment_mismatch_closures": ("Payment", "business", "closed", "dedup-required", "retain"),
+            "no_effect_confirmations": ("common", "business", "confirmed", "dedup-required", "retain"),
+            "reissue_approvals": ("Member", "business", "approved", "dedup-required", "retain"),
+            "reissue_markers": ("Member", "business", "reissued", "member-lifetime", "retain"),
+        }
+        actions = ("confirmSaved", "staffRoleChange", "approveMismatch", "closeMismatch",
+                   "confirmNoEffect", "approveReissue", "reissueGrant")
+        data = security = ""
+        for action, (name, (owner, kind, start, duration, expiry)) in zip(actions, columns.items()):
+            rule = f"{start} | {duration} | hold | {expiry} | OQ-031 |\n"
+            data += f"| nexus-retention | {name} | {owner} | {kind} | key | {rule}"
+            security += f"| nexus-staff-audit | {action} | {name} | {owner} | {kind} | {rule}"
+        catalog = ("|BC-04|Members|Master|users, reissue_approvals, reissue_markers|ops|-|-|\n"
+                   "|BC-05|Payment|Integration|payments、mismatch_approvals、payment_mismatch_closures|ops|-|-|\n"
+                   "|common|Replay|Supporting|request_results, no_effect_confirmations|ops|-|-|\n")
+        files = {DATA: data, SEC: security, ec.ARCHITECTURE: catalog}
+        audit, owner = "staff_audit_conflict", "service_owner_conflict"
+        self.assertFalse(findings(files) & {audit, owner})
+        for line in security.splitlines():
+            self.assertIn(audit, findings({**files, SEC: security.replace(line, "")}))
+        for field in ("case-closed", "revoked", "business", "hold", "90-days", "review", "Member", "OQ-031"):
+            self.assertIn(audit, findings({**files, SEC: security.replace(field, "wrong")}), field)
+        swap = security.replace("confirmSaved", "temp").replace("closeMismatch", "confirmSaved")
+        self.assertIn(audit, findings({**files, SEC: swap.replace("temp", "closeMismatch")}))
+        for name in list(columns)[2:]:
+            for bad in (catalog.replace(name, name + "_old"), catalog.replace(name, "") + name,
+                        catalog.replace("users,", "users, " + name + ",") if "reissue" not in name
+                        else catalog.replace("payments、", "payments、" + name + "、")):
+                self.assertIn(owner, findings({**files, ec.ARCHITECTURE: bad}), name)
+        self.assertIn("nexus-staff-audit", ec.prompt("design-security"))
+
     def test_no_effect_requires_the_original_attempt_and_each_writes_own_proof(self):
         writes = {
             "registerMember": ("member-read", "users,grant_tasks,replay", "occupancy", "none"),
