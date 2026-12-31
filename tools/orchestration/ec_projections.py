@@ -204,6 +204,26 @@ def matches_example(name, value, status, entry, headers):
     return True
 
 
+def registration_hints(doc, spec):
+    """Both examples must be present. Only a rate denial can advertise a wait."""
+    response = local(doc, spec.get("responses", {}).get("429", {}))
+    headers = {k: local(doc, v) for k, v in response.get("headers", {}).items()}
+    retry = [h for k, h in headers.items() if k.casefold() == "retry-after"]
+    if len(retry) != 1 or retry[0].get("required", False):
+        return False
+    examples = response.get("content", {}).get("application/problem+json", {}).get("examples", {})
+    rate = local(doc, examples.get("rate-limit-exceeded", {})).get("value")
+    capacity = local(doc, examples.get("occupancy", {})).get("value")
+    if not isinstance(rate, dict) or not isinstance(capacity, dict):
+        return False
+    fields = {"type", "title", "status", "trace_id"}
+    delay = rate.get("retry_after_ms")
+    return (type(delay) is int and delay > 0 and set(rate) <= fields | {"retry_after_ms"}
+            and set(capacity) <= fields and rate.get("status") == capacity.get("status") == 429
+            and rate.get("title") == capacity.get("title") and rate.get("type") == capacity.get("type")
+            and str(rate.get("type")).endswith("/rate-limit-exceeded"))
+
+
 def examples(entries, op, loc, doc, spec):
     for status, response in spec.get("responses", {}).items():
         resolved = local(doc, response)

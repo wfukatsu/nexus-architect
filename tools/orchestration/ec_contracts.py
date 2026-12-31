@@ -366,6 +366,8 @@ def reply_checks(doc, spec, op, loc):
         return
     cases = [("503", "planned-or-emergency-pause", "service-unavailable")]
     if op == "registerMember":
+        if not projections.registration_hints(doc, spec):
+            yield gap("registration_hint_conflict", op, loc)
         cases.extend([("429", "occupancy", "rate-limit-exceeded"),
                       ("503", "grant-capacity", "service-unavailable")])
     if any(not no_retry_example(doc, spec, *case) for case in cases):
