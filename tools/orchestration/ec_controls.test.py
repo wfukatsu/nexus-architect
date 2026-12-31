@@ -41,6 +41,48 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_no_effect_requires_the_original_attempt_and_each_writes_own_proof(self):
+        writes = {
+            "registerMember": ("member-read", "users,grant_tasks,replay", "occupancy", "none"),
+            "createProduct": ("catalog-inventory-read", "products,inventory,product_ledger,audit_outbox,replay",
+                              "none", "outbox-and-receipt"),
+            "restockInventory": ("inventory-read", "inventory,inventory_audit,audit_outbox,replay",
+                                 "none", "outbox-and-receipt"),
+            "suspendProduct": ("catalog-read", "products,product_ledger,product_audit,audit_outbox,replay",
+                               "none", "outbox-and-receipt"),
+            "resumeProduct": ("catalog-read", "products,product_ledger,product_audit,audit_outbox,replay",
+                              "none", "outbox-and-receipt"),
+        }
+        confirmation, evidence = "", ""
+        for op, (reader, stores, capacity, delivery) in writes.items():
+            confirmation += (
+                f"| nexus-confirmation | {op} | assigned-operator | reauthorize | saved-only | manual | manual | "
+                "hold | confirmed-no-effect | OQ-031 | saved-read | confirmNoEffect | approver | confirm-no-effect | "
+                "distinct-staff-id | finished-no-effect | required | OQ-032 |\n"
+                f"| nexus-outcome | {op} | success | none | {stores} | none | 200 |\n")
+            evidence += (f"| nexus-no-effect | {op} | terminal-no-commit | {reader} | {stores} | {capacity} | "
+                         f"{delivery} | hold | OQ-032 |\n")
+        paths = (DATA, API, SEC)
+        valid = confirmation + evidence
+        code = "no_effect_conflict"
+        self.assertNotIn(code, findings(dict.fromkeys(paths, valid)))
+        self.assertIn(code, findings(dict.fromkeys(paths, confirmation)))
+        for path in paths:
+            self.assertIn(code, findings({**dict.fromkeys(paths, valid), path: confirmation}))
+        for before, after in (("terminal-no-commit", "response-missing"), ("occupancy", "none"),
+                              ("outbox-and-receipt", "outbox"), ("inventory-read", "member-read"),
+                              ("product_ledger,", ""), ("hold", "allow"), ("OQ-032", "OQ-031")):
+            self.assertIn(code, findings(dict.fromkeys(paths, confirmation + evidence.replace(before, after))), before)
+        for op in writes:
+            missing = "".join(row for row in evidence.splitlines(True) if f"| {op} |" not in row)
+            self.assertIn(code, findings(dict.fromkeys(paths, confirmation + missing)), op)
+        extra = evidence.splitlines()[0].replace("registerMember", "placeOrder")
+        self.assertIn(code, findings(dict.fromkeys(paths, valid + extra)))
+        self.assertIn(code, findings(dict.fromkeys(paths, confirmation.replace("users,", "users,addresses,") + evidence)))
+        self.assertIn(code, findings({**dict.fromkeys(paths, valid), STORE: ANSWERS.replace("answered", "deferred")}))
+        for phase in ("design-api", "design-data-layer", "design-security"):
+            self.assertIn("nexus-no-effect", ec.prompt(phase))
+
     def test_projection_owners_get_the_ec_scope_and_checks(self):
         for phase, fields in {
             "design-state-machine": ("reissuesPerMember", "memberId", "original receipt"),
