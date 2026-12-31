@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """EC-only cross-document contracts for private work, order handling and opening."""
+import json
 import unittest
 
 import consistency
@@ -40,6 +41,38 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_staff_history_does_not_expire_the_business_records(self):
+        ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
+        retention = """| nexus-retention | approval_history | workbox | audit | caseId,action | case-closed | 90-days | hold | review | OQ-033 |
+| nexus-retention | staff_role_history | staff | audit | changeId,stage | revoked | 90-days | hold | review | OQ-033 |
+| nexus-retention | mismatch_approvals | Payment | business | attemptId | approved | dedup-required | hold | retain | OQ-033 |
+| nexus-retention | payment_mismatch_closures | Payment | business | attemptId | closed | dedup-required | hold | retain | OQ-033 |
+| nexus-retention | no_effect_confirmations | common | business | requestId,operationId | confirmed | dedup-required | hold | retain | OQ-033 |
+| nexus-retention | reissue_approvals | Member | business | memberId,originalReceiptId | approved | dedup-required | hold | retain | OQ-033 |
+| nexus-retention | reissue_markers | Member | business | memberId | reissued | member-lifetime | hold | retain | OQ-033 |
+"""
+        models = []
+        for name, actions in (("Payment", [("approveMismatch", "MismatchApproval", "mismatch_approvals", "attemptId"),
+                                            ("closeMismatch", "MismatchClosure", "payment_mismatch_closures", "attemptId")]),
+                              ("Member", [("approveReissue", "ReissueApproval", "reissue_approvals", "memberId,originalReceiptId"),
+                                          ("reissueGrant", "ReissueMarker", "reissue_markers", "memberId")])):
+            models.append(dict(name=name,
+                               commands=[dict(name=c, writes_record=n) for c, n, _, _ in actions],
+                               members=[dict(name=n, kind="entity", storage=s, identity=i) for _, n, s, i in actions]))
+        model = json.dumps(dict(aggregates=models))
+        files = {STORE: ledger, API: STAFF + APPROVAL + HISTORY, SEC: STAFF + APPROVAL + HISTORY,
+                 DATA: HISTORY + retention, ec.projections.AGG: model}
+        self.assertEqual(findings(files), set())
+        for old, new in (("business", "audit"), ("dedup-required", "90-days"), ("hold", "delete"),
+                         ("case-closed", "revoked"), ("member-lifetime", "90-days"), ("review", "delete"),
+                         ("OQ-033", "OQ-031"), ("memberId,originalReceiptId", "memberId")):
+            changed = HISTORY + retention.replace(old, new)
+            self.assertIn("retention_conflict", findings({**files, DATA: changed}), old)
+        self.assertIn("retention_conflict", findings({**files, DATA: HISTORY}))
+        for old in ("reissue_markers", "mismatch_approvals", "originalReceiptId", "reissueGrant", "approveMismatch"):
+            self.assertIn("record_owner_conflict", findings({**files, ec.projections.AGG: model.replace(old, "other")}))
+        self.assertIn("nexus-retention", ec.prompt("design-data-layer"))
+
     def test_payment_owns_the_only_terminal_record(self):
         owner = ("| nexus-close-owner | closeMismatch | common | reconciliation-log | payment | "
                  "mismatch_approvals | payment_mismatch_closures | attemptId | attemptId | "
