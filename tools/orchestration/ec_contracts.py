@@ -175,6 +175,8 @@ def preflight_checks(files, answers):
     nodes, providers = milestones.parse(files)
     if cutover.get("closed") != "legacy-closed" or cutover.get("deployed") != "application-hardened":
         drift.append(cutover or dict(path=milestones.MIGRATION))
+    target_gates = {"legacy-closed", "application-hardened", "member-link-gate", "auth-cutover-gate",
+                    "series-ready", "series-verified", "order-v2-gate", cutover.get("verified")}
     for output, needs in PREFLIGHT_INPUTS.items():
         provider = providers.get(("migration", output))
         start = nodes.get(("migration", provider[1], "start")) if provider else None
@@ -183,7 +185,7 @@ def preflight_checks(files, answers):
             continue
         if output in ("legacy-closed", "application-hardened"):
             continue
-        blocked = {"legacy-closed", "application-hardened"}
+        blocked = target_gates.copy()
         if output == "pre-auth-verified":
             blocked.add("deploy-clearance")
         if not isolated_from(provider, blocked, nodes, providers):
