@@ -104,6 +104,10 @@ class ECControls(unittest.TestCase):
         aliases[0] = ("T-12", "deploy-clearance,also-cleared", "-")
         aliases[1] = ("PRE-AUTH", "pre-auth-verified", "also-cleared")
         self.assertTrue(check(aliases))
+        for target in ("auth-cutover-gate", "series-verified", "order-v2-gate", "member-link-gate"):
+            aliased = list(steps)
+            aliased[3] = ("PRE-REG", "pre-series-verified," + target, "pre-series-ready")
+            self.assertTrue(check(aliased), target)
         self.assertTrue(check(steps, rows=""))
         self.assertTrue(check(steps, rows=policy.replace("same-digest", "any-image")))
         self.assertTrue(check(steps, ledger=ANSWERS.replace("answered", "deferred")))
