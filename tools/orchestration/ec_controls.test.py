@@ -41,6 +41,17 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_projection_owners_get_the_ec_scope_and_checks(self):
+        for phase, fields in {
+            "design-state-machine": ("reissuesPerMember", "memberId", "original receipt"),
+            "design-microservices": ("approveMismatch", "closeMismatch", "outbox", "post-commit"),
+            "analyze": ("createProduct", "original route", "404"),
+            "integrate-evaluations": ("generated_at", "UTC", "original_generated_at"),
+        }.items():
+            for field in fields:
+                self.assertIn(field, ec.prompt(phase), phase)
+        self.assertEqual(ec.prompt("unrelated"), "")
+
     def test_staff_history_does_not_expire_the_business_records(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
         retention = """| nexus-retention | approval_history | workbox | audit | caseId,action | case-closed | 90-days | hold | review | OQ-033 |
