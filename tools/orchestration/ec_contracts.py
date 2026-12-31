@@ -384,26 +384,10 @@ def opening_dependencies(files):
                 yield dict(path=milestones.MIGRATION, line=line)
 
 
-def policy_checks(files, parsed, answers):
-    """Check the complete mirror even if the last copy was removed but its source contract survives."""
-    operations = {op: (loc, spec) for op, loc, _, spec in parsed}
-    order_loc, order = operations.get("placeOrder", (None, {}))
-    create_loc, create = operations.get("createProduct", (None, {}))
+def closure_checks(files, order_loc, order, present, compare):
+    """Compare the ownership decision independently of the dual confirmation policy."""
     settlement = extension(order, "settlement")
-    common = (API, DATA, SECURITY)
-
-    def present(tag, paths):
-        return any(tag in files.get(p, "") for p in paths)
-
-    def compare(paths, tag, header, key, values):
-        row = access.table(files, API, tag, header).get(key)
-        basis = row["fields"][-1] if row else ""
-        drift = mirrors(files, paths, tag, header, key, [*values, basis])
-        if not drift and basis not in answers:
-            drift.append(row)
-        return basis, drift
-
-    contracts = (*common, PAYMENT)
+    contracts = (API, DATA, SECURITY, PAYMENT)
     owners = (*contracts, ARCHITECTURE)
     mismatch_required = present("nexus-mismatch", contracts) or "x-nexus-settlement" in order
     split = (present("nexus-close-owner", owners) or present(TERMINAL, owners) or
@@ -431,6 +415,27 @@ def policy_checks(files, parsed, answers):
         if drift or (settlement and settlement.get("mismatchBasis") != basis):
             yield gap("close_record_conflict", "closeMismatch", order_loc, *drift)
 
+
+def policy_checks(files, parsed, answers):
+    """Check the complete mirror even if the last copy was removed but its source contract survives."""
+    operations = {op: (loc, spec) for op, loc, _, spec in parsed}
+    order_loc, order = operations.get("placeOrder", (None, {}))
+    create_loc, create = operations.get("createProduct", (None, {}))
+    common = (API, DATA, SECURITY)
+
+    def present(tag, paths):
+        return any(tag in files.get(p, "") for p in paths)
+
+    def compare(paths, tag, header, key, values):
+        row = access.table(files, API, tag, header).get(key)
+        basis = row["fields"][-1] if row else ""
+        drift = mirrors(files, paths, tag, header, key, [*values, basis])
+        if not drift and basis not in answers:
+            drift.append(row)
+        return basis, drift
+
+    yield from closure_checks(files, order_loc, order, present, compare)
+
     writes = [(loc, extension(s, "key-expiry")) for _, loc, _, s in parsed
               if "x-replay-store" in s or "x-nexus-key-expiry" in s]
     if writes or present("nexus-replay-identity", (*common, PLAN)):
@@ -441,7 +446,7 @@ def policy_checks(files, parsed, answers):
         if drift:
             yield gap("replay_identity_conflict", "writes", *drift)
 
-    if settlement or "x-nexus-order-retry" in order or present("nexus-order-retry", common):
+    if extension(order, "settlement") or "x-nexus-order-retry" in order or present("nexus-order-retry", common):
         basis, drift = compare(common, "nexus-order-retry", ORDER_RETRY, "placeOrder", [
             "5000", "0", "manual-lookup", "1000", "hold", "confirmed-abort-only"])
         retry = extension(order, "order-retry")

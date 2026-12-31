@@ -145,14 +145,27 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 |---|---|---|
 | `nexus-pause-policy` | Operation contracts, migration, security, infrastructure and deployment | `POST /api/products`, `404`, `401,403`, `503`, `approved-ingress-503`, `no-auto-retry`, basis |
 | `nexus-admission` | Operation contracts, member aggregate, data, security and improvement plan | `registerMember`, `PENDING,IN_PROGRESS,UNKNOWN`, 5 total, 1 per principal, 2 per source, 3 attempts, 1 reissue per member, limits basis, precedence basis, reissue basis |
-| `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `reconciliation-log`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
+| `nexus-preflight` | Migration, deployment guide, operation contracts and security | `placeOrder`, `isolated`, `same-digest`, `separate-durations`, `business-and-operations`, `remaining-budget`, rehearsal basis |
+| `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `payment_mismatch_closures`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
+| `nexus-close-owner` | Same as `nexus-mismatch` plus target architecture | `closeMismatch`, `common`, `reconciliation-log`, `payment`, `mismatch_approvals`, `payment_mismatch_closures`, `attemptId` for locking and again for uniqueness, `payment-read-only`, ownership basis |
 | `nexus-staff` | Operations and security | `workbox`, `staff-issuer`, `staff-audience`, `open-and-execute`, `deny`, `operations`, `security`, `independent-admin`, `distinct-staff-id`, basis |
 | `nexus-private-action` | Operations and security | Command, `private-workbox`, role, privilege, `assigned-case`, check, effect, `audit`, staff basis |
 | `nexus-staff-history` | Operations, data and security | `workbox`, 90 days, `closed-or-revoked`, `hold`, `member-lifetime`, `once`, retention basis |
 | `nexus-order-retry` | Operations, data and security | `placeOrder`, 5000 ms, 0 automatic retries, `manual-lookup`, 1000 ms, `hold`, `confirmed-abort-only`, basis |
-| `nexus-close-record` | Same as `nexus-mismatch` | `closeMismatch`, `reconciliation-log`, `attemptId`, `operatorRef,approverRef,confirmedAt,evidenceRef,reason,state`, `CLOSED_MISMATCH`, `once`, mismatch basis |
+| `nexus-close-record` | Same as `nexus-mismatch` | `closeMismatch`, `payment_mismatch_closures`, `attemptId`, `operatorRef,approverRef,confirmedAt,evidenceRef,reason,state`, `CLOSED_MISMATCH`, `once`, mismatch basis |
 | `nexus-replay-identity` | Operations, data, security and improvement plan | `writes`, `issuer,subject,operationId,generation,key_digest`, `no-raw-key`, 24 hours, 30 days, `reject-retired`, `hold`, key expiry basis |
 | `nexus-admin-opening` | Operations, security, product aggregate and improvement plan | `createProduct`, `T-06,T-08,series-verified`, `environment-operation`, `legacy-only`, basis |
+
+Run isolated authentication checks independently of support clearance. Require both
+`pre-auth-verified` and `deploy-clearance` before producing `pre-series-ready`.
+Regression produces `pre-series-verified`. Measure stop and recovery separately on that
+candidate. Require `stop-measured` and `recovery-measured` for the `planned-window`
+decision before `legacy-closed`. Keep the target deployment and acceptance gates.
+These checks validate dependencies only. They cannot approve an outage or a deployment.
+
+With independent mismatch approval, keep progress in the common log and the unique closure
+in Payment. Only `closeMismatch` writes it. The common module reads through Payment.
+Snapshots predating independent approval can retain the original progress log as the record.
 
 Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `independent` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `independent` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID.
 
