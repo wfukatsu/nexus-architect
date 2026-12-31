@@ -440,10 +440,21 @@ def retry_mirrors(op, loc, spec, retries):
 
 def confirmation_table(files, path):
     """Read historical short tables independently so a partial upgrade is reported as drift."""
-    extended = any(len(line.strip().strip("|").split("|")) == len(CONFIRM_SEPARATE) + 1
-                   for line in files.get(path, "").splitlines()
-                   if line.strip().strip("|").partition("|")[0].strip(" \t`") == "nexus-confirmation")
-    return table(files, path, "nexus-confirmation", CONFIRM_SEPARATE if extended else CONFIRM)
+    for line in files.get(path, "").splitlines():
+        cells = line.strip().strip("|").split("|")
+        if cells[0].strip(" \t`") == "nexus-confirmation":
+            header = CONFIRM_SEPARATE if len(cells) == len(CONFIRM_SEPARATE) + 1 else CONFIRM
+            return table(files, path, "nexus-confirmation", header)
+    return {}
+
+
+def restart_matches(fields, approvals):
+    if len(fields) != len(CONFIRM_SEPARATE) - 1 or fields[6] != "confirmed-no-effect":
+        return False
+    expected = ["private-workbox", "approver", "confirm-no-effect", "assigned-case",
+                "distinct-staff-id", "finished-no-effect", "audit", fields[-1]]
+    return (tuple(fields[8:-1]) == RESTART and fields[7] != fields[-1]
+            and all(r and r["fields"] == expected for r in approvals))
 
 
 def confirmation_checks(op, loc, spec, confirmations, answers, approvals):
@@ -464,11 +475,7 @@ def confirmation_checks(op, loc, spec, confirmations, answers, approvals):
                 or fields[:6] != ["assigned-operator", "reauthorize", "saved-only", "manual", "manual", "hold"]
                 or (not separate and fields[6] not in ("never", "confirmed-absent", "undecided"))):
             yield gap("confirmation_conflict", op, [loc, *present], "retry")
-        elif separate and (fields[6] != "confirmed-no-effect" or tuple(fields[8:-1]) != RESTART
-                           or fields[7] == fields[-1]
-                           or any(not r or r["fields"] != ["private-workbox", "approver", "confirm-no-effect",
-                                                          "assigned-case", "distinct-staff-id", "finished-no-effect",
-                                                          "audit", fields[-1]] for r in approvals)):
+        elif separate and not restart_matches(fields, approvals):
             yield gap("confirmation_conflict", op, [loc, *present, *filter(None, approvals)], "retry")
         elif fields[6] == "undecided" or fields[7] not in answers or fields[-1] not in answers:
             yield gap("confirmation_pending", op, [loc, *present], "retry")

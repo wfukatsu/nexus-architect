@@ -402,7 +402,7 @@ def retention_checks(files, answers):
         return
     basis = history["fields"][-1] if history else ""
     expected = {
-        "approval_history": ["workbox", "audit", "caseId,action", "case-closed", "90-days", "hold", "review"],
+        "approval_history": ["workbox", "audit", "caseId,action,referenceId", "case-closed", "90-days", "hold", "review"],
         "staff_role_history": ["staff", "audit", "changeId,stage", "revoked", "90-days", "hold", "review"],
         "no_effect_confirmations": ["common", "business", "requestId,operationId", "confirmed",
                                     "dedup-required", "hold", "retain"],

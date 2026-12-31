@@ -180,6 +180,33 @@ can be used. Reference separate answers for the staff policy, additional permiss
 Keep unresolved cases. The 90 days start at case closure or privilege revocation. Keep the
 one-time reissue marker while the membership exists.
 
+For each of the five non-order writes, mirror `nexus-confirmation` in the operation
+contracts, data layer and security design. Keep the saved-read basis aligned with
+`x-nexus-write-window.basis`. Use `confirmed-no-effect` for restart. Append columns
+`readPrivilege | procedure | role | privilege | separation | proof | ownerReapproval | restartBasis`
+with values `saved-read | confirmNoEffect | approver | confirm-no-effect | distinct-staff-id | finished-no-effect | required`
+and the separate decision ID from the private action. Missing or expired results alone never authorize a restart.
+
+Use `nexus-retention | record | owner | category | unique | start | retention | unresolved | expiry | basis`
+in the data layer. Repeat the staff-history basis and use `hold` while unresolved.
+Use `review` for audit references after 90 days and `retain` for the business records.
+The audit deadline does not authorize deletion.
+
+| Record | Owner | Category | Unique fields | Start | Retention | Writer → aggregate entity |
+|---|---|---|---|---|---|---|
+| approval_history | workbox | audit | caseId,action,referenceId | case-closed | 90-days | — |
+| staff_role_history | staff | audit | changeId,stage | revoked | 90-days | — |
+| mismatch_approvals | Payment | business | attemptId | approved | dedup-required | approveMismatch → MismatchApproval |
+| payment_mismatch_closures | Payment | business | attemptId | closed | dedup-required | closeMismatch → MismatchClosure |
+| no_effect_confirmations | common | business | requestId,operationId | confirmed | dedup-required | — |
+| reissue_approvals | Member | business | memberId,originalReceiptId | approved | dedup-required | approveReissue → ReissueApproval |
+| reissue_markers | Member | business | memberId | reissued | member-lifetime | reissueGrant → ReissueMarker |
+
+For each named writer, set its `writes_record` to the entity name in the aggregate manifest.
+Match entity `storage` to the record name and `identity` to the unique fields. Keep the
+minimum key and result while replay or duplicate prevention depends on them. Changing the
+original receipt cannot reset a member's reissue count.
+
 In OpenAPI, include each applicable basis in `x-nexus-requirements`. Match `x-nexus-order-retry` (`after409`, `minLookupMs`, `unknown`, `newKey`, `basis`) with the order budget and `x-max-retries`. Manual lookup after 409 never starts an order. In `x-nexus-admin-opening` list the `requires` stages, `approval`, `preIdentityPause` and `basis`. Only the old route can use the emergency exception before identity is available. List `series-verified` directly at `AP-ADMIN` start in the migration plan.
 
 In the boundary redesign and operation contracts, mirror `nexus-registration-order` with `registerMember`, `replay,occupancy,duplicate,capacity`, 429, 409, 503, 429 for overlap and the precedence basis. Include all nine cells on each line of `nexus-grant-refusal`, including the Markdown separator.

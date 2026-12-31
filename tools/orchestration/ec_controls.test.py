@@ -54,7 +54,7 @@ class ECControls(unittest.TestCase):
 
     def test_staff_history_does_not_expire_the_business_records(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
-        retention = """| nexus-retention | approval_history | workbox | audit | caseId,action | case-closed | 90-days | hold | review | OQ-033 |
+        retention = """| nexus-retention | approval_history | workbox | audit | caseId,action,referenceId | case-closed | 90-days | hold | review | OQ-033 |
 | nexus-retention | staff_role_history | staff | audit | changeId,stage | revoked | 90-days | hold | review | OQ-033 |
 | nexus-retention | mismatch_approvals | Payment | business | attemptId | approved | dedup-required | hold | retain | OQ-033 |
 | nexus-retention | payment_mismatch_closures | Payment | business | attemptId | closed | dedup-required | hold | retain | OQ-033 |
