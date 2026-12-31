@@ -42,6 +42,31 @@ def findings(files, op=None, spec=None):
 
 
 class ECControls(unittest.TestCase):
+    def test_registration_rate_and_occupancy_hints_are_distinct(self):
+        base = dict(type="https://ec.example.invalid/problems/rate-limit-exceeded", title="Limit", status=429)
+        examples = {"rate-limit-exceeded": {"value": dict(base, retry_after_ms=1000)},
+                    "occupancy": {"value": dict(base)}}
+        response = {"headers": {"retry-after": {"schema": {"type": "integer", "minimum": 1}}},
+                    "content": {"application/problem+json": {"examples": examples}}}
+        spec = {"x-replay-store": True, "responses": {"429": response}}
+        code = "registration_hint_conflict"
+
+        def check(value):
+            issues = ec.reply_checks({}, dict(spec, responses={"429": value}), "registerMember", LOC)
+            return code in {issue["kind"] for issue in issues}
+
+        self.assertFalse(check(response))
+        for headers in ({}, {"Retry-After": {"required": True}}, {"Retry-After": {}, "retry-after": {}}):
+            self.assertTrue(check(dict(response, headers=headers)))
+        for name, field, bad in (("rate-limit-exceeded", "retry_after_ms", 0),
+                                 ("rate-limit-exceeded", "retry_after_ms", True),
+                                 ("occupancy", "retry_after_ms", 1000), ("occupancy", "memberId", "123")):
+            body = dict(examples[name]["value"], **{field: bad})
+            changed = {**examples, name: {"value": body}}
+            self.assertTrue(check(dict(response, content={"application/problem+json": {"examples": changed}})))
+        del examples["rate-limit-exceeded"]
+        self.assertTrue(check(response))
+
     def test_security_events_follow_retention_and_catalog_ownership(self):
         columns = {
             "approval_history": ("workbox", "audit", "case-closed", "90-days", "review"),
