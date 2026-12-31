@@ -48,7 +48,7 @@ python3 tools/orchestration/local_audit.py dashboard /path/to/project
 2. `facts` で正本と各資料の値、`generated` で生成元と出力のハッシュを照合します。`journeys` には成功・失敗・競合・再送・復旧の経路を、`records` には記録の所有・保全条件を、`stages` には予行と適用の前提、配布物を指定します。
 3. `readings` は精読と部分確認を分けます。`cross_checks` の各組は同じ独立した審査で全資料を精読する必要があります。過去の実行記録を使う場合は、マスク済みの写しを `work/audit-runs/<実行ID>/execution.json` に置きます。写しだけでは解消を認定できません。
 4. `review_plan.delta` を有効にすると、変更、影響先、未解決の指摘を優先します。証拠のない資料は残します。分割時は参照資料と前回所見もバイト数に含めます。計画の作成だけで外部送信は行いません。
-5. [第15回の回帰例](examples/round15-regressions.json)は対象のEC修正版の作業コピー用です。`regressions` を追加すると、元の資料を変更せずに各不整合を再現できます。ダッシュボードの比率には分子と分母を表示し、比較不能な値は `null` とします。
+5. [第15回の回帰例](examples/round15-regressions.json)は対象のEC修正版の作業コピー用です。既存の項目を残して `facts` と `regressions` の両方を追加します。汎用検査で資料間の値の違いを再現できます。両方に同じ誤りがある場合は検出できません。ダッシュボードの比率には分子と分母を表示し、比較不能な値は `null` とします。
 
 ```bash
 python3 tools/orchestration/local_audit.py plan "$project"

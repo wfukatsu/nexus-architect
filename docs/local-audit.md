@@ -241,7 +241,9 @@ Run `regressions` with up to 128 reviewed examples. Each original must occur exa
 The helper checks one in-memory change at a time. A pre-existing finding of the expected
 kind, an invalid mutation or a missed detection receives no credit. The
 [five EC examples](examples/round15-regressions.json) are scoped to the corrected round 15
-candidate. Merge their regressions array only into a matching local project copy.
+candidate. Merge both arrays (`facts` and `regressions`) into a matching local project
+copy, retaining other entries. These examples use the generic fact comparison to detect
+disagreement between documents. They do not establish that a value shared by both is correct.
 
 ## EC decision checks
 

@@ -1,39 +1,66 @@
 {
+  "facts": [
+    {
+      "id": "round15-key-window",
+      "source": {"path":"reports/03_design/data-layer-design.md","row":["nexus-key-window","writes"],"column":2},
+      "mirrors": [{"path":"reports/08_infrastructure/security-design.md","row":["nexus-key-window","writes"],"column":2}]
+    },
+    {
+      "id": "round15-private-workbox",
+      "source": {"path":"reports/08_infrastructure/infrastructure-architecture.md","row":["nexus-private-route","workbox"],"column":2},
+      "mirrors": [{"path":"reports/08_infrastructure/security-design.md","row":["nexus-private-route","workbox"],"column":2}]
+    },
+    {
+      "id": "round15-order-resubmission",
+      "source": {"path":"reports/03_design/data-layer-design.md","row":["nexus-resubmission","placeOrder"],"column":3},
+      "mirrors": [{"path":"reports/03_design/api-specifications/operation-contracts.md","row":["nexus-resubmission","placeOrder"],"column":3}]
+    },
+    {
+      "id": "round15-business-clock",
+      "source": {"path":"reports/08_infrastructure/infrastructure-architecture.md","row":["nexus-clock","business"],"column":2},
+      "mirrors": [{"path":"reports/03_design/data-layer-design.md","row":["nexus-clock","business"],"column":2}]
+    },
+    {
+      "id": "round15-terminal-ticket",
+      "source": {"path":"reports/08_infrastructure/security-design.md","row":["nexus-staff-audit","ticket-completeGrant","grant_tasks"],"column":6},
+      "mirrors": [{"path":"reports/03_design/data-layer-design.md","row":["nexus-retention","grant_tasks"],"column":6}]
+    }
+  ],
   "regressions": [
     {
       "key": "83af861aab3b5ce9a3528ae0",
       "path": "reports/08_infrastructure/security-design.md",
       "original": "| nexus-key-window | writes | later-of-generation-and-response |",
       "replacement": "| nexus-key-window | writes | response-only |",
-      "code": "key_window_conflict"
+      "code": "fact-drift"
     },
     {
       "key": "a62a4f5c684ec1e234cb3d5f",
       "path": "reports/08_infrastructure/security-design.md",
       "original": "| nexus-private-route | workbox | staff-only |",
       "replacement": "| nexus-private-route | workbox | public |",
-      "code": "private_route_conflict"
+      "code": "fact-drift"
     },
     {
       "key": "430456684d7bc8c865274d6e",
       "path": "reports/03_design/api-specifications/operation-contracts.md",
       "original": "| nexus-resubmission | placeOrder | issuer-subject | all-orders |",
       "replacement": "| nexus-resubmission | placeOrder | issuer-subject | same-content |",
-      "code": "resubmission_conflict"
+      "code": "fact-drift"
     },
     {
       "key": "7db9a72707b79d7a87289f05",
       "path": "reports/03_design/data-layer-design.md",
       "original": "| nexus-clock | business | primary-commit |",
       "replacement": "| nexus-clock | business | local-clock |",
-      "code": "clock_conflict"
+      "code": "fact-drift"
     },
     {
       "key": "07f236463671b0498a897231",
       "path": "reports/03_design/data-layer-design.md",
       "original": "| nexus-retention | grant_tasks | Member | business | receiptId | terminal | member-lifetime |",
       "replacement": "| nexus-retention | grant_tasks | Member | business | receiptId | terminal | 90-days |",
-      "code": "ticket_retention_conflict"
+      "code": "fact-drift"
     }
   ]
 }
