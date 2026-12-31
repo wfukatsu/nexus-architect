@@ -8,6 +8,7 @@ import unittest
 
 import local_audit
 import metrics
+import audit_controls
 
 LEDGER = ("## Open Questions\n\n| ID | Question | Status | Answer | Options offered | Owner | Impact |\n"
           "|---|---|---|---|---|---|---|\n| OQ-001 | Retry? | answered | No | Yes / No | ops | write |\n")
@@ -100,6 +101,79 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(result["blockers"]["decision"], 1)
         self.assertEqual(result["topics"][0]["status"], "unverified")
         self.assertFalse(result["delivery_approved"])
+
+    def test_derivation_checks_parent_and_generated_bytes(self):
+        sha = lambda name: hashlib.sha256((self.root / name).read_bytes()).hexdigest()
+        record = dict(path=C, sources={A: sha(A)}, output=sha(C))
+        self.cfg["generated"] = [record]
+        self.write(C, "modified")
+        self.write(A, "{}")
+        self.assertTrue({"edited-output", "stale-output"} <= self.codes())
+        self.cfg["generated"].append(dict(path=A, sources={C: sha(C)}, output=sha(A)))
+        self.assertIn("derivation-cycle", self.codes())
+        self.cfg["generated"].append(record)
+        self.assertIn("multiple-generators", self.codes())
+
+    def test_machine_orphans_duplicates_and_explicit_holds(self):
+        edge = {"from": "in", "event": "start", "to": "wait", "guard": "ready"}
+        m = dict(id="M", initial_state="in", states=[dict(name=s) for s in ("in", "wait", "end", "orphan")],
+                 transitions=[edge, edge, {"from": "wait", "event": "finish", "to": "end"}], terminal_states=["end"])
+        scenario = dict(name="hold", disabled=["finish"], hold=["wait"], reason="unverified outcome")
+        gaps = list(audit_controls.termination(m, dict(scenarios=[scenario])))
+        self.assertTrue({"unreachable-state", "duplicate-transition", "intentional-hold"} <= {g["code"] for g in gaps})
+        self.assertFalse(any("wait" in g.get("states", []) and g["code"] == "no-terminal-path" for g in gaps))
+        scenario.pop("reason")
+        self.assertIn("no-terminal-path", {g["code"] for g in audit_controls.termination(m, dict(scenarios=[scenario]))})
+
+    def test_record_safety(self):
+        record = dict(id="claim", owner="orders", unique=["attempt"], start="closed", retention="90d",
+                      unresolved="hold", expiry="review")
+        self.cfg["records"] = [record]
+        self.assertNotIn("record-policy", self.codes())
+        self.cfg["records"].append(dict(record, owner="billing"))
+        record.update(unresolved="delete", start="unknown")
+        self.assertTrue({"record-policy", "record-owner-conflict"} <= self.codes())
+
+    def test_cutover_and_restore_share_the_rehearsed_build(self):
+        a = dict(id="build", requires=[], artifact="X")
+        b = dict(id="drill", requires=["build"], artifact="X")
+        c = dict(id="deploy", requires=["drill"], artifact="Y", rehearsal="drill", recovery=["restore"])
+        self.cfg["stages"] = [a, b, c]
+        self.assertTrue({"missing-prerequisite", "artifact-mismatch"} <= self.codes())
+        c.update(artifact="X", recovery=["build"])
+        self.assertFalse({"missing-prerequisite", "artifact-mismatch", "stage-cycle"} & self.codes())
+        a["requires"] = ["deploy"]
+        self.assertIn("stage-cycle", self.codes())
+
+    def test_full_read_requires_one_independent_pass(self):
+        self.cfg.update(authors={A: ["owner"], B: ["owner"]}, cross_checks=[[A, B]], reviewers=["a", "b", "owner"])
+        readings = [dict(reviewer="a", full=[A], partial=[B]), dict(reviewer="b", full=[B]),
+                    dict(reviewer="owner", full=[A, B])]
+        self.cfg["readings"] = readings
+        self.assertIn("cross-review-gap", self.codes())
+        readings[0].update(full=[A, B], partial=[])
+        self.assertNotIn("cross-review-gap", self.codes())
+        self.cfg["editors"] = {A: ["a"]}
+        self.assertIn("cross-review-gap", self.codes())
+
+    def test_wire_limit_and_indivisible_pair(self):
+        self.cfg.update(authors={A: ["owner"], B: ["owner"], C: ["owner"]},
+                        cross_checks=[[A, B]], reviewers=["a", "owner"])
+        self.write(A, '{"item":"新規"}')
+        ref = "work/context.md"
+        prior = {"key": {"path": A, "evidence": "変更"}}
+        size = sum(len(json.dumps(obj, ensure_ascii=False).encode()) for obj in (
+            {p: (self.root / p).read_text() for p in (A, B)}, prior, {ref: LEDGER}))
+        self.cfg["review_plan"] = dict(limit_bytes=size, targets=[A, B, C], references=[ref], prior=prior)
+        r = self.report("plan")
+        self.assertIn("batches", r)
+        self.assertEqual(len(r["batches"]), 2)
+        batch, = [b for b in r["batches"] if A in b["paths"]]
+        self.assertEqual((batch["bytes"], batch["paths"], batch["reviewer"]), (size, sorted([A, B]), "a"))
+        self.cfg["review_plan"]["limit_bytes"] -= 1
+        self.assertIn("unsplittable-review", self.codes("plan"))
+        self.cfg["editors"] = {A: ["a"]}
+        self.assertIn("no-independent-reviewer", self.codes("plan"))
 
 
 if __name__ == "__main__":
