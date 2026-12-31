@@ -152,6 +152,37 @@ class ECControls(unittest.TestCase):
         for phase in ("design-microservices", "design-api", "design-data-layer", "design-security", "design-aggregate"):
             self.assertIn("nexus-close-owner", ec.prompt(phase))
 
+    def test_same_candidate_is_required_from_pre_up_through_initial_supply(self):
+        policy = ("| nexus-candidate | placeOrder | PRE-UP | candidate-frozen | digest | apply-and-verify | "
+                  "repeat-regression-drill-budget | hold | OQ-032 |\n")
+        migration, guide = ec.milestones.MIGRATION, ec.milestones.GUIDE
+        docs = (migration, guide, API, SEC, PLAN)
+        steps = ["PRE-REG", "PRE-DRILL", "PLAN-LIMIT", "T-03", "T-03A", "T-05", "T-06", "T-07",
+                 "T-UP", "T-REG", "T-08", "T-09", "T-10", "T-OV2"]
+        nodes = ("|nexus-step|migration|PRE-UP|pass|2|pre-series-ready,candidate-frozen|-|-|\n" +
+                 "".join(f"|nexus-step|migration|{step}|start|{i}|-|candidate-frozen|-|\n"
+                         for i, step in enumerate(steps, 3)))
+        deploy = ("|nexus-step|initial|I-SUPPLY|start|1|-|migration/candidate-frozen|-|\n"
+                  "|nexus-step|initial|I-APP|start|3|-|migration/candidate-frozen|-|\n")
+        code = "candidate_digest_conflict"
+        files = dict.fromkeys(docs, policy)
+        files[migration] += nodes
+        files[guide] += deploy
+        self.assertNotIn(code, findings(files))
+        for path in docs:
+            self.assertIn(code, findings({**files, path: files[path].replace(policy, "")}))
+        for token in ("PRE-UP", "digest", "apply-and-verify", "repeat-regression-drill-budget", "hold"):
+            self.assertIn(code, findings({p: s.replace(token, "other") for p, s in files.items()}))
+        for path in (migration, guide):
+            for line in files[path].splitlines()[1:]:
+                with self.subTest(step=line.split("|")[3]):
+                    bad = files[path].replace(line, line.replace("candidate-frozen", "unrelated"))
+                    self.assertIn(code, findings({**files, path: bad}))
+        self.assertIn(code, findings({**files, STORE: ANSWERS.replace("answered", "deferred")}))
+        for phase in ("design-microservices", "design-api", "design-security",
+                      "design-infrastructure", "integrate-evaluations"):
+            self.assertIn("nexus-candidate", ec.prompt(phase))
+
     def test_preclosure_drill_is_reachable_without_target_closure(self):
         policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
                   "business-and-operations | remaining-budget | OQ-031 |\n")
