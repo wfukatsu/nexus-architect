@@ -117,13 +117,19 @@ def prompt(phase):
                      "payment_mismatch_closures, attemptId, attemptId, payment-read-only and the ownership "
                      "decision ID. Only closeMismatch writes the terminal row. Use that table in nexus-mismatch "
                      "and nexus-close-record. Keep the original dual confirmation basis on those two rows.")
-    if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure"):
-        rules.append("In migration, deployment guide, operations and security mirror | nexus-preflight | "
+    if phase == "design-infrastructure":
+        rules.append("Cite the rehearsal and candidate freeze decision IDs in the deployment guide ELI5.")
+    if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure",
+                 "integrate-evaluations"):
+        rules.append("In migration, deployment guide, operations, security and improvement plan mirror | nexus-preflight | "
                      + " | ".join(PREFLIGHT) + " | for placeOrder: isolated, same-digest, separate-durations, "
                      "business-and-operations, remaining-budget and the decision ID. Test authentication before "
                      "clearance is needed. Require pre-auth-verified and deploy-clearance for pre-series-ready, "
                      "then pre-series-verified for stop-measured and recovery-measured. Require both for "
-                     "planned-window before legacy-closed. Keep these separate from target acceptance.")
+                     "planned-window before legacy-closed. Map IMP-05 to PRE-AUTH. Distinguish T-12 clearance, "
+                     "PRE-UP candidate preparation, PRE-REG and PRE-DRILL from target acceptance at T-05, "
+                     "T-06, T-UP and T-REG.")
+    if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure"):
         rules.append("In migration, operations, security, infrastructure and deployment give | nexus-pause-policy | "
                      + " | ".join(PAUSE) + " |. Retired routes take 404. Only old product creation checks "
                      "401,403 first. Record the individually approved ingress-only exception separately. "
@@ -240,11 +246,23 @@ def candidate_checks(files, answers, nodes, providers, paths):
         yield gap("candidate_digest_conflict", "placeOrder", *drift, row)
 
 
+def deployment_summary_checks(files):
+    guide = milestones.GUIDE
+    summary = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", files.get(guide, ""))
+    refs = set(re.findall(r"\bOQ-\d+(?!\d)", summary.group())) if summary else set()
+    for tag, header in (("nexus-preflight", PREFLIGHT), ("nexus-candidate", CANDIDATE)):
+        row = access.table(files, guide, tag, header).get("placeOrder")
+        if row and row["fields"][-1] not in refs:
+            yield gap("deployment_basis_missing", "placeOrder", row)
+
+
 def preflight_checks(files, answers):
     paths = (milestones.MIGRATION, milestones.GUIDE, API, SECURITY)
     cutover = milestones.cutovers(files).get("placeOrder", {})
     nodes, providers = milestones.parse(files)
     yield from candidate_checks(files, answers, nodes, providers, paths)
+    yield from deployment_summary_checks(files)
+    paths = (*paths, PLAN)
     if cutover.get("closed") != "legacy-closed" and not any("nexus-preflight" in files.get(p, "") for p in paths):
         return
     policy = access.table(files, API, "nexus-preflight", PREFLIGHT).get("placeOrder")

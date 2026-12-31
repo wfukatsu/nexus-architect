@@ -145,7 +145,7 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 |---|---|---|
 | `nexus-pause-policy` | Operation contracts, migration, security, infrastructure and deployment | `POST /api/products`, `404`, `401,403`, `503`, `approved-ingress-503`, `no-auto-retry`, basis |
 | `nexus-admission` | Operation contracts, member aggregate, data, security and improvement plan | `registerMember`, `PENDING,IN_PROGRESS,UNKNOWN`, 5 total, 1 per principal, 2 per source, 3 attempts, 1 reissue per member, limits basis, precedence basis, reissue basis |
-| `nexus-preflight` | Migration, deployment guide, operation contracts and security | `placeOrder`, `isolated`, `same-digest`, `separate-durations`, `business-and-operations`, `remaining-budget`, rehearsal basis |
+| `nexus-preflight` | Migration, deployment guide, operation contracts, security and improvement plan | `placeOrder`, `isolated`, `same-digest`, `separate-durations`, `business-and-operations`, `remaining-budget`, rehearsal basis |
 | `nexus-mismatch` | Operation contracts, payment aggregate, data and security | `placeOrder`, `closeMismatch`, `operator`, `independent`, `provider-only`, `payment_mismatch_closures`, `CLOSED_MISMATCH`, `forbidden`, `hold`, basis |
 | `nexus-close-owner` | Same as `nexus-mismatch` plus target architecture | `closeMismatch`, `common`, `reconciliation-log`, `payment`, `mismatch_approvals`, `payment_mismatch_closures`, `attemptId` for locking and again for uniqueness, `payment-read-only`, ownership basis |
 | `nexus-staff` | Operations and security | `workbox`, `staff-issuer`, `staff-audience`, `open-and-execute`, `deny`, `operations`, `security`, `independent-admin`, `distinct-staff-id`, basis |
@@ -155,6 +155,12 @@ Use the following mirrors with the EC profile when the sample has adopted the co
 | `nexus-close-record` | Same as `nexus-mismatch` | `closeMismatch`, `payment_mismatch_closures`, `attemptId`, `operatorRef,approverRef,confirmedAt,evidenceRef,reason,state`, `CLOSED_MISMATCH`, `once`, mismatch basis |
 | `nexus-replay-identity` | Operations, data, security and improvement plan | `writes`, `issuer,subject,operationId,generation,key_digest`, `no-raw-key`, 24 hours, 30 days, `reject-retired`, `hold`, key expiry basis |
 | `nexus-admin-opening` | Operations, security, product aggregate and improvement plan | `createProduct`, `T-06,T-08,series-verified`, `environment-operation`, `legacy-only`, basis |
+
+Link the improvement plan's IMP-05 to PRE-AUTH and record its isolated test evidence.
+Document the support clearance, candidate preparation and rehearsal separately from
+the target acceptance tests. Cite both the rehearsal and frozen candidate decisions in the
+deployment guide's ELI5 section. Keep the original timestamp and date new revisions from
+the actual edit. Compare adoption and revision times in the same time zone when available.
 
 Run isolated authentication checks independently of support clearance. Require both
 `pre-auth-verified` and `deploy-clearance` before producing `pre-series-ready`.
