@@ -1,6 +1,4 @@
 """Read-only, dependency-aware partitioning of the three existing review input documents."""
-from collections import defaultdict
-
 from adapters import require
 from audit_sources import issue, rows, strings
 from inputs import MAX_BYTES, digest
@@ -57,6 +55,14 @@ def wire(files, actor, paths, refs, prior):
                 previous=sorted(k for k, row in prior.items() if row["path"] in paths))
 
 
+def review_groups(cfg, targets, files):
+    together = [set(g) for g in groups(cfg) if targets.intersection(g)]
+    require(all(g <= files.keys() for g in together), "missing cross-check input")
+    included = set().union(*together)
+    todo = together + [{p} for p in sorted(targets - included)]
+    return sorted(todo, key=lambda g: (-sum(len(files[p].encode()) for p in g), sorted(g)))
+
+
 def plan(files, cfg, changed, findings):
     policy = cfg.get("review_plan", {})
     limit = policy.get("limit_bytes", MAX_BYTES)
@@ -66,12 +72,8 @@ def plan(files, cfg, changed, findings):
     prior = policy.get("prior", {})
     require(isinstance(prior, dict) and all(v["path"] in files for v in prior.values()), "unbound opinion")
     require(targets and targets | refs <= files.keys(), "missing review input")
-    together = [set(g) for g in groups(cfg) if targets.intersection(g)]
-    require(all(g <= files.keys() for g in together), "missing cross-check input")
-    included = set().union(*together)
-    groups_to_review = together + [{p} for p in sorted(targets - included)]
     batches, blocked = [], []
-    for group in sorted(groups_to_review, key=lambda g: (-sum(len(files[p].encode()) for p in g), sorted(g))):
+    for group in review_groups(cfg, targets, files):
         actors = set.intersection(*(eligible(p, cfg, changed) for p in group))
         if not actors:
             findings.append(issue("no-independent-reviewer", sorted(group), "external"))

@@ -1,5 +1,4 @@
 """Report lineage, per-record preservation and migration prerequisites for any domain."""
-from collections import defaultdict
 import hashlib
 import re
 
