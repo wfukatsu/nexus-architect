@@ -7,6 +7,7 @@ from audit_sources import STM
 import contract_semantics
 import milestones
 import ec_projections as projections
+import ec_recovery
 import ec_safeguards
 from ec_projections import PRODUCT, gap
 from ec_profile import CLOSE_REPLAY, PAYMENT_RECORDS, independent_attempt_store
@@ -41,7 +42,7 @@ CONFIRMATIONS = {
     "confirmNoEffect": ["approver", "confirm-no-effect", "assigned-case", "distinct-staff-id", "finished-no-effect"],
 }
 STAFF_HISTORY = ("entry", "days", "start", "unresolved", "reissueMarker", "cardinality", "basis")
-RETENTION = ("record", "owner", "category", "unique", "start", "retention", "unresolved", "expiry", "basis")
+RETENTION = ec_recovery.RETENTION
 REGISTRATION_LIMIT = ("operationId", "type", "retry", "causes", "visibility", "labels", "basis")
 BUSINESS_RECORDS = {
     PAYMENT_RECORDS["MismatchApproval"]: ("Payment", "attemptId", "approved", "approveMismatch", "MismatchApproval"),
@@ -79,11 +80,25 @@ def prompt(phase):
         return scope + ("Match every reissue summary to limits.reissuesPerMember. Check memberId across all "
                         "tickets, even when the original receipt changes. Keep the marker for the member lifetime. "
                         "Project the sign-in-and-renew guidance on both grant completions and atomic writes "
-                        "on both sale transitions as specified in docs/local-audit.md.")
+                        "on both sale transitions as specified in docs/local-audit.md. With an answered terminal "
+                        "ticket retention decision mirror GrantTask.retention on Member's machine, including "
+                        "the minimal fields and attempts-exhausted mapping to REJECTED.")
     if phase not in ("design-microservices", "design-infrastructure", "design-api", "design-data-layer",
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase in ("design-api", "design-data-layer", "design-security", "design-infrastructure"):
+        rules.append("For approved clock policy mirror | nexus-clock | " + " | ".join(ec_recovery.CLOCK)
+                     + " | across operations, data, security and infrastructure. Keep monotonic request "
+                     "deadlines distinct from half-open UTC retention intervals and registry commit times.")
+    if phase in ("design-api", "design-data-layer", "design-security"):
+        rules.append("For approved new-key controls mirror | nexus-resubmission | "
+                     + " | ".join(ec_recovery.RESUBMISSION) + " | across operations, data and security. "
+                     "Project each write as x-nexus-resubmission with reconciliation-pending 409, no "
+                     "retry hint, no business effect and read-only confirmation. Follow docs/local-audit.md.")
+    if phase in ("design-aggregate", "design-data-layer", "design-security"):
+        rules.append("When approved, project minimal terminal grant_tasks records separately from 90-day "
+                     "audit history. Link all eight ticket actions and preserve the separate reissue marker.")
     if phase in ("design-api", "design-data-layer", "design-security"):
         rules.append("Mirror | nexus-key-window | " + " | ".join(ec_safeguards.WINDOW)
                      + " | for digest comparison through identity expiry including unresolved records.")
@@ -542,6 +557,9 @@ def retention_checks(files, answers):
         return records[record]["fields"][-1] if record in records else ""
 
     bases = {}
+    if "grant_tasks" in records:
+        expected["grant_tasks"] = ec_recovery.TICKET
+        bases["grant_tasks"] = decision("grant_tasks")
     # Older snapshots have only the original staff retention decision.
     if any(decision(n) != basis for n in ("approval_history", "staff_role_history")):
         custody = decision("approval_history")
@@ -708,6 +726,7 @@ def policy_checks(files, parsed, answers):
 def check(files, parsed):
     answers = access.answered_questions(files)
     yield from ec_safeguards.check(files, answers)
+    yield from ec_recovery.check(files, parsed, answers)
     entries = projections.registry(files.get(projections.PROBLEMS, ""))
     yield from projections.grant_tables(files)
     yield from projections.no_effect_checks(files, answers)
