@@ -8,6 +8,7 @@ import contract_semantics
 import milestones
 import ec_projections as projections
 from ec_projections import PRODUCT, gap
+from ec_profile import PAYMENT_RECORDS
 import payment_evidence
 from operation_contracts import API
 from release_evidence import PLAN
@@ -18,7 +19,7 @@ PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
 ARCHITECTURE = "reports/03_design/target-architecture.md"
 CLOSE_OWNER = ("command", "progressOwner", "progress", "owner", "approval", "terminal", "lock", "unique",
                "reader", "basis")
-TERMINAL = "payment_mismatch_closures"
+TERMINAL = PAYMENT_RECORDS["MismatchClosure"]
 PAUSE = ("route", "retired", "denied", "authorized", "beforeIdentity", "retry", "basis")
 ADMISSION = ("operationId", "active", "capacity", "principal", "source", "attempts", "reissues",
              "limitsBasis", "priorityBasis", "reissueBasis")
@@ -397,7 +398,7 @@ def closure_checks(files, order_loc, order, present, compare):
     record = TERMINAL if split else "reconciliation-log"
     if split:
         _, drift = compare(owners, "nexus-close-owner", CLOSE_OWNER, "closeMismatch", [
-            "common", "reconciliation-log", "payment", "mismatch_approvals", TERMINAL, "attemptId",
+            "common", "reconciliation-log", "payment", PAYMENT_RECORDS["MismatchApproval"], TERMINAL, "attemptId",
             "attemptId", "payment-read-only"])
         if drift:
             yield gap("close_owner_conflict", "closeMismatch", *drift)

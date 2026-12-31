@@ -165,6 +165,9 @@ These checks validate dependencies only. They cannot approve an outage or a depl
 
 With independent mismatch approval, keep progress in the common log and the unique closure
 in Payment. Only `closeMismatch` writes it. The common module reads through Payment.
+Keep `id` as the Payment root identity. In the aggregate manifest, give both
+`MismatchApproval` and `MismatchClosure` kind `entity` and identity `attemptId`.
+Their `storage` values are `mismatch_approvals` and `payment_mismatch_closures`, respectively.
 Snapshots predating independent approval can retain the original progress log as the record.
 
 Keep the eight grant commands in `nexus-operator`. The private actions have distinct privileges. For `confirmSaved` use `operator`, `saved-read`, `reauthorize-owner` and `saved-only`. For `closeMismatch` use `operator`, `close-mismatch`, `independent` and `once-per-attempt`. For `approveReissue` use `approver`, `approve-reissue`, `independent` and `once-per-member`. Check staff identity, current assignment, authorization and revocation when opening a case and before acting. Deny on uncertainty and separate execution from approval by staff ID.
