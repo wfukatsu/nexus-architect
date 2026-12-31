@@ -175,10 +175,52 @@ in migration, deployment, operations, security and the improvement plan. Use
 `placeOrder | PRE-UP | candidate-frozen | digest | apply-and-verify | repeat-regression-drill-budget | hold`
 and the decision ID. Complete all implementation changes by PRE-UP, which supplies
 both `candidate-frozen` and `pre-series-ready`. Require the former directly at PRE-REG,
-PRE-DRILL, PLAN-LIMIT, T-03, T-03A, T-05 through T-10, T-UP, T-REG and T-OV2.
-I-SUPPLY and I-APP require `migration/candidate-frozen`. Compare the actual digest at
+PRE-DRILL, PLAN-LIMIT, T-03, T-03A, T-05 through T-11, T-UP, T-REG and T-OV2.
+Test build boundaries before freezing the candidate. T-11 rechecks the frozen result.
+Require both `candidate-frozen` and `planned-window` directly at migration openings.
+Keep the same dependencies at the following authentication cleanup. I-SUPPLY, I-APP
+and each initial opening require `migration/candidate-frozen`. Compare the actual digest at
 each checkpoint. Replacing a candidate invalidates regression, timing and budget evidence.
-After closure only apply and verify the same artifact. Hold on a mismatch.
+After closure only apply and verify the same artifact. Keep access closed on failure.
+Correct applied versioned SQL with a forward migration and repeat the affected checks.
+
+For the EC sample with independent staff procedures and retained replay identities,
+use the following projections. The final column is always the answered decision ID for
+that row. Use the same ID in every copy of the row.
+
+* In operations, data and security use `nexus-key-window | scope | until | unresolved | oldKey | basis`.
+  Set the row to `writes | later-of-generation-and-response | hold | compare-only`.
+  Retain the verification capability for all outstanding identities across rotation.
+  An expired response may still have an active identity. Hold if comparison is unavailable.
+* In security and infrastructure use
+  `nexus-private-route | entry | identity | transport | verification | unavailable | exposure | basis`.
+  Use `workbox | staff-only | local-ipc | open-and-execute | deny | reference-only` and
+  `confirmation | original-owner | local-ipc | reauthorize | deny | digest-only`.
+  Keep both paths outside the HTTP listeners. Show issuer, audience, key source,
+  revocation checks, request limits and the separate owner confirmation session.
+* In the service catalog, export `member-read` from Member, `inventory-read` from Inventory,
+  `catalog-read` from Catalog and `catalog-inventory-read` from both Catalog and Inventory.
+  The common module consumes these interfaces and `outbox-and-receipt` for no-effect checks.
+  Preserve the seven columns. Declare exports in column five and dependencies in column six.
+* In migration and deployment use `nexus-rehearsal | case | steps | expectation | basis`.
+  The four rows before the decision ID are `mismatch | T-09,T-REG | no-payment-row`,
+  `custody | T-06,T-REG | rollback-on-history-failure`,
+  `registration | T-05,T-REG | single-cause` and
+  `retention | T-RS,T-REG | preserve-unresolved`. Check a failed history write, the
+  ungranted request's closure date, one internal registration counter, and both
+  expiration conditions on abort markers. Track the actual results separately.
+
+For both `approveReissue` and `reissueGrant`, set the command's `eligibility` to
+`{"states":["REJECTED","EXPIRED"],"original_only":true,"lock":"memberId","limit":1}`.
+Check the original ticket and member marker under the same lock at approval and execution.
+In the aggregate manifest, `approveReissue` and the two Payment attempt procedures each
+declare `history` as `{"record":"approval_history","owner":"common","commit":"atomic","failure":"rollback"}`.
+For `approveMismatch` also set `replay` to
+`{"same":"read-existing","changed":"reject-request","terminal":"keep-closed"}`.
+In the state machine, give both `completeGrant` and `confirmGrant` the `guidance` value
+`sign-in-and-renew`. Set `atomic` on each sale transition to the list
+`["products","product_ledger","audit_outbox","replay"]`. Roll back all business changes if
+either durable write fails. Apply the same atomicity to successful inventory replenishment.
 
 With independent mismatch approval, keep progress in the common log and the unique closure
 in Payment. Only `closeMismatch` writes it. The common module reads through Payment.

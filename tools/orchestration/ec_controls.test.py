@@ -300,17 +300,20 @@ class ECControls(unittest.TestCase):
         migration, guide = ec.milestones.MIGRATION, ec.milestones.GUIDE
         docs = (migration, guide, API, SEC, PLAN)
         steps = ["PRE-REG", "PRE-DRILL", "PLAN-LIMIT", "T-03", "T-03A", "T-05", "T-06", "T-07",
-                 "T-UP", "T-REG", "T-08", "T-09", "T-10", "T-OV2"]
+                 "T-UP", "T-REG", "T-08", "T-09", "T-10", "T-OV2", "T-11"]
         nodes = ("|nexus-step|migration|PRE-UP|pass|2|pre-series-ready,candidate-frozen|-|-|\n" +
                  "".join(f"|nexus-step|migration|{step}|start|{i}|-|candidate-frozen|-|\n"
                          for i, step in enumerate(steps, 3)))
+        nodes += "|nexus-step|migration|OPEN-ADMIN|open|33|-|candidate-frozen,planned-window|-|\n"
         deploy = ("|nexus-step|initial|I-SUPPLY|start|1|-|migration/candidate-frozen|-|\n"
-                  "|nexus-step|initial|I-APP|start|3|-|migration/candidate-frozen|-|\n")
+                  "|nexus-step|initial|I-APP|start|3|-|migration/candidate-frozen|-|\n"
+                  "|nexus-step|initial|OPEN-I-PUBLIC|open|29|-|migration/candidate-frozen|-|\n")
         code = "candidate_digest_conflict"
         files = dict.fromkeys(docs, policy)
         files[migration] += nodes
         files[guide] += deploy
         self.assertNotIn(code, findings(files))
+        self.assertIn(code, findings({**files, migration: files[migration].replace(",planned-window", "")}))
         for path in docs:
             self.assertIn(code, findings({**files, path: files[path].replace(policy, "")}))
         for token in ("PRE-UP", "digest", "apply-and-verify", "repeat-regression-drill-budget", "hold"):
