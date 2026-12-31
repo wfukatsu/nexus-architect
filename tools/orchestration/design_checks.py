@@ -21,8 +21,8 @@ def closure(graph, initial):
     return seen
 
 
-def decision_impact(files, cfg, decisions, findings):
-    graph, consumers = defaultdict(set), defaultdict(set)
+def dependencies(cfg):
+    graph = defaultdict(set)
     for path, children in cfg.get("dependencies", {}).items():
         graph[path].update(strings(children))
     for row in rows(cfg, "projections"):
@@ -32,12 +32,17 @@ def decision_impact(files, cfg, decisions, findings):
             graph[parent].add(record["path"])
     for fact in rows(cfg, "facts"):
         graph[fact["source"]["path"]].update(v["path"] for v in rows(fact, "mirrors"))
+    return graph
+
+
+def decision_impact(files, cfg, decisions, findings):
+    graph, consumers = dependencies(cfg), defaultdict(set)
     for binding in rows(cfg, "bindings"):
         consumers[binding["id"]].add(binding["path"])
     bound = {key: sorted(paths) for key, paths in consumers.items()}
     for path, body in files.items():
         if path.startswith("reports/"):
-            for key in set(re.findall(r"(?<![\w-])OQ-\d+(?![\w-])", body)):
+            for key in set(re.findall(r"(?<![a-zA-Z0-9_-])OQ-[0-9]+(?![a-zA-Z0-9_-])", body)):
                 consumers[key].add(path)
     baseline = cfg.get("decision_baseline", {})
     current, affected = {}, {}

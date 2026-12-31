@@ -7,7 +7,16 @@ from inputs import digest, safe_path
 import metrics
 
 
-def summarize(run, links, findings):
+def independent(run, name, path, config):
+    aliases = run.get("providers") or {}
+    authors = (run.get("original_authors") or {}).get(path) or config.get("authors", {}).get(path, [])
+    authors = [authors] if isinstance(authors, str) else strings(authors)
+    editors = strings((run.get("editors") or {}).get(path, []))
+    excluded = {aliases.get(n, n) for n in authors + editors}
+    return bool(authors) and aliases.get(name, name) not in excluded
+
+
+def summarize(run, links, findings, config=None):
     agents = run["reviews"][-1]["agents"]
     expected = set(run["assignments"])
     accepted, references, reviewed, opinions, warnings = set(), set(), set(), [], ["advisory-receipt"]
@@ -35,9 +44,7 @@ def summarize(run, links, findings):
             if isinstance(limit, str) or limit.get("layer") not in ("runtime", "operations", "implementation"):
                 limited.update(covered if isinstance(limit, str) else limit.get("paths") or covered)
         for path in covered - limited:
-            authors = (run.get("original_authors") or {}).get(path, [])
-            editors = (run.get("editors") or {}).get(path, [])
-            if name not in authors and name not in editors:
+            if independent(run, name, path, config or {}):
                 fully_read.add(path)
         for f in rows(result, "findings"):
             require(f["path"] in covered, "finding outside review")
@@ -84,7 +91,7 @@ def prior(root):
 
 def append(root, config, runs, findings):
     for state in imports(root):
-        record = summarize(state, config.get("links", {}), findings)
+        record = summarize(state, config.get("links", {}), findings, config)
         previous = runs[-1]["id"] if runs else None
         if record["baseline"] != previous:
             record["warnings"].append("history-gap")

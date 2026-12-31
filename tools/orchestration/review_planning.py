@@ -4,7 +4,7 @@ from audit_sources import issue, rows, strings, LEDGER
 import review_runs
 from inputs import MAX_BYTES, digest
 from review_scope import input_bytes
-from design_checks import closure
+from design_checks import closure, dependencies
 
 
 def eligible(path, cfg, changed):
@@ -70,14 +70,9 @@ def select(project, files, cfg, inventory, targets, prior):
     policy = cfg["review_plan"]
     outstanding = {item["path"] for item in prior.values()}
     changed = set(inventory["changed"])
-    graph = {p: set(v) for p, v in inventory["impact"].items()}
-    for record in rows(cfg, "generated"):
-        for parent in record["sources"]:
-            graph.setdefault(parent, set()).add(record["path"])
-    for fact in rows(cfg, "facts"):
-        graph.setdefault(fact["source"]["path"], set()).update(r["path"] for r in rows(fact, "mirrors"))
-    for src, children in cfg.get("dependencies", {}).items():
-        graph.setdefault(src, set()).update(children)
+    graph = dependencies(cfg)
+    for path, children in inventory["impact"].items():
+        graph[path].update(children)
     for pair in groups(cfg):
         for path in pair:
             graph.setdefault(path, set()).update(pair)
@@ -107,18 +102,28 @@ def plan(project, files, cfg, inventory, findings):
     prior = policy["prior"] if "prior" in policy else review_runs.prior(project)
     require(isinstance(prior, dict) and all(v["path"] in files for v in prior.values()), "unbound opinion")
     require(targets and targets | refs <= files.keys(), "missing review input")
+    for key, item in prior.items():
+        if item["path"] not in targets:
+            findings.append(issue("prior-outside-scope", key, "run", path=item["path"]))
     selection = {}
     priority = targets
     if policy.get("delta"):
         selection = select(project, files, cfg, inventory, targets, prior)
         priority = set(selection["priority"])
-        priority &= targets | set(selection["outstanding"]) | {p for p in files if p.startswith("reports/")}
+        outside = {p for p in priority - targets if p.startswith("reports/")}
+        if outside:
+            findings.append(issue("impact-outside-scope", sorted(outside), "run"))
+        priority &= targets
         selection["priority"] = sorted(priority)
-        targets = (targets | priority) - set(selection["reused"])
+        targets -= set(selection["reused"])
         if not changed and not prior:
             return dict(selection, batches=[], blocked=[], limit_bytes=limit, dispatch="stop")
     batches, blocked = [], []
     for group in sorted(review_groups(cfg, targets, files), key=lambda g: not bool(g & priority)):
+        if group - targets:
+            findings.append(issue("cross-check-outside-scope", sorted(group), "run"))
+            blocked.append(sorted(group))
+            continue
         actors = set.intersection(*(eligible(p, cfg, changed) for p in group))
         if not actors:
             findings.append(issue("no-independent-reviewer", sorted(group), "external"))
