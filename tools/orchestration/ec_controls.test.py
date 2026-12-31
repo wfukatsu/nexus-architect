@@ -126,6 +126,41 @@ class ECControls(unittest.TestCase):
             self.assertIn("record_owner_conflict", findings({**files, ec.projections.AGG: model.replace(old, "other")}))
         self.assertIn("nexus-retention", ec.prompt("design-data-layer"))
 
+    def test_mismatch_can_close_without_loading_or_creating_a_payment(self):
+        policy = ("| nexus-attempt-store | closeMismatch | attemptId | independent | no-success-row | "
+                  "lock-approval | distinct-staff-id | insert-once | hold | OQ-032 |\n")
+        store = dict(basis="OQ-032", lookup="attemptId", requires_payment=False, creates_payment=False,
+                     lock="mismatch_approvals", separation="distinct-staff-id", unknown="hold",
+                     records=[dict(name=name, kind="entity", identity="attemptId", storage=table)
+                              for name, table in ec.PAYMENT_RECORDS.items()],
+                     procedures=[dict(name="approveMismatch", actor="approver", writes_record="MismatchApproval",
+                                      mode="insert-once"),
+                                 dict(name="closeMismatch", actor="operator", writes_record="MismatchClosure",
+                                      mode="insert-once")])
+        payment = dict(name="Payment", members=[dict(name="Payment", kind="root", identity="id")],
+                       commands=[dict(name="recordSuccess")], attempt_store=store)
+        docs = dict.fromkeys((API, DATA, SEC, ec.PAYMENT, ec.ARCHITECTURE), policy)
+        key = ec.projections.AGG
+        files = {**docs, key: json.dumps(dict(aggregates=[payment]))}
+        code = "attempt_store_conflict"
+        self.assertNotIn(code, findings(files))
+        for path in files:
+            self.assertIn(code, findings({**files, path: ""}), path)
+        for field, value in (("requires_payment", True), ("requires_payment", 0), ("creates_payment", True),
+                             ("lookup", "id"), ("lock", "payments"), ("unknown", "create"),
+                             ("separation", "same-account"), ("basis", "OQ-031"), ("records", [])):
+            bad = dict(payment, attempt_store={**store, field: value})
+            self.assertIn(code, findings({**docs, key: json.dumps(dict(aggregates=[bad]))}), field)
+        for old in ("mismatch_approvals", "payment_mismatch_closures", "approveMismatch", "closeMismatch",
+                    "insert-once", "approver", "operator"):
+            self.assertIn(code, findings({**files, key: files[key].replace(old, "wrong")}), old)
+        for field, duplicate in (("members", store["records"][0]), ("commands", store["procedures"][1])):
+            bad = {**payment, field: payment[field] + [duplicate]}
+            self.assertIn(code, findings({**docs, key: json.dumps(dict(aggregates=[bad]))}))
+        self.assertIn(code, findings({**files, STORE: ANSWERS.replace("answered", "deferred")}))
+        for phase in ("design-microservices", "design-api", "design-security", "design-data-layer", "design-aggregate"):
+            self.assertIn("nexus-attempt-store", ec.prompt(phase))
+
     def test_payment_owns_the_only_terminal_record(self):
         owner = ("| nexus-close-owner | closeMismatch | common | reconciliation-log | payment | "
                  "mismatch_approvals | payment_mismatch_closures | attemptId | attemptId | "
