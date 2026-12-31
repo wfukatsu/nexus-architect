@@ -210,13 +210,17 @@ class ECControls(unittest.TestCase):
         decisions = ledger + "| OQ-034 | Owners | answered | Yes |\n| OQ-035 | Records | answered | Yes |\n"
         current = {**files, STORE: decisions, DATA: HISTORY + revised}
         self.assertNotIn("retention_conflict", findings(current))
-        for old in ("approval_history | common", "staff-registry", "stage | closed-or-revoked",
+        for old in ("approval_history | common", "staff-registry", "closed-or-revoked",
                     "generation-closed-and-last-response-expired", "attemptId,sequence", "aborted", "review"):
-            bad = revised.replace(old, "wrong")
+            bad = revised.replace(old, "approval_history | wrong" if "|" in old else "wrong")
             self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + bad}), old)
         for record in ("approval_history", "staff_role_history", "abort_marker", "reconciliation-log"):
             missing = "".join(row for row in revised.splitlines(True) if record not in row)
             self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + missing}), record)
+        no_progress = "".join(row for row in revised.splitlines(True) if "OQ-035" not in row)
+        self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + no_progress,
+                                                     ec.ARCHITECTURE: "|common|Replay|Supporting|request_results, "
+                                                                      "abort_marker|ops|-|-|"}))
         for key in ("OQ-034", "OQ-035"):
             self.assertIn("retention_conflict", findings({**current, STORE: decisions.replace(key, "OQ-036")}))
             self.assertIn("retention_conflict", findings({**current, DATA: HISTORY + revised.replace(key, "OQ-033")}))

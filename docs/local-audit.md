@@ -244,19 +244,30 @@ record. Test a committed write with a lost response, an unresolved write and a
 confirmed rollback with renewed consent separately. These checks concern the design.
 
 Use `nexus-retention | record | owner | category | unique | start | retention | unresolved | expiry | basis`
-in the data layer. Repeat the staff-history basis and use `hold` while unresolved.
-Use `review` for audit references after 90 days and `retain` for the business records.
-The audit deadline does not authorize deletion.
+in the data layer. Use `hold` while unresolved. The approval and staff history rows share
+the custody decision, while the abort marker and progress log share the progress retention
+decision. Use the original staff-history decision for the five remaining records.
+Use `review` for audit rows and the abort marker, and `retain` for deduplication records.
+Expiry requires a separate review and deletion approval. Never expire an unresolved case.
 
 | Record | Owner | Category | Unique fields | Start | Retention | Writer → aggregate entity |
 |---|---|---|---|---|---|---|
-| approval_history | workbox | audit | caseId,action,referenceId | case-closed | 90-days | — |
-| staff_role_history | staff | audit | changeId,stage | revoked | 90-days | — |
+| approval_history | common | audit | caseId,action,referenceId | case-closed | 90-days | — |
+| staff_role_history | staff-registry | audit | changeId,stage | closed-or-revoked | 90-days | — |
+| abort_marker | common | business | attemptId | aborted | generation-closed-and-last-response-expired | — |
+| reconciliation-log | common | audit | attemptId,sequence | case-closed | 90-days | — |
 | mismatch_approvals | Payment | business | attemptId | approved | dedup-required | approveMismatch → MismatchApproval |
 | payment_mismatch_closures | Payment | business | attemptId | closed | dedup-required | closeMismatch → MismatchClosure |
 | no_effect_confirmations | common | business | requestId,operationId | confirmed | dedup-required | — |
 | reissue_approvals | Member | business | memberId,originalReceiptId | approved | dedup-required | approveReissue → ReissueApproval |
 | reissue_markers | Member | business | memberId | reissued | member-lifetime | reissueGrant → ReissueMarker |
+
+Under the EC custody policy, append approval references in the same primary DB transaction
+as the originating action. The private workbox is an interface. Keep the staff grant history
+in the external staff registry and check current revocation with the issuer. Start its clock
+at revocation for an active grant or final closure for an application that never led to a grant.
+An abort marker stays until both generation closure and expiry of the last saved response.
+Retired generations remain ineligible for a new execution after record disposal.
 
 In the security design, project the data rows into
 `nexus-staff-audit | event | record | owner | category | start | retention | unresolved | expiry | basis`.
@@ -290,6 +301,15 @@ Apply rate limits and authorized replay before checking occupancy, duplicates an
 In the registration machine, compare `limits.activeStates`, `attempts`, `capacity`, `perPrincipal`, `perSource`, `reissuesPerMember`, `terminalFailure` and the hold for unknown results with the operation. Use the `planned-or-emergency-pause` 503 example on each write, plus `occupancy` 429 and `grant-capacity` 503 for registration. Omit retry hints from these examples.
 
 For each write, match the bounded generation prefix and key digest to `x-nexus-key-expiry`. Expired submissions return 404. Trace both intent headers, the read-only lookup and the precharge deadline in the payment sequence. Require independent confirmation for a provider-only success. Distinguish `owner-read-only` history from a pending inspection.
+
+For the approved internal registration policy, mirror
+`nexus-registration-429 | operationId | type | retry | causes | visibility | labels | basis`
+in operations, Problem types, data, security and infrastructure. Use
+`registerMember | rate-limit-exceeded | rate-only | rate,occupancy | internal | cause-only`
+and its decision ID. Count a rejection once at the rejecting component. Keep identity,
+source and member status out of metric labels. Keep the public title and type identical.
+Declare one optional Retry-After header and show positive retry_after_ms only for the rate
+example. The occupancy example must not include a reason or retry advice.
 
 ### Typed receipts
 

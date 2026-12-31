@@ -41,6 +41,7 @@ CONFIRMATIONS = {
 }
 STAFF_HISTORY = ("entry", "days", "start", "unresolved", "reissueMarker", "cardinality", "basis")
 RETENTION = ("record", "owner", "category", "unique", "start", "retention", "unresolved", "expiry", "basis")
+REGISTRATION_LIMIT = ("operationId", "type", "retry", "causes", "visibility", "labels", "basis")
 BUSINESS_RECORDS = {
     PAYMENT_RECORDS["MismatchApproval"]: ("Payment", "attemptId", "approved", "approveMismatch", "MismatchApproval"),
     TERMINAL: ("Payment", "attemptId", "closed", "closeMismatch", "MismatchClosure"),
@@ -95,6 +96,11 @@ def prompt(phase):
     if phase == "integrate-evaluations":
         rules.append("Preserve original_generated_at. Check generated_at against actual revision evidence in UTC "
                      "and the ledger's time zone. A date alone cannot establish the order of same-day changes.")
+    if phase in ("design-api", "design-data-layer", "design-security", "design-infrastructure"):
+        rules.append("When the internal registration counters are approved, mirror | nexus-registration-429 | "
+                     + " | ".join(REGISTRATION_LIMIT) + " | in operations, Problem types, data, security and "
+                     "infrastructure. Count rate and occupancy internally by cause alone. Keep one public type "
+                     "and title. Only the rate-limit-exceeded example carries a retry delay.")
     if phase == "design-security":
         rules.append("For the staff audit event table use | nexus-staff-audit | " +
                      " | ".join(projections.STAFF_AUDIT) + " | and the exact event-to-record mapping in "
@@ -105,7 +111,10 @@ def prompt(phase):
     if phase == "design-data-layer":
         rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
                      " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
-                     "Review audit references after 90 days. Preserve business keys needed to prevent repeats.")
+                     "Review audit references after 90 days. Preserve business keys needed to prevent repeats. "
+                     "When approved, distinguish the common approval history and external staff registry, "
+                     "including applications closed without a grant. Give abort_marker and reconciliation-log "
+                     "separate keys, clocks and review criteria.")
     if phase == "design-aggregate":
         rules.append("Identify owned records with storage and identity. Bind each writer using writes_record. "
                      "Keep reissue approval and the lifetime marker in Member. For independent mismatch "
@@ -472,8 +481,21 @@ def staff_checks(files, parsed, answers):
                 yield gap("private_action_conflict", name, record or dict(path=path))
 
 
+def registration_metrics(files, answers):
+    paths = (API, DATA, SECURITY, access.INFRA, projections.PROBLEMS)
+    tag = "nexus-registration-429"
+    if not any(tag in files.get(path, "") for path in paths):
+        return
+    row = access.table(files, API, tag, REGISTRATION_LIMIT).get("registerMember")
+    basis = row["fields"][-1] if row else ""
+    drift = mirrors(files, paths, tag, REGISTRATION_LIMIT, "registerMember",
+                    ["rate-limit-exceeded", "rate-only", "rate,occupancy", "internal", "cause-only", basis])
+    if drift or basis not in answers:
+        yield gap("registration_metrics_conflict", "registerMember", *drift, row)
+
+
 def retention_checks(files, answers):
-    """Use the staff-history basis for both the audit references and the keys that survive them."""
+    """Keep the staff-history, custody and progress decisions independently traceable."""
     records = access.table(files, DATA, "nexus-retention", RETENTION)
     history = access.table(files, DATA, "nexus-staff-history", STAFF_HISTORY).get("workbox")
     if not records and not (history and projections.AGG in files):
@@ -490,9 +512,31 @@ def retention_checks(files, answers):
     for store, (owner, key, start, _, _) in BUSINESS_RECORDS.items():
         duration = "member-lifetime" if store == "reissue_markers" else "dedup-required"
         expected[store] = [owner, "business", key, start, duration, "hold", "retain"]
+
+    def decision(record):
+        return records[record]["fields"][-1] if record in records else ""
+
+    bases = {}
+    # Older snapshots have only the original staff retention decision.
+    if any(decision(n) != basis for n in ("approval_history", "staff_role_history")):
+        custody = decision("approval_history")
+        expected["approval_history"][0] = "common"
+        expected["staff_role_history"] = ["staff-registry", "audit", "changeId,stage", "closed-or-revoked",
+                                          "90-days", "hold", "review"]
+        bases.update(approval_history=custody, staff_role_history=custody)
+    if records.keys() & {"abort_marker", "reconciliation-log"} or "abort_marker" in files.get(ARCHITECTURE, ""):
+        progress = decision("abort_marker")
+        expected["abort_marker"] = ["common", "business", "attemptId", "aborted",
+                                    "generation-closed-and-last-response-expired", "hold", "review"]
+        expected["reconciliation-log"] = ["common", "audit", "attemptId,sequence", "case-closed",
+                                          "90-days", "hold", "review"]
+        if progress in (basis, bases.get("approval_history")):
+            progress = ""
+        bases.update({"abort_marker": progress, "reconciliation-log": progress})
     for store in sorted(records.keys() | expected.keys()):
         row = records.get(store)
-        if not row or store not in expected or basis not in answers or row["fields"] != [*expected[store], basis]:
+        source = bases.get(store, basis)
+        if not row or store not in expected or source not in answers or row["fields"] != [*expected[store], source]:
             yield gap("retention_conflict", store, row or dict(path=DATA), history)
     try:
         models = json.loads(files.get(projections.AGG, "{}")).get("aggregates", [])
@@ -642,6 +686,7 @@ def check(files, parsed):
     yield from projections.grant_tables(files)
     yield from projections.no_effect_checks(files, answers)
     yield from staff_checks(files, parsed, answers)
+    yield from registration_metrics(files, answers)
     yield from retention_checks(files, answers)
     yield from policy_checks(files, parsed, answers)
     yield from pause_checks(files, answers)
