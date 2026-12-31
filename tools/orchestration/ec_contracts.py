@@ -133,6 +133,25 @@ def mirrors(files, paths, tag, header, key, expected):
     return [row or dict(path=path) for path, row in zip(paths, entries)]
 
 
+def isolated_from(provider, blocked, nodes, providers):
+    """Follow start and pass dependencies, including aliases produced by the same step."""
+    forbidden = {providers.get(("migration", output)) for output in blocked}
+    pending, seen = [provider], set()
+    while pending:
+        key = pending.pop()
+        if key is None or key in forbidden:
+            return False
+        if key in seen:
+            continue
+        seen.add(key)
+        start = nodes.get(("migration", key[1], "start"))
+        if not start:
+            return False
+        for token in start["requires"] + nodes[key]["requires"]:
+            pending.append(providers.get(("migration", token)))
+    return True
+
+
 def preflight_checks(files, answers):
     paths = (milestones.MIGRATION, milestones.GUIDE, API, SECURITY)
     cutover = milestones.cutovers(files).get("placeOrder", {})
@@ -143,6 +162,8 @@ def preflight_checks(files, answers):
     drift = mirrors(files, paths, "nexus-preflight", PREFLIGHT, "placeOrder", [
         "isolated", "same-digest", "separate-durations", "business-and-operations", "remaining-budget", basis])
     nodes, providers = milestones.parse(files)
+    if cutover.get("closed") != "legacy-closed" or cutover.get("deployed") != "application-hardened":
+        drift.append(cutover or dict(path=milestones.MIGRATION))
     for output, needs in PREFLIGHT_INPUTS.items():
         provider = providers.get(("migration", output))
         start = nodes.get(("migration", provider[1], "start")) if provider else None
@@ -154,21 +175,8 @@ def preflight_checks(files, answers):
         blocked = {"legacy-closed", "application-hardened"}
         if output == "pre-auth-verified":
             blocked.add("deploy-clearance")
-        pending, seen = [provider], set()
-        while pending:
-            key = pending.pop()
-            if key in seen:
-                continue
-            seen.add(key)
-            if key is None or any(key == providers.get(("migration", token)) for token in blocked):
-                drift.append(start)
-                break
-            first = nodes.get(("migration", key[1], "start"))
-            if not first:
-                drift.append(start)
-                break
-            for token in first["requires"] + nodes[key]["requires"]:
-                pending.append(providers.get(("migration", token)))
+        if not isolated_from(provider, blocked, nodes, providers):
+            drift.append(start)
     if drift or basis not in answers:
         yield gap("preflight_conflict", "placeOrder", *drift, policy)
 

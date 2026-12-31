@@ -55,6 +55,7 @@ class ECControls(unittest.TestCase):
         ]
         path = ec.milestones.MIGRATION
         docs = (path, ec.milestones.GUIDE, API, SEC)
+
         def check(sequence, rows=policy, ledger=ANSWERS):
             files = dict.fromkeys(docs, rows)
             files[STORE] = ledger
@@ -73,6 +74,10 @@ class ECControls(unittest.TestCase):
         indirect = [("PREP", "prepared", "legacy-closed"), *steps]
         indirect[2] = ("PRE-AUTH", "pre-auth-verified", "prepared")
         self.assertTrue(check(indirect))
+        aliases = list(steps)
+        aliases[0] = ("T-12", "deploy-clearance,also-cleared", "-")
+        aliases[1] = ("PRE-AUTH", "pre-auth-verified", "also-cleared")
+        self.assertTrue(check(aliases))
         self.assertTrue(check(steps, rows=""))
         self.assertTrue(check(steps, rows=policy.replace("same-digest", "any-image")))
         self.assertTrue(check(steps, ledger=ANSWERS.replace("answered", "deferred")))
