@@ -31,6 +31,7 @@ def decision_impact(files, cfg, decisions, findings):
         graph[fact["source"]["path"]].update(v["path"] for v in rows(fact, "mirrors"))
     for binding in rows(cfg, "bindings"):
         consumers[binding["id"]].add(binding["path"])
+    bound = {key: sorted(paths) for key, paths in consumers.items()}
     for path, body in files.items():
         if path.startswith("reports/"):
             for key in set(re.findall(r"(?<![\w-])OQ-\d+(?![\w-])", body)):
@@ -42,7 +43,7 @@ def decision_impact(files, cfg, decisions, findings):
         if now:
             signature = digest([now["state"], now["answer"], sorted(now["scope"]), now.get("canonical")])
             current[key] = dict(digest=signature, paths=sorted(closure(graph, consumers[key])),
-                                bindings=sorted({b["path"] for b in rows(cfg, "bindings") if b["id"] == key}))
+                                bindings=bound.get(key, []))
         if "decision_baseline" not in cfg:
             continue
         old = baseline.get(key, {})

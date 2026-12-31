@@ -105,6 +105,14 @@ def coverage_of(run):
     return reviewed / total if total else None
 
 
+def blockers_by_action(topics):
+    blockers = Counter()
+    for topic in topics:
+        for action in {o["action"] for o in topic["opinions"] if o["key"] in topic["pending"]}:
+            blockers[action] += 1
+    return blockers
+
+
 def review(root, config, findings):
     runs, verified, continuing = sources(root, config)
     review_runs.append(root, config, runs, findings)
@@ -132,10 +140,7 @@ def review(root, config, findings):
     active = current["findings"]
     actions = Counter(item["action"] for item in active)
     statuses = Counter(t["status"] for t in topics)
-    blockers = Counter()
-    for topic in topics:
-        for action in {o["action"] for o in topic["opinions"] if o["key"] in topic["pending"]}:
-            blockers[action] += 1
+    blockers = blockers_by_action(topics)
     same = all(previous.get(k) and previous[k] == current.get(k) for k in conditions)
     if actions.get("edit") or actions.get("run"):
         next_step = "repair-locally"

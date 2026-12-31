@@ -1,5 +1,4 @@
 """Import split-run accounting locally. Raw worker files never grant resolution credit."""
-from collections import Counter
 import re
 
 from adapters import require
