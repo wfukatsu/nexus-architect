@@ -27,6 +27,9 @@ def decision_impact(files, cfg, decisions, findings):
         graph[path].update(strings(children))
     for row in rows(cfg, "projections"):
         graph[row["source"]].add(row["path"])
+    for record in rows(cfg, "generated"):
+        for parent in record["sources"]:
+            graph[parent].add(record["path"])
     for fact in rows(cfg, "facts"):
         graph[fact["source"]["path"]].update(v["path"] for v in rows(fact, "mirrors"))
     for binding in rows(cfg, "bindings"):

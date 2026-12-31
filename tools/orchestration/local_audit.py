@@ -15,6 +15,8 @@ import audit_trends
 from audit_sources import issue, strings
 import consistency
 import design_checks
+import design_integrity
+import review_planning
 from inputs import digest
 
 
@@ -41,7 +43,7 @@ def candidate(files, config, inventory, findings):
 
 
 def run(action, project):
-    files, config = sources.snapshot(project, reports_required=action in ("validate", "decisions", "failures"))
+    files, config = sources.snapshot(project, reports_required=action in ("validate", "decisions", "failures", "plan"))
     profile = config.get("profile", "generic")
     require(profile in ("generic", "ec"), "unknown audit profile")
     findings = []
@@ -84,11 +86,17 @@ def run(action, project):
             if item["state"] not in ("approved", "rejected"):
                 findings.append(issue("decision-pending", item["id"],
                                       "external" if item["state"] == "measurement-pending" else "decision"))
+    if action == "plan":
+        inventory = sources.inventory(files, config, findings)
+        result.update(review_planning.plan(files, config, inventory["changed"], findings))
     if action == "validate":
         if not any(path.startswith("reports/") for path in files):
             findings.append(issue("no-design-reports", "reports/", "run"))
         result.update(sources.inventory(files, config, findings))
         design_checks.facts(files, config, findings)
+        design_integrity.check(files, config, findings)
+        if "readings" in config or "cross_checks" in config:
+            result["reading_coverage"] = review_planning.reading_coverage(files, config, result["changed"], findings)
         result.update(candidate(files, config, result, findings))
         sources.check_models(files, config, findings)
         result["unchecked"] = [path for path in (*sources.MODELS, *consistency.DOCUMENTS)
@@ -114,7 +122,7 @@ def run(action, project):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("action", choices=("validate", "decisions", "failures", "evidence",
+    parser.add_argument("action", choices=("validate", "decisions", "failures", "evidence", "plan",
                                           "reconcile", "retrospective", "dashboard"))
     parser.add_argument("project", type=Path)
     args = parser.parse_args()

@@ -18,6 +18,13 @@ def termination(machine, policy):
     edges = machine["transitions"]
     states = {s["name"] for s in machine["states"]}
     require(all(t["from"] in states and t["to"] in states for t in edges), "unknown transition endpoint")
+    seen = {}
+    for edge in edges:
+        key = (edge["from"], edge["event"], edge.get("guard", ""))
+        if key in seen:
+            kind = "duplicate-transition" if seen[key] == edge else "conflicting-transition"
+            yield issue(kind, machine["id"], state=edge["from"], event=edge["event"])
+        seen[key] = edge
     bounded = machine.get("creation", {}).get("capacity") == "acquire-once"
     scenarios = [{"name": "all", "disabled": []}, *rows(policy, "scenarios")]
     for case in scenarios:
@@ -34,8 +41,15 @@ def termination(machine, policy):
                     reachable.add(t["to"])
                 if t["to"] in exits:
                     exits.add(t["from"])
-        if (terminal or bounded) and reachable - exits:
-            yield issue("no-terminal-path", machine["id"], case=case["name"], states=sorted(reachable - exits))
+        if case is scenarios[0] and states - reachable:
+            yield issue("unreachable-state", machine["id"], states=sorted(states - reachable))
+        stuck = reachable - exits
+        hold = set(strings(case.get("hold", [])))
+        if hold and not missing(case, ("reason",)) and hold <= stuck:
+            yield issue("intentional-hold", machine["id"], "external", case=case["name"], states=sorted(hold))
+            stuck -= hold
+        if (terminal or bounded) and stuck:
+            yield issue("no-terminal-path", machine["id"], case=case["name"], states=sorted(stuck))
     if bounded:
         for t in edges:
             if t.get("release") != ("once" if t["to"] in terminal else "hold"):
