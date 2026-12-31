@@ -13,3 +13,9 @@ actors, diagrams and gate rows. Use the same identifier in every projection. Kee
 distinct from transient state. Record missing upstream artifacts as unchecked. Freeze content
 hashes, authors and editors with the candidate and retain the original. A changed digest requires
 a new preview before any external dispatch.
+
+Use a single source selector per shared fact. Compare typed values and distinguish a missing
+field from a different value. Record input and output hashes at generation. Repair the source
+or generator when a projection diverges. Check for cycles and conflicting owners.
+Use the generic profile unless the project explicitly selects a domain profile. Keep sample
+operation names, deadlines and status codes out of generic acceptance criteria.

@@ -42,6 +42,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" validate "<pr
 Read the JSON even when the command exits 1. Exit 2 indicates invalid inputs. Stop and
 report that failure without printing raw file contents.
 
+Inspect facts, generated source hashes, record policies, stage dependencies and reading_coverage
+as described in @docs/local-audit.md. List missing declarations as unchecked. When regressions
+are configured, also run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" regressions "<project_dir>"`.
+Report each missed or invalid example. Never edit the candidate to exercise a probe.
+
 ## Step 2 — Present the result
 
 Group the findings by edit, run, decision and external. Show file names and evidence locations,

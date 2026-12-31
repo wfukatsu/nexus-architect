@@ -42,6 +42,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" reconcile "<p
 Read the JSON even when the command exits 1. Exit 2 indicates invalid inputs. Stop and
 report that failure without printing raw file contents.
 
+Use the local audit-runs copies and links described in @docs/local-audit.md when present.
+Reconcile split attempts, missing assignments, references and topic IDs before counting fixes.
+Keep every key attached to its original scope. Imported summaries alone cannot prove a fix.
+
 ## Step 2 — Present the result
 
 Compare the latest two reviews and the earlier history. Show topic ID, individual evidence

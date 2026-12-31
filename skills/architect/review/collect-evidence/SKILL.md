@@ -42,6 +42,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" evidence "<pr
 Read the JSON even when the command exits 1. Exit 2 indicates invalid inputs. Stop and
 report that failure without printing raw file contents.
 
+Check the record owner, unique identifiers, retention start and unresolved holds in the source.
+Report missing, stale and inapplicable receipts separately. Keep design checks, observed behavior
+and operational approval distinct even when they refer to the same finding.
+
 ## Step 2 — Present the result
 
 For each claim show the evidence layer, subject, owner, target, receipt path, observation time

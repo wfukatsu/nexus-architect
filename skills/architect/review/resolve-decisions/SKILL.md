@@ -42,6 +42,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" decisions "<p
 Read the JSON even when the command exits 1. Exit 2 indicates invalid inputs. Stop and
 report that failure without printing raw file contents.
 
+Compare decision_snapshot and hashes with the previous accepted local snapshot. For every
+changed decision show regenerate, including indirect consumers and removed bindings. Ask
+only for new policy choices. Keep missing measurements on hold and show stale reports separately.
+
 ## Step 2 — Present the result
 
 Show conflicts first, followed by decisions that change multiple artifacts. Group only explicit

@@ -27,6 +27,10 @@ Generic data layer design for projects not using ScalarDB:
   named reason with the projection lag and rebuild cost stated (the same table
   `/architect:design-scalardb` records; `review-data-integrity` reads it as *undecided* when absent)
 
+For each durable record identify one owner, uniqueness, retention start, expiry action
+and preservation during uncertainty. Reconcile these with the aggregate and audit views.
+Use the records and facts declarations in @docs/local-audit.md where applicable.
+
 ## Prerequisites
 
 | File | Required/Recommended | Source |

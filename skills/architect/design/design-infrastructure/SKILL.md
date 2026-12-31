@@ -33,6 +33,10 @@ engine — look it up rather than recalling it, and choose a **stable, non-EOL**
 is published). State the version *and* its support horizon in the design, so
 `/architect:generate-infra-code` pins the same set and the reader knows when it expires.
 
+Trace each rollout and recovery prerequisite to its producing stage. Bind the candidate
+used in rehearsal to the artifact accepted for rollout. Keep pending measurements visible.
+Use the stages declaration in @docs/local-audit.md for machine checks.
+
 ## Prerequisites
 
 | File | Required/Recommended | Source |

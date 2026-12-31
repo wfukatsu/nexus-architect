@@ -88,6 +88,10 @@ is not a declared context, or a published event with no delivery contract, is fi
 `design-aggregate` runs after this skill instead, it fills the consumer side itself from the
 target architecture — whichever runs second completes the catalog.
 
+Trace approved decisions through service ownership, data, interfaces and rollout dependencies.
+List authoritative inputs and derived consumers for each changed contract. When a dependency
+changes, revisit indirect consumers and preserve the previous hashes for comparison.
+
 ## Prerequisites
 
 | File | Required/Recommended | Source |

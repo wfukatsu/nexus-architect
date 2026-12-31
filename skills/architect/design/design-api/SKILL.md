@@ -128,6 +128,10 @@ placement cannot be resolved from the inputs, ask the user per @rules/reports/op
 writing a permissive default. A silently-public operation and a silently-unbounded timeout are both
 defects that surface much later and much more expensively.
 
+Trace each write from acceptance to completion, failure, concurrent requests, replay
+and recovery. Match response examples and retry limits to the authoritative facts.
+Record which check prevents a second effect on resubmission while the result is unknown.
+
 ## Prerequisites
 
 | File | Required/Recommended | Source |

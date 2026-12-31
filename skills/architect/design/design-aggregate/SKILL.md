@@ -76,6 +76,10 @@ The modeling method, the seven well-formedness rules and the transaction-boundar
   asked with `AskUserQuestion`; what stays open becomes an `OQ-` entry in `work/context.md`, and
   the placeholder in the document carries its ID.
 
+For shared facts, name one authoritative source and every mirror. Trace each once-only
+effect to the owning record and its unique key. Show a successful example and one replay
+or rejection for each invariant, including records created without a success event.
+
 ## Prerequisites
 
 | File | Required/Recommended | Source |
