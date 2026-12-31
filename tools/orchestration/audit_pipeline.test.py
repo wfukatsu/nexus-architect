@@ -227,6 +227,42 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(next(operation_contracts.profile_operations(files, "ec"))[1]["registration"])
         self.assertFalse(any(s.startswith("ec-") for s in self.codes()))
 
+    def test_partial_review_does_not_credit_full_read_or_leak_in_dashboard(self):
+        actor = "private-reviewer"
+        self.cfg.update(authors={A: ["author"], B: ["author"]}, reviewers=[actor])
+        opinion = dict(path=A, issue="[edit] private-note", severity="major", evidence="private-quote")
+        receipt = dict(id="a", files={A: "x", B: "y"}, assignments={actor: [A, B]},
+                       mode="audit", status="completed", reviews=[dict(agents={actor: dict(
+                           started_at="today", status="completed", dispatch="d1",
+                           result=dict(reviewed=[A, B], findings=[opinion],
+                                       limitations=[dict(layer="design", paths=[B])]))})])
+        self.write("work/audit-runs/a/execution.json", json.dumps(receipt))
+        dashboard = self.report("dashboard")
+        self.assertNotIn("private-", json.dumps(dashboard))
+        self.assertEqual(dashboard["indicators"]["full_read"], dict(numerator=1, denominator=2, ratio=.5))
+        self.cfg["review_plan"] = dict(targets=[A, B])
+        plan = self.report("plan")
+        self.assertEqual(len(plan["batches"][0]["previous"]), 1)
+        self.assertNotIn("private-quote", json.dumps(plan))
+
+    def test_default_plan_keeps_ledger_and_excludes_unrequested_internal_files(self):
+        self.write("work/traceability.json", "{}")
+        paths = [A, B, C, "work/context.md"]
+        self.cfg.update(authors={p: ["author"] for p in paths}, reviewers=["a"])
+        result = self.report("plan")
+        self.assertFalse(result["blocked"])
+        for batch in result["batches"]:
+            self.assertIn("work/context.md", batch["references"] + batch["paths"])
+            self.assertNotIn("work/traceability.json", batch["paths"])
+
+    def test_regression_unparseable_mutant_never_counts_as_detection(self):
+        self.cfg["facts"] = [dict(id="retry", source=dict(path=A, keys=["write", "retry"]),
+                                  mirrors=[dict(path=B, keys=["write", "retry"])])]
+        self.cfg["regressions"] = [dict(key="I05", path=B, original="retry: 0", replacement="retry: [",
+                                        code="fact-drift")]
+        self.assertTrue(hasattr(local_audit.audit_feedback, "probe"))
+        self.assertIn("invalid-mutant", self.codes("regressions"))
+
 
 if __name__ == "__main__":
     unittest.main()
