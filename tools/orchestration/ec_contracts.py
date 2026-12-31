@@ -95,6 +95,13 @@ def prompt(phase):
     if phase == "integrate-evaluations":
         rules.append("Preserve original_generated_at. Check generated_at against actual revision evidence in UTC "
                      "and the ledger's time zone. A date alone cannot establish the order of same-day changes.")
+    if phase == "design-security":
+        rules.append("For the staff audit event table use | nexus-staff-audit | " +
+                     " | ".join(projections.STAFF_AUDIT) + " | and the exact event-to-record mapping in "
+                     "docs/local-audit.md. Project each record's retention from the data layer.")
+    if phase == "design-microservices":
+        rules.append("In the seven-column service catalog list each retained EC table exactly once in the "
+                     "fourth column alongside its owner's users, payments or request_results table.")
     if phase == "design-data-layer":
         rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
                      " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
@@ -469,6 +476,8 @@ def retention_checks(files, answers):
     history = access.table(files, DATA, "nexus-staff-history", STAFF_HISTORY).get("workbox")
     if not records and not (history and projections.AGG in files):
         return
+    yield from projections.staff_audit_checks(files, records)
+    yield from projections.catalog_owners(files, ARCHITECTURE, records)
     basis = history["fields"][-1] if history else ""
     expected = {
         "approval_history": ["workbox", "audit", "caseId,action,referenceId", "case-closed", "90-days", "hold", "review"],

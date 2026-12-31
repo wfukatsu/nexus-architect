@@ -13,6 +13,14 @@ from operation_contracts import API, RECOVERY_HEADER, SPECS
 PRODUCT = "reports/03_design/aggregates/aggregate-product.md"
 BOUNDS = "reports/03_design/bounded-contexts-redesign.md"
 PROBLEMS = SPECS + "problem-types.md"
+STAFF_AUDIT = ("event", "record", "owner", "category", "start", "retention", "unresolved", "expiry", "basis")
+STAFF_RECORDS = {
+    "staffRoleChange": "staff_role_history", "confirmSaved": "approval_history",
+    "approveMismatch": "mismatch_approvals", "closeMismatch": "payment_mismatch_closures",
+    "confirmNoEffect": "no_effect_confirmations", "approveReissue": "reissue_approvals",
+    "reissueGrant": "reissue_markers",
+}
+OWNER_TABLES = {"Payment": "payments", "Member": "users", "common": "request_results"}
 PRIORITY = ("operationId", "order", "occupancy", "duplicate", "capacity", "overlap", "basis")
 NO_EFFECT = ("operationId", "claim", "reader", "primary", "capacity", "delivery", "uncertain", "basis")
 SALE_PROOF = ("catalog-read", "products,product_ledger,product_audit,audit_outbox,replay")
@@ -28,6 +36,34 @@ WRITE_PROOFS = {
 def gap(code, subject, *locations):
     return dict(topic="ec-contract", kind=code, severity="critical", operations=[subject],
                 locations=[dict(path=r["path"], line=r.get("line")) for r in locations if r])
+
+
+def staff_audit_checks(files, records):
+    """The event table projects retention, without repeating the storage key column."""
+    events = access.table(files, access.SECURITY, "nexus-staff-audit", STAFF_AUDIT)
+    for name in sorted(events.keys() | STAFF_RECORDS.keys()):
+        row, record = events.get(name), STAFF_RECORDS.get(name)
+        source = records.get(record)
+        if not row or not source or row["fields"] != [record, *source["fields"][:2], *source["fields"][3:]]:
+            yield gap("staff_audit_conflict", name, row or dict(path=access.SECURITY),
+                      source or dict(path=access.DATA))
+
+
+def catalog_owners(files, path, records):
+    """Read only the owned tables column. Mentions in dependencies do not confer ownership."""
+    rows = []
+    for index, raw in enumerate(files.get(path, "").splitlines(), 1):
+        cells = [c.strip() for c in raw.strip().strip("|").split("|")]
+        if len(cells) == 7 and not cells[0].startswith("nexus-"):
+            tables = re.findall(r"[a-zA-Z0-9_-]+", cells[3])
+            rows.append((index, tables))
+    for name, source in records.items():
+        anchor = OWNER_TABLES.get(source["fields"][0])
+        if not anchor:
+            continue
+        owners = [(index, tables) for index, tables in rows if name in tables]
+        if len(owners) != 1 or anchor not in owners[0][1]:
+            yield gap("service_owner_conflict", name, source, dict(path=path, line=owners[0][0] if owners else None))
 
 
 def no_effect_checks(files, answers):

@@ -258,6 +258,15 @@ The audit deadline does not authorize deletion.
 | reissue_approvals | Member | business | memberId,originalReceiptId | approved | dedup-required | approveReissue → ReissueApproval |
 | reissue_markers | Member | business | memberId | reissued | member-lifetime | reissueGrant → ReissueMarker |
 
+In the security design, project the data rows into
+`nexus-staff-audit | event | record | owner | category | start | retention | unresolved | expiry | basis`.
+For the four named writers above, trace the written record. Use `confirmSaved` for the
+audit reference to reading a saved result, `confirmNoEffect` for `no_effect_confirmations`
+and `staffRoleChange` for `staff_role_history`. The saved-result read must never change the
+business record. Key the audit reference for `confirmSaved` to `approval_history`.
+Use the fourth column of the seven-column service catalog to list retained records beside
+`users` (Member), `payments` (Payment) or `request_results` (common). Each has one owner.
+
 For each named writer, set its `writes_record` to the entity name in the aggregate manifest.
 Match entity `storage` to the record name and `identity` to the unique fields. Keep the
 minimum key and result while replay or duplicate prevention depends on them. Changing the
