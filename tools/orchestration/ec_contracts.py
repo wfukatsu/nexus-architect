@@ -15,6 +15,10 @@ from release_evidence import PLAN
 DATA, SECURITY = access.DATA, access.SECURITY
 MEMBER = "reports/03_design/aggregates/aggregate-member.md"
 PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
+ARCHITECTURE = "reports/03_design/target-architecture.md"
+CLOSE_OWNER = ("command", "progressOwner", "progress", "owner", "approval", "terminal", "lock", "unique",
+               "reader", "basis")
+TERMINAL = "payment_mismatch_closures"
 PAUSE = ("route", "retired", "denied", "authorized", "beforeIdentity", "retry", "basis")
 ADMISSION = ("operationId", "active", "capacity", "principal", "source", "attempts", "reissues",
              "limitsBasis", "priorityBasis", "reissueBasis")
@@ -56,6 +60,13 @@ def prompt(phase):
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase in ("design-microservices", "design-api", "design-security", "design-data-layer", "design-aggregate"):
+        rules.append("In target architecture, operations, security, data and payment aggregate mirror "
+                     "| nexus-close-owner | " + " | ".join(CLOSE_OWNER) +
+                     " | for closeMismatch: common, reconciliation-log, payment, mismatch_approvals, "
+                     "payment_mismatch_closures, attemptId, attemptId, payment-read-only and the ownership "
+                     "decision ID. Only closeMismatch writes the terminal row. Use that table in nexus-mismatch "
+                     "and nexus-close-record. Keep the original dual confirmation basis on those two rows.")
     if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure"):
         rules.append("In migration, deployment guide, operations and security mirror | nexus-preflight | "
                      + " | ".join(PREFLIGHT) + " | for placeOrder: isolated, same-digest, separate-durations, "
@@ -392,9 +403,27 @@ def policy_checks(files, parsed, answers):
             drift.append(row)
         return basis, drift
 
-    if present("nexus-close-record", (*common, PAYMENT)) or settlement or present("nexus-mismatch", common):
-        basis, drift = compare((*common, PAYMENT), "nexus-close-record", CLOSE_RECORD, "closeMismatch", [
-            "reconciliation-log", "attemptId", "operatorRef,approverRef,confirmedAt,evidenceRef,reason,state",
+    contracts = (*common, PAYMENT)
+    owners = (*contracts, ARCHITECTURE)
+    mismatch_required = present("nexus-mismatch", contracts) or "x-nexus-settlement" in order
+    split = (present("nexus-close-owner", owners) or present(TERMINAL, owners) or
+             (mismatch_required and "approveMismatch" in access.table(files, API, "nexus-private-action", ACTION)))
+    record = TERMINAL if split else "reconciliation-log"
+    if split:
+        _, drift = compare(owners, "nexus-close-owner", CLOSE_OWNER, "closeMismatch", [
+            "common", "reconciliation-log", "payment", "mismatch_approvals", TERMINAL, "attemptId",
+            "attemptId", "payment-read-only"])
+        if drift:
+            yield gap("close_owner_conflict", "closeMismatch", *drift)
+    if mismatch_required or split:
+        _, drift = compare(contracts, "nexus-mismatch", MISMATCH, "placeOrder", [
+            "closeMismatch", "operator", "independent", "provider-only", record, "CLOSED_MISMATCH",
+            "forbidden", "hold"])
+        if drift:
+            yield gap("mismatch_closure_conflict", "placeOrder", *drift)
+    if present("nexus-close-record", contracts) or mismatch_required or split:
+        basis, drift = compare(contracts, "nexus-close-record", CLOSE_RECORD, "closeMismatch", [
+            record, "attemptId", "operatorRef,approverRef,confirmedAt,evidenceRef,reason,state",
             "CLOSED_MISMATCH", "once"])
         mismatch = access.table(files, API, "nexus-mismatch", MISMATCH).get("placeOrder")
         if mismatch and mismatch["fields"][-1] != basis:
@@ -447,15 +476,6 @@ def check(files, parsed):
     yield from policy_checks(files, parsed, answers)
     yield from pause_checks(files, answers)
     yield from preflight_checks(files, answers)
-    if any("nexus-mismatch" in files.get(p, "") for p in (API, DATA, SECURITY, PAYMENT)) or any(
-            op == "placeOrder" and "x-nexus-settlement" in spec for op, _, _, spec in parsed):
-        row = access.table(files, API, "nexus-mismatch", MISMATCH).get("placeOrder")
-        basis = row["fields"][-1] if row else ""
-        expected = ["closeMismatch", "operator", "independent", "provider-only", "reconciliation-log",
-                    "CLOSED_MISMATCH", "forbidden", "hold", basis]
-        drift = mirrors(files, (API, DATA, SECURITY, PAYMENT), "nexus-mismatch", MISMATCH, "placeOrder", expected)
-        if drift or basis not in answers:
-            yield gap("mismatch_closure_conflict", "placeOrder", *drift, row)
     for op, loc, doc, spec in parsed:
         yield from projections.examples(entries, op, loc, doc, spec)
         yield from reply_checks(doc, spec, op, loc)
