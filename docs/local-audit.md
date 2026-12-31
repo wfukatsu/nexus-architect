@@ -163,6 +163,17 @@ candidate. Require `stop-measured` and `recovery-measured` for the `planned-wind
 decision before `legacy-closed`. Keep the target deployment and acceptance gates.
 These checks validate dependencies only. They cannot approve an outage or a deployment.
 
+For the EC candidate frozen at PRE-UP, mirror
+`nexus-candidate | operationId | freezeAt | artifact | identity | afterClosure | onChange | onMismatch | basis`
+in migration, deployment, operations, security and the improvement plan. Use
+`placeOrder | PRE-UP | candidate-frozen | digest | apply-and-verify | repeat-regression-drill-budget | hold`
+and the decision ID. Complete all implementation changes by PRE-UP, which supplies
+both `candidate-frozen` and `pre-series-ready`. Require the former directly at PRE-REG,
+PRE-DRILL, PLAN-LIMIT, T-03, T-03A, T-05 through T-10, T-UP, T-REG and T-OV2.
+I-SUPPLY and I-APP require `migration/candidate-frozen`. Compare the actual digest at
+each checkpoint. Replacing a candidate invalidates regression, timing and budget evidence.
+After closure only apply and verify the same artifact. Hold on a mismatch.
+
 With independent mismatch approval, keep progress in the common log and the unique closure
 in Payment. Only `closeMismatch` writes it. The common module reads through Payment.
 Keep `id` as the Payment root identity. In the aggregate manifest, give both

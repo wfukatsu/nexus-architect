@@ -51,6 +51,9 @@ CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "car
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
 ADMIN_OPENING = ("operationId", "requires", "approval", "preIdentityPause", "basis")
 PREFLIGHT = ("operationId", "scope", "candidate", "timing", "approval", "budget", "basis")
+CANDIDATE = ("operationId", "freezeAt", "artifact", "identity", "afterClosure", "onChange", "onMismatch", "basis")
+FROZEN_STEPS = ("PRE-REG", "PRE-DRILL", "PLAN-LIMIT", "T-03", "T-03A", "T-05", "T-06", "T-07",
+                "T-UP", "T-REG", "T-08", "T-09", "T-10", "T-OV2")
 PREFLIGHT_INPUTS = {
     "pre-auth-verified": set(),
     "pre-series-ready": {"pre-auth-verified", "deploy-clearance"},
@@ -81,6 +84,13 @@ def prompt(phase):
                      + " | for the five non-order writes in operations, data and security. Match the primary "
                      "effects to each success row. Follow the read-only evidence matrix in docs/local-audit.md. "
                      "Require a terminal uncommitted attempt. Hold missing or conflicting evidence.")
+    if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure",
+                 "integrate-evaluations"):
+        rules.append("For a fixed EC cutover candidate, mirror | nexus-candidate | " + " | ".join(CANDIDATE)
+                     + " | in the improvement plan, migration, deployment guide, operations and security. "
+                     "Finish the fixes before PRE-UP passes. Require candidate-frozen directly at "
+                     + ", ".join(FROZEN_STEPS) + ", migration/candidate-frozen at I-SUPPLY and I-APP. "
+                     "Apply and reverify only after closure. Follow the digest checks in docs/local-audit.md.")
     if phase == "integrate-evaluations":
         rules.append("Preserve original_generated_at. Check generated_at against actual revision evidence in UTC "
                      "and the ledger's time zone. A date alone cannot establish the order of same-day changes.")
@@ -196,16 +206,40 @@ def isolated_from(provider, blocked, nodes, providers):
     return True
 
 
+def candidate_checks(files, answers, nodes, providers, paths):
+    """A successful rehearsal is specific to the artifact used at planned cutover."""
+    paths = (*paths, PLAN)
+    frozen = providers.get(("migration", "candidate-frozen"))
+    if not frozen and not any("nexus-candidate" in files.get(p, "") for p in paths):
+        return
+    row = access.table(files, API, "nexus-candidate", CANDIDATE).get("placeOrder")
+    basis = row["fields"][-1] if row else ""
+    drift = mirrors(files, paths, "nexus-candidate", CANDIDATE, "placeOrder", [
+        "PRE-UP", "candidate-frozen", "digest", "apply-and-verify", "repeat-regression-drill-budget", "hold", basis])
+    if frozen != ("migration", "PRE-UP", "pass") or providers.get(("migration", "pre-series-ready")) != frozen:
+        drift.append(nodes.get(frozen) or dict(path=milestones.MIGRATION))
+    for flow, steps, artifact, path in (
+            ("migration", FROZEN_STEPS, "candidate-frozen", milestones.MIGRATION),
+            ("initial", ("I-SUPPLY", "I-APP"), "migration/candidate-frozen", milestones.GUIDE)):
+        for step in steps:
+            start = nodes.get((flow, step, "start"))
+            if not start or artifact not in start["requires"]:
+                drift.append(start or dict(path=path))
+    if drift or basis not in answers:
+        yield gap("candidate_digest_conflict", "placeOrder", *drift, row)
+
+
 def preflight_checks(files, answers):
     paths = (milestones.MIGRATION, milestones.GUIDE, API, SECURITY)
     cutover = milestones.cutovers(files).get("placeOrder", {})
+    nodes, providers = milestones.parse(files)
+    yield from candidate_checks(files, answers, nodes, providers, paths)
     if cutover.get("closed") != "legacy-closed" and not any("nexus-preflight" in files.get(p, "") for p in paths):
         return
     policy = access.table(files, API, "nexus-preflight", PREFLIGHT).get("placeOrder")
     basis = policy["fields"][-1] if policy else ""
     drift = mirrors(files, paths, "nexus-preflight", PREFLIGHT, "placeOrder", [
         "isolated", "same-digest", "separate-durations", "business-and-operations", "remaining-budget", basis])
-    nodes, providers = milestones.parse(files)
     if cutover.get("closed") != "legacy-closed" or cutover.get("deployed") != "application-hardened":
         drift.append(cutover or dict(path=milestones.MIGRATION))
     target_gates = {"legacy-closed", "application-hardened", "member-link-gate", "auth-cutover-gate",
