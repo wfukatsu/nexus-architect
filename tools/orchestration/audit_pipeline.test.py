@@ -292,6 +292,27 @@ class Pipeline(unittest.TestCase):
         self.assertTrue(hasattr(local_audit.audit_feedback, "probe"))
         self.assertIn("invalid-mutant", self.codes("regressions"))
 
+    def test_bundled_examples_detect_drift_without_domain_extensions(self):
+        example = Path(__file__).resolve().parents[2] / "docs/examples/round15-regressions.json"
+        self.cfg.update(json.loads(example.read_text(encoding="utf-8")), profile="generic")
+        self.write("reports/03_design/data-layer-design.md",
+                   "| nexus-key-window | writes | later-of-generation-and-response |\n"
+                   "| nexus-resubmission | placeOrder | issuer-subject | all-orders |\n"
+                   "| nexus-clock | business | primary-commit |\n"
+                   "| nexus-retention | grant_tasks | Member | business | receiptId | terminal | member-lifetime |\n")
+        self.write("reports/03_design/api-specifications/operation-contracts.md",
+                   "| nexus-resubmission | placeOrder | issuer-subject | all-orders |\n")
+        self.write("reports/08_infrastructure/security-design.md",
+                   "| nexus-key-window | writes | later-of-generation-and-response |\n"
+                   "| nexus-private-route | workbox | staff-only |\n"
+                   "| nexus-staff-audit | ticket-completeGrant | grant_tasks | Member | business | terminal | member-lifetime |\n")
+        self.write("reports/08_infrastructure/infrastructure-architecture.md",
+                   "| nexus-private-route | workbox | staff-only |\n"
+                   "| nexus-clock | business | primary-commit |\n")
+        result = self.report("regressions")
+        self.assertEqual(result["detected"], 5)
+        self.assertEqual(result["findings"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
