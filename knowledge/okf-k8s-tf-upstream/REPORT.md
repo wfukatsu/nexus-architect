@@ -1,7 +1,7 @@
 ---
 title: "okf-k8s-tf upstream report"
 schema_version: 1
-generated_at: "2026-12-21T21:57:10Z"
+generated_at: "2026-12-28T23:39:50Z"
 generator: tools/refresh-okf-k8s-tf.py
 ---
 
@@ -13,11 +13,22 @@ Observed-implementation statements (対象実装) are facts about a private snap
 
 ## Awaiting re-verification
 
-None.
+Cumulative: a document leaves this list when it is re-verified
+(`/architect:revise-knowledge`, which moves its `verified.at`).
+
+| Document | Why |
+|---|---|
+| `delivery/gitlab-cicd.md` | page changed 2026-12-28: https://docs.gitlab.com/ci/yaml/ |
+| `secrets/vault.md` | page changed 2026-12-28: https://developer.hashicorp.com/vault/docs/concepts/policies |
 
 ## Pages
 
 Checked 54 public pages.
+
+### Content changed
+
+- https://developer.hashicorp.com/vault/docs/concepts/policies — cited by `secrets/vault.md`
+- https://docs.gitlab.com/ci/yaml/ — cited by `delivery/gitlab-cicd.md`
 
 ## Releases
 
@@ -32,7 +43,7 @@ Checked 54 public pages.
 | Docker Engine | 27 (EOL 2025-05-03) | 29.10.2 | 2026-12-10 | major | https://endoflife.date/docker-engine |
 | External Secrets Operator | — | 3.0.0 | 2026-12-18 | — | https://github.com/external-secrets/external-secrets/releases |
 | GitLab Runner | — | 19.7.0 | 2026-12-16 | — | https://gitlab.com/gitlab-org/gitlab-runner/-/releases |
-| Grafana | — | 13.4.0 | 2026-12-08 | — | https://github.com/grafana/grafana/releases |
+| Grafana | — | **13.4.1** | 2026-12-22 | — | https://github.com/grafana/grafana/releases |
 | Helm | — | 4.3.3 | 2026-12-06 | — | https://github.com/helm/helm/releases |
 | Kubernetes | 1.35 (EOL 2027-02-28) | 1.38.0 | 2026-12-16 | minor | https://endoflife.date/kubernetes |
 | Kustomize | — | 5.8.3 | 2026-10-08 | — | https://github.com/kubernetes-sigs/kustomize/releases |

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-21T21:57:10Z",
+  "checked_at": "2026-12-28T23:39:50Z",
   "pages": {
     "https://argo-cd.readthedocs.io/en/stable/": {
       "title": "Argo CD - Declarative GitOps CD for Kubernetes",
@@ -391,8 +391,8 @@
       "cited_by": [
         "secrets/vault.md"
       ],
-      "sha256": "sha256:c8ae38114d29e1878a2e3b08f36963f1f8ab3e37bf361d298783952fe1a360f6",
-      "chars": 35277,
+      "sha256": "sha256:ef0a1d38fc4a8a03a57f4f38cf25e94af8ce5f9322e8479f6e4671fefda590fa",
+      "chars": 36128,
       "outline": [
         "# Policies",
         "## Policy-authorization workflow",
@@ -476,7 +476,7 @@
         "## UI policy requirements",
         "## Tutorial"
       ],
-      "changed_at": "2026-12-02T02:25:14Z"
+      "changed_at": "2026-12-28T23:39:50Z"
     },
     "https://developer.hashicorp.com/vault/docs/concepts/production-hardening": {
       "title": "Production hardening | Vault | HashiCorp Developer",
@@ -698,8 +698,8 @@
       "cited_by": [
         "delivery/gitlab-cicd.md"
       ],
-      "sha256": "sha256:7ce67274471bb5c2cf18366ee871affdced40386901da527c40e7eaac2b8729f",
-      "chars": 213363,
+      "sha256": "sha256:add5a9763a04c175de0f197216ef19ab37062edc9c90a82f29c850ed073ded9c",
+      "chars": 215538,
       "outline": [
         "# CI/CD YAML syntax reference",
         "## Keywords",
@@ -766,7 +766,7 @@
         "### Default variables",
         "### variables:expand"
       ],
-      "changed_at": "2026-12-21T21:57:10Z"
+      "changed_at": "2026-12-28T23:39:50Z"
     },
     "https://docs.sigstore.dev/cosign/signing/overview/": {
       "title": "Overview - SigstoreExpandCollapseExpandCollapse",
@@ -1679,15 +1679,15 @@
       "drift_changed_at": null
     },
     "Grafana": {
-      "latest": "13.4.0",
-      "released": "2026-12-08",
+      "latest": "13.4.1",
+      "released": "2026-12-22",
       "source": "https://github.com/grafana/grafana/releases",
       "bundle_states": "",
       "cited_by": [
         "operations/observability.md"
       ],
       "drift": "",
-      "changed_at": "2026-12-11T00:06:44Z",
+      "changed_at": "2026-12-28T23:39:50Z",
       "drift_changed_at": null
     },
     "Helm": {
@@ -1922,6 +1922,13 @@
       "drift_changed_at": "2026-09-28T06:00:00Z"
     }
   },
-  "pending": {},
-  "pending_as_of": "2026-12-22"
+  "pending": {
+    "delivery/gitlab-cicd.md": [
+      "page changed 2026-12-28: https://docs.gitlab.com/ci/yaml/"
+    ],
+    "secrets/vault.md": [
+      "page changed 2026-12-28: https://developer.hashicorp.com/vault/docs/concepts/policies"
+    ]
+  },
+  "pending_as_of": "2026-12-28"
 }
