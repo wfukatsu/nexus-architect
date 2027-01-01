@@ -8,7 +8,7 @@ import ec_contracts
 import ec_recovery as recovery
 from access_rules import DATA, SECURITY
 from audit_sources import AGG, STM
-from milestones import GUIDE
+from milestones import GUIDE, MIGRATION
 from operation_contracts import API
 
 
@@ -83,6 +83,25 @@ def reservations():
 class Recovery(unittest.TestCase):
     def gaps(self, docs, ops=(), answers=ANSWERS):
         return {g["kind"] for g in recovery.check(docs, ops, answers)}
+
+    def test_null_extension_missing_in_a_projection_reports_drift(self):
+        docs, ops = reservations()
+        rule = ops[1][-1]["x-nexus-restart-controls"]
+        member = dict(root="Member", restart_controls={"registerMember": rule})
+        docs[AGG] = json.dumps(dict(aggregates=[member]))
+        rule["optional"] = None
+        self.assertIn("restart_control_conflict", self.gaps(docs, ops, RESTART_ANSWERS))
+
+    def test_both_plans_cannot_substitute_an_unrelated_answer_for_the_source(self):
+        docs, ops = proposals()
+        rehearsal = row("nexus-rehearsal-extension", "resubmission", "T-RS,T-05,T-06,T-08,T-09,T-OV2,T-REG",
+                        "single-restart", "OQ-081")
+        for path in (MIGRATION, GUIDE):
+            docs[path] = rehearsal
+        self.assertNotIn("rehearsal_basis_conflict", self.gaps(docs, ops))
+        for path in (MIGRATION, GUIDE):
+            docs[path] = rehearsal.replace("OQ-081", "OQ-082")
+        self.assertIn("rehearsal_basis_conflict", self.gaps(docs, ops))
 
     def test_only_registration_checks_occupancy_before_pending(self):
         docs, ops = reservations()
