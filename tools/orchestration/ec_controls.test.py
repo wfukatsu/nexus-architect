@@ -328,6 +328,20 @@ class ECControls(unittest.TestCase):
                       "design-infrastructure", "integrate-evaluations"):
             self.assertIn("nexus-candidate", ec.prompt(phase))
 
+    def test_isolated_auth_has_no_target_prerequisite_in_the_improvement_diagram(self):
+        policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
+                  "business-and-operations | remaining-budget | OQ-031 |\n"
+                  "| nexus-auth-sequence | IMP15 | IMP05 | AuthRegression | before | OQ-032 |\n")
+        graph = ('~~~mermaid\nflowchart TD\nOwnerCheck["IMP-02 implementation only"] --> IMP05\n'
+                 'OwnerCheck --> IMP02\nIMP05 -->|"PRE-AUTH in isolation"| Freeze["PRE-UP"]\n')
+        code = "preflight_dependency_conflict"
+        self.assertNotIn(code, findings({PLAN: policy + graph + "%% IMP02 --> IMP05\n~~~\nIMP04 --> IMP05"}))
+        for edge in ("IMP02 --> IMP05", "IMP04 --> Replay\nReplay -.-> IMP05",
+                     'IMP12["support"] -->|"confirmed"| IMP05', "T-03A --> PRE-AUTH",
+                     "Registration --> OwnerCheck", "IMP02 --> Mid --> IMP05"):
+            self.assertIn(code, findings({PLAN: policy + graph + edge + "\n~~~"}), edge)
+        self.assertNotIn(code, findings({PLAN: graph + "IMP02 --> IMP05\n~~~"}))
+
     def test_preclosure_drill_is_reachable_without_target_closure(self):
         policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
                   "business-and-operations | remaining-budget | OQ-031 |\n")
