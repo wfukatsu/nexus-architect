@@ -409,6 +409,38 @@ class ECControls(unittest.TestCase):
             self.assertIn(code, findings({guide: bad + policies}))
         self.assertNotIn(code, findings({guide: "## ELI5\nNo migration yet."}))
 
+    def test_each_infrastructure_summary_requires_its_own_answered_policies(self):
+        infra, guide = ec.access.INFRA, ec.milestones.GUIDE
+        row = ("| nexus-registration-429 | registerMember | rate-limit-exceeded | rate-only | "
+               "rate,occupancy | internal | cause-only | OQ-031 |\n")
+        clock = "| nexus-clock-extension | outage | independent-monitor | unavailable | 720h | half-open-union | hold | OQ-032 |\n"
+        summary = "## ELI5 — Overview\nOQ-031・OQ-032\n## Details\n"
+        docs = {infra: summary + row + clock, guide: summary.replace("OQ-031・", "") + clock}
+        code = "infrastructure_basis_missing"
+        self.assertNotIn(code, findings(docs))
+        self.assertNotIn("deployment_basis_missing", findings(docs))
+        for bad in ("", "OQ-0310", "OQ-033", "## Next\nOQ-031", "<!-- OQ-031 -->", "~~~\nOQ-031\n~~~"):
+            self.assertIn(code, findings({**docs, infra: docs[infra].replace("OQ-031", bad, 1)}), bad)
+        self.assertIn(code, findings({**docs, STORE: ANSWERS.replace("answered", "deferred")}))
+        self.assertIn("deployment_basis_missing", findings({**docs, guide: clock}))
+        for ids in ("OQ-030〜032", "OQ-030–OQ-032", "OQ-030 to OQ-032"):
+            self.assertNotIn(code, findings({infra: "## ELI5\n" + ids + "\n## Body\n" + row + clock}))
+        self.assertNotIn(code, findings({infra: "## ELI5\nNo policies yet."}))
+
+    def test_order_and_registry_use_their_own_contract_sources(self):
+        order = "reports/03_design/aggregates/aggregate-order.md"
+        registry = ec.projections.PROBLEMS
+        docs = {API: RETRY + "| nexus-payment-resolution | placeOrder | 4300 | OQ-032 | reconcile-only | "
+                     "new-key-after-confirmation | reject | OQ-031 |\n",
+                order: "Order budgets (OQ-031・OQ-032).\n",
+                registry: "See work/context.md OQ-031\n## Codes\nOQ-031\n"}
+        for target, decision, code in ((order, "OQ-032", "order_basis_missing"),
+                                       (registry, "OQ-031", "problem_basis_missing")):
+            self.assertNotIn(code, findings(docs))
+            self.assertIn(code, findings({**docs, target: docs[target].replace(decision, "OQ-099", 1)}))
+        for phase in ("design-api", "design-aggregate", "design-infrastructure"):
+            self.assertIn("decision references", ec.prompt(phase))
+
     def test_independent_approval_and_retention(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"
         files = {API: EXECUTION + APPROVAL + HISTORY, SEC: EXECUTION + APPROVAL + HISTORY,
