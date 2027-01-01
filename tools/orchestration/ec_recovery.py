@@ -84,6 +84,12 @@ def resubmissions(files, parsed, answers):
             yield gap("resubmission_conflict", op, loc, *drift)
 
 
+def matches_fields(actual, expected):
+    """OpenAPI booleans and integer budgets must not compare equal by coercion."""
+    return isinstance(actual, dict) and all(type(actual.get(k)) is type(v) and actual[k] == v
+                                            for k, v in expected.items())
+
+
 def valid_restart(doc, spec, op, basis):
     expected = dict(running=ACTIVE, runningStatus=409, waitMs=0, retry="none", save=False,
                     transactionEffects=[], unknown=PENDING, indeterminateBeforeClaim=503,
@@ -93,9 +99,14 @@ def valid_restart(doc, spec, op, basis):
         expected.update(unreservedAfterAbort="independent-order", reservedContentMismatch="reject", consumption="once")
     controls = spec.get("x-nexus-restart-controls")
     required = spec.get("x-nexus-requirements")
-    return (isinstance(controls, dict) and isinstance(required, list) and all(b in required for b in basis)
-            and all(type(controls.get(k)) is type(v) and controls[k] == v for k, v in expected.items())
+    return (matches_fields(controls, expected) and isinstance(required, list) and all(b in required for b in basis)
             and pending_response(doc, spec, ACTIVE))
+
+
+def valid_basis(basis, op, answers, common, owner, withdraw):
+    size = 4 if op in ("placeOrder", "registerMember") else 3
+    return (len(basis) == len(set(basis)) == size and set(basis) <= answers and basis[:3] == common
+            and basis[0] == owner and basis[2] == withdraw)
 
 
 def restarts(files, parsed, answers):
@@ -122,9 +133,7 @@ def restarts(files, parsed, answers):
         expected = [ACTIVE, PENDING, "503", "occupancy-first" if op == "registerMember" else "scope-first",
                     "isolated-owner-terminal", "generation-and-digest", "confirmed-unused", ",".join(basis)]
         effects = [failures[p].get((op, ACTIVE)) or dict(path=p) for p in PATHS]
-        if (op not in TARGETS or len(basis) != (4 if op in ("placeOrder", "registerMember") else 3)
-                or len(set(basis)) != len(basis) or not set(basis) <= answers or basis[:3] != common
-                or basis[0] != owner or basis[2] != withdraw
+        if (op not in TARGETS or not valid_basis(basis, op, answers, common, owner, withdraw)
                 or any(r.get("fields") != expected for r in rows)
                 or any(r.get("fields") != ["409", "none", "none", "no"] for r in effects)
                 or not valid_restart(doc, spec, op, basis)):

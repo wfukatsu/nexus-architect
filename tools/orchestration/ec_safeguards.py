@@ -119,9 +119,10 @@ def check(files, answers):
     mature = AGG in files and STM in files and "nexus-private-action" in files.get(API, "")
     if CATALOG in files and access.table(files, API, "nexus-no-effect", NO_EFFECT):
         yield from readers(files[CATALOG])
-    yield from mirrors(files, answers, (MIGRATION, GUIDE), "nexus-rehearsal", REHEARSAL, REHEARSALS,
+    plans = (MIGRATION, GUIDE)
+    yield from mirrors(files, answers, plans, "nexus-rehearsal", REHEARSAL, REHEARSALS,
                        "rehearsal_conflict", mature and "nexus-candidate" in files[API])
-    yield from mirrors(files, answers, (MIGRATION, GUIDE), "nexus-rehearsal-extension", REHEARSAL,
+    yield from mirrors(files, answers, plans, "nexus-rehearsal-extension", REHEARSAL,
                        EXTRA_REHEARSALS, "rehearsal_extension_conflict", "nexus-restart-control" in files.get(API, ""))
     identity = access.table(files, API, "nexus-replay-identity", REPLAY_IDENTITY).get("writes")
     yield from mirrors(files, answers, (API, access.DATA, access.SECURITY), "nexus-key-window", WINDOW,
