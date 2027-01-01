@@ -113,15 +113,17 @@ def effects(files):
             sale = index(states.get("Product", {}).get("transitions", []), "event")
             for name in ("suspendProduct", "resumeProduct"):
                 transition, command = sale.get(name, {}), commands.get(name, {})
-                if (not valid_sale(transition, required=False) or projected and not valid_sale(command, required=True)):
+                if (not valid_sale(transition, command=False)
+                        or projected and not valid_sale(command, command=True)):
                     yield gap("sale_commit_conflict", name, agg, stm)
     except (ValueError, TypeError, KeyError, AttributeError):
         yield gap("effect_manifest_conflict", "manifest", agg, stm)
 
 
-def valid_sale(item, *, required):
+def valid_sale(item, *, command):
+    """Transitions project the write set. Commands also declare the failure policy."""
     writes = item.get("atomic")
-    rollback = item.get("onWriteFailure", None if required else "rollback-all")
+    rollback = item.get("onWriteFailure", None if command else "rollback-all")
     return (rollback == "rollback-all" and isinstance(writes, list)
             and len(writes) == len(SALES) and all(w in writes for w in SALES))
 

@@ -157,8 +157,10 @@ def restart_projections(files, specs):
         except (ValueError, TypeError, KeyError):
             yield gap("restart_control_conflict", "manifest", dict(path=path))
             continue
-        for root in sorted(items.keys() & PROJECTIONS.keys()):
+        for root in sorted(PROJECTIONS.keys() & items.keys()):
             rules = items[root].get("restart_controls")
+            if isinstance(rules, dict) and rules.keys() - set(PROJECTIONS[root]):
+                yield gap("restart_control_conflict", root, dict(path=path))
             for op in PROJECTIONS[root]:
                 loc, _, spec = specs.get(op, (dict(path=API), {}, {}))
                 projected = rules.get(op) if isinstance(rules, dict) else None
@@ -172,7 +174,7 @@ def restarts(files, parsed, answers):
     """An owner reservation is distinct from both staff lookup and a normal submission."""
     controls = {p: table(files, p, "nexus-restart-control", CONTROL) for p in PATHS}
     specs = {op: (loc, doc, spec) for op, loc, doc, spec in parsed if "x-nexus-restart-controls" in spec}
-    if not (any(controls.values()) or specs or any(
+    if not (any(controls.values()) or specs or any('"restart_controls"' in files.get(p, "") for p in (AGG, STM)) or any(
             tag in files.get(p, "") for p in (*PATHS, INFRA)
             for tag in ("nexus-restart-record", "nexus-owner-action", ACTIVE))):
         return

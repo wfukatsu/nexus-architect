@@ -343,6 +343,19 @@ def deployment_summary_checks(files):
             yield gap("deployment_basis_missing", "placeOrder", row)
 
 
+def diagram_lines(plan):
+    """Reduce labeled flowchart edges and chains to the simple form read by roadmap.edges."""
+    for line in plan.splitlines():
+        line = line.partition("%%")[0]
+        if "-->" not in line and "-.->" not in line:
+            yield line
+            continue
+        bare = re.sub(r'\["[^"]*"\]|\|[^|]*\|', "", line)
+        nodes = re.split(r"\s*(?:-->|-\.->)\s*", bare.strip().rstrip(";"))
+        for source, dest in zip(nodes, nodes[1:]):
+            yield f"{source} --> {dest}"
+
+
 def preflight_dependencies(files):
     """Follow prerequisites in the improvement diagram as well as migration milestones."""
     plan = files.get(PLAN, "")
@@ -354,21 +367,12 @@ def preflight_dependencies(files):
         targets.add(row["fields"][0])
     blocked = {"IMP02", "IMP04", "IMP12", "Registration", "Replay", "Freeze", "T-03", "T-03A",
                "T-05", "T-06", "T-12", "legacy-closed", "application-hardened", "deploy-clearance"}
-    # Remove display text, keeping graph identifiers and Mermaid fences for roadmap.edges.
-    lines = []
-    for line in plan.splitlines():
-        line = line.partition("%%")[0]
-        if "-->" in line or "-.->" in line:
-            line = re.sub(r'\["[^"]*"\]|\|[^|]*\|', "", line)
-            line = re.sub(rf"({milestones.TOKEN})\s*(?=-->|-\.->)", r"\1" + " ", line)
-            line = re.sub(rf"((?:-->|-\.->)\s*({milestones.TOKEN}))\s+(?=-->|-\.->)", r"\1\n\2 ", line)
-        lines.append(line)
     reverse = {}
-    for source, _, dest in roadmap.edges("\n".join(lines)):
+    for source, _, dest in roadmap.edges("\n".join(diagram_lines(plan))):
         reverse.setdefault(dest, set()).add(source)
-    for target in sorted(targets):
-        for dependency in sorted(blocked & roadmap.reachable(reverse, target)):
-            yield gap("preflight_dependency_conflict", dependency, policy)
+    prerequisites = set().union(*(roadmap.reachable(reverse, target) for target in targets))
+    for dependency in sorted(blocked & prerequisites):
+        yield gap("preflight_dependency_conflict", dependency, policy)
 
 
 def preflight_checks(files, answers):
