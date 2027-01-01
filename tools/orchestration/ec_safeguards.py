@@ -105,14 +105,25 @@ def effects(files):
                 rows = [t for t in grant.get("transitions", []) if t["event"] == name]
                 if len(rows) != 1 or rows[0].get("guidance") != "sign-in-and-renew":
                     yield gap("grant_guidance_conflict", name, stm)
-        if "Product" in states:
-            sale = index(states["Product"]["transitions"], "event")
+        product = roots.get("Product", {})
+        commands = index(product.get("commands", []), "name")
+        projected = ("restart_controls" in product or any("atomic" in c or "onWriteFailure" in c
+                                                         for c in commands.values()))
+        if "Product" in states or projected:
+            sale = index(states.get("Product", {}).get("transitions", []), "event")
             for name in ("suspendProduct", "resumeProduct"):
-                writes = sale.get(name, {}).get("atomic")
-                if not isinstance(writes, list) or sorted(writes) != sorted(SALES):
-                    yield gap("sale_commit_conflict", name, stm)
+                transition, command = sale.get(name, {}), commands.get(name, {})
+                if (not valid_sale(transition, required=False) or projected and not valid_sale(command, required=True)):
+                    yield gap("sale_commit_conflict", name, agg, stm)
     except (ValueError, TypeError, KeyError, AttributeError):
         yield gap("effect_manifest_conflict", "manifest", agg, stm)
+
+
+def valid_sale(item, *, required):
+    writes = item.get("atomic")
+    rollback = item.get("onWriteFailure", None if required else "rollback-all")
+    return (rollback == "rollback-all" and isinstance(writes, list)
+            and len(writes) == len(SALES) and all(w in writes for w in SALES))
 
 
 def check(files, answers):

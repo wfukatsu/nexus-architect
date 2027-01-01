@@ -5,7 +5,8 @@ from access_rules import DATA, INFRA, SECURITY, table
 from audit_sources import AGG, STM
 from contract_semantics import local
 from ec_projections import gap
-from ec_safeguards import mirrors
+from ec_safeguards import index, mirrors
+from milestones import GUIDE
 from operation_contracts import API
 from transaction_rules import HEADERS
 
@@ -16,6 +17,12 @@ TARGETS = {"placeOrder": "all-orders", "registerMember": "registration-subject",
            "restockInventory": "productId", "suspendProduct": "productId", "resumeProduct": "productId"}
 PENDING = "reconciliation-pending"
 ACTIVE = "scope-in-progress"
+READS = ("listProducts", "searchProducts", "getProduct", "getMember", "listOrders", "getOrder",
+         "getInventory", "getManagedProduct")
+READ_WINDOW = ("operationId", "totalMs", "retries", "elapsedMs", "retryMs", "late", "expiredAtIngress", "basis")
+OCCUPANCY = dict(occupancyBeforePending=True, occupancyStatus=429, occupancyMetric="internal-only")
+PROJECTIONS = {"Order": ("placeOrder",), "Payment": ("placeOrder",), "Inventory": ("restockInventory",),
+               "Member": ("registerMember",), "Product": ("createProduct", "suspendProduct", "resumeProduct")}
 CONTROL = ("operationId", "active", "pending", "unknownBeforeClaim", "order", "owner", "reservation",
            "withdrawal", "basis")
 OWNER_ACTION = ("procedure", "identity", "endpoint", "assignment", "effects", "limit", "failure", "basis")
@@ -36,6 +43,12 @@ CLOCKS = {
     "business": ["primary-commit", "utc-24h", "half-open", "offset", "hold"],
     "staff-role": ["registry-commit", "utc-24h", "half-open", "offset", "hold"],
     "request": ["monotonic", "elapsed-ms", "per-contract", "duration", "hold"],
+}
+CLOCK_EXTENSION = ("record", "authority", "origin", "window", "expiry", "uncertainty", "basis")
+EXTENSIONS = {
+    "outage": ["independent-monitor", "unavailable", "720h", "half-open-union", "hold"],
+    "capacity": ["primary-commit", "full", "15min", "elapsed", "hold"],
+    "payment-audit": ["EXT-02", "first-append", "2160h", "no-extension", "hold"],
 }
 RETENTION = ("record", "owner", "category", "unique", "start", "retention", "unresolved", "expiry", "basis")
 TICKET = ["Member", "business", "receiptId", "terminal", "member-lifetime", "hold", "review"]
@@ -90,6 +103,27 @@ def matches_fields(actual, expected):
                                             for k, v in expected.items())
 
 
+def read_windows(files, parsed, answers):
+    tag = "x-nexus-read-window"
+    rows = {p: table(files, p, "nexus-read-window", READ_WINDOW) for p in (API, SECURITY)}
+    specs = {name: (loc, spec) for name, loc, _, spec in parsed if name in READS}
+    if not any(rows.values()) and not any(isinstance(spec.get(tag), dict)
+                                          and {"automaticRetries", "expiredAtIngress"} & spec[tag].keys()
+                                          for _, spec in specs.values()):
+        return
+    basis = rows[API].get("listProducts", {}).get("fields", [""])[-1]
+    expected = dict(elapsedMs=1000, retryMs=0, late="stop", automaticRetries=0, expiredAtIngress=503, basis=basis)
+    for op in sorted(set(READS).union(*rows.values())):
+        loc, spec = specs.get(op, (dict(path=API), {}))
+        sources = [r.get(op) or dict(path=p) for p, r in rows.items()]
+        requirements = spec.get("x-nexus-requirements")
+        if (loc.get("method") != "get" or not isinstance(requirements, list) or basis not in requirements
+                or basis not in answers or not matches_fields(spec, {"x-timeout-ms": 1000, "x-max-retries": 0})
+                or not matches_fields(spec.get(tag), expected)
+                or any(r.get("fields") != ["1000", "0", "1000", "0", "stop", "503", basis] for r in sources)):
+            yield gap("read_window_conflict", op, loc, *sources)
+
+
 def valid_restart(doc, spec, op, basis):
     expected = dict(running=ACTIVE, runningStatus=409, waitMs=0, retry="none", save=False,
                     transactionEffects=[], unknown=PENDING, indeterminateBeforeClaim=503,
@@ -98,6 +132,10 @@ def valid_restart(doc, spec, op, basis):
     if op == "placeOrder":
         expected.update(unreservedAfterAbort="independent-order", reservedContentMismatch="reject", consumption="once")
     controls = spec.get("x-nexus-restart-controls")
+    if op == "registerMember":
+        expected.update(OCCUPANCY)
+    elif isinstance(controls, dict) and OCCUPANCY.keys() & controls.keys():
+        return False
     required = spec.get("x-nexus-requirements")
     return (matches_fields(controls, expected) and isinstance(required, list) and all(b in required for b in basis)
             and pending_response(doc, spec, ACTIVE))
@@ -109,6 +147,27 @@ def valid_basis(basis, op, answers, common, owner, withdraw):
             and basis[0] == owner and basis[2] == withdraw)
 
 
+def restart_projections(files, specs):
+    """Check each participating aggregate and machine against the same public contract."""
+    for path, group, key in ((AGG, "aggregates", "root"), (STM, "machines", "aggregate")):
+        if path not in files:
+            continue
+        try:
+            items = index(json.loads(files[path])[group], key)
+        except (ValueError, TypeError, KeyError):
+            yield gap("restart_control_conflict", "manifest", dict(path=path))
+            continue
+        for root in sorted(items.keys() & PROJECTIONS.keys()):
+            rules = items[root].get("restart_controls")
+            for op in PROJECTIONS[root]:
+                loc, _, spec = specs.get(op, (dict(path=API), {}, {}))
+                projected = rules.get(op) if isinstance(rules, dict) else None
+                original = spec.get("x-nexus-restart-controls")
+                if (not isinstance(original, dict) or not matches_fields(projected, original)
+                        or projected.keys() != original.keys()):
+                    yield gap("restart_control_conflict", op, dict(path=path), loc)
+
+
 def restarts(files, parsed, answers):
     """An owner reservation is distinct from both staff lookup and a normal submission."""
     controls = {p: table(files, p, "nexus-restart-control", CONTROL) for p in PATHS}
@@ -117,6 +176,7 @@ def restarts(files, parsed, answers):
             tag in files.get(p, "") for p in (*PATHS, INFRA)
             for tag in ("nexus-restart-record", "nexus-owner-action", ACTIVE))):
         return
+    yield from restart_projections(files, specs)
     actions = table(files, API, "nexus-owner-action", OWNER_ACTION)
     owner = actions.get("recordRestartIntent", {}).get("fields", [""])[-1]
     withdraw = actions.get("withdrawRestartIntent", {}).get("fields", [""])[-1]
@@ -164,10 +224,15 @@ def tickets(files, answers):
 
 
 def check(files, parsed, answers):
+    yield from read_windows(files, parsed, answers)
     yield from resubmissions(files, parsed, answers)
     yield from restarts(files, parsed, answers)
     clock = table(files, DATA, "nexus-clock", CLOCK).get("business")
     basis = clock["fields"][-1] if clock else ""
     yield from mirrors(files, answers, (*PATHS, INFRA), "nexus-clock", CLOCK, CLOCKS, "clock_conflict",
                        False, {name: basis for name in CLOCKS})
+    outage = table(files, DATA, "nexus-clock-extension", CLOCK_EXTENSION).get("outage")
+    yield from mirrors(files, answers, (*PATHS, INFRA, GUIDE), "nexus-clock-extension", CLOCK_EXTENSION,
+                       EXTENSIONS, "clock_extension_conflict", False,
+                       dict.fromkeys(EXTENSIONS, outage["fields"][-1] if outage else ""))
     yield from tickets(files, answers)
