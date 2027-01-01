@@ -47,6 +47,10 @@ as described in @docs/local-audit.md. List missing declarations as unchecked. Wh
 are configured, also run `python3 "${CLAUDE_PLUGIN_ROOT}/tools/orchestration/local_audit.py" regressions "<project_dir>"`.
 Report each missed or invalid example. Never edit the candidate to exercise a probe.
 
+For the EC profile, trace reservation and read policies across operations and models.
+Check the independent PRE-AUTH path, rehearsal coverage, atomic writes, measurement
+clocks and each report's decision references. Keep runtime and approval evidence separate.
+
 ## Step 2 — Present the result
 
 Group the findings by edit, run, decision and external. Show file names and evidence locations,

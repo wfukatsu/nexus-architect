@@ -317,6 +317,19 @@ that row. Use the same ID in every copy of the row.
   `retention | T-RS,T-REG | preserve-unresolved`. Check a failed history write, the
   ungranted request's closure date, one internal registration counter, and both
   expiration conditions on abort markers. Track the actual results separately.
+* With the additional rehearsals, mirror `nexus-rehearsal-extension` using the same columns.
+  Use `T-RS,T-05,T-06,T-08,T-09,T-OV2,T-REG` for `resubmission` (`single-restart`)
+  and `clock` (`utc-half-open`). Use `T-05,T-06,T-REG` for `terminal-ticket` (`member-lifetime`).
+  In the improvement diagram, separate the ownership check (`OwnerCheck`) from closure
+  (`IMP02`). Keep `IMP05` / `PRE-AUTH` independent of closure, target acceptance and
+  support clearance, including indirect prerequisites. Use Mermaid node IDs, arrows
+  and optional quoted captions in a Mermaid fence.
+* Derive ELI5 decision references separately for infrastructure and deployment. Cite the
+  relevant private routes, owner actions and registration counters in infrastructure,
+  and rehearsal stages, emergency closure and candidate freeze in deployment. Cite the
+  applicable clock and pause decisions in both. Keep the Problem registry's `work/context.md`
+  references and the order aggregate's references current with their API decisions.
+  Use complete IDs or explicit ranges. A body table cannot supply a missing ELI5 reference.
 
 For both `approveReissue` and `reissueGrant`, set the command's `eligibility` to
 `{"states":["REJECTED","EXPIRED"],"original_only":true,"lock":"memberId","limit":1}`.
@@ -328,7 +341,9 @@ For `approveMismatch` also set `replay` to
 In the state machine, give both `completeGrant` and `confirmGrant` the `guidance` value
 `sign-in-and-renew`. Set `atomic` on each sale transition to the list
 `["products","product_ledger","audit_outbox","replay"]`. Roll back all business changes if
-either durable write fails. Apply the same atomicity to successful inventory replenishment.
+either durable write fails. Both aggregate commands repeat the same set and declare
+`onWriteFailure=rollback-all`. Apply the same failure rule to inventory replenishment,
+whose write set is `inventory,inventory_audit,audit_outbox,replay`.
 
 With independent mismatch approval, keep progress in the common log and the unique closure
 in Payment. Only `closeMismatch` writes it. The common module reads through Payment.
@@ -461,6 +476,31 @@ Serialize admission before business effects. A lost reply permits read-only reco
 Check for a terminal abort or independent proof of no effect and renewed owner consent as
 applicable. Consume permission and bind the replacement attempt in one transaction.
 
+When owner reservations are adopted, mirror the following in operations, data and security,
+with the corresponding `x-nexus-restart-controls` in OpenAPI and `restart_controls` by
+operation in each participating aggregate and state machine.
+
+* `nexus-restart-control | operationId | active | pending | unknownBeforeClaim | order | owner | reservation | withdrawal | basis`
+  distinguishes `scope-in-progress` from `reconciliation-pending`. Both 409 responses have
+  no retry guidance or durable effects. Use 503 for uncertainty before a claim. Use
+  `scope-first` except for registration. There, verified occupancy takes precedence with
+  `occupancy-first`, `occupancyBeforePending=true`, `occupancyStatus=429` and
+  `occupancyMetric=internal-only`. Preserve the public problem type and count one cause.
+* Also mirror `nexus-owner-action` in infrastructure. Require owner reauthentication on the
+  isolated owner terminal for `recordRestartIntent` and `withdrawRestartIntent`. Bind the
+  original request, allow ten attempts per minute and deny on failure. Serialize withdrawal
+  against consumption. Withdraw only confirmed unused reservations and retire the key.
+  For an aborted order, reject changed content on a reserved key. An unreserved key
+  starts an independent order.
+* In data and security use `nexus-restart-record` with the retention columns for
+  `admission_scopes`, `restart_links` and `restart_intents`. Preserve common business
+  records while deduplication depends on them. Hold unresolved cases.
+
+Mirror `nexus-read-window | operationId | totalMs | retries | elapsedMs | retryMs | late | expiredAtIngress | basis`
+in operations and security for each of the eight reads. Use `1000 | 0 | 1000 | 0 | stop | 503`
+and the answered basis. Match the integer timeout and retry limit to `x-nexus-read-window`,
+including `automaticRetries=0` and `expiredAtIngress=503`. A delay applies only to a new request.
+
 For an approved elapsed-time policy, mirror
 `nexus-clock | usage | source | scale | boundary | representation | conflict | basis`
 in operations, data, security and infrastructure. Append the same decision ID to each row.
@@ -472,6 +512,15 @@ in operations, data, security and infrastructure. Append the same decision ID to
 Measure days as 24 hours. Include the start and exclude expiry. Preserve the original
 offset and hold conflicting timestamps for reconciliation. Keep the payment-start limit
 inclusive. Check each boundary immediately before, at and after it.
+
+For approved measurement rules add `nexus-clock-extension | record | authority | origin | window | expiry | uncertainty | basis`
+to those four reports and the deployment guide. Append the same answered decision to each row.
+
+* `outage | independent-monitor | unavailable | 720h | half-open-union | hold`
+* `capacity | primary-commit | full | 15min | elapsed | hold`
+* `payment-audit | EXT-02 | first-append | 2160h | no-extension | hold`
+
+Count overlapping outage intervals once. Missing observations leave the result on hold.
 
 For each named writer, set its `writes_record` to the entity name in the aggregate manifest.
 Match entity `storage` to the record name and `identity` to the unique fields. Keep the
