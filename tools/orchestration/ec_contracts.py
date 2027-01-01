@@ -7,6 +7,8 @@ from audit_sources import STM
 import contract_semantics
 import milestones
 import ec_projections as projections
+import ec_recovery
+import ec_safeguards
 from ec_projections import PRODUCT, gap
 from ec_profile import CLOSE_REPLAY, PAYMENT_RECORDS, independent_attempt_store
 import payment_evidence
@@ -16,7 +18,7 @@ from release_evidence import PLAN
 DATA, SECURITY = access.DATA, access.SECURITY
 MEMBER = "reports/03_design/aggregates/aggregate-member.md"
 PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
-ARCHITECTURE = "reports/03_design/target-architecture.md"
+ARCHITECTURE = ec_safeguards.CATALOG
 CLOSE_OWNER = ("command", "progressOwner", "progress", "owner", "approval", "terminal", "lock", "unique",
                "reader", "basis")
 ATTEMPT_STORE = ("command", "lookup", "access", "payment", "lock", "separation", "write", "unknown", "basis")
@@ -40,7 +42,7 @@ CONFIRMATIONS = {
     "confirmNoEffect": ["approver", "confirm-no-effect", "assigned-case", "distinct-staff-id", "finished-no-effect"],
 }
 STAFF_HISTORY = ("entry", "days", "start", "unresolved", "reissueMarker", "cardinality", "basis")
-RETENTION = ("record", "owner", "category", "unique", "start", "retention", "unresolved", "expiry", "basis")
+RETENTION = ec_recovery.RETENTION
 REGISTRATION_LIMIT = ("operationId", "type", "retry", "causes", "visibility", "labels", "basis")
 BUSINESS_RECORDS = {
     PAYMENT_RECORDS["MismatchApproval"]: ("Payment", "attemptId", "approved", "approveMismatch", "MismatchApproval"),
@@ -50,12 +52,12 @@ BUSINESS_RECORDS = {
 }
 ORDER_RETRY = ("operationId", "timeoutMs", "automatic", "after409", "minLookupMs", "unknown", "newKey", "basis")
 CLOSE_RECORD = ("command", "record", "key", "additionalFields", "terminal", "cardinality", "basis")
-REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
+REPLAY_IDENTITY = ec_safeguards.REPLAY_IDENTITY
 ADMIN_OPENING = ("operationId", "requires", "approval", "preIdentityPause", "basis")
 PREFLIGHT = ("operationId", "scope", "candidate", "timing", "approval", "budget", "basis")
 CANDIDATE = ("operationId", "freezeAt", "artifact", "identity", "afterClosure", "onChange", "onMismatch", "basis")
 FROZEN_STEPS = ("PRE-REG", "PRE-DRILL", "PLAN-LIMIT", "T-03", "T-03A", "T-05", "T-06", "T-07",
-                "T-UP", "T-REG", "T-08", "T-09", "T-10", "T-OV2")
+                "T-UP", "T-REG", "T-08", "T-09", "T-10", "T-OV2", "T-11")
 PREFLIGHT_INPUTS = {
     "pre-auth-verified": set(),
     "pre-series-ready": {"pre-auth-verified", "deploy-clearance"},
@@ -76,11 +78,37 @@ def prompt(phase):
                         "404. Cite the routing decision without implying that cutover has happened.")
     if phase == "design-state-machine":
         return scope + ("Match every reissue summary to limits.reissuesPerMember. Check memberId across all "
-                        "tickets, even when the original receipt changes. Keep the marker for the member lifetime.")
+                        "tickets, even when the original receipt changes. Keep the marker for the member lifetime. "
+                        "Project the sign-in-and-renew guidance on both grant completions and atomic writes "
+                        "on both sale transitions as specified in docs/local-audit.md. With an answered terminal "
+                        "ticket retention decision mirror GrantTask.retention on Member's machine, including "
+                        "the minimal fields and attempts-exhausted mapping to REJECTED.")
     if phase not in ("design-microservices", "design-infrastructure", "design-api", "design-data-layer",
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase in ("design-api", "design-data-layer", "design-security", "design-infrastructure"):
+        rules.append("For approved clock policy mirror | nexus-clock | " + " | ".join(ec_recovery.CLOCK)
+                     + " | across operations, data, security and infrastructure. Keep monotonic request "
+                     "deadlines distinct from half-open UTC retention intervals and registry commit times.")
+    if phase in ("design-api", "design-data-layer", "design-security"):
+        rules.append("For approved new-key controls mirror | nexus-resubmission | "
+                     + " | ".join(ec_recovery.RESUBMISSION) + " | across operations, data and security. "
+                     "Project each write as x-nexus-resubmission with reconciliation-pending 409, no "
+                     "retry hint, no business effect and read-only confirmation. Follow docs/local-audit.md.")
+    if phase in ("design-aggregate", "design-data-layer", "design-security"):
+        rules.append("When approved, project minimal terminal grant_tasks records separately from 90-day "
+                     "audit history. Link all eight ticket actions and preserve the separate reissue marker.")
+    if phase in ("design-api", "design-data-layer", "design-security"):
+        rules.append("Mirror | nexus-key-window | " + " | ".join(ec_safeguards.WINDOW)
+                     + " | for digest comparison through identity expiry including unresolved records.")
+    if phase in ("design-security", "design-infrastructure"):
+        rules.append("Mirror | nexus-private-route | " + " | ".join(ec_safeguards.ROUTE)
+                     + " | for the workbox and requester confirmation. Show the separate issuer and refusal "
+                     "on failed revocation checks in the network diagram and allowlist.")
+    if phase == "design-aggregate":
+        rules.append("Project eligibility on both reissue commands and transactionally record the common "
+                     "approval_history reference on approval and mismatch closure per docs/local-audit.md.")
     if phase in ("design-api", "design-data-layer", "design-security"):
         rules.append("For confirmed-no-effect mirror | nexus-no-effect | " + " | ".join(projections.NO_EFFECT)
                      + " | for the five non-order writes in operations, data and security. Match the primary "
@@ -91,7 +119,8 @@ def prompt(phase):
         rules.append("For a fixed EC cutover candidate, mirror | nexus-candidate | " + " | ".join(CANDIDATE)
                      + " | in the improvement plan, migration, deployment guide, operations and security. "
                      "Finish the fixes before PRE-UP passes. Require candidate-frozen directly at "
-                     + ", ".join(FROZEN_STEPS) + ", migration/candidate-frozen at I-SUPPLY and I-APP. "
+                     + ", ".join(FROZEN_STEPS) + ", migration/candidate-frozen at I-SUPPLY, I-APP and every "
+                     "initial opening. Require candidate-frozen and planned-window at migration openings. "
                      "Apply and reverify only after closure. Follow the digest checks in docs/local-audit.md.")
     if phase == "integrate-evaluations":
         rules.append("Preserve original_generated_at. Check generated_at against actual revision evidence in UTC "
@@ -107,7 +136,11 @@ def prompt(phase):
                      "docs/local-audit.md. Project each record's retention from the data layer.")
     if phase == "design-microservices":
         rules.append("In the seven-column service catalog list each retained EC table exactly once in the "
-                     "fourth column alongside its owner's users, payments or request_results table.")
+                     "fourth column alongside its owner's users, payments or request_results table. List "
+                     "no-effect readers in provider exports and in the common module's dependencies.")
+    if phase in ("design-microservices", "design-infrastructure"):
+        rules.append("Mirror | nexus-rehearsal | " + " | ".join(ec_safeguards.REHEARSAL)
+                     + " | in migration and deployment. Keep isolated checks separate from target evidence.")
     if phase == "design-data-layer":
         rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
                      " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
@@ -258,6 +291,13 @@ def candidate_checks(files, answers, nodes, providers, paths):
             start = nodes.get((flow, step, "start"))
             if not start or artifact not in start["requires"]:
                 drift.append(start or dict(path=path))
+    for (flow, _, event), node in nodes.items():
+        if event != "open":
+            continue
+        if flow == "initial" and "migration/candidate-frozen" not in node["requires"]:
+            drift.append(node)
+        if flow == "migration" and not {"candidate-frozen", "planned-window"}.issubset(node["requires"]):
+            drift.append(node)
     if drift or basis not in answers:
         yield gap("candidate_digest_conflict", "placeOrder", *drift, row)
 
@@ -517,6 +557,9 @@ def retention_checks(files, answers):
         return records[record]["fields"][-1] if record in records else ""
 
     bases = {}
+    if "grant_tasks" in records:
+        expected["grant_tasks"] = ec_recovery.TICKET
+        bases["grant_tasks"] = decision("grant_tasks")
     # Older snapshots have only the original staff retention decision.
     if any(decision(n) != basis for n in ("approval_history", "staff_role_history")):
         custody = decision("approval_history")
@@ -682,6 +725,8 @@ def policy_checks(files, parsed, answers):
 
 def check(files, parsed):
     answers = access.answered_questions(files)
+    yield from ec_safeguards.check(files, answers)
+    yield from ec_recovery.check(files, parsed, answers)
     entries = projections.registry(files.get(projections.PROBLEMS, ""))
     yield from projections.grant_tables(files)
     yield from projections.no_effect_checks(files, answers)

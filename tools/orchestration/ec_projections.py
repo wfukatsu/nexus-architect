@@ -8,6 +8,7 @@ import milestones
 import transaction_rules as transactions
 from audit_sources import AGG
 from contract_semantics import OUTCOME, local
+from ec_profile import GRANT_COMMANDS
 from operation_contracts import API, RECOVERY_HEADER, SPECS
 
 PRODUCT = "reports/03_design/aggregates/aggregate-product.md"
@@ -41,8 +42,11 @@ def gap(code, subject, *locations):
 def staff_audit_checks(files, records):
     """The event table projects retention, without repeating the storage key column."""
     events = access.table(files, access.SECURITY, "nexus-staff-audit", STAFF_AUDIT)
-    for name in sorted(events.keys() | STAFF_RECORDS.keys()):
-        row, record = events.get(name), STAFF_RECORDS.get(name)
+    expected = STAFF_RECORDS.copy()
+    if "grant_tasks" in records:
+        expected.update({"ticket-" + name: "grant_tasks" for name in GRANT_COMMANDS})
+    for name in sorted(events.keys() | expected.keys()):
+        row, record = events.get(name), expected.get(name)
         source = records.get(record)
         if not row or not source or row["fields"] != [record, *source["fields"][:2], *source["fields"][3:]]:
             yield gap("staff_audit_conflict", name, row or dict(path=access.SECURITY),
