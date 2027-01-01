@@ -88,15 +88,24 @@ def prompt(phase):
         return ""
     rules = []
     if phase in ("design-api", "design-data-layer", "design-security", "design-infrastructure"):
+        rules.append("For approved owner restart procedures mirror | nexus-owner-action | "
+                     + " | ".join(ec_recovery.OWNER_ACTION) + " | in operations, data, security and infrastructure. "
+                     "Reauthenticate the owner separately from staff lookup. Serialize withdrawal and use.")
         rules.append("For approved clock policy mirror | nexus-clock | " + " | ".join(ec_recovery.CLOCK)
                      + " | across operations, data, security and infrastructure. Keep monotonic request "
                      "deadlines distinct from half-open UTC retention intervals and registry commit times.")
     if phase in ("design-api", "design-data-layer", "design-security"):
+        rules.append("For approved reservations mirror | nexus-restart-control | "
+                     + " | ".join(ec_recovery.CONTROL) + " | and x-nexus-restart-controls across all six writes. "
+                     "Show scope-in-progress and reconciliation-pending separately in 409 examples and nexus-failure. "
+                     "Only the reserved key with matching content consumes the restart once.")
         rules.append("For approved new-key controls mirror | nexus-resubmission | "
                      + " | ".join(ec_recovery.RESUBMISSION) + " | across operations, data and security. "
                      "Project each write as x-nexus-resubmission with reconciliation-pending 409, no "
                      "retry hint, no business effect and read-only confirmation. Follow docs/local-audit.md.")
     if phase in ("design-aggregate", "design-data-layer", "design-security"):
+        rules.append("Project the approved scope, link and intent records into data and security as "
+                     "| nexus-restart-record | " + " | ".join(ec_recovery.RETENTION) + " |. Preserve unresolved records.")
         rules.append("When approved, project minimal terminal grant_tasks records separately from 90-day "
                      "audit history. Link all eight ticket actions and preserve the separate reissue marker.")
     if phase in ("design-api", "design-data-layer", "design-security"):
@@ -140,7 +149,9 @@ def prompt(phase):
                      "no-effect readers in provider exports and in the common module's dependencies.")
     if phase in ("design-microservices", "design-infrastructure"):
         rules.append("Mirror | nexus-rehearsal | " + " | ".join(ec_safeguards.REHEARSAL)
-                     + " | in migration and deployment. Keep isolated checks separate from target evidence.")
+                     + " | in migration and deployment. Mirror approved resubmission, clock and terminal-ticket "
+                     "cases with the same columns under nexus-rehearsal-extension. Include T-REG alongside "
+                     "individual acceptance steps. Keep isolated checks separate from target evidence.")
     if phase == "design-data-layer":
         rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
                      " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "

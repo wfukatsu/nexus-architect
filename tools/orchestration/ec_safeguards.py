@@ -17,6 +17,12 @@ REHEARSALS = {
     "registration": ["T-05,T-REG", "single-cause"],
     "retention": ["T-RS,T-REG", "preserve-unresolved"],
 }
+WRITE_STAGES = "T-RS,T-05,T-06,T-08,T-09,T-OV2,T-REG"
+EXTRA_REHEARSALS = {
+    "resubmission": [WRITE_STAGES, "single-restart"],
+    "clock": [WRITE_STAGES, "utc-half-open"],
+    "terminal-ticket": ["T-05,T-06,T-REG", "member-lifetime"],
+}
 WINDOW = ("scope", "until", "unresolved", "oldKey", "basis")
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
 ROUTE = ("entry", "identity", "transport", "verification", "unavailable", "exposure", "basis")
@@ -115,6 +121,8 @@ def check(files, answers):
         yield from readers(files[CATALOG])
     yield from mirrors(files, answers, (MIGRATION, GUIDE), "nexus-rehearsal", REHEARSAL, REHEARSALS,
                        "rehearsal_conflict", mature and "nexus-candidate" in files[API])
+    yield from mirrors(files, answers, (MIGRATION, GUIDE), "nexus-rehearsal-extension", REHEARSAL,
+                       EXTRA_REHEARSALS, "rehearsal_extension_conflict", "nexus-restart-control" in files.get(API, ""))
     identity = access.table(files, API, "nexus-replay-identity", REPLAY_IDENTITY).get("writes")
     yield from mirrors(files, answers, (API, access.DATA, access.SECURITY), "nexus-key-window", WINDOW,
                        {"writes": ["later-of-generation-and-response", "hold", "compare-only"]},
