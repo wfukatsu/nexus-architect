@@ -84,6 +84,21 @@ class Safeguards(unittest.TestCase):
     def test_no_profile_artifacts(self):
         self.assertFalse(self.kinds({}))
 
+    def test_rehearsal_extensions_need_the_same_stages_in_both_plans(self):
+        rows = ("| nexus-rehearsal-extension | resubmission | T-RS,T-05,T-06,T-08,T-09,T-OV2,T-REG | single-restart | OQ-031 |\n"
+                "| nexus-rehearsal-extension | clock | T-RS,T-05,T-06,T-08,T-09,T-OV2,T-REG | utc-half-open | OQ-032 |\n"
+                "| nexus-rehearsal-extension | terminal-ticket | T-05,T-06,T-REG | member-lifetime | OQ-033 |\n")
+        docs = dict.fromkeys((checks.MIGRATION, checks.GUIDE), rows)
+        answers = {"OQ-031", "OQ-032", "OQ-033"}
+        self.assertFalse(self.kinds(docs, answers))
+        for path in docs:
+            for bad in ("", rows.replace("T-OV2,T-REG", "T-OV2", 1), rows.replace("member-lifetime", "90d")):
+                self.assertIn("rehearsal_extension_conflict", self.kinds({**docs, path: bad}, answers))
+        self.assertIn("rehearsal_extension_conflict", self.kinds(docs, answers - {"OQ-032"}))
+        for phase in ("design-microservices", "design-infrastructure"):
+            import ec_contracts
+            self.assertIn("nexus-rehearsal-extension", ec_contracts.prompt(phase))
+
 
 if __name__ == "__main__":
     unittest.main()

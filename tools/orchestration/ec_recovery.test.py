@@ -38,9 +38,79 @@ def proposals():
     return dict.fromkeys((DATA, SECURITY, API), data), parsed
 
 
+RESTART_ANSWERS = ANSWERS | {"OQ-084", "OQ-085", "OQ-086", "OQ-087", "OQ-088"}
+
+
+def reservations():
+    docs, ops = proposals()
+    for name, _, _, spec in ops:
+        basis = ["OQ-084", "OQ-085", "OQ-086"]
+        rule = dict(running="scope-in-progress", runningStatus=409, waitMs=0, retry="none", save=False,
+                    transactionEffects=[], unknown="reconciliation-pending", indeterminateBeforeClaim=503,
+                    ownerEntry="isolated-owner-terminal", reservation="generation-and-digest",
+                    withdraw="unconsumed-confirmed-only", withdrawnKey="never-reuse", basis=basis)
+        if name == "placeOrder":
+            basis.append("OQ-087")
+            rule.update(unreservedAfterAbort="independent-order", reservedContentMismatch="reject", consumption="once")
+        if name == "registerMember":
+            basis.append("OQ-088")
+            rule.update(occupancyBeforePending=True, occupancyStatus=429, occupancyMetric="internal-only")
+        spec["x-nexus-restart-controls"] = rule
+        spec["x-nexus-requirements"].extend(basis)
+        examples = spec["responses"]["409"]["content"]["application/problem+json"]["examples"]
+        examples["active"] = {"value": {"type": "/problems/scope-in-progress", "status": 409}}
+        for path in docs:
+            docs[path] += row("nexus-restart-control", name, "scope-in-progress", "reconciliation-pending", "503",
+                              "occupancy-first" if name == "registerMember" else "scope-first",
+                              "isolated-owner-terminal", "generation-and-digest", "confirmed-unused", ",".join(basis))
+            docs[path] += row("nexus-failure", name, "scope-in-progress", "409", "none", "none", "no")
+    docs[recovery.INFRA] = ""
+    for path in docs:
+        for action, effect, basis in (("recordRestartIntent", "reserve-only", "OQ-084"),
+                                      ("withdrawRestartIntent", "invalidate-unused", "OQ-086")):
+            docs[path] += row("nexus-owner-action", action, "owner-reauthenticated", "isolated-owner-terminal",
+                              "original-request", effect, "10-per-minute", "deny", basis)
+    for path in (DATA, SECURITY):
+        for name, key, start, expiry in (("admission_scopes", "scopeId", "serialized", "review-empty"),
+                                         ("restart_links", "originalRequestId", "consumed", "retain"),
+                                         ("restart_intents", "originalRequestId,intentRef", "expressed", "retain")):
+            docs[path] += row("nexus-restart-record", name, "common", "business", key, start, "dedup-required",
+                              "hold", expiry, "OQ-086")
+    return docs, ops
+
+
 class Recovery(unittest.TestCase):
     def gaps(self, docs, ops=(), answers=ANSWERS):
         return {g["kind"] for g in recovery.check(docs, ops, answers)}
+
+    def test_reservations_require_owner_and_durable_records(self):
+        docs, ops = reservations()
+        self.assertFalse(self.gaps(docs, ops, RESTART_ANSWERS))
+        for path, old, new, kind in (
+                (SECURITY, "owner-reauthenticated", "unverified", "owner_action_conflict"),
+                (recovery.INFRA, "invalidate-unused", "delegate", "owner_action_conflict"),
+                (DATA, "consumed | dedup-required", "consumed | 24h", "restart_record_conflict"),
+                (DATA, "confirmed-unused", "consumed", "restart_control_conflict"),
+                (API, "scope-in-progress | 409 | none", "scope-in-progress | 409 | replay", "restart_control_conflict")):
+            self.assertIn(kind, self.gaps({**docs, path: docs[path].replace(old, new, 1)}, ops, RESTART_ANSWERS))
+        self.assertIn("owner_action_conflict", self.gaps({**docs, recovery.INFRA: ""}, ops, RESTART_ANSWERS))
+        self.assertIn("restart_control_conflict", self.gaps(docs, ops, RESTART_ANSWERS - {"OQ-085"}))
+
+    def test_reserved_write_has_distinct_effect_free_running_response(self):
+        docs, ops = reservations()
+        for n in range(6):
+            bad = copy.deepcopy(ops)
+            del bad[n][-1]["x-nexus-restart-controls"]
+            self.assertIn("restart_control_conflict", self.gaps(docs, bad, RESTART_ANSWERS))
+        for key, value in (("running", "reconciliation-pending"), ("waitMs", False), ("save", 0),
+                           ("consumption", "many"), ("transactionEffects", ["replay"]),
+                           ("unreservedAfterAbort", "retry"), ("reservedContentMismatch", "accept")):
+            bad = copy.deepcopy(ops)
+            bad[0][-1]["x-nexus-restart-controls"][key] = value
+            self.assertIn("restart_control_conflict", self.gaps(docs, bad, RESTART_ANSWERS))
+        media = ops[0][-1]["responses"]["409"]["content"]["application/problem+json"]
+        media["examples"]["active"]["value"]["retry_after_ms"] = 1
+        self.assertIn("restart_control_conflict", self.gaps(docs, ops, RESTART_ANSWERS))
 
     def test_each_write_needs_its_own_scope_release_and_once_only_link(self):
         docs, ops = proposals()
