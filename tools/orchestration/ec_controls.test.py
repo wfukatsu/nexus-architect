@@ -423,7 +423,7 @@ class ECControls(unittest.TestCase):
             self.assertIn(code, findings({**docs, infra: docs[infra].replace("OQ-031", bad, 1)}), bad)
         self.assertIn(code, findings({**docs, STORE: ANSWERS.replace("answered", "deferred")}))
         self.assertIn("deployment_basis_missing", findings({**docs, guide: clock}))
-        for ids in ("OQ-030〜032", "OQ-030–OQ-032", "OQ-030 to OQ-032"):
+        for ids in ("OQ-030〜032", "OQ-030–OQ-032", "OQ-030 to OQ-032", "OQ-029〜030・031・032"):
             self.assertNotIn(code, findings({infra: "## ELI5\n" + ids + "\n## Body\n" + row + clock}))
         self.assertNotIn(code, findings({infra: "## ELI5\nNo policies yet."}))
 

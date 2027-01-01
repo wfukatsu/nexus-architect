@@ -18,6 +18,7 @@ import roadmap
 
 DATA, SECURITY = access.DATA, access.SECURITY
 MEMBER = "reports/03_design/aggregates/aggregate-member.md"
+ORDER = "reports/03_design/aggregates/aggregate-order.md"
 PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
 ARCHITECTURE = ec_safeguards.CATALOG
 CLOSE_OWNER = ("command", "progressOwner", "progress", "owner", "approval", "terminal", "lock", "unique",
@@ -198,7 +199,13 @@ def prompt(phase):
                      "decision ID. Only closeMismatch writes the terminal row. Use that table in nexus-mismatch "
                      "and nexus-close-record. Keep the original dual confirmation basis on those two rows.")
     if phase == "design-infrastructure":
-        rules.append("Cite the rehearsal and candidate freeze decision IDs in the deployment guide ELI5.")
+        rules.append("Refresh decision references in each ELI5 from that document's own tables. Include "
+                     "registration counters, private access, owner actions and clocks in infrastructure. "
+                     "Cite the rehearsal and candidate freeze decision IDs in the deployment guide ELI5.")
+    if phase in ("design-api", "design-aggregate"):
+        rules.append("Keep decision references current in the Problem registry's work/context.md source list "
+                     "and in the order aggregate. Cite adopted retry, replay and restart rules and the applicable "
+                     "read or payment deadlines. Keep deferred decisions separate.")
     if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure",
                  "integrate-evaluations"):
         rules.append("In migration, deployment guide, operations, security and improvement plan mirror | nexus-preflight | "
@@ -333,14 +340,63 @@ def candidate_checks(files, answers, nodes, providers, paths):
         yield gap("candidate_digest_conflict", "placeOrder", *drift, row)
 
 
-def deployment_summary_checks(files):
-    guide = milestones.GUIDE
-    summary = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", files.get(guide, ""))
-    refs = set(re.findall(r"\bOQ-\d+(?!\d)", summary.group())) if summary else set()
-    for tag, header in (("nexus-preflight", PREFLIGHT), ("nexus-candidate", CANDIDATE)):
-        row = access.table(files, guide, tag, header).get("placeOrder")
-        if row and row["fields"][-1] not in refs:
-            yield gap("deployment_basis_missing", "placeOrder", row)
+def citation_text(path, text):
+    """Only the reader-facing section can support a summary, never the source table itself."""
+    text = re.sub(r"(?s)<!--.*?(?:-->|\Z)", "", text)
+    text = re.sub(r"(?ms)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\1[ \t]*$|\Z)", "", text)
+    text = re.sub(r"(?m)^[ \t]*\|.*$", "", text)
+    if path == projections.PROBLEMS:
+        return "\n".join(line for line in text.splitlines() if "work/context.md" in line)
+    if path == ORDER:
+        return re.sub(r"(?s)\A---\n.*?\n---\n", "", text)
+    summary = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", text)
+    return summary.group() if summary else ""
+
+
+def cited_ids(text, answers):
+    """Match complete IDs and bounded intervals without expanding user-supplied ranges."""
+    pattern = (r"(?<![A-Za-z0-9_])OQ-(\d+)(?:\s*(?:〜|～|–|-|to)\s*(?:OQ-)?(\d+))?"
+               r"((?:・\d+)*)(?![A-Za-z0-9_])")
+    cited = set()
+    for first, last, adjacent in re.findall(pattern, text):
+        cited.update("OQ-" + n for n in adjacent.split("・") if len(n) == len(first))
+        if not last:
+            cited.add("OQ-" + first)
+        elif len(first) == len(last):
+            cited.update(q for q in answers if len(q) == len(first) + 3 and first <= q[3:] <= last)
+    return cited & answers
+
+
+def summary_checks(files, answers):
+    shared = (("nexus-pause-policy", PAUSE), ("nexus-clock-extension", ec_recovery.CLOCK_EXTENSION))
+    writes = (("nexus-order-retry", ORDER_RETRY), ("nexus-replay-identity", REPLAY_IDENTITY),
+              ("nexus-resubmission", ec_recovery.RESUBMISSION), ("nexus-restart-control", ec_recovery.CONTROL))
+    sources = {
+        access.INFRA: ("infrastructure", access.INFRA, (*shared, ("nexus-registration-429", REGISTRATION_LIMIT),
+                       ("nexus-private-route", ec_safeguards.ROUTE), ("nexus-clock", ec_recovery.CLOCK),
+                       ("nexus-owner-action", ec_recovery.OWNER_ACTION))),
+        milestones.GUIDE: ("deployment", milestones.GUIDE, (*shared, ("nexus-preflight", PREFLIGHT),
+                           ("nexus-candidate", CANDIDATE), ("nexus-emergency", access.EMERGENCY),
+                           ("nexus-rehearsal", ec_safeguards.REHEARSAL),
+                           ("nexus-rehearsal-extension", ec_safeguards.REHEARSAL))),
+        projections.PROBLEMS: ("problem", API, (*writes, ("nexus-read-window", ec_recovery.READ_WINDOW))),
+        ORDER: ("order", API, (*writes, ("nexus-payment-resolution", payment_evidence.RESOLUTION))),
+    }
+    for path, (name, source, tables) in sources.items():
+        if path not in files:
+            continue
+        cited = cited_ids(citation_text(path, files[path]), answers)
+        required = {}
+        for tag, header in tables:
+            for key, row in access.table(files, source, tag, header).items():
+                if path == ORDER and key not in ("placeOrder", "writes"):
+                    continue
+                column = 1 if tag == "nexus-payment-resolution" else -1
+                for basis in row["fields"][column].split(","):
+                    if re.fullmatch(r"OQ-\d+", basis):
+                        required.setdefault(basis, row)
+        for basis in sorted(required.keys() - cited):
+            yield gap(name + "_basis_missing", basis, dict(path=path), required[basis])
 
 
 def diagram_lines(plan):
@@ -381,7 +437,7 @@ def preflight_checks(files, answers):
     nodes, providers = milestones.parse(files)
     yield from candidate_checks(files, answers, nodes, providers, paths)
     yield from preflight_dependencies(files)
-    yield from deployment_summary_checks(files)
+    yield from summary_checks(files, answers)
     paths = (*paths, PLAN)
     if cutover.get("closed") != "legacy-closed" and not any("nexus-preflight" in files.get(p, "") for p in paths):
         return
