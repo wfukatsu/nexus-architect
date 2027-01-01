@@ -97,7 +97,8 @@ def prompt(phase):
     if phase == "design-aggregate":
         rules.append("Mirror each write's approved restart_controls by operation in its aggregates. "
                      "For suspendProduct and resumeProduct set atomic to products, product_ledger, audit_outbox "
-                     "and replay, with onWriteFailure=rollback-all.")
+                     "and replay, with onWriteFailure=rollback-all. For restockInventory use inventory, "
+                     "inventory_audit, audit_outbox and replay with the same rollback policy.")
     if phase in ("design-api", "design-security"):
         rules.append("For adopted zero-retry reads mirror | nexus-read-window | "
                      + " | ".join(ec_recovery.READ_WINDOW) + " | in operations and security and match all eight "

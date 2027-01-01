@@ -79,12 +79,15 @@ def index(items, field):
 
 
 def effects(files):
-    if AGG not in files or STM not in files:
+    if AGG not in files and STM not in files:
         return
     agg, stm = dict(path=AGG), dict(path=STM)
     try:
-        roots = index(json.loads(files[AGG])["aggregates"], "root")
-        states = index(json.loads(files[STM])["machines"], "aggregate")
+        roots = index(json.loads(files[AGG])["aggregates"], "root") if AGG in files else {}
+        states = index(json.loads(files[STM])["machines"], "aggregate") if STM in files else {}
+        yield from atomic_effects(roots, states, agg, stm)
+        if AGG not in files or STM not in files:
+            return
         member = index(roots.get("Member", {}).get("commands", []), "name")
         store = roots.get("Payment", {}).get("attempt_store", {})
         procedures = index(store.get("procedures", []), "name")
@@ -105,27 +108,34 @@ def effects(files):
                 rows = [t for t in grant.get("transitions", []) if t["event"] == name]
                 if len(rows) != 1 or rows[0].get("guidance") != "sign-in-and-renew":
                     yield gap("grant_guidance_conflict", name, stm)
-        product = roots.get("Product", {})
-        commands = index(product.get("commands", []), "name")
-        projected = ("restart_controls" in product or any("atomic" in c or "onWriteFailure" in c
-                                                         for c in commands.values()))
-        if "Product" in states or projected:
-            sale = index(states.get("Product", {}).get("transitions", []), "event")
-            for name in ("suspendProduct", "resumeProduct"):
-                transition, command = sale.get(name, {}), commands.get(name, {})
-                if (not valid_sale(transition, command=False)
-                        or projected and not valid_sale(command, command=True)):
-                    yield gap("sale_commit_conflict", name, agg, stm)
     except (ValueError, TypeError, KeyError, AttributeError):
         yield gap("effect_manifest_conflict", "manifest", agg, stm)
 
 
-def valid_sale(item, *, command):
+def atomic_effects(roots, states, agg, stm):
+    # The older inventory model only states its writes in nexus-outcome. Check any command projection too.
+    inventory = index(roots.get("Inventory", {}).get("commands", []), "name").get("restockInventory", {})
+    if "atomic" in inventory or "onWriteFailure" in inventory:
+        if not commits_all(inventory, WRITE_PROOFS["restockInventory"][1].split(",")):
+            yield gap("inventory_commit_conflict", "restockInventory", agg)
+    product = roots.get("Product", {})
+    commands = index(product.get("commands", []), "name")
+    projected = ("restart_controls" in product or any("atomic" in c or "onWriteFailure" in c
+                                                     for c in commands.values()))
+    if "Product" in states or projected:
+        transitions = index(states.get("Product", {}).get("transitions", []), "event")
+        for name in ("suspendProduct", "resumeProduct"):
+            if (not commits_all(transitions.get(name, {}), SALES, transition=True)
+                    or projected and not commits_all(commands.get(name, {}), SALES)):
+                yield gap("sale_commit_conflict", name, agg, stm)
+
+
+def commits_all(item, expected, *, transition=False):
     """Transitions project the write set. Commands also declare the failure policy."""
     writes = item.get("atomic")
-    rollback = item.get("onWriteFailure", None if command else "rollback-all")
+    rollback = item.get("onWriteFailure", "rollback-all" if transition else None)
     return (rollback == "rollback-all" and isinstance(writes, list)
-            and len(writes) == len(SALES) and all(w in writes for w in SALES))
+            and len(writes) == len(expected) and all(w in writes for w in expected))
 
 
 def check(files, answers):
