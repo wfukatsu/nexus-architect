@@ -36,6 +36,14 @@ def codes(files, spec=None, doc=None, op="registerMember"):
 
 class Projections(unittest.TestCase):
     def test_phase_prompts_request_the_ec_rows_they_must_produce(self):
+        for phase in ("design-api", "design-security"):
+            self.assertIn("nexus-read-window", ec.prompt(phase))
+            self.assertIn("occupancyBeforePending", ec.prompt(phase))
+        for phase in ("design-api", "design-security", "design-data-layer", "design-infrastructure"):
+            self.assertIn("nexus-clock-extension", ec.prompt(phase))
+        for phase in ("design-aggregate", "design-state-machine"):
+            self.assertIn("rollback-all", ec.prompt(phase))
+        self.assertIn("OwnerCheck", ec.prompt("integrate-evaluations"))
         for phase in ("design-api", "design-security", "design-data-layer"):
             self.assertIn("rate-limit-exceeded | 429 | none | none | no", ec.prompt(phase))
         for phase in ("design-api", "design-microservices", "design-data-layer"):

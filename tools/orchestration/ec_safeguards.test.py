@@ -35,6 +35,18 @@ class Safeguards(unittest.TestCase):
         stm = json.dumps(dict(machines=[dict(aggregate="Product", transitions=transitions)]))
         self.assertIn("sale_commit_conflict", inspect(commands))
 
+    def test_inventory_command_cannot_override_the_replenishment_outcome(self):
+        stores = ["inventory", "inventory_audit", "audit_outbox", "replay"]
+        command = dict(name="restockInventory", atomic=stores, onWriteFailure="rollback-all")
+
+        def inspect(**fields):
+            inventory = dict(root="Inventory", commands=[{**command, **fields}])
+            return self.kinds({AGG: json.dumps(dict(aggregates=[inventory]))})
+
+        self.assertFalse(inspect())
+        self.assertIn("inventory_commit_conflict", inspect(onWriteFailure="commit"))
+        self.assertIn("inventory_commit_conflict", inspect(atomic=stores[1:]))
+
     def test_rotation_cannot_shorten_the_identity_window(self):
         policy = "| nexus-key-window | writes | later-of-generation-and-response | hold | compare-only | OQ-031 |\n"
         identity = "| nexus-replay-identity | writes | a | no-raw-key | 24 | 30 | reject-retired | hold | OQ-031 |\n"
