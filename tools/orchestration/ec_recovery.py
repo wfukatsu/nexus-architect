@@ -5,8 +5,8 @@ from access_rules import DATA, INFRA, SECURITY, table
 from audit_sources import AGG, STM
 from contract_semantics import local
 from ec_projections import gap
-from ec_safeguards import index, mirrors
-from milestones import GUIDE
+from ec_safeguards import REHEARSAL, index, mirrors
+from milestones import GUIDE, MIGRATION
 from operation_contracts import API
 from transaction_rules import HEADERS
 
@@ -99,7 +99,7 @@ def resubmissions(files, parsed, answers):
 
 def matches_fields(actual, expected):
     """OpenAPI booleans and integer budgets must not compare equal by coercion."""
-    return isinstance(actual, dict) and all(type(actual.get(k)) is type(v) and actual[k] == v
+    return isinstance(actual, dict) and all(k in actual and type(actual[k]) is type(v) and actual[k] == v
                                             for k, v in expected.items())
 
 
@@ -174,9 +174,10 @@ def restarts(files, parsed, answers):
     """An owner reservation is distinct from both staff lookup and a normal submission."""
     controls = {p: table(files, p, "nexus-restart-control", CONTROL) for p in PATHS}
     specs = {op: (loc, doc, spec) for op, loc, doc, spec in parsed if "x-nexus-restart-controls" in spec}
-    if not (any(controls.values()) or specs or any('"restart_controls"' in files.get(p, "") for p in (AGG, STM)) or any(
-            tag in files.get(p, "") for p in (*PATHS, INFRA)
-            for tag in ("nexus-restart-record", "nexus-owner-action", ACTIVE))):
+    models = any('"restart_controls"' in files.get(p, "") for p in (AGG, STM))
+    references = any(tag in files.get(p, "") for p in (*PATHS, INFRA)
+                     for tag in ("nexus-restart-record", "nexus-owner-action", ACTIVE))
+    if not (any(controls.values()) or specs or models or references):
         return
     yield from restart_projections(files, specs)
     actions = table(files, API, "nexus-owner-action", OWNER_ACTION)
@@ -225,7 +226,24 @@ def tickets(files, answers):
     yield gap("ticket_retention_conflict", "grant_tasks", source or dict(path=DATA), dict(path=AGG), dict(path=STM))
 
 
+def rehearsal_sources(files):
+    """Agreement between two plans cannot override the adopted policy they rehearse."""
+    plans = [table(files, p, "nexus-rehearsal-extension", REHEARSAL) for p in (MIGRATION, GUIDE)]
+    if not any(plans):
+        return
+    for case, path, tag, header, key in (
+            ("resubmission", API, "nexus-resubmission", RESUBMISSION, "placeOrder"),
+            ("clock", DATA, "nexus-clock", CLOCK, "business"),
+            ("terminal-ticket", DATA, "nexus-retention", RETENTION, "grant_tasks")):
+        source = table(files, path, tag, header).get(key)
+        if source:
+            drift = [p[case] for p in plans if case in p and p[case]["fields"][-1] != source["fields"][-1]]
+            if drift:
+                yield gap("rehearsal_basis_conflict", case, source, *drift)
+
+
 def check(files, parsed, answers):
+    yield from rehearsal_sources(files)
     yield from read_windows(files, parsed, answers)
     yield from resubmissions(files, parsed, answers)
     yield from restarts(files, parsed, answers)
