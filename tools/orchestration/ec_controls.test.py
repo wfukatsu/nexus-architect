@@ -409,6 +409,14 @@ class ECControls(unittest.TestCase):
             self.assertIn(code, findings({guide: bad + policies}))
         self.assertNotIn(code, findings({guide: "## ELI5\nNo migration yet."}))
 
+    def test_summary_preserves_decisions_after_comment_terminators(self):
+        for end in ("-->", "--!>"):
+            with self.subTest(end=end):
+                summary = "## ELI5\n<!-- OQ-031\nhidden " + end + " OQ-032\n## Body\nOQ-033"
+                visible = ec.citation_text(ec.access.INFRA, summary)
+                self.assertEqual(ec.cited_ids(visible, {"OQ-031", "OQ-032", "OQ-033"}), {"OQ-032"})
+        self.assertNotIn("OQ-031", ec.citation_text(ec.access.INFRA, "## ELI5\n<!-- OQ-031"))
+
     def test_each_infrastructure_summary_requires_its_own_answered_policies(self):
         infra, guide = ec.access.INFRA, ec.milestones.GUIDE
         row = ("| nexus-registration-429 | registerMember | rate-limit-exceeded | rate-only | "
