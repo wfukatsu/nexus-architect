@@ -17,6 +17,12 @@ REHEARSALS = {
     "registration": ["T-05,T-REG", "single-cause"],
     "retention": ["T-RS,T-REG", "preserve-unresolved"],
 }
+WRITE_STAGES = "T-RS,T-05,T-06,T-08,T-09,T-OV2,T-REG"
+EXTRA_REHEARSALS = {
+    "resubmission": [WRITE_STAGES, "single-restart"],
+    "clock": [WRITE_STAGES, "utc-half-open"],
+    "terminal-ticket": ["T-05,T-06,T-REG", "member-lifetime"],
+}
 WINDOW = ("scope", "until", "unresolved", "oldKey", "basis")
 REPLAY_IDENTITY = ("scope", "selector", "storage", "responseHours", "generationMaxDays", "expired", "unknown", "basis")
 ROUTE = ("entry", "identity", "transport", "verification", "unavailable", "exposure", "basis")
@@ -73,12 +79,15 @@ def index(items, field):
 
 
 def effects(files):
-    if AGG not in files or STM not in files:
+    if AGG not in files and STM not in files:
         return
     agg, stm = dict(path=AGG), dict(path=STM)
     try:
-        roots = index(json.loads(files[AGG])["aggregates"], "root")
-        states = index(json.loads(files[STM])["machines"], "aggregate")
+        roots = index(json.loads(files[AGG])["aggregates"], "root") if AGG in files else {}
+        states = index(json.loads(files[STM])["machines"], "aggregate") if STM in files else {}
+        yield from atomic_effects(roots, states, agg, stm)
+        if AGG not in files or STM not in files:
+            return
         member = index(roots.get("Member", {}).get("commands", []), "name")
         store = roots.get("Payment", {}).get("attempt_store", {})
         procedures = index(store.get("procedures", []), "name")
@@ -99,22 +108,45 @@ def effects(files):
                 rows = [t for t in grant.get("transitions", []) if t["event"] == name]
                 if len(rows) != 1 or rows[0].get("guidance") != "sign-in-and-renew":
                     yield gap("grant_guidance_conflict", name, stm)
-        if "Product" in states:
-            sale = index(states["Product"]["transitions"], "event")
-            for name in ("suspendProduct", "resumeProduct"):
-                writes = sale.get(name, {}).get("atomic")
-                if not isinstance(writes, list) or sorted(writes) != sorted(SALES):
-                    yield gap("sale_commit_conflict", name, stm)
     except (ValueError, TypeError, KeyError, AttributeError):
         yield gap("effect_manifest_conflict", "manifest", agg, stm)
+
+
+def atomic_effects(roots, states, agg, stm):
+    # The older inventory model only states its writes in nexus-outcome. Check any command projection too.
+    inventory = index(roots.get("Inventory", {}).get("commands", []), "name").get("restockInventory", {})
+    if "atomic" in inventory or "onWriteFailure" in inventory:
+        if not commits_all(inventory, WRITE_PROOFS["restockInventory"][1].split(",")):
+            yield gap("inventory_commit_conflict", "restockInventory", agg)
+    product = roots.get("Product", {})
+    commands = index(product.get("commands", []), "name")
+    projected = ("restart_controls" in product or any("atomic" in c or "onWriteFailure" in c
+                                                     for c in commands.values()))
+    if "Product" in states or projected:
+        transitions = index(states.get("Product", {}).get("transitions", []), "event")
+        for name in ("suspendProduct", "resumeProduct"):
+            if (not commits_all(transitions.get(name, {}), SALES, transition=True)
+                    or projected and not commits_all(commands.get(name, {}), SALES)):
+                yield gap("sale_commit_conflict", name, agg, stm)
+
+
+def commits_all(item, expected, *, transition=False):
+    """Transitions project the write set. Commands also declare the failure policy."""
+    writes = item.get("atomic")
+    rollback = item.get("onWriteFailure", "rollback-all" if transition else None)
+    return (rollback == "rollback-all" and isinstance(writes, list)
+            and len(writes) == len(expected) and all(w in writes for w in expected))
 
 
 def check(files, answers):
     mature = AGG in files and STM in files and "nexus-private-action" in files.get(API, "")
     if CATALOG in files and access.table(files, API, "nexus-no-effect", NO_EFFECT):
         yield from readers(files[CATALOG])
-    yield from mirrors(files, answers, (MIGRATION, GUIDE), "nexus-rehearsal", REHEARSAL, REHEARSALS,
+    plans = (MIGRATION, GUIDE)
+    yield from mirrors(files, answers, plans, "nexus-rehearsal", REHEARSAL, REHEARSALS,
                        "rehearsal_conflict", mature and "nexus-candidate" in files[API])
+    yield from mirrors(files, answers, plans, "nexus-rehearsal-extension", REHEARSAL,
+                       EXTRA_REHEARSALS, "rehearsal_extension_conflict", "nexus-restart-control" in files.get(API, ""))
     identity = access.table(files, API, "nexus-replay-identity", REPLAY_IDENTITY).get("writes")
     yield from mirrors(files, answers, (API, access.DATA, access.SECURITY), "nexus-key-window", WINDOW,
                        {"writes": ["later-of-generation-and-response", "hold", "compare-only"]},

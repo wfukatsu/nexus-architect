@@ -13,6 +13,40 @@ class Safeguards(unittest.TestCase):
     def kinds(self, docs, answers=("OQ-031",)):
         return {x["kind"] for x in checks.check(docs, set(answers))}
 
+    def test_sale_commands_and_transitions_commit_or_rollback_the_whole_set(self):
+        writes = ["products", "product_ledger", "audit_outbox", "replay"]
+        actions = ["suspendProduct", "resumeProduct"]
+        transitions = [dict(event=name, atomic=writes) for name in actions]
+        stm = json.dumps(dict(machines=[dict(aggregate="Product", transitions=transitions)]))
+
+        def inspect(commands):
+            agg = json.dumps(dict(aggregates=[dict(root="Product", commands=commands)]))
+            return self.kinds({STM: stm, AGG: agg})
+
+        commands = [dict(name=name, atomic=writes[::-1], onWriteFailure="rollback-all") for name in actions]
+        self.assertFalse(inspect(commands))
+        for pos in (0, 1):
+            for bad in (dict(onWriteFailure="commit"), dict(atomic=writes[:-1]), dict(atomic=writes + ["replay"])):
+                changed = commands.copy()
+                changed[pos] = {**changed[pos], **bad}
+                self.assertIn("sale_commit_conflict", inspect(changed))
+            self.assertIn("sale_commit_conflict", inspect(commands[:pos] + commands[pos + 1:]))
+        transitions[0]["onWriteFailure"] = "commit"
+        stm = json.dumps(dict(machines=[dict(aggregate="Product", transitions=transitions)]))
+        self.assertIn("sale_commit_conflict", inspect(commands))
+
+    def test_inventory_command_cannot_override_the_replenishment_outcome(self):
+        stores = ["inventory", "inventory_audit", "audit_outbox", "replay"]
+        command = dict(name="restockInventory", atomic=stores, onWriteFailure="rollback-all")
+
+        def inspect(**fields):
+            inventory = dict(root="Inventory", commands=[{**command, **fields}])
+            return self.kinds({AGG: json.dumps(dict(aggregates=[inventory]))})
+
+        self.assertFalse(inspect())
+        self.assertIn("inventory_commit_conflict", inspect(onWriteFailure="commit"))
+        self.assertIn("inventory_commit_conflict", inspect(atomic=stores[1:]))
+
     def test_rotation_cannot_shorten_the_identity_window(self):
         policy = "| nexus-key-window | writes | later-of-generation-and-response | hold | compare-only | OQ-031 |\n"
         identity = "| nexus-replay-identity | writes | a | no-raw-key | 24 | 30 | reject-retired | hold | OQ-031 |\n"
@@ -83,6 +117,21 @@ class Safeguards(unittest.TestCase):
 
     def test_no_profile_artifacts(self):
         self.assertFalse(self.kinds({}))
+
+    def test_rehearsal_extensions_need_the_same_stages_in_both_plans(self):
+        rows = ("| nexus-rehearsal-extension | resubmission | T-RS,T-05,T-06,T-08,T-09,T-OV2,T-REG | single-restart | OQ-031 |\n"
+                "| nexus-rehearsal-extension | clock | T-RS,T-05,T-06,T-08,T-09,T-OV2,T-REG | utc-half-open | OQ-032 |\n"
+                "| nexus-rehearsal-extension | terminal-ticket | T-05,T-06,T-REG | member-lifetime | OQ-033 |\n")
+        docs = dict.fromkeys((checks.MIGRATION, checks.GUIDE), rows)
+        answers = {"OQ-031", "OQ-032", "OQ-033"}
+        self.assertFalse(self.kinds(docs, answers))
+        for path in docs:
+            for bad in ("", rows.replace("T-OV2,T-REG", "T-OV2", 1), rows.replace("member-lifetime", "90d")):
+                self.assertIn("rehearsal_extension_conflict", self.kinds({**docs, path: bad}, answers))
+        self.assertIn("rehearsal_extension_conflict", self.kinds(docs, answers - {"OQ-032"}))
+        for phase in ("design-microservices", "design-infrastructure"):
+            import ec_contracts
+            self.assertIn("nexus-rehearsal-extension", ec_contracts.prompt(phase))
 
 
 if __name__ == "__main__":

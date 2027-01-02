@@ -328,6 +328,24 @@ class ECControls(unittest.TestCase):
                       "design-infrastructure", "integrate-evaluations"):
             self.assertIn("nexus-candidate", ec.prompt(phase))
 
+    def test_diagram_lines_normalize_only_mermaid_edges(self):
+        graph = 'IMP12["support"] -->|"confirmed"| Review -.-> IMP05 ; %% note\nA --!> B'
+        self.assertEqual(list(ec.diagram_lines(graph)), ["IMP12 --> Review", "Review --> IMP05", "A --!> B"])
+
+    def test_isolated_auth_has_no_target_prerequisite_in_the_improvement_diagram(self):
+        policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
+                  "business-and-operations | remaining-budget | OQ-031 |\n"
+                  "| nexus-auth-sequence | IMP15 | IMP05 | AuthRegression | before | OQ-032 |\n")
+        graph = ('~~~mermaid\nflowchart TD\nOwnerCheck["IMP-02 implementation only"] --> IMP05\n'
+                 'OwnerCheck --> IMP02\nIMP05 -->|"PRE-AUTH in isolation"| Freeze["PRE-UP"]\n')
+        code = "preflight_dependency_conflict"
+        self.assertNotIn(code, findings({PLAN: policy + graph + "%% IMP02 --> IMP05\n~~~\nIMP04 --> IMP05"}))
+        for edge in ("IMP02 --> IMP05", "IMP04 --> Replay\nReplay -.-> IMP05",
+                     'IMP12["support"] -->|"confirmed"| IMP05', "T-03A --> PRE-AUTH",
+                     "Registration --> OwnerCheck", "IMP02 --> Mid --> IMP05"):
+            self.assertIn(code, findings({PLAN: policy + graph + edge + "\n~~~"}), edge)
+        self.assertNotIn(code, findings({PLAN: graph + "IMP02 --> IMP05\n~~~"}))
+
     def test_preclosure_drill_is_reachable_without_target_closure(self):
         policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
                   "business-and-operations | remaining-budget | OQ-031 |\n")
@@ -394,6 +412,46 @@ class ECControls(unittest.TestCase):
                     summary.replace("OQ-031", "## Next\nOQ-031")):
             self.assertIn(code, findings({guide: bad + policies}))
         self.assertNotIn(code, findings({guide: "## ELI5\nNo migration yet."}))
+
+    def test_summary_preserves_decisions_after_comment_terminators(self):
+        for end in ("-->", "--!>"):
+            with self.subTest(end=end):
+                summary = "## ELI5\n<!-- OQ-031\nhidden " + end + " OQ-032\n## Body\nOQ-033"
+                visible = ec.citation_text(ec.access.INFRA, summary)
+                self.assertEqual(ec.cited_ids(visible, {"OQ-031", "OQ-032", "OQ-033"}), {"OQ-032"})
+        self.assertNotIn("OQ-031", ec.citation_text(ec.access.INFRA, "## ELI5\n<!-- OQ-031"))
+
+    def test_each_infrastructure_summary_requires_its_own_answered_policies(self):
+        infra, guide = ec.access.INFRA, ec.milestones.GUIDE
+        row = ("| nexus-registration-429 | registerMember | rate-limit-exceeded | rate-only | "
+               "rate,occupancy | internal | cause-only | OQ-031 |\n")
+        clock = "| nexus-clock-extension | outage | independent-monitor | unavailable | 720h | half-open-union | hold | OQ-032 |\n"
+        summary = "## ELI5 — Overview\nOQ-031・OQ-032\n## Details\n"
+        docs = {infra: summary + row + clock, guide: summary.replace("OQ-031・", "") + clock}
+        code = "infrastructure_basis_missing"
+        self.assertNotIn(code, findings(docs))
+        self.assertNotIn("deployment_basis_missing", findings(docs))
+        for bad in ("", "OQ-0310", "OQ-033", "## Next\nOQ-031", "<!-- OQ-031 -->", "~~~\nOQ-031\n~~~"):
+            self.assertIn(code, findings({**docs, infra: docs[infra].replace("OQ-031", bad, 1)}), bad)
+        self.assertIn(code, findings({**docs, STORE: ANSWERS.replace("answered", "deferred")}))
+        self.assertIn("deployment_basis_missing", findings({**docs, guide: clock}))
+        for ids in ("OQ-030〜032", "OQ-030–OQ-032", "OQ-030 to OQ-032", "OQ-029〜030・031・032"):
+            self.assertNotIn(code, findings({infra: "## ELI5\n" + ids + "\n## Body\n" + row + clock}))
+        self.assertNotIn(code, findings({infra: "## ELI5\nNo policies yet."}))
+
+    def test_order_and_registry_use_their_own_contract_sources(self):
+        order = "reports/03_design/aggregates/aggregate-order.md"
+        registry = ec.projections.PROBLEMS
+        docs = {API: RETRY + "| nexus-payment-resolution | placeOrder | 4300 | OQ-032 | reconcile-only | "
+                     "new-key-after-confirmation | reject | OQ-031 |\n",
+                order: "Order budgets (OQ-031・OQ-032).\n",
+                registry: "See work/context.md OQ-031\n## Codes\nOQ-031\n"}
+        for target, decision, code in ((order, "OQ-032", "order_basis_missing"),
+                                       (registry, "OQ-031", "problem_basis_missing")):
+            self.assertNotIn(code, findings(docs))
+            self.assertIn(code, findings({**docs, target: docs[target].replace(decision, "OQ-099", 1)}))
+        for phase in ("design-api", "design-aggregate", "design-infrastructure"):
+            self.assertIn("decision references", ec.prompt(phase))
 
     def test_independent_approval_and_retention(self):
         ledger = ANSWERS + "| OQ-033 | History | answered | Adopted |\n"

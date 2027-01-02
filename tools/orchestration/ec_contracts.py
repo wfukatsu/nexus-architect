@@ -13,10 +13,12 @@ from ec_projections import PRODUCT, gap
 from ec_profile import CLOSE_REPLAY, PAYMENT_RECORDS, independent_attempt_store
 import payment_evidence
 from operation_contracts import API
-from release_evidence import PLAN
+from release_evidence import PLAN, SEQUENCE
+import roadmap
 
 DATA, SECURITY = access.DATA, access.SECURITY
 MEMBER = "reports/03_design/aggregates/aggregate-member.md"
+ORDER = "reports/03_design/aggregates/aggregate-order.md"
 PAYMENT = "reports/03_design/aggregates/aggregate-payment.md"
 ARCHITECTURE = ec_safeguards.CATALOG
 CLOSE_OWNER = ("command", "progressOwner", "progress", "owner", "approval", "terminal", "lock", "unique",
@@ -82,21 +84,50 @@ def prompt(phase):
                         "Project the sign-in-and-renew guidance on both grant completions and atomic writes "
                         "on both sale transitions as specified in docs/local-audit.md. With an answered terminal "
                         "ticket retention decision mirror GrantTask.retention on Member's machine, including "
-                        "the minimal fields and attempts-exhausted mapping to REJECTED.")
+                        "the minimal fields and attempts-exhausted mapping to REJECTED. Mirror restart_controls "
+                        "from each applicable write. Match both sale transitions to the rollback-all commands.")
     if phase not in ("design-microservices", "design-infrastructure", "design-api", "design-data-layer",
                      "design-security", "integrate-evaluations", "design-aggregate", "redesign"):
         return ""
     rules = []
+    if phase == "integrate-evaluations":
+        rules.append("Draw PRE-AUTH (IMP05) independently of closure, target acceptance and support clearance. "
+                     "Use a separate OwnerCheck node for the implementation prerequisite. Avoid indirect "
+                     "dependencies on IMP02, IMP04, IMP12, Registration, Replay or Freeze.")
+    if phase == "design-aggregate":
+        rules.append("Mirror each write's approved restart_controls by operation in its aggregates. "
+                     "For suspendProduct and resumeProduct set atomic to products, product_ledger, audit_outbox "
+                     "and replay, with onWriteFailure=rollback-all. For restockInventory use inventory, "
+                     "inventory_audit, audit_outbox and replay with the same rollback policy.")
+    if phase in ("design-api", "design-security"):
+        rules.append("For adopted zero-retry reads mirror | nexus-read-window | "
+                     + " | ".join(ec_recovery.READ_WINDOW) + " | in operations and security and match all eight "
+                     "GETs to x-nexus-read-window. Use automaticRetries=0, expiredAtIngress=503 and a single "
+                     "1000 ms budget. Retry-After only applies to a new independent request.")
     if phase in ("design-api", "design-data-layer", "design-security", "design-infrastructure"):
+        rules.append("Mirror approved | nexus-clock-extension | " + " | ".join(ec_recovery.CLOCK_EXTENSION)
+                     + " | in operations, data, security, infrastructure and deployment. Distinguish independent "
+                     "outage monitoring, capacity at commit and the first audit append. Hold uncertain times.")
+        rules.append("For approved owner restart procedures mirror | nexus-owner-action | "
+                     + " | ".join(ec_recovery.OWNER_ACTION) + " | in operations, data, security and infrastructure. "
+                     "Reauthenticate the owner separately from staff lookup. Serialize withdrawal and use.")
         rules.append("For approved clock policy mirror | nexus-clock | " + " | ".join(ec_recovery.CLOCK)
                      + " | across operations, data, security and infrastructure. Keep monotonic request "
                      "deadlines distinct from half-open UTC retention intervals and registry commit times.")
     if phase in ("design-api", "design-data-layer", "design-security"):
+        rules.append("For approved reservations mirror | nexus-restart-control | "
+                     + " | ".join(ec_recovery.CONTROL) + " | and x-nexus-restart-controls across all six writes. "
+                     "Show scope-in-progress and reconciliation-pending separately in 409 examples and nexus-failure. "
+                     "Only the reserved key with matching content consumes the restart once. For registration "
+                     "alone use occupancy-first and project occupancyBeforePending=true, occupancyStatus=429 "
+                     "and occupancyMetric=internal-only. Neither refusal saves a response or an outbox event.")
         rules.append("For approved new-key controls mirror | nexus-resubmission | "
                      + " | ".join(ec_recovery.RESUBMISSION) + " | across operations, data and security. "
                      "Project each write as x-nexus-resubmission with reconciliation-pending 409, no "
                      "retry hint, no business effect and read-only confirmation. Follow docs/local-audit.md.")
     if phase in ("design-aggregate", "design-data-layer", "design-security"):
+        rules.append("Project the approved scope, link and intent records into data and security as "
+                     "| nexus-restart-record | " + " | ".join(ec_recovery.RETENTION) + " |. Preserve unresolved records.")
         rules.append("When approved, project minimal terminal grant_tasks records separately from 90-day "
                      "audit history. Link all eight ticket actions and preserve the separate reissue marker.")
     if phase in ("design-api", "design-data-layer", "design-security"):
@@ -140,7 +171,9 @@ def prompt(phase):
                      "no-effect readers in provider exports and in the common module's dependencies.")
     if phase in ("design-microservices", "design-infrastructure"):
         rules.append("Mirror | nexus-rehearsal | " + " | ".join(ec_safeguards.REHEARSAL)
-                     + " | in migration and deployment. Keep isolated checks separate from target evidence.")
+                     + " | in migration and deployment. Mirror approved resubmission, clock and terminal-ticket "
+                     "cases with the same columns under nexus-rehearsal-extension. Include T-REG alongside "
+                     "individual acceptance steps. Keep isolated checks separate from target evidence.")
     if phase == "design-data-layer":
         rules.append("With approved staff history, give | nexus-retention | " + " | ".join(RETENTION) +
                      " | in data. Use the EC decision checks in docs/local-audit.md. Hold unresolved records. "
@@ -167,7 +200,13 @@ def prompt(phase):
                      "decision ID. Only closeMismatch writes the terminal row. Use that table in nexus-mismatch "
                      "and nexus-close-record. Keep the original dual confirmation basis on those two rows.")
     if phase == "design-infrastructure":
-        rules.append("Cite the rehearsal and candidate freeze decision IDs in the deployment guide ELI5.")
+        rules.append("Refresh decision references in each ELI5 from that document's own tables. Include "
+                     "registration counters, private access, owner actions and clocks in infrastructure. "
+                     "Cite the rehearsal and candidate freeze decision IDs in the deployment guide ELI5.")
+    if phase in ("design-api", "design-aggregate"):
+        rules.append("Keep decision references current in the Problem registry's work/context.md source list "
+                     "and in the order aggregate. Cite adopted retry, replay and restart rules and the applicable "
+                     "read or payment deadlines. Keep deferred decisions separate.")
     if phase in ("design-microservices", "design-api", "design-security", "design-infrastructure",
                  "integrate-evaluations"):
         rules.append("In migration, deployment guide, operations, security and improvement plan mirror | nexus-preflight | "
@@ -302,14 +341,101 @@ def candidate_checks(files, answers, nodes, providers, paths):
         yield gap("candidate_digest_conflict", "placeOrder", *drift, row)
 
 
-def deployment_summary_checks(files):
-    guide = milestones.GUIDE
-    summary = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", files.get(guide, ""))
-    refs = set(re.findall(r"\bOQ-\d+(?!\d)", summary.group())) if summary else set()
-    for tag, header in (("nexus-preflight", PREFLIGHT), ("nexus-candidate", CANDIDATE)):
-        row = access.table(files, guide, tag, header).get("placeOrder")
-        if row and row["fields"][-1] not in refs:
-            yield gap("deployment_basis_missing", "placeOrder", row)
+# Both comment endings resume visible text. An unfinished comment hides the remainder.
+SUMMARY_COMMENT = re.compile(r"<!--.*?(?:--!?>|\Z)", re.DOTALL)
+
+
+def citation_text(path, text):
+    """Only the reader-facing section can support a summary, never the source table itself."""
+    text = SUMMARY_COMMENT.sub("", text)
+    text = re.sub(r"(?ms)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\1[ \t]*$|\Z)", "", text)
+    text = re.sub(r"(?m)^[ \t]*\|.*$", "", text)
+    if path == projections.PROBLEMS:
+        return "\n".join(line for line in text.splitlines() if "work/context.md" in line)
+    if path == ORDER:
+        return re.sub(r"(?s)\A---\n.*?\n---\n", "", text)
+    summary = re.search(r"(?ms)^## ELI5\b.*?(?=^## |\Z)", text)
+    return summary.group() if summary else ""
+
+
+def cited_ids(text, answers):
+    """Match complete IDs and bounded intervals without expanding user-supplied ranges."""
+    pattern = (r"(?<![A-Za-z0-9_])OQ-(\d+)(?:\s*(?:〜|～|–|-|to)\s*(?:OQ-)?(\d+))?"
+               r"((?:・\d+)*)(?![A-Za-z0-9_])")
+    cited = set()
+    for first, last, adjacent in re.findall(pattern, text):
+        cited.update("OQ-" + n for n in adjacent.split("・") if len(n) == len(first))
+        if not last:
+            cited.add("OQ-" + first)
+        elif len(first) == len(last):
+            cited.update(q for q in answers if len(q) == len(first) + 3 and first <= q[3:] <= last)
+    return cited & answers
+
+
+def summary_checks(files, answers):
+    shared = (("nexus-pause-policy", PAUSE), ("nexus-clock-extension", ec_recovery.CLOCK_EXTENSION))
+    writes = (("nexus-order-retry", ORDER_RETRY), ("nexus-replay-identity", REPLAY_IDENTITY),
+              ("nexus-resubmission", ec_recovery.RESUBMISSION), ("nexus-restart-control", ec_recovery.CONTROL))
+    sources = {
+        access.INFRA: ("infrastructure", access.INFRA, (*shared, ("nexus-registration-429", REGISTRATION_LIMIT),
+                       ("nexus-private-route", ec_safeguards.ROUTE), ("nexus-clock", ec_recovery.CLOCK),
+                       ("nexus-owner-action", ec_recovery.OWNER_ACTION))),
+        milestones.GUIDE: ("deployment", milestones.GUIDE, (*shared, ("nexus-preflight", PREFLIGHT),
+                           ("nexus-candidate", CANDIDATE), ("nexus-emergency", access.EMERGENCY),
+                           ("nexus-rehearsal", ec_safeguards.REHEARSAL),
+                           ("nexus-rehearsal-extension", ec_safeguards.REHEARSAL))),
+        projections.PROBLEMS: ("problem", API, (*writes, ("nexus-read-window", ec_recovery.READ_WINDOW))),
+        ORDER: ("order", API, (*writes, ("nexus-payment-resolution", payment_evidence.RESOLUTION))),
+    }
+    for path, (name, source, tables) in sources.items():
+        if path not in files:
+            continue
+        cited = cited_ids(citation_text(path, files[path]), answers)
+        required = {}
+        for tag, header in tables:
+            for key, row in access.table(files, source, tag, header).items():
+                if path == ORDER and key not in ("placeOrder", "writes"):
+                    continue
+                column = 1 if tag == "nexus-payment-resolution" else -1
+                for basis in row["fields"][column].split(","):
+                    if re.fullmatch(r"OQ-\d+", basis):
+                        required.setdefault(basis, row)
+        for basis in sorted(required.keys() - cited):
+            yield gap(name + "_basis_missing", basis, dict(path=path), required[basis])
+
+
+def diagram_lines(plan):
+    """Reduce labeled flowchart edges and chains to the simple form read by roadmap.edges."""
+    solid, dotted = "-->", "-.->"
+    for line in plan.splitlines():
+        line = line.partition("%%")[0]
+        if solid not in line and dotted not in line:
+            yield line
+            continue
+        bare = re.sub(r'\["[^"]*"\]|\|[^|]*\|', "", line)
+        chain = bare.rstrip().rstrip(";").replace(dotted, solid)
+        nodes = [node.strip() for node in chain.split(solid)]
+        for source, dest in zip(nodes, nodes[1:]):
+            yield f"{source} {solid} {dest}"
+
+
+def preflight_dependencies(files):
+    """Follow prerequisites in the improvement diagram as well as migration milestones."""
+    plan = files.get(PLAN, "")
+    policy = access.table(files, PLAN, "nexus-preflight", PREFLIGHT).get("placeOrder")
+    if not policy or policy["fields"][0] != "isolated":
+        return
+    targets = {"IMP05", "PRE-AUTH"}
+    for row in access.table(files, PLAN, "nexus-auth-sequence", SEQUENCE).values():
+        targets.add(row["fields"][0])
+    blocked = {"IMP02", "IMP04", "IMP12", "Registration", "Replay", "Freeze", "T-03", "T-03A",
+               "T-05", "T-06", "T-12", "legacy-closed", "application-hardened", "deploy-clearance"}
+    reverse = {}
+    for source, _, dest in roadmap.edges("\n".join(diagram_lines(plan))):
+        reverse.setdefault(dest, set()).add(source)
+    prerequisites = set().union(*(roadmap.reachable(reverse, target) for target in targets))
+    for dependency in sorted(blocked & prerequisites):
+        yield gap("preflight_dependency_conflict", dependency, policy)
 
 
 def preflight_checks(files, answers):
@@ -317,7 +443,8 @@ def preflight_checks(files, answers):
     cutover = milestones.cutovers(files).get("placeOrder", {})
     nodes, providers = milestones.parse(files)
     yield from candidate_checks(files, answers, nodes, providers, paths)
-    yield from deployment_summary_checks(files)
+    yield from preflight_dependencies(files)
+    yield from summary_checks(files, answers)
     paths = (*paths, PLAN)
     if cutover.get("closed") != "legacy-closed" and not any("nexus-preflight" in files.get(p, "") for p in paths):
         return
