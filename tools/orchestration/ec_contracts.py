@@ -406,16 +406,17 @@ def summary_checks(files, answers):
 
 def diagram_lines(plan):
     """Reduce labeled flowchart edges and chains to the simple form read by roadmap.edges."""
+    solid, dotted = "-->", "-.->"
     for line in plan.splitlines():
         line = line.partition("%%")[0]
-        if "-->" not in line and "-.->" not in line:
+        if solid not in line and dotted not in line:
             yield line
             continue
         bare = re.sub(r'\["[^"]*"\]|\|[^|]*\|', "", line)
-        chain = bare.rstrip().rstrip(";").replace("-.->", "-->")
-        nodes = [node.strip() for node in chain.split("-->")]
+        chain = bare.rstrip().rstrip(";").replace(dotted, solid)
+        nodes = [node.strip() for node in chain.split(solid)]
         for source, dest in zip(nodes, nodes[1:]):
-            yield f"{source} --> {dest}"
+            yield f"{source} {solid} {dest}"
 
 
 def preflight_dependencies(files):
