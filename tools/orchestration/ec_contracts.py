@@ -412,7 +412,8 @@ def diagram_lines(plan):
             yield line
             continue
         bare = re.sub(r'\["[^"]*"\]|\|[^|]*\|', "", line)
-        nodes = re.split(r"\s*(?:-->|-\.->)\s*", bare.strip().rstrip(";"))
+        chain = bare.rstrip().rstrip(";").replace("-.->", "-->")
+        nodes = [node.strip() for node in chain.split("-->")]
         for source, dest in zip(nodes, nodes[1:]):
             yield f"{source} --> {dest}"
 
