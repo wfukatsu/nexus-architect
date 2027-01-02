@@ -328,6 +328,10 @@ class ECControls(unittest.TestCase):
                       "design-infrastructure", "integrate-evaluations"):
             self.assertIn("nexus-candidate", ec.prompt(phase))
 
+    def test_diagram_lines_normalize_only_mermaid_edges(self):
+        graph = 'IMP12["support"] -->|"confirmed"| Review -.-> IMP05 ; %% note\nA --!> B'
+        self.assertEqual(list(ec.diagram_lines(graph)), ["IMP12 --> Review", "Review --> IMP05", "A --!> B"])
+
     def test_isolated_auth_has_no_target_prerequisite_in_the_improvement_diagram(self):
         policy = ("| nexus-preflight | placeOrder | isolated | same-digest | separate-durations | "
                   "business-and-operations | remaining-budget | OQ-031 |\n"
