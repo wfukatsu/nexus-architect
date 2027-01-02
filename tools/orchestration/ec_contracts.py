@@ -341,9 +341,13 @@ def candidate_checks(files, answers, nodes, providers, paths):
         yield gap("candidate_digest_conflict", "placeOrder", *drift, row)
 
 
+# Both comment endings resume visible text. An unfinished comment hides the remainder.
+SUMMARY_COMMENT = re.compile(r"<!--.*?(?:--!?>|\Z)", re.DOTALL)
+
+
 def citation_text(path, text):
     """Only the reader-facing section can support a summary, never the source table itself."""
-    text = re.sub(r"(?s)<!--.*?(?:--!?>|\Z)", "", text)
+    text = SUMMARY_COMMENT.sub("", text)
     text = re.sub(r"(?ms)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\1[ \t]*$|\Z)", "", text)
     text = re.sub(r"(?m)^[ \t]*\|.*$", "", text)
     if path == projections.PROBLEMS:
