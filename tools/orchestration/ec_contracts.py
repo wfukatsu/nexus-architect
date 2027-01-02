@@ -343,7 +343,7 @@ def candidate_checks(files, answers, nodes, providers, paths):
 
 def citation_text(path, text):
     """Only the reader-facing section can support a summary, never the source table itself."""
-    text = re.sub(r"(?s)<!--.*?(?:-->|\Z)", "", text)
+    text = re.sub(r"(?s)<!--.*?(?:--!?>|\Z)", "", text)
     text = re.sub(r"(?ms)^ {0,3}(\x60{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\1[ \t]*$|\Z)", "", text)
     text = re.sub(r"(?m)^[ \t]*\|.*$", "", text)
     if path == projections.PROBLEMS:
